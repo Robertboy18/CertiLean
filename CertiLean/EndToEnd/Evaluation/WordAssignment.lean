@@ -32,32 +32,6 @@ theorem wordCallResolution (linked : WordLinked literalCfg e) (valid : e.Valid l
   obtain ⟨boundary⟩ := linked.programBoundary valid needed
   exact boundary.wordCallResolution runtime locals temps memory absent value
 
-theorem objectDestination {direct : Direct.Context} {state : ToClight.State} {decl : LetDecl .impure}
-    (destination : LetLocal direct ctx state decl) (object : decl.type = ImpureType.object) :
-    ToClight.localExpr destination.generatedLocal.binding = .variable destination.generatedLocal.binding.identifier objectType := by
-  exact WordProgramBoundary.objectDestination destination object
-
-theorem storeObjectResult {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)} {memory afterCall : Memory.State}
-    (allocated : Memory.LocalAllocationInvariant program.composites locals memory) {identifier : Clight.Ident} {block : Block}
-    (lookup : locals identifier = some (block, objectType)) (preserved : memory.PreservesExistingBlocks afterCall)
-    (result : Value) (canonical : Scalar.CanonicalFor objectType result) :
-    ∃ stored, Memory.assign program.composites objectType afterCall block Offset.zero .full result stored ∧
-      stored.load .int64 block 0 = some result ∧ stored.nextBlock = afterCall.nextBlock ∧
-      (∀ other, memory.validBlock other → other ≠ block → memory.AgreesAt stored other) ∧
-      Memory.LocalAllocationInvariant program.composites locals stored := by
-  exact WordProgramBoundary.storeObjectResult allocated lookup preserved result canonical
-
-structure SmallWordStoreEffect (program : CheckedProgram) (locals : ClightSemantics.LocalEnvironmentData Block)
-    (memory : Memory.State) (destination : Block) (value : Nat) (afterCall stored : Memory.State) : Prop where
-  preserved : memory.PreservesExistingBlocks afterCall
-  assigned : Memory.assign program.composites objectType afterCall destination Offset.zero .full
-    (.long (Concrete.Runtime.taggedWord value)) stored
-  loaded : stored.load .int64 destination 0 = some (.long (Concrete.Runtime.taggedWord value))
-  frontier : stored.nextBlock = afterCall.nextBlock
-  unchanged : ∀ other, memory.validBlock other → other ≠ destination → memory.AgreesAt stored other
-  allocated : Memory.LocalAllocationInvariant program.composites locals stored
-
 /-- Keep the actual store witness so source-state simulation can account for the changed destination. -/
 theorem smallWordStore (linked : WordLinked literalCfg e) (valid : e.Valid literalCfg r)
     (needed : WordBoundary.demanded (e.fileUnit literalCfg) = true) (runtime : Concrete.Runtime.Interface)
@@ -76,12 +50,10 @@ theorem smallWordStore (linked : WordLinked literalCfg e) (valid : e.Valid liter
         (.executing caller .skip continuation locals
           (temps.set temporary (.long (Concrete.Runtime.taggedWord value))) stored) ∧
       (∀ trace ∈ traces, trace = runtime.emptyTrace) ∧
-      SmallWordStoreEffect linked.program locals memory destinationBlock value afterCall stored := by
+      WordProgramBoundary.SmallWordStoreEffect linked.program locals memory destinationBlock value afterCall stored := by
   obtain ⟨boundary⟩ := linked.programBoundary valid needed
-  obtain ⟨traces, afterCall, stored, run, silent, effect⟩ := boundary.smallWordStore runtime
-    small caller locals temps memory continuation absent allocated temporary lookup typed
-  exact ⟨traces, afterCall, stored, run, silent, effect.preserved, effect.assigned, effect.loaded,
-    effect.frontier, effect.unchanged, effect.allocated⟩
+  exact boundary.smallWordStore runtime small caller locals temps memory continuation absent allocated temporary lookup
+    typed
 
 /-- Executing the actual emitted singleton stores the tagged literal and preserves the other old blocks. -/
 theorem smallWordAssignment (linked : WordLinked literalCfg e) (valid : e.Valid literalCfg r)
@@ -106,7 +78,8 @@ theorem smallWordAssignment (linked : WordLinked literalCfg e) (valid : e.Valid 
       Memory.LocalAllocationInvariant linked.program.composites locals finalMemory := by
   have fits : value < UInt64.size := Nat.lt_trans small (by decide)
   obtain ⟨traces, _, stored, run, silent, effect⟩ := linked.smallWordStore valid needed runtime small caller locals
-    temps memory continuation absent allocated (WordNatural.fresh state).identifier lookup (objectDestination destination object)
+    temps memory continuation absent allocated (WordNatural.fresh state).identifier lookup
+    (WordProgramBoundary.objectDestination destination object)
   exact ⟨_, _, traces, stored, WordNatural.emitLet target destination notSmall fits shape,
     WordNatural.lowerPrefix destination fits, run, silent, effect.loaded, effect.unchanged, effect.allocated⟩
 

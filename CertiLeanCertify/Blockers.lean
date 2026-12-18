@@ -43,11 +43,14 @@ takes a module only when none of its decrements is nonpersistent (`Counted.persi
 each of those is a blocker of the class `rc`, as is an increment that adds more.
 
 A call of a comparison of the contract registry, of an `ofNat` extern (`Contract.contractCallee?`),
-of `Int.ofNat` (`Calls.natToIntCallee?`) or of `Nat.add` or `Nat.sub` (`Calls.natArithCall?`) has
+of `Int.ofNat` (`Calls.natToIntCallee?`), of `Nat.add` or `Nat.sub` (`Calls.natArithCall?`) or of
+the `Int` arithmetic `Int.neg`, `Int.add`, `Int.sub`, `Int.mul` and its divisions and remainders
+(`Calls.intArithCall?`, the C functions of `Contract.IntArith` and `lean_int_neg`) has
 the class `contractCall`, not `externCall`: the contract route takes it as a call target in a body
 taken alone, as a module of one declaration
 (`Closing.Input.CalleeEntryReady.contractCallRefines_linked`, and
-`Closing.Input.CalleeEntryReady.natArithCallRefines_linked` for `Nat.add` and `Nat.sub`), and in
+`Closing.Input.CalleeEntryReady.natArithCallRefines_linked` for `Nat.add` and `Nat.sub`,
+`Closing.Input.CalleeEntryReady.intArithCallRefines_linked` for the `Int` arithmetic), and in
 the bodies of a module that the contract module route takes (`EndToEnd.ContractModuleCallRefines`,
 where every body of the module passes `ContractLine.check [] []`, and neither `Int.ofNat`
 nor `Nat.add` and `Nat.sub` are call targets there); the module route has no case for it. A full
@@ -325,7 +328,8 @@ partial def walk (scope : Scope) (body : Name) (names : List (FVarId × Name))
       let types' := (declaration.fvarId, declaration.type) :: types
       let headerCall (name : Name) : WalkM Unit :=
         if (Contract.contractCallee? code <|> Calls.natToIntCallee? code <|>
-            (Calls.natArithCall? code).map (·.2)).isSome then
+            (Calls.natArithCall? code).map (·.2) <|>
+            (Calls.intArithCall? code).map (·.2)).isSome then
           block .contractCall
         else unless scope.headerFunctions.contains name do block .externCall
       let mut next := next

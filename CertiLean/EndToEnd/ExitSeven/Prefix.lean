@@ -196,7 +196,7 @@ theorem initializationPrefix_nonempty
       (moduleInvariant.scalarWritable functionEntryResources.allocationResources.resultLookup rfl)
   have assignModule :
       (clightModel adaptedProgram runtimeInterface).assign
-        (GeneratedMain.objectPointerType LP64ClightContext.context)
+        (InitializationHeaderClight.objectPointerType LP64ClightContext.context)
         moduleMemory functionEntryResources.allocationResources.resultBlock
         Offset.zero .full body.remainder.terminal.returnedValue resultMemory := by
     rw [returned_eq]
@@ -206,7 +206,7 @@ theorem initializationPrefix_nonempty
   have resultInvariant := moduleInvariant.assign assignModule
   have moduleCasted :
       ClightSemantics.CastedValue (clightModel adaptedProgram runtimeInterface)
-        (GeneratedMain.objectPointerType LP64ClightContext.context)
+        (InitializationHeaderClight.objectPointerType LP64ClightContext.context)
         body.remainder.terminal.returnedValue := by
     rw [returned_eq]
     exact fun _ => rfl

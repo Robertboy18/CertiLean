@@ -56,11 +56,13 @@ exclusive object, `f = 0`) or to `◾` (a shared one, `f = 1`).
   that `releasedFields` (`maskedFields`) parses when the final jump (`dec x` and the final jump) has
   it and every `let u := oproj[i] x; dec u` (`inc z`) in front keeps it; along the slow arm the
   property may also read the list of incremented variables that `maskedFields` returns.
-* `DecrementReady.of_coversExcept`: a local that names an object in front of the roots of a
+* `DecrementReady.of_coversExceptKind`: a local that names an object in front of the roots of a
   `State.CoversExcept` state is ready for its final `dec` outside the reuse cells, when the roots
-  own the counted cells, the heap lies below its frontier and cascades, and the objects outside
-  the cells have present children; this is the field that the fast arm projects from the reuse
-  cell, whose count `1` covers the projection but not also the field of the cell.
+  own the counted cells, the heap lies below its frontier, every counted payload has a kind that
+  the release cascade frees (constructors, and closures when `closures` holds), and the objects
+  outside the cells have present children; `DecrementReady.of_coversExcept` is the case of
+  constructors. This is the field that the fast arm projects from the reuse cell, whose count `1`
+  covers the projection but not also the field of the cell.
 * `LocatedEntryRelation.countedIsSharedIfRecursive`: `let c := isShared x`, then an optimized `if`
   on `c`, has a counted simulation from every state where `x` names constructors, when each arm
   has one at a fact that gives `ExclusiveLive x` to the arm that only the byte `0` selects and the
@@ -709,22 +711,23 @@ open CertiLean.EmitC.Simulation
 open Lean.Compiler.LCNF
 
 /--
-A local `objectId` that names the object at `address` is `DecrementReady objectId source cells`
-in a state that covers `.heap address` in front of the roots `roots`, without the edges of the
-reuse cells `cells` (`State.CoversExcept`), when the roots own the cells (`State.CellsOwnedBy`),
-no cell is uncounted, the heap lies below its frontier, every object is uncounted or a
-single-threaded constructor (`State.CascadeHeap`), and every object outside the cells has present
-synchronous children. At a final count the object has the single-threaded count `1`, and its
-worklist is `ReleaseReadyExcept cells`. No object that the release reaches is a cell: the roots
-hold the count of a cell, while the object at `address` takes one reference beside the roots and
-every other reached object one from a field of a reached object outside the cells. The count of a
-reached object covers the worklist and the fields of the objects outside the cells
-(`State.heapRefsExcept_le_heapOwnedCountExcept`). This is the state of the fast arm of a reset
-switch at the `dec` of a field that it projects from the reuse cell, a field whose count `1` does
-not cover both the projection and the field of the cell. The result holds for every state, list
-of cells and list of roots.
+A local `objectId` that names the object at `address` is `DecrementReady objectId source closures
+cells` in a state that covers `.heap address` in front of the roots `roots`, without the edges of
+the reuse cells `cells` (`State.CoversExcept`), when the roots own the cells
+(`State.CellsOwnedBy`), no cell is uncounted, the heap lies below its frontier, every object is
+uncounted or single-threaded with a payload of kind `kind` (`State.KindHeap`), every payload of
+kind `kind` is one that the release cascade frees (`Payload.Cascades closures`), and every object
+outside the cells has present synchronous children. At a final count the object has the
+single-threaded count `1`, and its worklist is `ReleaseReadyExcept cells`. No object that the
+release reaches is a cell: the roots hold the count of a cell, while the object at `address` takes
+one reference beside the roots and every other reached object one from a field of a constructor
+or a fixed argument of a closure outside the cells. The count of a reached object covers the
+worklist and the fields of the objects outside the cells
+(`State.heapRefsExcept_le_heapOwnedCountExcept`). The result holds for every payload kind, value
+of `closures`, state, list of cells and list of roots.
 -/
-theorem DecrementReady.of_coversExcept {cells : List CertiLean.Runtime.Address}
+theorem DecrementReady.of_coversExceptKind {kind : CertiLean.Runtime.Payload → Prop}
+    {closures : Bool} {cells : List CertiLean.Runtime.Address}
     {roots : List CertiLean.Runtime.Value} {objectId : Lean.FVarId}
     {address : CertiLean.Runtime.Address} {source : CertiLean.Runtime.State}
     (read : source.read objectId = some (.heap address))
@@ -732,17 +735,17 @@ theorem DecrementReady.of_coversExcept {cells : List CertiLean.Runtime.Address}
     (owners : source.CellsOwnedBy cells roots)
     (counted : ∀ cell ∈ cells, ∀ object, source.heap cell = some object →
       object.header.references ≠ .uncounted)
-    (below : source.HeapBelowNext) (cascade : source.CascadeHeap)
+    (below : source.HeapBelowNext) (heap : source.KindHeap kind)
+    (cascades : ∀ payload, kind payload → payload.Cascades closures)
     (present : ∀ holder object, holder ∉ cells → source.heap holder = some object →
       ∃ children, object.payload.synchronousChildren? = some children ∧
         ∀ value ∈ children, Source.Ownership.Invariant.PresentValue source value) :
-    DecrementReady objectId source (cells := cells) := by
+    DecrementReady objectId source closures (cells := cells) := by
   intro found object foundRead lookup final
   have same : address = found :=
     CertiLean.Runtime.Value.heap.inj (Option.some.inj (read.symm.trans foundRead))
   subst found
-  rcases cascade _ object lookup with uncounted |
-      ⟨references, objectFields, usizeFields, scalarBytes, single, payload⟩
+  rcases heap _ object lookup with uncounted | ⟨references, single, _⟩
   · rw [uncounted] at final
     cases final
   rw [single] at final
@@ -764,7 +767,9 @@ theorem DecrementReady.of_coversExcept {cells : List CertiLean.Runtime.Address}
         rw [CertiLean.Runtime.ownedAddressCount_cons,
           CertiLean.Runtime.Value.ownedAddressCount_heap_self] at cover
         omega
-    | @field holder reached holderObject _ fields _ _ _ holderLookup _ holderPayload member ih =>
+    | @field holder reached holderObject _ fields _ _ _ holderLookup _ holderPayload member ih
+    | @closureField holder reached holderObject _ _ _ fields _ holderLookup _ holderPayload member
+        ih =>
         obtain ⟨holderOutside, _⟩ := ih
         obtain ⟨children, synchronous, childrenPresent⟩ :=
           present _ _ holderOutside holderLookup
@@ -774,8 +779,7 @@ theorem DecrementReady.of_coversExcept {cells : List CertiLean.Runtime.Address}
         subst synchronous
         refine ⟨fun cell => ?_, childrenPresent _ member⟩
         obtain ⟨cellObject, cellLookup, bound⟩ := owners _ cell
-        rcases cascade _ cellObject cellLookup with uncountedCell |
-            ⟨cellReferences, _, _, _, cellSingle, _⟩
+        rcases heap _ cellObject cellLookup with uncountedCell | ⟨cellReferences, cellSingle, _⟩
         · exact counted _ cell _ cellLookup uncountedCell
         have own := bound cellReferences (by rw [cellSingle] <;> rfl)
         have cover := covers _ _ cellReferences cellLookup (by rw [cellSingle] <;> rfl)
@@ -787,24 +791,13 @@ theorem DecrementReady.of_coversExcept {cells : List CertiLean.Runtime.Address}
         simp only [CertiLean.Runtime.Payload.refsTo] at refs
         rw [CertiLean.Runtime.ownedAddressCount_cons] at cover
         omega
-    | @closureField holder reached holderObject _ _ _ _ _ holderLookup holderSingle holderPayload
-        _ _ =>
-        exfalso
-        rcases cascade _ holderObject holderLookup with uncounted |
-            ⟨_, _, _, _, _, constructorPayload⟩
-        · rw [uncounted] at holderSingle
-          cases holderSingle
-        · rw [holderPayload] at constructorPayload
-          cases constructorPayload
   intro reached reaches
   obtain ⟨outside, allocated⟩ := scope reached reaches
   obtain ⟨reachedObject, reachedLookup⟩ := Option.isSome_iff_exists.mp allocated
   refine ⟨outside, reachedObject, reachedLookup, ?_⟩
-  rcases cascade _ reachedObject reachedLookup with uncounted |
-      ⟨references', objectFields', usizeFields', scalarBytes', single', payload'⟩
+  rcases heap _ reachedObject reachedLookup with uncounted | ⟨references', single', kindPayload⟩
   · exact .inl uncounted
-  refine .inr
-    ⟨references', single', .inl ⟨objectFields', usizeFields', scalarBytes', payload'⟩, ?_⟩
+  refine .inr ⟨references', single', cascades _ kindPayload, ?_⟩
   have cover := covers _ _ references' reachedLookup (by rw [single']; rfl)
   have edges := source.heapRefsExcept_le_heapOwnedCountExcept cells reached
   have rootCount :=
@@ -814,6 +807,39 @@ theorem DecrementReady.of_coversExcept {cells : List CertiLean.Runtime.Address}
   rw [CertiLean.Runtime.ownedAddressCount_cons,
     CertiLean.Runtime.ownedAddressCount_nil] at cover
   omega
+
+/--
+A local `objectId` that names the object at `address` is `DecrementReady objectId source cells`
+in a state that covers `.heap address` in front of the roots `roots`, without the edges of the
+reuse cells `cells` (`State.CoversExcept`), when the roots own the cells (`State.CellsOwnedBy`),
+no cell is uncounted, the heap lies below its frontier, every object is uncounted or a
+single-threaded constructor (`State.CascadeHeap`), and every object outside the cells has present
+synchronous children. At a final count the object has the single-threaded count `1`, and its
+worklist is `ReleaseReadyExcept cells`. No object that the release reaches is a cell: the roots
+hold the count of a cell, while the object at `address` takes one reference beside the roots and
+every other reached object one from a field of a reached object outside the cells. The count of a
+reached object covers the worklist and the fields of the objects outside the cells
+(`State.heapRefsExcept_le_heapOwnedCountExcept`). This is the state of the fast arm of a reset
+switch at the `dec` of a field that it projects from the reuse cell, a field whose count `1` does
+not cover both the projection and the field of the cell. The instance of
+`DecrementReady.of_coversExceptKind` at constructor payloads, for every state, list of cells and
+list of roots.
+-/
+theorem DecrementReady.of_coversExcept {cells : List CertiLean.Runtime.Address}
+    {roots : List CertiLean.Runtime.Value} {objectId : Lean.FVarId}
+    {address : CertiLean.Runtime.Address} {source : CertiLean.Runtime.State}
+    (read : source.read objectId = some (.heap address))
+    (covers : source.CoversExcept cells (.heap address :: roots) [])
+    (owners : source.CellsOwnedBy cells roots)
+    (counted : ∀ cell ∈ cells, ∀ object, source.heap cell = some object →
+      object.header.references ≠ .uncounted)
+    (below : source.HeapBelowNext) (cascade : source.CascadeHeap)
+    (present : ∀ holder object, holder ∉ cells → source.heap holder = some object →
+      ∃ children, object.payload.synchronousChildren? = some children ∧
+        ∀ value ∈ children, Source.Ownership.Invariant.PresentValue source value) :
+    DecrementReady objectId source (cells := cells) :=
+  DecrementReady.of_coversExceptKind read covers owners counted below cascade.kindHeap
+    (fun _ constructor => .inl constructor) present
 
 namespace LocatedEntryRelation
 
@@ -1140,18 +1166,9 @@ theorem countedIsSharedIfRecursive
 
 end IsSharedIf
 
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-One field that the fast arm of the reset switch releases, `let u := oproj[i] x; dec u`, has a
-counted simulation at `fact` when `next` has one at `nextFact`, both under lexical entries anchored
-at `root`, the field `i` of every object that `x` names at `fact` is ready for the final `dec` once
-`u` holds it, outside the reuse cells `cells` (`projected`, `DecrementReady` at `cells`; the cells
-`[]` give `ReleaseReady`), and the decrement of that field reaches `nextFact` (`kept`): the
-projection (`countedProjectionLetRecursive`) reaches the state that writes the field to `u`, from
-which the counted `dec` of `u` (`countedDecCallRecursive`) decrements the value that `u` reads,
-the field.
--/
-theorem countedReleasedPairRecursive
+section CountedReleasedPairRecursive
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1165,6 +1182,22 @@ theorem countedReleasedPairRecursive
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives
+
+open CertiLean.CompCert.V318.Concrete.Laws in
+/--
+One field that the fast arm of the reset switch releases, `let u := oproj[i] x; dec u`, has a
+counted simulation at `fact` when `next` has one at `nextFact`, both under lexical entries anchored
+at `root`, the field `i` of every object that `x` names at `fact` is ready for the final `dec` once
+`u` holds it, outside the reuse cells `cells` (`projected`, `DecrementReady` at `cells`; the cells
+`[]` give `ReleaseReady`), and the decrement of that field reaches `nextFact` (`kept`): the
+projection (`countedProjectionLetRecursive`) reaches the state that writes the field to `u`, from
+which the counted `dec` of `u` (`countedDecCallRecursive`) decrements the value that `u` reads,
+the field.
+-/
+theorem countedReleasedPairRecursive
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
     {functionContinuation executionContinuation :
@@ -1250,19 +1283,6 @@ the fact of the code after it (`kept`): induction along the arm (`releasedFields
 field by `countedReleasedPairRecursive`, whose object type may come from the fact at the entry.
 -/
 theorem countedReleasedFieldsRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
     {functionContinuation executionContinuation :
@@ -1357,19 +1377,6 @@ of the jump (`released`): induction along the arm (`maskedFields_induction`), ea
 `countedDecCallRecursive`.
 -/
 theorem countedMaskedFieldsRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
@@ -1444,6 +1451,8 @@ theorem countedMaskedFieldsRecursive
         checkedProgramInput decrementHeader functionNames (ready shape) (released shape)
         (jump shape))
     parsed
+
+end CountedReleasedPairRecursive
 
 section ResetSwitch
 

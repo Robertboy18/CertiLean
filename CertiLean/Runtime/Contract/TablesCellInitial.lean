@@ -4,7 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.TablesInitial
-import CertiLean.EndToEnd.Closing.CountedInitial
 import CertiLean.EndToEnd.Closing.WarmCellInitial
 
 /-!
@@ -31,6 +30,8 @@ that world and its heap ties it there (`MpzGhost.withWord_ties`).
   the claim with ground statics and once reads at the empty table of statics.
 * `ContractOnceModuleCallRefinesOver.cellInitialRuns`: so it gives `ContractWarmCellInitialRunsOver`
   at the empty table of statics from the checks of the cells alone.
+* `ContractOnceClosedCellRuns`: that run at the empty table of statics together with the
+  initializers of the cells, which return the stored values (`Closing.CellsInitialized`).
 
 ## Scope
 
@@ -38,6 +39,8 @@ Every program, every module, every table of ground statics, every table of once 
 values have words in every world, and every body: the theorems are not about one example. They
 state a call from one world, not the startup of the whole program: no theorem here identifies
 the memory with the cells stored with a run of the program's initializers.
+`ContractOnceClosedCellRuns` relates the stored values to the initializers only through their
+calls (`OnceInitRefines`), each of which returns the value stored in its cell.
 -/
 
 namespace CertiLean.EndToEnd
@@ -272,35 +275,19 @@ theorem ContractOnceModuleCallRefinesOver.cellInitialRuns {base : MpzGhost → R
     fits cellsChecked distinct (List.all_eq_true.mpr fun _ _ => rfl) targets typed
     fun value valueTyped => (refines value valueTyped).tables
 
-/-- A contract call with any projection identifiers can use the initial-world lemmas at
-`dispatcherIds`. Only the heap relation mentions them. All pointer fields are LP64 words. -/
-theorem ContractOnceModuleCallRefinesOver.atDispatcherIds
-    {base : MpzGhost → Runtime.Interface} {program : CheckedProgram}
-    {ids : ProjectionHeaderClight.Identifiers} {statics : OnceStatics}
-    {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
-    {code : Code .impure}
-    (h : ContractOnceModuleCallRefinesOver false base program ids statics P function declaration
-      code) :
-    ContractOnceModuleCallRefinesOver false base program dispatcherIds statics P function
-      declaration code := by
-  intro entry heap args state entered result final typed bound ran reserved allocation memory
-    values caller locals temps k temp world good valid warm related casted
-  obtain ⟨v, m, a, traces, steps, grows, keeps, world', rest⟩ :=
-    h entry heap args state entered result final typed bound ran reserved allocation memory
-      values caller locals temps k temp (world.withIds ids) good valid warm related casted
-  exact ⟨v, m, a, traces, steps, grows, keeps, world'.withIds dispatcherIds, rest⟩
-
-/-- The contract call from the initial world with its slots filled. Each slot value is
-certified separately by a call of its initializer in the same program. -/
-def ContractOnceClosedCellRuns (program : CheckedProgram) (base : MpzGhost → Runtime.Interface)
+/-- The run of a member of a module of the contract or `Int` arithmetic once route over the base
+runtime `base` of every ghost from the initial memory of the program with the values `cellValue` of
+the once cells `cells` stored and no ground static (`ContractWarmCellInitialRunsOver` at the empty
+table of statics), together with the initializers `inits` of the cells, which return those values
+(`Closing.CellsInitialized`). So the value stored in each cell is the value its initializer
+returns, and no premise about the caller world is left. -/
+def ContractOnceClosedCellRuns (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
     (declarations : List (Decl .impure)) (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
     (inits : List (Name × Clight.Ident)) (cellValue : Name → SourceValue)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
     (code : Code .impure) : Prop :=
   ContractWarmCellInitialRunsOver base program declarations [] [] cells cellValue P function
       declaration code ∧
-    ∀ entry ∈ cells, ∃ init initFunction, inits.lookup entry.1 = some init ∧
-      (init, .function (.internal initFunction)) ∈ program.input.definitions ∧
-      OnceInitRefines program initFunction (cellValue entry.1)
+    Closing.CellsInitialized program cells inits cellValue
 
 end CertiLean.EndToEnd

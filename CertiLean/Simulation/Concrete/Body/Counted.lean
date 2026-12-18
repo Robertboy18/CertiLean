@@ -511,20 +511,9 @@ theorem CountsAbove.bindParams_enter {primitives : Runtime.Primitives} {floor : 
   CountsAbove.bindParams (state := Source.Model.enter state) bound meets
     (fun _ _ _ read => nomatch read)
 
-/--
-**The counted call of a generated function of a ready module, from the caller's side.**
+section LowerEntryCountedCallRunOfArguments
 
-`lower_entryCountedCallRun` with the entry facts derived from conditions on the call: when the
-arguments `arguments` have the generated types of the parameters of `callee.declaration`
-(`typedArguments`), the parameter shapes of `shapes` (`shaped`) and the count floors of `floor`
-(`meets`) in the heap of the caller's source state `state`, and that heap lies below its
-allocation frontier (`below`), `bindParams` binds the parameters to the arguments in the frame
-`Source.Model.enter state`, giving a state `entryState`, and every run of the body from
-`entryState` to `result` in `bodyState` in the closed model of `P` gives an
-`EntryCountedCallRun` of `callee.lowered.function` at headroom `headroom` from `state` to
-`Source.Model.leave state bodyState` with `result`.
--/
-theorem lower_entryCountedCallRun_of_arguments
+variable
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -545,6 +534,25 @@ theorem lower_entryCountedCallRun_of_arguments
     (primitiveRuns : CallsRefine program runtime projectionIds P functions primitives.call)
     (callee : GeneratedCallee program runtime)
     (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds P primitives functions checkedProgramInput callees outside
+    primitiveRuns callee baseContext_eq
+
+/--
+**The counted call of a generated function of a ready module, from the caller's side.**
+
+`lower_entryCountedCallRun` with the entry facts derived from conditions on the call: when the
+arguments `arguments` have the generated types of the parameters of `callee.declaration`
+(`typedArguments`), the parameter shapes of `shapes` (`shaped`) and the count floors of `floor`
+(`meets`) in the heap of the caller's source state `state`, and that heap lies below its
+allocation frontier (`below`), `bindParams` binds the parameters to the arguments in the frame
+`Source.Model.enter state`, giving a state `entryState`, and every run of the body from
+`entryState` to `result` in `bodyState` in the closed model of `P` gives an
+`EntryCountedCallRun` of `callee.lowered.function` at headroom `headroom` from `state` to
+`Source.Model.leave state bodyState` with `result`.
+-/
+theorem lower_entryCountedCallRun_of_arguments
     {shapes : ShapeContext} {shapedBody : Bool} {headroom : Nat} {floor : FVarId → Nat}
     (ready :
       CountedBodyReady certified program runtime projectionIds P
@@ -589,26 +597,6 @@ that is a shape step in the source returns to the caller in the `HeapBoundary` a
 `finalHeadroom`.
 -/
 theorem lower_countedCallRun
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-    (checkedProgramInput : program.input = certified.program)
-    (callees :
-      ∀ d ∈ P,
-        ReadyCallee certified program runtime projectionIds P
-          (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions d)
-    (outside :
-      ∀ name arguments state finalState result,
-        primitives.call name arguments state finalState result → ∀ d ∈ P, d.name ≠ name)
-    (primitiveRuns : CallsRefine program runtime projectionIds P functions primitives.call)
-    (callee : GeneratedCallee program runtime)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
     {shapes : ShapeContext} {shapedBody : Bool} {headroom finalHeadroom : Nat}
     {floor : FVarId → Nat}
     (ready :
@@ -637,6 +625,8 @@ theorem lower_countedCallRun
       (Source.Model.leave state bodyState) result :=
   (lower_entryCountedCallRun checkedProgramInput callees outside primitiveRuns callee baseContext_eq
     ready typed bound entryShapes entryAbove execution).counted_of_constructors constructors
+
+end LowerEntryCountedCallRunOfArguments
 
 /-! ## Counted runs to the return -/
 
@@ -1076,23 +1066,9 @@ theorem CountedRunReady.returnShaped
   | persistentDec decrementRefinement _ nextShaped =>
       exact RunKeepsShapes.persistentDec decrementRefinement nextShaped
 
-/--
-**The counted call of a generated function whose body is a counted run, for heaps of every object
-kind (claim level 1).**
+section LowerCountedClightCallRun
 
-Let `callee` be a generated function of the program of `certified` whose body is
-`CountedRunReady … callee.directContext callee.declaration.type finalHeadroom headroom floor`.
-When `arguments` have the generated types of the parameters of `callee.declaration`
-(`typed`) and meet the count floors `floor` in the heap of the caller's source state `state`
-(`meets`, `ParametersAtLeast`), `bindParams` binds the parameters to `arguments` in `Source.Model.enter state` giving
-`entryState`, and the body runs from `entryState` to `result` in `bodyState`, the Clight function
-`callee.lowered.function` has a `CountedClightCallRun` from `headroom` to `finalHeadroom` from
-`state` to `Source.Model.leave state bodyState` with `result`, which has the generated type of
-`callee.declaration.type`. There is no condition on the kinds of the objects of the heap: the
-counts of every object, constructor or not, go from the caller's memory through the body to the
-return (`CountedRunReady.countedReturnRecursive`, `CountedClightCallRun.of_countedReturnRecursive`).
--/
-theorem lower_countedClightCallRun
+variable
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -1115,6 +1091,28 @@ theorem lower_countedClightCallRun
     (bound :
       bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
         (Source.Model.enter state) = some entryState)
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds primitives checkedProgramInput callee baseContext_eq headroom
+    finalHeadroom floor ready arguments state entryState bodyState result typed meets bound
+
+/--
+**The counted call of a generated function whose body is a counted run, for heaps of every object
+kind (claim level 1).**
+
+Let `callee` be a generated function of the program of `certified` whose body is
+`CountedRunReady … callee.directContext callee.declaration.type finalHeadroom headroom floor`.
+When `arguments` have the generated types of the parameters of `callee.declaration`
+(`typed`) and meet the count floors `floor` in the heap of the caller's source state `state`
+(`meets`, `ParametersAtLeast`), `bindParams` binds the parameters to `arguments` in `Source.Model.enter state` giving
+`entryState`, and the body runs from `entryState` to `result` in `bodyState`, the Clight function
+`callee.lowered.function` has a `CountedClightCallRun` from `headroom` to `finalHeadroom` from
+`state` to `Source.Model.leave state bodyState` with `result`, which has the generated type of
+`callee.declaration.type`. There is no condition on the kinds of the objects of the heap: the
+counts of every object, constructor or not, go from the caller's memory through the body to the
+return (`CountedRunReady.countedReturnRecursive`, `CountedClightCallRun.of_countedReturnRecursive`).
+-/
+theorem lower_countedClightCallRun
     (execution :
       Exec (Runtime.model primitives) .empty entryState callee.code
         (.returned result bodyState)) :
@@ -1159,28 +1157,6 @@ objects of every kind; those the body does not touch keep their source objects, 
 counts.
 -/
 theorem lower_countedClightCallRun_heapBoundary
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {primitives : Runtime.Primitives}
-    (checkedProgramInput : program.input = certified.program)
-    (callee : GeneratedCallee program runtime)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    {headroom finalHeadroom : Nat} {floor : FVarId → Nat}
-    (ready :
-      CountedRunReady certified program runtime projectionIds primitives callee.directContext
-        callee.declaration.type finalHeadroom headroom floor callee.code)
-    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
-    {result : Runtime.Value}
-    (typed : ParametersTyped callee.declaration.params.toList arguments)
-    (meets : ParametersAtLeast floor state.heap callee.declaration.params.toList arguments)
-    (bound :
-      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
-        (Source.Model.enter state) = some entryState)
     (execution :
       Exec (Runtime.model primitives) .empty entryState callee.code
         (.returned result bodyState))
@@ -1222,5 +1198,7 @@ theorem lower_countedClightCallRun_heapBoundary
         ((CountsFit.of_countsReady boundary.counts).of_heap_eq
           (Runtime.State.heap_next_of_bindParams bound).1)
         entryBelow execution)
+
+end LowerCountedClightCallRun
 
 end CertiLean.CompCert.V318.Concrete.Runtime

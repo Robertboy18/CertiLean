@@ -15,9 +15,11 @@ whose result is the discriminant of the `cases` block right after it,
 `let y := f y₁ … yₙ; cases y …`, by `ClosureCasesReadyWith.applyCases` at `applies := true`
 (`Closure/ObjTag.lean`): the application consumes the closure and its arguments, the block reads
 the tag of the result object (`lean_obj_tag`), and each arm starts with `y` among its owned
-locals. The head may start with nonpersistent increments of its parameters, one
-`ClosureCasesReadyWith.increment` each, which add copies of the local to the owned locals that
-the application and the arms consume. An arm may start with field projections, increments and
+locals. The head may start with field projections, nonpersistent increments and releases, one
+`ClosureCasesReadyWith.projection`, `increment` or `decrementOwned` each: an increment adds copies
+of the local to the owned locals that the application and the arms consume, so the closure may
+be a field of a parameter (`let f := proj[i] x; inc f; dec x; let y := f y₁ … yₙ`, as a method of
+an instance is read and applied). An arm may start with field projections, increments and
 releases and then such an application and block in turn (a `match` on a closure application in
 an arm of another), one `ClosureCasesReadyWith.projection`, `increment` or `decrementOwned` per
 step and `ClosureCasesReadyWith.applyCases` again, at any depth. This module reads that head and
@@ -35,7 +37,8 @@ builds the proof:
   one `ClosureCasesReadyWith.projection`, `increment` or `decrementOwned` each;
 * `applyCasesReady`: the proof of `ClosureCasesReadyWith … true` of such a body, whose arms of the
   nested kind are `casesStepsReady` of their head and `applyCasesReady` of the block after it;
-* `leadingIncrements`: the increments in front of the application.
+* `leadingSteps`: the projections, increments, releases and closure applications in front of the
+  application.
 -/
 
 namespace CertiLean.Tactic.Certify.Counted
@@ -77,10 +80,14 @@ partial def armReleaseHead (code : Expr) (steps : Array ClosureStep := #[])
 
 /-- The closure applications at the head of the body `code` of an arm after its releases, with
 the steps before them that `ClosureBodyReady` reads (`closureApplications`), and the body after
-them; no step when such a step releases, branches, calls or partially applies. -/
+them, and a last `cases` block after them when one of its arms releases
+(`ClosureStep.releases`); no step when another step releases, branches, calls or partially
+applies. -/
 def armApplications (code : Expr) : MetaM (Array ClosureStep × Expr) := do
   let (steps, tail) ← closureApplications true [] code
-  if steps.any fun | .decrement .. | .branch .. | .call .. | .pap .. => true | _ => false then
+  let before := if steps.back?.any (fun step => step matches .branch .. && step.releases) then
+    steps.pop else steps
+  if before.any fun | .decrement .. | .branch .. | .call .. | .pap .. => true | _ => false then
     return (#[], code)
   return (steps, tail)
 
@@ -160,6 +167,43 @@ partial def applyCasesRoom (branch : ClosureStep) : MetaM Nat := do
       largest := max largest (← ownedRoom (ownedPrefix armSteps))
   return largest
 
+/-- The arity `ClosureApplicationHeaderClight.FixedArity` of a closure application of `size`
+arguments, its bounds by `decide`. -/
+def applicationArity (size : Nat) : MetaM Expr := do
+  let sizeE := mkNatLit size
+  return mkApp3 (mkConst ``EmitC.ClosureApplicationHeaderClight.FixedArity.mk) sizeE
+    (← mkDecideProof (← mkLt (mkNatLit 0) sizeE))
+    (← mkDecideProof (← mkLe sizeE (mkConst ``EmitC.RuntimeHeaderClight.closureMaxArgs)))
+
+/-- The application header of the arity `arity` (`EndToEnd.inlineApplicationHeader`) at the
+inline-closure header whose build `built` proves, of the type `headerType`. -/
+def applicationHeader (built arity headerType : Expr) : MetaM Expr := do
+  return mkApp2 (mkConst ``Classical.choice [← getLevel headerType]) headerType
+    (← mkAppM ``EndToEnd.inlineApplicationHeader #[built, arity])
+
+/-- The argument types `typesType` of a closure application by `CallArgumentTypes.of_check`,
+checked by the kernel. -/
+def applicationArgumentTypes (typesType : Expr) : MetaM Expr := do
+  let #[directContext, argumentList, types] := typesType.getAppArgs
+    | throwError "counted: unexpected premise {typesType} of a closure application"
+  return mkApp4 (mkConst ``CallArgumentTypes.of_check) directContext argumentList types
+    (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
+
+/-- The room `room` of a closure application (`ApplicationsKeepRoom`, of the type `roomsType`):
+`ApplicationsKeepRoom.zero` at `0`, and above it `ApplicationsKeepCounts.keepsRoom` of the counts
+in the premise `keeps` (`ApplicationsKeepReady ∧ ApplicationsKeepCounts`). -/
+def applicationRoom (keeps : Expr) (room : Nat) (roomsType : Expr) : MetaM Expr := do
+  if room == 0 then
+    return mkApp (mkConst ``ApplicationsKeepRoom.zero) roomsType.appArg!
+  unless (← inferType keeps).isAppOf ``And do
+    throwError "counted: an increment after a closure application without its premise"
+  let counts ← mkAppM ``And.right #[keeps]
+  let keepsRoom := mkAppN (mkConst ``ApplicationsKeepCounts.keepsRoom)
+    #[(← instantiateMVars (← inferType counts)).appArg!, counts, mkNatLit room]
+  let .forallE _ small _ _ ← whnf (← inferType keepsRoom)
+    | throwError "counted: the room of a closure application"
+  return mkApp keepsRoom (← mkDecideProof small)
+
 /-- The proof of `ClosureCasesReadyWith … owned borrowed room tagged shared` of a body that starts
 with the field projections, nonpersistent increments and releases `steps` of owned or borrowed
 locals, at the parameters `casesParameters` of `ClosureCasesReadyWith`, in the program `program`
@@ -179,7 +223,8 @@ borrowed or shared local after it; the decrement declarations of the header, `x`
 same, and the bound on `n` by `decide`), checked by the kernel; the room is that of `nextReady`
 plus the counts. -/
 def casesStepsReady (casesParameters : Array Expr)
-    (program certificate built owned borrowed tagged shared : Expr) (steps : Array ClosureStep)
+    (program certificate built owned borrowed tagged shared keeps keepsUnreached : Expr)
+    (steps : Array ClosureStep)
     (nextReady : Expr → Expr → Expr → TermElabM (Expr × Nat)) : TermElabM (Expr × Nat) := do
   let includes ← closureDataIncludes (← Term.exprToSyntax program) true
   let builtS ← Term.exprToSyntax built
@@ -199,8 +244,12 @@ def casesStepsReady (casesParameters : Array Expr)
       state := (ownedE, ← mkAppM ``List.cons #[destination, borrowedE], sharedE)
     | .decrement objectId _ _ _ =>
       state := (← mkAppM ``List.erase #[ownedE, objectId], nilE, nilE)
+    | .apply declaration _ closure arguments _ =>
+      let (rest, _) ← ownedErase ownedE (closure :: (← argumentLocals arguments))
+      let result := mkApp2 (mkConst ``LetDecl.fvarId) (mkConst ``Purity.impure) declaration
+      state := (← mkAppM ``List.cons #[result, rest], nilE, nilE)
     | _ => throwError "counted: a step in front of a closure application read by cases that \
-        is no projection, increment or release"
+        is no projection, increment, release or closure application"
   let (base, baseRoom) ← nextReady state.1 state.2.1 state.2.2
   let mut proof := base
   let mut room := baseRoom
@@ -248,8 +297,21 @@ def casesStepsReady (casesParameters : Array Expr)
         proof ← letReady ``ClosureCasesReadyWith.decrementOwned casesParameters
           #[ownedE, borrowedE, mkNatLit room, tagged, sharedE, objectId, check, next]
           terms #[member, mkDecideProof, reflOfEquation] proof
+    | .apply declaration next closure arguments size =>
+      let consumed ← argumentLocals arguments
+      let (rest, perm) ← ownedErase ownedE (closure :: consumed)
+      let arity ← applicationArity size
+      let ready ← if (← inferType keeps).isAppOf ``And then mkAppM ``And.left #[keeps]
+        else pure keeps
+      proof ← letReady ``ClosureCasesReadyWith.apply casesParameters
+        #[ownedE, borrowedE, mkNatLit room, tagged, sharedE, declaration, next, closure,
+          arguments, arity, ← mkListLit (mkConst ``FVarId) consumed, rest] #[]
+        #[reflOfEquation, applicationHeader built arity, reflOfEquation, reflOfEquation,
+          reflOfEquation, mkDecideProof, applicationArgumentTypes, reflOfEquation,
+          fun _ => pure perm, mkDecideProof, mkDecideProof, reflOfEquation, fun _ => pure ready,
+          fun _ => pure keepsUnreached, applicationRoom keeps room] proof
     | _ => throwError "counted: a step in front of a closure application read by cases that \
-        is no projection, increment or release"
+        is no projection, increment, release or closure application"
   return (proof, room)
 
 /-- The proof of `ClosureCasesReadyWith … true owned borrowed room tagged shared` of the body
@@ -267,13 +329,16 @@ of the application by `ApplicationsKeepRoom.zero` at room `0` and
 `Eq.refl` and `decide`, checked by the kernel, and each arm on the result and the owned locals
 that the application leaves: an arm of `nestedApplyCases?` by `casesStepsReady` of its steps and
 this proof of the application and block after them, whose room must be the largest, any other by
-`ClosureCasesReadyWith.owned` of `ownedReady` of its head (`armReleaseHead`), with `armReady` for
-the body after it, widened to the largest room (`ClosureOwnedBodyReady.widen`). The room is the
+`ClosureCasesReadyWith.owned` of `ownedReady` of its head (`armReleaseHead` and
+`armApplications`), with `armReady` for the body after it and `branchReady` for a last `cases`
+block of the head, widened to the largest room (`ClosureOwnedBodyReady.widen`). The room is the
 largest room of an arm (`applyCasesRoom`). -/
 partial def applyCasesReady (parameters casesParameters : Array Expr)
     (program certificate built globals owned borrowed tagged shared : Expr)
     (keeps keepsUnreached returnsConstructors : Expr) (application branch : ClosureStep)
-    (armReady : Array ClosureStep → Expr → TermElabM Expr) : TermElabM (Expr × Nat) := do
+    (armReady : Array ClosureStep → Expr → TermElabM Expr)
+    (branchReady : Array Expr → Expr → Expr → Expr → Expr → List (Expr × Expr) → TermElabM Expr) :
+    TermElabM (Expr × Nat) := do
   let .apply declaration _ closure arguments size := application
     | throwError "counted: a case block on the result of a step that is no closure application"
   let fvarIdType := mkConst ``FVarId
@@ -282,18 +347,7 @@ partial def applyCasesReady (parameters casesParameters : Array Expr)
   let result := mkApp2 (mkConst ``LetDecl.fvarId) (mkConst ``Purity.impure) declaration
   let armOwned ← mkAppM ``List.cons #[result, rest]
   let nilE ← mkListLit fvarIdType []
-  let sizeE := mkNatLit size
-  let arityE := mkApp3 (mkConst ``EmitC.ClosureApplicationHeaderClight.FixedArity.mk) sizeE
-    (← mkDecideProof (← mkLt (mkNatLit 0) sizeE))
-    (← mkDecideProof (← mkLe sizeE (mkConst ``EmitC.RuntimeHeaderClight.closureMaxArgs)))
-  let header (headerType : Expr) : TermElabM Expr := do
-    return mkApp2 (mkConst ``Classical.choice [← getLevel headerType]) headerType
-      (← mkAppM ``EndToEnd.inlineApplicationHeader #[built, arityE])
-  let argumentTypes (typesType : Expr) : TermElabM Expr := do
-    let #[directContext, argumentList, types] := typesType.getAppArgs
-      | throwError "counted: unexpected premise {typesType} of ClosureCasesReadyWith.applyCases"
-    return mkApp4 (mkConst ``CallArgumentTypes.of_check) directContext argumentList types
-      (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
+  let arityE ← applicationArity size
   let counted := (← inferType keeps).isAppOf ``And
   let .branch typeName resultType _ alternatives arms := branch
     | throwError "counted: a closure application whose result no case block reads"
@@ -302,10 +356,10 @@ partial def applyCasesReady (parameters casesParameters : Array Expr)
   for (alternative, armCode, armSteps, armTail) in arms do
     if let some (steps, nestedApplication, nestedBranch) ← nestedApplyCases? armSteps armTail then
       let (armProof, armRoom) ← casesStepsReady casesParameters program certificate built
-        armOwned nilE tagged nilE steps fun nestedOwned nestedBorrowed nestedShared =>
+        armOwned nilE tagged nilE keeps keepsUnreached steps fun nestedOwned nestedBorrowed nestedShared =>
           applyCasesReady parameters casesParameters program certificate built globals
             nestedOwned nestedBorrowed tagged nestedShared keeps keepsUnreached
-            returnsConstructors nestedApplication nestedBranch armReady
+            returnsConstructors nestedApplication nestedBranch armReady branchReady
       armProofs := armProofs.push (alternative, armCode, armProof, armRoom, true)
     else
       let head := ownedPrefix armSteps
@@ -315,8 +369,7 @@ partial def applyCasesReady (parameters casesParameters : Array Expr)
           ← ownedClosureReady parameters armOwned nilE armCode (← rest), 0, false)
       else
         let (armProof, armRoom) ← ownedReady parameters program certificate built armOwned nilE
-          globals (some keeps) head rest armReady fun _ _ _ _ _ _ =>
-            throwError "counted: a case block in the head of an arm after a closure application"
+          globals (some keeps) head rest armReady branchReady
         armProofs := armProofs.push (alternative, armCode, armProof, armRoom, false)
   let room := armProofs.foldl (fun room arm => max room arm.2.2.2.1) 0
   let roomE := mkNatLit room
@@ -346,15 +399,6 @@ partial def applyCasesReady (parameters casesParameters : Array Expr)
   let decided (type : Expr) : TermElabM Expr := mkDecideProof type
   unless room == 0 || counted do
     throwError "counted: an increment in an arm after a closure application without its premise"
-  let rooms (roomsType : Expr) : TermElabM Expr := do
-    if room == 0 then
-      return mkApp (mkConst ``ApplicationsKeepRoom.zero) roomsType.appArg!
-    let counts ← mkAppM ``And.right #[keeps]
-    let keepsRoom := mkAppN (mkConst ``ApplicationsKeepCounts.keepsRoom)
-      #[(← instantiateMVars (← inferType counts)).appArg!, counts, roomE]
-    let .forallE _ small _ _ ← whnf (← inferType keepsRoom)
-      | throwError "counted: the room of a closure application before a case block"
-    return mkApp keepsRoom (← mkDecideProof small)
   let joins (joinsType : Expr) : TermElabM Expr := do
     let joins ← Module.memPredicate joinsType
     Module.forallMem joinsType.bindingDomain! joins (← armsReady.mapM fun (alternative, _) => do
@@ -362,8 +406,10 @@ partial def applyCasesReady (parameters casesParameters : Array Expr)
   let armsProof (armsType : Expr) : TermElabM Expr := do
     Module.forallMem armsType.bindingDomain! (← Module.memPredicate armsType) armsReady
   let closing : Array (Expr → TermElabM Expr) :=
-    #[refl, header, refl, refl, refl, decided, argumentTypes, fun box => erasedBoxProof built box,
-      refl, given perm, decided, decided, refl, given ready, given keepsUnreached, rooms,
+    #[refl, fun header => applicationHeader built arityE header, refl, refl, refl, decided,
+      fun types => applicationArgumentTypes types, fun box => erasedBoxProof built box, refl,
+      given perm, decided, decided, refl, given ready, given keepsUnreached,
+      fun rooms => applicationRoom keeps room rooms,
       given returnsConstructors, layer, refl, joins, armsProof]
   let constructor := mkConst ``ClosureCasesReadyWith.applyCases
   let start := casesParameters ++ #[owned, borrowed, roomE, tagged, shared, declaration,
@@ -379,10 +425,17 @@ partial def applyCasesReady (parameters casesParameters : Array Expr)
     type := body.instantiate1 premise
   return (mkAppN constructor (start ++ premises), room)
 
-/-- The leading increments of the steps `steps` (`closureApplications`), the nonpersistent
-`inc x n c false` with `n ≤ LEAN_RC_INC_MAX`, and the steps after them. -/
-def leadingIncrements (steps : Array ClosureStep) : Array ClosureStep × Array ClosureStep :=
-  let increments := steps.takeWhile (· matches .increment ..)
-  (increments, steps.extract increments.size steps.size)
+/-- The leading field projections, nonpersistent increments `inc x n c false` with
+`n ≤ LEAN_RC_INC_MAX`, releases (`ClosureStep.beforeApplyCases`) and closure applications of the
+steps `steps` (`closureApplications`) before their last closure application, and the steps from
+that application on. -/
+def leadingSteps (steps : Array ClosureStep) : Array ClosureStep × Array ClosureStep :=
+  let leading := steps.takeWhile fun step => step.beforeApplyCases || step matches .apply ..
+  let size := Id.run do
+    let mut size := leading.size
+    for index in [:leading.size] do
+      if leading[index]?.any (· matches .apply ..) then size := index
+    return size
+  (steps.extract 0 size, steps.extract size steps.size)
 
 end CertiLean.Tactic.Certify.Counted

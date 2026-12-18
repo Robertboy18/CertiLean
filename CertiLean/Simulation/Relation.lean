@@ -320,11 +320,9 @@ theorem EntryRelation.declaredLocals :
 
 end EntryProjections
 
-/--
-The concrete persistent-increment constructor discharges its recursive entry
-transport without an additional simulation assumption.
--/
-theorem EntryRelation.persistentIncrement
+section PersistentIncrement
+
+variable
     {refinement :
       RuntimeRefinement primitives model clightContext}
     {directContext : Direct.Context}
@@ -339,6 +337,15 @@ theorem EntryRelation.persistentIncrement
     {objectId : Lean.FVarId}
     {count : Nat}
     {check : Bool}
+
+include refinement directContext function loweringState continuation targetLocals targetTemps
+    targetMemory sourceJoins sourceState childState objectId count check
+
+/--
+The concrete persistent-increment constructor discharges its recursive entry
+transport without an additional simulation assumption.
+-/
+theorem EntryRelation.persistentIncrement
     {next : Code .impure}
     {sourceValue : Runtime.Value}
     {sourceResult : ExecResult (Runtime.model primitives)}
@@ -391,20 +398,6 @@ The named persistent-decrement contract discharges the corresponding silent
 recursive entry transport.
 -/
 theorem EntryRelation.persistentDecrement
-    {refinement :
-      RuntimeRefinement primitives model clightContext}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {loweringState : ToClight.State}
-    {continuation : ClightSemantics.Continuation model}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {targetMemory : model.Memory}
-    {sourceJoins : JoinEnv}
-    {sourceState childState : Runtime.State}
-    {objectId : Lean.FVarId}
-    {count : Nat}
-    {check : Bool}
     {knownObjects : Option Nat}
     {next : Code .impure}
     {sourceValue : Runtime.Value}
@@ -453,6 +446,8 @@ theorem EntryRelation.persistentDecrement
           transition.partialApplicationLocals
     }, entry.2.1.persistentDecrement,
       DeclaredLocals.decrementNext entry.declaredLocals⟩
+
+end PersistentIncrement
 
 end RuntimeRefinement
 

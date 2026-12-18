@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EmitC.Direct.SupportedType
 import CertiLean.Impure.Semantics
+import CertiLean.Tactic.CaseSelections
 import CertiLean.Tactic.FieldInversions
 
 /-!
@@ -556,37 +557,6 @@ theorem letDecl_literalType
   rw [value] at readyValue
   exact readyValue
 
-/-- Readiness of every alternative implies readiness of a selected constructor arm. -/
-theorem of_findCtorBody?_some
-    {globals : GlobalInfo}
-    {limits : RuntimeLimits}
-    {scope : Scope}
-    {alternatives : List (Alt .impure)}
-    (alternativesReady :
-      ∀ alternative ∈ alternatives,
-        AltReady globals limits scope alternative)
-    (selection :
-      findCtorBody? tag alternatives = some body) :
-    CodeReady globals limits scope body := by
-  obtain ⟨info, member⟩ := findCtorBody?_mem selection
-  cases alternativesReady _ member
-  assumption
-
-/-- Readiness of every alternative implies readiness of a selected default arm. -/
-theorem of_findDefaultBody?_some
-    {globals : GlobalInfo}
-    {limits : RuntimeLimits}
-    {scope : Scope}
-    {alternatives : List (Alt .impure)}
-    (alternativesReady :
-      ∀ alternative ∈ alternatives,
-        AltReady globals limits scope alternative)
-    (selection :
-      findDefaultBody? alternatives = some body) :
-    CodeReady globals limits scope body := by
-  cases alternativesReady _ (findDefaultBody?_mem selection)
-  assumption
-
 /-- Readiness of every alternative implies readiness of the selected case body. -/
 theorem of_selectAlt?_some
     {globals : GlobalInfo}
@@ -598,32 +568,11 @@ theorem of_selectAlt?_some
         AltReady globals limits scope alternative)
     (selection :
       selectAlt? tag alternatives = some body) :
-    CodeReady globals limits scope body := by
-  unfold selectAlt? at selection
-  cases constructorSelection : findCtorBody? tag alternatives with
-  | none =>
-      rw [constructorSelection] at selection
-      exact of_findDefaultBody?_some alternativesReady selection
-  | some constructorBody =>
-      rw [constructorSelection] at selection
-      have bodyEqual : constructorBody = body :=
-        Option.some.inj selection
-      subst body
-      exact of_findCtorBody?_some alternativesReady constructorSelection
+    CodeReady globals limits scope body :=
+  selectAlt?_of_forall (fun _ _ ready => by cases ready; assumption)
+    (fun _ ready => by cases ready; assumption) alternativesReady selection
 
-/--
-Readiness of a case expression transfers to the exact alternative
-selected by the source semantics.
--/
-theorem cases_selected
-    (ready :
-      CodeReady globals limits scope (.cases caseInfo))
-    (selection :
-      selectAlt? tag caseInfo.alts.toList = some body) :
-    CodeReady globals limits scope body := by
-  cases ready with
-  | cases _discriminantReady _casesReady alternativesReady =>
-      exact of_selectAlt?_some alternativesReady selection
+case_selection CodeReady
 
 end CodeReady
 

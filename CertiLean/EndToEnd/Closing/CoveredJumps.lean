@@ -12,20 +12,27 @@ import CertiLean.EndToEnd.Closing.CoveredScalarJoinsEntry
 
 `CoveredModule.jumpsReturning_of_checkedWith` gives the claim below at any `scalarReads` and any
 call check, under a further entry premise that the steps outside the covered bodies keep.
-`CoveredModule.jumpsReturning_of_checked` is its corollary at `ScalarHeapReady`: for a callee of a
-covered module where no name has a signature, whose body passes `checkShapedJumpsOnAt boxes true
-resetCalls resetEntry` at its owned parameters with no selected arm (scalar field reads, user join
-points, jumps to them, and reset blocks whose reuse and delete bodies jump to them), on arguments
+`CoveredModule.jumpsReturning_of_checkedAt` is its corollary at `ScalarHeapReady` for a body that
+may read scalar fields where no name has a signature, and at the trivial premise for a body that
+reads no scalar field, at any signatures and call check (so its body may call the members of its
+module). `CoveredModule.jumpsReturning_of_checked` is its case with scalar field reads: for a
+callee of a covered module where no name has a signature, whose body passes
+`checkShapedJumpsOnAt boxes true resetCalls resetEntry` at its owned parameters with no selected
+arm (scalar field reads, user join points, jumps to them, and reset blocks whose reuse and delete
+bodies jump to them), on arguments
 placed by a heap image whose boxed scalars are below `2 ^ 32` and whose arguments have the shapes
 the check assumes, some world carries the `HeapBoundary` of the image and `ScalarHeapReady` at the
 placed memory, and every closed call of the callee is matched by the call of its generated function
 on the entries of the C arguments at the parameters that are not void, which returns a related
 value, for all programs.
 
-`Closing.Input.coveredJumpsPresentEntryRefines` and `Closing.Input.coveredJumpsEntryRefines` give
-the claims `CoveredScalarJoinsPresentEntryRefines` and (without a void parameter, through
-`Closing.Input.coveredScalarJoinsEntryRefines_of_present`) `CoveredScalarJoinsEntryRefines` of the
-one-declaration module of an input whose callee is emitted with the join points of its body.
+`Closing.Input.coveredJumpsModuleRefines` gives that claim, as
+`CoveredScalarJoinsPresentEntryRefines`, at the certify input header for a callee of any covered
+module with distinct names. `Closing.Input.coveredJumpsPresentEntryRefines`
+and `Closing.Input.coveredJumpsEntryRefines` give the claims `CoveredScalarJoinsPresentEntryRefines`
+and (without a void parameter, through `Closing.Input.coveredScalarJoinsEntryRefines_of_present`)
+`CoveredScalarJoinsEntryRefines` of the one-declaration module of an input whose callee is emitted
+with the join points of its body.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -254,6 +261,148 @@ open CertiLean.CompCert.V318.Concrete.Laws in
 open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
+**A checked body that jumps to its join points returns at the top level on placed arguments, with
+calls when it reads no scalar field (claim level 1, all programs).** For a callee `top` of a covered
+module whose body passes `checkShapedJumpsOnAt boxes scalarReads resetCalls resetEntry … ownedAt
+roomAt 0 … cost …` at its owned parameters with no selected arm and no enclosing join point
+(`checked`), where no name has a signature when the body may read scalar fields (`noCalls`, at
+`scalarReads = true`), with the other premises of `CoveredModule.jumpsReturning_of_checkedWith`:
+some world carries the `HeapBoundary` of the image at `headroom + cost` and `ScalarHeapReady`, and
+every closed call of `top` on the source arguments is matched by the call of its generated function,
+which returns a related value. At `scalarReads = true` it is
+`CoveredModule.jumpsReturning_of_checkedWith` at the further entry premise `ScalarHeapReady`, which
+`CoveredJumpsKeeps.scalarHeap` keeps and `ScalarHeapReady.of_bindParams` gives at the entry; at
+`scalarReads = false`, at the trivial further entry premise (`CoveredJumpsKeeps.trivial`), at any
+signatures, so the body may call the members of its module through `call`.
+-/
+theorem CoveredModule.jumpsReturning_of_checkedAt
+    {P : List (Decl .impure)} {ids : DataRuntimeHeaderClight.Identifiers}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+    (module : CoveredModule ids.release.projection primitives P signatures)
+    (top : JoinedCallee program runtime)
+    (baseContext_eq : top.baseContext = resolved.context runtimeBoundary)
+    (layer : ObjectTagLayer program runtime)
+    (unique : ∀ d ∈ P, d.name = top.declaration.name → d = top.declaration)
+    (notPrimitive :
+      ∀ arguments state finalState result,
+        ¬ primitives.call top.declaration.name arguments state finalState result)
+    (runtimeFacts : CoveredScalarRuntimeFacts program runtime runtimeHeader ids)
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    (lets :
+      ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection ∧
+        Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program ∧
+        program.composites = Laws.GeneratedMain.Clight1Execution.Layout.composites ∧
+        CertiLean.Runtime.BoxingRefinement primitives ∧
+        Nonempty
+          (Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
+    (literals :
+      CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64 ∧
+        Nonempty
+          (Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context
+            runtimeHeader))
+    (constructors :
+      ConstructorRuntimeLayer.Includes runtime program ids.release.projection ∧
+        Nonempty
+          (Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader) ∧
+        ScalarSetRuntimeLayer.Includes runtime program ∧
+        Nonempty (ScalarSetters program runtimeHeader) ∧ primitives.byteOrder = .little)
+    (argumentsEnvironment :
+      ErasedLetProgramEnvironment certified program
+        runtime top.declaration top.directContext top.lowered.function)
+    (structural :
+      JumpStructuralEnvironment program runtime ids.release.projection top.directContext
+        top.lowered .stop
+        (some ⟨(top.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          top.code⟩))
+    {scalarReads : Bool} (noCalls : scalarReads = true → ∀ name, signatures name = none)
+    {resetCalls resetEntry : Bool}
+    (callLaws : CoveredScalarCallLaws primitives resetCalls P signatures)
+    (deleteHeader :
+      resetEntry = true →
+        Nonempty
+          (DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+            runtimeHeader))
+    {boxes : Bool} (boxFacts : boxes = true → TaggedBoxFacts runtime runtimeHeader primitives)
+    {call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat)}
+    (calls : CoveredCallsChecked top.directContext top.lowered.function signatures call)
+    {cost fuel : Nat} {shaped : List FVarId}
+    {layoutsOf : FVarId → Option (List ConstructorLayout)}
+    {fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))}
+    {ownedAt : FVarId → List FVarId} {roomAt : FVarId → Nat}
+    (checked :
+      checkShapedJumpsOnAt boxes scalarReads resetCalls resetEntry top.directContext call ownedAt
+        roomAt 0 shaped fieldLayoutsOf true [] fuel cost layoutsOf
+        (CertiLean.Runtime.ownedArguments (top.declaration.params.toList.map (·.borrow))
+          (top.declaration.params.toList.map (·.fvarId))) [] top.code = true)
+    (inputs : ImageArguments) (initialMemory : Memory.State) {headroom : Nat}
+    (room : 1 + (headroom + cost) < 2 ^ 31)
+    (typed : ParametersTyped top.declaration.params.toList inputs.sources)
+    (fits : ∀ payload, ImageValue.tagged payload ∈ inputs.values → payload < UInt32.size)
+    (fieldsFit :
+      ∀ object ∈ inputs.image, ∀ payload,
+        ImageValue.tagged payload ∈ object.objectFields → payload < UInt32.size)
+    (argumentShapes :
+      ∀ parameter argument, (parameter, argument) ∈ top.declaration.params.toList.zip
+          inputs.sources →
+        ∀ layouts, layoutsOf parameter.fvarId = some layouts →
+          ObjectShape.Holds inputs.image.source.heap (.constructor layouts) argument)
+    (argumentFields :
+      ∀ parameter argument, (parameter, argument) ∈ top.declaration.params.toList.zip
+          inputs.sources →
+        ∀ positions, fieldLayoutsOf parameter.fvarId = some positions →
+          ObjectShape.Holds inputs.image.source.heap (.fields positions) argument)
+    (unshared :
+      ImageUnshared inputs.image
+        (CertiLean.Runtime.ownedArguments
+          (top.declaration.params.toList.map (·.borrow)) inputs.values))
+    (casted :
+      ArgumentsCasted program runtime (inputs.image.target initialMemory).1
+        (top.lowered.function.parameters.map Prod.snd)
+        (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))) :
+    ∃ allocation,
+      HeapBoundary ids.release.projection (LocalBlock HeapImage.noLocals) (fun _ => none)
+          (headroom + cost) allocation inputs.image.source
+          (inputs.image.target initialMemory).1 ∧
+        ScalarHeapReady allocation inputs.image.source (inputs.image.target initialMemory).1 ∧
+        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
+          Source.closedCall (rt := Runtime.model primitives) P primitives.call
+              Source.Model.enter Source.Model.leave top.declaration.name inputs.sources
+              inputs.image.source finalState result →
+          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
+            continuation.IsCall →
+            ∃ resultValue finalMemory finalAllocation traces,
+              ClightSemantics.Steps (clightModel program runtime)
+                  (Clight1FunctionEntry program runtime)
+                  (.calling (.internal top.lowered.function)
+                    (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
+                    continuation (inputs.image.target initialMemory).1)
+                  traces
+                  (.returning resultValue continuation.callContinuation finalMemory) ∧
+                allocation.Extends finalAllocation ∧
+                finalAllocation.ValueRelation result resultValue := by
+  cases scalarReads with
+  | false =>
+    exact module.jumpsReturning_of_checkedWith (scalarReads := false) top baseContext_eq layer
+      unique notPrimitive runtimeFacts decrementRefinement lets literals constructors
+      argumentsEnvironment structural CoveredJumpsKeeps.trivial nofun callLaws deleteHeader
+      boxFacts calls checked inputs initialMemory room typed fits fieldsFit argumentShapes
+      argumentFields (fun _ _ _ _ _ _ _ _ _ _ _ => trivial) unshared casted
+  | true =>
+    exact module.jumpsReturning_of_checkedWith (scalarReads := true) top baseContext_eq layer
+      unique notPrimitive runtimeFacts decrementRefinement lets literals constructors
+      argumentsEnvironment structural (CoveredJumpsKeeps.scalarHeap (noCalls rfl)) (fun _ => id)
+      callLaws deleteHeader boxFacts calls checked inputs initialMemory room typed fits fieldsFit
+      argumentShapes argumentFields
+      (fun _ binding _ _ _ _ _ scalarHeap relation extension preservation =>
+        ScalarHeapReady.of_bindParams scalarHeap relation binding extension preservation)
+      unshared casted
+
+open CertiLean.EmitC.GeneratedMain in
+open CertiLean.EmitC.RuntimeRefinement in
+open CertiLean.CompCert.V318.Concrete.Laws in
+open CertiLean.Simulation.Concrete.Heap in
+open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
+/--
 **A checked body that jumps to its join points returns at the top level on placed arguments (claim
 level 1, all programs).** For a callee `top` of a covered module where no name has a signature
 (`noCalls`), whose body passes `checkShapedJumpsOnAt boxes true resetCalls resetEntry … ownedAt
@@ -265,9 +414,7 @@ declares `lean_del_object` when `resetEntry = true` (`deleteHeader`), with the c
 and the header premises of `CoveredModule.scalarJoinsReturning_of_checkedWithAt`: some world carries
 the `HeapBoundary` of the image at `headroom + cost` and `ScalarHeapReady`, and every closed call of
 `top` on the source arguments is matched by the call of its generated function, which returns a
-related value. It is `CoveredModule.jumpsReturning_of_checkedWith` at the further entry premise
-`ScalarHeapReady`, which `CoveredJumpsKeeps.scalarHeap` keeps and `ScalarHeapReady.of_bindParams`
-gives at the entry.
+related value. It is `CoveredModule.jumpsReturning_of_checkedAt` at `scalarReads = true`.
 -/
 theorem CoveredModule.jumpsReturning_of_checked
     {P : List (Decl .impure)} {ids : DataRuntimeHeaderClight.Identifiers}
@@ -374,13 +521,10 @@ theorem CoveredModule.jumpsReturning_of_checked
                   (.returning resultValue continuation.callContinuation finalMemory) ∧
                 allocation.Extends finalAllocation ∧
                 finalAllocation.ValueRelation result resultValue :=
-  module.jumpsReturning_of_checkedWith top baseContext_eq layer unique notPrimitive runtimeFacts
+  module.jumpsReturning_of_checkedAt top baseContext_eq layer unique notPrimitive runtimeFacts
     decrementRefinement lets literals constructors argumentsEnvironment structural
-    (CoveredJumpsKeeps.scalarHeap noCalls) (fun _ => id) callLaws deleteHeader boxFacts calls
-    checked inputs initialMemory room typed fits fieldsFit argumentShapes argumentFields
-    (fun _ binding _ _ _ _ _ scalarHeap relation extension preservation =>
-      ScalarHeapReady.of_bindParams scalarHeap relation binding extension preservation)
-    unshared casted
+    (fun _ => noCalls) callLaws deleteHeader boxFacts calls checked inputs initialMemory room typed
+    fits fieldsFit argumentShapes argumentFields unshared casted
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -427,6 +571,92 @@ theorem coveredScalarJoinsEntryRefines_of_present {program : CheckedProgram}
   exact claim
 
 /--
+**A body that jumps to its join points has the covered claim at the certify input header.** For an
+input evaluated with the inline-closure header (`inline`), a covered module `P` with distinct names
+(`nodup`), a joined callee in `P` with the base context of the input, a member of the function
+section with a non-boxed entry, whose body passes `checkShapedJumpsOnAt boxes scalarReads
+resetCalls resetEntry` with the call check `call` at its owned parameters with no selected arm and
+no enclosing join point (`checked`), where no name has a signature when the body may read scalar
+fields (`noCalls`, at `scalarReads = true`), and whose name no modeled extern takes: the
+declaration of the callee has the claim `CoveredScalarJoinsPresentEntryRefines` at its function,
+cost `budget` and the shapes `layoutsOf` and `fieldLayoutsOf` in `P`, the conclusion of
+`CoveredModule.jumpsReturning_of_checkedAt` at the generated-main projection identifiers, with
+every runtime fact discharged at that header (`inlineHeaderFacts`), the facts that a tagged box
+needs (`inlineTaggedBoxFacts`), the deletion header of the build, the image laws of the closed calls
+`Source.Model.prims_closeCallsAt_callImages` and their frame law `CallContract.around` at
+`Source.Model.prims_closeCallsAt_frameOut`.
+-/
+theorem coveredJumpsModuleRefines (input : Input) (inline : input.inlineClosure = true)
+    {P : List (Decl .impure)}
+    {signatures : Name → Option (CountedSignature input.programCertificate
+      (input.headerProgram inline) (input.headerRuntime inline))}
+    (module :
+      CoveredModule Program.GeneratedMainInlineHeader.identifiers.projection
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) P signatures)
+    (nodup : (P.map (·.name)).Nodup)
+    (callee : JoinedCallee (input.headerProgram inline) (input.headerRuntime inline))
+    (baseContext_eq : callee.baseContext = input.resolved.context input.runtime)
+    (mem : callee.declaration ∈ P)
+    (member :
+      EmittedFunctionSectionMember input.resolved input.runtime callee.declaration
+        callee.placement)
+    (notBoxed :
+      ¬((input.resolved.context input.runtime).closureMaxArgs < callee.declaration.params.size ∧
+        member.info.boxedName = true))
+    {scalarReads : Bool} (noCalls : scalarReads = true → ∀ name, signatures name = none)
+    {boxes resetCalls resetEntry : Bool}
+    {call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat)}
+    (calls : CoveredCallsChecked callee.directContext callee.lowered.function signatures call)
+    {fuel budget : Nat} {shaped : List FVarId}
+    {layoutsOf : FVarId → Option (List ConstructorLayout)}
+    {fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))}
+    {ownedAt : FVarId → List FVarId} {roomAt : FVarId → Nat}
+    (checked :
+      checkShapedJumpsOnAt boxes scalarReads resetCalls resetEntry callee.directContext call
+        ownedAt roomAt 0 shaped fieldLayoutsOf true [] fuel budget layoutsOf
+        (CertiLean.Runtime.ownedArguments (callee.declaration.params.toList.map (·.borrow))
+          (callee.declaration.params.toList.map (·.fvarId))) [] callee.code = true)
+    (notExtern : callee.declaration.name ∉ Source.primNames) :
+    CoveredScalarJoinsPresentEntryRefines (input.headerProgram inline) (input.headerRuntime inline)
+      Program.GeneratedMainInlineHeader.identifiers.projection
+      (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) P callee.declaration
+      callee.lowered.function budget layoutsOf fieldLayoutsOf := by
+  intro inputs initialMemory headroom room typed fits fieldsFit argumentShapes argumentFields
+    unshared casted
+  obtain ⟨ids, projection, includes, decrementRefinement, ⟨incrementHeader⟩, ⟨decrementHeader⟩,
+      lets, literals, constructors, certificate, objectLayout, namesNodup, ⟨tagHeader⟩⟩ :=
+    inlineHeaderFacts input inline P
+  have module' :
+      CoveredModule ids.release.projection
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) P signatures :=
+    projection ▸ module
+  rw [projection]
+  exact module'.jumpsReturning_of_checkedAt callee baseContext_eq
+    (ObjectTagLayer.header input.programCertificate [] (input.inlineHeader_build_eq inline)
+      (DataRuntimeIncludes.dataRuntime _ _ _).isScalar)
+    (fun _ inP named => Source.eq_of_mem_of_name_eq nodup inP mem named)
+    (fun _ _ _ _ primitive => notExtern (Source.Model.Prim.mem_primNames primitive))
+    ⟨includes, incrementHeader, decrementHeader, certificate, objectLayout, namesNodup, tagHeader,
+      GetterMembers.ofProgram input.programCertificate [] (input.inlineHeader_build_eq inline)⟩
+    decrementRefinement lets literals constructors
+    ⟨module.input_eq, by rw [callee.context_eq, baseContext_eq], callee.functionNames⟩
+    (.ofCertifiedPresent
+      (root := ⟨callee.declaration.params.toList.filter fun parameter =>
+        !parameter.type.isVoid, callee.code⟩)
+      input.valid.translationUnit.envelope.functionSection member notBoxed rfl)
+    noCalls
+    ⟨fun _ _ _ _ _ _ run =>
+      Source.Model.prims_closeCallsAt_callImages (GlobalInfo.ofDecls P) P 3 run,
+      fun _ => CertiLean.Runtime.CallContract.around module'.coveredCallRuns.contract
+        (Source.Model.prims_closeCallsAt_frameOut (GlobalInfo.ofDecls P) P)⟩
+    (fun _ => GeneratedMain.InlineRuntimeHeaderClight.externalBoundaryCertificate_of_build _ _ _
+      (DeleteHeaderClight.spec _)
+      (GeneratedMain.InlineRuntimeHeaderClight.mem_externalSpecs (by mem_by_index) (by decide))
+      (input.inlineHeader_build_eq inline))
+    (fun _ => input.inlineTaggedBoxFacts inline P) calls checked inputs initialMemory room typed
+    fits fieldsFit argumentShapes argumentFields unshared casted
+
+/--
 **A call-free body that jumps to its join points has the covered claim from the arguments its C
 function takes, for all programs.** For an input evaluated with the inline-closure header whose
 body is of the line route with join points (`ready`) and whose entry takes its arguments unboxed
@@ -434,11 +664,9 @@ body is of the line route with join points (`ready`) and whose entry takes its a
 check that accepts no call at its owned parameters, no selected arm and no enclosing join point
 (`checked`): the declaration of the input has the claim `CoveredScalarJoinsPresentEntryRefines` at
 its function, cost `budget` and the shapes `layoutsOf` and `fieldLayoutsOf`, in the module of that
-one declaration. It is `CoveredModule.jumpsReturning_of_checked` at the joined callee
-`JoinLineCalleeReady.joinedCallee` of the input, the module of that one declaration with no
-signatures (`noneCoveredModule`), the header facts `inlineHeaderFacts`, the facts that a tagged box
-needs at that header (`inlineTaggedBoxFacts`), the deletion header of the build and the image and
-frame laws of the closed calls.
+one declaration. It is `coveredJumpsModuleRefines` at the joined callee
+`JoinLineCalleeReady.joinedCallee` of the input and the module of that one declaration with no
+signatures (`noneCoveredModule`).
 -/
 theorem coveredJumpsPresentEntryRefines (input : Input) (inline : input.inlineClosure = true)
     (ready : input.JoinLineCalleeReady) (unboxed : input.unboxedCheck = true)
@@ -458,50 +686,10 @@ theorem coveredJumpsPresentEntryRefines (input : Input) (inline : input.inlineCl
       [input.declaration] input.declaration input.function budget layoutsOf fieldLayoutsOf := by
   haveI := input.sameInput_headerProgram inline
   let callee := ready.joinedCallee (input.headerProgram inline) (input.headerRuntime inline)
-  intro inputs initialMemory headroom room typed fits fieldsFit argumentShapes argumentFields
-    unshared casted
-  obtain ⟨ids, projection, includes, decrementRefinement, ⟨incrementHeader⟩, ⟨decrementHeader⟩,
-      lets, literals, constructors, certificate, objectLayout, namesNodup, ⟨tagHeader⟩⟩ :=
-    inlineHeaderFacts input inline [input.declaration]
-  have module := input.noneCoveredModule inline [input.declaration]
-  have module' :
-      CoveredModule ids.release.projection
-        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
-        [input.declaration]
-        (fun _ => none : Name → Option (CountedSignature input.programCertificate
-          (input.headerProgram inline) (input.headerRuntime inline))) :=
-    projection ▸ module
-  rw [projection]
-  exact module'.jumpsReturning_of_checked callee rfl
-    (ObjectTagLayer.header input.programCertificate [] (input.inlineHeader_build_eq inline)
-      (DataRuntimeIncludes.dataRuntime _ _ _).isScalar)
-    (fun _ inP named =>
-      Source.eq_of_mem_of_name_eq (by simp) inP (List.mem_singleton_self _) named)
-    (fun _ _ _ _ primitive => notExtern (Source.Model.Prim.mem_primNames primitive))
-    ⟨includes, incrementHeader, decrementHeader, certificate, objectLayout, namesNodup, tagHeader,
-      GetterMembers.ofProgram input.programCertificate [] (input.inlineHeader_build_eq inline)⟩
-    decrementRefinement lets literals constructors
-    ⟨module.input_eq, by rw [callee.context_eq]; rfl, callee.functionNames⟩
-    (.ofCertifiedPresent
-      (root := ⟨callee.declaration.params.toList.filter fun parameter =>
-        !parameter.type.isVoid, callee.code⟩)
-      input.valid.translationUnit.envelope.functionSection
-      (callee.sectionMember input.declaration_mem rfl)
-      (fun boxed => Nat.not_lt.mpr (of_decide_eq_true unboxed) boxed.1) rfl)
-    (fun _ => rfl)
-    ⟨fun _ _ _ _ _ _ run =>
-      Source.Model.prims_closeCallsAt_callImages (GlobalInfo.ofDecls [input.declaration])
-        [input.declaration] 3 run,
-      fun _ => CertiLean.Runtime.CallContract.around module'.coveredCallRuns.contract
-        (Source.Model.prims_closeCallsAt_frameOut (GlobalInfo.ofDecls [input.declaration])
-          [input.declaration])⟩
-    (fun _ => GeneratedMain.InlineRuntimeHeaderClight.externalBoundaryCertificate_of_build _ _ _
-      (DeleteHeaderClight.spec _)
-      (GeneratedMain.InlineRuntimeHeaderClight.mem_externalSpecs (by mem_by_index) (by decide))
-      (input.inlineHeader_build_eq inline))
-    (fun _ => input.inlineTaggedBoxFacts inline [input.declaration]) CoveredCallsChecked.none
-    checked inputs initialMemory room typed fits fieldsFit argumentShapes argumentFields unshared
-    casted
+  exact input.coveredJumpsModuleRefines inline (input.noneCoveredModule inline _) (by simp) callee
+    rfl (List.mem_singleton_self _) (callee.sectionMember input.declaration_mem rfl)
+    (fun boxed => Nat.not_lt.mpr (of_decide_eq_true unboxed) boxed.1) (fun _ _ => rfl)
+    CoveredCallsChecked.none checked notExtern
 
 /--
 **A call-free body that jumps to its join points has the covered claim, for all programs.** As

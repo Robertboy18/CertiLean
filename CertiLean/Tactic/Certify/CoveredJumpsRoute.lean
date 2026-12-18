@@ -8,11 +8,13 @@ import CertiLean.EndToEnd.Closing.CoveredJumps
 /-!
 # The tables of the covered route with jumps
 
-The covered route with reset blocks (`CoveredJoinsRoute`) takes, last, a call-free body whose join
-points are declared by `.jp` and reached by jumps: `checkShapedJumpsOnAt` at `scalarReads = true`,
-`resetCalls = true` and `resetEntry = true` (Body/CoveredJumpsReset.lean), whose claim is
-`Closing.Input.coveredJumpsEntryRefines` (EndToEnd/Closing/CoveredJumps.lean). That check takes two
-tables: the owned locals `ownedAt j` at the entry of each join point `j` and the headroom
+The covered route with reset blocks (`CoveredJoinsRoute`) takes, last, a body whose join points are
+declared by `.jp` and reached by jumps: `checkShapedJumpsOnAt` at `resetCalls = true` and
+`resetEntry = true` (Body/CoveredJumpsReset.lean), for a call-free body at `scalarReads = true`,
+whose claim is `Closing.Input.coveredJumpsEntryRefines` (EndToEnd/Closing/CoveredJumps.lean), and
+for a body that calls the other members of its module at `scalarReads = false`, whose claim is
+`Closing.Input.coveredJumpsMembersRefines` (EndToEnd/Closing/CoveredJumpsMembers.lean). That check
+takes two tables: the owned locals `ownedAt j` at the entry of each join point `j` and the headroom
 `roomAt j` of its body. This module computes them, at the meta level, before the kernel steps:
 
 * `binders`, `joinScopes` and `objectLocals`: the binders of a body with their types, its join
@@ -92,21 +94,24 @@ structure Tables where
 def Tables.at {α : Type} (table : List (FVarId × α)) (default : α) (j : FVarId) : α :=
   ((table.find? (·.1 == j)).map (·.2)).getD default
 
-/-- The tables of `checkShapedJumpsOnAt boxes true true true` with the call check that accepts no
-call for the body `code` of `declaration` in the emitter context `context`, at the layouts
-`layoutsOf` and field layouts `fieldLayoutsOf`, the parameters and owned parameters of the
-declaration, no selected arm and the fuel `fuel`: the owned table of `ownedOf` at the object locals;
-for each join point (in the order of `joinScopes`), the least headroom at most the number of nodes
-of `code` at which `checkCoveredJumpsOnAt true` accepts its body from its owned table and the join
-points in scope, and headroom 0 for a join point with none, such as the join points of a reset
-block, which the check takes through `checkResetPrefixJumpsAt`; and the least budget at most that
-number at which the check accepts the body. `none` when the body has no such budget; each search
-asks the check at the largest value first and stops there when it fails. -/
-def tables? (boxes : Bool) (context : Direct.Context) (declaration : Decl .impure)
-    (code : Code .impure) (layoutsOf : FVarId → Option (List ConstructorLayout))
-    (fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))) (fuel : Nat) :
+/-- The tables of `checkShapedJumpsOnAt boxes scalarReads true true` with the call check `call`
+for the body `code` of `declaration` in the emitter context `context`, at the layouts `layoutsOf`
+and field layouts `fieldLayoutsOf`, the parameters and owned parameters of the declaration, no
+selected arm and the fuel `fuel`: the owned table of `ownedOf` at the object locals; for each join
+point (in the order of `joinScopes`), the least headroom at most `most` at which
+`checkCoveredJumpsOnAt scalarReads` accepts its body from its owned table and the join points in
+scope, and headroom 0 for a join point with none, such as the join points of a reset block, which
+the check takes through `checkResetPrefixJumpsAt`; and the least budget at most `most` at which the
+check accepts the body. `none` when the body has no such budget; each search asks the check at the
+largest value first and stops there when it fails. The route takes `scalarReads = true` with the
+call check that accepts no call and `most` the number of nodes of `code`, and `scalarReads = false`
+with the call check of the members of the module of the declaration. -/
+def tables? (boxes scalarReads : Bool) (context : Direct.Context)
+    (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
+    (declaration : Decl .impure) (code : Code .impure)
+    (layoutsOf : FVarId → Option (List ConstructorLayout))
+    (fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))) (fuel most : Nat) :
     Option Tables := do
-  let most := code.size
   let least (check : Nat → Bool) : Option Nat :=
     if check most then (List.range (most + 1)).find? check else none
   let objects := objectLocals declaration code
@@ -114,7 +119,7 @@ def tables? (boxes : Bool) (context : Direct.Context) (declaration : Decl .impur
   let ownedAt := Tables.at owned []
   let rooms := (joinScopes [] code).foldl (init := []) fun rooms (join, joins) =>
     match least fun room =>
-        checkCoveredJumpsOnAt true context (fun _ _ => none) ownedAt
+        checkCoveredJumpsOnAt scalarReads context call ownedAt
           (Tables.at ((join.fvarId, room) :: rooms) 0) 0 joins fuel room (ownedAt join.fvarId)
           join.value with
     | some room => (join.fvarId, room) :: rooms
@@ -122,8 +127,8 @@ def tables? (boxes : Bool) (context : Direct.Context) (declaration : Decl .impur
   let parameters := declaration.params.toList
   let shaped := parameters.map (·.fvarId)
   let cost ← least fun budget =>
-    checkShapedJumpsOnAt boxes true true true context (fun _ _ => none) ownedAt (Tables.at rooms 0)
-      0 shaped fieldLayoutsOf true [] fuel budget layoutsOf
+    checkShapedJumpsOnAt boxes scalarReads true true context call ownedAt (Tables.at rooms 0) 0
+      shaped fieldLayoutsOf true [] fuel budget layoutsOf
       (CertiLean.Runtime.ownedArguments (parameters.map (·.borrow)) shaped) [] code
   return { owned, rooms, cost }
 

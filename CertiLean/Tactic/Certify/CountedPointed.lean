@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.EndToEnd.Closing.ClosureContractsReached
 import CertiLean.EndToEnd.Closing.ClosureOwnedInitial
 import CertiLean.EndToEnd.Closing.ClosureRootsReached
 import CertiLean.Simulation.Concrete.Closure.OwnedPapCasesAt
@@ -43,7 +44,11 @@ when the body keeps no parameter, the owned and spine forms drop `ArgumentsReady
 (`ModuleEntryClosureOwnedUnkeptRefines`, `ModuleEntryClosureSpinesUnkeptRefines`), and otherwise
 they add the run at kept arguments held as roots by emitted constructor and closure allocations, with
 no `ArgumentsReady` premise there (`ModuleEntryClosureOwnedRootsRefines`,
-`ModuleEntryClosureSpinesRootsRefines`).
+`ModuleEntryClosureSpinesRootsRefines`). The claim of a body whose arms call the functions of a
+contract map (`ModuleEntryClosureContractsRefines`, not pointed) is stated at reached memories too
+(`ModuleEntryClosureContractsReachedRefines`): the run from every reached memory at the runtime of
+the ghost of the caller's world and heap, with no premise on that memory, on the counts or on the
+tie of the world (`ModuleEntryClosureContractsRefines.reachedRefines`).
 
 Every constructor of `ClosureOwnedBodyReady` takes the last index as an argument that only the
 owned call nodes constrain, so the certificate of a callee with no call, built at the default
@@ -281,8 +286,11 @@ owned and spine forms whose selector `keep` keeps no parameter (`keepsNone?`), t
 `ArgumentsReady` at reached memories (`….unkept`: `ModuleEntryClosureOwnedUnkeptRefines`,
 `ModuleEntryClosureSpinesUnkeptRefines`), and for the others the claim that adds the run at kept
 arguments held as roots by emitted allocations (`….rootsRefines`:
-`ModuleEntryClosureOwnedRootsRefines`, `ModuleEntryClosureSpinesRootsRefines`); any other claim, or an owned or spine claim whose room is
-not a numeral below `2 ^ 31 - 1`, and its proof unchanged. -/
+`ModuleEntryClosureOwnedRootsRefines`, `ModuleEntryClosureSpinesRootsRefines`); the claim with
+contract calls at reached memories (`ModuleEntryClosureContractsReachedRefines`) of a claim with
+contract calls and its proof by `ModuleEntryClosureContractsRefines.reachedRefines` with the bound
+of the room; any other claim, or an owned, spine or contract claim whose room is not a numeral
+below `2 ^ 31 - 1`, and its proof unchanged. -/
 def reachedClaim (claim : Expr) (proof : Expr → Expr) : Expr × (Expr → Expr) :=
   let arguments := claim.getAppArgs
   let wrap (reached strengthen : Name) (extra : Array Expr) : Expr × (Expr → Expr) :=
@@ -317,6 +325,12 @@ def reachedClaim (claim : Expr) (proof : Expr → Expr) : Expr × (Expr → Expr
         ``ModuleEntryClosureSpinesUnkeptRefines ``ModuleEntryClosureSpinesReachedRefines.unkept
         ``ModuleEntryClosureSpinesRootsRefines ``ModuleEntryClosureSpinesReachedRefines.rootsRefines
     | none => (claim, proof)
+  | some ``ModuleEntryClosureContractsRefines =>
+    match roomFits? arguments[13]? with
+    | some fits =>
+      wrap ``ModuleEntryClosureContractsReachedRefines
+        ``ModuleEntryClosureContractsRefines.reachedRefines #[fits]
+    | none => (claim, proof)
   | _ => (claim, proof)
 
 /-- The claim `conclusion` and the map of its proofs: when `pointed`, at the arguments of
@@ -330,10 +344,12 @@ def reachedClaim (claim : Expr) (proof : Expr → Expr) : Expr × (Expr → Expr
 with the inline-closure header, `Closing.Input.emptyInitialWorld` otherwise; at
 `ModuleEntryClosureSpinesRefinesTo` with spines, `ModuleEntryClosureSpinesInitialRefines`, the
 proof paired with `ClosureHeapInitial.of_world` at that world; each of the three then stated at
-reached memories (`reachedClaim`); otherwise `conclusion` and the identity. -/
+reached memories (`reachedClaim`); otherwise, when not `pointed`, `reachedClaim` of `conclusion`
+and the identity (the claim with contract calls at reached memories), else `conclusion` and the
+identity. -/
 def initialClaim {α : Type} (pointed : Bool) (inputE : Expr) (inline? : Option (Name × α))
     (conclusion : Expr) : Expr × (Expr → Expr) :=
-  if !pointed then (conclusion, id) else
+  if !pointed then reachedClaim conclusion id else
   let world := match inline? with
     | some (inline, _) =>
       mkApp2 (mkConst ``Closing.Input.emptyInitialWorld_header) inputE (mkConst inline)

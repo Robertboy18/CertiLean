@@ -85,6 +85,15 @@ example :=
       (Closing.Input.headerRuntime keepOr.certified.input keepOr.certified.inline_closure)
       _ _ keepOr.certified.function keepOr.certified.declaration keepOr.certified.code 0)
 
+/-- `certilean` adds the same claim as `keepOr.certified.refines_reached`, beside `refines`
+(`WarmReached.add?`, at the room of the entry headroom). -/
+example :=
+  (keepOr.certified.refines_reached :
+    ArgumentsCountedStaticReachedAt
+      (Closing.Input.headerProgram keepOr.certified.input keepOr.certified.inline_closure)
+      (Closing.Input.headerRuntime keepOr.certified.input keepOr.certified.inline_closure)
+      _ _ keepOr.certified.function keepOr.certified.declaration keepOr.certified.code 0)
+
 end
 
 section
@@ -99,6 +108,15 @@ theorem sumSwap_staticReached : type_of% (sumSwap.certified.refines.staticReache
 program and the runtime of the inline-closure header. -/
 example :=
   (sumSwap_staticReached :
+    TaggedArgumentsCountedStaticReachedAt
+      (Closing.Input.headerProgram sumSwap.certified.input sumSwap.certified.inline_closure)
+      (Closing.Input.headerRuntime sumSwap.certified.input sumSwap.certified.inline_closure)
+      _ _ sumSwap.certified.function sumSwap.certified.declaration sumSwap.certified.code 0)
+
+/-- `certilean` adds the same claim as `sumSwap.certified.refines_reached`, beside `refines`
+(`WarmReached.add?`, at the room of the entry headroom). -/
+example :=
+  (sumSwap.certified.refines_reached :
     TaggedArgumentsCountedStaticReachedAt
       (Closing.Input.headerProgram sumSwap.certified.input sumSwap.certified.inline_closure)
       (Closing.Input.headerRuntime sumSwap.certified.input sumSwap.certified.inline_closure)

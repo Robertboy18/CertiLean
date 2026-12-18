@@ -700,12 +700,9 @@ theorem lowerUnboxUInt32Function_generatedMain
         LeanObjectTagClight.uint32Type)
       rfl typeLowering)
 
-/--
-The real emission of `let y : UInt32 := unbox x` is one assignment whose LP64
-lowering is `{ ; t = lean_unbox_uint32(x); } y = t;`, with the generated-main
-`lean_unbox_uint32` designator and the generated local read of `x`.
--/
-theorem unboxUInt32Lowering
+section UnboxUInt32Lowering
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {directContext : Direct.Context}
@@ -718,6 +715,16 @@ theorem unboxUInt32Lowering
     {memory : Memory.State}
     {valueId : FVarId}
     {sourceValue : CertiLean.Runtime.Value}
+
+include program runtime directContext loweringState targetLocals targetTemps allocation memory
+    valueId sourceValue
+
+/--
+The real emission of `let y : UInt32 := unbox x` is one assignment whose LP64
+lowering is `{ ; t = lean_unbox_uint32(x); } y = t;`, with the generated-main
+`lean_unbox_uint32` designator and the generated local read of `x`.
+-/
+theorem unboxUInt32Lowering
     {declaration : LetDecl .impure}
     (destination :
       LetLocal directContext LP64ClightContext.context
@@ -818,18 +825,6 @@ object-pointer parameter type, to the target value read from the
 object-pointer local `x`.
 -/
 theorem unboxUInt32Argument
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {valueId : FVarId}
-    {sourceValue : CertiLean.Runtime.Value}
     (argumentRead :
       AllocationCapturedLocalRead program runtime directContext loweringState
         targetLocals targetTemps allocation memory valueId sourceValue)
@@ -842,6 +837,8 @@ theorem unboxUInt32Argument
       [argumentRead.targetValue] :=
   .cons argumentRead.evaluation
     (argumentRead.toTargetRead.objectPointerCast sourceType) .nil
+
+end UnboxUInt32Lowering
 
 /-- The impure types whose `unbox` the emitter lowers to `lean_unbox` followed by a narrowing
 assignment: `UInt8` (the type of `Bool`) at the surface type `uint8_t` and the unsigned C size

@@ -126,7 +126,7 @@ structure ImportedAssignmentExecutionResources
     GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
       initialMemory shape.functionIdentifier
       [ScalarClight.uint8Type]
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention
   builtinValue : model.Value
   builtinArgument : model.Value
@@ -155,7 +155,7 @@ structure ImportedAssignmentExecutionResources
                 (GeneratedMain.resultExpression context
                   data.body.resultIdentifier)
                 (.tempVariable shape.resultTemporary
-                  (GeneratedMain.objectPointerType context)))
+                  (InitializationHeaderClight.objectPointerType context)))
               continuation))
           initialMemory)
         calleeTraces
@@ -165,7 +165,7 @@ structure ImportedAssignmentExecutionResources
               (GeneratedMain.resultExpression context
                 data.body.resultIdentifier)
               (.tempVariable shape.resultTemporary
-                (GeneratedMain.objectPointerType context)))
+                (InitializationHeaderClight.objectPointerType context)))
             continuation)
           locals (temps.set shape.resultTemporary resultValue) callMemory)
   evaluateResult :
@@ -174,7 +174,7 @@ structure ImportedAssignmentExecutionResources
       (GeneratedMain.resultExpression context data.body.resultIdentifier)
       resultBlock resultOffset resultBitfield
   castResult :
-    model.cast resultValue (GeneratedMain.objectPointerType context)
+    model.cast resultValue (InitializationHeaderClight.objectPointerType context)
         (GeneratedMain.resultExpression context
           data.body.resultIdentifier).typeOf callMemory =
       some convertedResult
@@ -237,7 +237,7 @@ noncomputable def ImportedAssignmentExecutionResources.toGenerated
       (.assign
         (GeneratedMain.resultExpression context data.body.resultIdentifier)
         (.tempVariable shape.resultTemporary
-          (GeneratedMain.objectPointerType context)))
+          (InitializationHeaderClight.objectPointerType context)))
   traces :=
     model.emptyTrace ::
       ([model.emptyTrace, model.emptyTrace, model.emptyTrace] ++
@@ -258,7 +258,7 @@ noncomputable def ImportedAssignmentExecutionResources.toGenerated
             shape.functionIdentifier)
           [builtinExpression data]
           [ScalarClight.uint8Type]
-          (GeneratedMain.objectPointerType context)
+          (InitializationHeaderClight.objectPointerType context)
           Clight.defaultCallingConvention
           (GeneratedMain.resultExpression context
             data.body.resultIdentifier) := by
@@ -306,7 +306,7 @@ structure ImportedGuardExecutionResources
   target :
     GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
       initialMemory shape.functionIdentifier
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       ScalarClight.boolType Clight.defaultCallingConvention
   argumentValue : model.Value
   conditionValue : model.Value
@@ -319,7 +319,7 @@ structure ImportedGuardExecutionResources
     model.cast argumentValue
         (GeneratedMain.resultExpression context
           data.body.resultIdentifier).typeOf
-        (GeneratedMain.objectPointerType context) initialMemory =
+        (InitializationHeaderClight.objectPointerType context) initialMemory =
       some argumentValue
   executeCallee :
     ∀ (functionEntry : ClightSemantics.FunctionEntry model)
@@ -444,7 +444,7 @@ noncomputable def ImportedGuardExecutionResources.toGenerated
           (GeneratedMainSimulation.resultIsOkFunction context shape.functionIdentifier)
           [GeneratedMain.resultExpression context
             data.body.resultIdentifier]
-          [GeneratedMain.objectPointerType context]
+          [InitializationHeaderClight.objectPointerType context]
           ScalarClight.boolType Clight.defaultCallingConvention := {
       calledFunction := resources.target.calledFunction
       functionValue := resources.target.functionValue
@@ -526,7 +526,7 @@ structure ImportedDecrementExecutionResources
   target :
     GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
       initialMemory shape.functionIdentifier
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       .void Clight.defaultCallingConvention
   argumentValue : model.Value
   calleeTraces : List model.Trace
@@ -538,7 +538,7 @@ structure ImportedDecrementExecutionResources
     model.cast argumentValue
         (GeneratedMain.resultExpression context
           data.body.resultIdentifier).typeOf
-        (GeneratedMain.objectPointerType context) initialMemory =
+        (InitializationHeaderClight.objectPointerType context) initialMemory =
       some argumentValue
   executeCallee :
     ∀ (functionEntry : ClightSemantics.FunctionEntry model)
@@ -607,7 +607,7 @@ noncomputable def ImportedDecrementExecutionResources.toGenerated
           initialMemory finalMemory
           (GeneratedMainSimulation.voidObjectArgumentFunction context shape.functionIdentifier)
           [GeneratedMain.resultExpression context data.body.resultIdentifier]
-          [GeneratedMain.objectPointerType context]
+          [InitializationHeaderClight.objectPointerType context]
           .void Clight.defaultCallingConvention := by
       simpa only [GeneratedMainSimulation.voidObjectArgumentFunction,
         GeneratedMainSimulation.voidObjectArgumentFunctionType] using
@@ -1475,11 +1475,11 @@ noncomputable def initializeSelectedModuleCallInAdapter
     (setupResult : model.Value)
     (resultCasted :
       ClightSemantics.CastedValue model
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         initializer.remainder.terminal.returnedValue)
     (assignResult :
       model.assign
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         moduleCallMemory resources.allocationResources.resultBlock
         model.zeroOffset model.fullBitfield
         initializer.remainder.terminal.returnedValue
@@ -1500,7 +1500,7 @@ noncomputable def initializeSelectedModuleCallInAdapter
         mainData.moduleFunctionIdentifier)
       [ScalarClight.one]
       [ScalarClight.uint8Type]
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention
       (GeneratedMain.resultExpression context
         mainData.resultIdentifier) := by
@@ -1513,7 +1513,7 @@ noncomputable def initializeSelectedModuleCallInAdapter
       (.assign
         (GeneratedMain.resultExpression context mainData.resultIdentifier)
         (.tempVariable mainData.moduleResultTemporary
-          (GeneratedMain.objectPointerType context)))
+          (InitializationHeaderClight.objectPointerType context)))
       (.sequence
         (Clight.Statement.sourceSeq mainData.afterModule)
         continuation)
@@ -1668,11 +1668,11 @@ noncomputable def initializationPrefixWithSelectedModuleInAdapter
         setupAssignmentMemory)
     (moduleResultCasted :
       ClightSemantics.CastedValue model
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         initializer.remainder.terminal.returnedValue)
     (assignModuleResult :
       model.assign
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         moduleCallMemory resources.allocationResources.resultBlock
         model.zeroOffset model.fullBitfield
         initializer.remainder.terminal.returnedValue

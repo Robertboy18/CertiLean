@@ -414,14 +414,9 @@ theorem afterSetupLexicalEntry
 
 end LetCallOutcome
 
-namespace AllocationEntryInvariant
+section AfterSetupLetCall
 
-/--
-Advance the recursive invariant through one helper-call let whose call runs after a setup from
-the temporaries, world and memory of the entry to `targetTemps`, `allocation` and `initialMemory`, and
-from its lowering state `entryState` to the lowering state `loweringState` of the fresh temporary.
--/
-theorem afterSetupLetCall
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -448,6 +443,18 @@ theorem afterSetupLetCall
     {surfaceStatement : Surface.Statement}
     {clightStatement : Clight.Statement}
     {root : Option LexicalRoot}
+
+include program runtime projectionIds targetLocals entryTemps targetTemps entryAllocation allocation
+    sourceState evaluatedState entryMemory initialMemory directContext entryState loweringState
+    declaration next sourceJoins destination resultType fresh sourceResult surfaceStatement
+    clightStatement root
+
+/--
+Advance the recursive invariant through one helper-call let whose call runs after a setup from
+the temporaries, world and memory of the entry to `targetTemps`, `allocation` and `initialMemory`, and
+from its lowering state `entryState` to the lowering state `loweringState` of the fresh temporary.
+-/
+theorem AllocationEntryInvariant.afterSetupLetCall
     {caller : Clight.Function}
     (entry :
       AllocationEntryInvariant program runtime projectionIds
@@ -490,43 +497,13 @@ theorem afterSetupLetCall
       (entry.partialApplicationLocalsReady.mapCurrent
         (fun ⟨ready⟩ => ⟨ready.letDecl_next⟩))
 
-end AllocationEntryInvariant
-
-namespace AllocationEntryRelation
-
 /--
 Advance the checked current-block relation through one helper-call let whose call runs after a
 setup from the temporaries, world and memory of the entry to `targetTemps`, `allocation` and
 `initialMemory`, and from its lowering state `entryState` to the lowering state `loweringState`
 of the fresh temporary, with the same variables.
 -/
-theorem afterSetupLetCall
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {entryTemps targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {entryAllocation allocation : BlockAllocation}
-    {sourceState evaluatedState : Runtime.State}
-    {entryMemory initialMemory : Memory.State}
-    {directContext : Direct.Context}
-    {entryState loweringState : ToClight.State}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {sourceJoins : JoinEnv}
-    {destination :
-      LetLocal directContext LP64ClightContext.context
-        loweringState declaration}
-    {resultType : Clight.CType}
-    {fresh :
-      ToClight.FreshTemporaryCertificate LP64ClightContext.context
-        loweringState resultType}
-    {sourceResult : Runtime.Value}
-    {surfaceStatement : Surface.Statement}
-    {clightStatement : Clight.Statement}
-    {root : Option LexicalRoot}
+theorem AllocationEntryRelation.afterSetupLetCall
     {caller : Clight.Function}
     (entry :
       AllocationEntryRelation program runtime projectionIds
@@ -569,10 +546,6 @@ theorem afterSetupLetCall
       (entry.invariant.afterSetupLetCall prefixEmission statementLowering
         setupExtension setupPreservation outcome temporaryValue)
 
-end AllocationEntryRelation
-
-namespace LocatedEntryRelation
-
 /--
 Advance a located entry of `let x := v; next` to a located entry of `next`
 through a helper-call outcome of its emitted statement, which declares no
@@ -580,33 +553,7 @@ labels, whose call runs after a setup from the temporaries, world and memory of 
 `targetTemps`, `allocation` and `initialMemory`, and from its lowering state `entryState` to the
 lowering state `loweringState` of the fresh temporary, with the same variables.
 -/
-theorem afterSetupLetCall
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {entryTemps targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {entryAllocation allocation : BlockAllocation}
-    {sourceState evaluatedState : Runtime.State}
-    {entryMemory initialMemory : Memory.State}
-    {directContext : Direct.Context}
-    {entryState loweringState : ToClight.State}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {sourceJoins : JoinEnv}
-    {destination :
-      LetLocal directContext LP64ClightContext.context
-        loweringState declaration}
-    {resultType : Clight.CType}
-    {fresh :
-      ToClight.FreshTemporaryCertificate LP64ClightContext.context
-        loweringState resultType}
-    {sourceResult : Runtime.Value}
-    {surfaceStatement : Surface.Statement}
-    {clightStatement : Clight.Statement}
-    {root : Option LexicalRoot}
+theorem LocatedEntryRelation.afterSetupLetCall
     {function : Clight.Function}
     {functionStringTable : ToClight.StringTable}
     {functionContinuation :
@@ -646,6 +593,10 @@ theorem afterSetupLetCall
       (SemanticBridge.lowerStatements_singleton statementLowering) labelsEmpty
       (located.entry.afterSetupLetCall notTail prefixEmission statementLowering
         setupVariables setupExtension setupPreservation outcome temporaryValue)
+
+end AfterSetupLetCall
+
+namespace LocatedEntryRelation
 
 /--
 Advance a located entry of `let x := v; next` to a located entry of `next`

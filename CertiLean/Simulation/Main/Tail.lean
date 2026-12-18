@@ -258,7 +258,7 @@ structure BeforeRunMainExecutionResources
         conditionEq.functionIdentifier)
       [GeneratedMain.resultExpression context
         conditionEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       ScalarClight.boolType
       Clight.defaultCallingConvention
   conditionTrue :
@@ -280,7 +280,7 @@ structure BeforeRunMainExecutionResources
         successEq.decrementFunctionIdentifier)
       [GeneratedMain.resultExpression context
         successEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       .void Clight.defaultCallingConvention
   initializeTaskManager :
     GeneratedMainSimulation.ResolvedVoidCallResources model functionEntry
@@ -410,11 +410,11 @@ theorem withCallbackResources_nonempty
         model)
     (resultCasted :
       ClightSemantics.CastedValue model
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         callback.resultValue)
     {finalMemory : model.Memory}
     (assignResult :
-      model.assign (GeneratedMain.objectPointerType context)
+      model.assign (InitializationHeaderClight.objectPointerType context)
         externalExecution.finalMemory
         functionEntryResources.allocationResources.resultBlock
         model.zeroOffset model.fullBitfield callback.resultValue

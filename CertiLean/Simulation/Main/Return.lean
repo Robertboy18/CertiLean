@@ -89,7 +89,7 @@ structure ReturnResultExitCodeExecutionResources
       (resultIsOkFunction context conditionEq.functionIdentifier)
       [GeneratedMain.resultExpression context
         conditionEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       ScalarClight.boolType Clight.defaultCallingConvention
   conditionTrue :
     model.boolValue condition.resultValue ScalarClight.boolType
@@ -111,15 +111,15 @@ structure ReturnResultExitCodeExecutionResources
         exitEq.getValueFunctionIdentifier)
       [GeneratedMain.resultExpression context
         exitEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
-      (GeneratedMain.objectPointerType context)
+      [InitializationHeaderClight.objectPointerType context]
+      (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention
       exitEq.unboxTemporary
       (unboxUInt32Function context
         exitEq.unboxFunctionIdentifier)
       [.tempVariable exitEq.getValueTemporary
-        (GeneratedMain.objectPointerType context)]
-      [GeneratedMain.objectPointerType context]
+        (InitializationHeaderClight.objectPointerType context)]
+      [InitializationHeaderClight.objectPointerType context]
       ScalarClight.uint32Type Clight.defaultCallingConvention
       (.variable exitEq.returnIdentifier
         EntryAdapter.signedIntType)
@@ -138,7 +138,7 @@ structure ReturnResultExitCodeExecutionResources
         exitEq.decrementFunctionIdentifier)
       [GeneratedMain.resultExpression context
         exitEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       .void Clight.defaultCallingConvention
   returnEvaluation :
     ClightSemantics.EvalExpr model locals
@@ -346,7 +346,7 @@ structure ReturnResultNoExitExecutionResources
       (resultIsOkFunction context conditionEq.functionIdentifier)
       [GeneratedMain.resultExpression context
         conditionEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       ScalarClight.boolType Clight.defaultCallingConvention
   conditionTrue :
     model.boolValue condition.resultValue ScalarClight.boolType
@@ -376,7 +376,7 @@ structure ReturnResultNoExitExecutionResources
         noExitEq.decrementFunctionIdentifier)
       [GeneratedMain.resultExpression context
         noExitEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       .void Clight.defaultCallingConvention
   returnEvaluation :
     ClightSemantics.EvalExpr model locals
@@ -737,7 +737,7 @@ structure ReturnResultErrorExecutionResources
       (resultIsOkFunction context conditionEq.functionIdentifier)
       [GeneratedMain.resultExpression context
         conditionEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       ScalarClight.boolType Clight.defaultCallingConvention
   conditionFalse :
     model.boolValue condition.resultValue ScalarClight.boolType
@@ -758,7 +758,7 @@ structure ReturnResultErrorExecutionResources
         errorEq.showErrorFunctionIdentifier)
       [GeneratedMain.resultExpression context
         errorEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       .void Clight.defaultCallingConvention
   decrement :
     ResolvedVoidCallResources model functionEntry caller
@@ -771,7 +771,7 @@ structure ReturnResultErrorExecutionResources
         errorEq.decrementFunctionIdentifier)
       [GeneratedMain.resultExpression context
         errorEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       .void Clight.defaultCallingConvention
   returnCast :
     model.cast

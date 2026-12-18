@@ -258,18 +258,9 @@ theorem ObjectTagLayer.casesRecursive
           fun _ held => held.1)
       keeps
 
-/--
-A `cases` on a local of LCNF type `UInt8` (`discriminantType`) whose alternatives the emitter
-lowers to a C `if` (`route`) extends recursive simulations `LocatedRecursiveWith` of its arms,
-which emit no join point (`armsJoins`), to the `cases` followed by the Clight statements
-`clightTail`, at the root frame of `reserved`, `rootMemory` and `returnType`, the invariant
-`invariant`, every lexical root `root` and every list of entry premises `premises`, when each arm
-has it at the empty tail under the continuation of the `if` followed by `clightTail`,
-`afterSourceSeq clightTail executionContinuation`: the dispatch keeps the world, the source state
-and the target memory (`LocatedEntryRelation.scalarIfSimulation`), so the premises of the entry
-hold at the arm. At `clightTail = []` that continuation is `executionContinuation`.
--/
-theorem LocatedRecursiveWith.scalarIfRecursive
+section ScalarIfRecursive
+
+variable
     {invariant : Runtime.State → Prop}
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
@@ -293,6 +284,23 @@ theorem LocatedRecursiveWith.scalarIfRecursive
     {resultType : Expr}
     {discriminant : FVarId}
     {alternatives : List (Alt .impure)}
+
+include invariant program runtime primitives projectionIds directContext lowered
+    functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+    returnType sourceJoins sourceResult resultRelation typeName resultType discriminant alternatives
+
+/--
+A `cases` on a local of LCNF type `UInt8` (`discriminantType`) whose alternatives the emitter
+lowers to a C `if` (`route`) extends recursive simulations `LocatedRecursiveWith` of its arms,
+which emit no join point (`armsJoins`), to the `cases` followed by the Clight statements
+`clightTail`, at the root frame of `reserved`, `rootMemory` and `returnType`, the invariant
+`invariant`, every lexical root `root` and every list of entry premises `premises`, when each arm
+has it at the empty tail under the continuation of the `if` followed by `clightTail`,
+`afterSourceSeq clightTail executionContinuation`: the dispatch keeps the world, the source state
+and the target memory (`LocatedEntryRelation.scalarIfSimulation`), so the premises of the entry
+hold at the arm. At `clightTail = []` that continuation is `executionContinuation`.
+-/
+theorem LocatedRecursiveWith.scalarIfRecursive
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
     {premises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
@@ -336,29 +344,6 @@ premises `premises`: the dispatch keeps the world, the source state and the targ
 (`LocatedEntryRelation.scalarSwitchSimulation`), so the premises of the entry hold at the arm.
 -/
 theorem LocatedRecursiveWith.byteSwitchRecursive
-    {invariant : Runtime.State → Prop}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {returnType : Expr}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
     {discriminantType : Expr}
     {premises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
     (discriminantLookup : directContext.localType discriminant = some discriminantType)
@@ -406,6 +391,8 @@ theorem LocatedRecursiveWith.byteSwitchRecursive
           (armsRecursive alternative membership armContinuation armReturn reservedValid rootAvoids
             rootBelow localsUnreserved armLocated)
           held sourceTyped sourceInvariant rootExtension rootFrame armExecution)
+
+end ScalarIfRecursive
 
 /-- A `let` that keeps the source state (`keeps`) and preserves the heap-shape invariant
 (`preserves`) preserves `FieldInvariant shapes claims` when `claims` has no claim for its

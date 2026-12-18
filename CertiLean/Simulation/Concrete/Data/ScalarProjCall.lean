@@ -191,17 +191,8 @@ theorem exists_scalarGetExecution
       (ScalarSetHeaderClight.clightValueType type) (ScalarSetRuntimeLayer.scalarOffset offset)
       .full]
     exact load
-  have callInvariant :=
-    (Memory.functionEntry_localAllocationInvariant program runtime entry).ofPreservesExistingBlocks
-      dataPreservation
-  obtain ⟨finalMemory, freed⟩ :=
-    callInvariant.freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
-  have preservation : memory.PreservesExistingBlocks finalMemory := by
-    apply callPreservation.freeList _ freed
-    intro range member initialValid
-    exact fresh range member initialValid
+  obtain ⟨finalMemory, freed, preservation⟩ :=
+    Memory.functionEntry_freeLocalsAfterPreservation program runtime entry dataPreservation
   refine ⟨bodyMemory, callMemory, finalMemory, ⟨?_⟩, preservation⟩
   exact
     Getter.ScalarGetExecution.of locals temps entry objectRead rfl rfl
@@ -291,17 +282,8 @@ theorem exists_usizeGetExecution
     rw [← callPreservation.dereferenceLocation valid ProjectionHeaderClight.uint64Type
       (Layout.constructorObjectFieldOffset index) .full]
     exact load
-  have callInvariant :=
-    (Memory.functionEntry_localAllocationInvariant program runtime entry).ofPreservesExistingBlocks
-      dataPreservation
-  obtain ⟨finalMemory, freed⟩ :=
-    callInvariant.freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
-  have preservation : memory.PreservesExistingBlocks finalMemory := by
-    apply callPreservation.freeList _ freed
-    intro range member initialValid
-    exact fresh range member initialValid
+  obtain ⟨finalMemory, freed, preservation⟩ :=
+    Memory.functionEntry_freeLocalsAfterPreservation program runtime entry dataPreservation
   refine ⟨bodyMemory, callMemory, finalMemory, ⟨?_⟩, preservation⟩
   exact
     Getter.USizeGetExecution.of locals temps entry objectRead rfl rfl
@@ -322,18 +304,9 @@ theorem scalarResultType_eq (type : ScalarFieldType) :
 
 namespace GeneratedFunctionStateRelation
 
-/--
-A source `let y := sproj[wordIndex, offset] x` at the field type `fieldType`, under the projection
-identifiers of the generated-main inline header, in a caller whose locals do not shadow the getter
-`lean_ctor_get_<T>` of `fieldType`, from a state whose constructor objects have their scalar areas
-related (`scalarHeap`). If the argument expressions evaluate to the target object related to `x`
-and to `8 * wordIndex + offset`, below `2 ^ 32` with `offset` a multiple of the field's width,
-then the evaluated state is the source state and there is a `LetCallOutcome` whose call memory
-preserves every block of the calling memory such that, under every continuation, the generated
-statement `{ ; t = lean_ctor_get_<T>(arguments); } y = t;` runs under `function_entry1` to `skip`
-with `t` holding the outcome's assigned value.
--/
-theorem scalarProjectionAssignment
+section ScalarProjectionAssignment
+
+variable
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     (certificate : Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
@@ -350,6 +323,22 @@ theorem scalarProjectionAssignment
       GeneratedFunctionStateRelation ids.projection program.composites locals allocation source
         memory)
     (scalarHeap : EmbeddedConstructorScalarHeapRelation allocation.embedding source.heap memory)
+
+include program runtime certificate composites_eq getters caller locals temps allocation source
+    evaluated memory relation scalarHeap
+
+/--
+A source `let y := sproj[wordIndex, offset] x` at the field type `fieldType`, under the projection
+identifiers of the generated-main inline header, in a caller whose locals do not shadow the getter
+`lean_ctor_get_<T>` of `fieldType`, from a state whose constructor objects have their scalar areas
+related (`scalarHeap`). If the argument expressions evaluate to the target object related to `x`
+and to `8 * wordIndex + offset`, below `2 ^ 32` with `offset` a multiple of the field's width,
+then the evaluated state is the source state and there is a `LetCallOutcome` whose call memory
+preserves every block of the calling memory such that, under every continuation, the generated
+statement `{ ; t = lean_ctor_get_<T>(arguments); } y = t;` runs under `function_entry1` to `skip`
+with `t` holding the outcome's assigned value.
+-/
+theorem scalarProjectionAssignment
     {wordIndex offset : Nat}
     {resultType : Lean.Expr}
     {fieldType : ScalarFieldType}
@@ -573,22 +562,6 @@ of the calling memory such that, under every continuation, the generated stateme
 holding the outcome's assigned value.
 -/
 theorem usizeProjectionAssignment
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    (certificate : Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq :
-      program.composites = Program.GeneratedMainInlineHeader.compositeEnvironment)
-    (getters : GetterMembers program)
-    {caller : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {temps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {source evaluated : CertiLean.Runtime.State}
-    {memory : Memory.State}
-    (relation :
-      GeneratedFunctionStateRelation ids.projection program.composites locals allocation source
-        memory)
-    (scalarHeap : EmbeddedConstructorScalarHeapRelation allocation.embedding source.heap memory)
     {index : Nat}
     {object result : SourceValue}
     {targetObject : Value}
@@ -776,6 +749,8 @@ theorem usizeProjectionAssignment
             declaration.fvarId (.scalar (.usize word)) concreteAssignment },
       preservation,
       fun continuation => ⟨_, targetSteps continuation⟩⟩
+
+end ScalarProjectionAssignment
 
 end GeneratedFunctionStateRelation
 

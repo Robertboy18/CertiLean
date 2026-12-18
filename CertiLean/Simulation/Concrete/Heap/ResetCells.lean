@@ -23,6 +23,17 @@ lemmas are the cases `[cell]` of the lemmas here.
   outside the cells leaves exactly the edges of the objects outside both
   (`State.eraseObject_heapOwnedCount_except` at no other cell).
 * `ResetCellsFact.nil_iff`: with no reuse cell and no pending field it is `CoveredFact`.
+* `ResetCellsKindFact kind`: `ResetCellsFact` with every counted object single-threaded of a payload
+  kind `kind` (`State.KindHeap kind`) in place of the constructor cascade, and every open cell a
+  constructor (`cellsConstructor`; `State.CascadeHeap.constructor` gives it at the cascade);
+  `ResetCellsFact.kindFact` and `ResetCellsKindFact.cellsFact` are the two directions at
+  constructor payloads. The steps `write`, `writeOwned`, `roots`, `perm`, `deleteObject`,
+  `referenceDecrement`, `releaseCell`, `unown`, `pend`, `pendTagged`, `replaceCell`, `moveCell` and
+  `increment` and the readers `deleteLive`, `cellEdges`, `away`, `away_frame` and
+  `heap_cell_of_referenceDecrement` hold at every kind (`moveCell` and `replaceCell` for a
+  constructor at the cell), and `storeField`, `setTag` and `objectSet`
+  at every kind that holds of constructor payloads (`ResetCellsKindFact.write`, ...); the
+  `ResetCellsFact` lemmas are their constructor cases.
 * `ResetCellsFact.write`: writing a local whose name no owned local has keeps it;
   `ResetCellsFact.writeOwned` with the local owned when its value is no heap reference;
   `ResetCellsFact.roots`: it depends on the owned locals and the frame only through their values
@@ -33,8 +44,9 @@ lemmas are the cases `[cell]` of the lemmas here.
   closes it (`State.eraseObject_heapOwnedCountExcept`).
 * `ResetCellsFact.moveCell`: the fast arm of an `isShared` switch on the first owned local opens
   one more reuse cell (`ResetCellFact.ofCoveredFact` is the case of no open cell).
-* `ResetCellsFact.decrementReady`: the first pending field, read by a local, is ready for its
-  final `dec` outside the cells (`DecrementReady.of_coversExcept`).
+* `ResetCellsKindFact.decrementReady`, and `ResetCellsFact.decrementReady` at constructors: the
+  first pending field, read by a local, is ready for its final `dec` outside the cells
+  (`DecrementReady.of_coversExceptKind`), with closures when the payload kind allows them.
   `ResetCellsFact.referenceDecrement`: its release keeps the fact for the other pending fields,
   and `ResetCellsFact.heap_cell_of_referenceDecrement` keeps the object at each cell.
 * `ResetCellsFact.unown`: the value of an owned local that names no cell becomes pending, as before
@@ -257,19 +269,76 @@ theorem ResetCellsFact.nil_iff {frame : List CertiLean.Runtime.Value} {owned : L
       fun _ member => absurd member List.not_mem_nil, entry.live, entry.below, cascade,
       fun holder object _ lookup => present holder object lookup⟩
 
-/-- Writing a local whose name no owned local has keeps `ResetCellsFact`, for every frame, list of
-owned locals, list of cells, list of pending fields, state and value: the heap stays and so do the
-values of the owned locals (`Source.Ownership.Invariant.filterMap_read_write`). -/
-theorem ResetCellsFact.write {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+/-- `ResetCellsFact` with the heap kind `kind` in the place of the constructor cascade: every
+counted object is single-threaded with a payload of kind `kind`, and the object at every open cell
+is a constructor (`cellsConstructor`), the reuse token of a reset. -/
+structure ResetCellsKindFact (kind : CertiLean.Runtime.Payload → Prop)
+    (frame : List CertiLean.Runtime.Value) (owned : List FVarId)
+    (cells : List CertiLean.Runtime.Address) (pending : List CertiLean.Runtime.Value)
+    (state : CertiLean.Runtime.State) : Prop where
+  covers : state.CoversExcept cells (pending ++ (owned.filterMap state.read ++ frame)) []
+  owners : state.CellsOwnedBy cells (owned.filterMap state.read ++ frame)
+  exclusive : ∀ cell ∈ cells, ∃ object, state.heap cell = some object ∧
+    object.header.references = .singleThreaded 1
+  live : ∀ address, CertiLean.Runtime.Value.heap address ∈ owned.filterMap state.read ++ frame →
+    (state.heap address).isSome
+  below : state.HeapBelowNext
+  cascade : state.KindHeap kind
+  present : ∀ holder object, holder ∉ cells → state.heap holder = some object →
+    ∃ children, object.payload.synchronousChildren? = some children ∧
+      ∀ value ∈ children, CertiLean.Source.Ownership.Invariant.PresentValue state value
+  cellsConstructor : ∀ cell ∈ cells, ∀ object, state.heap cell = some object →
+    object.payload.Constructor
+
+/-- An object of a `State.CascadeHeap` that is not uncounted is a constructor, for every state,
+address and object. -/
+theorem _root_.CertiLean.Runtime.State.CascadeHeap.constructor
+    {state : CertiLean.Runtime.State} {address : CertiLean.Runtime.Address}
+    {object : CertiLean.Runtime.HeapObject} (cascade : state.CascadeHeap)
+    (lookup : state.heap address = some object)
+    (counted : object.header.references ≠ .uncounted) : object.payload.Constructor := by
+  rcases cascade address object lookup with uncounted |
+      ⟨_, objectFields, usizeFields, scalarBytes, -, payload⟩
+  · exact absurd uncounted counted
+  · exact ⟨objectFields, usizeFields, scalarBytes, payload⟩
+
+/-- `ResetCellsFact` is `ResetCellsKindFact` at constructor payloads. -/
+theorem ResetCellsFact.kindFact {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
+    {state : CertiLean.Runtime.State} (holds : ResetCellsFact frame owned cells pending state) :
+    ResetCellsKindFact CertiLean.Runtime.Payload.Constructor frame owned cells pending state :=
+  ⟨holds.covers, holds.owners, holds.exclusive, holds.live, holds.below, holds.cascade.kindHeap,
+    holds.present, fun cell member object lookup => holds.cascade.constructor lookup (by
+      obtain ⟨found, foundLookup, single⟩ := holds.exclusive cell member
+      rw [foundLookup] at lookup
+      cases lookup
+      rw [single]
+      nofun)⟩
+
+/-- `ResetCellsKindFact` at constructor payloads is `ResetCellsFact`. -/
+theorem ResetCellsKindFact.cellsFact {frame : List CertiLean.Runtime.Value}
+    {owned : List FVarId} {cells : List CertiLean.Runtime.Address}
+    {pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
+    (holds : ResetCellsKindFact CertiLean.Runtime.Payload.Constructor frame owned cells pending
+      state) : ResetCellsFact frame owned cells pending state :=
+  ⟨holds.covers, holds.owners, holds.exclusive, holds.live, holds.below,
+    holds.cascade.cascadeHeap, holds.present⟩
+
+/-- Writing a local whose name no owned local has keeps `ResetCellsKindFact kind`, for every payload
+kind, frame, list of owned locals, list of cells, list of pending fields, state and value: the heap
+stays and so do the values of the owned locals (`Source.Ownership.Invariant.filterMap_read_write`).
+-/
+theorem ResetCellsKindFact.write {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
     {state : CertiLean.Runtime.State} {localId : FVarId} {value : CertiLean.Runtime.Value}
-    (holds : ResetCellsFact frame owned cells pending state)
+    (holds : ResetCellsKindFact kind frame owned cells pending state)
     (fresh : ∀ other ∈ owned, other.name ≠ localId.name) :
-    ResetCellsFact frame owned cells pending (state.write localId value) := by
+    ResetCellsKindFact kind frame owned cells pending (state.write localId value) := by
   have values : owned.filterMap (state.write localId value).read = owned.filterMap state.read :=
     CertiLean.Source.Ownership.Invariant.filterMap_read_write fresh
   refine ⟨?_, ?_, holds.exclusive, ?_, holds.below, holds.cascade.write localId value,
-    holds.present⟩
+    holds.present, holds.cellsConstructor⟩
   · rw [values]
     exact holds.covers
   · rw [values]
@@ -277,43 +346,47 @@ theorem ResetCellsFact.write {frame : List CertiLean.Runtime.Value} {owned : Lis
   · rw [values]
     exact holds.live
 
-/-- `ResetCellsFact` depends on the owned locals and the frame only through the values of the owned
-locals followed by the frame, up to order, for every pair of frames, pair of lists of owned locals,
-list of cells, list of pending fields and state: the counts of the addresses that the values own
-stay (`ownedAddressCount_perm`). So the value of an owned local can move into the frame and back. -/
-theorem ResetCellsFact.roots {frame frame' : List CertiLean.Runtime.Value}
+/-- `ResetCellsKindFact kind` depends on the owned locals and the frame only through the values of
+the owned locals followed by the frame, up to order, for every payload kind, pair of frames, pair of
+lists of owned locals, list of cells, list of pending fields and state: the counts of the addresses
+that the values own stay (`ownedAddressCount_perm`). So the value of an owned local can move into
+the frame and back. -/
+theorem ResetCellsKindFact.roots {kind : CertiLean.Runtime.Payload → Prop}
+    {frame frame' : List CertiLean.Runtime.Value}
     {owned owned' : List FVarId} {cells : List CertiLean.Runtime.Address}
     {pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
-    (holds : ResetCellsFact frame owned cells pending state)
+    (holds : ResetCellsKindFact kind frame owned cells pending state)
     (roots : (owned.filterMap state.read ++ frame).Perm (owned'.filterMap state.read ++ frame')) :
-    ResetCellsFact frame' owned' cells pending state :=
+    ResetCellsKindFact kind frame' owned' cells pending state :=
   ⟨holds.covers.perm (roots.append_left pending),
     holds.owners.of_count fun _ => Nat.le_of_eq (CertiLean.Runtime.ownedAddressCount_perm roots),
     holds.exclusive, fun address member => holds.live address (roots.mem_iff.mpr member),
-    holds.below, holds.cascade, holds.present⟩
+    holds.below, holds.cascade, holds.present, holds.cellsConstructor⟩
 
-/-- `ResetCellsFact` depends on the owned locals only through their values up to order, for every
-frame, pair of lists of owned locals, list of cells, list of pending fields and state:
-`ResetCellsFact.roots` at the same frame. -/
-theorem ResetCellsFact.perm {frame : List CertiLean.Runtime.Value} {owned owned' : List FVarId}
+/-- `ResetCellsKindFact kind` depends on the owned locals only through their values up to order, for
+every payload kind, frame, pair of lists of owned locals, list of cells, list of pending fields and
+state: `ResetCellsKindFact.roots` at the same frame. -/
+theorem ResetCellsKindFact.perm {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned owned' : List FVarId}
     {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
     {state : CertiLean.Runtime.State}
-    (holds : ResetCellsFact frame owned cells pending state)
+    (holds : ResetCellsKindFact kind frame owned cells pending state)
     (perm : (owned.filterMap state.read).Perm (owned'.filterMap state.read)) :
-    ResetCellsFact frame owned' cells pending state :=
+    ResetCellsKindFact kind frame owned' cells pending state :=
   holds.roots (perm.append_right frame)
 
 /-- Writing a local whose name no owned local has, with a value that is not a heap reference, keeps
-`ResetCellsFact` with the local owned in front, for every frame, list of owned locals, list of
-cells, pending fields, state and value: `ResetCellsFact.write`, and the value owns no count
-(`Value.ownedAddressCount`) and names no object. -/
-theorem ResetCellsFact.writeOwned {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+`ResetCellsKindFact kind` with the local owned in front, for every payload kind, frame, list of
+owned locals, list of cells, pending fields, state and value: `ResetCellsKindFact.write`, and the
+value owns no count (`Value.ownedAddressCount`) and names no object. -/
+theorem ResetCellsKindFact.writeOwned {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
     {state : CertiLean.Runtime.State} {localId : FVarId} {value : CertiLean.Runtime.Value}
-    (holds : ResetCellsFact frame owned cells pending state)
+    (holds : ResetCellsKindFact kind frame owned cells pending state)
     (fresh : ∀ other ∈ owned, other.name ≠ localId.name)
     (unheaped : ∀ address, value ≠ .heap address) :
-    ResetCellsFact frame (localId :: owned) cells pending (state.write localId value) := by
+    ResetCellsKindFact kind frame (localId :: owned) cells pending (state.write localId value) := by
   have written := holds.write (value := value) fresh
   have head : (state.write localId value).read localId = some value := by
     rw [CertiLean.Runtime.State.read_write]
@@ -327,7 +400,8 @@ theorem ResetCellsFact.writeOwned {frame : List CertiLean.Runtime.Value} {owned 
     | heap candidate => exact absurd rfl (unheaped candidate)
     | tagged _ => rfl
     | scalar _ => rfl
-  refine ⟨?_, ?_, written.exclusive, ?_, written.below, written.cascade, written.present⟩
+  refine ⟨?_, ?_, written.exclusive, ?_, written.below, written.cascade, written.present,
+    written.cellsConstructor⟩
   · intro address object references lookup count
     have cover := written.covers address object references lookup count
     rw [values, List.cons_append]
@@ -343,47 +417,95 @@ theorem ResetCellsFact.writeOwned {frame : List CertiLean.Runtime.Value} {owned 
     · exact absurd same.symm (unheaped address)
     · exact written.live address rest
 
+/-- `ResetCellsKindFact.write` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.write {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
+    {state : CertiLean.Runtime.State} {localId : FVarId} {value : CertiLean.Runtime.Value}
+    (holds : ResetCellsFact frame owned cells pending state)
+    (fresh : ∀ other ∈ owned, other.name ≠ localId.name) :
+    ResetCellsFact frame owned cells pending (state.write localId value) :=
+  (holds.kindFact.write (value := value) fresh).cellsFact
+
+/-- `ResetCellsKindFact.roots` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.roots {frame frame' : List CertiLean.Runtime.Value}
+    {owned owned' : List FVarId} {cells : List CertiLean.Runtime.Address}
+    {pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
+    (holds : ResetCellsFact frame owned cells pending state)
+    (roots : (owned.filterMap state.read ++ frame).Perm (owned'.filterMap state.read ++ frame')) :
+    ResetCellsFact frame' owned' cells pending state :=
+  (holds.kindFact.roots roots).cellsFact
+
+/-- `ResetCellsKindFact.perm` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.perm {frame : List CertiLean.Runtime.Value} {owned owned' : List FVarId}
+    {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
+    {state : CertiLean.Runtime.State}
+    (holds : ResetCellsFact frame owned cells pending state)
+    (perm : (owned.filterMap state.read).Perm (owned'.filterMap state.read)) :
+    ResetCellsFact frame owned' cells pending state :=
+  (holds.kindFact.perm perm).cellsFact
+
+/-- `ResetCellsKindFact.writeOwned` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.writeOwned {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
+    {state : CertiLean.Runtime.State} {localId : FVarId} {value : CertiLean.Runtime.Value}
+    (holds : ResetCellsFact frame owned cells pending state)
+    (fresh : ∀ other ∈ owned, other.name ≠ localId.name)
+    (unheaped : ∀ address, value ≠ .heap address) :
+    ResetCellsFact frame (localId :: owned) cells pending (state.write localId value) :=
+  (holds.kindFact.writeOwned fresh unheaped).cellsFact
+
 /-- With the reuse cells `cells` open, a local that reads `.heap cell` for a cell among them names
-a counted constructor (`DeleteLive`), for every frame, list of owned locals, list of cells, cell,
-list of pending fields and state: the object at `cell` has the count `.singleThreaded 1`, and every
-object is uncounted or a single-threaded constructor. -/
-theorem ResetCellsFact.deleteLive {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+a counted constructor (`DeleteLive`), for every payload kind, frame, list of owned locals, list of
+cells, cell, list of pending fields and state: the object at `cell` has the count
+`.singleThreaded 1` and is a constructor (`cellsConstructor`). -/
+theorem ResetCellsKindFact.deleteLive {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {cells : List CertiLean.Runtime.Address} {cell : CertiLean.Runtime.Address}
     {pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State} {token : FVarId}
-    (holds : ResetCellsFact frame owned cells pending state) (member : cell ∈ cells)
+    (holds : ResetCellsKindFact kind frame owned cells pending state) (member : cell ∈ cells)
     (read : state.read token = some (.heap cell)) :
     CertiLean.Runtime.DeleteLive token state := by
   intro address object found lookup
   have same : address = cell :=
     CertiLean.Runtime.Value.heap.inj (Option.some.inj (found.symm.trans read))
+  rw [same] at lookup
   obtain ⟨cellObject, cellLookup, exclusive⟩ := holds.exclusive cell member
-  rw [same, cellLookup] at lookup
+  rw [cellLookup] at lookup
   obtain rfl := Option.some.inj lookup
-  rcases holds.cascade cell cellObject cellLookup with uncounted |
-      ⟨references, objectFields, usizeFields, scalarBytes, -, payload⟩
-  · rw [exclusive] at uncounted
-    cases uncounted
-  · refine ⟨fun uncounted => ?_, objectFields, usizeFields, scalarBytes, payload⟩
-    rw [exclusive] at uncounted
-    cases uncounted
+  exact ⟨by rw [exclusive]; nofun, holds.cellsConstructor cell member _ cellLookup⟩
+
+/-- `ResetCellsKindFact.deleteLive` at constructor payloads (`ResetCellsFact.kindFact`). -/
+theorem ResetCellsFact.deleteLive {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {cells : List CertiLean.Runtime.Address} {cell : CertiLean.Runtime.Address}
+    {pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State} {token : FVarId}
+    (holds : ResetCellsFact frame owned cells pending state) (member : cell ∈ cells)
+    (read : state.read token = some (.heap cell)) :
+    CertiLean.Runtime.DeleteLive token state :=
+  holds.kindFact.deleteLive member read
 
 /-- **`del` of the token at the newest reuse cell.** With the reuse cells `cell :: cells` open and
-no pending field, when the first owned local `token` reads `.heap cell`, the deletion of `.heap
-cell` (`DeleteObject`, the effect of `lean_del_object`) closes the cell: `ResetCellsFact` holds at
-`cells` for the other owned locals, for every frame, list of owned locals, cell, list of cells and
-state. The count 1 of `cell` covers the token, so no other owned value, frame value or edge of an
-object outside the cells names `cell`: the owned values stay present and covered, with the edges
-after the erasure being those outside `cell :: cells`
-(`State.eraseObject_heapOwnedCountExcept`), the other cells keep their objects and owners, and the
-children of the objects outside the cells stay present (`PresentValue.eraseObject`). -/
-theorem ResetCellsFact.deleteObject {frame : List CertiLean.Runtime.Value}
+no pending field, when the first owned local `token` reads `.heap cell`, the deletion of
+`.heap cell` (`DeleteObject`, the effect of `lean_del_object`) closes the cell:
+`ResetCellsKindFact kind` holds at `cells` for the other owned locals, for every payload kind,
+frame, list of owned locals, cell, list of cells and state. The count 1 of `cell` covers the token,
+so no other owned value, frame value or edge of an object outside the cells names `cell`: the owned
+values stay present and covered, with the edges after the erasure being those outside
+`cell :: cells` (`State.eraseObject_heapOwnedCountExcept`), the other cells keep their objects and
+owners, and the children of the objects outside the cells stay present (`PresentValue.eraseObject`).
+-/
+theorem ResetCellsKindFact.deleteObject {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value}
     {owned : List FVarId} {token : FVarId} {cell : CertiLean.Runtime.Address}
     {cells : List CertiLean.Runtime.Address} {state later : CertiLean.Runtime.State}
-    (holds : ResetCellsFact frame (token :: owned) (cell :: cells) [] state)
+    (holds : ResetCellsKindFact kind frame (token :: owned) (cell :: cells) [] state)
     (read : state.read token = some (.heap cell))
     (delete : CertiLean.Runtime.DeleteObject (.heap cell) state later)
     (fresh : cell ∉ cells) :
-    ResetCellsFact frame owned cells [] later := by
+    ResetCellsKindFact kind frame owned cells [] later := by
   have erasure : later = state.eraseObject cell := by
     cases delete
     rfl
@@ -439,7 +561,7 @@ theorem ResetCellsFact.deleteObject {frame : List CertiLean.Runtime.Value}
     simp only [CertiLean.Runtime.State.eraseObject,
       CertiLean.Runtime.Heap.erase_other _ _ _ other]
   refine ⟨?_, ?_, ?_, ?_, fun address found lookup => holds.below address found (erased lookup).2,
-    holds.cascade.eraseObject cell, ?_⟩
+    holds.cascade.eraseObject cell, ?_, ?_⟩
   · intro address found references lookup count
     obtain ⟨_, lookup'⟩ := erased lookup
     have bound := covers address found references lookup' count
@@ -479,13 +601,30 @@ theorem ResetCellsFact.deleteObject {frame : List CertiLean.Runtime.Value}
     subst named
     subst same
     exact notChild address found children outsideAll lookup' synchronous member
+  · intro other member found lookup
+    have ne : other ≠ cell := fun same => fresh (same ▸ member)
+    exact holds.cellsConstructor other (List.mem_cons_of_mem cell member) found
+      ((kept ne).symm.trans lookup)
 
-/-- No object outside the open reuse cells has an edge to one of them at `ResetCellsFact` with no
-pending field, for every frame, list of owned locals, list of cells, cell among them and state:
-the cell has count 1, which its owners use up. -/
-theorem ResetCellsFact.cellEdges {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+/-- `ResetCellsKindFact.deleteObject` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.deleteObject {frame : List CertiLean.Runtime.Value}
+    {owned : List FVarId} {token : FVarId} {cell : CertiLean.Runtime.Address}
+    {cells : List CertiLean.Runtime.Address} {state later : CertiLean.Runtime.State}
+    (holds : ResetCellsFact frame (token :: owned) (cell :: cells) [] state)
+    (read : state.read token = some (.heap cell))
+    (delete : CertiLean.Runtime.DeleteObject (.heap cell) state later)
+    (fresh : cell ∉ cells) :
+    ResetCellsFact frame owned cells [] later :=
+  (holds.kindFact.deleteObject read delete fresh).cellsFact
+
+/-- No object outside the open reuse cells has an edge to one of them at `ResetCellsKindFact kind`
+with no pending field, for every payload kind, frame, list of owned locals, list of cells, cell
+among them and state: the cell has count 1, which its owners use up. -/
+theorem ResetCellsKindFact.cellEdges {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {cells : List CertiLean.Runtime.Address} {cell : CertiLean.Runtime.Address}
-    {state : CertiLean.Runtime.State} (holds : ResetCellsFact frame owned cells [] state)
+    {state : CertiLean.Runtime.State} (holds : ResetCellsKindFact kind frame owned cells [] state)
     (member : cell ∈ cells) :
     state.heapOwnedCountExcept cells cell = 0 := by
   have covers : state.CoversExcept cells (owned.filterMap state.read ++ frame) [] := by
@@ -502,14 +641,23 @@ theorem ResetCellsFact.cellEdges {frame : List CertiLean.Runtime.Value} {owned :
   simp only [CertiLean.Runtime.ownedAddressCount_nil] at atCell
   omega
 
-/-- With the reuse cells `cell :: cells` open and no pending field, no owned local but the token
-of the newest cell and no frame value is `.heap cell`, for every frame, list of owned locals,
-token, cell, list of cells and state: the cell has the count 1, which covers the owning
+/-- `ResetCellsKindFact.cellEdges` at constructor payloads (`ResetCellsFact.kindFact`). -/
+theorem ResetCellsFact.cellEdges {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {cells : List CertiLean.Runtime.Address} {cell : CertiLean.Runtime.Address}
+    {state : CertiLean.Runtime.State} (holds : ResetCellsFact frame owned cells [] state)
+    (member : cell ∈ cells) :
+    state.heapOwnedCountExcept cells cell = 0 :=
+  holds.kindFact.cellEdges member
+
+/-- With the reuse cells `cell :: cells` open and no pending field, no owned local but the token of
+the newest cell and no frame value is `.heap cell`, for every payload kind, frame, list of owned
+locals, token, cell, list of cells and state: the cell has the count 1, which covers the owning
 occurrences of `.heap cell` among them, and the token is one. -/
-theorem ResetCellsFact.away {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+theorem ResetCellsKindFact.away {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {token : FVarId} {cell : CertiLean.Runtime.Address}
     {cells : List CertiLean.Runtime.Address} {state : CertiLean.Runtime.State}
-    (holds : ResetCellsFact frame (token :: owned) (cell :: cells) [] state)
+    (holds : ResetCellsKindFact kind frame (token :: owned) (cell :: cells) [] state)
     (tokenRead : state.read token = some (.heap cell)) :
     ∀ value ∈ owned.filterMap state.read ++ frame, value ≠ .heap cell := by
   intro value member same
@@ -525,15 +673,25 @@ theorem ResetCellsFact.away {frame : List CertiLean.Runtime.Value} {owned : List
   have twice := CertiLean.Runtime.ownedAddressCount_pos_of_mem member
   omega
 
+/-- `ResetCellsKindFact.away` at constructor payloads (`ResetCellsFact.kindFact`). -/
+theorem ResetCellsFact.away {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {token : FVarId} {cell : CertiLean.Runtime.Address}
+    {cells : List CertiLean.Runtime.Address} {state : CertiLean.Runtime.State}
+    (holds : ResetCellsFact frame (token :: owned) (cell :: cells) [] state)
+    (tokenRead : state.read token = some (.heap cell)) :
+    ∀ value ∈ owned.filterMap state.read ++ frame, value ≠ .heap cell :=
+  holds.kindFact.away tokenRead
+
 /-- With the reuse cells `cells` open, no pending field and no value of an owned local is
-`.heap cell` for an open cell `cell` that a frame value names, for every frame, list of owned
-locals, list of cells, list of pending fields, cell and state: the cell has the count 1, which
-covers the owning occurrences of `.heap cell` among the pending fields, the owned values and the
-frame. -/
-theorem ResetCellsFact.away_frame {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+`.heap cell` for an open cell `cell` that a frame value names, for every payload kind, frame, list
+of owned locals, list of cells, list of pending fields, cell and state: the cell has the count 1,
+which covers the owning occurrences of `.heap cell` among the pending fields, the owned values and
+the frame. -/
+theorem ResetCellsKindFact.away_frame {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
     {cell : CertiLean.Runtime.Address} {state : CertiLean.Runtime.State}
-    (holds : ResetCellsFact frame owned cells pending state) (member : cell ∈ cells)
+    (holds : ResetCellsKindFact kind frame owned cells pending state) (member : cell ∈ cells)
     (named : CertiLean.Runtime.Value.heap cell ∈ frame) :
     ∀ value ∈ pending ++ owned.filterMap state.read, value ≠ .heap cell := by
   intro value found same
@@ -545,26 +703,36 @@ theorem ResetCellsFact.away_frame {frame : List CertiLean.Runtime.Value} {owned 
   simp only [CertiLean.Runtime.ownedAddressCount_append] at covered inside
   omega
 
-/-- **One more reuse cell.** When the first owned local `token` reads `.heap cell`, outside the
-open reuse cells `cells`, an object of count 1 whose synchronous children `fields` are `dropped`
-and the values of the locals `kept` up to order, `ResetCellsFact` at `cells` with no pending field
-gives it at `cell :: cells`, with `dropped` pending and `kept` owned in front of the token, for
-every frame, list of owned locals, list of cells, cell, split of the fields and state:
-`State.CoversExcept.toReuseCell` makes `cell` a reuse cell whose edges the cover does not count
-(the open cells are owned by the other values, as `cell` is not among them), and the kept fields
-are present as children of `cell`. -/
-theorem ResetCellsFact.moveCell {frame : List CertiLean.Runtime.Value}
+/-- `ResetCellsKindFact.away_frame` at constructor payloads (`ResetCellsFact.kindFact`). -/
+theorem ResetCellsFact.away_frame {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
+    {cell : CertiLean.Runtime.Address} {state : CertiLean.Runtime.State}
+    (holds : ResetCellsFact frame owned cells pending state) (member : cell ∈ cells)
+    (named : CertiLean.Runtime.Value.heap cell ∈ frame) :
+    ∀ value ∈ pending ++ owned.filterMap state.read, value ≠ .heap cell :=
+  holds.kindFact.away_frame member named
+
+/-- **One more reuse cell.** When the first owned local `token` reads `.heap cell`, outside the open
+reuse cells `cells`, a constructor of count 1 whose synchronous children `fields` are `dropped` and
+the values of the locals `kept` up to order, `ResetCellsKindFact kind` at `cells` with no pending
+field gives it at `cell :: cells`, with `dropped` pending and `kept` owned in front of the token,
+for every payload kind, frame, list of owned locals, list of cells, cell, split of the fields and
+state: `State.CoversExcept.toReuseCell` makes `cell` a reuse cell whose edges the cover does not
+count (the open cells are owned by the other values, as `cell` is not among them), and the kept
+fields are present as children of `cell`. -/
+theorem ResetCellsKindFact.moveCell {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value}
     {owned kept : List FVarId} {token : FVarId} {cells : List CertiLean.Runtime.Address}
     {cell : CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject}
     {fields dropped : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
-    (holds : ResetCellsFact frame (token :: owned) cells [] state)
+    (holds : ResetCellsKindFact kind frame (token :: owned) cells [] state)
     (read : state.read token = some (.heap cell))
     (lookup : state.heap cell = some object)
     (exclusive : object.header.references = .singleThreaded 1)
     (children : object.payload.synchronousChildren? = some fields)
     (split : fields.Perm (dropped ++ kept.filterMap state.read))
-    (fresh : cell ∉ cells) :
-    ResetCellsFact frame (kept ++ token :: owned) (cell :: cells) dropped state := by
+    (fresh : cell ∉ cells) (constructor : object.payload.Constructor) :
+    ResetCellsKindFact kind frame (kept ++ token :: owned) (cell :: cells) dropped state := by
   have roots : (token :: owned).filterMap state.read ++ frame =
       .heap cell :: (owned.filterMap state.read ++ frame) := by
     rw [List.filterMap_cons_some read, List.cons_append]
@@ -588,7 +756,7 @@ theorem ResetCellsFact.moveCell {frame : List CertiLean.Runtime.Value}
   refine ⟨?_, ?_, ?_, ?_, holds.below, holds.cascade,
     fun holder found other foundLookup =>
       holds.present holder found (fun member => other (List.mem_cons_of_mem cell member))
-        foundLookup⟩
+        foundLookup, ?_⟩
   · rw [values]
     exact moved
   · rw [values]
@@ -605,28 +773,54 @@ theorem ResetCellsFact.moveCell {frame : List CertiLean.Runtime.Value}
       cases childrenEq
       exact presence _ (split.mem_iff.mpr (List.mem_append_right dropped field))
     · exact holds.live address (roots ▸ root)
+  · intro other member found foundLookup
+    rcases List.mem_cons.mp member with same | rest
+    · rw [same, lookup] at foundLookup
+      cases foundLookup
+      exact constructor
+    · exact holds.cellsConstructor other rest found foundLookup
+
+/-- `ResetCellsKindFact.moveCell` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.moveCell {frame : List CertiLean.Runtime.Value}
+    {owned kept : List FVarId} {token : FVarId} {cells : List CertiLean.Runtime.Address}
+    {cell : CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject}
+    {fields dropped : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
+    (holds : ResetCellsFact frame (token :: owned) cells [] state)
+    (read : state.read token = some (.heap cell))
+    (lookup : state.heap cell = some object)
+    (exclusive : object.header.references = .singleThreaded 1)
+    (children : object.payload.synchronousChildren? = some fields)
+    (split : fields.Perm (dropped ++ kept.filterMap state.read))
+    (fresh : cell ∉ cells) :
+    ResetCellsFact frame (kept ++ token :: owned) (cell :: cells) dropped state :=
+  (holds.kindFact.moveCell read lookup exclusive children split fresh
+    (holds.cascade.constructor lookup (by rw [exclusive]; nofun))).cellsFact
 
 /-- **The first pending field is ready.** With the reuse cells `cells` open, a local `objectId`
 that reads the first pending field `value` is ready for its final `dec` outside the cells
-(`DecrementReady objectId state cells`), for every frame, list of owned locals, list of cells,
-list of pending fields and state: when `value` names an object, `DecrementReady.of_coversExcept`
-with the other pending fields and the owned values as roots, each cell having the count 1;
-otherwise no object is decremented. -/
-theorem ResetCellsFact.decrementReady {frame : List CertiLean.Runtime.Value}
+(`DecrementReady objectId state closures cells`), for every payload kind `kind` whose payloads
+the release cascade frees (`Payload.Cascades closures`), value of `closures`, frame, list of owned
+locals, list of cells, list of pending fields and state: when `value` names an object,
+`DecrementReady.of_coversExceptKind` with the other pending fields and the owned values as roots,
+each cell having the count 1; otherwise no object is decremented. -/
+theorem ResetCellsKindFact.decrementReady {kind : CertiLean.Runtime.Payload → Prop}
+    {closures : Bool} {frame : List CertiLean.Runtime.Value}
     {owned : List FVarId} {cells : List CertiLean.Runtime.Address}
     {value : CertiLean.Runtime.Value} {pending : List CertiLean.Runtime.Value}
     {objectId : FVarId} {state : CertiLean.Runtime.State}
-    (holds : ResetCellsFact frame owned cells (value :: pending) state)
+    (holds : ResetCellsKindFact kind frame owned cells (value :: pending) state)
+    (cascades : ∀ payload, kind payload → payload.Cascades closures)
     (read : state.read objectId = some value) :
-    DecrementReady objectId state (cells := cells) := by
+    DecrementReady objectId state closures (cells := cells) := by
   cases value with
   | heap address =>
-      refine DecrementReady.of_coversExcept (roots := pending ++ (owned.filterMap state.read ++
+      refine DecrementReady.of_coversExceptKind (roots := pending ++ (owned.filterMap state.read ++
           frame)) read holds.covers
         (holds.owners.of_count fun _ => by
           simp only [CertiLean.Runtime.ownedAddressCount_append]
           omega)
-        (fun candidate member object lookup => ?_) holds.below holds.cascade
+        (fun candidate member object lookup => ?_) holds.below holds.cascade cascades
         (fun holder object outside lookup => holds.present holder object outside lookup)
       obtain ⟨cellObject, cellLookup, exclusive⟩ := holds.exclusive candidate member
       rw [cellLookup] at lookup
@@ -643,20 +837,32 @@ theorem ResetCellsFact.decrementReady {frame : List CertiLean.Runtime.Value}
       rw [read] at foundRead
       cases foundRead
 
+/-- `ResetCellsKindFact.decrementReady` at constructor payloads (`ResetCellsFact.kindFact`),
+for every frame, list of owned locals, list of cells, list of pending fields and state. -/
+theorem ResetCellsFact.decrementReady {frame : List CertiLean.Runtime.Value}
+    {owned : List FVarId} {cells : List CertiLean.Runtime.Address}
+    {value : CertiLean.Runtime.Value} {pending : List CertiLean.Runtime.Value}
+    {objectId : FVarId} {state : CertiLean.Runtime.State}
+    (holds : ResetCellsFact frame owned cells (value :: pending) state)
+    (read : state.read objectId = some value) :
+    DecrementReady objectId state (cells := cells) :=
+  holds.kindFact.decrementReady (fun _ constructor => .inl constructor) read
+
 /-- **The release of the first pending field.** A counted `dec` (count 1, not persistent, no known
-object count) of the first pending field keeps `ResetCellsFact` for the other pending fields, for
-every frame, list of owned locals, list of reuse cells, list of pending fields and pair of states:
-the release keeps the cover outside the cells and the cells themselves
+object count) of the first pending field keeps `ResetCellsKindFact kind` for the other pending
+fields, for every payload kind, frame, list of owned locals, list of reuse cells, list of pending
+fields and pair of states: the release keeps the cover outside the cells and the cells themselves
 (`State.CoversExcept.referenceDecrement`), every owned value present
 (`SynchronousRelease.heap_isSome_of_coversExcept`) and the children of every object outside the
 cells present (`SynchronousRelease.childrenPresent_outside`). -/
-theorem ResetCellsFact.referenceDecrement {frame : List CertiLean.Runtime.Value}
+theorem ResetCellsKindFact.referenceDecrement {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value}
     {owned : List FVarId} {cells : List CertiLean.Runtime.Address}
     {value : CertiLean.Runtime.Value} {pending : List CertiLean.Runtime.Value}
     {state later : CertiLean.Runtime.State} {check : Bool}
-    (holds : ResetCellsFact frame owned cells (value :: pending) state)
+    (holds : ResetCellsKindFact kind frame owned cells (value :: pending) state)
     (decrement : CertiLean.Runtime.ReferenceDecrement value 1 check false none state later) :
-    ResetCellsFact frame owned cells pending later := by
+    ResetCellsKindFact kind frame owned cells pending later := by
   have values : owned.filterMap later.read = owned.filterMap state.read :=
     congrArg (fun read => owned.filterMap read)
       (funext fun fvarId => decrement.preserves_read fvarId)
@@ -674,7 +880,9 @@ theorem ResetCellsFact.referenceDecrement {frame : List CertiLean.Runtime.Value}
     | taggedChecked => exact ⟨[], .refl _ _, covers.dropFront (front := [_])⟩
     | genericHeap _ hrelease => exact ⟨_, hrelease, covers.queue⟩
   obtain ⟨worklist, hrelease, queued⟩ := release
-  refine ⟨?_, ?_, fun cell member => ?_, ?_, below, holds.cascade.decrement decrement, ?_⟩
+  refine ⟨?_, ?_, fun cell member => ?_, ?_, below, holds.cascade.decrement decrement, ?_,
+    fun cell member found lookup =>
+      holds.cellsConstructor cell member found ((same cell member).symm.trans lookup)⟩
   · rw [values]
     exact covers'
   · rw [values]
@@ -689,15 +897,28 @@ theorem ResetCellsFact.referenceDecrement {frame : List CertiLean.Runtime.Value}
       (fun holder object outside lookup => holds.present holder object outside lookup)
       holder object other lookup
 
-/-- The release of the first pending field leaves the object at each open reuse cell as it was,
-for every frame, list of owned locals, list of cells, cell among them, list of pending fields and
-pair of states (`State.CoversExcept.referenceDecrement`). -/
-theorem ResetCellsFact.heap_cell_of_referenceDecrement {frame : List CertiLean.Runtime.Value}
+/-- `ResetCellsKindFact.referenceDecrement` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.referenceDecrement {frame : List CertiLean.Runtime.Value}
+    {owned : List FVarId} {cells : List CertiLean.Runtime.Address}
+    {value : CertiLean.Runtime.Value} {pending : List CertiLean.Runtime.Value}
+    {state later : CertiLean.Runtime.State} {check : Bool}
+    (holds : ResetCellsFact frame owned cells (value :: pending) state)
+    (decrement : CertiLean.Runtime.ReferenceDecrement value 1 check false none state later) :
+    ResetCellsFact frame owned cells pending later :=
+  (holds.kindFact.referenceDecrement decrement).cellsFact
+
+/-- The release of the first pending field leaves the object at each open reuse cell as it was, for
+every payload kind, frame, list of owned locals, list of cells, cell among them, list of pending
+fields and pair of states (`State.CoversExcept.referenceDecrement`). -/
+theorem ResetCellsKindFact.heap_cell_of_referenceDecrement
+    {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value}
     {owned : List FVarId} {cells : List CertiLean.Runtime.Address}
     {cell : CertiLean.Runtime.Address}
     {value : CertiLean.Runtime.Value} {pending : List CertiLean.Runtime.Value}
     {state later : CertiLean.Runtime.State} {check : Bool}
-    (holds : ResetCellsFact frame owned cells (value :: pending) state)
+    (holds : ResetCellsKindFact kind frame owned cells (value :: pending) state)
     (decrement : CertiLean.Runtime.ReferenceDecrement value 1 check false none state later)
     (member : cell ∈ cells) :
     later.heap cell = state.heap cell := by
@@ -710,19 +931,33 @@ theorem ResetCellsFact.heap_cell_of_referenceDecrement {frame : List CertiLean.R
       owners
   exact same cell member
 
-/-- **The end of the fast arm at the newest cell.** When the synchronous children `children` of
-the object at the newest reuse cell `cell` are, up to order, the pending values and the values of
-the locals `moved`, and each child is a tagged value or a present object, `ResetCellsFact` at
+/-- `ResetCellsKindFact.heap_cell_of_referenceDecrement` at constructor payloads
+(`ResetCellsFact.kindFact`). -/
+theorem ResetCellsFact.heap_cell_of_referenceDecrement {frame : List CertiLean.Runtime.Value}
+    {owned : List FVarId} {cells : List CertiLean.Runtime.Address}
+    {cell : CertiLean.Runtime.Address}
+    {value : CertiLean.Runtime.Value} {pending : List CertiLean.Runtime.Value}
+    {state later : CertiLean.Runtime.State} {check : Bool}
+    (holds : ResetCellsFact frame owned cells (value :: pending) state)
+    (decrement : CertiLean.Runtime.ReferenceDecrement value 1 check false none state later)
+    (member : cell ∈ cells) :
+    later.heap cell = state.heap cell :=
+  holds.kindFact.heap_cell_of_referenceDecrement decrement member
+
+/-- **The end of the fast arm at the newest cell.** When the synchronous children `children` of the
+object at the newest reuse cell `cell` are, up to order, the pending values and the values of the
+locals `moved`, and each child is a tagged value or a present object, `ResetCellsKindFact kind` at
 `cell :: cells` with `moved` owned in front of `owned` gives it at the other cells `cells` with no
-pending value, for every frame, lists of owned locals, cell, list of other cells, pending values
-and state, when `cell` is not among `cells` and the values of `owned` and `frame` own the other
-cells: `State.CoversExcept.releaseCell` counts the edges of `cell` again in place of the roots
-`children`. -/
-theorem ResetCellsFact.releaseCell {frame : List CertiLean.Runtime.Value}
+pending value, for every payload kind, frame, lists of owned locals, cell, list of other cells,
+pending values and state, when `cell` is not among `cells` and the values of `owned` and `frame` own
+the other cells: `State.CoversExcept.releaseCell` counts the edges of `cell` again in place of the
+roots `children`. -/
+theorem ResetCellsKindFact.releaseCell {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value}
     {owned moved : List FVarId} {cell : CertiLean.Runtime.Address}
     {cells : List CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject}
     {children pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
-    (holds : ResetCellsFact frame (moved ++ owned) (cell :: cells) pending state)
+    (holds : ResetCellsKindFact kind frame (moved ++ owned) (cell :: cells) pending state)
     (lookup : state.heap cell = some object)
     (cellChildren : object.payload.synchronousChildren? = some children)
     (split : children.Perm (pending ++ moved.filterMap state.read))
@@ -730,8 +965,8 @@ theorem ResetCellsFact.releaseCell {frame : List CertiLean.Runtime.Value}
       CertiLean.Source.Ownership.Invariant.PresentValue state value)
     (fresh : cell ∉ cells)
     (owners : state.CellsOwnedBy cells (owned.filterMap state.read ++ frame)) :
-    ResetCellsFact frame owned cells [] state := by
-  obtain ⟨covers, -, exclusive, live, below, cascade, presentOther⟩ := holds
+    ResetCellsKindFact kind frame owned cells [] state := by
+  obtain ⟨covers, -, exclusive, live, below, cascade, presentOther, constructors⟩ := holds
   have roots : (pending ++ ((moved ++ owned).filterMap state.read ++ frame)).Perm
       (children ++ (owned.filterMap state.read ++ frame)) := by
     have spread := split.symm.append_right (owned.filterMap state.read ++ frame)
@@ -739,7 +974,7 @@ theorem ResetCellsFact.releaseCell {frame : List CertiLean.Runtime.Value}
   have released := (covers.perm roots).releaseCell lookup cellChildren
     (below cell object lookup) fresh
   refine ⟨?_, owners, fun other member => exclusive other (List.mem_cons_of_mem cell member), ?_,
-    below, cascade, ?_⟩
+    below, cascade, ?_, fun other member => constructors other (List.mem_cons_of_mem cell member)⟩
   · rw [List.nil_append]
     exact released
   · intro address member
@@ -754,25 +989,41 @@ theorem ResetCellsFact.releaseCell {frame : List CertiLean.Runtime.Value}
     · exact presentOther address found
         (fun member => (List.mem_cons.mp member).elim same other) foundLookup
 
-/-- **A replacement of an open reuse cell.** Replacing the object at one of the open reuse cells
-by an object with the same count and a constructor payload keeps `ResetCellsFact`, for every
-frame, list of owned locals, list of cells, cell among them, pending values, state and
-replacement: the cover does not count the edges of the cell (`State.CoversExcept.replaceCell`),
-the locals read the same values, the other objects stay, and the cell stays a single-threaded
-constructor (`State.CascadeHeap.replaceObject`). -/
-theorem ResetCellsFact.replaceCell {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+/-- `ResetCellsKindFact.releaseCell` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.releaseCell {frame : List CertiLean.Runtime.Value}
+    {owned moved : List FVarId} {cell : CertiLean.Runtime.Address}
+    {cells : List CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject}
+    {children pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
+    (holds : ResetCellsFact frame (moved ++ owned) (cell :: cells) pending state)
+    (lookup : state.heap cell = some object)
+    (cellChildren : object.payload.synchronousChildren? = some children)
+    (split : children.Perm (pending ++ moved.filterMap state.read))
+    (present : ∀ value ∈ children,
+      CertiLean.Source.Ownership.Invariant.PresentValue state value)
+    (fresh : cell ∉ cells)
+    (owners : state.CellsOwnedBy cells (owned.filterMap state.read ++ frame)) :
+    ResetCellsFact frame owned cells [] state :=
+  (holds.kindFact.releaseCell lookup cellChildren split present fresh owners).cellsFact
+
+/-- **A replacement of an open reuse cell.** Replacing the object at one of the open reuse cells by
+a constructor with the same count and a payload of the kind `kind` keeps `ResetCellsKindFact kind`,
+for every payload kind, frame, list of owned locals, list of cells, cell among them, pending values,
+state and replacement: the cover does not count the edges of the cell
+(`State.CoversExcept.replaceCell`), the locals read the same values, the other objects stay, and the
+cell stays single-threaded of the kind (`State.KindHeap.replaceObject`). -/
+theorem ResetCellsKindFact.replaceCell {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {cells : List CertiLean.Runtime.Address} {cell : CertiLean.Runtime.Address}
     {pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
     {stored replacement : CertiLean.Runtime.HeapObject}
-    {fields : List CertiLean.Runtime.Value} {usizeFields : List UInt64}
-    {scalarBytes : List UInt8}
-    (holds : ResetCellsFact frame owned cells pending state)
+    (holds : ResetCellsKindFact kind frame owned cells pending state)
     (member : cell ∈ cells)
     (storedLookup : state.heap cell = some stored)
     (header : replacement.header.references = stored.header.references)
-    (payload : replacement.payload = .constructor fields usizeFields scalarBytes) :
-    ResetCellsFact frame owned cells pending (state.replaceObject cell replacement) := by
-  obtain ⟨covers, owners, exclusive, live, below, cascade, present⟩ := holds
+    (payload : kind replacement.payload) (constructor : replacement.payload.Constructor) :
+    ResetCellsKindFact kind frame owned cells pending (state.replaceObject cell replacement) := by
+  obtain ⟨covers, owners, exclusive, live, below, cascade, present, constructors⟩ := holds
   have replacedReferences : replacement.header.references = .singleThreaded 1 := by
     obtain ⟨object, lookup, exclusive⟩ := exclusive cell member
     rw [lookup] at storedLookup
@@ -804,7 +1055,7 @@ theorem ResetCellsFact.replaceCell {frame : List CertiLean.Runtime.Value} {owned
     | .scalar _, presence => presence
   refine ⟨?_, ?_, ?_, ?_, ?_,
     cascade.replaceObject
-      (.inr ⟨1, fields, usizeFields, scalarBytes, replacedReferences, payload⟩), ?_⟩
+      (.inr ⟨1, replacedReferences, payload⟩), ?_, ?_⟩
   · rw [reads]
     exact covers.replaceCell member storedLookup header
   · rw [reads]
@@ -839,18 +1090,43 @@ theorem ResetCellsFact.replaceCell {frame : List CertiLean.Runtime.Value} {owned
     rw [heapOther holder (fun same => other (same ▸ member))] at foundAt
     obtain ⟨children, childrenEq, presence⟩ := present holder found other foundAt
     exact ⟨children, childrenEq, fun child member => keepsPresent child (presence child member)⟩
+  · intro other inCells found foundAt
+    by_cases same : other = cell
+    · rw [same, heapCell] at foundAt
+      cases foundAt
+      exact constructor
+    · rw [heapOther other same] at foundAt
+      exact constructors other inCells found foundAt
 
-/-- **An owned value made pending.** With the reuse cells `cells` open, the value of the first
-owned local `v` moves from the owned locals to the pending values, for every frame, list of owned
-locals, list of cells, pending values and state, when that value names none of the cells: the roots
-of the cover are the same up to order and the cells keep their owners. -/
-theorem ResetCellsFact.unown {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+/-- `ResetCellsKindFact.replaceCell` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.replaceCell {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {cells : List CertiLean.Runtime.Address} {cell : CertiLean.Runtime.Address}
+    {pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
+    {stored replacement : CertiLean.Runtime.HeapObject}
+    {fields : List CertiLean.Runtime.Value} {usizeFields : List UInt64}
+    {scalarBytes : List UInt8}
+    (holds : ResetCellsFact frame owned cells pending state)
+    (member : cell ∈ cells)
+    (storedLookup : state.heap cell = some stored)
+    (header : replacement.header.references = stored.header.references)
+    (payload : replacement.payload = .constructor fields usizeFields scalarBytes) :
+    ResetCellsFact frame owned cells pending (state.replaceObject cell replacement) :=
+  (holds.kindFact.replaceCell member storedLookup header ⟨_, _, _, payload⟩
+    ⟨_, _, _, payload⟩).cellsFact
+
+/-- **An owned value made pending.** With the reuse cells `cells` open, the value of the first owned
+local `v` moves from the owned locals to the pending values, for every payload kind, frame, list of
+owned locals, list of cells, pending values and state, when that value names none of the cells: the
+roots of the cover are the same up to order and the cells keep their owners. -/
+theorem ResetCellsKindFact.unown {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {v : FVarId} {cells : List CertiLean.Runtime.Address}
     {pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
     {value : CertiLean.Runtime.Value}
-    (holds : ResetCellsFact frame (v :: owned) cells pending state)
+    (holds : ResetCellsKindFact kind frame (v :: owned) cells pending state)
     (read : state.read v = some value) (away : ∀ cell ∈ cells, value ≠ .heap cell) :
-    ResetCellsFact frame owned cells (value :: pending) state := by
+    ResetCellsKindFact kind frame owned cells (value :: pending) state := by
   have valueZero : ∀ cell ∈ cells, value.ownedAddressCount cell = 0 := by
     intro cell member
     cases value with
@@ -859,12 +1135,12 @@ theorem ResetCellsFact.unown {frame : List CertiLean.Runtime.Value} {owned : Lis
           (fun same => away cell member (by rw [same]))
     | tagged _ => rfl
     | scalar _ => rfl
-  obtain ⟨covers, owners, exclusive, live, below, cascade, present⟩ := holds
+  obtain ⟨covers, owners, exclusive, live, below, cascade, present, constructors⟩ := holds
   have before : (v :: owned).filterMap state.read ++ frame =
       value :: (owned.filterMap state.read ++ frame) := by
     rw [List.filterMap_cons_some read, List.cons_append]
   refine ⟨?_, fun cell member => ?_, exclusive, fun address member => live address ?_, below,
-    cascade, present⟩
+    cascade, present, constructors⟩
   · rw [before] at covers
     exact covers.perm List.perm_middle
   · obtain ⟨found, foundLookup, bound⟩ := owners cell member
@@ -876,19 +1152,31 @@ theorem ResetCellsFact.unown {frame : List CertiLean.Runtime.Value} {owned : Lis
   · rw [before]
     exact List.mem_cons_of_mem _ member
 
+/-- `ResetCellsKindFact.unown` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.unown {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {v : FVarId} {cells : List CertiLean.Runtime.Address}
+    {pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
+    {value : CertiLean.Runtime.Value}
+    (holds : ResetCellsFact frame (v :: owned) cells pending state)
+    (read : state.read v = some value) (away : ∀ cell ∈ cells, value ≠ .heap cell) :
+    ResetCellsFact frame owned cells (value :: pending) state :=
+  (holds.kindFact.unown read away).cellsFact
+
 /-- **A field value handed to the newest reuse cell.** With the reuse cells `cell :: cells` open,
 the first owned local `t` naming `cell`, the value of the next owned local `v` moves from the owned
-locals to the pending values, for every frame, list of owned locals, cells, pending values and
-state, when that value names none of the other cells: it does not name `cell` either, whose count 1
-the token already covers, so `ResetCellsFact.unown` after swapping `t` and `v`. -/
-theorem ResetCellsFact.pend {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+locals to the pending values, for every payload kind, frame, list of owned locals, cells, pending
+values and state, when that value names none of the other cells: it does not name `cell` either,
+whose count 1 the token already covers, so `ResetCellsFact.unown` after swapping `t` and `v`. -/
+theorem ResetCellsKindFact.pend {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {t v : FVarId} {cell : CertiLean.Runtime.Address}
     {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
     {state : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
-    (holds : ResetCellsFact frame (t :: v :: owned) (cell :: cells) pending state)
+    (holds : ResetCellsKindFact kind frame (t :: v :: owned) (cell :: cells) pending state)
     (token : state.read t = some (.heap cell)) (read : state.read v = some value)
     (away : ∀ other ∈ cells, value ≠ .heap other) :
-    ResetCellsFact frame (t :: owned) (cell :: cells) (value :: pending) state := by
+    ResetCellsKindFact kind frame (t :: owned) (cell :: cells) (value :: pending) state := by
   have notCell : value ≠ .heap cell := by
     intro same
     subst same
@@ -899,7 +1187,7 @@ theorem ResetCellsFact.pend {frame : List CertiLean.Runtime.Value} {owned : List
       CertiLean.Runtime.ownedAddressCount_cons,
       CertiLean.Runtime.Value.ownedAddressCount_heap_self] at bound
     omega
-  have swapped : ResetCellsFact frame (v :: t :: owned) (cell :: cells) pending state :=
+  have swapped : ResetCellsKindFact kind frame (v :: t :: owned) (cell :: cells) pending state :=
     holds.perm (by
       rw [List.filterMap_cons_some token, List.filterMap_cons_some read,
         List.filterMap_cons_some read, List.filterMap_cons_some token]
@@ -910,19 +1198,35 @@ theorem ResetCellsFact.pend {frame : List CertiLean.Runtime.Value} {owned : List
       exact notCell
     · exact away other rest
 
+/-- `ResetCellsKindFact.pend` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.pend {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {t v : FVarId} {cell : CertiLean.Runtime.Address}
+    {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
+    {state : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+    (holds : ResetCellsFact frame (t :: v :: owned) (cell :: cells) pending state)
+    (token : state.read t = some (.heap cell)) (read : state.read v = some value)
+    (away : ∀ other ∈ cells, value ≠ .heap other) :
+    ResetCellsFact frame (t :: owned) (cell :: cells) (value :: pending) state :=
+  (holds.kindFact.pend token read away).cellsFact
+
 /-- **A store into an open reuse cell.** With the reuse cells `cells` open, a store
-`oset t[index] := y` into the object at one of them keeps `ResetCellsFact`, for every frame, list
-of owned locals, list of cells, cell among them, pending values, index, value and state: the store
-replaces the object by one with the same header (`HeapObject.withObjectField_header`), whose edges
-the cover does not count (`ResetCellsFact.replaceCell`). -/
-theorem ResetCellsFact.storeField {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+`oset t[index] := y` into the object at one of them keeps `ResetCellsKindFact kind` when the kind
+holds of constructor payloads, for every payload kind, frame, list of owned locals, list of cells,
+cell among them, pending values, index, value and state: the store replaces the object by one with
+the same header (`HeapObject.withObjectField_header`), whose edges the cover does not count
+(`ResetCellsKindFact.replaceCell`). -/
+theorem ResetCellsKindFact.storeField {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {cells : List CertiLean.Runtime.Address} {cell : CertiLean.Runtime.Address}
     {pending : List CertiLean.Runtime.Value} {index : Nat}
     {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
-    (holds : ResetCellsFact frame owned cells pending source)
+    (holds : ResetCellsKindFact kind frame owned cells pending source)
+    (constructor : ∀ objectFields usizeFields scalarBytes,
+      kind (.constructor objectFields usizeFields scalarBytes))
     (member : cell ∈ cells)
     (store : CertiLean.Runtime.ObjectSet (.heap cell) index value source later) :
-    ResetCellsFact frame owned cells pending later := by
+    ResetCellsKindFact kind frame owned cells pending later := by
   obtain ⟨stored, fields, usizeFields, scalarBytes, storedLookup, payload, rfl⟩ :
       ∃ stored fields usizeFields scalarBytes, source.heap cell = some stored ∧
         stored.payload = .constructor fields usizeFields scalarBytes ∧
@@ -930,40 +1234,68 @@ theorem ResetCellsFact.storeField {frame : List CertiLean.Runtime.Value} {owned 
     cases store with
     | constructor foundLookup foundPayload _ _ =>
       exact ⟨_, _, _, _, foundLookup, foundPayload, rfl⟩
+  have stored' : (stored.withObjectField index value).payload =
+      .constructor (fields.set index value) usizeFields scalarBytes := by
+    simp only [CertiLean.Runtime.HeapObject.withObjectField, payload]
   exact holds.replaceCell (replacement := stored.withObjectField index value)
-    (fields := fields.set index value) (usizeFields := usizeFields) (scalarBytes := scalarBytes)
     member storedLookup
     (by rw [CertiLean.Runtime.HeapObject.withObjectField_header])
-    (by simp only [CertiLean.Runtime.HeapObject.withObjectField, payload])
+    (by rw [stored']; exact constructor _ _ _) ⟨_, _, _, stored'⟩
+
+/-- `ResetCellsKindFact.storeField` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.storeField {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {cells : List CertiLean.Runtime.Address} {cell : CertiLean.Runtime.Address}
+    {pending : List CertiLean.Runtime.Value} {index : Nat}
+    {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+    (holds : ResetCellsFact frame owned cells pending source)
+    (member : cell ∈ cells)
+    (store : CertiLean.Runtime.ObjectSet (.heap cell) index value source later) :
+    ResetCellsFact frame owned cells pending later :=
+  (holds.kindFact.storeField (fun _ _ _ => ⟨_, _, _, rfl⟩) member store).cellsFact
 
 /-- **A pending tagged value.** A tagged value may be added to the pending values of
-`ResetCellsFact`, for every frame, list of owned locals, list of cells, pending values, tag and
-state: a tagged root counts no address. -/
-theorem ResetCellsFact.pendTagged {frame : List CertiLean.Runtime.Value}
+`ResetCellsKindFact kind`, for every payload kind, frame, list of owned locals, list of cells,
+pending values, tag and state: a tagged root counts no address. -/
+theorem ResetCellsKindFact.pendTagged {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value}
     {owned : List FVarId} {cells : List CertiLean.Runtime.Address}
     {pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
-    (holds : ResetCellsFact frame owned cells pending state) (tag : Nat) :
-    ResetCellsFact frame owned cells (.tagged tag :: pending) state := by
-  obtain ⟨covers, owners, exclusive, live, below, cascade, present⟩ := holds
+    (holds : ResetCellsKindFact kind frame owned cells pending state) (tag : Nat) :
+    ResetCellsKindFact kind frame owned cells (.tagged tag :: pending) state := by
+  obtain ⟨covers, owners, exclusive, live, below, cascade, present, constructors⟩ := holds
   refine ⟨fun address object references found count => ?_, owners, exclusive, live, below,
-    cascade, present⟩
+    cascade, present, constructors⟩
   have tagged : ∀ roots, CertiLean.Runtime.ownedAddressCount address (.tagged tag :: roots) =
       CertiLean.Runtime.ownedAddressCount address roots := fun _ => Nat.zero_add _
   rw [List.cons_append, tagged]
   exact covers address object references found count
 
-/-- **A tag set on an open reuse cell.** With the reuse cells `cells` open, the step
-`setTag t tag` on one of them keeps `ResetCellsFact`, for every frame, list of owned locals, list
-of cells, cell among them, pending values, tag and state: the new header has the same count and the
-payload stays (`ResetCellsFact.replaceCell`). -/
-theorem ResetCellsFact.setTag {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+/-- `ResetCellsKindFact.pendTagged` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.pendTagged {frame : List CertiLean.Runtime.Value}
+    {owned : List FVarId} {cells : List CertiLean.Runtime.Address}
+    {pending : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
+    (holds : ResetCellsFact frame owned cells pending state) (tag : Nat) :
+    ResetCellsFact frame owned cells (.tagged tag :: pending) state :=
+  (holds.kindFact.pendTagged tag).cellsFact
+
+/-- **A tag set on an open reuse cell.** With the reuse cells `cells` open, the step `setTag t tag`
+on one of them keeps `ResetCellsKindFact kind` when the kind holds of constructor payloads, for
+every payload kind, frame, list of owned locals, list of cells, cell among them, pending values, tag
+and state: the new header has the same count and the payload stays
+(`ResetCellsKindFact.replaceCell`). -/
+theorem ResetCellsKindFact.setTag {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {cells : List CertiLean.Runtime.Address} {cell : CertiLean.Runtime.Address}
     {pending : List CertiLean.Runtime.Value} {tag : Nat}
     {source later : CertiLean.Runtime.State}
-    (holds : ResetCellsFact frame owned cells pending source)
+    (holds : ResetCellsKindFact kind frame owned cells pending source)
+    (constructor : ∀ objectFields usizeFields scalarBytes,
+      kind (.constructor objectFields usizeFields scalarBytes))
     (member : cell ∈ cells)
     (set : CertiLean.Runtime.SetTag (.heap cell) tag source later) :
-    ResetCellsFact frame owned cells pending later := by
+    ResetCellsKindFact kind frame owned cells pending later := by
   obtain ⟨stored, fields, usizeFields, scalarBytes, storedLookup, payload, rfl⟩ :
       ∃ stored fields usizeFields scalarBytes, source.heap cell = some stored ∧
         stored.payload = .constructor fields usizeFields scalarBytes ∧
@@ -971,13 +1303,44 @@ theorem ResetCellsFact.setTag {frame : List CertiLean.Runtime.Value} {owned : Li
     cases set with
     | constructor foundLookup foundPayload =>
       exact ⟨_, _, _, _, foundLookup, foundPayload, rfl⟩
-  exact holds.replaceCell (replacement := stored.withTag tag) member storedLookup rfl payload
+  exact holds.replaceCell (replacement := stored.withTag tag) member storedLookup rfl
+    (by show kind stored.payload; rw [payload]; exact constructor _ _ _)
+    (by show stored.payload.Constructor; exact ⟨_, _, _, payload⟩)
+
+/-- `ResetCellsKindFact.setTag` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.setTag {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {cells : List CertiLean.Runtime.Address} {cell : CertiLean.Runtime.Address}
+    {pending : List CertiLean.Runtime.Value} {tag : Nat}
+    {source later : CertiLean.Runtime.State}
+    (holds : ResetCellsFact frame owned cells pending source)
+    (member : cell ∈ cells)
+    (set : CertiLean.Runtime.SetTag (.heap cell) tag source later) :
+    ResetCellsFact frame owned cells pending later :=
+  (holds.kindFact.setTag (fun _ _ _ => ⟨_, _, _, rfl⟩) member set).cellsFact
 
 /-- **A store of the next owned local into the newest reuse cell.** With the reuse cells
 `cell :: cells` open and the first owned local `t` naming `cell`, the store `oset t[index] := v` of
-the next owned local `v` moves the value of `v` from the owned locals to the pending values, for
-every frame, list of owned locals, cells, pending values, index and state, when that value names
-none of the other cells (`ResetCellsFact.pend`, `ResetCellsFact.storeField`). -/
+the next owned local `v` moves the value of `v` from the owned locals to the pending values of
+`ResetCellsKindFact kind` (the kind holding of constructor payloads), for every payload kind, frame,
+list of owned locals, cells, pending values, index and state, when that value names none of the
+other cells (`ResetCellsKindFact.pend`, `ResetCellsKindFact.storeField`). -/
+theorem ResetCellsKindFact.objectSet {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {t v : FVarId} {cell : CertiLean.Runtime.Address}
+    {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
+    {index : Nat} {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+    (holds : ResetCellsKindFact kind frame (t :: v :: owned) (cell :: cells) pending source)
+    (constructor : ∀ objectFields usizeFields scalarBytes,
+      kind (.constructor objectFields usizeFields scalarBytes))
+    (token : source.read t = some (.heap cell)) (read : source.read v = some value)
+    (away : ∀ other ∈ cells, value ≠ .heap other)
+    (store : CertiLean.Runtime.ObjectSet (.heap cell) index value source later) :
+    ResetCellsKindFact kind frame (t :: owned) (cell :: cells) (value :: pending) later :=
+  (holds.pend token read away).storeField constructor List.mem_cons_self store
+
+/-- `ResetCellsKindFact.objectSet` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
 theorem ResetCellsFact.objectSet {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {t v : FVarId} {cell : CertiLean.Runtime.Address}
     {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
@@ -987,26 +1350,29 @@ theorem ResetCellsFact.objectSet {frame : List CertiLean.Runtime.Value} {owned :
     (away : ∀ other ∈ cells, value ≠ .heap other)
     (store : CertiLean.Runtime.ObjectSet (.heap cell) index value source later) :
     ResetCellsFact frame (t :: owned) (cell :: cells) (value :: pending) later :=
-  (holds.pend token read away).storeField List.mem_cons_self store
+  (holds.kindFact.objectSet (fun _ _ _ => ⟨_, _, _, rfl⟩) token read away store).cellsFact
 
-/-- A nonpersistent `inc` by `count` of the value of the local `objectId` keeps `ResetCellsFact`
-with `count` copies of `objectId` in front of the owned locals, for every frame, list of owned
-locals, list of cells, pending fields, state and value, when the value is no reference to an open
-reuse cell (`notCell`) and the single-threaded count stays below `2 ^ 31` (`room`): the counts and
-the owners take the copies (`State.CoversExcept.increment`, `State.CellsOwnedBy.increment`), the
-objects at `cells` keep their counts, and every other object keeps its children. -/
-theorem ResetCellsFact.increment {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+/-- A nonpersistent `inc` by `count` of the value of the local `objectId` keeps
+`ResetCellsKindFact kind` with `count` copies of `objectId` in front of the owned locals, for every
+payload kind, frame, list of owned locals, list of cells, pending fields, state and value, when the
+value is no reference to an open reuse cell (`notCell`) and the single-threaded count stays below
+`2 ^ 31` (`room`): the counts and the owners take the copies (`State.CoversExcept.increment`,
+`State.CellsOwnedBy.increment`), the objects at `cells` keep their counts, and every other object
+keeps its children. -/
+theorem ResetCellsKindFact.increment {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
     {state later : CertiLean.Runtime.State} {objectId : FVarId}
     {value : CertiLean.Runtime.Value} {count : Nat} {check : Bool}
-    (holds : ResetCellsFact frame owned cells pending state)
+    (holds : ResetCellsKindFact kind frame owned cells pending state)
     (read : state.read objectId = some value)
     (step : CertiLean.Runtime.Increment value count check false state later)
     (notCell : ∀ cell ∈ cells, value ≠ .heap cell)
     (room : ∀ address object references, value = .heap address →
       state.heap address = some object →
         object.header.references = .singleThreaded references → references + count < 2 ^ 31) :
-    ResetCellsFact frame (List.replicate count objectId ++ owned) cells pending later := by
+    ResetCellsKindFact kind frame (List.replicate count objectId ++ owned) cells pending
+      later := by
   have same : later.read = state.read :=
     funext (CertiLean.Runtime.Increment.preserves_read value count check false state later step)
   have values : (List.replicate count objectId ++ owned).filterMap later.read =
@@ -1016,7 +1382,7 @@ theorem ResetCellsFact.increment {frame : List CertiLean.Runtime.Value} {owned :
   have owners := holds.owners.increment step
   have cascade := holds.cascade.increment step room
   have below := (step.heapBelowNext holds.below).2
-  refine ⟨?_, ?_, ?_, ?_, below, cascade, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, below, cascade, ?_, ?_⟩
   · rw [values, List.append_assoc]
     exact covers.perm (List.perm_append_comm_assoc _ _ _)
   · rw [values, List.append_assoc]
@@ -1063,5 +1429,30 @@ theorem ResetCellsFact.increment {frame : List CertiLean.Runtime.Value} {owned :
               CertiLean.Runtime.Heap.insert_other _ _ _ _ sameHolder] using lookup
           obtain ⟨children, hchildren, hvalues⟩ := holds.present _ _ outside hold
           exact ⟨children, hchildren, fun v m => (hvalues v m).mono mono⟩
+  · intro cell member found lookup
+    cases step with
+    | taggedChecked => exact holds.cellsConstructor cell member found lookup
+    | heap hlookup =>
+        rename_i object address
+        have ne : cell ≠ address := fun h => notCell cell member (h ▸ rfl)
+        exact holds.cellsConstructor cell member found (by
+          simpa [CertiLean.Runtime.State.replaceObject,
+            CertiLean.Runtime.Heap.insert_other _ _ _ _ ne] using lookup)
+
+/-- `ResetCellsKindFact.increment` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`). -/
+theorem ResetCellsFact.increment {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
+    {cells : List CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
+    {state later : CertiLean.Runtime.State} {objectId : FVarId}
+    {value : CertiLean.Runtime.Value} {count : Nat} {check : Bool}
+    (holds : ResetCellsFact frame owned cells pending state)
+    (read : state.read objectId = some value)
+    (step : CertiLean.Runtime.Increment value count check false state later)
+    (notCell : ∀ cell ∈ cells, value ≠ .heap cell)
+    (room : ∀ address object references, value = .heap address →
+      state.heap address = some object →
+        object.header.references = .singleThreaded references → references + count < 2 ^ 31) :
+    ResetCellsFact frame (List.replicate count objectId ++ owned) cells pending later :=
+  (holds.kindFact.increment read step notCell room).cellsFact
 
 end CertiLean.CompCert.V318.Concrete.Runtime

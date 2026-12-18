@@ -209,22 +209,9 @@ structure EmittedFunctionNestedJoinOrigins {model : ClightSemantics.Model}
                   (capture.2.2.addParams declaration.params.toList)) ∧
               Nonempty (ScopedJoinParameterOrigins emitted placement.scope capture.1 capture.2.1)
 
-/--
-**The nested join origins of a certified function, at its parameters that are not void.** For the
-emitted function `emitted` of the declaration `declaration` of a certified function section
-(`certificate`, `member`) whose entry is not boxed (`notBoxed`) and whose parameters that are not of
-the void type are the parameters of the root (`parameters_eq`), every join declared along the
-lexical spine at `root`, wherever the body declares it, has a nested placement with origins for the
-locals of its captured history, its parameters and the parameters of the joins visible at it. Along
-the spine, the current point is a point of the spine of an emitted block (`BlockPosition`) whose
-statement is nested in the emitted body; the function parameters are C parameters
-(`EmittedFunctionSectionMember.parameterOrigin`); the variables of the let declarations and the join
-parameters before the point are declared in that block or in the blocks that enclose it; and all
-these declarations are in the scope of the label of a join declared at the point
-(`BlockPosition.joinLabel`, `EmittedFunctionStartPlacement.labelPlacement`) and of every block
-nested in it (`BlockPosition.emission`).
--/
-theorem EmittedFunctionNestedJoinOrigins.ofCertifiedPresent
+section OfCertifiedPresent
+
+variable
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {output : String}
     (certificate :
@@ -241,6 +228,26 @@ theorem EmittedFunctionNestedJoinOrigins.ofCertifiedPresent
     (notBoxed :
       ¬((resolved.context runtimeBoundary).closureMaxArgs < declaration.params.size ∧
         member.info.boxedName = true))
+
+include resolved runtimeBoundary output certificate model directContext lowered continuation root
+    emitted declaration member notBoxed
+
+/--
+**The nested join origins of a certified function, at its parameters that are not void.** For the
+emitted function `emitted` of the declaration `declaration` of a certified function section
+(`certificate`, `member`) whose entry is not boxed (`notBoxed`) and whose parameters that are not of
+the void type are the parameters of the root (`parameters_eq`), every join declared along the
+lexical spine at `root`, wherever the body declares it, has a nested placement with origins for the
+locals of its captured history, its parameters and the parameters of the joins visible at it. Along
+the spine, the current point is a point of the spine of an emitted block (`BlockPosition`) whose
+statement is nested in the emitted body; the function parameters are C parameters
+(`EmittedFunctionSectionMember.parameterOrigin`); the variables of the let declarations and the join
+parameters before the point are declared in that block or in the blocks that enclose it; and all
+these declarations are in the scope of the label of a join declared at the point
+(`BlockPosition.joinLabel`, `EmittedFunctionStartPlacement.labelPlacement`) and of every block
+nested in it (`BlockPosition.emission`).
+-/
+theorem EmittedFunctionNestedJoinOrigins.ofCertifiedPresent
     (parameters_eq :
       root.parameters = declaration.params.toList.filter fun parameter => !parameter.type.isVoid) :
     EmittedFunctionNestedJoinOrigins emitted root where
@@ -529,27 +536,13 @@ function `emitted` of the declaration `declaration` of a certified function sect
 not void are then all of them.
 -/
 theorem EmittedFunctionNestedJoinOrigins.ofCertified
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {output : String}
-    (certificate :
-      Pipeline.FunctionSectionCertificate resolved runtimeBoundary LP64ClightContext.context
-        output)
-    {model : ClightSemantics.Model} {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction} {continuation : ClightSemantics.Continuation model}
-    {root : LexicalRoot}
-    {emitted :
-      EmittedFunctionStartPlacement directContext root.body LP64ClightContext.context lowered
-        continuation}
-    {declaration : Decl .impure}
-    (member : EmittedFunctionSectionMember resolved runtimeBoundary declaration emitted)
-    (notBoxed :
-      ¬((resolved.context runtimeBoundary).closureMaxArgs < declaration.params.size ∧
-        member.info.boxedName = true))
     (parameters_eq : root.parameters = declaration.params.toList)
     (nonvoid : ∀ parameter ∈ declaration.params.toList, parameter.type.isVoid = false) :
     EmittedFunctionNestedJoinOrigins emitted root :=
   ofCertifiedPresent certificate member notBoxed
     (parameters_eq.trans (filter_nonvoid_of_nonvoid nonvoid).symm)
+
+end OfCertifiedPresent
 
 namespace JumpStructuralEnvironment
 
@@ -587,16 +580,10 @@ theorem ofNestedJoinOrigins {program : CheckedProgram} {runtime : Runtime.Interf
       ⟨AllocationJumpStructuralSetup.ofNestedJoin certificate member placement nodup
         captureOrigins joinOrigins⟩
 
-/--
-**The structural jump environment of every certified function, wherever its body declares its
-joins.** For the emitted function `emitted` of the declaration `declaration` of a certified
-function section (`certificate`, `member`) whose entry is not boxed and whose parameters that are
-not void are the parameters of `root`, every jump selected at a lexical entry anchored
-at `root` has its structural setup: the labels of the body are distinct
-(`SingletonEmittedCodeLowering.rootRegion`) and the joins have nested origins
-(`EmittedFunctionNestedJoinOrigins.ofCertifiedPresent`).
--/
-theorem ofCertifiedPresent {program : CheckedProgram} {runtime : Runtime.Interface}
+section OfCertifiedPresent
+
+variable
+    {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {resolved : Resolve.FunctionSection}
     {runtimeBoundary : Resolve.RuntimeBoundary} {output : String}
     (certificate :
@@ -613,6 +600,20 @@ theorem ofCertifiedPresent {program : CheckedProgram} {runtime : Runtime.Interfa
     (notBoxed :
       ¬((resolved.context runtimeBoundary).closureMaxArgs < declaration.params.size ∧
         member.info.boxedName = true))
+
+include program runtime projectionIds resolved runtimeBoundary output certificate directContext
+    lowered functionContinuation root emitted declaration member notBoxed
+
+/--
+**The structural jump environment of every certified function, wherever its body declares its
+joins.** For the emitted function `emitted` of the declaration `declaration` of a certified
+function section (`certificate`, `member`) whose entry is not boxed and whose parameters that are
+not void are the parameters of `root`, every jump selected at a lexical entry anchored
+at `root` has its structural setup: the labels of the body are distinct
+(`SingletonEmittedCodeLowering.rootRegion`) and the joins have nested origins
+(`EmittedFunctionNestedJoinOrigins.ofCertifiedPresent`).
+-/
+theorem ofCertifiedPresent
     (parameters_eq :
       root.parameters = declaration.params.toList.filter fun parameter => !parameter.type.isVoid) :
     JumpStructuralEnvironment program runtime projectionIds directContext lowered
@@ -637,29 +638,15 @@ wherever its body declares its joins.** For the emitted function `emitted` of th
 whose parameters are the parameters of `root` and none of which is void: `ofCertifiedPresent`, as
 the parameters that are not void are then all of them.
 -/
-theorem ofCertified {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary} {output : String}
-    (certificate :
-      Pipeline.FunctionSectionCertificate resolved runtimeBoundary LP64ClightContext.context
-        output)
-    {directContext : Direct.Context} {lowered : ToClight.LoweredFunction}
-    {functionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
-    {root : LexicalRoot}
-    {emitted :
-      EmittedFunctionStartPlacement directContext root.body LP64ClightContext.context lowered
-        functionContinuation}
-    {declaration : Decl .impure}
-    (member : EmittedFunctionSectionMember resolved runtimeBoundary declaration emitted)
-    (notBoxed :
-      ¬((resolved.context runtimeBoundary).closureMaxArgs < declaration.params.size ∧
-        member.info.boxedName = true))
+theorem ofCertified
     (parameters_eq : root.parameters = declaration.params.toList)
     (nonvoid : ∀ parameter ∈ declaration.params.toList, parameter.type.isVoid = false) :
     JumpStructuralEnvironment program runtime projectionIds directContext lowered
       functionContinuation (some root) :=
   ofCertifiedPresent certificate member notBoxed
     (parameters_eq.trans (filter_nonvoid_of_nonvoid nonvoid).symm)
+
+end OfCertifiedPresent
 
 end JumpStructuralEnvironment
 
@@ -700,6 +687,23 @@ open CertiLean.EmitC.Clight1.ScalarBoxing
 open CertiLean.EmitC.Clight1.ScalarBoxingExecution
 open CertiLean.EmitC.RuntimeRefinement
 
+section ReturningOfHeadCheckAt
+
+variable
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {functionDeclaration : Decl .impure}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    functionDeclaration program runtime primitives projectionIds
+
 /--
 **The call of a callee whose checked body after a head declares join points, with continuation
 `stop`, from one caller world.**
@@ -725,16 +729,6 @@ and cells of cold cells keeps the blocks of `reserved` outside them, and
 `LocatedRecursiveWith.joinPoints` declares the joins before such a head.
 -/
 theorem JoinedCallee.returning_of_headCheckAt
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {functionDeclaration : Decl .impure}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
     {reserved kept : Block → Prop} {allocation : BlockAllocation} {memory : Memory.State}
     {argumentValues : List Value} {joins : List (FunDecl .impure)} {next : Code .impure}
     (callee : JoinedCallee program runtime)
@@ -861,16 +855,6 @@ of `callee.lowered.function` from that world returns to `stop` as in
 `next := callee.code`, `kept := reserved` and the identity head.
 -/
 theorem JoinedCallee.returning_of_checkAt
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {functionDeclaration : Decl .impure}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {memory : Memory.State}
     {argumentValues : List Value}
     (callee : JoinedCallee program runtime)
@@ -958,16 +942,6 @@ theorem JoinedCallee.returning_of_checkAt
 step at every framed root of the callee.
 -/
 theorem JoinedCallee.returning_of_check
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {functionDeclaration : Decl .impure}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
     (callee : JoinedCallee program runtime)
     (sectionCertificate :
       Pipeline.FunctionSectionCertificate resolved runtimeBoundary LP64ClightContext.context
@@ -1046,6 +1020,8 @@ theorem JoinedCallee.returning_of_check
       argumentsEnvironment header literalHeader compatibility literalEnvironment literalRefinement
       letSound (fun entryLocals rootAllocation _ => stepRecursive entryLocals rootAllocation
         reserved memory) checked bound typed execution
+
+end ReturningOfHeadCheckAt
 
 end Checked
 

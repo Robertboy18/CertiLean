@@ -770,14 +770,8 @@ noncomputable def Certificate.toCtorResolution
   apply certificate.resolveInternal runtime
   · rfl
   · exact certificate.toCtorMember
-  · apply entry.localAbsent
-    have distinct :
-        ids.projection.toCtor ≠ ids.projection.objectParameter := by
-      apply Program.GeneratedMainInlineHeader.sourceIdentifier_ne
-      decide
-    simpa [Clight1Header.objectPointerDataFunction,
-      Clight1Header.withoutLiftedLocals,
-      ProjectionHeaderClight.objectPointerDataFunction] using distinct
+  · exact entry.localAbsent_of_ne rfl
+      (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
 
 /--
 Resolve `lean_ctor_obj_cptr` from inside the exact two-argument
@@ -853,14 +847,8 @@ noncomputable def Certificate.unboxResolution
   apply certificate.resolveInternal runtime
   · rfl
   · exact certificate.unboxMember
-  · apply entry.localAbsent
-    have distinct :
-        ids.unbox ≠ ids.projection.objectParameter := by
-      apply Program.GeneratedMainInlineHeader.sourceIdentifier_ne
-      decide
-    simpa [Clight1Header.unboxUInt32Function,
-      Clight1Header.withoutLiftedLocals,
-      InlineHeaderClight.unboxUInt32Function] using distinct
+  · exact entry.localAbsent_of_ne rfl
+      (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
 
 /--
 Resolve `lean_ptr_tag` from inside the exact
@@ -890,14 +878,8 @@ noncomputable def Certificate.pointerTagResolution
   apply certificate.resolveInternal runtime
   · rfl
   · exact certificate.pointerTagMember
-  · apply entry.localAbsent
-    have distinct :
-        ids.pointerTag ≠ ids.resultParameter := by
-      apply Program.GeneratedMainInlineHeader.sourceIdentifier_ne
-      decide
-    simpa [Clight1Header.resultIsOkFunction,
-      Clight1Header.withoutLiftedLocals,
-      InlineHeaderClight.resultIsOkFunction] using distinct
+  · exact entry.localAbsent_of_ne rfl
+      (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
 
 /--
 Resolve `lean_ctor_get` from inside the exact
@@ -927,14 +909,8 @@ noncomputable def Certificate.objectGetResolution
   apply certificate.resolveInternal runtime
   · rfl
   · exact certificate.objectGetMember
-  · apply entry.localAbsent
-    have distinct :
-        ids.projection.objectGet ≠ ids.resultParameter := by
-      apply Program.GeneratedMainInlineHeader.sourceIdentifier_ne
-      decide
-    simpa [Clight1Header.resultGetValueFunction,
-      Clight1Header.withoutLiftedLocals,
-      InlineHeaderClight.resultGetValueFunction] using distinct
+  · exact entry.localAbsent_of_ne rfl
+      (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
 
 end CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram
 

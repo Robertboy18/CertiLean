@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanCertify.Claim
 
 /-!
 # Members with object `cases` on several parameters, at no once read
@@ -25,6 +26,11 @@ The claim is `EndToEnd.HeaderContractOnceShapedModuleCallRefines`, from
 `Closing.Input.CalleeEntryReady.contractOnceShapedModuleCallRefinesTied_linked`, for every value of
 the (empty) table of cells, on shaped arguments. The theorem and the certifier hold for every
 module of this shape; the functions here are examples.
+
+The report of the claim (`CertiLeanCertify.claimPremises`) lists `ParametersShaped entry`,
+`CountsReady caller` and `MpzTied caller`: the run of the claim is at `WithCounts 0` of its tie,
+whose counts and tie are caller premises. At the empty table of cells it lists no
+`OnceStatics.Warm caller`, which every memory satisfies there (`OnceStatics.warm_nil`).
 -/
 
 namespace CertiLeanTest.Certify.HeaderTwoShapedModule
@@ -84,3 +90,17 @@ example := (CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair.certified.refines
     CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair.certified.program ⟨_, value⟩
     (CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair.certified.signature.locals _) _
     CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair.certified.function _ _)
+
+-- The reports of the claims of `eqDy` and `eqPair` at the empty table of cells: the shapes, the
+-- counts and the tie, no warm cells.
+/--
+info: #["#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry",
+  "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry"]
+-/
+#guard_msgs in
+#eval show Lean.CoreM (Array String) from do
+  let env ← Lean.getEnv
+  return #[``CertiLeanTest.Certify.HeaderTwoShapedModule.eqDy.certified.refines,
+      ``CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair.certified.refines].map fun claim =>
+    s!"{(CertiLeanCertify.claimPremises env claim).getD #[]} | \
+      {CertiLeanCertify.claimScope env claim}"

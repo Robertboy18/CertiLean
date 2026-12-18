@@ -673,20 +673,9 @@ theorem CountedCallRunReady.countsDropWithin
         nextDrop (above.write_of_eq_zero unclaimed) (fits.write _ _)
           (drop.write_of_eq_zero unclaimed) next
 
-/--
-**The count drop of a closed call of a counted callee.**
+section CountsDropWithinOfClosedCall
 
-For the counted callees `callees` of the module `P` (`CountedCallees`), a closed call of `P` over
-`primitives.call` of a name that `callees` maps to `counted`, on arguments that meet the floor of
-`counted` in the caller's heap (`meets`), from a caller heap whose objects have room for
-`headroom + counted.cost` more references (`room`), keeps the caller's reads, lowers every
-single-threaded count of the caller's heap at an address `a` by less than
-`CountsDropWithin.entryBound counted.floor … a` and ends with room for `headroom`: the body keeps
-`CountsDropWithin` from its entry (`CountsDropWithin.bindParams_enter`,
-`CountedCallRunReady.countsDropWithin`). `CountsDropWithin` excludes stuck objects; without `room`
-an increment of the body can make a count stuck and the statement is false.
--/
-theorem CountedCallees.countsDropWithin_of_closedCall
+variable
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -704,6 +693,25 @@ theorem CountedCallees.countsDropWithin_of_closedCall
     (call :
       Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
         Source.Model.leave name arguments state finalState result)
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds primitives P callees module name counted counted_eq arguments
+    state finalState result call
+
+/--
+**The count drop of a closed call of a counted callee.**
+
+For the counted callees `callees` of the module `P` (`CountedCallees`), a closed call of `P` over
+`primitives.call` of a name that `callees` maps to `counted`, on arguments that meet the floor of
+`counted` in the caller's heap (`meets`), from a caller heap whose objects have room for
+`headroom + counted.cost` more references (`room`), keeps the caller's reads, lowers every
+single-threaded count of the caller's heap at an address `a` by less than
+`CountsDropWithin.entryBound counted.floor … a` and ends with room for `headroom`: the body keeps
+`CountsDropWithin` from its entry (`CountsDropWithin.bindParams_enter`,
+`CountedCallRunReady.countsDropWithin`). `CountsDropWithin` excludes stuck objects; without `room`
+an increment of the body can make a count stuck and the statement is false.
+-/
+theorem CountedCallees.countsDropWithin_of_closedCall
     (meets :
       ParametersAtLeast counted.floor state.heap counted.callee.declaration.params.toList
         arguments)
@@ -757,23 +765,6 @@ every parameter floor of `counted` is at most `bound + 1` (`le`):
 `CountsAtLeast.call`. `CountsAtLeast` excludes stuck objects at a positive floor.
 -/
 theorem CountedCallees.countsAtLeast_of_closedCall
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {primitives : Runtime.Primitives}
-    {P : List (Decl .impure)}
-    {callees : Name → Option (CountedCallee certified program runtime projectionIds primitives)}
-    (module : CountedCallees P callees)
-    {name : Name} {counted : CountedCallee certified program runtime projectionIds primitives}
-    (counted_eq : callees name = some counted)
-    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
-    (call :
-      Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
-        Source.Model.leave name arguments state finalState result)
     {floor : FVarId → Nat} {bound : Nat}
     (le :
       ∀ parameter ∈ counted.callee.declaration.params.toList,
@@ -786,6 +777,8 @@ theorem CountedCallees.countsAtLeast_of_closedCall
     CountsAtLeast (fun fvarId => floor fvarId - bound) finalState := by
   obtain ⟨reads, drop, -⟩ := module.countsDropWithin_of_closedCall counted_eq call meets room
   exact atLeast.call reads drop (CountsDropWithin.entryBound_le le)
+
+end CountsDropWithinOfClosedCall
 
 /--
 **The counts after a counted call `let`.** In the closed-call semantics of the module `P`, the

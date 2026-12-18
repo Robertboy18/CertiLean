@@ -116,15 +116,9 @@ theorem CountedLocatedRecursiveWith.anchor {program : CheckedProgram}
 
 namespace JumpStructuralEnvironment
 
-/--
-`countedJumpRecursive` with one further entry premise `extra`: the `jmp` step moves a located entry
-at `.jmp fvarId arguments` to one at the body of the selected join point, where `CountsReady
-headroom`, `bodyFact` and `extra` hold, when `extra` survives a step that keeps the source heap and
-the blocks of its objects (`KeepsJump`, `extraJump`; `ScalarHeapReady.keepsJump`): the binding of
-the parameters keeps the source heap, the world extends the entry world, and the assignments keep
-every block of a heap object. The other premises are those of `countedJumpRecursive`.
--/
-theorem countedJumpRecursiveWith
+section CountedJumpRecursiveWith
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -154,6 +148,21 @@ theorem countedJumpRecursiveWith
         ClightSemantics.State (clightModel program runtime) → Prop}
     {headroom : Nat}
     {fact bodyFact : Runtime.State → Prop}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives projectionIds functionDeclaration directContext lowered
+    functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+    resultRelation headroom fact bodyFact
+
+/--
+`countedJumpRecursive` with one further entry premise `extra`: the `jmp` step moves a located entry
+at `.jmp fvarId arguments` to one at the body of the selected join point, where `CountsReady
+headroom`, `bodyFact` and `extra` hold, when `extra` survives a step that keeps the source heap and
+the blocks of its objects (`KeepsJump`, `extraJump`; `ScalarHeapReady.keepsJump`): the binding of
+the parameters keeps the source heap, the world extends the entry world, and the assignments keep
+every block of a heap object. The other premises are those of `countedJumpRecursive`.
+-/
+theorem countedJumpRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (argumentsEnvironment :
       ErasedLetProgramEnvironment certified program
@@ -256,35 +265,6 @@ continuation of `executionContinuation`, followed by the lowered join points of 
 lowering of the body, then gives one of the jump at `fact`.
 -/
 theorem countedJumpRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
-    {fact bodyFact : Runtime.State → Prop}
     (argumentsEnvironment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration directContext lowered.function)
@@ -339,6 +319,8 @@ theorem countedJumpRecursive
       fun {_} sourceJoin {_} callContinuation_eq {_ _ _ _} bodyLowering =>
         LocatedRecursiveWith.withTrue_iff.mpr
           (bodyRecursive sourceJoin callContinuation_eq bodyLowering))
+
+end CountedJumpRecursiveWith
 
 end JumpStructuralEnvironment
 

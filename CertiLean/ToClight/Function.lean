@@ -145,13 +145,23 @@ theorem headerBodies_eq (items : List Surface.ExternalItem) :
   rw [headerBodies, headerSymbolBytes_eq]
   exact Utf8.selectByBytes_map (fun definition : EmitC.UIntHeaderClight.Definition => definition.symbol) _ _ _
 
-/-- Include the strict Boolean operators when the unit declares but does not define them.
-Keep `headerBodies` as the integer and conversion table used by `headerBodies_eq`. -/
-def scalarBodies (items : List Surface.ExternalItem) : List EmitC.UIntHeaderClight.Definition :=
-  headerBodies items ++ Utf8.selectByBytes
+/-- The strict Boolean operators (`lean_strict_or`, `lean_strict_and`) that the unit declares but
+does not define. -/
+def strictBodies (items : List Surface.ExternalItem) : List EmitC.UIntHeaderClight.Definition :=
+  Utf8.selectByBytes
     (utf8_bytes_of% (EmitC.UIntHeaderClight.strictDefinitions.map (·.symbol)))
     EmitC.UIntHeaderClight.strictDefinitions ((functionDeclarationNames items).map Utf8.bytes)
     ((functionDefinitionNames items ++ headerFunctionNames).map Utf8.bytes)
+
+/-- The header table bodies of the unit: `headerBodies`, the integer and conversion table used by
+`headerBodies_eq`, then the strict Boolean operators of `strictBodies`. -/
+def scalarBodies (items : List Surface.ExternalItem) : List EmitC.UIntHeaderClight.Definition :=
+  headerBodies items ++ strictBodies items
+
+/-- At a unit that selects no strict Boolean operator, `scalarBodies` is `headerBodies`. -/
+theorem scalarBodies_of_strictBodies_nil {items : List Surface.ExternalItem}
+    (noStrict : strictBodies items = []) : scalarBodies items = headerBodies items := by
+  simp [scalarBodies, noStrict]
 
 /-- Whether `lowerTranslationUnit` adds `lean_nat_abs` (`lean.h` lines 2213-2220, which `lean.h`
 defines `static inline`; the C function of `Int.natAbs`), the `lean_int_to_nat` that it calls

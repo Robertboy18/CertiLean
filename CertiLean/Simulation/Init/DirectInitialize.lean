@@ -83,14 +83,12 @@ theorem directInitialize_lowering (context : ToClight.Context) (state : ToClight
       functionType)
     (by rw [ToClight.lowerExprList]; rfl) typeTranslation freshRun
 
-open CertiLean.CompCert.V318.ClightSemantics in
-/-- In every Clight model, `directInitializeClight identifier initIdentifier temporary clightType`
-followed by `suffix` runs to `suffix`: the call of the initializer resolved by `target`, the run of
-its body to the return of `word` in `called` (`run`, at every caller continuation), then the
-assignment of the temporary to the global `identifier`, whose l-value is `block` at `offset`, with
-the cast of `word` to `clightType` stored in `called` to give `stored`. The traces are those of
-the run of the initializer, after five empty traces and before three. -/
-theorem directInitializeClight_steps {model : Model} {functionEntry : FunctionEntry model}
+section DirectInitializeClightSteps
+
+open CertiLean.CompCert.V318.ClightSemantics
+
+variable
+    {model : Model} {functionEntry : FunctionEntry model}
     {caller : Clight.Function} {continuation : Continuation model}
     {locals : LocalEnvironment model} {temps : TempEnvironment model}
     {memory called stored : model.Memory} {identifier initIdentifier temporary : Clight.Ident}
@@ -107,6 +105,18 @@ theorem directInitializeClight_steps {model : Model} {functionEntry : FunctionEn
     (lvalue : EvalLValue model locals (temps.set temporary word) called
       (.variable identifier clightType) block offset bitfield)
     (cast : model.cast word clightType clightType called = some converted)
+
+include model functionEntry caller continuation locals temps memory called stored identifier
+    initIdentifier temporary clightType block offset bitfield word converted initTraces target run
+    lvalue cast
+
+/-- In every Clight model, `directInitializeClight identifier initIdentifier temporary clightType`
+followed by `suffix` runs to `suffix`: the call of the initializer resolved by `target`, the run of
+its body to the return of `word` in `called` (`run`, at every caller continuation), then the
+assignment of the temporary to the global `identifier`, whose l-value is `block` at `offset`, with
+the cast of `word` to `clightType` stored in `called` to give `stored`. The traces are those of
+the run of the initializer, after five empty traces and before three. -/
+theorem directInitializeClight_steps
     (assign : model.assign clightType called block offset bitfield converted stored)
     (suffix : Clight.Statement) :
     Steps model functionEntry
@@ -122,29 +132,12 @@ theorem directInitializeClight_steps {model : Model} {functionEntry : FunctionEn
     .cons (.assign lvalue Tactic.ClightSteps.EvalExpr.temp_set_self cast assign) <|
     .cons .skipSequence (.refl _)
 
-open CertiLean.CompCert.V318.ClightSemantics in
 /-- In every Clight model, `directInitializeClight identifier initIdentifier temporary clightType`
 runs to `skip` under every continuation, from the same hypotheses as
 `directInitializeClight_steps`: the call of the initializer resolved by `target`, the run of its
 body (`run`), then the assignment of the temporary to the global. The traces are those of the run
 of the initializer, after four empty traces and before two. -/
-theorem directInitializeClight_run {model : Model} {functionEntry : FunctionEntry model}
-    {caller : Clight.Function} {continuation : Continuation model}
-    {locals : LocalEnvironment model} {temps : TempEnvironment model}
-    {memory called stored : model.Memory} {identifier initIdentifier temporary : Clight.Ident}
-    {clightType : Clight.CType} {block : model.Block} {offset : model.Offset}
-    {bitfield : model.Bitfield} {word converted : model.Value} {initTraces : List model.Trace}
-    (target : GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps memory
-      initIdentifier [] clightType Clight.defaultCallingConvention)
-    (run : ∀ continuation : Continuation model,
-      Steps model functionEntry
-        (.calling target.calledFunction []
-          (.call (some temporary) caller locals temps continuation) memory)
-        initTraces
-        (.executing caller .skip continuation locals (temps.set temporary word) called))
-    (lvalue : EvalLValue model locals (temps.set temporary word) called
-      (.variable identifier clightType) block offset bitfield)
-    (cast : model.cast word clightType clightType called = some converted)
+theorem directInitializeClight_run
     (assign : model.assign clightType called block offset bitfield converted stored) :
     Steps model functionEntry
       (.executing caller (directInitializeClight identifier initIdentifier temporary clightType)
@@ -156,6 +149,8 @@ theorem directInitializeClight_run {model : Model} {functionEntry : FunctionEntr
       target.functionType) <|
     (run _).trans <| .cons .skipSequence <|
     .cons (.assign lvalue Tactic.ClightSteps.EvalExpr.temp_set_self cast assign) (.refl _)
+
+end DirectInitializeClightSteps
 
 open CertiLean.CompCert.V318.ClightSemantics in
 /-- The statement prefix `[name = initializer();]` (`directInitialize`) before every Clight suffix

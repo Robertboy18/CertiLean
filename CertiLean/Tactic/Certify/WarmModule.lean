@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.WarmTables
 import CertiLean.EndToEnd.Closing.WarmInitial
-import CertiLean.Runtime.Contract.TablesCellInitial
+import CertiLean.EndToEnd.Closing.WarmCellInitial
 import CertiLean.Tactic.Certify.Module
 import CertiLean.Tactic.Certify.Once
 import CertiLean.Tactic.Certify.OnceInitCalls
@@ -118,34 +118,45 @@ def takesBodies (recording : Recording) (evaluation : Evaluation)
 def cellsForall (p : Expr) (elements proofs : List Expr) : MetaM Expr :=
   Module.forallMem Once.cellType p (elements.zip proofs)
 
-/-- The two refinements that can use the same checked cell values and initializer calls. -/
-inductive CellRoute where
-  | module (runtime statics names strings members : Expr)
-  | contract
+/-- The values of the once cells of a module with their initializers and the proofs about them
+that the claims from the initial memory with the cells stored take (`closedCells`). -/
+structure ClosedCells where
+  /-- The value map of the cells (`Once.valueMap`). -/
+  valueE : Expr
+  /-- The list literal of the initializers: the name of each cell with the identifier of its
+  initializer. -/
+  initsE : Expr
+  /-- The slot chunks of the values (`OnceStatics.slotChunk`). -/
+  chunkE : Expr
+  /-- The proof that every value is a scalar or a tagged payload below the bound of a small `Nat`
+  (`Closing.cellTargets_of_words`). -/
+  targetsE : Expr
+  /-- The proof that every value is of the type of its cell (`GeneratedValueType`). -/
+  typedE : Expr
+  /-- The proof of `Closing.CellsInitialized` at the program, the cells, `initsE` and `valueE`. -/
+  initializedE : Expr
 
 /--
-The claim `Closing.WarmModuleClosedCellRuns` of the warm module route for the declaration of `ns`
-at the once cells of the reads `reads` (the table `ns.tables_cells`, the list literal `cellsValue`)
-and the ground statics `staticsE` of the names `namesE` with the strings `stringsE`, over the
-members `membersE` with the declarations `declarationsE`, from the claim `claimValue` at
-`Closing.TablesWarm`. For each closed term `c` of `reads`: its Lean meaning (`Once.closedMeaning?`),
-the theorems of the call route on its initializer under `ns.init.<c>.certified.*`
-(`Once.initializerComputes`) and the stored value, a scalar `.scalar s` or a tagged payload
-`.tagged p`, with the proof of `OnceInitRefines` (`Once.initRefinesProof`). The value map of those
-values (`Once.valueMap`) is the value of the cells; their chunks are the slot chunks of the values,
-the kernel decides that the slot and cell identifiers are distinct and checks the statics and the
-cells (`Eq.refl true`), and every value is a scalar or a payload below the bound of a small `Nat`
-(`Closing.cellTargets_of_words`, the bound by `decide`), of the type of its cell
-(`GeneratedValueType.scalar`, or `GeneratedValueType.tagged` at the object type of the cell, whose
-emission the kernel checks by `Eq.refl`). The initializer of `c` is
-the definition of the lowered file at the identifier of its C name, `ns.init.<c>.certified.function`
-(`Closing.Input.lowered_function_mem` at the kernel's lookup). Returns the type and the proof;
-throws when a closed term has no meaning or no definition or the call route rejects its
-initializer.
+The values of the once cells of the reads `reads` of the declaration of `ns` (the list literal
+`cellsValue` of `Once.cellsE`), of the program `programE` of the input `firstInput`. For each closed
+term `c` of `reads`: its Lean meaning (`Once.closedMeaning?`), the theorems of the call route on its
+initializer under `ns.init.<c>.certified.*` (`Once.initializerComputes`) and the stored value, a
+scalar `.scalar s` or a tagged payload `.tagged p`, with the proof of `OnceInitRefines`
+(`Once.initRefinesProof`). The value map of those values (`Once.valueMap`) is the value of the
+cells; their chunks are the slot chunks of the values; every value is a scalar or a payload below
+the bound of a small `Nat` (`Closing.cellTargets_of_words`, the bound by `decide`), of the type of
+its cell (`GeneratedValueType.scalar`, or `GeneratedValueType.tagged` at the object type of the
+cell, whose emission the kernel checks by `Eq.refl`). The initializer of `c` is the definition of
+the lowered file at the identifier of its C name, `ns.init.<c>.certified.function`
+(`Closing.Input.lowered_function_mem` at the kernel's lookup): `Closing.CellsInitialized`. The
+value needs the `computes` theorem of the initializer only: where the total theorem fails and the
+`computes` theorem stands, as for the initializer of a small `Int` literal, which calls
+`lean_nat_to_int`, the value is taken from `computes` (as `Once.intInitRefines` does). Throws
+when a closed term has no meaning or no definition or the call route rejects its initializer
+before its `computes` theorem.
 -/
-def closedCellsClaim (context : Module.Context) (ns : Name) (reads : List Once.Read)
-    (firstInput programE recordedE cellsValue declarationsE claimValue : Expr)
-    (route : CellRoute) : TermElabM (Expr × Expr) := do
+def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
+    (firstInput programE cellsValue : Expr) : TermElabM ClosedCells := do
   let configName :=
     if ← Once.inputInline firstInput then ``Config.lp64InlineClosure else ``Config.lp64
   let spent ← IO.mkRef ((0 : Nat), (#[] : Array StepCost))
@@ -164,12 +175,16 @@ def closedCellsClaim (context : Module.Context) (ns : Name) (reads : List Once.R
     let fail {α : Type} (reason : String) : DecisionM α :=
       throwThe Rejection { phase := "once", reason }
     let scope := ns ++ `init ++ .mkSimple (c.componentsRev.head?.map toString |>.getD "")
+    let computes := scope ++ `certified ++ `computes
+    -- The total theorem of the initializer may fail where its `computes` theorem stands; the
+    -- value needs `computes` only.
     let names ← match ← ExceptT.run (Once.initializerComputes spent c scope configName
         context.evaluation index context.recordE context.evaluationE context.validE
         context.checksE lean fail) with
       | .ok names => pure names
-      | .error rejection => throwError "the call route rejects {c}: {rejection.reason}"
-    let computes := scope ++ `certified ++ `computes
+      | .error rejection =>
+        if (← getEnv).contains computes then pure #[computes]
+        else throwError "the call route rejects {c}: {rejection.reason}"
     unless names.contains computes do throwError "no {computes}"
     let functionE := mkConst (scope ++ `certified ++ `function)
     let (value, proof) ← Once.initRefinesProof programE functionE computes
@@ -182,7 +197,6 @@ def closedCellsClaim (context : Module.Context) (ns : Name) (reads : List Once.R
   let initializers := ordered.map (·.2)
   let some valueE ← Once.valueMap values.toList | throwError "no once cell"
   let some (_, elements) := cellsValue.listLit? | throwError "the cells are no list literal"
-  let checked := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
   let entryType ← mkAppM ``Prod #[mkConst ``Name, mkConst ``Clight.Ident]
   let scalarType := mkConst ``CertiLean.Runtime.Scalar
   let valueType := mkConst ``CertiLean.Runtime.Value
@@ -236,52 +250,12 @@ def closedCellsClaim (context : Module.Context) (ns : Name) (reads : List Once.R
     let emission ← mkExpectedTypeHint (← mkEqRefl emissionType.appArg!) emissionType
     return mkApp3 (mkConst ``GeneratedValueType.tagged) value.appArg! sourceType emission
   let typedE ← cellsForall typedOf elements typedProofs
-  -- The run from the initial memory, with the chunk premises derived from their statements.
-  let functionE := mkConst (ns ++ `function)
-  let declarationE := mkConst (ns ++ `declaration)
-  let codeE := mkConst (ns ++ `code)
-  let (lemmaName, leading, apart, head, args, claim) ← match route with
-    | .module runtimeE staticsE namesE stringsE membersE => do
-      let tableE := mkApp2 (mkConst ``Eq.refl [Level.one])
-        (mkApp (mkConst ``List [.zero]) entryType) staticsE
-      pure (``Closing.WarmModuleCallRefinesAt.cellInitialRuns,
-        #[firstInput, runtimeE, staticsE, namesE, tableE, checked, stringsE, checked, membersE,
-          checked, cellsValue, valueE, chunkE], #[checked], ``Closing.WarmModuleClosedCellRuns,
-        #[programE, runtimeE, recordedE, staticsE, stringsE, cellsValue], claimValue)
-    | .contract => do
-      -- A single declaration closes its own calls. The same refinement is therefore a module
-      -- refinement at a singleton list, with the projection identifiers of its actual header.
-      let (base, claim) ← forallTelescope (← inferType claimValue) fun xs body => do
-        let some expanded ← unfoldDefinition? body | throwError "no contract body"
-        unless expanded.isAppOfArity ``ContractOnceCallRefinesOver 7 do
-          throwError "unexpected contract at once cells"
-        let a := expanded.getAppArgs
-        let proof := mkAppN (mkConst ``ContractOnceModuleCallRefinesOver.atDispatcherIds)
-          #[a[0]!, programE, a[2]!, a[3]!, declarationsE, functionE, declarationE, codeE,
-            mkAppN claimValue xs]
-        return (a[0]!, ← mkLambdaFVars xs proof)
-      pure (``ContractOnceModuleCallRefinesOver.cellInitialRuns,
-        #[base, firstInput, cellsValue, valueE, chunkE], #[], ``ContractOnceClosedCellRuns,
-        #[programE, base, recordedE, cellsValue], claim)
-  let theoremType ← inferType (mkConst lemmaName)
-  let .forallE _ fitsType _ _ ← Meta.instantiateForall theoremType leading
-    | throwError "unexpected statement of cellInitialRuns"
-  let fits ← forallTelescope fitsType fun xs body => do
-    mkLambdaFVars xs (mkApp (mkConst ``Nat.le_refl) (body.getArg! 2))
-  let .forallE _ distinctType _ _ ← Meta.instantiateForall theoremType (leading ++ #[fits, checked])
-    | throwError "unexpected statement of cellInitialRuns"
-  let distinct ← mkDecideProof distinctType
-  let initialProof := mkAppN (mkConst lemmaName)
-    (leading ++ #[fits, checked, distinct] ++ apart ++ #[targetsE, typedE, declarationsE,
-      functionE, declarationE, codeE, claim])
   -- The initializer of each cell, defined in the program, refines the value of the cell.
   let initsE ← mkListLit entryType (← (reads.zip initializers.toList).mapM
     fun (read, (initE, _)) => mkAppM ``Prod.mk #[toExpr read.name, initE])
-  let args := args ++ #[initsE, valueE, declarationsE, functionE, declarationE, codeE]
-  let type := mkAppN (mkConst head) args
-  let body := ((← getConstInfo head).instantiateValueLevelParams! []).beta args
-  unless body.isAppOfArity ``And 2 do throwError "unexpected {head}"
-  let initOf ← Module.memPredicate (body.getArg! 1)
+  let initialized := ((← getConstInfo ``Closing.CellsInitialized).instantiateValueLevelParams!
+    []).beta #[programE, cellsValue, initsE, valueE]
+  let initOf ← Module.memPredicate initialized
   let globalType := mkConst ``Clight.GlobDef
   let initProofs ← (elements.zip initializers.toList).mapM fun (element, (initE, functionE, proof)) => do
     let goal := (mkApp initOf element).headBeta
@@ -300,43 +274,57 @@ def closedCellsClaim (context : Module.Context) (ns : Name) (reads : List Once.R
       (mkApp4 (mkConst ``And.intro) memType refinesType mem proof)
     return mkApp4 (mkConst ``Exists.intro [1]) identifierType motive initE
       (mkApp4 (mkConst ``Exists.intro [1]) functionType innerMotive functionE conjunctionProof)
-  let initsProof ← cellsForall initOf elements initProofs
+  return { valueE, initsE, chunkE, targetsE, typedE,
+           initializedE := ← cellsForall initOf elements initProofs }
+
+/-- The proof of the premise `fits` of a theorem from the initial memory with the cells stored, of
+type `fitsType`: the chunk of each cell is the slot chunk of its value (`Nat.le_refl`). -/
+def chunkFits (fitsType : Expr) : MetaM Expr :=
+  forallTelescope fitsType fun xs body =>
+    mkLambdaFVars xs (mkApp (mkConst ``Nat.le_refl) (body.getArg! 2))
+
+/--
+The claim `Closing.WarmModuleClosedCellRuns` of the warm module route for the declaration of `ns`
+at the once cells of the reads `reads` (the table `ns.tables_cells`, the list literal `cellsValue`)
+and the ground statics `staticsE` of the names `namesE` with the strings `stringsE`, over the
+members `membersE` with the declarations `declarationsE`, from the claim `claimValue` at
+`Closing.TablesWarm`: `Closing.WarmModuleCallRefinesAt.cellInitialRuns` at the values of the cells
+(`closedCells`), with the kernel's decision that the slot and cell identifiers are distinct and
+its checks of the statics and the cells (`Eq.refl true`), paired with `Closing.CellsInitialized`.
+Returns the type and the proof; throws when `closedCells` throws.
+-/
+def closedCellsClaim (context : Module.Context) (ns : Name) (reads : List Once.Read)
+    (firstInput programE runtimeE recordedE staticsE namesE stringsE membersE cellsValue
+      declarationsE claimValue : Expr) : TermElabM (Expr × Expr) := do
+  let cells ← closedCells context ns reads firstInput programE cellsValue
+  let checked := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let entryType ← mkAppM ``Prod #[mkConst ``Name, mkConst ``Clight.Ident]
+  let tableE := mkApp2 (mkConst ``Eq.refl [Level.one])
+    (mkApp (mkConst ``List [.zero]) entryType) staticsE
+  -- The run from the initial memory, with the chunk premises derived from their statements.
+  let functionE := mkConst (ns ++ `function)
+  let declarationE := mkConst (ns ++ `declaration)
+  let codeE := mkConst (ns ++ `code)
+  let leading := #[firstInput, runtimeE, staticsE, namesE, tableE, checked, stringsE, checked,
+    membersE, checked, cellsValue, cells.valueE, cells.chunkE]
+  let theoremType ← inferType (mkConst ``Closing.WarmModuleCallRefinesAt.cellInitialRuns)
+  let .forallE _ fitsType _ _ ← Meta.instantiateForall theoremType leading
+    | throwError "unexpected statement of cellInitialRuns"
+  let fits ← chunkFits fitsType
+  let .forallE _ distinctType _ _ ← Meta.instantiateForall theoremType (leading ++ #[fits, checked])
+    | throwError "unexpected statement of cellInitialRuns"
+  let distinct ← mkDecideProof distinctType
+  let initialProof := mkAppN (mkConst ``Closing.WarmModuleCallRefinesAt.cellInitialRuns)
+    (leading ++ #[fits, checked, distinct, checked, cells.targetsE, cells.typedE, declarationsE,
+      functionE, declarationE, codeE, claimValue])
+  let arguments := #[programE, runtimeE, recordedE, staticsE, stringsE, cellsValue, cells.initsE,
+    cells.valueE, declarationsE, functionE, declarationE, codeE]
+  let type := mkAppN (mkConst ``Closing.WarmModuleClosedCellRuns) arguments
+  let body := ((← getConstInfo ``Closing.WarmModuleClosedCellRuns).instantiateValueLevelParams!
+    []).beta arguments
+  unless body.isAppOfArity ``And 2 do throwError "unexpected WarmModuleClosedCellRuns"
   return (type, mkApp4 (mkConst ``And.intro) (body.getArg! 0) (body.getArg! 1) initialProof
-    initsProof)
-
-/-- Keep the original warm claim if any initializer or cell check fails. -/
-private def tryClosed (f : Name) (attempt : TermElabM Nat) : TermElabM (Option Nat) := do
-  let env ← getEnv
-  let now ← IO.getNumHeartbeats
-  let core ← readThe Core.Context
-  let used := now - core.initHeartbeats
-  let bounded (ctx : Core.Context) : Core.Context :=
-    if ctx.maxHeartbeats == 0 then ctx
-    else { ctx with initHeartbeats := now, maxHeartbeats := (ctx.maxHeartbeats - used) / 2 }
-  tryCatchRuntimeEx (some <$> withTheReader Core.Context bounded attempt)
-    fun e => do
-      if e.isInterrupt then throw e
-      setEnv env
-      trace[CertiLean.kernel] "no closed cells claim of {f}: {e.toMessageData}"
-      pure none
-
-private def recordedDeclarations (context : Module.Context) : MetaM Expr := do
-  mkAppM ``Array.toList #[mkApp
-    (mkConst ``CertiLean.EmitC.Resolve.InternalizedDeclarations.declarations)
-    (mkApp (mkConst ``Recording.internalized) context.recordE)]
-
-/-- Add the initial-world claim beside a contract refinement with no ground statics. -/
-def contractClosed? (hooks : Module.Hooks) (context : Module.Context) (ns : Name)
-    (reads : List Once.Read) (inputE programE declarationE : Expr) : TermElabM (Option Nat) :=
-  tryClosed context.f do
-    let declarations ← mkListLit (← inferType declarationE) [declarationE]
-    let (type, proof) ← closedCellsClaim context ns reads inputE programE
-      (← recordedDeclarations context) (← Once.cellsE reads) declarations
-      (mkConst (ns ++ `refines)) .contract
-    hooks.addTheorem (ns ++ `refines_initial_closed) type proof
-      s!"The contract call of `{context.f}` from the initial world with the computed values \
-        stored in the once cells. Each initializer returns its stored value in this program. \
-        The claim from any warm caller world is `{ns ++ `refines}`."
+    cells.initializedE)
 
 /-- The docstring of the claim `Closing.WarmModuleClosedCellRuns` of the warm module route
 (`closedCellsClaim`) for the declaration `f` under `ns`, at the tables `staticsName` and
@@ -550,18 +538,31 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
     | some (.string data) => some (name, data)
     | _ => none
   let stringsE := toExpr strings
-  let recordedE ← recordedDeclarations context
+  let recordedE ← mkAppM ``Array.toList #[mkApp
+    (mkConst ``CertiLean.EmitC.Resolve.InternalizedDeclarations.declarations)
+    (mkApp (mkConst ``Recording.internalized) context.recordE)]
   -- With once cells: the claim from the initial memory of the program with the value of each
   -- closed term stored in its cell (`closedCellsClaim`), when the call route certifies every
   -- initializer and the kernel passes the checks, with half of the heartbeats left and the
   -- environment of before when it fails.
   if !reads.isEmpty then
+    let env ← getEnv
+    let now ← IO.getNumHeartbeats
+    let core ← readThe Core.Context
+    let used := now - core.initHeartbeats
+    let bounded (ctx : Core.Context) : Core.Context :=
+      if ctx.maxHeartbeats == 0 then ctx
+      else { ctx with initHeartbeats := now, maxHeartbeats := (ctx.maxHeartbeats - used) / 2 }
     let attempt : TermElabM Nat := do
-      let (type, value) ← closedCellsClaim context ns reads first.input programE recordedE
-        cellsValue declarationsE claimValue (.module (mkApp (mkConst ``EndToEnd.dispatcher) programE)
-          staticsE (toExpr statics.toList) stringsE membersE)
+      let (type, value) ← closedCellsClaim context ns reads first.input programE
+        (mkApp (mkConst ``EndToEnd.dispatcher) programE) recordedE staticsE
+        (toExpr statics.toList) stringsE membersE cellsValue declarationsE claimValue
       hooks.addTheorem refinesName type value (closedCellsDoc ns context.f staticsName cellsName)
-    let closed ← tryClosed context.f attempt
+    let closed ← tryCatchRuntimeEx (some <$> withTheReader Core.Context bounded attempt)
+      fun e => do
+        setEnv env
+        trace[CertiLean.kernel] "no closed cells claim of {context.f}: {e.toMessageData}"
+        pure none
     if let some heartbeats := closed then
       costs := costs.push (refinesName, heartbeats)
       return costs

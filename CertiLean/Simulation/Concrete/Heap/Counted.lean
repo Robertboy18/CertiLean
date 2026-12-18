@@ -180,11 +180,9 @@ def CountedFramedLocatedRecursive
         projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
     headroom fact code
 
-/--
-An unframed counted simulation is one at every root frame `reserved`, `rootMemory`, at the result
-relation `ResultRelation`: it ignores the root premises and the premise on the reserved blocks.
--/
-theorem FactLocatedRecursive.countedLocatedRecursiveWith
+section CountedLocatedRecursiveWith
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -201,6 +199,15 @@ theorem FactLocatedRecursive.countedLocatedRecursiveWith
     {headroom : Nat}
     {fact : Runtime.State → Prop}
     {code : Code .impure}
+
+include program runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation sourceJoins sourceResult headroom fact code
+
+/--
+An unframed counted simulation is one at every root frame `reserved`, `rootMemory`, at the result
+relation `ResultRelation`: it ignores the root premises and the premise on the reserved blocks.
+-/
+theorem FactLocatedRecursive.countedLocatedRecursiveWith
     (recursive :
       FactLocatedRecursive program runtime primitives projectionIds directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
@@ -223,22 +230,6 @@ frontier is at least the first block, `Memory.empty.nextBlock`, and so does its 
 reserved blocks.
 -/
 theorem FactLocatedRecursive.of_countedLocatedRecursiveWith
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {headroom : Nat}
-    {fact : Runtime.State → Prop}
-    {code : Code .impure}
     (recursive :
       CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation (fun _ => False)
@@ -254,11 +245,11 @@ theorem FactLocatedRecursive.of_countedLocatedRecursiveWith
       (Clight.Positive.toNat_pos _) (fun _ absurd => absurd) located counts holds typed extension
       ⟨Clight.Positive.toNat_pos _, fun _ absurd => absurd.elim⟩ execution
 
-/--
-A framed recursive simulation of `code` is a counted one at every headroom and fact: it ignores
-the `CountsReady` and fact premises.
--/
-theorem CountedFramedLocatedRecursive.of_framed
+end CountedLocatedRecursiveWith
+
+section OfFramed
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -276,6 +267,16 @@ theorem CountedFramedLocatedRecursive.of_framed
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model primitives)}
     {code : Code .impure}
+
+include program runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory returnType sourceJoins
+    sourceResult code
+
+/--
+A framed recursive simulation of `code` is a counted one at every headroom and fact: it ignores
+the `CountsReady` and fact premises.
+-/
+theorem CountedFramedLocatedRecursive.of_framed
     (headroom : Nat)
     (fact : Runtime.State → Prop)
     (recursive :
@@ -293,23 +294,6 @@ A counted framed simulation of `code` at `headroom` and `fact` is one at every l
 `larger` and every stronger fact `stronger` (`CountsReady.mono`).
 -/
 theorem CountedFramedLocatedRecursive.mono
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {returnType : Expr}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {code : Code .impure}
     {headroom larger : Nat}
     {fact stronger : Runtime.State → Prop}
     (le : headroom ≤ larger)
@@ -325,6 +309,8 @@ theorem CountedFramedLocatedRecursive.mono
     sourceTyped rootExtension rootFrame sourceExecution
   exact recursive reservedValid rootAvoids rootBelow localsUnreserved located (counts.mono le)
     (imp _ holds) sourceTyped rootExtension rootFrame sourceExecution
+
+end OfFramed
 
 /--
 A framed simulation of `code` on the source states of `invariant` (`FramedLocatedRecursiveOn`) is
@@ -366,6 +352,26 @@ theorem CountedFramedLocatedRecursive.of_framedOn
 
 namespace LocatedEntryRelation
 
+section CountedIncRecursive
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives
+
 /--
 A nonpersistent increment `inc x n c false` by any `n ≤ LEAN_RC_INC_MAX` extends a counted
 simulation of its continuation `next` at `headroom` and the fact `nextFact` to one of
@@ -381,19 +387,6 @@ emitter target and `functionNames` the function's emitted names. At the fact `Co
 for `fact` and `nextFact`, `transport` is `CountsAbove.increment`.
 -/
 theorem countedIncRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
@@ -487,19 +480,6 @@ frame avoid, and otherwise preserves every existing block (`exists_nonfinalDecRe
 and `transport` is `CountsAbove.decrementNonfinal`.
 -/
 theorem countedDecRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {ids : CtorReleaseHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
@@ -579,6 +559,8 @@ theorem countedDecRecursive
           allocationAvoids))
       nextExecution
   exact extend child
+
+end CountedIncRecursive
 
 /--
 A nonpersistent single decrement `dec x 1 true false none`, emitted as `lean_dec(x)`, extends a

@@ -229,6 +229,25 @@ open CertiLean.CompCert.V318.Concrete.Global
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 
+section PersistentConstructorBlockRelation
+
+variable
+    {moduleName : Lean.Name}
+    {declarationNames : Array Lean.Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtime : Resolve.RuntimeBoundary}
+    {header : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    (certificate :
+      Certificate moduleName declarationNames output
+        resolved runtime LP64ClightContext.context header main)
+    {memory : Memory.State}
+    (initialized : initialMemory certificate.program = some memory)
+
+include moduleName declarationNames output resolved runtime header main certificate memory
+    initialized
+
 /--
 **A constructor static of the initial memory represents every object whose fields its words
 encode.** In the initial memory of an LP64 complete-program certificate, the block of a
@@ -243,18 +262,6 @@ word, each field at offset `8 + 8 * i`, and the header relation of
 `Certificate.persistentConstructor?_headerRelation` in persistent storage.
 -/
 theorem Certificate.persistentConstructor?_blockRelation
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certificate :
-      Certificate moduleName declarationNames output
-        resolved runtime LP64ClightContext.context header main)
-    {memory : Memory.State}
-    (initialized : initialMemory certificate.program = some memory)
     {name : String} {objectHeader : ToClight.ObjectHeader} {words : List ToClight.GroundWord}
     (read : ToClight.persistentConstructor? certificate.surfaceUnit.items name =
       some (objectHeader, words))
@@ -391,18 +398,6 @@ relation of `Certificate.persistentConstructor?_headerRelation` in persistent st
 `Certificate.persistentConstructor?_blockRelation` with the boxed scalars of the words as fields.
 -/
 theorem Certificate.flatConstructor?_blockRelation
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certificate :
-      Certificate moduleName declarationNames output
-        resolved runtime LP64ClightContext.context header main)
-    {memory : Memory.State}
-    (initialized : initialMemory certificate.program = some memory)
     {name : String} {object : CertiLean.Runtime.HeapObject}
     (read : ToClight.flatConstructor? certificate.surfaceUnit.items name = some object) :
     ∃ block,
@@ -458,5 +453,7 @@ theorem Certificate.flatConstructor?_blockRelation
             exact boxed_eq
       · rw [ite_eq_right bounds] at read
         cases read
+
+end PersistentConstructorBlockRelation
 
 end CertiLean.EmitC.Program

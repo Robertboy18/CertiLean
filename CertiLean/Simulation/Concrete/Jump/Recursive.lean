@@ -182,18 +182,9 @@ open CertiLean.EmitC.Simulation
 
 namespace JumpStructuralEnvironment
 
-/--
-The `jmp` step of a located recursion at every result relation, under lexical entries anchored at
-`root`. From a located entry at `.jmp fvarId arguments` and a source execution of it, the exact
-complete-program jump arguments and the structural setup of the selected join `declaration` give,
-for the values that the arguments evaluate to in the source state, a located entry at
-`declaration.value` after the parameter assignments of those values, followed by the lowered
-join points of the emitted lowering of the body, in a world that the entry world extends and a
-memory that keeps every set of valid blocks disjoint from the local blocks that the entry memory
-keeps. A simulation of the join body from that entry, under a continuation with the call
-continuation of `executionContinuation`, composes with the jump edge into one of the jump.
--/
-theorem jumpStep
+section JumpStep
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -215,6 +206,23 @@ theorem jumpStep
       ClightSemantics.Continuation (clightModel program runtime)}
     {targetLocals :
       ClightSemantics.LocalEnvironment (clightModel program runtime)}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives projectionIds functionDeclaration directContext lowered
+    functionContinuation executionContinuation targetLocals
+
+/--
+The `jmp` step of a located recursion at every result relation, under lexical entries anchored at
+`root`. From a located entry at `.jmp fvarId arguments` and a source execution of it, the exact
+complete-program jump arguments and the structural setup of the selected join `declaration` give,
+for the values that the arguments evaluate to in the source state, a located entry at
+`declaration.value` after the parameter assignments of those values, followed by the lowered
+join points of the emitted lowering of the body, in a world that the entry world extends and a
+memory that keeps every set of valid blocks disjoint from the local blocks that the entry memory
+keeps. A simulation of the join body from that entry, under a continuation with the call
+continuation of `executionContinuation`, composes with the jump edge into one of the jump.
+-/
+theorem jumpStep
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
@@ -371,27 +379,6 @@ followed by the lowered join points of every emitted lowering of the body,
 then composes with the jump edge into one of the jump.
 -/
 theorem jumpRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {rootAllocation : BlockAllocation}
     (argumentsEnvironment :
       ErasedLetProgramEnvironment certified program
@@ -440,6 +427,8 @@ theorem jumpRecursive
     ⟨body⟩
   rw [callContinuation_eq] at body
   exact ⟨body⟩
+
+end JumpStep
 
 end JumpStructuralEnvironment
 

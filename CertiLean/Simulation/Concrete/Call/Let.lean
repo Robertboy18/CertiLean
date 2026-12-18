@@ -1076,27 +1076,9 @@ end ExternCallLet
 
 namespace LocatedEntryRelation
 
-/--
-The call of a call `let` from its located entry: for a `let` `declaration` of the generated function
-`lowered.function` with the `PresentLetTarget` `target` (a callee that is a function definition of
-the assembled program, internal or external, called on the arguments at the parameters
-`target.parameters` that `drop` does not mark), whose value steps from the typed source state
-`sourceState` to `evaluatedState` with result `value`, if every typed call of `target.name` of the
-primitives' call relation on values to which the arguments evaluate keeps the local reads and has
-a `FundefCallRunWith pre post` of `target.fundef` on the present values (`presentEntries
-target.parameters`, `calls`), every world that extends the entry world with the same source
-frontier and every memory that keeps the existing blocks of the entry memory satisfy `pre` with
-`sourceState` (`goodAt`), the arguments
-have the parameter types of every declaration of `P` named `target.name` (`CallParameterTypes`)
-and every result of a call of `target.name` with the result type of a declaration of `P` named
-`target.name` (`ModuleResultTyped`) is a value of the `let`'s type, then `value` is a value of the
-`let`'s type, and the present arguments have a `CallArgumentsSetup` `setup` (from
-`argumentsSetup`), after which the call of the argument expressions into the destination local
-`destination` through every fresh temporary `fresh` of the lowering state after the arguments is a
-`LetCall`. The source call evaluates every argument. `exists_letCall` is its instance at a callee
-that drops no parameter.
--/
-theorem exists_presentLetCall
+section ExistsPresentLetCall
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -1118,6 +1100,28 @@ theorem exists_presentLetCall
     {declaration : LetDecl .impure}
     {next : Code .impure}
     {value : CertiLean.Runtime.Value}
+
+/--
+The call of a call `let` from its located entry: for a `let` `declaration` of the generated function
+`lowered.function` with the `PresentLetTarget` `target` (a callee that is a function definition of
+the assembled program, internal or external, called on the arguments at the parameters
+`target.parameters` that `drop` does not mark), whose value steps from the typed source state
+`sourceState` to `evaluatedState` with result `value`, if every typed call of `target.name` of the
+primitives' call relation on values to which the arguments evaluate keeps the local reads and has
+a `FundefCallRunWith pre post` of `target.fundef` on the present values (`presentEntries
+target.parameters`, `calls`), every world that extends the entry world with the same source
+frontier and every memory that keeps the existing blocks of the entry memory satisfy `pre` with
+`sourceState` (`goodAt`), the arguments
+have the parameter types of every declaration of `P` named `target.name` (`CallParameterTypes`)
+and every result of a call of `target.name` with the result type of a declaration of `P` named
+`target.name` (`ModuleResultTyped`) is a value of the `let`'s type, then `value` is a value of the
+`let`'s type, and the present arguments have a `CallArgumentsSetup` `setup` (from
+`argumentsSetup`), after which the call of the argument expressions into the destination local
+`destination` through every fresh temporary `fresh` of the lowering state after the arguments is a
+`LetCall`. The source call evaluates every argument. `exists_letCall` is its instance at a callee
+that drops no parameter.
+-/
+theorem exists_presentLetCall
     (located :
       LocatedEntryRelation program runtime projectionIds directContext
         lowered.function lowered.stringTable functionContinuation loweringState targetLocals
@@ -1261,27 +1265,6 @@ theorem exists_presentLetCall
 /-- `exists_presentLetCall` at a callee that drops no parameter (`FundefLetTarget.toPresent`):
 the setup, the callee run and the `LetCall` are on every argument. -/
 theorem exists_letCall
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {pre post : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
-    {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState evaluatedState : CertiLean.Runtime.State}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    {P : List (Decl .impure)}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {value : CertiLean.Runtime.Value}
     (located :
       LocatedEntryRelation program runtime projectionIds directContext
         lowered.function lowered.stringTable functionContinuation loweringState targetLocals
@@ -1331,6 +1314,8 @@ theorem exists_letCall
               setup.clightArguments (setup.rebaseDestination destination) fresh value) :=
   located.exists_presentLetCall target.toPresent calls goodAt parameterTypes argumentsSetup
     resultTyped sourceTyped valueStep destination
+
+end ExistsPresentLetCall
 
 end LocatedEntryRelation
 
@@ -1466,12 +1451,9 @@ def CallLetTarget.RefinesAt {program : CheckedProgram} {directContext : Direct.C
 
 namespace LocatedRecursiveWith
 
-/-- `LocatedRecursiveWith` at the one entry premise `premise` holds when, from the root premises
-of the frame (`RootFrame.Premises`), every located entry at which `premise` holds on the entry
-world, source state and target memory, with a typed source state satisfying the invariant
-(`InvariantHolds`), a world that the root allocation extends and a memory preserving the frame
-(`RootFrame.Preserves`), has the recursive simulation of every source execution. -/
-theorem intro_entryPremise
+section IntroEntryPremise
+
+variable
     {frame : Option RootFrame}
     {invariant : Option (Runtime.State → Prop)}
     {program : CheckedProgram}
@@ -1489,6 +1471,13 @@ theorem intro_entryPremise
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
+
+/-- `LocatedRecursiveWith` at the one entry premise `premise` holds when, from the root premises
+of the frame (`RootFrame.Premises`), every located entry at which `premise` holds on the entry
+world, source state and target memory, with a typed source state satisfying the invariant
+(`InvariantHolds`), a world that the root allocation extends and a memory preserving the frame
+(`RootFrame.Preserves`), has the recursive simulation of every source execution. -/
+theorem intro_entryPremise
     {code : Code .impure}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
@@ -1527,23 +1516,6 @@ entry at which `premise` holds, with a typed source state satisfying the invaria
 (`InvariantHolds`), a world that the root allocation extends and a memory preserving the frame
 (`RootFrame.Preserves`). -/
 theorem elim_entryPremise
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {code : Code .impure}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
@@ -1587,23 +1559,6 @@ theorem elim_entryPremise
 source state of the invariant, at every memory (`discharge`), can be dropped: a
 `LocatedRecursiveWith` at the one entry premise `premise` is one with no entry premise. -/
 theorem drop_entryPremise
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {code : Code .impure}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
@@ -1625,23 +1580,6 @@ theorem drop_entryPremise
 section PresentCall
 
 variable
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
     {P : List (Decl .impure)}
@@ -1874,23 +1812,6 @@ end PresentCall
 `presentCallLetAt_of_lowering` at `FundefLetTarget.toPresent`; `fundefCallLet_of_lowering` is the
 case `good := fun _ _ _ => True`. -/
 theorem fundefCallLetAt_of_lowering
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
     {P : List (Decl .impure)}
@@ -2018,23 +1939,6 @@ gives `good` at the entry of the continuation. This is `presentCallLetAt_of_lowe
 `good`, through `intro_entryPremise` and `elim_entryPremise`.
 -/
 theorem callLetAt_of_lowering
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
     {P : List (Decl .impure)}
@@ -2152,23 +2056,6 @@ when every typed call of `target.name` keeps the local reads and has a `FundefCa
 functions of other modules, `Call/ImportLet.lean`) are its instances.
 -/
 theorem fundefCallLet_of_lowering
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
     {P : List (Decl .impure)}
@@ -2264,23 +2151,6 @@ in the destination local, whose block is not reserved
 are its instances.
 -/
 theorem callLet_of_lowering
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
     {P : List (Decl .impure)}
@@ -2365,23 +2235,6 @@ type. The setup runs first; the callee then runs its own Clight function from th
 after it through Clight1's internal-call semantics.
 -/
 theorem callLet
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
     {P : List (Decl .impure)}
@@ -2430,23 +2283,6 @@ declaration of `P` has that name) and a `CallArgumentsSetup` in every state of t
 declaration of `P` named `call.name` (`ModuleResultTyped`) is a value of the `let`'s type.
 -/
 theorem externCallLet
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
     {P : List (Decl .impure)}
@@ -2482,6 +2318,8 @@ theorem externCallLet
         Except.ok.inj (argumentsEmission.symm.trans call.argumentsEmission)
       exact ⟨_, _, call.lowering_setup destination argumentsLength argumentsLowering fresh⟩)
     resultTyped preserves nextRecursive
+
+end IntroEntryPremise
 
 end LocatedRecursiveWith
 

@@ -1313,13 +1313,10 @@ theorem FunctionEntry1.withGlobals {allocator : LocalAllocator model}
       exact .intro allocatedMemory namesNodup allocation.withGlobals parameters.withGlobals
         (temporaries.trans (createUndefinedTemps_withGlobals _).symm)
 
-/--
-Every Clight step of `model` is a step of `model.withGlobals globals` when the symbols, the
-functions and the external calls of `globals` contain those of `model` and the function entry of
-the second model contains that of the first: `Step.rename` for the identity renaming
-(`Model.Renaming.ofExtension`).
--/
-theorem Step.withGlobals {functionEntry : FunctionEntry model}
+section WithGlobals
+
+variable
+    {functionEntry : FunctionEntry model}
     {functionEntry' : FunctionEntry (model.withGlobals globals)}
     (symbols :
       ∀ {identifier block}, model.findSymbol identifier = some block →
@@ -1335,6 +1332,16 @@ theorem Step.withGlobals {functionEntry : FunctionEntry model}
       ∀ {function arguments memory locals temps memory'},
         functionEntry function arguments memory locals temps memory' →
           functionEntry' function arguments memory locals temps memory')
+
+include functionEntry functionEntry' symbols functions includes entry
+
+/--
+Every Clight step of `model` is a step of `model.withGlobals globals` when the symbols, the
+functions and the external calls of `globals` contain those of `model` and the function entry of
+the second model contains that of the first: `Step.rename` for the identity renaming
+(`Model.Renaming.ofExtension`).
+-/
+theorem Step.withGlobals
     {source target : State model} {trace : model.Trace}
     (step : Step model functionEntry source trace target) :
     Step (model.withGlobals globals) functionEntry'
@@ -1346,22 +1353,7 @@ theorem Step.withGlobals {functionEntry : FunctionEntry model}
   rwa [State.rename_id, State.rename_id] at moved
 
 /-- `Step.withGlobals` for finite executions. -/
-theorem Steps.withGlobals {functionEntry : FunctionEntry model}
-    {functionEntry' : FunctionEntry (model.withGlobals globals)}
-    (symbols :
-      ∀ {identifier block}, model.findSymbol identifier = some block →
-        globals.findSymbol identifier = some block)
-    (functions :
-      ∀ {value function}, model.findFunction value = some function →
-        globals.findFunction value = some function)
-    (includes :
-      ∀ {external arguments memory trace result memory'},
-        model.externalCall external arguments memory trace result memory' →
-          globals.externalCall external arguments memory trace result memory')
-    (entry :
-      ∀ {function arguments memory locals temps memory'},
-        functionEntry function arguments memory locals temps memory' →
-          functionEntry' function arguments memory locals temps memory')
+theorem Steps.withGlobals
     {source target : State model} {traces : List model.Trace}
     (steps : Steps model functionEntry source traces target) :
     Steps (model.withGlobals globals) functionEntry'
@@ -1371,6 +1363,8 @@ theorem Steps.withGlobals {functionEntry : FunctionEntry model}
     (steps.rename (Model.Renaming.ofExtension symbols functions includes entry)
       source.fixes_id).1
   rwa [State.rename_id, State.rename_id] at moved
+
+end WithGlobals
 
 end CertiLean.CompCert.V318.ClightSemantics
 

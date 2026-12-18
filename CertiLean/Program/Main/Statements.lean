@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Program.Adapter
+import CertiLean.Runtime.Header.Inline.BoxDefinitions
 import CertiLean.ToClight.Emitted
 
 /-!
@@ -33,6 +34,7 @@ open Lean
 open CertiLean.CompCert.V318
 
 open CertiLean.EmitC
+open CertiLean.EmitC.InitializationHeaderClight (objectPointerType)
 
 def resultDeclaration : Surface.Statement :=
   .declare .automatic EntryPointClight.objectPointer "res" none
@@ -328,11 +330,6 @@ def argumentVectorType
   ToClight.pointerType <|
     ToClight.pointerType <|
       ToClight.charType signedness
-
-def objectPointerType
-    (context : ToClight.Context) :
-    Clight.CType :=
-  ToClight.pointerType context.leanObjectType
 
 /--
 Checked-lowering result of the first declaration in generated `main`.

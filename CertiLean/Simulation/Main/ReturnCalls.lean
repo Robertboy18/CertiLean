@@ -96,7 +96,7 @@ noncomputable def ofReadiness
           conditionEq.functionIdentifier)
         [GeneratedMain.resultExpression context
           conditionEq.resultIdentifier]
-        [GeneratedMain.objectPointerType context]
+        [InitializationHeaderClight.objectPointerType context]
         ScalarClight.boolType
         Clight.defaultCallingConvention)
     (conditionFalse :
@@ -274,7 +274,7 @@ noncomputable def ofReadiness
           conditionEq.functionIdentifier)
         [GeneratedMain.resultExpression context
           conditionEq.resultIdentifier]
-        [GeneratedMain.objectPointerType context]
+        [InitializationHeaderClight.objectPointerType context]
         ScalarClight.boolType
         Clight.defaultCallingConvention)
     (conditionTrue :
@@ -485,7 +485,7 @@ noncomputable def assignment
     (argumentValue : model.Value)
     (argumentCasted :
       ClightSemantics.CastedValue model
-        (GeneratedMain.objectPointerType context) argumentValue)
+        (InitializationHeaderClight.objectPointerType context) argumentValue)
     (boundary :
       GeneratedMainRuntimeHeaderClight.HeaderBoundaryCertificate
         context header .unboxUInt32)
@@ -511,8 +511,8 @@ noncomputable def assignment
       (GeneratedMainSimulation.unboxUInt32Function context
         exact.unboxFunctionIdentifier)
       [.tempVariable exact.getValueTemporary
-        (GeneratedMain.objectPointerType context)]
-      [GeneratedMain.objectPointerType context]
+        (InitializationHeaderClight.objectPointerType context)]
+      [InitializationHeaderClight.objectPointerType context]
       ScalarClight.uint32Type Clight.defaultCallingConvention
       (.variable exact.returnIdentifier EntryAdapter.signedIntType) := by
   let temps := baseTemps.set exact.getValueTemporary argumentValue
@@ -542,8 +542,8 @@ noncomputable def assignment
       ClightSemantics.EvalExprList model
         functionEntryResources.allocationResources.locals temps memory
         [.tempVariable exact.getValueTemporary
-          (GeneratedMain.objectPointerType context)]
-        [GeneratedMain.objectPointerType context] [argumentValue] := by
+          (InitializationHeaderClight.objectPointerType context)]
+        [InitializationHeaderClight.objectPointerType context] [argumentValue] := by
     exact .cons
       (.temp (by
         simp [temps, ClightSemantics.TempEnvironment.set]))
@@ -565,7 +565,7 @@ noncomputable def assignment
         RuntimeHeaderClight.objectPointerType,
         RuntimeHeaderClight.uint32Type,
         InitializationHeaderClight.uint32Type,
-        InitializationHeaderClight.objectPointerType, GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         GeneratedMainSimulation.unboxUInt32Function,
         GeneratedMainSimulation.objectUnaryFunctionType,
         ScalarClight.uint32Type,
@@ -578,7 +578,7 @@ noncomputable def assignment
         RuntimeHeaderClight.objectPointerType,
         RuntimeHeaderClight.uint32Type,
         InitializationHeaderClight.uint32Type,
-        InitializationHeaderClight.objectPointerType, GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         GeneratedMainSimulation.unboxUInt32Function,
         GeneratedMainSimulation.objectUnaryFunctionType,
         ScalarClight.uint32Type,
@@ -592,7 +592,7 @@ noncomputable def assignment
         RuntimeHeaderClight.objectPointerType,
         RuntimeHeaderClight.uint32Type,
         InitializationHeaderClight.uint32Type,
-        InitializationHeaderClight.objectPointerType, GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ScalarClight.uint32Type] using target.target.functionType
     executeCallee := by
       rw [target.calledFunction_eq]
@@ -707,7 +707,7 @@ noncomputable def ofReadiness
           conditionEq.functionIdentifier)
         [GeneratedMain.resultExpression context
           conditionEq.resultIdentifier]
-        [GeneratedMain.objectPointerType context]
+        [InitializationHeaderClight.objectPointerType context]
         ScalarClight.boolType
         Clight.defaultCallingConvention)
     (conditionTrue :
@@ -724,7 +724,7 @@ noncomputable def ofReadiness
             (GeneratedMainSimulation.unboxUInt32Function context
               exitEq.unboxFunctionIdentifier)
             [.tempVariable exitEq.getValueTemporary
-              (GeneratedMain.objectPointerType context)])
+              (InitializationHeaderClight.objectPointerType context)])
           (.sequence
             (.assign
               (.variable exitEq.returnIdentifier
@@ -743,8 +743,8 @@ noncomputable def ofReadiness
         (GeneratedMainSimulation.ioResultGetValueFunction context
           exitEq.getValueFunctionIdentifier)
         [GeneratedMain.resultExpression context exitEq.resultIdentifier]
-        [GeneratedMain.objectPointerType context]
-        (GeneratedMain.objectPointerType context)
+        [InitializationHeaderClight.objectPointerType context]
+        (InitializationHeaderClight.objectPointerType context)
         Clight.defaultCallingConvention)
     (unboxCallMemory assignmentMemory : model.Memory)
     (unbox :
@@ -764,8 +764,8 @@ noncomputable def ofReadiness
         (GeneratedMainSimulation.unboxUInt32Function context
           exitEq.unboxFunctionIdentifier)
         [.tempVariable exitEq.getValueTemporary
-          (GeneratedMain.objectPointerType context)]
-        [GeneratedMain.objectPointerType context]
+          (InitializationHeaderClight.objectPointerType context)]
+        [InitializationHeaderClight.objectPointerType context]
         ScalarClight.uint32Type
         Clight.defaultCallingConvention
         (.variable exitEq.returnIdentifier
@@ -831,14 +831,14 @@ noncomputable def ofReadiness
         (GeneratedMainSimulation.ioResultGetValueFunction context
           exitEq.getValueFunctionIdentifier)
         [GeneratedMain.resultExpression context exitEq.resultIdentifier]
-        [GeneratedMain.objectPointerType context]
-        (GeneratedMain.objectPointerType context)
+        [InitializationHeaderClight.objectPointerType context]
+        (InitializationHeaderClight.objectPointerType context)
         Clight.defaultCallingConvention exitEq.unboxTemporary
         (GeneratedMainSimulation.unboxUInt32Function context
           exitEq.unboxFunctionIdentifier)
         [.tempVariable exitEq.getValueTemporary
-          (GeneratedMain.objectPointerType context)]
-        [GeneratedMain.objectPointerType context]
+          (InitializationHeaderClight.objectPointerType context)]
+        [InitializationHeaderClight.objectPointerType context]
         ScalarClight.uint32Type Clight.defaultCallingConvention
         (.variable exitEq.returnIdentifier
           EntryAdapter.signedIntType) := {

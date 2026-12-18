@@ -17,24 +17,27 @@ A caller that passes a value while it keeps another name of it first increments 
 for every program:
 
 * `ClosureSharedReached projectionIds program code closures increments allocation state memory
-  roots`: the world, source state and memory of some roots (`roots`), followed by emitted
-  increments of values that the roots reach, each paired with its count write (`share`), the roots
-  holding a new name of the value for each increment, any part of the roots dropped (`sub`), and
-  constructor objects and closures allocated after increments, from fields and fixed arguments
-  that the roots hold (`construct`, `place`), non-final decrements of a root (`drop`), final
-  decrements of a root with the `lean_del_core` cascade (`free`), and calls whose source return
-  keeps the other roots ready beside the result and whose counts grow by at most `extra`, to a
-  memory with the caller conditions at `projectionIds` (`returned`; `ClosureSharedReached.called`
-  for a call that releases its arguments and returns a scalar, `ClosureSharedReached.calledReady`
-  for a call of a relation whose calls keep worklists ready, `CallsKeepReady`, and
-  `ClosureSharedReached.applied` for a closure application of a relation that keeps worklists
-  ready, `ApplicationsKeepReady`, both with released closures, and
+  roots`: the world, source state and memory of some roots (`roots`), followed by emitted increments
+  of values that the roots reach, each paired with its count write (`share`), the roots holding a
+  new name of the value for each increment, any part of the roots dropped (`sub`), and constructor
+  objects and closures allocated after increments, from fields and fixed arguments that the roots
+  hold (`construct`, `place`), non-final decrements of a root (`drop`), final decrements of a root
+  with the `lean_del_core` cascade (`free`), and returns of calls, recorded abstractly: the step
+  holds no function, source call execution or Clight execution between the two memories, only a
+  source return that keeps the other roots ready beside the result, counts that grow by at most
+  `extra`, and a destination memory whose caller conditions at `projectionIds` it assumes
+  (`returned`; the Clight steps of a call come from the claim runs,
+  `ClosureSharedReached.exists_call` and `ModuleEntryClosureSpinesRefinesTo.sharedReturn`;
+  `ClosureSharedReached.called` for a call that releases its arguments and returns a scalar,
+  `ClosureSharedReached.calledReady` for a call of a relation whose calls keep worklists ready,
+  `CallsKeepReady`, and `ClosureSharedReached.applied` for a closure application of a relation that
+  keeps worklists ready, `ApplicationsKeepReady`, both with released closures, and
   `ClosureSharedReached.calledRun` for a call of a relation whose runs keep their caller's counted
-  frame, `RunCallsKeep`, without released closures, and `ClosureSharedReached.calledSingle` for
-  such a call that keeps the heap single-threaded, with the count bound of its return derived from
-  the room `RunCallsKeep` gives, `RunCallsKeep.heapCountsAtMost`; a body run keeps
-  single-threaded heaps when its body does, `RunCallTarget.bodyRuns_singleThreaded`); `increments`
-  is the total of the increments;
+  frame, `RunCallsKeep`, without released closures, and `ClosureSharedReached.calledSingle` for such
+  a call that keeps the heap single-threaded, with the count bound of its return derived from the
+  room `RunCallsKeep` gives, `RunCallsKeep.heapCountsAtMost`; a body run keeps single-threaded heaps
+  when its body does, `RunCallTarget.bodyRuns_singleThreaded`); `increments` is the total of the
+  increments;
 * `HeapCountsAtMost`, `HeapCountsAtMost.increment` (an increment raises the bound by its
   count, below saturation), `HeapCountsAtMost.allocate` and
   `HeapCountsAtMost.constructorAllocation`, `HeapCountsAtMost.replaceObject` (a
@@ -70,7 +73,8 @@ for every program:
 * `ClosureSharedReached.countsFit`: `CountsFit room` when `1 + increments + room < 2 ^ 31`;
 * `ClosureSharedReached.ready`: the caller conditions of the closure claims (`ClosureCallerReady`:
   the state relation, the counts at headroom 0 and the closure heap relation) hold at
-  `projectionIds`;
+  `projectionIds`; after a `returned` step they are that step's assumed field, so this does not
+  prove them after an arbitrary emitted call;
 * `ClosureSharedReached.argumentsReady`: the roots are `ArgumentsReady` when
   `1 + increments < 2 ^ 31`;
 * `ClosureSharedReached.exists_share`: the increment of a held object can be taken from every such
@@ -102,7 +106,16 @@ for every program:
   bound premise follows when every terminating execution of the body from a heap within the count
   bound ends in a single-threaded heap (`ClosureSharedReached.runBounded`);
   `ClosureSharedReached.exists_returnBudget`: with that premise derived when the closure
-  applications have budgets, for the budget `extra` of the body run (`HeapBudget.ofCall`).
+  applications have budgets, for the budget `extra` of the body run (`HeapBudget.ofCall`);
+  `ClosureSharedReached.exists_returnReady`: with released closures, so does a run from a memory
+  whose roots are all the arguments, when the body runs keep worklists ready (`CallsKeepReady`,
+  which `RunCallTarget.bodyRuns_keepsReadyWith` derives from the law of the body,
+  `BodyKeepsReady`, with the erased closure kept in place (`BodyKeepsReady.returned` for a body
+  that returns its one owned local), and
+  `RunCallTarget.bodyRuns_keepsReadyClosed` in the closed model of every module from the laws of
+  its bodies at calls that keep worklists ready, `Primitives.closeCallsAt_keepsReady`).
+  The three take their final step of the class from
+  `ModuleEntryClosureSpinesRefinesTo.sharedReturn`.
 * `ClosureSharedRun`, `ModuleEntryClosureSpinesSharedRefines` and
   `ModuleEntryClosureOwnedSharedRefines`: the claims at reached memories together with the run
   from every such memory whose roots are the kept arguments, with no `ArgumentsReady` or
@@ -124,9 +137,10 @@ its arguments and returns a scalar; `calledReady`, `applied` and `calledRun` tak
 from the call or application relation, and still take the count bound and the caller conditions of
 the return as premises). These are restricted reached-memory theorems. Nothing here
 shows that an arbitrary emitted execution from the initial memory stays in the class, and the
-claim runs return no final witness of it (only `ClosureSharedReached.exists_return` and
-`ClosureSharedReached.exists_returnRun` do, under those source facts, the second with the source
-return from the body run and the count bound of the return state as its premise). So the class
+claim runs return no final witness of it (only `ClosureSharedReached.exists_return`,
+`ClosureSharedReached.exists_returnRun` and `ClosureSharedReached.exists_returnReady` do, under
+those source facts, the last two with the source return from the body run and the count bound of
+the return state as their premise). So the class
 does not cover the memory of an arbitrary call, and `ArgumentsReady` of the kept arguments stays a
 premise of the closure claims for such a call.
 -/
@@ -163,14 +177,18 @@ non-final `lean_dec_ref` of the head root, paired with its count write `Decremen
 name (`drop`); a source release of the head root to the empty worklist, paired with a memory that
 keeps every premise kept by decrements and frees (`KeepsDecrement`, `KeepsRelease`), as the emitted
 `lean_dec_ref` with its `lean_del_core` cascade gives it (`ClosureSharedReached.exists_free`), drops
-that root (`free`); a call of other emitted code whose source return state holds its result and
-the other roots as a ready worklist when the source state held its arguments and the other roots as
-one (`ArgumentsReady`), whose source counts grow by at most `extra` (`HeapCountsAtMost`), at a
-world that extends the old one and a memory with the caller conditions at `projectionIds`
-(`ClosureCallerReady`, as `ModuleEntryClosureSpinesRefinesTo.sharedRun` gives it), replaces the
-arguments with the result and adds `extra` to the increments (`returned`; a call that releases its
-arguments and returns a tagged word is one, `ClosureSharedReached.called`). These are the only
-steps: the class is not shown to contain every memory that an emitted execution reaches.
+that root (`free`); the return of a call, recorded abstractly, replaces the arguments with the
+result and adds `extra` to the increments (`returned`): its fields are a source return state that
+holds the result and the other roots as a ready worklist when the source state held the arguments
+and the other roots as one (`ArgumentsReady`), source counts that grow by at most `extra`
+(`HeapCountsAtMost`), a world that extends the old one and a destination memory whose caller
+conditions at `projectionIds` (`ClosureCallerReady`) are assumed; it holds no function, source call
+execution or Clight execution between the two memories. The Clight steps of a call, and the caller
+conditions of its destination, come from the claim runs (`ClosureSharedReached.exists_call`,
+`ModuleEntryClosureSpinesRefinesTo.sharedReturn`, where
+`ModuleEntryClosureSpinesRefinesTo.sharedRun` gives them); a call that releases its arguments and
+returns a tagged word has such a return, `ClosureSharedReached.called`. These are the only steps:
+the class is not shown to contain every memory that an emitted execution reaches.
 -/
 inductive ClosureSharedReached (projectionIds : ProjectionHeaderClight.Identifiers)
     (program : CheckedProgram) (code : Name → Value) (closures : Bool) :
@@ -259,6 +277,9 @@ inductive ClosureSharedReached (projectionIds : ProjectionHeaderClight.Identifie
         premise allocation state memory → premise allocation later laterMemory) :
       ClosureSharedReached projectionIds program code closures increments allocation later
         laterMemory rest
+  /-- The return of a call, recorded abstractly: the source return facts (`keeps`, `bounded`), the
+  world extension (`grown`) and the caller conditions of the destination memory (`ready`) are
+  assumed, and no call execution links the two memories. -/
   | returned {increments extra : Nat} {allocation later : BlockAllocation}
       {state returnState : CertiLean.Runtime.State} {memory laterMemory : Memory.State}
       {arguments rest : List CertiLean.Runtime.Value} {result : CertiLean.Runtime.Value}
@@ -606,7 +627,8 @@ theorem _root_.CertiLean.Runtime.LiteralEvaluation.heapBudget {limits literal st
   | _ => exact .of_heap rfl rfl
 
 /-- A source box has the budget 0: it keeps the state or allocates one object of count 1. -/
-theorem _root_.CertiLean.Runtime.BoxEvaluation.heapBudget {byteOrder type value state later result}
+theorem _root_.CertiLean.Runtime.BoxEvaluation.heapBudget
+    {byteOrder type value state later result}
     (step : CertiLean.Runtime.BoxEvaluation byteOrder type value state later result) :
     HeapBudget 0 state later := by
   cases step with
@@ -614,7 +636,8 @@ theorem _root_.CertiLean.Runtime.BoxEvaluation.heapBudget {byteOrder type value 
   | _ => exact .allocate rfl
 
 /-- A source unbox has the budget 0: it keeps the state. -/
-theorem _root_.CertiLean.Runtime.UnboxEvaluation.heapBudget {byteOrder type value state later result}
+theorem _root_.CertiLean.Runtime.UnboxEvaluation.heapBudget
+    {byteOrder type value state later result}
     (step : CertiLean.Runtime.UnboxEvaluation byteOrder type value state later result) :
     HeapBudget 0 state later := by
   cases step <;> exact .of_heap rfl rfl
@@ -1054,7 +1077,9 @@ theorem ClosureSharedReached.calledRun
 `ClosureCallerReady.construct`, each closure by `ClosureRuntimeLayer.closureInitialization_memory`
 and `ClosureCallerReady.closureBlock`, each decrement with its count write by
 `ClosureCallerReady.keepsDecrement`, each free by `ClosureCallerReady.keepsDecrement` and
-`ClosureCallerReady.keepsRelease`, each call by its field. For every program and code map. -/
+`ClosureCallerReady.keepsRelease`, each return of a call by its assumed field `ready` (so this does
+not prove the conditions after an arbitrary emitted call: whoever builds a `returned` step supplies
+them, as `ModuleEntryClosureSpinesRefinesTo.sharedRun` does). For every program and code map. -/
 theorem ClosureSharedReached.ready
     (reached : ClosureSharedReached projectionIds program code closures increments allocation state
       memory roots) :
@@ -1191,6 +1216,138 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.bodyRuns_s
   exact run (bodyState := bodyState) execution
     (CertiLean.bindParams_invariant (rt := CertiLean.Runtime.model primitives)
       CertiLean.Runtime.State.SingleThreadedHeap (fun _ _ _ holds => holds) bound single)
+
+/-- `BodyKeepsReady primitives parameters code`: the law of a body with released closures. Every
+terminating execution of `code` in the model of `primitives`, from an entry state where the values
+of the locals `parameters` and a frame `frame` form an `ArgumentsReady` worklist, with the erased
+closure `erased` (if any) erased from the state and kept in place by the execution, returns a
+result that forms one with `frame`, in the final state with the same closure erased. -/
+def BodyKeepsReady (primitives : CertiLean.Runtime.Primitives) (parameters : List FVarId)
+    (code : Code .impure) : Prop :=
+  ∀ ⦃entryState bodyState : CertiLean.Runtime.State⦄ ⦃result : CertiLean.Runtime.Value⦄
+    (erased : Option CertiLean.Runtime.Address) (frame : List CertiLean.Runtime.Value),
+    (∀ address, erased = some address → bodyState.heap address = entryState.heap address) →
+      CertiLean.Runtime.ArgumentsReady (parameters.filterMap entryState.read ++ frame)
+          (erased.elim entryState entryState.eraseObject) true →
+        Exec (CertiLean.Runtime.model primitives) JoinEnv.empty entryState code
+            (.returned result bodyState) →
+          CertiLean.Runtime.ArgumentsReady (result :: frame)
+            (erased.elim bodyState bodyState.eraseObject) true
+
+/-- A body that returns its one owned local keeps worklists ready (`BodyKeepsReady`): its
+execution keeps the state of its entry and returns the value of the local. For every primitives
+and local. -/
+theorem BodyKeepsReady.returned {primitives : CertiLean.Runtime.Primitives}
+    (localId : FVarId) :
+    BodyKeepsReady primitives [localId] (.return localId) := by
+  intro entryState _ _ _ _ _ ready execution
+  obtain ⟨value, readValue, returned⟩ := (CertiLean.Exec.return_iff _ _ _ _ _).1 execution
+  have readValue : entryState.read localId = some value := readValue
+  cases returned
+  rw [List.filterMap_cons_some readValue, List.filterMap_nil] at ready
+  exact ready
+
+/-- **A body run keeps worklists ready, from a law of its body.** The body runs of `declaration`
+on `code` in the model of `primitives` keep worklists ready with released closures
+(`CallsKeepReady`, the premise `calls` of `ClosureSharedReached.exists_returnReady`) when the body
+meets `BodyKeepsReady` on the parameters of `declaration` (`run`): the entry state of a run has the
+heap and the frontier of the caller state and reads the arguments at the parameters (distinct
+names), and the caller's state after the run has the heap and the frontier of the body's final
+state. It holds for every declaration and code. -/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.bodyRuns_keepsReadyWith
+    {primitives : CertiLean.Runtime.Primitives} {declaration : Decl .impure}
+    {code : Code .impure}
+    (run : BodyKeepsReady primitives (declaration.params.toList.map Param.fvarId) code)
+    (nodup : (declaration.params.toList.map fun param => param.fvarId.name).Nodup) :
+    CallsKeepReady (RunCallTarget.bodyRuns primitives declaration code) := by
+  intro _ arguments state _ result called erased frame inPlace ready
+  obtain ⟨_, entryState, bodyState, bound, execution, rfl⟩ := called
+  obtain ⟨read, heap, next, _⟩ :=
+    CertiLean.Runtime.State.filterMap_read_of_bindParams nodup bound
+  have entry :
+      CertiLean.Runtime.ArgumentsReady
+        ((declaration.params.toList.map Param.fvarId).filterMap entryState.read ++ frame)
+        (erased.elim entryState entryState.eraseObject) true := by
+    rw [read]
+    cases erased with
+    | none => exact ready.of_heap_eq heap next
+    | some address =>
+      exact ready.of_heap_eq
+        (show entryState.heap.erase address = state.heap.erase address by rw [heap]; try rfl) next
+  have after := run erased frame
+    (fun address named => by rw [heap]; exact inPlace address named) entry execution
+  cases erased with
+  | none => exact after.of_heap_eq rfl rfl
+  | some address => exact after.of_heap_eq rfl rfl
+
+/-- **The closed model of a module keeps worklists ready, from the laws of its bodies.** Every call
+of `primitives.closeCallsAt globals P` keeps worklists ready with released closures
+(`CallsKeepReady`) when the calls of `primitives` do (`base`) and the body of every declaration of
+`P` meets `BodyKeepsReady` on its parameters (distinct names) in the model whose calls are any
+relation `R` that keeps worklists ready (`bodies`): by `Source.closedCall_induction`, a call of
+the closed model is a call of `primitives` or a body run whose own calls keep worklists ready, and
+`RunCallTarget.bodyRuns_keepsReadyWith` turns the law of the body into that of the run. For every
+module, primitives and table of arities. -/
+theorem _root_.CertiLean.Runtime.Primitives.closeCallsAt_keepsReady
+    {primitives : CertiLean.Runtime.Primitives} (base : CallsKeepReady primitives.call)
+    {globals : GlobalInfo} {P : List (Decl .impure)}
+    (bodies :
+      ∀ (R : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+          CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop),
+        CallsKeepReady R → ∀ declaration ∈ P, ∀ body, declaration.value = .code body →
+          BodyKeepsReady { primitives.withPartialApply globals with call := R }
+            (declaration.params.toList.map Param.fvarId) body)
+    (nodup : ∀ declaration ∈ P,
+      (declaration.params.toList.map fun param => param.fvarId.name).Nodup) :
+    CallsKeepReady (primitives.closeCallsAt globals P).call := by
+  intro _ _ _ _ _ called
+  exact CertiLean.Source.closedCall_induction
+    (rt := CertiLean.Runtime.model (primitives.withPartialApply globals))
+    (T := fun (_ : Name) (arguments : List CertiLean.Runtime.Value)
+        (state returnState : CertiLean.Runtime.State) (result : CertiLean.Runtime.Value) =>
+      ∀ (erased : Option CertiLean.Runtime.Address) (frame : List CertiLean.Runtime.Value),
+        (∀ address, erased = some address → returnState.heap address = state.heap address) →
+          CertiLean.Runtime.ArgumentsReady (arguments ++ frame)
+              (erased.elim state state.eraseObject) true →
+            CertiLean.Runtime.ArgumentsReady (result :: frame)
+              (erased.elim returnState returnState.eraseObject) true)
+    (fun _ _ _ _ _ step => base step)
+    (fun R _ inner declaration member body value arguments state entryState result bodyState
+        bound run => by
+      have called : RunCallTarget.bodyRuns { primitives.withPartialApply globals with call := R }
+          declaration body declaration.name arguments state
+          (CertiLean.Source.Model.leave state bodyState) result :=
+        ⟨rfl, entryState, bodyState,
+          (CertiLean.Source.bindParams_withCall (rt := CertiLean.Runtime.model
+            (primitives.withPartialApply globals)) R _ _ _).trans bound, run, rfl⟩
+      exact RunCallTarget.bodyRuns_keepsReadyWith
+        (bodies R (fun _ _ _ _ _ step => inner _ _ _ _ _ step) declaration member body value)
+        (nodup declaration member) called)
+    called
+
+/-- **The body runs of a closed model keep worklists ready, from the laws of the bodies.** Under
+the premises of `Primitives.closeCallsAt_keepsReady`, the body runs of every declaration of `P`
+with body `body` in `primitives.closeCallsAt globals P` keep worklists ready with released closures:
+the premise `calls` of `ClosureSharedReached.exists_returnReady` (at the closed model of
+`Source.Model.prims.withApplyClosure applyClosure`). For every module, declaration and body. -/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.bodyRuns_keepsReadyClosed
+    {primitives : CertiLean.Runtime.Primitives} (base : CallsKeepReady primitives.call)
+    {globals : GlobalInfo} {P : List (Decl .impure)}
+    (bodies :
+      ∀ (R : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+          CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop),
+        CallsKeepReady R → ∀ declaration ∈ P, ∀ body, declaration.value = .code body →
+          BodyKeepsReady { primitives.withPartialApply globals with call := R }
+            (declaration.params.toList.map Param.fvarId) body)
+    (nodup : ∀ declaration ∈ P,
+      (declaration.params.toList.map fun param => param.fvarId.name).Nodup)
+    {declaration : Decl .impure} (member : declaration ∈ P) {body : Code .impure}
+    (value : declaration.value = .code body) :
+    CallsKeepReady (RunCallTarget.bodyRuns (primitives.closeCallsAt globals P) declaration body) :=
+  RunCallTarget.bodyRuns_keepsReadyWith
+    (bodies _ (CertiLean.Runtime.Primitives.closeCallsAt_keepsReady base bodies nodup)
+      declaration member body value)
+    (nodup declaration member)
 
 /-- **A call of a relation whose runs keep frames and single-threaded heaps.** As
 `ClosureSharedReached.calledRun`, with the count bound of the return state derived instead of
@@ -1617,6 +1774,70 @@ theorem ModuleEntryClosureSpinesRefinesTo.sharedRun
       execution)
     fits argumentsRelated casted caller callerLocals callerTemps continuation temporary
 
+/-- **A returning call of a spine closure claim gives a shared memory, from a step of the class.**
+At every source run of `body` as in `ModuleEntryClosureSpinesRefinesTo.sharedRun`, from every world
+and memory of a `ClosureSharedReached` whose roots `roots` hold the kept arguments as a sublist,
+when every world that extends the old one and memory with the caller conditions at the return state
+reach a `ClosureSharedReached` of roots `finalRoots` with `after` increments (`step`), the Clight
+call of `function` runs back to the caller with a result related to the source result, in a world
+and memory of that class. The returning calls of the class (`ClosureSharedReached.returned`,
+`calledRun`, `calledReady`) are such steps. For every program, function and body. -/
+theorem ModuleEntryClosureSpinesRefinesTo.sharedReturn
+    {roots finalRoots : List CertiLean.Runtime.Value} {after : Nat}
+    (refines : ModuleEntryClosureSpinesRefinesTo program runtime projectionIds globals P function
+      declaration body code keep tagged shared spines room closures applyClosure)
+    (tags : ∀ value ∈ keptArguments tagged declaration.params.toList arguments,
+      ObjectTagDiscriminant state value)
+    (sharedValues :
+      CertiLean.Runtime.SharedValues (keptArguments shared declaration.params.toList arguments)
+        state)
+    (spined : ParametersSpines spines state declaration.params.toList arguments)
+    (typed : ParametersTyped declaration.params.toList arguments)
+    (bound : bindParams
+      (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      declaration.params.toList arguments (Source.Model.enter state) = some entryState)
+    (execution : Exec
+      (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      .empty entryState body (.returned result bodyState))
+    (reached : ClosureSharedReached projectionIds program code closures increments allocation state
+      memory roots)
+    (covers : (keptArguments keep declaration.params.toList arguments).Sublist roots)
+    (fits : 1 + increments + room < 2 ^ 31)
+    (step : ∀ {later : BlockAllocation} {laterMemory : Memory.State}, allocation.Extends later →
+      ClosureCallerReady projectionIds code later (Source.Model.leave state bodyState) laterMemory →
+      ClosureSharedReached projectionIds program code closures after later
+        (Source.Model.leave state bodyState) laterMemory finalRoots)
+    (argumentsRelated : allocation.ArgumentsRelation
+      (nonvoidEntries declaration.params.toList arguments) argumentValues)
+    (casted : ArgumentsCasted program runtime memory (function.parameters.map Prod.snd)
+      argumentValues)
+    (caller : Clight.Function)
+    (callerLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+    (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
+    (continuation : ClightSemantics.Continuation (clightModel program runtime))
+    (temporary : Clight.Ident) :
+    ∃ resultValue finalMemory finalAllocation traces,
+      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+        (.calling (.internal function) argumentValues
+          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
+        traces
+        (.executing caller .skip continuation callerLocals
+          (callerTemps.set temporary resultValue) finalMemory) ∧
+      ClosureSharedReached projectionIds program code closures after finalAllocation
+        (Source.Model.leave state bodyState) finalMemory finalRoots ∧
+      finalAllocation.ValueRelation result resultValue ∧
+      GeneratedValueType result declaration.type := by
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, grown, ready, related,
+    typedResult⟩ :=
+    refines.sharedRun tags sharedValues spined typed bound execution
+      (reached.sub covers.count_le) fits argumentsRelated casted caller callerLocals callerTemps
+      continuation temporary
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, step grown ready, related,
+    typedResult⟩
+
+
 /-- **A returning call of a spine closure claim gives a shared memory.** At every source run of
 `body` as in `ModuleEntryClosureSpinesRefinesTo.sharedRun`, from every world and memory of a
 `ClosureSharedReached` whose roots are the kept arguments followed by `rest`, when the source return
@@ -1672,14 +1893,10 @@ theorem ClosureSharedReached.exists_return {rest : List CertiLean.Runtime.Value}
       ClosureSharedReached projectionIds program code closures (increments + extra)
         finalAllocation (Source.Model.leave state bodyState) finalMemory (result :: rest) ∧
       finalAllocation.ValueRelation result resultValue ∧
-      GeneratedValueType result declaration.type := by
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, grown, ready, related,
-    typedResult⟩ :=
-    refines.sharedRun tags sharedValues spined typed bound execution
-      (reached.sub fun value => by rw [List.count_append]; exact Nat.le_add_right _ _) fits
-      argumentsRelated casted caller callerLocals callerTemps continuation temporary
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps,
-    .returned reached keeps bounded grown ready, related, typedResult⟩
+      GeneratedValueType result declaration.type :=
+  refines.sharedReturn tags sharedValues spined typed bound execution reached
+    (List.sublist_append_left _ _) fits (.returned reached keeps bounded) argumentsRelated casted
+    caller callerLocals callerTemps continuation temporary
 
 /-- **A returning call of a spine closure claim whose body runs keep counted frames gives a shared
 memory.** Without closures in the release cascade, at every source run of `body` as in
@@ -1741,18 +1958,73 @@ theorem ClosureSharedReached.exists_returnRun {rest : List CertiLean.Runtime.Val
       ClosureSharedReached projectionIds program code false (increments + extra)
         finalAllocation (Source.Model.leave state bodyState) finalMemory (result :: rest) ∧
       finalAllocation.ValueRelation result resultValue ∧
-      GeneratedValueType result declaration.type := by
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, grown, ready, related,
-    typedResult⟩ :=
-    refines.sharedRun tags sharedValues spined typed bound execution
-      (reached.sub fun value => by
-        rw [List.count_append]
-        exact Nat.le_add_right_of_le
-          ((keptArguments_sublist keep declaration.params.toList arguments).count_le value))
-      fits argumentsRelated casted caller callerLocals callerTemps continuation temporary
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps,
-    reached.calledRun calls room' ⟨rfl, entryState, bodyState, bound, execution, rfl⟩ bounded
-      grown ready, related, typedResult⟩
+      GeneratedValueType result declaration.type :=
+  refines.sharedReturn tags sharedValues spined typed bound execution reached
+    ((keptArguments_sublist keep _ _).trans (List.sublist_append_left _ _)) fits
+    (reached.calledRun calls room' ⟨rfl, entryState, bodyState, bound, execution, rfl⟩ bounded)
+    argumentsRelated casted caller callerLocals callerTemps continuation temporary
+
+/-- **A returning call of a spine closure claim whose body runs keep worklists ready gives a shared
+memory.** With closures in the release cascade, at every source run of `body` as in
+`ModuleEntryClosureSpinesRefinesTo.sharedRun`, from every world and memory of a
+`ClosureSharedReached` whose roots are all the arguments of the call followed by `rest`, when the
+body runs of `declaration` on `body` keep worklists ready (`CallsKeepReady`) and the counts of the
+return state meet the bound with `extra` more increments, the Clight call of `function` runs back
+to the caller with a result related to the source result, in a world and memory of a
+`ClosureSharedReached` with closures whose roots are the result followed by `rest`
+(`ClosureSharedReached.calledReady` at the body run). For every program, function and body. -/
+theorem ClosureSharedReached.exists_returnReady {rest : List CertiLean.Runtime.Value}
+    {extra : Nat}
+    (refines : ModuleEntryClosureSpinesRefinesTo program runtime projectionIds globals P function
+      declaration body code keep tagged shared spines room true applyClosure)
+    (calls : CallsKeepReady
+      (RunCallTarget.bodyRuns
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P) declaration
+        body))
+    (tags : ∀ value ∈ keptArguments tagged declaration.params.toList arguments,
+      ObjectTagDiscriminant state value)
+    (sharedValues :
+      CertiLean.Runtime.SharedValues (keptArguments shared declaration.params.toList arguments)
+        state)
+    (spined : ParametersSpines spines state declaration.params.toList arguments)
+    (typed : ParametersTyped declaration.params.toList arguments)
+    (bound : bindParams
+      (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      declaration.params.toList arguments (Source.Model.enter state) = some entryState)
+    (execution : Exec
+      (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      .empty entryState body (.returned result bodyState))
+    (reached : ClosureSharedReached projectionIds program code true increments allocation state
+      memory (arguments ++ rest))
+    (fits : 1 + increments + room < 2 ^ 31)
+    (bounded : HeapCountsAtMost (1 + increments) state →
+      HeapCountsAtMost (1 + (increments + extra)) (Source.Model.leave state bodyState))
+    (argumentsRelated : allocation.ArgumentsRelation
+      (nonvoidEntries declaration.params.toList arguments) argumentValues)
+    (casted : ArgumentsCasted program runtime memory (function.parameters.map Prod.snd)
+      argumentValues)
+    (caller : Clight.Function)
+    (callerLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+    (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
+    (continuation : ClightSemantics.Continuation (clightModel program runtime))
+    (temporary : Clight.Ident) :
+    ∃ resultValue finalMemory finalAllocation traces,
+      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+        (.calling (.internal function) argumentValues
+          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
+        traces
+        (.executing caller .skip continuation callerLocals
+          (callerTemps.set temporary resultValue) finalMemory) ∧
+      ClosureSharedReached projectionIds program code true (increments + extra)
+        finalAllocation (Source.Model.leave state bodyState) finalMemory (result :: rest) ∧
+      finalAllocation.ValueRelation result resultValue ∧
+      GeneratedValueType result declaration.type :=
+  refines.sharedReturn tags sharedValues spined typed bound execution reached
+    ((keptArguments_sublist keep _ _).trans (List.sublist_append_left _ _)) fits
+    (reached.calledReady calls ⟨rfl, entryState, bodyState, bound, execution, rfl⟩ bounded)
+    argumentsRelated casted caller callerLocals callerTemps continuation temporary
 
 /-- **A returning call of a spine closure claim with budgeted closure applications gives a shared
 memory.** As `ClosureSharedReached.exists_returnRun`, with its count bound premise derived: when

@@ -28,6 +28,8 @@ the counts and the tie only (`ClightCallRunBetween`).
   module, refine by the primitives of `CalleeEntryReady.countedNatArithIntPrimitivesRefineAt`
   (`callsRefineEntriesOn_closeCalls` at the precondition that the callee is outside the module,
   where the bodies of the module are never entered). It holds for every program and module.
+* `EndToEnd.countedReadsBody` decides the premises `lines` and `bigLets` of that theorem on one
+  body at empty lists.
 -/
 
 namespace CertiLean.EndToEnd
@@ -77,6 +79,21 @@ def HeaderCountedDropsNatArithScalarCallRefines (program : CheckedProgram)
       Program.GeneratedMainInlineHeader.identifiers.projection function
       (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
       state (Source.Model.leave state bodyState) result
+
+/-- Whether the body `code` of a declaration of the module `P` reads fields in front of checked
+drops: its first `let` is a scalar or `usize` field read (`ScalarPrefix.readCheck`), and the rest
+after its reads (`ContractLine.readPrefixRest`) fails `ContractLine.checkCounted [] []` (a
+decrement), passes `ContractLine.checkCountedWith true [] []` and has `let`s that are literals or
+calls of names outside `P` (`bigLetValue`): the premises `lines` and `bigLets` of
+`Closing.Input.CalleeEntryReady.countedDropsNatArithReadsCallRefines_linked` at the empty lists
+`excluded` and `checked`. -/
+def countedReadsBody (P : List (Decl .impure)) (code : Code .impure) : Bool :=
+  let rest := ContractLine.readPrefixRest code
+  (match code with
+    | .let declaration _ => ScalarPrefix.readCheck declaration
+    | _ => false) &&
+    !ContractLine.checkCounted [] [] rest && ContractLine.checkCountedWith true [] [] rest &&
+    (ContractLine.countedLets rest).all (CertiLean.Runtime.bigLetValue P ·.value)
 
 namespace Closing.Input
 

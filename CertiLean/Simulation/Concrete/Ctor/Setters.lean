@@ -154,8 +154,9 @@ structure ConstructorClight1SetterResources
 
 namespace ConstructorClight1SetterResources
 
-/-- The current remaining value is the cursor's exact constructor field. -/
-theorem headField
+section HeadField
+
+variable
     {primitives : Runtime.Primitives}
     {base : Runtime.Interface}
     {program : CheckedProgram}
@@ -175,6 +176,12 @@ theorem headField
       ConstructorClight1SetterCursor base program projectionIds
         targetLocals baseAllocation baseState sourceState sourceResult info
         sourceArguments targetResult}
+
+include primitives base program projectionIds targetLocals baseAllocation baseState sourceState
+    sourceResult info sourceArguments targetResult directContext cursor
+
+/-- The current remaining value is the cursor's exact constructor field. -/
+theorem headField
     (resources :
       ConstructorClight1SetterResources primitives base program
         projectionIds targetLocals baseAllocation baseState sourceState
@@ -200,25 +207,6 @@ theorem headField
 
 /-- The cursor index and remaining-value length account for the full value. -/
 theorem initialized_add_remaining
-    {primitives : Runtime.Primitives}
-    {base : Runtime.Interface}
-    {program : CheckedProgram}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program
-          (ConstructorRuntimeLayer.extend base program projectionIds))}
-    {baseAllocation : BlockAllocation}
-    {baseState sourceState : Runtime.State}
-    {sourceResult : SourceValue}
-    {info : CtorInfo}
-    {sourceArguments : List SourceValue}
-    {targetResult : Value}
-    {directContext : Direct.Context}
-    {cursor :
-      ConstructorClight1SetterCursor base program projectionIds
-        targetLocals baseAllocation baseState sourceState sourceResult info
-        sourceArguments targetResult}
     (resources :
       ConstructorClight1SetterResources primitives base program
         projectionIds targetLocals baseAllocation baseState sourceState
@@ -235,6 +223,8 @@ theorem initialized_add_remaining
       simp
     _ = sourceArguments.length :=
       (congrArg List.length resources.fullValues_eq).symm
+
+end HeadField
 
 end ConstructorClight1SetterResources
 
@@ -333,6 +323,110 @@ structure ConstructorClight1SetterHeadOutcome
           directContext scope step.nextCursor.loweringState targetLocals
           step.nextCursor.targetTemps step.nextCursor.allocation
           step.nextCursor.memory readState
+
+/--
+The resources of the unconsumed tail after a generated setter `step`, for every cursor and every
+step from it: the head source value joins the installed values, and `nextObjectRead` reads the
+object at `step.nextCursor` with the surface type, name, binding and target value of the current
+object read.
+-/
+def ConstructorClight1SetterResources.tail
+    {primitives : Runtime.Primitives}
+    {base : Runtime.Interface}
+    {program : CheckedProgram}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment
+        (clightModel program
+          (ConstructorRuntimeLayer.extend base program projectionIds))}
+    {baseAllocation : BlockAllocation}
+    {baseState sourceState : Runtime.State}
+    {sourceResult : SourceValue}
+    {info : CtorInfo}
+    {sourceArguments : List SourceValue}
+    {targetResult : Value}
+    {directContext : Direct.Context}
+    {cursor :
+      ConstructorClight1SetterCursor base program projectionIds
+        targetLocals baseAllocation baseState sourceState sourceResult info
+        sourceArguments targetResult}
+    (resources :
+      ConstructorClight1SetterResources primitives base program
+        projectionIds targetLocals baseAllocation baseState sourceState
+        sourceResult info sourceArguments targetResult directContext cursor)
+    (step :
+      ConstructorClight1SetterStep base program projectionIds targetLocals
+        baseAllocation baseState sourceState sourceResult info sourceArguments
+        targetResult directContext cursor)
+    {currentSyntax : Arg .impure}
+    {remainingSyntax : List (Arg .impure)}
+    {sourceArgument : SourceValue}
+    {remainingValues : List SourceValue}
+    {surfaceArguments : List Surface.Expr}
+    {setterStatements : List Surface.Statement}
+    (nextObjectRead :
+      GeneratedLocalRead
+        (clightContext := LP64ClightContext.context)
+        (clightModel program
+          (ConstructorRuntimeLayer.extend base program projectionIds))
+        step.nextCursor.loweringState targetLocals step.nextCursor.targetTemps
+        step.nextCursor.memory)
+    (surfaceType_eq :
+      nextObjectRead.surfaceType = resources.objectRead.surfaceType)
+    (name_eq : nextObjectRead.name = resources.objectRead.name)
+    (binding_eq : nextObjectRead.binding = resources.objectRead.binding)
+    (targetValue_eq :
+      nextObjectRead.targetValue = resources.objectRead.targetValue)
+    (argumentsReady :
+      ObjectArgumentsReady directContext (currentSyntax :: remainingSyntax))
+    (valuesAligned :
+      ArgumentValuesAligned (Runtime.model primitives)
+        (currentSyntax :: remainingSyntax) (sourceArgument :: remainingValues))
+    (fullValues_eq :
+      sourceArguments =
+        resources.installedValues ++ sourceArgument :: remainingValues)
+    (argumentsEmission :
+      remainingSyntax.mapM (Direct.emitArg directContext) =
+        .ok surfaceArguments)
+    (settersEmission :
+      (surfaceArguments.zipIdx (cursor.initialized + 1)).mapM
+          (ConstructorCorrespondence.emitCtorSetEntry directContext
+            (.local resources.objectRead.name
+              resources.objectRead.surfaceType)) =
+        .ok setterStatements)
+    (remainingReads :
+      AllocationRemainingFVarReads program
+        (ConstructorRuntimeLayer.extend base program projectionIds)
+        directContext step.nextCursor.loweringState targetLocals
+        step.nextCursor.targetTemps step.nextCursor.allocation
+        step.nextCursor.memory remainingSyntax remainingValues) :
+    ConstructorClight1SetterResources primitives base program
+      projectionIds targetLocals baseAllocation baseState sourceState
+      sourceResult info sourceArguments targetResult directContext
+      step.nextCursor where
+  installedValues := resources.installedValues ++ [sourceArgument]
+  remainingSyntax := remainingSyntax
+  remainingValues := remainingValues
+  surfaceArguments := surfaceArguments
+  setterStatements := setterStatements
+  objectRead := nextObjectRead
+  objectValue_eq := by
+    rw [targetValue_eq]
+    exact resources.objectValue_eq
+  objectType_eq := by
+    rw [binding_eq]
+    exact resources.objectType_eq
+  argumentsReady := argumentsReady.tail
+  valuesAligned := valuesAligned.tail
+  fullValues_eq := by
+    simpa [List.append_assoc] using fullValues_eq
+  initialized_eq := by
+    simp [ConstructorClight1SetterStep.nextCursor, resources.initialized_eq]
+  argumentsEmission := argumentsEmission
+  settersEmission := by
+    rw [name_eq, surfaceType_eq]
+    exact settersEmission
+  remainingReads := remainingReads
 
 namespace ConstructorClight1SetterHeadOutcome
 
@@ -486,43 +580,18 @@ theorem execute
               nextObjectRead.targetValue =
                 resources.objectRead.targetValue :=
             rfl
-          let tailResources :
-              ConstructorClight1SetterResources primitives base program
-                projectionIds targetLocals baseAllocation baseState sourceState
-                sourceResult info sourceArguments targetResult directContext
-                step.nextCursor := {
-            installedValues := resources.installedValues ++ [sourceArgument]
-            remainingSyntax := remainingSyntax
-            remainingValues := remainingValues
-            surfaceArguments := surfaceArguments
-            setterStatements := setterStatements
-            objectRead := nextObjectRead
-            objectValue_eq := by
-              rw [nextObjectRead_targetValue_eq]
-              exact resources.objectValue_eq
-            objectType_eq := by
-              rw [nextObjectRead_binding_eq]
-              exact resources.objectType_eq
-            argumentsReady := argumentsReady.tail
-            valuesAligned := valuesAligned.tail
-            fullValues_eq := by
-              simpa [List.append_assoc] using fullValues_eq
-            initialized_eq := by
-              simp [step, ConstructorClight1SetterStep.nextCursor,
-                resources.initialized_eq]
-            argumentsEmission := remainingArgumentsEmission
-            settersEmission := by
-              rw [nextObjectRead_name_eq, nextObjectRead_surfaceType_eq]
-              simpa [step, ConstructorClight1SetterStep.nextCursor] using
-                remainingSettersEmission
-            remainingReads := nextReads
-          }
+          let tailResources :=
+            resources.tail step nextObjectRead nextObjectRead_surfaceType_eq
+              nextObjectRead_name_eq nextObjectRead_binding_eq
+              nextObjectRead_targetValue_eq argumentsReady valuesAligned
+              fullValues_eq remainingArgumentsEmission remainingSettersEmission nextReads
           exact ⟨{
             step
             tailResources
             tailRemainingSyntax_eq := rfl
             setterStatements_eq := by
-              simpa [step, ConstructorClight1SetterStep.ofFVar,
+              simpa [step, tailResources, ConstructorClight1SetterResources.tail,
+                ConstructorClight1SetterStep.ofFVar,
                 setterStatement_eq, surfaceArgument_eq, loweringIndex_eq,
                 ObjectSetHeaderClight.setterName,
                 CertiLean.EmitC.ObjectSet.setterSurfaceParameters]
@@ -663,43 +732,18 @@ theorem execute
                   execution.objectReadAfterBox.targetValue := rfl
               _ = resources.objectRead.targetValue :=
                 execution.objectReadAfterBox_targetValue_eq
-          let tailResources :
-              ConstructorClight1SetterResources primitives base program
-                projectionIds targetLocals baseAllocation baseState sourceState
-                sourceResult info sourceArguments targetResult directContext
-                step.nextCursor := {
-            installedValues := resources.installedValues ++ [sourceArgument]
-            remainingSyntax := remainingSyntax
-            remainingValues := remainingValues
-            surfaceArguments := surfaceArguments
-            setterStatements := setterStatements
-            objectRead := nextObjectRead
-            objectValue_eq := by
-              rw [nextObjectRead_targetValue_eq]
-              exact resources.objectValue_eq
-            objectType_eq := by
-              rw [nextObjectRead_binding_eq]
-              exact resources.objectType_eq
-            argumentsReady := argumentsReady.tail
-            valuesAligned := valuesAligned.tail
-            fullValues_eq := by
-              simpa [List.append_assoc] using fullValues_eq
-            initialized_eq := by
-              simp [step, ConstructorClight1SetterStep.nextCursor,
-                resources.initialized_eq]
-            argumentsEmission := remainingArgumentsEmission
-            settersEmission := by
-              rw [nextObjectRead_name_eq, nextObjectRead_surfaceType_eq]
-              simpa [step, ConstructorClight1SetterStep.nextCursor] using
-                remainingSettersEmission
-            remainingReads := nextReads
-          }
+          let tailResources :=
+            resources.tail step nextObjectRead nextObjectRead_surfaceType_eq
+              nextObjectRead_name_eq nextObjectRead_binding_eq
+              nextObjectRead_targetValue_eq argumentsReady valuesAligned
+              fullValues_eq remainingArgumentsEmission remainingSettersEmission nextReads
           exact ⟨{
             step
             tailResources
             tailRemainingSyntax_eq := rfl
             setterStatements_eq := by
-              simpa [step, ConstructorClight1SetterStep.ofErased,
+              simpa [step, tailResources, ConstructorClight1SetterResources.tail,
+                ConstructorClight1SetterStep.ofErased,
                 setterStatement_eq, surfaceArgument_eq, loweringIndex_eq,
                 loweringZero_eq, ObjectSetHeaderClight.setterName,
                 CertiLean.EmitC.ObjectSet.setterSurfaceParameters]

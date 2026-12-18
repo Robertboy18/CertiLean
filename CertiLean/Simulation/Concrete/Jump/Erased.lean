@@ -190,8 +190,9 @@ def clightStatement
   Clight1.jumpErasedClightStatement header
     destination.toJoinParameterLocal fresh
 
-/-- Checked lowering returns the exact statement and fresh-temporary state. -/
-theorem statementLowering
+section StatementLowering
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {runtimeHeader : Program.HeaderBoundary}
@@ -220,6 +221,13 @@ theorem statementLowering
         loweringState
         (RuntimeHeaderClight.objectPointerType
           LP64ClightContext.context)}
+
+include program runtime runtimeHeader header projectionIds directContext function continuation
+    loweringState targetLocals targetTemps allocation sourceState initialMemory parameter
+    destination fresh
+
+/-- Checked lowering returns the exact statement and fresh-temporary state. -/
+theorem statementLowering
     (execution :
       JumpErasedAssignmentExecution program runtime header
         projectionIds directContext function continuation loweringState
@@ -232,34 +240,6 @@ theorem statementLowering
 
 /-- The exact generated call and assignment execute in concrete Clight1. -/
 theorem targetSteps
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {runtimeHeader : Program.HeaderBoundary}
-    {header :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {continuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {sourceState : Runtime.State}
-    {initialMemory : Memory.State}
-    {parameter : Param .impure}
-    {destination :
-      AllocationJumpDestination directContext function loweringState
-        parameter}
-    {fresh :
-      ToClight.FreshTemporaryCertificate LP64ClightContext.context
-        loweringState
-        (RuntimeHeaderClight.objectPointerType
-          LP64ClightContext.context)}
     (execution :
       JumpErasedAssignmentExecution program runtime header
         projectionIds directContext function continuation loweringState
@@ -289,6 +269,8 @@ theorem targetSteps
   simpa [clightStatement,
     Clight1.jumpErasedClightStatement,
     execution.targetExecution.resultValue_eq] using steps
+
+end StatementLowering
 
 /-- Prepend this exact erased assignment to a certified statement tail. -/
 noncomputable def prepend
@@ -359,8 +341,9 @@ noncomputable def prepend
           Clight1.jumpErasedClightStatement])
       tailNonempty
 
-/-- The assignment cast leaves the canonical erased target value unchanged. -/
-theorem convertedValue_eq
+section ConvertedValueEq
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {runtimeHeader : Program.HeaderBoundary}
@@ -389,6 +372,13 @@ theorem convertedValue_eq
         loweringState
         (RuntimeHeaderClight.objectPointerType
           LP64ClightContext.context)}
+
+include program runtime runtimeHeader header projectionIds directContext function continuation
+    loweringState targetLocals targetTemps allocation sourceState initialMemory parameter
+    destination fresh
+
+/-- The assignment cast leaves the canonical erased target value unchanged. -/
+theorem convertedValue_eq
     (execution :
       JumpErasedAssignmentExecution program runtime header
         projectionIds directContext function continuation loweringState
@@ -403,39 +393,10 @@ theorem convertedValue_eq
   simpa [ToClight.localExpr, destination.generatedLocal.kind,
     Clight.Expr.typeOf, destinationType, clightModel, Scalar.cast,
     classifyCast, RuntimeHeaderClight.objectPointerType,
-    InitializationHeaderClight.objectPointerType,
-    GeneratedMain.objectPointerType, ToClight.pointerType] using cast.symm
+    InitializationHeaderClight.objectPointerType, ToClight.pointerType] using cast.symm
 
 /-- The concrete assignment stores through the exact destination local. -/
 theorem assignmentAtDestination
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {runtimeHeader : Program.HeaderBoundary}
-    {header :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {continuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {sourceState : Runtime.State}
-    {initialMemory : Memory.State}
-    {parameter : Param .impure}
-    {destination :
-      AllocationJumpDestination directContext function loweringState
-        parameter}
-    {fresh :
-      ToClight.FreshTemporaryCertificate LP64ClightContext.context
-        loweringState
-        (RuntimeHeaderClight.objectPointerType
-          LP64ClightContext.context)}
     (execution :
       JumpErasedAssignmentExecution program runtime header
         projectionIds directContext function continuation loweringState
@@ -478,6 +439,8 @@ theorem assignmentAtDestination
   simpa [ToClight.localExpr, destination.generatedLocal.kind,
     Clight.Expr.typeOf, offset_eq, bitfield_eq] using
     execution.targetExecution.assignment.assignResult
+
+end ConvertedValueEq
 
 /-- Read the newly bound erased parameter from its generated Clight local. -/
 noncomputable def capturedRead

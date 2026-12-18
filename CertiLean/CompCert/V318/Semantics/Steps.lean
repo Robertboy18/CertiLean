@@ -521,15 +521,9 @@ theorem Steps.sequence_skip_resolved_void_call
         locals temps memory') :=
   Steps.sequence_skip_resolved_call call hcallee
 
-/--
-Execute a resolved non-void call into a temporary and continue with the next
-Clight statement.
+section SequenceSkipResolvedCallResultThen
 
-The callee may be internal or external. The theorem exposes the exact nested
-sequence produced when `SimplExpr` extracts a call from the expression that
-precedes `statement`.
--/
-theorem Steps.sequence_skip_resolved_call_result_then
+variable
     {model : Model}
     {functionEntry : FunctionEntry model}
     {function : Clight.Function}
@@ -539,6 +533,19 @@ theorem Steps.sequence_skip_resolved_call_result_then
     {argumentTypes : List Clight.CType}
     {resultType : Clight.CType}
     {convention : Clight.CallingConvention}
+
+include model functionEntry function result functionExpression arguments argumentTypes resultType
+    convention
+
+/--
+Execute a resolved non-void call into a temporary and continue with the next
+Clight statement.
+
+The callee may be internal or external. The theorem exposes the exact nested
+sequence produced when `SimplExpr` extracts a call from the expression that
+precedes `statement`.
+-/
+theorem Steps.sequence_skip_resolved_call_result_then
     {calledFunction : Clight.Fundef}
     {statement : Clight.Statement}
     {continuation : Continuation model}
@@ -597,15 +604,6 @@ already verified statement. This is the exact nested-sequence shape produced
 by CompCert's expression simplification for a call-valued assignment.
 -/
 theorem Steps.sequence_skip_external_call_result_then
-    {model : Model}
-    {functionEntry : FunctionEntry model}
-    {function : Clight.Function}
-    {result : Clight.Ident}
-    {functionExpression : Clight.Expr}
-    {arguments : List Clight.Expr}
-    {argumentTypes : List Clight.CType}
-    {resultType : Clight.CType}
-    {convention : Clight.CallingConvention}
     {external : Clight.ExternalFunction}
     {statement : Clight.Statement}
     {continuation : Continuation model}
@@ -654,15 +652,6 @@ Execute a non-void external call into a fresh temporary and store that result
 through a Clight l-value.
 -/
 theorem Steps.sequence_skip_external_call_result_assign
-    {model : Model}
-    {functionEntry : FunctionEntry model}
-    {function : Clight.Function}
-    {result : Clight.Ident}
-    {functionExpression : Clight.Expr}
-    {arguments : List Clight.Expr}
-    {argumentTypes : List Clight.CType}
-    {resultType : Clight.CType}
-    {convention : Clight.CallingConvention}
     {external : Clight.ExternalFunction}
     {left : Clight.Expr}
     {continuation : Continuation model}
@@ -719,15 +708,6 @@ through a Clight l-value. The callee may be internal or external; `call` holds
 the premises of the `call` step.
 -/
 theorem Steps.sequence_skip_resolved_call_result_assign
-    {model : Model}
-    {functionEntry : FunctionEntry model}
-    {function : Clight.Function}
-    {result : Clight.Ident}
-    {functionExpression : Clight.Expr}
-    {arguments : List Clight.Expr}
-    {argumentTypes : List Clight.CType}
-    {resultType : Clight.CType}
-    {convention : Clight.CallingConvention}
     {calledFunction : Clight.Fundef}
     {left : Clight.Expr}
     {continuation : Continuation model}
@@ -796,6 +776,8 @@ theorem Steps.sequence_skip_resolved_call_result_assign
       (.single <| .assign hlvalue
         (.temp (by simp [TempEnvironment.set]))
         hcast hassign)
+
+end SequenceSkipResolvedCallResultThen
 
 theorem Steps.sequence_skip_return_some
     {model : Model}

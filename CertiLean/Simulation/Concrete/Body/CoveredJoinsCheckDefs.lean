@@ -17,7 +17,7 @@ import CertiLean.Simulation.Concrete.Heap.CoveredScalarJoins
 # The functions of the check of a covered body whose object `cases` arms declare reset blocks
 
 `checkCoveredJoinsOn` (with `checkCoveredJoinsWith` and `checkCoveredJoins`) and the checks of the
-reset blocks it accepts (`checkResetPrefix`, `checkResetBlock`, `checkResetArmsBlock`,
+reset blocks it accepts (`checkResetPrefixAt`, `checkResetBlock`, `checkResetArmsBlock`,
 `checkResetNested`, `checkResetHolderWith`, `checkResetHolder`, `checkResetChainWith`), with
 `resetPending`, `resetLets`, `allocatingCtorLet` and `holderInnerBlock?` (`scalarSlotFits` and the
 chain checks `resetChainWith?`, `chainReuse?` are in `Body.ResetChainCheck`), and the lemmas on them
@@ -790,15 +790,6 @@ def checkResetPrefixWithDelete (deletion boxes : Bool) (context : Direct.Context
 
 /-- The traversal without the delete-header rule. -/
 abbrev checkResetPrefixAt := checkResetPrefixWithDelete false
-
-/-- `checkResetPrefix`: `checkResetPrefixAt` with no tagged box step (`boxes = false`). -/
-def checkResetPrefix (context : Direct.Context)
-    (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
-    (resetCalls : Bool) (budget fuel : Nat) (x : FVarId) (owned : List FVarId)
-    (fields : Option (List (Nat × List ConstructorLayout))) :
-    List (FVarId × List ConstructorLayout) → List FVarId → List Nat → List Nat → Code .impure →
-      Bool :=
-  checkResetPrefixAt false context call resetCalls budget fuel x owned fields
 
 /-- The check of a covered body whose object `cases` arms declare reset blocks, with at most `fuel`
 nested nodes. With `whole = true`: a body that emits no join point and passes `checkCoveredCases`; a

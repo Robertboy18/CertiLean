@@ -330,8 +330,7 @@ noncomputable def capturedRead
       simpa [ToClight.localExpr, destination.generatedLocal.kind,
         ToClight.decayArray, Clight.Expr.typeOf, destinationType,
         RuntimeHeaderClight.objectPointerType,
-        InitializationHeaderClight.objectPointerType,
-        GeneratedMain.objectPointerType, ToClight.pointerType] using
+        InitializationHeaderClight.objectPointerType, ToClight.pointerType] using
           variableRead
   }
 
@@ -741,10 +740,9 @@ open CertiLean.EmitC.Clight1.ScalarBoxing
 open CertiLean.EmitC.ScalarBoxing (boxSurfaceParameters boxSurfaceResult boxClightResult)
 open CertiLean.EmitC.Simulation
 
-namespace AllocationEntryInvariant
+section AfterScalarBoxing
 
-/-- Advance the complete recursive invariant through one scalar-boxing let. -/
-theorem afterScalarBoxing
+variable
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {primitives : Runtime.Primitives}
@@ -786,6 +784,14 @@ theorem afterScalarBoxing
         (ScalarBoxingRuntimeLayer.extend base)
         directContext loweringState targetLocals targetTemps allocation
         initialMemory valueId sourceValue}
+
+include base program primitives runtimeHeader type header projectionIds caller continuation
+    targetLocals targetTemps allocation sourceState evaluatedState initialMemory directContext
+    loweringState declaration next root sourceJoins destination fresh valueId sourceValue
+    sourceResult read
+
+/-- Advance the complete recursive invariant through one scalar-boxing let. -/
+theorem AllocationEntryInvariant.afterScalarBoxing
     (entry :
       AllocationEntryInvariant program
         (ScalarBoxingRuntimeLayer.extend base) projectionIds directContext
@@ -822,53 +828,8 @@ theorem afterScalarBoxing
       (entry.partialApplicationLocalsReady.mapCurrent
         (fun ⟨ready⟩ => ⟨ready.letDecl_next⟩))
 
-end AllocationEntryInvariant
-
-namespace AllocationEntryRelation
-
 /-- Advance the checked current-block relation through scalar boxing. -/
-theorem afterScalarBoxing
-    {base : Runtime.Interface}
-    {program : CheckedProgram}
-    {primitives : Runtime.Primitives}
-    {runtimeHeader : Program.HeaderBoundary}
-    {type : Correspondence.ScalarBoxingType}
-    {header :
-      Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader type}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {caller : Clight.Function}
-    {continuation :
-      ClightSemantics.Continuation
-        (clightModel program (ScalarBoxingRuntimeLayer.extend base))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (ScalarBoxingRuntimeLayer.extend base))}
-    {targetTemps :
-      ClightSemantics.TempEnvironment
-        (clightModel program (ScalarBoxingRuntimeLayer.extend base))}
-    {allocation : BlockAllocation}
-    {sourceState evaluatedState : Runtime.State}
-    {initialMemory : Memory.State}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {root : Option LexicalRoot}
-    {sourceJoins : JoinEnv}
-    {destination :
-      LetLocal directContext LP64ClightContext.context
-        loweringState declaration}
-    {fresh :
-      ToClight.FreshTemporaryCertificate LP64ClightContext.context
-        loweringState (boxClightResult LP64ClightContext.context type)}
-    {valueId : Lean.FVarId}
-    {sourceValue sourceResult : Runtime.Value}
-    {read :
-      AllocationCapturedLocalRead program
-        (ScalarBoxingRuntimeLayer.extend base)
-        directContext loweringState targetLocals targetTemps allocation
-        initialMemory valueId sourceValue}
+theorem AllocationEntryRelation.afterScalarBoxing
     (entry :
       AllocationEntryRelation program
         (ScalarBoxingRuntimeLayer.extend base) projectionIds directContext
@@ -902,7 +863,7 @@ theorem afterScalarBoxing
         simpa [ToClight.FreshTemporaryCertificate.finalState] using member)
       (entry.invariant.afterScalarBoxing execution)
 
-end AllocationEntryRelation
+end AfterScalarBoxing
 
 namespace LocatedEntryRelation
 

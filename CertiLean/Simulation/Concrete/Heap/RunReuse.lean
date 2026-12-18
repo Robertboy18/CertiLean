@@ -1365,6 +1365,26 @@ theorem countedReuseJoinTailRecursive
 
 end ReuseJoinTail
 
+section CountedReuseJoinRecursive
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives
+
 /--
 **The reuse join point.** A join declaration `jp reusejp z := reuseJoin.value` followed by the
 reuse switch `cases f` that `reuseSwitchOf? fuel t` reads (`sw`) and whose arms jump to it
@@ -1380,19 +1400,6 @@ jumps (`JumpStructuralEnvironment.countedJumpRecursive`, whose selected join is 
 is `countedReuseJoinTailRecursive` at the empty tail.
 -/
 theorem countedReuseJoinRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {functionDeclaration : Decl .impure}
     {directContext : Direct.Context}
@@ -1502,19 +1509,6 @@ environment that contains `decl` and `reuseJoin` (`reuseBodyRecursive`). The bod
 that the jumps into `resetjp` give.
 -/
 theorem countedResetReuseJoinRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {ids : DataRuntimeHeaderClight.Identifiers}
     {functionDeclaration : Decl .impure}
     {directContext : Direct.Context}
@@ -1772,6 +1766,8 @@ theorem countedResetReuseJoinRecursive
         reuseScalar reuseUSize fits reuseFastBound reuseSlowBound
         fun reuseContinuation_eq =>
           reuseBodyRecursive (reuseContinuation_eq.trans callContinuation_eq)
+
+end CountedReuseJoinRecursive
 
 end LocatedEntryRelation
 

@@ -171,6 +171,34 @@ theorem LocatedRecursiveWith.mono_invariant
 
 namespace LocatedEntryRelation
 
+section FramedObjectTagTwoConstructorRecursive
+
+variable
+    {invariant : Runtime.State → Prop}
+    {program : CheckedProgram}
+    {base : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : InlineHeaderClight.Identifiers}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation
+        (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment
+        (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {rootAllocation : BlockAllocation}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {typeName : Name}
+    {resultType : Expr}
+    {discriminant : FVarId}
+
+include invariant program base primitives ids projectionIds directContext lowered
+    functionContinuation executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+    typeName resultType discriminant
+
 /--
 **Framed object `cases` with two constructor arms.** Let the program contain the Clight1
 `lean_obj_tag` header slice, at runtime `IsScalarRuntimeLayer.extend base`. A `cases` block on
@@ -197,26 +225,6 @@ the arms have it at their join points and the same root under
 `afterSourceSeq clightTail executionContinuation`.
 -/
 theorem framedObjectTagTwoConstructorRecursive
-    {invariant : Runtime.State → Prop}
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : InlineHeaderClight.Identifiers}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
     {firstInfo secondInfo : CtorInfo}
     {firstBody secondBody : Code .impure}
     {reserved : Block → Prop}
@@ -393,26 +401,6 @@ the arms have it at their join points and the same root under
 `afterSourceSeq clightTail executionContinuation`.
 -/
 theorem framedObjectTagConstructorDefaultRecursive
-    {invariant : Runtime.State → Prop}
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : InlineHeaderClight.Identifiers}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
     {info : CtorInfo}
     {thenCode elseCode : Code .impure}
     {reserved : Block → Prop}
@@ -558,6 +546,8 @@ theorem framedObjectTagConstructorDefaultRecursive
     ⟨CertiLean.EmitC.Simulation.RecursiveBasicBlockSimulation.casesWithSingletonTail
       (clightTail := clightTail) (continuation := executionContinuation)
       body simulation (parent.simulationStatements simulation) parent.statement_ne_skip⟩
+
+end FramedObjectTagTwoConstructorRecursive
 
 section FramedObjectTagIf
 

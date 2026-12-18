@@ -302,15 +302,9 @@ theorem BodiesRefineShapedWith.of_bodies
     bodies R closed refined d member body value function mapped arguments state entryState result
       bodyState typed bound execution
 
-/--
-**The call knot on shaped arguments, at every run predicate.** Let `run` hold at every weaker
-result predicate when it holds at one (`mono`). If the typed primitive calls on shaped arguments
-refine at `run` (`CallsRefineShapedWith run P signature functions primitives.call`) and the bodies
-of the declarations of `P` refine on shaped arguments (`BodiesRefineShapedWith`), every typed
-closed call of `P` over `primitives.call` on arguments with the parameter shapes of the called
-declarations, from a state below its allocation frontier, is a `ModuleCallRunWith run`.
--/
-theorem moduleCallRunWith_of_shapedClosedCall
+section ModuleCallRunWithOfShapedClosedCall
+
+variable
     {P : List (Decl .impure)} {signature : ShapeSignature}
     {primitives : Runtime.Primitives}
     {functions : Name → Option Clight.Function}
@@ -323,6 +317,18 @@ theorem moduleCallRunWith_of_shapedClosedCall
           run name function resultTyped arguments state finalState result →
             run name function weaker arguments state finalState result)
     (primitiveRuns : CallsRefineShapedWith run P signature functions primitives.call)
+
+include P signature primitives functions run mono primitiveRuns
+
+/--
+**The call knot on shaped arguments, at every run predicate.** Let `run` hold at every weaker
+result predicate when it holds at one (`mono`). If the typed primitive calls on shaped arguments
+refine at `run` (`CallsRefineShapedWith run P signature functions primitives.call`) and the bodies
+of the declarations of `P` refine on shaped arguments (`BodiesRefineShapedWith`), every typed
+closed call of `P` over `primitives.call` on arguments with the parameter shapes of the called
+declarations, from a state below its allocation frontier, is a `ModuleCallRunWith run`.
+-/
+theorem moduleCallRunWith_of_shapedClosedCall
     (bodies : BodiesRefineShapedWith run P signature primitives functions)
     {name : Name} {arguments : List Runtime.Value} {state finalState : Runtime.State}
     {result : Runtime.Value}
@@ -356,18 +362,6 @@ theorem moduleCallRunWith_of_shapedClosedCall
 arities of `P`, the calls of the model of `closeCalls P primitives` on shaped arguments refine
 at `run`. -/
 theorem callsRefineShapedWith_closeCalls
-    {P : List (Decl .impure)} {signature : ShapeSignature}
-    {primitives : Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    {run :
-      Name → Clight.Function → (Runtime.Value → Prop) → List Runtime.Value → Runtime.State →
-        Runtime.State → Runtime.Value → Prop}
-    (mono :
-      ∀ ⦃name function resultTyped weaker arguments state finalState result⦄,
-        (resultTyped result → weaker result) →
-          run name function resultTyped arguments state finalState result →
-            run name function weaker arguments state finalState result)
-    (primitiveRuns : CallsRefineShapedWith run P signature functions primitives.call)
     (bodies :
       BodiesRefineShapedWith run P signature (primitives.withPartialApply (GlobalInfo.ofDecls P))
         functions) :
@@ -376,5 +370,7 @@ theorem callsRefineShapedWith_closeCalls
     moduleCallRunWith_of_shapedClosedCall
       (primitives := primitives.withPartialApply (GlobalInfo.ofDecls P)) mono primitiveRuns bodies
       call
+
+end ModuleCallRunWithOfShapedClosedCall
 
 end CertiLean.CompCert.V318.Concrete.Runtime

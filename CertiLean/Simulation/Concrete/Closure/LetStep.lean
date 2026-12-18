@@ -940,7 +940,7 @@ noncomputable def capturedRead
         (ToClight.decayArray (ToClight.localExpr run.destination.generatedLocal.binding)) _
       simpa [ToClight.localExpr, run.destination.generatedLocal.kind, ToClight.decayArray,
         Clight.Expr.typeOf, run.destinationType, RuntimeHeaderClight.objectPointerType,
-        InitializationHeaderClight.objectPointerType, GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ToClight.pointerType] using variableRead }
 
 /--
@@ -1166,10 +1166,9 @@ theorem afterPapLet
 
 end AllocationEntryInvariant
 
-/-- The emitted statements of a partial-application let lower, from the lowering state of its
-`PapLetRun`, to the allocation statement followed by the setups and the setter calls, ending in the
-lowering state `run.setterState` after the setter statements. -/
-theorem PapLetRun.prefixLowering
+section PrefixLowering
+
+variable
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
     {header :
@@ -1185,6 +1184,15 @@ theorem PapLetRun.prefixLowering
     {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceState : CertiLean.Runtime.State}
     {declaration : LetDecl .impure} {arguments : Array (Arg .impure)}
     {values : List CertiLean.Runtime.Value}
+
+include program runtime projectionIds runtimeHeader header directContext functionName info source
+    code loweringState targetLocals targetTemps allocation targetMemory sourceState declaration
+    arguments values
+
+/-- The emitted statements of a partial-application let lower, from the lowering state of its
+`PapLetRun`, to the allocation statement followed by the setups and the setter calls, ending in the
+lowering state `run.setterState` after the setter statements. -/
+theorem PapLetRun.prefixLowering
     (run :
       PapLetRun program runtime projectionIds header source code
         ⟨loweringState, targetLocals, targetTemps, allocation, targetMemory, sourceState⟩
@@ -1209,30 +1217,13 @@ theorem PapLetRun.prefixLowering
   ToClight.lowerStatements_cons LP64ClightContext.context _ _ loweringState _ _ _ _
     run.lowering.statementLowering run.setterLowering
 
-namespace AllocationEntryRelation
-
 /--
 After the run `run` of the partial-application let `let x := pap f ys; next` (`valueShape`), the
 entry relation at the let gives the entry relation at `next` in the lowering state after the setter
 statements, the temporaries, the world and the memory after the setters, for the source state after
 `x := pap f ys`.
 -/
-theorem afterPapLet
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
-    {header :
-      PartialApplicationHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
-        runtimeHeader}
-    {directContext : Direct.Context} {functionName : Name} {info : Direct.FunctionInfo}
-    {source :
-      PartialApplicationSourceFunction directContext LP64ClightContext.context
-        functionName info}
-    {code : Name → Value} {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceState : CertiLean.Runtime.State}
-    {declaration : LetDecl .impure} {arguments : Array (Arg .impure)}
-    {values : List CertiLean.Runtime.Value}
+theorem AllocationEntryRelation.afterPapLet
     {function : Clight.Function} {sourceJoins : JoinEnv} {next : Code .impure}
     {root : Option LexicalRoot}
     (entry :
@@ -1258,32 +1249,13 @@ theorem afterPapLet
     (fun member => by rw [run.setterStateVariables]; exact member)
     (entry.invariant.afterPapLet run)
 
-end AllocationEntryRelation
-
-namespace LocatedEntryRelation
-
 /--
 After the run `run` of the partial-application let `let x := pap f ys; next` (`valueShape`), the
 located entry at the let, with Clight tail `clightTail`, gives the located entry at `next`, with
 the same tail, in the lowering state after the setter statements, the temporaries, the world and
 the memory after the setters, for the source state after `x := pap f ys`.
 -/
-theorem afterPapLet
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
-    {header :
-      PartialApplicationHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
-        runtimeHeader}
-    {directContext : Direct.Context} {functionName : Name} {info : Direct.FunctionInfo}
-    {source :
-      PartialApplicationSourceFunction directContext LP64ClightContext.context
-        functionName info}
-    {code : Name → Value} {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceState : CertiLean.Runtime.State}
-    {declaration : LetDecl .impure} {arguments : Array (Arg .impure)}
-    {values : List CertiLean.Runtime.Value}
+theorem LocatedEntryRelation.afterPapLet
     {function : Clight.Function} {functionStringTable : ToClight.StringTable}
     {functionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
     {sourceJoins : JoinEnv} {next : Code .impure} {clightTail : List Clight.Statement}
@@ -1352,8 +1324,6 @@ theorem afterPapLet
     located.afterLetPrefix notTail run.lowering.prefixEmission run.prefixLowering
       prefixLabelsEmpty (located.entry.afterPapLet run valueShape)
 
-end LocatedEntryRelation
-
 /--
 The run `run` of a partial-application let takes the source sequence of the lowered allocation
 statement, setups and setter calls (`PapLetRun.prefixLowering`), followed by any statements `rest`,
@@ -1362,21 +1332,6 @@ to the source sequence of `rest`, with the temporaries `run.finalTemps` and the 
 `Clight1FunctionEntry program runtime`.
 -/
 theorem PapLetRun.targetSteps
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
-    {header :
-      PartialApplicationHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
-        runtimeHeader}
-    {directContext : Direct.Context} {functionName : Name} {info : Direct.FunctionInfo}
-    {source :
-      PartialApplicationSourceFunction directContext LP64ClightContext.context
-        functionName info}
-    {code : Name → Value} {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceState : CertiLean.Runtime.State}
-    {declaration : LetDecl .impure} {arguments : Array (Arg .impure)}
-    {values : List CertiLean.Runtime.Value}
     (run :
       PapLetRun program runtime projectionIds header source code
         ⟨loweringState, targetLocals, targetTemps, allocation, targetMemory, sourceState⟩
@@ -1413,6 +1368,8 @@ theorem PapLetRun.targetSteps
     ((run.execution.steps _ (Laws.Clight1FunctionEntry program runtime) caller _).trans
       ((ClightSemantics.Steps.skip_afterSourceSeq caller _ continuation targetLocals _
         run.executionMemory).trans setters))⟩
+
+end PrefixLowering
 
 /--
 The recursive edge of the partial-application let `let x := pap f ys; next`, which is not a tail

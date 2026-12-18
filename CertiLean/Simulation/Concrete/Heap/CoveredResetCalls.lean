@@ -253,10 +253,14 @@ variable {primitives : Runtime.Primitives}
 include holds contract around flags_eq consumed_eq ownedIds reorder fits evaluation boxedArguments
     bounded run resultBoxed fresh tokenFresh flagFresh maskedFresh
 
-/-- The call preserves all caller reads before the result local is written. -/
+/-- The call preserves all caller reads before the result local is written, leaves room for
+`headroom` increments after the write, and its result is no unboxed scalar when `objects` gives the
+callee an object result. -/
 theorem ResetReuseEntryHeld.callWithReads :
     ResetReuseEntryHeld context frame (resultId :: kept) masked indices size token flag
-      (later.write resultId result) ∧ ∀ id, later.read id = state.read id := by
+      (later.write resultId result) ∧ (∀ id, later.read id = state.read id) ∧
+      CountsFit headroom (later.write resultId result) ∧
+      ((objects callee).2 = true → ∀ scalar, result ≠ .scalar scalar) := by
   have written : ∀ id : FVarId, id.name ≠ resultId.name →
       (later.write resultId result).read id = later.read id := fun id ne =>
     CertiLean.Runtime.State.read_write_of_name_ne _ _ _ _ ne
@@ -265,14 +269,14 @@ theorem ResetReuseEntryHeld.callWithReads :
     ⟨flagRead, covered, boxed⟩
   · obtain ⟨owned, -, away, allocated⟩ :=
       ResetCellFact.arguments cellFact tokenRead consumed_eq ownedIds reorder evaluation
-    obtain ⟨front, -, reads, cellKept, -⟩ :=
+    obtain ⟨front, fits', reads, cellKept, boxedResult⟩ :=
       ResetCellFact.call (resultId := resultId) cellFact reorder around flags_eq fits owned away allocated boxedArguments
         bounded run
         (fun other member => by
           rcases List.mem_cons.mp member with rfl | member
           · exact tokenFresh
           · exact fresh other member)
-    refine ⟨Or.inl ?_, reads⟩
+    refine ⟨Or.inl ?_, reads, fits', boxedResult⟩
     refine ⟨cell, fields, (written flag flagFresh).trans ((reads flag).trans flagRead), front,
       (written token tokenFresh).trans ((reads token).trans tokenRead),
       ⟨object, usizeFields, scalarBytes, cellKept.trans lookup, payload⟩, ?_, nonScalar, length⟩
@@ -282,10 +286,10 @@ theorem ResetReuseEntryHeld.callWithReads :
     obtain ⟨ownedValues, allocated⟩ :=
       coveredArguments consumed_eq (fun id member => .inl (ownedIds id member)) covered
         evaluation
-    obtain ⟨covered', children, cascade, -, reads, boxedResult⟩ :=
+    obtain ⟨covered', children, cascade, fits', reads, boxedResult⟩ :=
       (covered.1.perm reorder).call_frame contract flags_eq covered.2 fits ownedValues allocated
         boxedArguments bounded run fresh
-    refine ⟨Or.inr ?_, reads⟩
+    refine ⟨Or.inr ?_, reads, fits', boxedResult⟩
     refine ⟨(written flag flagFresh).trans ((reads flag).trans flagRead),
       ResetCellsFact.nil_iff.mpr ⟨covered', children, cascade⟩, ?_⟩
     exact ((boxed.of_read reads).subset fun _ member =>
@@ -680,8 +684,8 @@ theorem LocatedEntryRelation.countedHeldCallLetFactsRecursive
         cases same
         exact otherMember
       rw [arguments_eq] at argumentsEvaluation
-      obtain ⟨nextHeld, reads⟩ := (entry holds.1).callWithReads contract around flags_eq consumed_eq ownedIds reorder fits
-        argumentsEvaluation boxedArguments (by omega) called
+      obtain ⟨nextHeld, reads, -, -⟩ := (entry holds.1).callWithReads contract around flags_eq
+        consumed_eq ownedIds reorder fits argumentsEvaluation boxedArguments (by omega) called
         (by
           rw [objects_eq]
           exact resultBoxed)

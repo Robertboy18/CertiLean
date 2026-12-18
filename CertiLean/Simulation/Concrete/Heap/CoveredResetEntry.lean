@@ -190,24 +190,14 @@ theorem _root_.CertiLean.Runtime.Increment.heap_of_ne {value : CertiLean.Runtime
 
 namespace JumpStructuralEnvironment
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-`countedCoveredResetEntryCellsErasedRecursive` under one further entry premise `extra` that a
-`let` run as a call, a jump, an increment by `1` and a reference decrement with its release keep
-(`KeepsLetAssign`, `KeepsJump`, `KeepsIncrementZero`, `KeepsDecrement`, `KeepsRelease`,
-`KeepsPreserveTarget`; `ScalarHeapReady` meets them all): the covered reset block inside open reuse
-cells has a simulation under `CountsReady (headroom + masked.length)`, its entry fact and `extra`
-when the body has one under `CountsReady headroom`, its entry fact and `extra`. The steps are those
-of `countedCoveredResetEntryCellsErasedRecursive` under the third premise: the `jp` step
-(`LocatedRecursiveWith.joinPoint`), the switch (`countedResetSwitchRecursiveWith`), the fast arm
-(`countedReleasedFieldsRecursiveWith`), the slow arm (`countedResetSlowArmCellsExtra`) and the two
-jumps (`countedJumpRecursiveWith`). The other premises are those of
-`countedCoveredResetEntryCellsErasedRecursive`.
--/
-theorem countedCoveredResetEntryCellsErasedExtra
+section CountedCoveredResetEntryCellsErasedExtra
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -236,6 +226,25 @@ theorem countedCoveredResetEntryCellsErasedExtra
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
     {headroom : Nat}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives ids functionDeclaration directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory resultRelation headroom
+
+/--
+`countedCoveredResetEntryCellsErasedRecursive` under one further entry premise `extra` that a
+`let` run as a call, a jump, an increment by `1` and a reference decrement with its release keep
+(`KeepsLetAssign`, `KeepsJump`, `KeepsIncrementZero`, `KeepsDecrement`, `KeepsRelease`,
+`KeepsPreserveTarget`; `ScalarHeapReady` meets them all): the covered reset block inside open reuse
+cells has a simulation under `CountsReady (headroom + masked.length)`, its entry fact and `extra`
+when the body has one under `CountsReady headroom`, its entry fact and `extra`. The steps are those
+of `countedCoveredResetEntryCellsErasedRecursive` under the third premise: the `jp` step
+(`LocatedRecursiveWith.joinPoint`), the switch (`countedResetSwitchRecursiveWith`), the fast arm
+(`countedReleasedFieldsRecursiveWith`), the slow arm (`countedResetSlowArmCellsExtra`) and the two
+jumps (`countedJumpRecursiveWith`). The other premises are those of
+`countedCoveredResetEntryCellsErasedRecursive`.
+-/
+theorem countedCoveredResetEntryCellsErasedExtra
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (projection_eq :
       ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection)
@@ -622,10 +631,6 @@ theorem countedCoveredResetEntryCellsErasedExtra
     exact covered.child_ne_cell inside outside lookup (by rw [payload]; rfl) value
       (List.mem_of_getElem? field)
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
 /--
 **The covered reset block at the entry fact of its body with the erased token, inside open reuse
 cells.** `countedCoveredResetEntryCellsRecursive` when the body `decl.value` has its simulation at
@@ -638,34 +643,6 @@ described there: `countedCoveredResetEntryCellsErasedExtra` at the further
 premise `True`.
 -/
 theorem countedCoveredResetEntryCellsErasedRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : DataRuntimeHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
     (projection_eq :
       ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection)
     (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
@@ -778,6 +755,8 @@ theorem countedCoveredResetEntryCellsErasedRecursive
       (by unfold KeepsPreserveTarget; intros; trivial)
       fun {_} callContinuation_eq {_ _ _ _} bodyLowering =>
         LocatedRecursiveWith.withTrue_iff.mpr (bodyRecursive callContinuation_eq bodyLowering))
+
+end CountedCoveredResetEntryCellsErasedExtra
 
 section CellsKept
 

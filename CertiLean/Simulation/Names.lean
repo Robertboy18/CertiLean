@@ -392,12 +392,9 @@ theorem ownershipNameSeparation
   boxedArguments_ne := by
     simpa using underscoredName_ne_operation "args" count check
 
-/--
-An exact emitted and lowered function cannot bind a runtime
-identifier whose source name is separated from every generated local-name
-family.
--/
-theorem EmittedFunctionStartPlacement.runtimeIdentifierAbsent
+section RuntimeIdentifierAbsent
+
+variable
     {model : ClightSemantics.Model}
     {directContext : Direct.Context}
     {code : Code .impure}
@@ -410,6 +407,16 @@ theorem EmittedFunctionStartPlacement.runtimeIdentifierAbsent
     {baseContext : Direct.Context}
     {declaration : Decl .impure}
     {info : Direct.FunctionInfo}
+
+include model directContext code clightContext lowered continuation placement baseContext
+    declaration info
+
+/--
+An exact emitted and lowered function cannot bind a runtime
+identifier whose source name is separated from every generated local-name
+family.
+-/
+theorem EmittedFunctionStartPlacement.runtimeIdentifierAbsent
     (selectedName : String)
     (selectedIdentifier : Clight.Ident)
     (separation : GeneratedFunctionNameSeparation selectedName)
@@ -500,18 +507,6 @@ An exact emitted and lowered function cannot bind the selected
 ownership-runtime identifier as either a parameter or an automatic variable.
 -/
 theorem EmittedFunctionStartPlacement.ownershipIdentifierAbsent
-    {model : ClightSemantics.Model}
-    {directContext : Direct.Context}
-    {code : Code .impure}
-    {clightContext : ToClight.Context}
-    {lowered : ToClight.LoweredFunction}
-    {continuation : ClightSemantics.Continuation model}
-    (placement :
-      EmittedFunctionStartPlacement directContext code clightContext
-        lowered continuation)
-    {baseContext : Direct.Context}
-    {declaration : Decl .impure}
-    {info : Direct.FunctionInfo}
     {runtimeHeader : Program.HeaderBoundary}
     (header :
       OwnershipHeaderClight.HeaderBoundaryCertificate
@@ -540,6 +535,8 @@ theorem EmittedFunctionStartPlacement.ownershipIdentifierAbsent
       (ownershipNameSeparation count check)
       (selectedIdentifier_eq header count check) injective
       hinfo hactive hvalue hemission
+
+end RuntimeIdentifierAbsent
 
 /--
 Evidence from which whole-function ownership-name separation

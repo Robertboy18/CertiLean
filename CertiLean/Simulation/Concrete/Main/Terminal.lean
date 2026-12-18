@@ -374,19 +374,16 @@ theorem lp64_mkOkBodyExecution_nonempty
   have returnRead :=
     localReadOfOtherAssign objectRead resultBlock_ne.symm setterAssignment
   have storedInvariant := savedInvariant.assign setterAssignment
-  obtain ⟨finalMemory, freed⟩ :=
-    storedInvariant.freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
   have fresh : ¬ initialMemory.validBlock bodyMemory.nextBlock := fun valid =>
     bodyMemory.validBlock_ne_nextBlock _ (entryPreservation.validBlock valid)
       rfl
   have resultFresh : ¬ initialMemory.validBlock resultBlock := fun valid =>
     Laws.functionEntryPreexistingBlockDistinctFromLocals program runtime entry
       valid resultLookup rfl
-  have preservation : initialMemory.PreservesExistingBlocks finalMemory :=
-    (((entryPreservation.trans allocation.preservesExistingBlocks).assignLocation
-        resultFresh save).assignLocation fresh setterAssignment).freeList
-      (Memory.functionEntry_blocksOfLocalsFresh program runtime entry) freed
+  obtain ⟨finalMemory, freed, preservation⟩ :=
+    Memory.functionEntry_freeLocalsOfInvariant program runtime entry storedInvariant rfl
+      (((entryPreservation.trans allocation.preservesExistingBlocks).assignLocation
+        resultFresh save).assignLocation fresh setterAssignment)
   have cellStored :
       Runtime.ConstructorHeaderRelation ⟨.singleThreaded 1, 0, 1⟩
         1 0 0 storedMemory bodyMemory.nextBlock :=

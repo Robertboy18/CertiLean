@@ -78,6 +78,29 @@ def ModuleBody (f : SelfTailCallee program runtime)
           continuation.callContinuation targetLocals rootAllocation))
       f.callee.code
 
+section ModuleCallRunOfClosedCall
+
+variable
+    (tails : List (SelfTailCallee program runtime))
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives}
+    {functions : Name → Option Clight.Function}
+    (located : ∀ f ∈ tails, f.ModuleBody projectionIds P primitives functions)
+    (callees :
+      ∀ d ∈ P, (∀ f ∈ tails, d.name ≠ f.callee.declaration.name) →
+        EntriesCallee program runtime projectionIds P primitives functions d)
+    (primitiveRuns :
+      CallsRefineWith (BothRun (ClightCallRun program runtime projectionIds) P) P functions
+        primitives.call)
+    (primitiveCalls :
+      ∀ f ∈ tails, ∀ arguments state finalState result,
+        ¬ primitives.call f.callee.declaration.name arguments state finalState result)
+    (unique : ∀ f ∈ tails, ∀ d ∈ P, d.name = f.callee.declaration.name → d = f.callee.declaration)
+    (mapped : ∀ f ∈ tails, functions f.callee.declaration.name = some f.callee.lowered.function)
+
+include tails projectionIds P primitives functions located callees primitiveRuns primitiveCalls
+    unique mapped
+
 /--
 **The call knot of a module with self tail recursive declarations.** In a module `P` in which the
 declaration of each `f` of `tails` is the only declaration with its name (`unique`) and every
@@ -95,22 +118,7 @@ from its non-void entries, so from all its arguments (`ClightCallRun.allArgument
 another body refines by its `EntriesCallee` from the arguments of its C definition
 (`EntriesCallee.bodyRefines`), so from all its arguments (`ClightCallRun.allArguments`).
 -/
-theorem moduleCallRun_of_closedCall (tails : List (SelfTailCallee program runtime))
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : CertiLean.Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    (located : ∀ f ∈ tails, f.ModuleBody projectionIds P primitives functions)
-    (callees :
-      ∀ d ∈ P, (∀ f ∈ tails, d.name ≠ f.callee.declaration.name) →
-        EntriesCallee program runtime projectionIds P primitives functions d)
-    (primitiveRuns :
-      CallsRefineWith (BothRun (ClightCallRun program runtime projectionIds) P) P functions
-        primitives.call)
-    (primitiveCalls :
-      ∀ f ∈ tails, ∀ arguments state finalState result,
-        ¬ primitives.call f.callee.declaration.name arguments state finalState result)
-    (unique : ∀ f ∈ tails, ∀ d ∈ P, d.name = f.callee.declaration.name → d = f.callee.declaration)
-    (mapped : ∀ f ∈ tails, functions f.callee.declaration.name = some f.callee.lowered.function)
+theorem moduleCallRun_of_closedCall
     {name : Name} {arguments : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (closed :
@@ -195,22 +203,7 @@ hypotheses of `moduleCallRun_of_closedCall`, for `f` of `tails`, the typed close
 the names other than `f`'s refine: the premise `others` of `moduleCalleeOfLocated` and
 `ModuleCallee.ofSelfTail`.
 -/
-theorem othersRefine (tails : List (SelfTailCallee program runtime))
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : CertiLean.Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    (located : ∀ f ∈ tails, f.ModuleBody projectionIds P primitives functions)
-    (callees :
-      ∀ d ∈ P, (∀ f ∈ tails, d.name ≠ f.callee.declaration.name) →
-        EntriesCallee program runtime projectionIds P primitives functions d)
-    (primitiveRuns :
-      CallsRefineWith (BothRun (ClightCallRun program runtime projectionIds) P) P functions
-        primitives.call)
-    (primitiveCalls :
-      ∀ f ∈ tails, ∀ arguments state finalState result,
-        ¬ primitives.call f.callee.declaration.name arguments state finalState result)
-    (unique : ∀ f ∈ tails, ∀ d ∈ P, d.name = f.callee.declaration.name → d = f.callee.declaration)
-    (mapped : ∀ f ∈ tails, functions f.callee.declaration.name = some f.callee.lowered.function)
+theorem othersRefine
     (f : SelfTailCallee program runtime) :
     CallsRefineWith (BothRun (ClightCallRun program runtime projectionIds) P) P functions
       (callsExcept f.callee.declaration.name fun name arguments state finalState result =>
@@ -219,6 +212,8 @@ theorem othersRefine (tails : List (SelfTailCallee program runtime))
   fun _ _ _ _ _ call =>
     (moduleCallRun_of_closedCall tails located callees primitiveRuns primitiveCalls unique mapped
       call.2.2).1 call.1
+
+end ModuleCallRunOfClosedCall
 
 end SelfTailCallee
 

@@ -286,25 +286,9 @@ theorem DecrementReady.readyAt {objectId : FVarId} {source : Runtime.State} {clo
 
 namespace LocatedEntryRelation
 
-/--
-**The counted `lean_dec` and `lean_dec_ref` step at `DecrementReadyAt`.**
-The decrement `dec x 1 check false none`, emitted as `lean_dec(x)` or `lean_dec_ref(x)` and lowered
-to the external declarations of the runtime header, extends a simulation of its continuation
-`next` under the entry premises `CountsReady headroom`, `nextFact` and `extra` to one of the `dec`
-under `CountsReady headroom`, `fact` and `extra`, when `extra` is kept by count writes
-(`KeepsDecrement`, `extraDecrement`), releases (`KeepsRelease`, `extraRelease`) and target-only
-activity that preserves every existing block (`KeepsPreserveTarget`, `extraPreserve`). Every entry
-with `fact` and `extra` is `DecrementReadyAt x` at its world and target memory (`live`), for
-every list `cells` of held-out reuse cells: besides the cases of `DecrementReady x cells`, an
-object of `x` at a final count may be a big number whose block has the header of a big number; its
-target call is `Call.heapDec` with the cold release, whose
-deletion loop frees the block with `lean_del_core` (`exists_finalReleaseStep_of_mpz`); with
-`bigs = true` the release of an object of count 1 may free big numbers too (`exists_coldRelease`).
-`closureHeap` is the premise of `countedDecCallRecursiveWith`, and so are the others. It holds for
-every program, function, continuation, result relation and following Clight code
-(`clightTail`).
--/
-theorem countedDecCallAtRecursiveWith
+section CountedDecCallAtRecursiveWith
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -333,6 +317,26 @@ theorem countedDecCallAtRecursiveWith
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
+
+/--
+**The counted `lean_dec` and `lean_dec_ref` step at `DecrementReadyAt`.**
+The decrement `dec x 1 check false none`, emitted as `lean_dec(x)` or `lean_dec_ref(x)` and lowered
+to the external declarations of the runtime header, extends a simulation of its continuation
+`next` under the entry premises `CountsReady headroom`, `nextFact` and `extra` to one of the `dec`
+under `CountsReady headroom`, `fact` and `extra`, when `extra` is kept by count writes
+(`KeepsDecrement`, `extraDecrement`), releases (`KeepsRelease`, `extraRelease`) and target-only
+activity that preserves every existing block (`KeepsPreserveTarget`, `extraPreserve`). Every entry
+with `fact` and `extra` is `DecrementReadyAt x` at its world and target memory (`live`), for
+every list `cells` of held-out reuse cells: besides the cases of `DecrementReady x cells`, an
+object of `x` at a final count may be a big number whose block has the header of a big number; its
+target call is `Call.heapDec` with the cold release, whose
+deletion loop frees the block with `lean_del_core` (`exists_finalReleaseStep_of_mpz`); with
+`bigs = true` the release of an object of count 1 may free big numbers too (`exists_coldRelease`).
+`closureHeap` is the premise of `countedDecCallRecursiveWith`, and so are the others. It holds for
+every program, function, continuation, result relation and following Clight code
+(`clightTail`).
+-/
+theorem countedDecCallAtRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     {objectId : FVarId}
     {check : Bool}
@@ -762,34 +766,6 @@ the cascade may free closures (`exists_coldRelease`). At `closures := false` it 
 It is `countedDecCallAtRecursiveWith` at `DecrementReady.readyAt`.
 -/
 theorem countedDecCallRecursiveWith
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (includes : RefCountRuntimeLayer.Includes runtime)
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
@@ -873,34 +849,6 @@ fixes the checked program and `functionNames` the function's emitted names.
 It is `countedDecCallRecursiveWith` at the premise `True`.
 -/
 theorem countedDecCallRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     (includes : RefCountRuntimeLayer.Includes runtime)
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
@@ -941,6 +889,8 @@ theorem countedDecCallRecursive
       (by unfold KeepsDecrement; intros; trivial) (by unfold KeepsRelease; intros; trivial)
       (by unfold KeepsPreserveTarget; intros; trivial) (fun freed => nomatch freed))
     nextRecursive
+
+end CountedDecCallAtRecursiveWith
 
 end LocatedEntryRelation
 

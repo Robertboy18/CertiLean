@@ -529,11 +529,10 @@ private theorem externalCall_of_nil {α β γ : Sort _}
   let ⟨a, b, c, h₁, h₂, h₃, h₄, h₅, h₆, _, h₇⟩ := call
   ⟨a, b, c, h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩
 
-/-- The shared case of `lean_apply_n`, at every arity, for every program and closure: under
-`CalleesRun`, a shared saturating application whose closure count before its release is not final
-is the external call of `lean_apply_n` in `ClosureApplicationRuntimeLayer.extend program base`,
-keeping the allocation relation, `CountsReady 0` and the closure blocks. -/
-theorem exists_sharedCall {program : CheckedProgram} {base : Runtime.Interface}
+section ExistsSharedCall
+
+variable
+    {program : CheckedProgram} {base : Runtime.Interface}
     {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
     {allocation : BlockAllocation} {code : Name → Value}
     {call : Name → List SourceValue → CertiLean.Runtime.State →
@@ -542,6 +541,15 @@ theorem exists_sharedCall {program : CheckedProgram} {base : Runtime.Interface}
     {state state' : CertiLean.Runtime.State} {result : SourceValue} {memory : Memory.State}
     {closureValue : Value} {argumentValues : List Value}
     {arity : ClosureApplicationHeaderClight.FixedArity}
+
+include program base ids reserved allocation code call closure arguments state state' result memory
+    closureValue argumentValues arity
+
+/-- The shared case of `lean_apply_n`, at every arity, for every program and closure: under
+`CalleesRun`, a shared saturating application whose closure count before its release is not final
+is the external call of `lean_apply_n` in `ClosureApplicationRuntimeLayer.extend program base`,
+keeping the allocation relation, `CountsReady 0` and the closure blocks. -/
+theorem exists_sharedCall
     (callees : CalleesRun program base ids code call)
     (shared : CertiLean.Runtime.sharedApplyClosure call closure arguments state state' result)
     (relation : AllocationStateRelation ids reserved allocation state memory)
@@ -573,15 +581,7 @@ theorem exists_sharedCall {program : CheckedProgram} {base : Runtime.Interface}
 /-- The exclusive case of `lean_apply_n` at further premises: as `exists_exclusiveCall`, under
 `CalleesRunWith` at `extra`, from a memory that satisfies every member of `extra`, to one that does,
 when every member of `extra` survives the free of the closure object (`KeepsRelease`). -/
-theorem exists_exclusiveCallWith {program : CheckedProgram} {base : Runtime.Interface}
-    {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
-    {allocation : BlockAllocation} {code : Name → Value}
-    {call : Name → List SourceValue → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → SourceValue → Prop}
-    {closure : SourceValue} {arguments : List SourceValue}
-    {state state' : CertiLean.Runtime.State} {result : SourceValue} {memory : Memory.State}
-    {closureValue : Value} {argumentValues : List Value}
-    {arity : ClosureApplicationHeaderClight.FixedArity}
+theorem exists_exclusiveCallWith
     {extra : List (BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)}
     (callees : CalleesRunWith program base ids code call extra)
     (exclusive :
@@ -672,15 +672,7 @@ theorem exists_exclusiveCallWith {program : CheckedProgram} {base : Runtime.Inte
 `CalleesRun`, an exclusive saturating application whose callee leaves the closure object in place
 is the external call of `lean_apply_n` in `ClosureApplicationRuntimeLayer.extend program base`,
 keeping the allocation relation, `CountsReady 0` and the closure blocks. -/
-theorem exists_exclusiveCall {program : CheckedProgram} {base : Runtime.Interface}
-    {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
-    {allocation : BlockAllocation} {code : Name → Value}
-    {call : Name → List SourceValue → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → SourceValue → Prop}
-    {closure : SourceValue} {arguments : List SourceValue}
-    {state state' : CertiLean.Runtime.State} {result : SourceValue} {memory : Memory.State}
-    {closureValue : Value} {argumentValues : List Value}
-    {arity : ClosureApplicationHeaderClight.FixedArity}
+theorem exists_exclusiveCall
     (callees : CalleesRun program base ids code call)
     (exclusive :
       CertiLean.Runtime.exclusiveApplyClosure call closure arguments state state' result)
@@ -707,6 +699,8 @@ theorem exists_exclusiveCall {program : CheckedProgram} {base : Runtime.Interfac
   externalCall_of_nil <| exists_exclusiveCallWith callees exclusive relation counts closures
     (fun _ member => nomatch member) reservedValid related length_eq kept
     (fun _ member => nomatch member)
+
+end ExistsSharedCall
 
 /-- A generic decrement of the object at `address` after which the heap still holds an object at
 `address` found a live count there: a final count would have freed it, and the rest of the release

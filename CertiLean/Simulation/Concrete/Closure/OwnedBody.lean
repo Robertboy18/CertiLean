@@ -1225,26 +1225,9 @@ theorem closureCountedRecursiveOnWith
           CallArgumentsSetups { primitives with call := R } program runtime projectionIds
             callee.directContext targetLocals (.fvar closure :: arguments.toList)
             (List.replicate (arity.value + 1)
-              (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) := by
-        by_cases erased : Arg.erased ∈ arguments.toList
-        · obtain ⟨boxHeader⟩ := erasedBox erased
-          exact AllocationRemainingFVarReads.callArgumentsSetups boxHeader compatibility
-            (fun temps memory =>
-              Clight1.BoxCallExecution.resolvedTarget (temps := temps)
-                certified boxHeader
-                (checkedProgramInput ▸ Laws.globalEnvironment program runtime memory)
-                (Laws.functionClassification program runtime)
-                (functionAllocation.elim (·.localAbsent
-                  (callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
-                    boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
-                    boxHeader.runtime.initialization.boxIdentifier_eq))))
-            argumentTypes
-        · refine AllocationRemainingFVarReads.callArgumentsSetups_of_variables argumentTypes ?_
-          intro argument member same
-          subst same
-          rcases List.mem_cons.mp member with head | tail
-          · cases head
-          · exact erased tail
+              (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) :=
+        closureApplicationArgumentsSetups checkedProgramInput compatibility
+          functionAllocation argumentTypes erasedBox
       exact
         ClosureCountedRecursiveWith.closureApplicationLet header value_eq size_eq
           objectType (by cases next <;> simp [Direct.isTailCall, value_eq])
@@ -1423,26 +1406,9 @@ theorem closureCountedRecursiveOnWith
             CallArgumentsSetups { primitives with call := R } program runtime projectionIds
               callee.directContext targetLocals (.fvar closure :: arguments.toList)
               (List.replicate (arity.value + 1)
-                (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) := by
-          by_cases erased : Arg.erased ∈ arguments.toList
-          · obtain ⟨boxHeader⟩ := erasedBox erased
-            exact AllocationRemainingFVarReads.callArgumentsSetups boxHeader compatibility
-              (fun temps memory =>
-                Clight1.BoxCallExecution.resolvedTarget (temps := temps)
-                  certified boxHeader
-                  (checkedProgramInput ▸ Laws.globalEnvironment program runtime memory)
-                  (Laws.functionClassification program runtime)
-                  (functionAllocation.elim (·.localAbsent
-                    (callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
-                      boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
-                      boxHeader.runtime.initialization.boxIdentifier_eq))))
-              argumentTypes
-          · refine AllocationRemainingFVarReads.callArgumentsSetups_of_variables argumentTypes ?_
-            intro argument member same
-            subst same
-            rcases List.mem_cons.mp member with head | tail
-            · cases head
-            · exact erased tail
+                (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) :=
+          closureApplicationArgumentsSetups checkedProgramInput compatibility
+            functionAllocation argumentTypes erasedBox
         exact
           ClosureCountedRecursiveWith.closureApplicationLet header value_eq size_eq
             objectType (by cases next <;> simp [Direct.isTailCall, value_eq])

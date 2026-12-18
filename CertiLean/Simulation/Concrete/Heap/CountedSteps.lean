@@ -356,6 +356,30 @@ theorem selfTailRestart_of_true {program : CheckedProgram}
 
 namespace CalleeBodyReadyWith
 
+section CountedReturnRecursiveGuarded
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Decl .impure)}
+    {primitives : Runtime.Primitives}
+    {functions : Name → Option Clight.Function}
+    {callee : GeneratedCallee program runtime}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds P primitives functions callee
+
 /--
 **The counted simulation of a certified body to its return, from the caller worlds of a
 premise, with the facts of the setter check.**
@@ -410,23 +434,6 @@ the counted frame, from the restarts of the self tail calls at `_start` at every
 default.
 -/
 theorem countedReturnRecursiveGuarded
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime}
     {Q : Prop}
     (checkedProgramInput : program.input = certified.program)
     (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
@@ -921,23 +928,6 @@ the counted frame, from the restarts of the self tail calls at `_start` at every
 default.
 -/
 theorem countedReturnRecursiveAbove
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime}
     (checkedProgramInput : program.input = certified.program)
     (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
     {R : Source.CallRel (Runtime.model primitives)}
@@ -1059,23 +1049,6 @@ ground read are the counted reads of the global of their static (`countedGroundR
 It is `countedReturnRecursiveAbove` at the premise that always holds (`CountedCallsRefine.above`).
 -/
 theorem countedReturnRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime}
     (checkedProgramInput : program.input = certified.program)
     (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
     {R : Source.CallRel (Runtime.model primitives)}
@@ -1139,6 +1112,8 @@ theorem countedReturnRecursive
     closed refined.above (fun caller others => (entries caller others).above) room le atZero ready
     keeps guarded returnsReady valueTyped filled
     onceReads placed staticReads (fun _ _ => trivial)
+
+end CountedReturnRecursiveGuarded
 
 end CalleeBodyReadyWith
 

@@ -450,11 +450,9 @@ theorem ofDecimalEmission
         assignmentLowering
   }⟩
 
-/--
-Recover string registration and the result temporary directly from successful
-lowering of the exact emitted decimal-natural assignment.
--/
-theorem ofDecimalStatementLowering
+section OfStatementLowering
+
+variable
     {runtimeHeader : Program.HeaderBoundary}
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -469,6 +467,14 @@ theorem ofDecimalStatementLowering
     {value : Nat}
     (range : ¬ value < UInt64.size)
     (valueShape : declaration.value = .lit (.nat value))
+
+include compatibility header destination range valueShape
+
+/--
+Recover string registration and the result temporary directly from successful
+lowering of the exact emitted decimal-natural assignment.
+-/
+theorem ofDecimalStatementLowering
     {clightStatement : Clight.Statement}
     (statementLowering :
       (ToClight.lowerStatement clightContext
@@ -565,20 +571,6 @@ Recover the complete decimal-natural lowering certificate from the exact
 checked lowering of its emitted basic-block prefix.
 -/
 theorem ofDecimalPrefixLowering
-    {runtimeHeader : Program.HeaderBoundary}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    (compatibility :
-      NatLiteralTargetCompatibility directContext clightContext)
-    (header :
-      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader)
-    {loweringState finalState : ToClight.State}
-    {declaration : LetDecl .impure}
-    (destination :
-      LetLocal directContext clightContext loweringState declaration)
-    {value : Nat}
-    (range : ¬ value < UInt64.size)
-    (valueShape : declaration.value = .lit (.nat value))
     {surfacePrefix : List Surface.Statement}
     (emission :
       Direct.emitLet directContext declaration = .ok surfacePrefix)
@@ -622,9 +614,11 @@ theorem ofDecimalPrefixLowering
     ofDecimalStatementLowering compatibility header destination range valueShape
       statementLowering
 
-/-- Exact decimal emission rules out the entire new word interval, without changing
-    the historical range field or adding a premise to certificate consumers. -/
-theorem decimalRange
+end OfStatementLowering
+
+section PrefixLowering
+
+variable
     {runtimeHeader : Program.HeaderBoundary}
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -641,6 +635,10 @@ theorem decimalRange
     {fresh :
       ToClight.FreshTemporaryCertificate clightContext registration.finalState
         (RuntimeHeaderClight.objectPointerType clightContext)}
+
+/-- Exact decimal emission rules out the entire new word interval, without changing
+    the historical range field or adding a premise to certificate consumers. -/
+theorem decimalRange
     (certificate :
       NaturalCstrLiteralLowering
         header destination value registration fresh) :
@@ -652,22 +650,6 @@ theorem decimalRange
 /-- The emitted singleton prefix of a large natural literal let lowers to the singleton list of its
 `literalCallClightStatement`, ending in the fresh temporary's final state. -/
 theorem prefixLowering
-    {runtimeHeader : Program.HeaderBoundary}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {header :
-      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader}
-    {loweringState : ToClight.State}
-    {declaration : LetDecl .impure}
-    {destination :
-      LetLocal directContext clightContext loweringState declaration}
-    {value : Nat}
-    {registration :
-      LiteralStringLowering.Registration clightContext loweringState
-        (toString value)}
-    {fresh :
-      ToClight.FreshTemporaryCertificate clightContext registration.finalState
-        (RuntimeHeaderClight.objectPointerType clightContext)}
     (certificate :
       NaturalCstrLiteralLowering
         header destination value registration fresh) :
@@ -688,22 +670,6 @@ The decimal string registered for this natural remains present after the
 result temporary is allocated.
 -/
 theorem finalStringEntryMember
-    {runtimeHeader : Program.HeaderBoundary}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {header :
-      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader}
-    {loweringState : ToClight.State}
-    {declaration : LetDecl .impure}
-    {destination :
-      LetLocal directContext clightContext loweringState declaration}
-    {value : Nat}
-    {registration :
-      LiteralStringLowering.Registration clightContext loweringState
-        (toString value)}
-    {fresh :
-      ToClight.FreshTemporaryCertificate clightContext registration.finalState
-        (RuntimeHeaderClight.objectPointerType clightContext)}
     (_certificate :
       NaturalCstrLiteralLowering
         header destination value registration fresh) :
@@ -717,6 +683,8 @@ theorem finalStringEntryMember
     extension.entries
       (toString value, registration.identifier)
       registration.finalEntryMember
+
+end PrefixLowering
 
 end NaturalCstrLiteralLowering
 
@@ -902,11 +870,9 @@ theorem ofEmission
                 ToClight.assignLValue] using assignmentLowering
           }⟩
 
-/--
-Recover string registration and the result temporary directly from successful
-lowering of the exact emitted string-literal assignment.
--/
-theorem ofStatementLowering
+section OfStatementLowering
+
+variable
     {runtimeHeader : Program.HeaderBoundary}
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -923,6 +889,14 @@ theorem ofStatementLowering
     {surfacePrefix : List Surface.Statement}
     (emission :
       Direct.emitLet directContext declaration = .ok surfacePrefix)
+
+include compatibility header destination valueShape emission
+
+/--
+Recover string registration and the result temporary directly from successful
+lowering of the exact emitted string-literal assignment.
+-/
+theorem ofStatementLowering
     {byteExpression lengthExpression : Surface.Expr}
     (byteEmission :
       Direct.natLiteral directContext value.utf8ByteSize =
@@ -1028,22 +1002,6 @@ Recover the complete string-literal lowering certificate from the exact
 checked lowering of its emitted basic-block prefix.
 -/
 theorem ofPrefixLowering
-    {runtimeHeader : Program.HeaderBoundary}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    (compatibility :
-      NatLiteralTargetCompatibility directContext clightContext)
-    (header :
-      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader)
-    {loweringState finalState : ToClight.State}
-    {declaration : LetDecl .impure}
-    (destination :
-      LetLocal directContext clightContext loweringState declaration)
-    {value : String}
-    (valueShape : declaration.value = .lit (.str value))
-    {surfacePrefix : List Surface.Statement}
-    (emission :
-      Direct.emitLet directContext declaration = .ok surfacePrefix)
     {clightPrefix : List Clight.Statement}
     (prefixLowering :
       (ToClight.lowerStatements clightContext surfacePrefix).run
@@ -1106,9 +1064,11 @@ theorem ofPrefixLowering
             ofStatementLowering compatibility header destination valueShape
               emission byteEmission lengthEmission statementLowering
 
-/-- The emitted singleton prefix of a string literal let lowers to the singleton list of its
-`literalCallClightStatement`, ending in the fresh temporary's final state. -/
-theorem prefixLowering
+end OfStatementLowering
+
+section PrefixLowering
+
+variable
     {runtimeHeader : Program.HeaderBoundary}
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -1124,6 +1084,10 @@ theorem prefixLowering
     {fresh :
       ToClight.FreshTemporaryCertificate clightContext registration.finalState
         (RuntimeHeaderClight.objectPointerType clightContext)}
+
+/-- The emitted singleton prefix of a string literal let lowers to the singleton list of its
+`literalCallClightStatement`, ending in the fresh temporary's final state. -/
+theorem prefixLowering
     (certificate :
       StringLiteralLowering
         header destination value registration fresh) :
@@ -1148,21 +1112,6 @@ The byte string registered for this literal remains present after the result
 temporary is allocated.
 -/
 theorem finalStringEntryMember
-    {runtimeHeader : Program.HeaderBoundary}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {header :
-      LiteralHeaderClight.ExternalBoundaryCertificate clightContext runtimeHeader}
-    {loweringState : ToClight.State}
-    {declaration : LetDecl .impure}
-    {destination :
-      LetLocal directContext clightContext loweringState declaration}
-    {value : String}
-    {registration :
-      LiteralStringLowering.Registration clightContext loweringState value}
-    {fresh :
-      ToClight.FreshTemporaryCertificate clightContext registration.finalState
-        (RuntimeHeaderClight.objectPointerType clightContext)}
     (_certificate :
       StringLiteralLowering
         header destination value registration fresh) :
@@ -1176,6 +1125,8 @@ theorem finalStringEntryMember
     extension.entries
       (value, registration.identifier)
       registration.finalEntryMember
+
+end PrefixLowering
 
 end StringLiteralLowering
 

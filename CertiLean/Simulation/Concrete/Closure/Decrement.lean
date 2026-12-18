@@ -41,17 +41,9 @@ open CertiLean.EmitC.Simulation
 
 namespace LocatedEntryRelation
 
-/--
-**A non-final decrement in front of closure applications.** `countedDecRecursiveWith` at the
-further entry premise of `ClosureCountedRecursive`, for every code map `code`: a nonpersistent
-single decrement `dec x 1 false false none` on an object whose count is above 1 at every state with
-`fact` (`positive`, `above`), followed by a body with a `ClosureCountedRecursive` simulation at the
-fact `nextFact`, has one at `fact` when `transport` gives `nextFact` after the source decrement. The
-closure blocks carry over: the count write keeps the closure heap relation
-(`EmbeddedClosureHeapRelation.keepsDecrement`) and so does the rest of the call, which preserves
-every existing block (`EmbeddedClosureHeapRelation.keepsPreserveTarget`).
--/
-theorem closureDecRecursive
+section ClosureDecRecursive
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -80,6 +72,18 @@ theorem closureDecRecursive
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
+
+/--
+**A non-final decrement in front of closure applications.** `countedDecRecursiveWith` at the
+further entry premise of `ClosureCountedRecursive`, for every code map `code`: a nonpersistent
+single decrement `dec x 1 false false none` on an object whose count is above 1 at every state with
+`fact` (`positive`, `above`), followed by a body with a `ClosureCountedRecursive` simulation at the
+fact `nextFact`, has one at `fact` when `transport` gives `nextFact` after the source decrement. The
+closure blocks carry over: the count write keeps the closure heap relation
+(`EmbeddedClosureHeapRelation.keepsDecrement`) and so does the rest of the call, which preserves
+every existing block (`EmbeddedClosureHeapRelation.keepsPreserveTarget`).
+-/
+theorem closureDecRecursive
     {code : Name → Value}
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
@@ -132,34 +136,6 @@ erased objects (`EmbeddedClosureHeapRelation.keepsDecrement`, `.keepsRelease`), 
 the call, which preserves every existing block (`.keepsPreserveTarget`).
 -/
 theorem closureDecCascadeRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : CtorReleaseHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {objectId : FVarId}
     {next : Code .impure}
     {headroom : Nat}
@@ -218,34 +194,6 @@ blocks carry over both (`EmbeddedClosureHeapRelation.keepsDecrement`, `.keepsRel
 `.keepsPreserveTarget`). The other premises are those of `countedDecLocalsRecursive`.
 -/
 theorem closureDecLocalsRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : CtorReleaseHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {objectId : FVarId}
     {owned : List FVarId}
     {next : Code .impure}
@@ -296,6 +244,8 @@ theorem closureDecLocalsRecursive
     (EmbeddedClosureHeapRelation.keepsDecrement code)
     (EmbeddedClosureHeapRelation.keepsRelease code)
     (EmbeddedClosureHeapRelation.keepsPreserveTarget code) nextRecursive
+
+end ClosureDecRecursive
 
 end LocatedEntryRelation
 

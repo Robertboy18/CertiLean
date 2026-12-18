@@ -106,6 +106,16 @@ theorem FunctionEntry1.localAbsent {identifier : Clight.Ident}
   | intro allocatedMemory namesNodup allocation parameters temporaries =>
       exact allocation.preservesLookup rfl absent
 
+/--
+When `parameter` is the only parameter or variable of `function`, every other identifier is
+absent from the local environment constructed by `function_entry1`.
+-/
+theorem FunctionEntry1.localAbsent_of_ne {parameter identifier : Clight.Ident}
+    (declarations : (function.parameters ++ function.variables).map Prod.fst = [parameter])
+    (distinct : identifier ≠ parameter) :
+    locals identifier = none :=
+  entry.localAbsent (by rw [declarations]; simpa using distinct)
+
 end Lookups
 
 /--
@@ -150,12 +160,9 @@ theorem elim {model : Model} {function : Clight.Function} {locals : LocalEnviron
 
 end FunctionEntry1LocalAllocation
 
-/--
-For a selected scalar incoming argument, `function_entry1` derives both its
-exact local binding and its final-memory readback after all parameters have
-been initialized.
--/
-theorem FunctionEntry1.parameterDereference
+section ParameterDereference
+
+variable
     {model : Model}
     {allocator : LocalAllocator model}
     {function : Clight.Function}
@@ -166,6 +173,15 @@ theorem FunctionEntry1.parameterDereference
     (entry :
       FunctionEntry1 model allocator function arguments initialMemory
         locals temps finalMemory)
+
+include model allocator function arguments initialMemory finalMemory locals temps entry
+
+/--
+For a selected scalar incoming argument, `function_entry1` derives both its
+exact local binding and its final-memory readback after all parameters have
+been initialized.
+-/
+theorem FunctionEntry1.parameterDereference
     (separation : AssignmentSeparation model)
     (blocksInjective : locals.BlocksInjective)
     {identifier : Clight.Ident}
@@ -197,16 +213,6 @@ that one assignment and does not require a preservation argument for later
 parameter stores.
 -/
 theorem FunctionEntry1.singletonParameterDereference
-    {model : Model}
-    {allocator : LocalAllocator model}
-    {function : Clight.Function}
-    {arguments : List model.Value}
-    {initialMemory finalMemory : model.Memory}
-    {locals : LocalEnvironment model}
-    {temps : TempEnvironment model}
-    (entry :
-      FunctionEntry1 model allocator function arguments initialMemory
-        locals temps finalMemory)
     {identifier : Clight.Ident}
     {type : Clight.CType}
     {value : model.Value}
@@ -235,16 +241,6 @@ by-value local remains writable. This packages the allocation invariant and
 its preservation across the exact one-element `bind_parameters` execution.
 -/
 theorem FunctionEntry1.singletonParameterByValueStoresAvailable
-    {model : Model}
-    {allocator : LocalAllocator model}
-    {function : Clight.Function}
-    {arguments : List model.Value}
-    {initialMemory finalMemory : model.Memory}
-    {locals : LocalEnvironment model}
-    {temps : TempEnvironment model}
-    (entry :
-      FunctionEntry1 model allocator function arguments initialMemory
-        locals temps finalMemory)
     (memoryLaws :
       FunctionEntry1MemoryLaws model allocator)
     {identifier : Clight.Ident}
@@ -277,6 +273,8 @@ theorem FunctionEntry1.singletonParameterByValueStoresAvailable
           · exact typeByValue
           · exact allocatedStores
           · simpa using assign
+
+end ParameterDereference
 
 /--
 The local-block distinctness result supplied by CompCert

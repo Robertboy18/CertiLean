@@ -45,8 +45,10 @@ applications that have budgets, has a count budget, which gives the count bound 
 `ClosureSharedReached.exists_returnRun` (`HeapBudget.ofCall`, `Primitives.Budgeted.closeCallsAt`,
 `Source.Model.prims_budgeted`, `HeapBudget.bounded`, the seventeenth example); the matched
 applications of the closed calls have budgets (`MatchedApplyClosure.heapBudget`, the eighteenth);
-a string literal and a partial application keep the count bound 1 (the nineteenth and the last
-example). The first example is for every closing
+a string literal and a partial application keep the count bound 1 (the nineteenth and the
+twentieth). With released closures, the body runs of a declaration whose body returns its one
+parameter keep worklists ready in the model of every primitives (the last example): the premise
+`calls` of `ClosureSharedReached.exists_returnReady` at that body. The first example is for every closing
 input whose runtime header meets the premises of the cascade, and every code map, function and
 projection identifiers. The initial memory of the program of every closing input is itself a
 memory of the class with no roots (`ClosureSharedInitial.of_found`).
@@ -557,5 +559,42 @@ example {state : CertiLean.Runtime.State} (counts : HeapCountsAtMost 1 state) :
     (CertiLean.Runtime.closurePartialApply_iff.2
       ⟨1, rfl, by decide, by simp [CertiLean.Runtime.allObjectValues], rfl, rfl⟩)
     1 (Nat.le_refl 1) (by decide) counts
+
+/-- The body of `identity` keeps worklists ready with released closures (`BodyKeepsReady`), with
+an erased closure or none, at every primitives: it returns its one parameter
+(`BodyKeepsReady.returned`). -/
+theorem identity_keepsReady (primitives : CertiLean.Runtime.Primitives) :
+    BodyKeepsReady primitives (identity.params.toList.map Lean.Compiler.LCNF.Param.fvarId)
+      (.return identityParam.fvarId) :=
+  BodyKeepsReady.returned identityParam.fvarId
+
+/-- The body runs of `identity` keep worklists ready, with released closures and an erased
+closure or none: an instance of `RunCallTarget.bodyRuns_keepsReadyWith` at `identity_keepsReady`.
+For every primitives. -/
+example (primitives : CertiLean.Runtime.Primitives) :
+    CallsKeepReady (RunCallTarget.bodyRuns primitives identity (.return identityParam.fvarId)) :=
+  RunCallTarget.bodyRuns_keepsReadyWith (identity_keepsReady primitives) (by decide)
+
+/-- In the closed model of the module `[identity]` over primitives whose calls keep worklists
+ready, the body runs of `identity` keep worklists ready (`RunCallTarget.bodyRuns_keepsReadyClosed`,
+through `Primitives.closeCallsAt_keepsReady`): the premise `calls` of
+`ClosureSharedReached.exists_returnReady` at this module. For every such primitives and table of
+arities. -/
+example (primitives : CertiLean.Runtime.Primitives) (globals : CertiLean.GlobalInfo)
+    (base : CallsKeepReady primitives.call) :
+    CallsKeepReady (RunCallTarget.bodyRuns (primitives.closeCallsAt globals [identity]) identity
+      (.return identityParam.fvarId)) :=
+  RunCallTarget.bodyRuns_keepsReadyClosed base
+    (fun _ _ declaration member body value => by
+      rw [List.mem_singleton] at member
+      subst member
+      injection value with same
+      subst same
+      exact identity_keepsReady _)
+    (fun declaration member => by
+      rw [List.mem_singleton] at member
+      subst member
+      decide)
+    (List.mem_singleton_self identity) rfl
 
 end CertiLeanTest.Closure.ClosureSharedReached

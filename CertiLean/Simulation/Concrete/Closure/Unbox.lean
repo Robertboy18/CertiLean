@@ -86,19 +86,9 @@ theorem EmbeddedClosureHeapRelation.afterHeapKeepingCall
 
 namespace LocatedEntryRelation
 
-/--
-**A scalar unbox in front of closure applications, at further entry premises.** A
-`let y := unbox x` at a `ScalarUnbox` type (`declarationType`, `valueShape`), followed by a body
-with a closure simulation at the fact `nextFact` and the further entry premises `extra`
-(`ClosureCountedRecursiveWith`), has one at every fact `fact` for which `transport` gives
-`nextFact` after the source step of the `let`, and at the same premises, at the projection
-identifiers of the generated-main inline header, when every member of `extra` survives a `let` run
-as a call that preserves every existing block and the assignment of a local block (`letAssigns`,
-`KeepsLetAssign`). The step is `countedUnboxLetRecursiveWith` at the bundle
-`ClosureHeapAnd code extra` (`ClosureCountedRecursiveWith.iff_bundled`); the closure blocks carry
-over (`EmbeddedClosureHeapRelation.afterHeapKeepingCall`).
--/
-theorem closureUnboxLetRecursiveWith
+section ClosureUnboxLetRecursiveWith
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -117,6 +107,23 @@ theorem closureUnboxLetRecursiveWith
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
     {code : Name → Value}
+
+include program runtime primitives directContext lowered functionContinuation executionContinuation
+    targetLocals rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation code
+
+/--
+**A scalar unbox in front of closure applications, at further entry premises.** A
+`let y := unbox x` at a `ScalarUnbox` type (`declarationType`, `valueShape`), followed by a body
+with a closure simulation at the fact `nextFact` and the further entry premises `extra`
+(`ClosureCountedRecursiveWith`), has one at every fact `fact` for which `transport` gives
+`nextFact` after the source step of the `let`, and at the same premises, at the projection
+identifiers of the generated-main inline header, when every member of `extra` survives a `let` run
+as a call that preserves every existing block and the assignment of a local block (`letAssigns`,
+`KeepsLetAssign`). The step is `countedUnboxLetRecursiveWith` at the bundle
+`ClosureHeapAnd code extra` (`ClosureCountedRecursiveWith.iff_bundled`); the closure blocks carry
+over (`EmbeddedClosureHeapRelation.afterHeapKeepingCall`).
+-/
+theorem closureUnboxLetRecursiveWith
     {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
     (certificate :
       GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
@@ -177,24 +184,6 @@ closure blocks carry over (`EmbeddedClosureHeapRelation.afterHeapKeepingCall`). 
 `closureUnboxLetRecursiveWith` at `extra := []`.
 -/
 theorem closureUnboxLetRecursive
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {code : Name → Value}
     (certificate :
       GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
     (functionNames :
@@ -229,6 +218,8 @@ theorem closureUnboxLetRecursive
       sourceJoins sourceResult resultRelation code headroom fact (.let declaration next) :=
   closureUnboxLetRecursiveWith certificate functionNames boxing scalar valueShape declarationType
     transport (fun _ => nofun) nextRecursive
+
+end ClosureUnboxLetRecursiveWith
 
 end LocatedEntryRelation
 

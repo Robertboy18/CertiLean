@@ -499,19 +499,9 @@ theorem LocatedEntryRelation.selfTailBufferedSimulation
         resultRelated := ⟨rfl, resultRelated⟩ }
   exact ⟨{ simulation := simulation, derivation := .selfTail site.selected simulation }⟩
 
-/--
-**The located step of a buffered self tail call, at every root frame, invariant, list of entry
-premises and result relation.** A buffered self tail call `site` of the current function has a
-recursive simulation `LocatedRecursiveWith` at the root frame `frame`, every invariant, the entry
-premises `entryPremises` and the result relation `resultRelation`, followed by any Clight tail,
-under the execution continuation of `placement`, at every root.
+section SelfTailBufferedLetWith
 
-This is `selfTailBufferedSimulation` at `resultRelation`, with the restart at `_start`
-(`SelfTailRestartWith` at `frame`, `entryPremises` and `resultRelation`) as in
-`LocatedRecursiveWith.selfTailLetWith`: the assignments write only blocks of the function's
-locals, which are not reserved (`SelfTailAssigned.reservedPreservation`).
--/
-theorem LocatedRecursiveWith.selfTailBufferedLetWith
+variable
     {frame : Option RootFrame}
     {invariant : Option (Runtime.State → Prop)}
     {program : CheckedProgram}
@@ -527,6 +517,23 @@ theorem LocatedRecursiveWith.selfTailBufferedLetWith
     {rootAllocation : BlockAllocation}
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model primitives)}
+
+include frame invariant program runtime primitives projectionIds directContext lowered
+    functionContinuation executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+
+/--
+**The located step of a buffered self tail call, at every root frame, invariant, list of entry
+premises and result relation.** A buffered self tail call `site` of the current function has a
+recursive simulation `LocatedRecursiveWith` at the root frame `frame`, every invariant, the entry
+premises `entryPremises` and the result relation `resultRelation`, followed by any Clight tail,
+under the execution continuation of `placement`, at every root.
+
+This is `selfTailBufferedSimulation` at `resultRelation`, with the restart at `_start`
+(`SelfTailRestartWith` at `frame`, `entryPremises` and `resultRelation`) as in
+`LocatedRecursiveWith.selfTailLetWith`: the assignments write only blocks of the function's
+locals, which are not reserved (`SelfTailAssigned.reservedPreservation`).
+-/
+theorem LocatedRecursiveWith.selfTailBufferedLetWith
     {entryPremises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
     {resultRelation :
       ExecResult (Runtime.model primitives) →
@@ -574,21 +581,6 @@ world-indexed result relation rooted at `rootAllocation` (`RootFrame.resultRelat
 `restart` (`SelfTailRestart` at `frame`).
 -/
 theorem LocatedRecursiveWith.selfTailBufferedLet
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
     {declaration : LetDecl .impure}
     {next rootCode : Code .impure}
     {clightTail : List Clight.Statement}
@@ -609,5 +601,7 @@ theorem LocatedRecursiveWith.selfTailBufferedLet
           projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
       (.let declaration next) clightTail root :=
   selfTailBufferedLetWith site placement entryName_eq restart
+
+end SelfTailBufferedLetWith
 
 end CertiLean.CompCert.V318.Concrete.Runtime

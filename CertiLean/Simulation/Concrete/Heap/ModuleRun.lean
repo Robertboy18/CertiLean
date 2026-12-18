@@ -42,6 +42,23 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
 
+section CallsDropWithin
+
+variable
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {primitives : Runtime.Primitives}
+    {P : List (Decl .impure)}
+    {signatures : Name → Option (CountedSignature certified program runtime)}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds primitives P signatures
+
 /--
 **The closed calls of a counted module drop counts within their entry bounds (claim level 1).**
 
@@ -55,16 +72,6 @@ constrains). Without the room the statement is false: an increment can saturate 
 `RefCount.stuck`.
 -/
 theorem CountedModule.callsDropWithin
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {primitives : Runtime.Primitives}
-    {P : List (Decl .impure)}
-    {signatures : Name → Option (CountedSignature certified program runtime)}
     (module : CountedModule projectionIds primitives P signatures) :
     CallsDropWithin
       { primitives with
@@ -134,16 +141,6 @@ steps to a state that returns the result value, related to the result of the clo
 (`CountedClightCallReturn.returning` at every call continuation).
 -/
 theorem CountedModule.countedCallReturns
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {primitives : Runtime.Primitives}
-    {P : List (Decl .impure)}
-    {signatures : Name → Option (CountedSignature certified program runtime)}
     (module : CountedModule projectionIds primitives P signatures)
     {name : Name} {signature : CountedSignature certified program runtime}
     {values : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
@@ -215,16 +212,6 @@ function of the signature from `headroom + signature.cost` to `headroom` at ever
 counts within their entry bounds (`CountedModule.callsDropWithin`).
 -/
 theorem CountedModule.countedCallRuns
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {primitives : Runtime.Primitives}
-    {P : List (Decl .impure)}
-    {signatures : Name → Option (CountedSignature certified program runtime)}
     (module : CountedModule projectionIds primitives P signatures) :
     CountedCallRuns program runtime projectionIds
       { primitives with
@@ -236,5 +223,7 @@ theorem CountedModule.countedCallRuns
     let ⟨reads, returns⟩ := module.countedCallReturns signature_eq typed meets call
     ⟨reads, fun headroom => (returns headroom).callRun⟩
   drops := module.callsDropWithin
+
+end CallsDropWithin
 
 end CertiLean.CompCert.V318.Concrete.Runtime

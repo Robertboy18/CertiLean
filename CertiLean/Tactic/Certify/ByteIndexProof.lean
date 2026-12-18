@@ -11,29 +11,12 @@ import CertiLean.Tactic.Certify.CodeName
 namespace CertiLean.Tactic.Certify
 
 open Lean Meta Elab CertiLean.EndToEnd CertiLean.CompCert.V318
-open Lean.Elab.Term (TermElabM withDeclName withoutErrToSorry elabTermEnsuringType
-  synthesizeSyntheticMVarsNoPostponing exprToSyntax)
-
-private def indexTerm (name : Name) (term : Term) (expected : Option Expr := none) : TermElabM Expr :=
-  withDeclName name <| withOptions (Elab.async.set · false) <| withoutErrToSorry do
-    let value ← elabTermEnsuringType term expected
-    synthesizeSyntheticMVarsNoPostponing
-    let value ← instantiateMVars value
-    if value.hasMVar then throwError "unresolved metavariables in {name}"
-    return value
-
-private def indexProof (ns suffix : Name) (type proof : Term) (doc : String) : TermElabM KernelCost := do
-  let name := ns ++ suffix
-  let type ← indexTerm name type
-  addTheorem name type (← indexTerm name proof type) doc
+open Lean.Elab.Term (TermElabM exprToSyntax)
 
 /-- Check the source and lowering of the implementation row. No term in these certificates
 uses the safe enumeration or its constructor names as constants. -/
 private def addByteIndexRecord (root recordName ns : Name) : TermElabM KernelCost := do
-  let addDef (suffix : Name) (term : Term) (doc : String) := do
-    let name := ns ++ suffix
-    let value ← indexTerm name term
-    addDefinition name (← inferType value) value doc
+  let addDef (suffix : Name) := addElabDefinition (ns ++ suffix)
   let ident (suffix : Name) := mkCIdent (ns ++ suffix)
   let recExpr := mkConst recordName
   let initCost ← addValue (ns ++ `initializers) (ns ++ `initializers_eq)
@@ -48,13 +31,13 @@ private def addByteIndexRecord (root recordName ns : Name) : TermElabM KernelCos
   addDef `byteIndex (← `(ByteIndex.Prepared.ofChecks $rootTerm $(ident `initializers_eq)
     $(ident `evaluation_eq) (by decide +kernel) (by decide +kernel) (by decide +kernel)))
     "The assembled recording and its unique row for the requested implementation."
-  let checked ← indexProof ns `checks (← `(($prepared).candidate.Checked))
+  let checked ← addElabTheorem (ns ++ `checks) (← `(($prepared).candidate.Checked))
     (← `(by constructor <;> kernel_rfl)) "The complete lowered caller and the internal wrapper."
   let body := ident `byteIndexBody
   addDef `byteIndexBody (← `(show ByteIndex.SourceBody ($prepared).candidate.row.declaration from
     ⟨_, _, _, rfl, rfl, rfl, rfl, rfl⟩)) "The checked impure source body of the selected implementation."
   let runName := ns ++ `byteIndexRuns
-  let runProof ← indexTerm runName (← `(($prepared).framedByteRuns $checks $body ($body).value_eq))
+  let runProof ← elabClosed runName (← `(($prepared).framedByteRuns $checks $body ($body).value_eq))
   let runs ← addTheorem runName (← inferType runProof) runProof
     "The source result under the three byte-operation laws and the framed call at every target runtime."
   addDef `program (← `(($prepared).entryProgram)) "The checked program assembled from this recording."
@@ -69,7 +52,7 @@ def addByteIndexRefines (root recordName ns : Name) : TermElabM KernelCost := do
   let name := ns ++ `refines
   let prepared := mkCIdent (ns ++ `byteIndex)
   let body := mkCIdent (ns ++ `byteIndexBody)
-  let proof ← indexTerm name (← `(($prepared).refines_of_byteTagSound $(mkCIdent (ns ++ `checks))
+  let proof ← elabClosed name (← `(($prepared).refines_of_byteTagSound $(mkCIdent (ns ++ `checks))
     $body ($body).value_eq))
   let checked ← addTheorem name (← inferType proof) proof
     "The lowered index refines its recorded LCNF under the byte box, tag and release laws."
@@ -91,10 +74,10 @@ def addByteIndexReturns (spec root recordName ns : Name) : TermElabM KernelCost 
     let byte := if domain == ``Bool then mkApp (mkConst ``Bool.toUInt8) value else enumByte domain value
     exprToSyntax (← mkLambdaFVars #[value] byte)
   let specId := mkCIdent spec
-  let encoded ← indexProof ns `byteIndexEncoding (← `(∀ value : $(mkCIdent domain),
+  let encoded ← addElabTheorem (ns ++ `byteIndexEncoding) (← `(∀ value : $(mkCIdent domain),
     ($encode value).toNat = $specId value)) (← `(by intro value; cases value <;> rfl))
     "The byte passed to the C function represents the safe constructor index."
-  let returned ← indexProof ns `returnsValue (← `(∀ value : $(mkCIdent domain),
+  let returned ← addElabTheorem (ns ++ `returnsValue) (← `(∀ value : $(mkCIdent domain),
     Returns $(ident `program) $(ident `function) [.uint8 ($encode value)]
       (.uint64 (Concrete.Runtime.taggedWord ($specId value)))))
     (← `(($prepared).entryReturns $checks (encode := $encode)

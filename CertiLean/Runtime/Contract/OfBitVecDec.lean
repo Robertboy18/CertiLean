@@ -50,8 +50,9 @@ def decRefExternalFundef (ids : CtorReleaseHeaderClight.Identifiers)
     Clight.defaultCallingConvention
 
 /--
-The Clight1 heap path through `lean_dec` with an external `lean_dec_ref`: enter the function,
-call the external `lean_is_scalar` on `o`, take the branch `!t`, and call the external
+The Clight1 heap path through `lean_dec` with an external `lean_dec_ref`: its entry
+(`DecEntryExecution`: enter the function and call the external `lean_is_scalar` on `o`), the
+branch `!t` taken, and the call of the external
 `lean_dec_ref` (`decRefExternalFundef ids external`) on `o`, whose transition goes from
 `entryMemory` to `decrementedMemory` with the trace `decRefTrace`.
 -/
@@ -63,37 +64,9 @@ structure DecHeapExternalExecution
     (objectValue isScalarValue notScalarValue decRefResult : model.Value)
     (decRefTrace : model.Trace)
     (initialMemory entryMemory decrementedMemory finalMemory : model.Memory) :
-    Type where
-  locals : ClightSemantics.LocalEnvironment model
-  temps : ClightSemantics.TempEnvironment model
-  entry :
-    functionEntry (DataRuntimeHeaderClight.decFunction ids) [objectValue]
-      initialMemory locals temps entryMemory
-  parameter :
-    LocalRead model locals entryMemory ids.projection.objectParameter
-      ids.projection.objectPointerType objectValue
-  callTemporary_ne_objectParameter :
-    ids.projection.callTemporary ≠ ids.projection.objectParameter
-  argumentCast :
-    model.cast objectValue ids.projection.objectPointerType
-        ids.projection.objectPointerType entryMemory =
-      some objectValue
-  classifyIsScalar :
-    model.classifyFunction
-        (CtorReleaseHeaderClight.isScalarFunctionExpression ids).typeOf =
-      some
-        ([ids.projection.objectPointerType],
-          CtorReleaseHeaderClight.uint8Type, Clight.defaultCallingConvention)
-  isScalarResolution :
-    LeanObjectTagClight.GlobalFundefResolution model locals entryMemory ids.isScalar
-      (CtorReleaseHeaderClight.isScalarFundef ids)
-  scalarTest :
-    model.externalCall AdaptedHeader.isScalar [objectValue] entryMemory
-      model.emptyTrace isScalarValue entryMemory
-  logicalNot :
-    model.unary .notBool isScalarValue CtorReleaseHeaderClight.uint8Type
-        entryMemory =
-      some notScalarValue
+    Type
+    extends DecEntryExecution model functionEntry ids objectValue isScalarValue
+      notScalarValue initialMemory entryMemory where
   condition :
     model.boolValue notScalarValue CtorReleaseHeaderClight.signedIntType
         entryMemory =
@@ -142,30 +115,13 @@ theorem DecHeapExternalExecution.steps
         [decRefTrace, model.emptyTrace])
       (.executing caller .skip continuation callerLocals callerTemps
         finalMemory) := by
-  have isScalarSteps :
-      ∀ continuation : ClightSemantics.Continuation model,
-        ClightSemantics.Steps model functionEntry
-          (.executing (DataRuntimeHeaderClight.decFunction ids) (isScalarCall ids)
-            continuation execution.locals execution.temps entryMemory)
-          (model.emptyTrace :: AdaptedHeader.isScalarTraces model)
-          (.executing (DataRuntimeHeaderClight.decFunction ids) .skip continuation
-            execution.locals
-            (execution.temps.set ids.projection.callTemporary isScalarValue)
-            entryMemory) := by
-    intro continuation
-    clight_steps [execution.classifyIsScalar,
-      execution.isScalarResolution.evaluation execution.temps,
-      objectArgumentList (temps := execution.temps) execution.parameter
-        execution.argumentCast,
-      execution.isScalarResolution.findFunction, execution.scalarTest]
-  have conditionEvaluation :
-      ClightSemantics.EvalExpr model execution.locals
-        (execution.temps.set ids.projection.callTemporary isScalarValue) entryMemory
-        (.unary .notBool (CtorReleaseHeaderClight.scalarCondition ids)
-          CtorReleaseHeaderClight.signedIntType)
-        notScalarValue :=
-    .unary (.temp (by simp [ClightSemantics.TempEnvironment.set]))
-      execution.logicalNot
+  have isScalarSteps :=
+    isScalarCall_steps (functionEntry := functionEntry) (temps := execution.temps)
+      execution.parameter execution.argumentCast execution.classifyIsScalar
+      execution.isScalarResolution execution.scalarTest
+  have conditionEvaluation :=
+    notScalarCondition_eval (locals := execution.locals) (temps := execution.temps)
+      (ids := ids) execution.logicalNot
   have decRefSteps :
       ∀ continuation : ClightSemantics.Continuation model,
         ClightSemantics.Steps model functionEntry

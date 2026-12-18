@@ -228,11 +228,9 @@ open Lean
 open Lean.Compiler.LCNF
 open CertiLean.EmitC.RuntimeRefinement
 
-/--
-Derive target compatibility for one selected generated declaration from the
-exact complete-program certificate and the pinned LP64 target equation.
--/
-theorem programNatLiteralTargetCompatibilityAtDeclaration
+section ProgramNatLiteralTargetCompatibilityAtDeclaration
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -252,6 +250,15 @@ theorem programNatLiteralTargetCompatibilityAtDeclaration
         currentFunction := declaration.name
         currentParameters := declaration.params
       })
+
+include moduleName declarationNames output resolved runtime clightContext header main declaration
+    directContext certificate context_eq
+
+/--
+Derive target compatibility for one selected generated declaration from the
+exact complete-program certificate and the pinned LP64 target equation.
+-/
+theorem programNatLiteralTargetCompatibilityAtDeclaration
     (target_eq :
       clightContext.target = Surface.TargetModel.lp64) :
     NatLiteralTargetCompatibility directContext clightContext := by
@@ -268,25 +275,6 @@ Extend the complete-program natural-literal compatibility with the pointer
 width required by scalar-literal `size_t` lowering.
 -/
 theorem programLiteralTargetCompatibilityAtDeclaration
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {clightContext : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : CertiLean.CompCert.V318.Clight.Ident}
-    {declaration : Decl .impure}
-    {directContext : Direct.Context}
-    (certificate :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime clightContext header main)
-    (context_eq :
-      directContext = {
-        resolved.context runtime with
-        currentFunction := declaration.name
-        currentParameters := declaration.params
-      })
     (target_eq :
       clightContext.target = Surface.TargetModel.lp64) :
     LiteralLowering.TargetCompatibility directContext clightContext where
@@ -297,6 +285,8 @@ theorem programLiteralTargetCompatibilityAtDeclaration
     right
     rw [target_eq]
     rfl
+
+end ProgramNatLiteralTargetCompatibilityAtDeclaration
 
 /--
 The pinned LP64 target equation supplies the exact pointer-width fact used by

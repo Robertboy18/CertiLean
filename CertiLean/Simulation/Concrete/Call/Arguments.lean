@@ -521,15 +521,9 @@ def CallArgumentsSetups (primitives : Runtime.Primitives) (program : CheckedProg
 
 namespace AllocationRemainingFVarReads
 
-/--
-**The arguments of a call, with their setup.** From a memory that the generated function state
-relation relates in `allocation` to a typed source state, the caller's reads of the arguments of a
-call (any list of variables and erased arguments with the types `types`) give a
-`CallArgumentsSetup`: the arguments emit and lower to setup statements, one
-`t = lean_box(0);` for each erased argument, which run (at the resolved `lean_box` `target`), and
-to argument expressions that evaluate afterwards to values related to the source arguments.
--/
-theorem callArgumentsSetup
+section CallArgumentsSetup
+
+variable
     {primitives : Runtime.Primitives}
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
@@ -546,6 +540,19 @@ theorem callArgumentsSetup
         (memory : Memory.State),
         Clight1.BoxCallExecution.ResolvedTarget (clightModel program runtime) targetLocals temps
           memory LP64ClightContext.context header)
+
+include primitives program runtime projectionIds directContext runtimeHeader header compatibility
+    targetLocals target
+
+/--
+**The arguments of a call, with their setup.** From a memory that the generated function state
+relation relates in `allocation` to a typed source state, the caller's reads of the arguments of a
+call (any list of variables and erased arguments with the types `types`) give a
+`CallArgumentsSetup`: the arguments emit and lower to setup statements, one
+`t = lean_box(0);` for each erased argument, which run (at the resolved `lean_box` `target`), and
+to argument expressions that evaluate afterwards to values related to the source arguments.
+-/
+theorem callArgumentsSetup
     {sourceState : Runtime.State}
     (sourceTyped : SourceStateTyped directContext sourceState)
     {arguments : List (Arg .impure)}
@@ -782,22 +789,6 @@ theorem callArgumentsSetup
 erased and variable arguments with the types `types`) have `CallArgumentsSetups` from a resolved
 `lean_box` `target`. -/
 theorem callArgumentsSetups
-    {primitives : Runtime.Primitives}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {runtimeHeader : Program.HeaderBoundary}
-    (header :
-      Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (compatibility :
-      RuntimeRefinement.NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    (target :
-      ∀ (temps : ClightSemantics.TempEnvironment (clightModel program runtime))
-        (memory : Memory.State),
-        Clight1.BoxCallExecution.ResolvedTarget (clightModel program runtime) targetLocals temps
-          memory LP64ClightContext.context header)
     {arguments : List (Arg .impure)}
     {types : List Clight.CType}
     (argumentTypes : CallArgumentTypes directContext arguments types) :
@@ -806,6 +797,8 @@ theorem callArgumentsSetups
   fun sourceTyped evaluation relation reads =>
     callArgumentsSetup header compatibility target sourceTyped argumentTypes evaluation relation
       reads
+
+end CallArgumentsSetup
 
 end AllocationRemainingFVarReads
 

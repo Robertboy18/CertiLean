@@ -931,6 +931,25 @@ theorem framedLocatedRecursiveOn
   ShapedBodyReadyWith.framedLocatedRecursiveOn checkedProgramInput baseContext_eq closed refined
     entries ready returnsReady allocated fun allowed => nomatch allowed
 
+section EntriesCallRun
+
+variable
+    (callee : GeneratedCallee program runtime)
+    (checkedProgramInput : program.input = certified.program)
+    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
+    (ready :
+      ShapedBodyReady certified program runtime projectionIds P primitives functions callee shapes
+        callee.code)
+    {R : Source.CallRel (Runtime.model primitives)}
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave name arguments state finalState result)
+    (refined : CallsRefine program runtime projectionIds P functions R)
+    (entries : CallsRefineEntries program runtime projectionIds P functions R)
+
+include callee checkedProgramInput baseContext_eq ready R closed refined entries
+
 /--
 **The call of a generated function whose body is certified, from a shaped heap, at the arguments
 that its C function takes.**
@@ -948,19 +967,6 @@ Clight function `callee.lowered.function` has a `ClightCallRun` from the non-voi
 which has the generated type `callee.declaration.type`.
 -/
 theorem entriesCallRun
-    (callee : GeneratedCallee program runtime)
-    (checkedProgramInput : program.input = certified.program)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    (ready :
-      ShapedBodyReady certified program runtime projectionIds P primitives functions callee shapes
-        callee.code)
-    {R : Source.CallRel (Runtime.model primitives)}
-    (closed :
-      ∀ name arguments state finalState result, R name arguments state finalState result →
-        Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
-          Source.Model.leave name arguments state finalState result)
-    (refined : CallsRefine program runtime projectionIds P functions R)
-    (entries : CallsRefineEntries program runtime projectionIds P functions R)
     {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
     {result : Runtime.Value}
     (shaped : ParametersShaped shapes state.heap callee.declaration.params.toList arguments)
@@ -998,19 +1004,6 @@ Clight function `callee.lowered.function` has a `ClightCallRun` from `state` to
 `callee.declaration.type`: `entriesCallRun` from all the arguments (`ClightCallRun.allArguments`).
 -/
 theorem clightCallRun
-    (callee : GeneratedCallee program runtime)
-    (checkedProgramInput : program.input = certified.program)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    (ready :
-      ShapedBodyReady certified program runtime projectionIds P primitives functions callee shapes
-        callee.code)
-    {R : Source.CallRel (Runtime.model primitives)}
-    (closed :
-      ∀ name arguments state finalState result, R name arguments state finalState result →
-        Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
-          Source.Model.leave name arguments state finalState result)
-    (refined : CallsRefine program runtime projectionIds P functions R)
-    (entries : CallsRefineEntries program runtime projectionIds P functions R)
     {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
     {result : Runtime.Value}
     (shaped : ParametersShaped shapes state.heap callee.declaration.params.toList arguments)
@@ -1044,19 +1037,6 @@ primitives with calls `R` gives a `ClightCallRun` of `callee.lowered.function` f
 types each parameter at its LCNF type (`GeneratedCallee.parameterTypes`).
 -/
 theorem clightCallRun_of_arguments
-    (callee : GeneratedCallee program runtime)
-    (checkedProgramInput : program.input = certified.program)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    (ready :
-      ShapedBodyReady certified program runtime projectionIds P primitives functions callee shapes
-        callee.code)
-    {R : Source.CallRel (Runtime.model primitives)}
-    (closed :
-      ∀ name arguments state finalState result, R name arguments state finalState result →
-        Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
-          Source.Model.leave name arguments state finalState result)
-    (refined : CallsRefine program runtime projectionIds P functions R)
-    (entries : CallsRefineEntries program runtime projectionIds P functions R)
     {arguments : List Runtime.Value} {state : Runtime.State}
     (typedArguments : ParametersTyped callee.declaration.params.toList arguments)
     (shaped : ParametersShaped shapes state.heap callee.declaration.params.toList arguments)
@@ -1080,6 +1060,8 @@ theorem clightCallRun_of_arguments
       (SourceStateTyped.of_bindParams callee.parameterTypes typedArguments
         (SourceStateTyped.enter _ _) bound)
       execution⟩
+
+end EntriesCallRun
 
 end ShapedBodyReady
 

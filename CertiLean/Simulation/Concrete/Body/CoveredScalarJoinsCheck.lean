@@ -139,7 +139,7 @@ def scalarResetPending (fuel : Nat) (x : FVarId) : Code .impure → List Nat
 
 /-- The check of the field reads of the reset local `x` before its reset block, after the reads of
 `masked` at `indices`, with the positions `pending` not read and the layouts `shapes` of the locals
-read, as `checkResetPrefix` at `resetCalls` past scalar field reads: each `let y := x.i` of object
+read, as `checkResetPrefixAt` at `resetCalls` past scalar field reads: each `let y := x.i` of object
 type reads the head `i` of `pending`, and its layouts are those of the position `i` of the field
 layouts `fields` of `x` (`readShapes`); each `let y := sproj[n, k] z` has a result type with a
 scalar field type `fieldType` (`scalarFieldTypeOf?`), an offset `k` that is a multiple of the width
@@ -638,17 +638,9 @@ theorem checkScalarResetPrefixWith_sound {resetCalls arms : Bool} {budget fuel :
   | _, _, _, _, .dec _ _ _ _ _ _, _, _, _, _, _, checked
   | _, _, _, _, .del _ _, _, _, _, _, _, checked => by simp [checkScalarResetPrefixWith] at checked
 
-/-- A first field read before field reads, scalar field reads and a reset block that pass
-`checkScalarResetWith … resetCalls`, at the premises of `checkCoveredBody_sound`, is
-`CoveredScalarJoinsReadyWith … resetCalls` from
-`finalHeadroom + budget` to `finalHeadroom` at every fact that gives `ScalarJoinsFact` of `owned`,
-`layoutsOf` and `selected` and `FieldShapes fieldLayoutsOf`: the constructor `projection`, whose
-premise `factWrite` is `ResetPositions.write_first` (as in `CoveredJoinsReady.of_check`) and
-`ResetFieldsShaped.write_read` at the field layouts of `x`, before
-`checkScalarResetPrefixWith_sound`; for every final headroom, frame and fact. The premise
-`deleteHeader`, that the runtime header declares `lean_del_object`, binds only at
-`arms = true`. -/
-theorem checkScalarResetWith_sound
+section CheckScalarResetWithSound
+
+variable
     {resetCalls arms : Bool} {budget : Nat} {layoutsOf : FVarId → Option (List ConstructorLayout)}
     {fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))}
     {owned : List FVarId} {selected : List (FVarId × CtorInfo)} {fuel : Nat}
@@ -662,6 +654,21 @@ theorem checkScalarResetWith_sound
       ScalarJoinsFact directContext primitives frame owned layoutsOf selected state ∧
         FieldShapes fieldLayoutsOf state)
     (ready : ReturnTypeReadiness.CodeReady directContext returnType (.let declaration next))
+
+include resetCalls arms budget layoutsOf fieldLayoutsOf owned selected fuel declaration next fact
+    deleteHeader implies ready
+
+/-- A first field read before field reads, scalar field reads and a reset block that pass
+`checkScalarResetWith … resetCalls`, at the premises of `checkCoveredBody_sound`, is
+`CoveredScalarJoinsReadyWith … resetCalls` from
+`finalHeadroom + budget` to `finalHeadroom` at every fact that gives `ScalarJoinsFact` of `owned`,
+`layoutsOf` and `selected` and `FieldShapes fieldLayoutsOf`: the constructor `projection`, whose
+premise `factWrite` is `ResetPositions.write_first` (as in `CoveredJoinsReady.of_check`) and
+`ResetFieldsShaped.write_read` at the field layouts of `x`, before
+`checkScalarResetPrefixWith_sound`; for every final headroom, frame and fact. The premise
+`deleteHeader`, that the runtime header declares `lean_del_object`, binds only at
+`arms = true`. -/
+theorem checkScalarResetWith_sound
     (checked :
       checkScalarResetWith directContext call resetCalls budget layoutsOf fieldLayoutsOf owned
         selected fuel declaration next arms = true) :
@@ -732,19 +739,6 @@ masked local (`ResetPositions.of_layout` at the object that the read finds, then
 frame and fact. The premise `deleteHeader`, that the runtime
 header declares `lean_del_object`, binds only at `arms = true`. -/
 theorem checkScalarResetScalarWith_sound
-    {resetCalls arms : Bool} {budget : Nat} {layoutsOf : FVarId → Option (List ConstructorLayout)}
-    {fieldLayoutsOf : FVarId → Option (List (Nat × List ConstructorLayout))}
-    {owned : List FVarId} {selected : List (FVarId × CtorInfo)} {fuel : Nat}
-    {declaration : LetDecl .impure} {next : Code .impure}
-    {fact : CertiLean.Runtime.State → Prop}
-    (deleteHeader :
-      arms = true →
-        Nonempty
-          (DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
-    (implies : ∀ state, fact state →
-      ScalarJoinsFact directContext primitives frame owned layoutsOf selected state ∧
-        FieldShapes fieldLayoutsOf state)
-    (ready : ReturnTypeReadiness.CodeReady directContext returnType (.let declaration next))
     (checked :
       checkScalarResetScalarWith directContext call resetCalls budget layoutsOf fieldLayoutsOf
         owned selected fuel declaration next arms = true) :
@@ -817,6 +811,8 @@ theorem checkScalarResetScalarWith_sound
             (fresh x List.mem_cons_self)] at xRead)⟩
     · cases checked
   · cases checked
+
+end CheckScalarResetWithSound
 
 /-- **Soundness of `checkScalarJoinsOnAt`, for all programs.** At the premises of
 `checkCoveredBody_sound`, a body that passes

@@ -14,7 +14,9 @@ import CertiLean.Runtime.Contract.TablesInitial
 import CertiLean.Tactic.Certify.ArrayHeader
 import CertiLean.Tactic.Header.IntArithDropsModule
 import CertiLean.Tactic.Certify.ContractArrayModule
+import CertiLean.Tactic.Certify.ContractCells
 import CertiLean.Tactic.Certify.ContractOnceShaped
+import CertiLean.Tactic.Certify.ContractModuleDocs
 import CertiLean.Tactic.Certify.DropsInitialClaim
 import CertiLean.Tactic.Certify.IntArithCalls
 import CertiLean.Tactic.Certify.NatAbsCalls
@@ -34,6 +36,7 @@ import CertiLean.Tactic.Header.NatArithCountedModule
 import CertiLean.Tactic.Header.NatArithDropsHeader
 import CertiLean.Tactic.Header.ObjectTagDrops
 import CertiLean.Tactic.Header.NatArithDropsModule
+import CertiLean.Tactic.Header.NatArithDropsReads
 import CertiLean.Tactic.Header.NatAbsDropsTables
 import CertiLean.Tactic.Header.NatAbsNatArithTables
 import CertiLean.Tactic.Header.NatIntArithTables
@@ -448,6 +451,15 @@ def moduleAlone (evaluation : Evaluation) (index : Nat) : Bool :=
       | .extern _ => false
     | none => false
 
+/-- Whether, at the inline-closure header (`header`), the definition at `index` is a body that
+reads fields in front of checked drops (`EndToEnd.countedReadsBody` of its declaration alone).
+`Verdict` tries the contract module route for such a body also when it fails the line test. -/
+def readsAlone (header : Bool) (evaluation : Evaluation) (index : Nat) : Bool :=
+  header && evaluation.definitions[index]?.any fun definition =>
+    match definition.declaration.value with
+    | .code code => EndToEnd.countedReadsBody [definition.declaration] code
+    | .extern _ => false
+
 /-- Whether a body of the definitions `members` of `evaluation` calls an operation of the table of
 the exported `Nat` runtime functions (`Source.Model.NatCallOp`). -/
 def callsNatTable (evaluation : Evaluation) (members : List Nat) : Bool :=
@@ -544,7 +556,9 @@ body calls a function of `Int` or of a signed fixed-width integer type other tha
 `certify` takes the module with drops and `lean_nat_to_int` at the LP64 header, with that `Int`
 arithmetic when a body calls it; an `Int16` comparison, another operation or a conversion stays at
 the dispatcher, whose rows take it), and the header is taken when
-one of them projects or unboxes an object (`Module.projects`). A candidate that the route does not
+one of them projects or unboxes an object (`Module.projects`). So is a body alone that reads fields
+in front of checked drops (`EndToEnd.countedReadsBody`) and calls the Nat arithmetic, with no once
+read, `Int.ofNat` or other function of `Int`. A candidate that the route does not
 take, such as a module with count steps (`countSteps`) whose bodies call a name of
 `Calls.natToIntNames`, which `certify` rejects, is decided again without the route
 (`Declaration.certifyRecordedCosting`), where the call route at the dispatcher may take it. -/
@@ -572,7 +586,13 @@ def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f :
               !ContractLine.checkCounted [] [] body
           let remainderReads := !intCalls && !ofNat && all.any callsIntRemainder &&
             all.any fun body => !(Once.codeReads evaluation.functions body).isEmpty
-          if all.length == members.length && (all.all (ContractLine.check [] []) ||
+          -- A body alone with field reads in front of checked drops and the Nat arithmetic.
+          if all.length == 1 && members.length == 1 && !ofNat && !intCalls &&
+              (Once.codeReads evaluation.functions code).isEmpty &&
+              EndToEnd.countedReadsBody declarations code &&
+              EmitC.NatArithClight.Kind.all.any (Calls.callsNatArith · code) then
+            some true
+          else if all.length == members.length && (all.all (ContractLine.check [] []) ||
               all.all (ContractLine.checkCounted [] []) ||
               (all.all (ContractLine.checkCountedWith true [] []) &&
                 (countedBigLetsModule declarations (bigResultNames declarations) ||
@@ -883,300 +903,6 @@ def baseArgs (header : Bool) (programE : Expr) : MetaM (Array Expr) := do
   return #[mkApp (mkConst ``EndToEnd.dispatcher) programE, mkConst ``EndToEnd.dispatcherIds,
     ← mkAppM ``DataRuntimeIncludes.isScalar
       #[mkApp (mkConst ``EndToEnd.dataRuntimeIncludes_dispatcher) programE]]
-
-/-- The documentation of the theorem `CalleeBodyReady` of the body of the member `name` of the
-module of `f` on the contract module route, at the inline-closure header if `header`, on the
-witness `witness`, with count steps (`CalleeBodyReadyAt ... true []`) if `counted`, with the Nat
-arithmetic of `lean.h` if `natArith`, with its `Int` arithmetic if `intArith`, with count steps
-and drops (`CalleeBodyReadyWith ... true [] [] false true`) if `drops`, with the calls of the
-table of the exported `Nat` runtime functions if `natCalls`, at the reads of the `Array` table
-if `array`, and with drops and self calls in tail position (`tails = true`) if `tails`. -/
-def bodyReadyDoc (header : Bool) (f name : Name) (witness : Format) (natArith : Bool := false)
-    (counted : Bool := false) (intArith : Bool := false) (drops : Bool := false)
-    (natCalls : Bool := false) (array : Bool := false) (tails : Bool := false) : String :=
-  let ready := if drops && tails then
-      "CalleeBodyReadyWith` with count steps, self tail calls and drops (`counted = true`, \
-        `tails = true`, `drops = true`"
-    else if drops then
-      "CalleeBodyReadyWith` with count steps and drops (`counted = true`, `drops = true`"
-    else if counted then "CalleeBodyReadyAt` with count steps (`counted = true`" else
-    "CalleeBodyReady"
-  let validate := if drops && tails then "checkAtWith" else if drops then "validateAtWith"
-    else if counted then "validateAt" else "validate"
-  let nat := if natCalls then
-      " and of the Nat arithmetic of `lean.h` and of the table of the exported `Nat` runtime \
-        functions"
-    else if natArith && intArith then " and of the Nat and the `Int` arithmetic of `lean.h`"
-    else if natArith then " and of the Nat arithmetic of `lean.h`"
-    else if intArith then " and of the `Int` arithmetic of `lean.h`" else ""
-  let map := if natArith then "contractModuleFunctionsNat"
-    else if intArith then "contractModuleFunctionsInt" else "contractModuleFunctions"
-  let profile := if array then (if header then "headerArrayDrops" else "contractArray")
-    else if drops then
-      (if natCalls then "natCallAt"
-        else if natArith && intArith then "natIntArithAt"
-        else if natArith then (if header then "headerNatArithDrops" else "natArithAt")
-        else if intArith then (if header then "headerDropsOver" else "intArithAt")
-        else if header then "headerDrops" else "contractWith")
-    else if natArith then (if header then "headerNatArith" else "natArith")
-    else if intArith then "intArith" else if header then "headerContract" else "contract"
-  let base := if header then
-      "DataRuntime EndToEnd.dispatcherBase program \
-        Program.GeneratedMainInlineHeader.identifiers.projection"
-    else "EndToEnd.dispatcher program"
-  let runtime := if array then
-      s!"EndToEnd.{if header then "headerContractArrayRuntime" else "contractArrayRuntime"} \
-        program (MpzGhost.withMalloc entry entryHeap).headed"
-    else if drops && natArith && intArith then
-      s!"ContractLayer.extend (NatArithRun.extend (IntArithRun.extend ({base}) \
-        (MpzGhost.withMalloc entry entryHeap).headed) (MpzGhost.withMalloc entry entryHeap).headed) \
-        (MpzGhost.withMalloc entry entryHeap).headed"
-    else if drops && natArith then
-      s!"ContractLayer.extend ({if natCalls then "NatExternal" else "NatArithRun"}.extend \
-        ({base}) (MpzGhost.withMalloc entry entryHeap).headed) \
-        (MpzGhost.withMalloc entry entryHeap).headed"
-    else if drops && intArith then
-      s!"ContractLayer.extend (IntArithRun.extend ({base}) \
-        (MpzGhost.withMalloc entry entryHeap).headed) (MpzGhost.withMalloc entry entryHeap).headed"
-    else if drops then
-      s!"ContractLayer.extend ({base}) (MpzGhost.withWord entry entryHeap).headed"
-    else "EndToEnd." ++ ContractHeader.runtimeText header natArith intArith
-  s!"The body of `{name}`, a member of the module of `{f}`, is certified over its generated \
-    callee (`{ready}`) at every entry world and entry heap, for the runtime \
-    `{runtime}` with the contracts of the registry \
-    comparisons{nat} and the top-half primitives with the partial applications at the arities of \
-    the module, in the module of the declarations `{f ++ `certified ++ `callee}`s with `{f}` and \
-    the function map `Closing.Input.{map}`: one kernel evaluation of `BodyModule.{validate}` under \
-    the profile `BodyProfile.{profile}` on the witness `{witness}`\
-    {if drops && tails then ", with a `hole` at each self call in tail position, and one of \
-      `BodyProfile.checkSelfTails` at its holes (`BodyModule.checkAtWith_sound_selfTails`)."
-      else s!" (`BodyModule.{validate}_sound`)."}"
-
-/-- The documentation of the theorem `f.certified.body_ready` of the route for the definition of `f`
-alone with self calls in tail position (`tailAlone`), on the witness `witness`. -/
-def tailBodyReadyDoc (f : Name) (witness : Format) : String :=
-  s!"The body of `{f}` is certified with its self calls in tail position over its generated \
-    callee (`CalleeBodyReadyWith` with count steps, self tail calls and drops: `counted = true`, \
-    `tails = true`, `drops = true`) at every entry world and entry heap, for the runtime \
-    `ContractLayer.extend (NatArithRun.extend (EndToEnd.dispatcher program) \
-    (MpzGhost.withMalloc entry entryHeap).headed) (MpzGhost.withMalloc entry entryHeap).headed` \
-    with the contracts of the registry comparisons and of the Nat arithmetic of `lean.h` and the \
-    top-half primitives with the partial applications at the arity of `{f}`, in the module of its \
-    declaration alone with the function map `Closing.Input.contractCellFunctions`, which has no \
-    function at its name: one kernel evaluation of `BodyModule.checkAtWith` under the profile \
-    `BodyProfile.natArithAt` on the witness `{witness}`, with a `hole` at each self call in tail \
-    position, and one of `BodyProfile.checkSelfTails` at its holes \
-    (`BodyModule.checkAtWith_sound_selfTails`)."
-
-/-- The documentation of the theorem `bodyReady` of the member `name` of the module of `f` whose
-bodies make self calls in tail position (`tailMembers`), on the witness `witness`, with the calls
-of the table of the exported `Nat` runtime functions if `natCalls`. -/
-def tailMemberBodyReadyDoc (f name : Name) (witness : Format) (natCalls : Bool := false) :
-    String :=
-  s!"The body of `{name}`, a member of the module of `{f}`, is certified with its self calls in \
-    tail position over its generated callee (`CalleeBodyReadyWith` with count steps, self tail \
-    calls and drops: `counted = true`, `tails = true`, `drops = true`) at every entry world and \
-    entry heap, for the runtime `ContractLayer.extend \
-    ({if natCalls then "NatExternal" else "NatArithRun"}.extend \
-    (EndToEnd.dispatcher program) (MpzGhost.withMalloc entry entryHeap).headed) \
-    (MpzGhost.withMalloc entry entryHeap).headed` with the contracts of the registry comparisons \
-    and of the Nat arithmetic of `lean.h`\
-    {if natCalls then " and of the table of the exported `Nat` runtime functions" else ""} and \
-    the top-half primitives with the partial \
-    applications at the arities of the module, with the function map \
-    `Closing.Input.contractModuleFunctionsNat` of the module: one kernel evaluation of \
-    `BodyModule.checkAtWith` under the profile \
-    `BodyProfile.{if natCalls then "natCallAt" else "natArithAt"}` on the witness \
-    `{witness}`, with a `hole` at each self call in tail position, and one of \
-    `BodyProfile.checkSelfTails` at its holes (`BodyModule.checkAtWith_sound_selfTails`)."
-
-/-- The documentation of the claim of the route (`claimNames`) for the declaration `declaration`
-of `f` in the namespace `ns`, at the inline-closure header if `header`, with count steps if
-`counted`, with the Nat arithmetic of `lean.h` if `natArith`, with its `Int` arithmetic if
-`intArith`, with count steps and drops if `drops`, at once reads if `once`, with the ground
-statics `f.certified.module_statics` if `tables`, with projected parameter fields if `fields` and
-with the calls of the table of the exported `Nat` runtime functions if `natCalls`. -/
-def refinesDoc (header : Bool) (ns f declaration : Name) (natArith : Bool := false)
-    (counted : Bool := false) (intArith : Bool := false) (drops : Bool := false)
-    (once : Bool := false) (tables : Bool := false) (fields : Bool := false)
-    (natCalls : Bool := false) (natAbs : Bool := false) (marked : Bool := false) : String :=
-  let claim := if tables && drops && natAbs && natArith then
-      "CountedDropsNatArithNatAbsTablesModuleCallRefines"
-    else if tables && drops && natAbs then "CountedDropsNatAbsTablesModuleCallRefines"
-    else if tables && drops && natArith && intArith then
-      "CountedDropsNatIntArithTablesModuleCallRefines"
-    else if tables && drops && natArith then "CountedDropsNatArithTablesModuleCallRefines"
-    else if tables && drops && intArith && marked then
-      (if header then "Header" else "") ++ "CountedMarkedIntArithTablesModuleCallRefines"
-    else if tables && drops && intArith then
-      (if header then "Header" else "") ++ "CountedDropsIntArithTablesModuleCallRefines"
-    else if tables && drops then "CountedDropsTablesModuleCallRefines"
-    else if tables then "ContractTablesModuleCallRefines"
-    else if natCalls then "Closing.Input.CountedDropsNatCallModuleCallRefines"
-    else if fields then
-      (if header then "Header" else "") ++ "DeepSets" ++
-        (if natArith then "NatArith" else "") ++ "ModuleCallRefines"
-    else if drops then
-      (if natArith then
-          (if header then "HeaderCountedDropsNatArithModuleCallRefines"
-            else "Closing.Input.CountedDropsNatArithModuleCallRefines")
-        else if intArith then "Closing.Input.CountedDropsIntArithModuleCallRefines"
-        else if header then "HeaderCountedDropsModuleCallRefines"
-        else "CountedDropsModuleCallRefines")
-    else
-    (if header then "Header" else "") ++ (if counted then "Counted" else "") ++
-    (if natArith then "NatArith" else if intArith then "IntArith" else "Contract") ++
-    (if once then "Once" else "") ++ "ModuleCallRefines"
-  let over := if tables && drops && marked then
-      "CountedDropsWarmModuleCallRefinesOn (countedBigArgumentsAt P marks)"
-    else if tables && drops then "CountedDropsWarmModuleCallRefinesAtPrims"
-    else if tables then "ContractWarmModuleCallRefinesOver"
-    else if fields then "DeepSetsContractModuleCallRefinesOver"
-    else if natCalls then "CountedDropsModuleCallRefinesAtPrims"
-    else if drops then "CountedDropsContractModuleCallRefinesOver"
-    else if once then "ContractOnceModuleCallRefinesOver"
-    else if counted then "CountedContractModuleCallRefinesOver"
-    else if natArith || intArith then "ContractModuleCallRefinesOver"
-    else "ContractModuleCallRefinesTied"
-  let ghost := if natArith || (drops && (intArith || natAbs)) then "MpzGhost.withMalloc"
-    else "MpzGhost.withWord"
-  let tied := if drops then
-      s!"WithCounts 0 (MpzTied ({ghost} entry entryHeap).headed entry)"
-    else if counted then
-      "WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)"
-    else "MpzTied (MpzGhost.withWord entry entryHeap) entry"
-  let counts := if counted then " with the counts of the caller's objects kept (`WithCounts 0`)"
-    else ""
-  let nat := if natCalls then
-      " and the contracts of the Nat arithmetic of `lean.h` and of the table of the exported `Nat` \
-        runtime functions"
-    else if natArith && natAbs then
-      " and the contracts of the Nat and `Int` arithmetic of `lean.h` and of the slow path of \
-        `Int.natAbs`"
-    else if natArith then " and the contracts of the Nat arithmetic of `lean.h`"
-    else if intArith then " and the contracts of the `Int` arithmetic of `lean.h`"
-    else if natAbs then
-      " and the contracts of the `Int` arithmetic of `lean.h` and of the slow path of `Int.natAbs`"
-    else ""
-  let base := if header then
-      s!"DataRuntime EndToEnd.dispatcherBase {ns ++ `program} \
-        Program.GeneratedMainInlineHeader.identifiers.projection"
-    else s!"EndToEnd.dispatcher {ns ++ `program}"
-  let layer := if natCalls then "NatExternal" else if natArith then "NatArithRun"
-    else "IntArithRun"
-  let runtime := if drops && natAbs && natArith then
-      s!"ContractLayer.extend (NatArithRun.extend (NatAbs.extend (IntArithRun.extend ({base}) \
-        ({ghost} entry entryHeap).headed) ({ghost} entry entryHeap).headed) \
-        ({ghost} entry entryHeap).headed) ({ghost} entry entryHeap).headed"
-    else if drops && natAbs then
-      s!"ContractLayer.extend (NatAbs.extend (IntArithRun.extend ({base}) \
-        ({ghost} entry entryHeap).headed) ({ghost} entry entryHeap).headed) \
-        ({ghost} entry entryHeap).headed"
-    else if drops && (natArith || intArith) then
-      s!"ContractLayer.extend ({layer}.extend \
-        ({base}) ({ghost} entry entryHeap).headed) ({ghost} entry entryHeap).headed"
-    else if drops then
-      s!"ContractLayer.extend ({base}) ({ghost} entry entryHeap).headed"
-    else s!"EndToEnd.{ContractHeader.runtimeText header natArith intArith} {ns ++ `program} \
-      entry entryHeap"
-  let reading := if drops && (natArith || intArith || natAbs) then
-      "The ghost reads the blocks of the entry world from the entry heap and every other block as \
-        a `malloc` object with the big-number header (`MpzGhost.withMalloc`)."
-    else
-      "The ghost's word reading is a satisfiability model of the contracts, not the runtime MPZ \
-        layout (`MpzGhost.withWord`)."
-  let big := if fields then
-      ", entered with arguments that are, at the parameters of a depth in the lists of the \
-        claim, big numbers in the caller state at depth 0 and constructor objects whose heap \
-        fields have the depth one less at the other depths (`deepSetsArguments`),"
-    else if drops && marked then
-      ", entered with arguments that are big numbers in the caller state at the parameters that \
-        it drops or passes to a call at a position of the marking `closingMarks` \
-        (`countedBigArgumentsAt`),"
-    else if drops then
-      ", entered with arguments that are big numbers in the caller state at the parameters that \
-        it drops or passes to a call of the module (`countedBigArguments`),"
-    else ""
-  let cellsOf := if once then s!" and the once cells `{ns ++ `cells}`" else ""
-  let table := if natCalls then
-      " with the calls of the table of the exported `Nat` runtime functions \
-        (`Source.Model.prims.withNatCalls`)"
-    else ""
-  let cells := if tables then s!", at every map `value` of the closed terms that the bodies read \
-      to source values of the IR types of their once cells (`GeneratedValueType`), from the \
-      caller worlds where the ground statics `{ns ++ `module_statics}`{cellsOf} are placed and \
-      warm with the values `value` (`Closing.TablesWarm`)"
-    else if once then s!", at every map `value` of the closed terms that the bodies read \
-      to source values of the IR types of their once cells `{ns ++ `cells}` \
-      (`GeneratedValueType`), from the caller worlds where those cells are warm with the values \
-      `value` (`OnceStatics.Warm`)" else ""
-  s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
-    LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with the calls of the \
-    module of `{f}` and its callees closed under the contracts (`EndToEnd.{claim}`, an instance \
-    of `EndToEnd.{over}`, level 1 under the contract scope{nat}){cells}: for every entry \
-    world `entry` and entry heap `entryHeap`, every terminating run of the body in the model of \
-    the top-half primitives{table} whose calls of a member run its body{big} is a \
-    `{if tables && drops then "ClightCallRunAtWarm" else "ClightCallRunAt"} ({tied})` of the \
-    function in `clightModel {ns ++ `program} ({runtime})`: a \
-    `ClightCallRun` from every caller world that extends `entry` and whose memory the ghost ties \
-    to the source heap of the caller (`MpzTied`){counts} to such a world. {reading}"
-
-/-- The documentation of the claim of the route from the initial memory of the program
-(`EndToEnd.ContractTablesValueInitialRuns`), for the declaration `declaration` of `f` in the
-namespace `ns`, at the ground statics `f.certified.module_statics` and no once cell. -/
-def initialDoc (ns f declaration : Name) : String :=
-  s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
-    LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with the calls of the \
-    module of `{f}` and its callees closed under the contracts, over the ground statics \
-    `{ns ++ `module_statics}`, from the initial memory of the program and the initial source \
-    state with the object of every static (`EndToEnd.ContractTablesValueInitialRuns`, level 1 \
-    under the contract scope): the program has an initial memory in which, for some source \
-    address of each static and some world at the frontier of that memory that avoids the pointer \
-    globals of the statics, the statics are placed (`GroundStatics.Placed`), their pointer \
-    globals are valid blocks, and the source state `GroundStatics.initialSourceOf` of the \
-    objects of the statics is in `AllocationStateRelation` with it; at the address of each \
-    static that state holds the ground string object of the string that the declaration of the \
-    static in `{ns ++ `record}` denotes (`EndToEnd.stringLiteral?`), whose block holds the bytes \
-    of a ground string object with that string in that memory and at the end of every Clight run \
-    from it (`EndToEnd.RunsKeepBytes`), or the constructor object of the constructor literal \
-    that the declaration denotes (`EndToEnd.constructorLiteral?`); every source address below the \
-    frontier is the address of a static; and from that world, that memory and that source state \
-    (`EndToEnd.ContractTablesCallRefinesFrom`), at the ghost `MpzGhost.withWord` of that world \
-    and the heap of that state, every terminating run of the body in the model of the top-half \
-    primitives whose calls of the statics read their objects and whose calls of a member run its \
-    body, entered with arguments of the parameter types, is a run of the call of the function \
-    in `clightModel {ns ++ `program}` at the contract runtime of that ghost, whose result has the \
-    generated type of the declaration's result type. The ghost's word reading is a \
-    satisfiability model of the contracts, not the runtime MPZ layout (`MpzGhost.withWord`)."
-
-/-- The documentation of the claim `EndToEnd.CountedContractArrayModuleCallRefines` of the route
-at the reads of the `Array` table for the declaration `declaration` of `f` in the namespace `ns`,
-and of `EndToEnd.HeaderCountedContractArrayModuleCallRefines` at the inline-closure header
-(`header`). -/
-def arrayRefinesDoc (header : Bool) (ns f declaration : Name) : String :=
-  let claim := if header then "HeaderCountedContractArrayModuleCallRefines"
-    else "CountedContractArrayModuleCallRefines"
-  let runtime := if header then "headerContractArrayRuntime" else "contractArrayRuntime"
-
-  s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
-    LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with the calls of the \
-    module of `{f}` and its callees closed under the contracts at the source model with the \
-    `Array` calls (`EndToEnd.{claim}`, an instance of \
-    `EndToEnd.CountedContractArrayModuleCallRefinesOver`, level 1 under the contract scope, the \
-    contracts of the Nat arithmetic of `lean.h` and those of the `Array` table): for every entry \
-    world `entry` and entry heap `entryHeap`, every terminating run of the body at the source \
-    model with the `Array` calls whose calls of a member run its body, entered with arguments \
-    that are big numbers in the caller state at the parameters that it drops or passes to a call \
-    of the module (`countedBigArguments`), is a `ClightCallRunAt` of the function in \
-    `clightModel {ns ++ `program} (EndToEnd.{runtime} {ns ++ `program} \
-    (MpzGhost.withMalloc entry entryHeap).headed)` under the counts of the caller's objects \
-    (`WithCounts 0`), the tie of the ghost (`MpzTied`) and the read tie of the array and string \
-    objects (`ArrayCall.ReadTie` at `ArrayCall.StringsDefined`). The ghost reads the blocks of the \
-    entry world from the entry heap and every other block as a `malloc` object with the \
-    big-number header (`MpzGhost.withMalloc`). The definitions of the program at the C names of \
-    the operations are the externals of the table (`ArrayCallees.Externals`, by kernel \
-    reduction), and the program defines the C function of no operation of the table other than \
-    the reads (`ArrayCall.keptOp`, by kernel reduction of `ArrayCall.definesOps`)."
 
 /-- The runtime and the profile of a member over the program `programE` of the input `inputE` at
 the headed ghost `ghostE` of `MpzGhost.withMalloc`, with drops and the `Int` arithmetic at the
@@ -1675,6 +1401,25 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       ground static or a closed term that the body reads (`warmBigLetsModule`)"
   -- With the shaped validator (`shapedOnce`) the route of once reads, also at the empty table.
   let once := (!reads.isEmpty || shapedOnce) && !tables
+  -- At the header, a body alone with field reads in front (`EndToEnd.countedReadsBody`): its member
+  -- is certified on the rest after the reads, at `countedDropsNatArithReadsCallRefines_linked`.
+  let readsDropsRoute := header && drops && counted && natArith && !intArith && !array &&
+    !natCalls && !selfTails && !fields && !marked && !once && !tables && !callsNatToInt &&
+    (match bodies with
+      | [body] => EndToEnd.countedReadsBody declarations body
+      | _ => false)
+  -- The members whose readiness is the one of the callee route (`Closing.Input.CalleeReady`), not
+  -- of the line route (`Closing.Input.LineCalleeReady`): their entry facts and body facts.
+  let calleeMembers ← members.filterMapM fun member => do
+    return if (← inferType member.ready).isAppOf ``Closing.Input.CalleeReady then some member.name
+      else none
+  let readyOf (callee line : Name) (member : Module.Member) : Expr :=
+    mkApp2 (mkConst (if calleeMembers.contains member.name then callee else line)) member.input
+      member.ready
+  let entryReadyOf := readyOf ``Closing.Input.CalleeReady.toCalleeEntryReady
+    ``Closing.Input.LineCalleeReady.toCalleeEntryReady
+  let calleeBodyOf := readyOf ``Closing.Input.CalleeReady.calleeBody
+    ``Closing.Input.LineCalleeReady.calleeBody
   let noPointers ← mkListLit (← mkAppM ``Prod #[mkConst ``Name, mkConst ``Clight.Ident]) []
   let staticsName := ns ++ `module_statics
   let staticsE ← if tables then do
@@ -1897,7 +1642,10 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       continue
     let programM := mkApp (mkConst ``Closing.Input.program) member.input
     let certificateM := mkApp (mkConst ``Closing.Input.programCertificate) member.input
+    -- At `readsDropsRoute`, the rest of the body after its field reads.
     let codeM := mkApp (mkConst ``Closing.Input.code) member.input
+    let codeM := if readsDropsRoute then mkApp (mkConst ``ContractLine.readPrefixRest) codeM
+      else codeM
     let targetType := mkApp2 (mkConst ``CallTarget) programM functionsE
     let targetsM ← mkListLit targetType (targets programM)
     -- At once reads, the once targets of the reads (`Once.targetE`), with the ground statics.
@@ -1950,7 +1698,8 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
           let (runtimeE, profileE) ← memberRuntimeProfileWithObjectTags drops header member.input programM globalsE
             entry entryHeap natArith intArith natCalls
             (← arrayNodup? member.input) natAbsTables objectTags
-          let calleeE ← Module.generatedCalleeE true member.input member.ready programM runtimeE
+          let calleeE ← Module.generatedCalleeE (!calleeMembers.contains member.name) member.input
+            member.ready programM runtimeE
           let searchContext : Body.SearchContext :=
             { profile := profileE, module := moduleE, P := declarationsE, callee := calleeE,
               targetNames, checkNodes, onceNames, counted, drops }
@@ -2037,7 +1786,9 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
             else if tailMembers && !array then
               tailMemberBodyReadyDoc context.f member.name witness natCalls
             else bodyReadyDoc header context.f member.name witness natArith counted intArith drops
-              natCalls array tailMembers) ++ cellsText ++ filteredText))
+              natCalls array tailMembers) ++ cellsText ++ filteredText ++
+            (if readsDropsRoute then " The witness is the one of the rest of the body after its \
+              field reads (`ContractLine.readPrefixRest`)." else "")))
         fun e => do
           setEnv saved
           if checkNodes then throw e else pure none
@@ -2050,6 +1801,9 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   let (claim, claimTheorem) := if shapedOnce then
       (``EndToEnd.HeaderContractOnceShapedModuleCallRefines,
         ``Closing.Input.CalleeEntryReady.contractOnceShapedModuleCallRefinesTied_linked)
+    else if readsDropsRoute then
+      (``EndToEnd.HeaderCountedDropsNatArithScalarCallRefines,
+        ``Closing.Input.CalleeEntryReady.countedDropsNatArithReadsCallRefines_linked)
     else claimNames header natArith counted intArith drops once tables fields natCalls array
       natAbsTables markedTables
   -- Several members with self calls in tail position: the same claim `claim`, from the module
@@ -2064,8 +1818,7 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     else if natCalls then
       ``Closing.Input.CalleeEntryReady.countedDropsNatCallModuleTailsCallRefines_linked
     else ``Closing.Input.CalleeEntryReady.countedDropsNatArithModuleTailsCallRefines_linked
-  let entryReadyE := mkApp2 (mkConst ``Closing.Input.LineCalleeReady.toCalleeEntryReady) inputE
-    first.ready
+  let entryReadyE := entryReadyOf first
   let excludedE := mkApp (mkConst ``List.nil [0]) (mkConst ``Lean.Name)
   let impureDecl :=
     mkApp (mkConst ``Lean.Compiler.LCNF.Decl) (mkConst ``Lean.Compiler.LCNF.Purity.impure)
@@ -2163,7 +1916,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       arguments := arguments.push (← mkDecideProof (← binderAt claimType arguments))
     arguments := arguments.push (mkConst ``Bool.true)
     pure (if tailMembers then arguments.push (mkConst ``Bool.true) else arguments)
+  let trueE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
   let arguments ← if array then pure arrayArguments
+    else if readsDropsRoute then
+      pure #[inputE, entryReadyE, trueE, membersE, linksE, linkedE, selectionE, slicedE,
+        intSelectedE, Calls.natToIntIdsE, intSlicedE, natSelectedE, natSlicedE]
     else if let some signatureE := signatureE? then do
       -- With shaped members: the signature, `moduleChecked` and `primResults`, decided by the
       -- kernel.
@@ -2260,11 +2017,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
               toExpr counted, Module.lookupOf member, externs,
               mkApp2 (mkConst member.bodyReady) entry entryHeap])
         if counted then
-          let entryReadyM :=
-            mkApp2 (mkConst ``Closing.Input.LineCalleeReady.toCalleeEntryReady) member.input
-              member.ready
-          let bodyM :=
-            mkApp2 (mkConst ``Closing.Input.LineCalleeReady.calleeBody) member.input member.ready
+          let entryReadyM := entryReadyOf member
+          let bodyM := calleeBodyOf member
+          if readsDropsRoute then
+            return (member.input, ← Module.existsCallee (mkApp pMember member.input).headBeta
+              (Module.lookupOf member) (mkApp2 (mkConst member.bodyReady) entry entryHeap))
           -- With self calls in tail position at `tails = true` (`countedCalleeWith`).
           return (member.input, ← mkAppOptM
             (if tailMembers then ``Closing.Input.CalleeEntryReady.countedCalleeWith
@@ -2305,14 +2062,19 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     pure (arguments ++ decided ++
       (if shapedOnce then #[] else if counted && !once then #[checkedE, excludedE]
         else #[excludedE]))
-  let testE := if drops then
-      mkApp3 (mkConst ``ContractLine.checkCountedWith) (mkConst ``Bool.true) excludedE checkedE
-    else mkApp2 (mkConst (if counted then ``ContractLine.checkCounted else ``ContractLine.check))
-      excludedE checkedE
+  let codeType := mkApp (mkConst ``Lean.Compiler.LCNF.Code)
+    (mkConst ``Lean.Compiler.LCNF.Purity.impure)
+  let testE ← if readsDropsRoute then
+      withLocalDeclD `code codeType fun code => mkLambdaFVars #[code]
+        (mkApp4 (mkConst ``ContractLine.checkCountedWith) (mkConst ``Bool.true) excludedE checkedE
+          (mkApp (mkConst ``ContractLine.readPrefixRest) code))
+    else if drops then
+      pure (mkApp3 (mkConst ``ContractLine.checkCountedWith) (mkConst ``Bool.true) excludedE
+        checkedE)
+    else pure (mkApp2 (mkConst (if counted then ``ContractLine.checkCounted
+      else ``ContractLine.check)) excludedE checkedE)
   let value (member : Module.Member) :=
-    mkApp2 (mkConst ``Closing.Input.CalleeEntryReady.value) member.input
-      (mkApp2 (mkConst ``Closing.Input.LineCalleeReady.toCalleeEntryReady) member.input
-        member.ready)
+    mkApp2 (mkConst ``Closing.Input.CalleeEntryReady.value) member.input (entryReadyOf member)
   -- `Closing.Input.contractModuleLines` at the test `test` of the bodies: `rfl` at each member,
   -- with the readiness of each member (`values`).
   let moduleLines (test : Expr) : TermElabM Expr := do
@@ -2344,13 +2106,12 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   -- At the reads of the `Array` table: `immediateBigLets` of every body at the locals that it drops
   -- or passes to a call of the module, by `Closing.Input.contractModuleLines`.
   let immediateE ← if !array then pure bigLetsE else do
-    let codeType := mkApp (mkConst ``Lean.Compiler.LCNF.Code)
-      (mkConst ``Lean.Compiler.LCNF.Purity.impure)
     moduleLines (← withLocalDeclD `code codeType fun code => do
       mkLambdaFVars #[code] (mkApp3 (mkConst ``immediateBigLets) declarationsE
         (← mkAppM ``HAppend.hAppend #[mkApp (mkConst ``countedDecIds) code,
           mkApp2 (mkConst ``countedCallIds) declarationsE code]) code))
   let arguments := if array then arguments.push immediateE
+    else if readsDropsRoute then arguments
     else if markedTables then arguments ++ #[markedNamesE, marksE, bigLetsE]
     else if drops && (((natArith || intArith) && !header && !fields) || tables) then
       arguments.push bigLetsE
@@ -2380,9 +2141,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   let tail ← mkListLit declarationType
     (members.toList.tail.map fun member => mkApp declarationOf member.input)
   let mem := mkApp3 (mkConst ``List.mem_cons_self [0]) declarationType firstDeclaration tail
+  -- At `readsDropsRoute`, `bigLets` of the rest after the field reads, decided by the kernel.
   let tailArguments :=
-    #[firstDeclaration, mem, mkApp (mkConst ``Closing.Input.code) first.input, value first,
-      mkApp (mkConst ``Closing.Input.function) first.input, Module.lookupOf first]
+    #[firstDeclaration, mem, mkApp (mkConst ``Closing.Input.code) first.input, value first] ++
+      (if readsDropsRoute then #[bigLetsE] else #[]) ++
+      #[mkApp (mkConst ``Closing.Input.function) first.input, Module.lookupOf first]
   let (type, proof) ← if once || tables then
       -- For every map `value` of the closed terms read to source values and every proof `typed`
       -- of their types, at the once statics of the conclusion (its second argument).
@@ -2450,12 +2213,20 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     ((if array then arrayRefinesDoc header ns context.f (ns ++ `declaration)
       else refinesDoc header ns context.f (ns ++ `declaration) natArith counted intArith drops
         (!reads.isEmpty) tables fields natCalls natAbsTables markedTables) ++
+        (if readsDropsRoute then " The body reads fields in front of its checked drops: \
+          `Closing.Input.CalleeEntryReady.countedDropsNatArithReadsCallRefines_linked`, with the \
+          member certified on the rest after the reads \
+          (`ContractLine.readPrefixRest`)." else "") ++
         (if tailMembers then s!" The bodies' self calls in tail position restart their \
           functions at their start: \
           `{claimTheorem.replacePrefix `CertiLean.EndToEnd .anonymous}`, with the members \
           certified at `tails = true` (`Closing.Input.CalleeEntryReady.countedCalleeWith`) and \
           the distinct names of the declarations and of their parameters decided by the kernel."
           else "")))
+  -- With once cells: the claim from the initial memory with the cells stored
+  -- (`ContractCells.add`), when the call route certifies the initializer of every cell.
+  if once then
+    costs := costs ++ (← ContractCells.add hooks context reads inputE)
   -- On the linked drops route, the claim at the owned locals beside the big numbers
   -- (`OwnedBigClaim.add`), when the kernel accepts it.
   if claimTheorem == ``Closing.Input.CalleeEntryReady.countedDropsModuleCallRefinesOver_linked then

@@ -258,21 +258,9 @@ theorem CountedClightCallRunAboveTo.mono {program : CheckedProgram}
 
 namespace LocatedEntryRelation
 
-/--
-**The counted recursive simulation step of a call `let` of a module function at the arguments of
-its present parameters, for every lowering of the call, at a further entry premise.**
+section CountedPresentCallLetRecursiveWithOfLowering
 
-`countedCallLetRecursiveWith_of_lowering` at a `PresentLetTarget drop` `target` whose function
-definition is the internal function `function` (`internal`): the arguments are set up, emitted and
-lowered at the entries of the parameters of `target.parameters` that `drop` does not mark
-(`presentEntries drop`), at the parameter types `target.parameterTypes`, and the callee's counted
-run (`calls`) is from the values of those entries. The proof is the one of the full call: the
-setup is the one of the present arguments (`EvalArgs.present`, `every_presentEntries`), and the
-parameter types, the return type and the calling convention of `function` are those of `target`
-(`target.fundefTyped`). `countedCallLetRecursiveWith_of_lowering` is its case at
-`CallLetTarget.toFundef` and `FundefLetTarget.toPresent`, which drops no argument.
--/
-theorem countedPresentCallLetRecursiveWith_of_lowering
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -290,6 +278,22 @@ theorem countedPresentCallLetRecursiveWith_of_lowering
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
+
+/--
+**The counted recursive simulation step of a call `let` of a module function at the arguments of
+its present parameters, for every lowering of the call, at a further entry premise.**
+
+`countedCallLetRecursiveWith_of_lowering` at a `PresentLetTarget drop` `target` whose function
+definition is the internal function `function` (`internal`): the arguments are set up, emitted and
+lowered at the entries of the parameters of `target.parameters` that `drop` does not mark
+(`presentEntries drop`), at the parameter types `target.parameterTypes`, and the callee's counted
+run (`calls`) is from the values of those entries. The proof is the one of the full call: the
+setup is the one of the present arguments (`EvalArgs.present`, `every_presentEntries`), and the
+parameter types, the return type and the calling convention of `function` are those of `target`
+(`target.fundefTyped`). `countedCallLetRecursiveWith_of_lowering` is its case at
+`CallLetTarget.toFundef` and `FundefLetTarget.toPresent`, which drops no argument.
+-/
+theorem countedPresentCallLetRecursiveWith_of_lowering
     {declaration : LetDecl .impure}
     {next : Code .impure}
     {root : Option LexicalRoot}
@@ -687,23 +691,6 @@ block.
 It is `countedPresentCallLetRecursiveWith_of_lowering` at `target.toFundef.toPresent`.
 -/
 theorem countedCallLetRecursiveWith_of_lowering
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {functions : Name → Option Clight.Function}
     {declaration : LetDecl .impure}
     {next : Code .impure}
@@ -828,23 +815,6 @@ the result is then stored in the destination local, whose block is neither reser
 block. It is `countedCallLetRecursiveWith_of_lowering` at the further premise that always holds.
 -/
 theorem countedCallLetRecursive_of_lowering
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {functions : Name → Option Clight.Function}
     {declaration : LetDecl .impure}
     {next : Code .impure}
@@ -932,23 +902,6 @@ theorem countedCallLetRecursive_of_lowering
 lowering `CallLet.lowering_setup`.
 -/
 theorem countedCallLetRecursive
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {functions : Name → Option Clight.Function}
     {declaration : LetDecl .impure}
     {next : Code .impure}
@@ -1011,23 +964,6 @@ not void are set up (`argumentsSetup`), and every call of `call.name` from a typ
 (`calls`).
 -/
 theorem countedOrdinaryCallLetRecursive
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {declaration : LetDecl .impure}
     {next : Code .impure}
     {root : Option LexicalRoot}
@@ -1082,6 +1018,8 @@ theorem countedOrdinaryCallLetRecursive
       exact ⟨_, _, call.lowering_setup destination argumentsEmission argumentsLowering fresh⟩)
     calls transport (nextRecursive.append_entryPremises [fun _ _ _ => True]) reservedValid
     rootAvoids rootBelow localsUnreserved located counts holds trivial
+
+end CountedPresentCallLetRecursiveWithOfLowering
 
 end LocatedEntryRelation
 

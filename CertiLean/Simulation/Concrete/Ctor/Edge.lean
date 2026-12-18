@@ -675,13 +675,9 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
-namespace AllocationEntryInvariant
+section AfterReferenceConstructor
 
-/--
-Advance the complete recursive invariant through an exact allocation and
-setter prefix for a reference constructor.
--/
-theorem afterReferenceConstructor
+variable
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -708,6 +704,16 @@ theorem afterReferenceConstructor
     {destination :
       LetLocal directContext LP64ClightContext.context
         initialLoweringState declaration}
+
+include base program projectionIds directContext function initialLoweringState targetLocals
+    initialTargetTemps baseAllocation initialMemory sourceJoins baseState declaration next root info
+    sourceArguments destination
+
+/--
+Advance the complete recursive invariant through an exact allocation and
+setter prefix for a reference constructor.
+-/
+theorem AllocationEntryInvariant.afterReferenceConstructor
     (entry :
       AllocationEntryInvariant program
         (ConstructorRuntimeLayer.extend base program projectionIds)
@@ -748,41 +754,11 @@ theorem afterReferenceConstructor
       (entry.partialApplicationLocalsReady.mapCurrent
         (fun ⟨ready⟩ => ⟨ready.letDecl_next⟩))
 
-end AllocationEntryInvariant
-
-namespace AllocationEntryRelation
-
 /--
 Advance the checked recursive relation through an exact reference-constructor
 prefix.
 -/
-theorem afterReferenceConstructor
-    {base : Runtime.Interface}
-    {program : CheckedProgram}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {initialLoweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program
-          (ConstructorRuntimeLayer.extend base program projectionIds))}
-    {initialTargetTemps :
-      ClightSemantics.TempEnvironment
-        (clightModel program
-          (ConstructorRuntimeLayer.extend base program projectionIds))}
-    {baseAllocation : BlockAllocation}
-    {initialMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {baseState : Runtime.State}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {root : Option LexicalRoot}
-    {info : CtorInfo}
-    {sourceArguments : List SourceValue}
-    {destination :
-      LetLocal directContext LP64ClightContext.context
-        initialLoweringState declaration}
+theorem AllocationEntryRelation.afterReferenceConstructor
     (entry :
       AllocationEntryRelation program
         (ConstructorRuntimeLayer.extend base program projectionIds)
@@ -823,7 +799,7 @@ theorem afterReferenceConstructor
       (fun member => by simpa only [outcome.loweringVariables_eq] using member)
       (entry.invariant.afterReferenceConstructor lexicalEntry outcome)
 
-end AllocationEntryRelation
+end AfterReferenceConstructor
 
 namespace LocatedEntryRelation
 

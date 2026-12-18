@@ -85,15 +85,8 @@ theorem exists_isStExecution
     count.of_preservesExistingBlocks valid entryPreservation
   obtain ⟨countMemory, ⟨⟨_, getRc⟩⟩, countPreservation⟩ :=
     DecRef.exists_getRcExecution program runtime objectLayout bodyValid bodyCount
-  obtain ⟨finalMemory, freed⟩ :=
-    ((Memory.functionEntry_localAllocationInvariant program runtime entry).ofPreservesExistingBlocks
-        countPreservation).freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
-  have preservation : memory.PreservesExistingBlocks finalMemory := by
-    apply (entryPreservation.trans countPreservation).freeList _ freed
-    intro range member memoryValid
-    exact fresh range member memoryValid
+  obtain ⟨finalMemory, freed, preservation⟩ :=
+    Memory.functionEntry_freeLocalsAfterPreservation program runtime entry countPreservation
   let resolution :
       InternalFunctionExecution.Resolution (clightModel program runtime) locals bodyMemory
         ids.release.getRc
@@ -129,12 +122,9 @@ theorem exists_isStExecution
       returnCast := castBool_valueOfBool _ _
       freeLocals := freed }
 
-/--
-One complete call of the Clight1 `lean_is_exclusive` on the concrete model, entered from
-`memory` with the object at offset zero of `block` whose count is `rc`, returns
-`RcModel.isExclusive rc` to every caller; its final memory preserves every block of `memory`.
--/
-theorem exists_isExclusiveExecution
+section ExistsIsExclusiveExecution
+
+variable
     (objectLayout :
       program.composites ids.release.projection.objectComposite =
         some ids.release.projection.objectLayout)
@@ -155,6 +145,16 @@ theorem exists_isExclusiveExecution
     (getRcDistinct : ids.release.getRc ≠ ids.release.projection.objectParameter)
     (isStDistinct : ids.isSt ≠ ids.release.projection.objectParameter)
     {memory : Memory.State} {block : Block} {rc : Int32}
+
+include objectLayout namesNodup getRcMember isStMember secondDistinct callDistinct getRcDistinct
+    isStDistinct memory block rc
+
+/--
+One complete call of the Clight1 `lean_is_exclusive` on the concrete model, entered from
+`memory` with the object at offset zero of `block` whose count is `rc`, returns
+`RcModel.isExclusive rc` to every caller; its final memory preserves every block of `memory`.
+-/
+theorem exists_isExclusiveExecution
     (valid : memory.validBlock block)
     (count : DecRef.CountAt memory block Offset.zero rc) :
     ∃ finalMemory,
@@ -195,9 +195,6 @@ theorem exists_isExclusiveExecution
   obtain ⟨isStMemory, ⟨⟨_, _, isSt⟩⟩, isStPreservation⟩ :=
     exists_isStExecution program runtime objectLayout namesNodup getRcMember getRcDistinct
       entryValid entryCount
-  have invariant :=
-    Memory.functionEntry_localAllocationInvariant program runtime entry
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
   have isStResolution :
       InternalFunctionExecution.Resolution (clightModel program runtime) locals entryMemory
         ids.isSt
@@ -213,34 +210,30 @@ theorem exists_isExclusiveExecution
       simp only [CertiLean.Runtime.RcModel.isExclusive, decision, Bool.false_eq_true,
         ↓reduceIte]
     rw [resultEquation]
-    obtain ⟨finalMemory, freed⟩ :=
-      (invariant.ofPreservesExistingBlocks isStPreservation).freeLocalsExists
-        (Memory.functionEntry_localBlocksInjective program runtime entry)
-    refine ⟨finalMemory, ?_, fun result callerLocals callerTemps => ⟨?_⟩⟩
-    · apply (entryPreservation.trans isStPreservation).freeList _ freed
-      intro range member memoryValid
-      exact fresh range member memoryValid
-    · exact
-        Clight1Execution.IsShared.IsExclusiveNonpositiveExecution.callee
-          (isStValue := Scalar.valueOfBool (CertiLean.Runtime.RcModel.isSt rc))
-          (entryMemory := entryMemory) (isStMemory := isStMemory)
-          { common :=
-              { locals := locals
-                temps := temps
-                entry := entry
-                parameter := parameter
-                secondCallTemporary_ne_objectParameter := secondDistinct
-                callTemporary_ne_objectParameter := callDistinct
-                argumentCast := rfl
-                classifyIsSt := rfl
-                isStResolution := isStResolution
-                isStCallee :=
-                  Clight1Execution.IsShared.IsStExecution.callee isSt callDistinct
-                    ids.release.secondCallTemporary locals temps
-                condition := by rw [decision]; rfl }
-            returnCast := rfl
-            freeLocals := freed }
-          result callerLocals callerTemps
+    obtain ⟨finalMemory, freed, preservation⟩ :=
+      Memory.functionEntry_freeLocalsAfterPreservation program runtime entry isStPreservation
+    refine ⟨finalMemory, preservation, fun result callerLocals callerTemps => ⟨?_⟩⟩
+    exact
+      Clight1Execution.IsShared.IsExclusiveNonpositiveExecution.callee
+        (isStValue := Scalar.valueOfBool (CertiLean.Runtime.RcModel.isSt rc))
+        (entryMemory := entryMemory) (isStMemory := isStMemory)
+        { common :=
+            { locals := locals
+              temps := temps
+              entry := entry
+              parameter := parameter
+              secondCallTemporary_ne_objectParameter := secondDistinct
+              callTemporary_ne_objectParameter := callDistinct
+              argumentCast := rfl
+              classifyIsSt := rfl
+              isStResolution := isStResolution
+              isStCallee :=
+                Clight1Execution.IsShared.IsStExecution.callee isSt callDistinct
+                  ids.release.secondCallTemporary locals temps
+              condition := by rw [decision]; rfl }
+          returnCast := rfl
+          freeLocals := freed }
+        result callerLocals callerTemps
   · have resultEquation : CertiLean.Runtime.RcModel.isExclusive rc = (rc == 1) := by
       simp only [CertiLean.Runtime.RcModel.isExclusive, decision, ↓reduceIte]
     rw [resultEquation]
@@ -249,91 +242,66 @@ theorem exists_isExclusiveExecution
       entryCount.of_preservesExistingBlocks entryValid isStPreservation
     obtain ⟨countMemory, ⟨⟨_, getRc⟩⟩, countPreservation⟩ :=
       DecRef.exists_getRcExecution program runtime objectLayout isStValid isStCount
-    obtain ⟨finalMemory, freed⟩ :=
-      ((invariant.ofPreservesExistingBlocks isStPreservation).ofPreservesExistingBlocks
-        countPreservation).freeLocalsExists
-        (Memory.functionEntry_localBlocksInjective program runtime entry)
-    refine ⟨finalMemory, ?_, fun result callerLocals callerTemps => ⟨?_⟩⟩
-    · apply ((entryPreservation.trans isStPreservation).trans countPreservation).freeList _
-        freed
-      intro range member memoryValid
-      exact fresh range member memoryValid
-    · let getRcCallee :
-          RuntimeRefinement.InternalCalleeExecution (clightModel program runtime)
-            (Laws.Clight1FunctionEntry program runtime)
-            (DataRuntimeHeaderClight.exclusiveGetRcFunction
-              (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
-            (.pointer block Offset.zero) (Value.int rc.toUInt32)
-            ids.release.projection.callTemporary locals
-            (temps.set ids.release.secondCallTemporary
-              (Scalar.valueOfBool (CertiLean.Runtime.RcModel.isSt rc)))
-            isStMemory countMemory :=
-        getRc.callee ids.release.projection.callTemporary locals
+    obtain ⟨finalMemory, freed, preservation⟩ :=
+      Memory.functionEntry_freeLocalsAfterPreservation program runtime entry
+        (isStPreservation.trans countPreservation)
+    refine ⟨finalMemory, preservation, fun result callerLocals callerTemps => ⟨?_⟩⟩
+    let getRcCallee :
+        RuntimeRefinement.InternalCalleeExecution (clightModel program runtime)
+          (Laws.Clight1FunctionEntry program runtime)
+          (DataRuntimeHeaderClight.exclusiveGetRcFunction
+            (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
+          (.pointer block Offset.zero) (Value.int rc.toUInt32)
+          ids.release.projection.callTemporary locals
           (temps.set ids.release.secondCallTemporary
             (Scalar.valueOfBool (CertiLean.Runtime.RcModel.isSt rc)))
-      let positive :
-          Clight1Execution.IsShared.IsExclusivePositiveExecution (clightModel program runtime)
-            (Laws.Clight1FunctionEntry program runtime)
-            (DataRuntimeHeaderClight.exclusiveIdentifiers ids) (.pointer block Offset.zero)
-            (Scalar.valueOfBool (CertiLean.Runtime.RcModel.isSt rc))
-            (Value.int rc.toUInt32) (Scalar.valueOfBool (rc == 1))
-            (Scalar.valueOfBool (rc == 1))
-            memory entryMemory isStMemory countMemory finalMemory :=
-          { common :=
-              { locals := locals
-                temps := temps
-                entry := entry
-                parameter := parameter
-                secondCallTemporary_ne_objectParameter := secondDistinct
-                callTemporary_ne_objectParameter := callDistinct
-                argumentCast := rfl
-                classifyIsSt := rfl
-                isStResolution := isStResolution
-                isStCallee :=
-                  Clight1Execution.IsShared.IsStExecution.callee isSt callDistinct
-                    ids.release.secondCallTemporary locals temps
-                condition := by rw [decision]; rfl }
-            parameter := Laws.LocalRead.afterEntryPreservation entry parameter isStPreservation
-            argumentCast := rfl
-            classifyGetRc := rfl
-            getRcResolution :=
-              ((Laws.globalEnvironment program runtime isStMemory).toProgramGlobalEnvironment
-                  namesNodup).resolveInternal
-                locals _ _ _ (absent _ getRcDistinct) rfl getRcMember
-            getRcCallee := getRcCallee
-            returnEvaluation :=
-              .binary (.temp (value := Value.int rc.toUInt32)
-                  (by simp [ClightSemantics.TempEnvironment.set])) .constInt
-                (by rw [← equal_one]; rfl)
-            returnCast := castBool_valueOfBool _ _
-            freeLocals := freed }
-      exact positive.callee result callerLocals callerTemps
+          isStMemory countMemory :=
+      getRc.callee ids.release.projection.callTemporary locals
+        (temps.set ids.release.secondCallTemporary
+          (Scalar.valueOfBool (CertiLean.Runtime.RcModel.isSt rc)))
+    let positive :
+        Clight1Execution.IsShared.IsExclusivePositiveExecution (clightModel program runtime)
+          (Laws.Clight1FunctionEntry program runtime)
+          (DataRuntimeHeaderClight.exclusiveIdentifiers ids) (.pointer block Offset.zero)
+          (Scalar.valueOfBool (CertiLean.Runtime.RcModel.isSt rc))
+          (Value.int rc.toUInt32) (Scalar.valueOfBool (rc == 1))
+          (Scalar.valueOfBool (rc == 1))
+          memory entryMemory isStMemory countMemory finalMemory :=
+        { common :=
+            { locals := locals
+              temps := temps
+              entry := entry
+              parameter := parameter
+              secondCallTemporary_ne_objectParameter := secondDistinct
+              callTemporary_ne_objectParameter := callDistinct
+              argumentCast := rfl
+              classifyIsSt := rfl
+              isStResolution := isStResolution
+              isStCallee :=
+                Clight1Execution.IsShared.IsStExecution.callee isSt callDistinct
+                  ids.release.secondCallTemporary locals temps
+              condition := by rw [decision]; rfl }
+          parameter := Laws.LocalRead.afterEntryPreservation entry parameter isStPreservation
+          argumentCast := rfl
+          classifyGetRc := rfl
+          getRcResolution :=
+            ((Laws.globalEnvironment program runtime isStMemory).toProgramGlobalEnvironment
+                namesNodup).resolveInternal
+              locals _ _ _ (absent _ getRcDistinct) rfl getRcMember
+          getRcCallee := getRcCallee
+          returnEvaluation :=
+            .binary (.temp (value := Value.int rc.toUInt32)
+                (by simp [ClightSemantics.TempEnvironment.set])) .constInt
+              (by rw [← equal_one]; rfl)
+          returnCast := castBool_valueOfBool _ _
+          freeLocals := freed }
+    exact positive.callee result callerLocals callerTemps
 
 /--
 On an object whose field encodes the logical count `references`, one complete call of the
 Clight1 `lean_is_exclusive` returns `RefCount.isExclusive references`.
 -/
 theorem exists_isExclusiveExecution_refCount
-    (objectLayout :
-      program.composites ids.release.projection.objectComposite =
-        some ids.release.projection.objectLayout)
-    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
-    (getRcMember :
-      (ids.release.getRc,
-          .function (.internal (DataRuntimeHeaderClight.getRcFunction ids.release))) ∈
-        program.input.definitions)
-    (isStMember :
-      (ids.isSt,
-          .function (.internal (DataRuntimeHeaderClight.isStFunction
-            (DataRuntimeHeaderClight.exclusiveIdentifiers ids)))) ∈
-        program.input.definitions)
-    (secondDistinct :
-      ids.release.secondCallTemporary ≠ ids.release.projection.objectParameter)
-    (callDistinct :
-      ids.release.projection.callTemporary ≠ ids.release.projection.objectParameter)
-    (getRcDistinct : ids.release.getRc ≠ ids.release.projection.objectParameter)
-    (isStDistinct : ids.isSt ≠ ids.release.projection.objectParameter)
-    {memory : Memory.State} {block : Block} {rc : Int32}
     {references : CertiLean.Runtime.RefCount} (encodes : references.Encodes rc)
     (valid : memory.validBlock block)
     (count : DecRef.CountAt memory block Offset.zero rc) :
@@ -352,6 +320,8 @@ theorem exists_isExclusiveExecution_refCount
   rw [encodes.isExclusive]
   exact exists_isExclusiveExecution program runtime objectLayout namesNodup getRcMember
     isStMember secondDistinct callDistinct getRcDistinct isStDistinct valid count
+
+end ExistsIsExclusiveExecution
 
 end Clight1
 

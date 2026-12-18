@@ -782,7 +782,7 @@ structure LoweringData
       finalState.temporaries
   returnType_eq :
     occurrence.loweredFunction.function.returnType =
-      GeneratedMain.objectPointerType context
+      InitializationHeaderClight.objectPointerType context
   callingConvention_eq :
     occurrence.loweredFunction.function.callingConvention =
       Clight.defaultCallingConvention
@@ -848,13 +848,13 @@ theorem LoweringData.nonempty
     · exact builtinTypeLowering
   have expectedResult :
       ToClight.ofType context InitializationClight.objectPointer =
-        .ok (GeneratedMain.objectPointerType context) := by
+        .ok (InitializationHeaderClight.objectPointerType context) := by
     simp [InitializationClight.objectPointer,
       Surface.CType.leanObjectPointer, ToClight.ofType,
-      GeneratedMain.objectPointerType, ToClight.pointerType,
+      InitializationHeaderClight.objectPointerType, ToClight.pointerType,
       Pure.pure, Except.pure, Bind.bind, Except.bind]
   have resultType_eq :
-      resultType = GeneratedMain.objectPointerType context := by
+      resultType = InitializationHeaderClight.objectPointerType context := by
     have result :
         ToClight.ofType context InitializationClight.objectPointer =
           .ok resultType := by
@@ -942,7 +942,7 @@ structure BodyLoweringData
       some {
         sourceName := "res"
         identifier := resultIdentifier
-        type := GeneratedMain.objectPointerType context
+        type := InitializationHeaderClight.objectPointerType context
         kind := .variable
       }
   actionChain :
@@ -958,12 +958,12 @@ structure BodyLoweringData
       some {
         sourceName := "res"
         identifier := resultIdentifier
-        type := GeneratedMain.objectPointerType context
+        type := InitializationHeaderClight.objectPointerType context
         kind := .variable
       }
   functionVariables_eq :
     occurrence.loweredFunction.function.variables = [
-      (resultIdentifier, GeneratedMain.objectPointerType context)
+      (resultIdentifier, InitializationHeaderClight.objectPointerType context)
     ]
 
 /--
@@ -999,10 +999,10 @@ theorem BodyLoweringData.nonempty
     statementChain_cons_decompose chainEq
   have resultType :
       ToClight.ofType context InitializationClight.objectPointer =
-        .ok (GeneratedMain.objectPointerType context) := by
+        .ok (InitializationHeaderClight.objectPointerType context) := by
     simp [InitializationClight.objectPointer,
       Surface.CType.leanObjectPointer, ToClight.ofType,
-      GeneratedMain.objectPointerType, ToClight.pointerType,
+      InitializationHeaderClight.objectPointerType, ToClight.pointerType,
       Pure.pure, Except.pure, Bind.bind, Except.bind]
   cases resultIdentifier_eq :
       context.identifier "res" with
@@ -1029,7 +1029,7 @@ theorem BodyLoweringData.nonempty
           "res" {
             sourceName := "res"
             identifier := resultIdentifier
-            type := GeneratedMain.objectPointerType context
+            type := InitializationHeaderClight.objectPointerType context
             kind := .variable
           }
           (GeneratedMain.StatementChain.lowering actionChain)
@@ -1045,7 +1045,7 @@ theorem BodyLoweringData.nonempty
       have functionVariables_eq :
           occurrence.loweredFunction.function.variables = [
             (resultIdentifier,
-              GeneratedMain.objectPointerType context)
+              InitializationHeaderClight.objectPointerType context)
           ] := by
         calc
           occurrence.loweredFunction.function.variables =
@@ -1055,7 +1055,7 @@ theorem BodyLoweringData.nonempty
             rw [actionVariables]
           _ = [
               (resultIdentifier,
-                GeneratedMain.objectPointerType context)
+                InitializationHeaderClight.objectPointerType context)
             ] := by
               rw [declarationVariables,
                 data.parameterState_variables_eq]
@@ -1540,15 +1540,13 @@ structure InitializerLocalBindings
       some {
         sourceName := "res"
         identifier := data.body.resultIdentifier
-        type := GeneratedMain.objectPointerType context
+        type := InitializationHeaderClight.objectPointerType context
         kind := .variable
       }
 
-/--
-The exact parameter and result bindings survive the declaration, initialization
-guard, and initialized-flag write preceding the generated initializer tail.
--/
-theorem LoweringData.initializerBindingsAfterSetInitialized
+section InitializerBindingsAfterSetInitialized
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1562,6 +1560,15 @@ theorem LoweringData.initializerBindingsAfterSetInitialized
         output resolved runtime context header main}
     {occurrence : SelectedOccurrence executable}
     (data : LoweringData occurrence)
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence data
+
+/--
+The exact parameter and result bindings survive the declaration, initialization
+guard, and initialized-flag write preceding the generated initializer tail.
+-/
+theorem LoweringData.initializerBindingsAfterSetInitialized
     (shape : PhaseBodyShape occurrence) :
     InitializerLocalBindings data
       (data.phaseBody shape).afterSetInitialized := by
@@ -1604,7 +1611,7 @@ theorem LoweringData.initializerBindingsAfterSetInitialized
         some {
           sourceName := "res"
           identifier := data.body.resultIdentifier
-          type := GeneratedMain.objectPointerType context
+          type := InitializationHeaderClight.objectPointerType context
           kind := .variable
         } :=
     (ToClight.lowerStatement_preservesLocal context _)
@@ -1616,7 +1623,7 @@ theorem LoweringData.initializerBindingsAfterSetInitialized
         some {
           sourceName := "res"
           identifier := data.body.resultIdentifier
-          type := GeneratedMain.objectPointerType context
+          type := InitializationHeaderClight.objectPointerType context
           kind := .variable
         } :=
     (ToClight.lowerStatement_preservesLocal context _)
@@ -1630,19 +1637,6 @@ The exact parameter and result bindings also survive the runtime-initializer
 call that precedes the imported initializer calls.
 -/
 theorem LoweringData.initializerBindingsAfterRuntimeInitialization
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
-    (data : LoweringData occurrence)
     (shape : PhaseBodyShape occurrence) :
     InitializerLocalBindings data
       (data.phaseBody shape).afterRuntimeInitialization := by
@@ -1664,6 +1658,8 @@ theorem LoweringData.initializerBindingsAfterRuntimeInitialization
         (data.phaseBody shape).runtimeInitializationLowering
         afterSetInitialized.result
   }
+
+end InitializerBindingsAfterSetInitialized
 
 /--
 The exact three checked lowering transitions emitted for one imported module
@@ -1699,11 +1695,9 @@ structure ImportedCallLoweringData
       InitializationClight.decrementResult.toSurface).run afterGuard =
       .ok (decrementStatement, finalState)
 
-/--
-The imported call-valued assignment preserves both exact generated local
-bindings.
--/
-theorem ImportedCallLoweringData.bindingsAfterAssignment
+section BindingsAfterAssignment
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1721,6 +1715,15 @@ theorem ImportedCallLoweringData.bindingsAfterAssignment
     {initialState finalState : ToClight.State}
     (lowering :
       ImportedCallLoweringData context name initialState finalState)
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence data name initialState finalState lowering
+
+/--
+The imported call-valued assignment preserves both exact generated local
+bindings.
+-/
+theorem ImportedCallLoweringData.bindingsAfterAssignment
     (bindings : InitializerLocalBindings data initialState) :
     InitializerLocalBindings data lowering.afterAssignment := by
   exact {
@@ -1740,23 +1743,6 @@ theorem ImportedCallLoweringData.bindingsAfterAssignment
 The imported error-test guard preserves both exact generated local bindings.
 -/
 theorem ImportedCallLoweringData.bindingsAfterGuard
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
-    {data : LoweringData occurrence}
-    {name : String}
-    {initialState finalState : ToClight.State}
-    (lowering :
-      ImportedCallLoweringData context name initialState finalState)
     (bindings : InitializerLocalBindings data initialState) :
     InitializerLocalBindings data lowering.afterGuard := by
   let afterAssignment :=
@@ -1778,23 +1764,6 @@ theorem ImportedCallLoweringData.bindingsAfterGuard
 One imported initializer group preserves both exact generated local bindings.
 -/
 theorem ImportedCallLoweringData.preserveInitializerBindings
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
-    {data : LoweringData occurrence}
-    {name : String}
-    {initialState finalState : ToClight.State}
-    (lowering :
-      ImportedCallLoweringData context name initialState finalState)
     (bindings : InitializerLocalBindings data initialState) :
     InitializerLocalBindings data finalState := by
   let afterGuard :=
@@ -1811,6 +1780,8 @@ theorem ImportedCallLoweringData.preserveInitializerBindings
         finalState "res" _
         lowering.decrementLowering afterGuard.result
   }
+
+end BindingsAfterAssignment
 
 /-- The exact Clight expression denoting the generated `builtin` parameter. -/
 def builtinExpression
@@ -1858,7 +1829,7 @@ structure ImportedAssignmentLoweringData
     context.identifier name = some functionIdentifier
   freshLowering :
     (ToClight.freshTemporary context
-      (GeneratedMain.objectPointerType context)).run initialState =
+      (InitializationHeaderClight.objectPointerType context)).run initialState =
         .ok (resultTemporary, lowering.afterAssignment)
   statement_eq :
     lowering.assignmentStatement =
@@ -1872,7 +1843,7 @@ structure ImportedAssignmentLoweringData
           (GeneratedMain.resultExpression context
             data.body.resultIdentifier)
           (.tempVariable resultTemporary
-            (GeneratedMain.objectPointerType context)))
+            (InitializationHeaderClight.objectPointerType context)))
 
 /--
 Peel the literal assignment, error test, and decrement lowerings from the

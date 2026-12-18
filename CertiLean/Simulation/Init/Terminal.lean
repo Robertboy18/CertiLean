@@ -306,11 +306,9 @@ structure ResolvedInternalHeaderTarget
   calledFunction_eq :
     target.calledFunction = .internal function
 
-/--
-For every initialization-header boundary certificate of `context` and `header` with identifiers
-`ids`, the box-function identifier of the terminal return lowering `exact` is `ids.box`.
--/
-theorem OkZeroFinalReturnLoweringData.boxIdentifier_eq_header
+section BoxIdentifierEqHeader
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -327,6 +325,15 @@ theorem OkZeroFinalReturnLoweringData.boxIdentifier_eq_header
     {shape : PhaseBodyShape occurrence}
     (exact : OkZeroFinalReturnLoweringData data shape)
     {ids : InitializationHeaderClight.Identifiers}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence data shape exact ids
+
+/--
+For every initialization-header boundary certificate of `context` and `header` with identifiers
+`ids`, the box-function identifier of the terminal return lowering `exact` is `ids.box`.
+-/
+theorem OkZeroFinalReturnLoweringData.boxIdentifier_eq_header
     (certificate :
       Clight1.RuntimeHeader.InitializationBoundaryCertificate
         context header ids) :
@@ -342,22 +349,6 @@ For every initialization-header boundary certificate of `context` and `header` w
 `ids`, the `mkOk`-function identifier of the terminal return lowering `exact` is `ids.mkOk`.
 -/
 theorem OkZeroFinalReturnLoweringData.mkOkIdentifier_eq_header
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
-    {data : LoweringData occurrence}
-    {shape : PhaseBodyShape occurrence}
-    (exact : OkZeroFinalReturnLoweringData data shape)
-    {ids : InitializationHeaderClight.Identifiers}
     (certificate :
       Clight1.RuntimeHeader.InitializationBoundaryCertificate
         context header ids) :
@@ -367,6 +358,8 @@ theorem OkZeroFinalReturnLoweringData.mkOkIdentifier_eq_header
   rw [certificate.mkOkIdentifier_eq] at identifier_eq
   exact
     (Option.some.inj identifier_eq).symm
+
+end BoxIdentifierEqHeader
 
 /--
 Resolve the exact `lean_box` identifier emitted in the initializer to the
@@ -411,7 +404,7 @@ noncomputable def OkZeroFinalReturnLoweringData.boxTargetInAdapter
       exact.expression.boxFunctionIdentifier
       (Clight1.InitializationHeader.boxFunction context ids)
       [InitializationHeaderClight.sizeType context]
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention := by
   have assembledMember :
       (ids.box,
@@ -448,7 +441,7 @@ noncomputable def OkZeroFinalReturnLoweringData.boxTargetInAdapter
           (.internal
             (Clight1.InitializationHeader.boxFunction context ids)) =
         .function [InitializationHeaderClight.sizeType context]
-          (GeneratedMain.objectPointerType context)
+          (InitializationHeaderClight.objectPointerType context)
           Clight.defaultCallingConvention := by
     rfl
   let target :=
@@ -507,8 +500,8 @@ noncomputable def OkZeroFinalReturnLoweringData.mkOkTargetInAdapter
     ResolvedInternalHeaderTarget model allocation.locals temps memory
       exact.expression.mkOkFunctionIdentifier
       (Clight1.InitializationHeader.mkOkFunction context ids)
-      [GeneratedMain.objectPointerType context]
-      (GeneratedMain.objectPointerType context)
+      [InitializationHeaderClight.objectPointerType context]
+      (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention := by
   have assembledMember :
       (ids.mkOk,
@@ -544,8 +537,8 @@ noncomputable def OkZeroFinalReturnLoweringData.mkOkTargetInAdapter
       ClightSemantics.fundefType
           (.internal
             (Clight1.InitializationHeader.mkOkFunction context ids)) =
-        .function [GeneratedMain.objectPointerType context]
-          (GeneratedMain.objectPointerType context)
+        .function [InitializationHeaderClight.objectPointerType context]
+          (InitializationHeaderClight.objectPointerType context)
           Clight.defaultCallingConvention := by
     rfl
   let target :=
@@ -705,8 +698,8 @@ structure FinalReturnBoxCall
       argumentValue resultValue initialMemory boxMemory
   resultCast :
     model.cast resultValue
-        (GeneratedMain.objectPointerType context)
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         boxMemory =
       some resultValue
 
@@ -757,7 +750,7 @@ structure FinalReturnExecutionResources
   returnedValue : model.Value
   returnCast :
     model.cast mkOkResultValue
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         occurrence.loweredFunction.function.returnType secondMemory =
       some returnedValue
   freeLocals :
@@ -842,14 +835,14 @@ noncomputable def FinalReturnExecutionResources.toSequential
       (boxFunction context exact.expression.boxFunctionIdentifier)
       [EntryAdapter.zeroArgument]
       [InitializationHeaderClight.sizeType context]
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention
       exact.expression.mkOkTemporary
       (mkOkFunction context exact.expression.mkOkFunctionIdentifier)
       [.tempVariable exact.expression.boxTemporary
-        (GeneratedMain.objectPointerType context)]
-      [GeneratedMain.objectPointerType context]
-      (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)]
+      [InitializationHeaderClight.objectPointerType context]
+      (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention := by
   let boxTarget :=
     _root_.CertiLean.EmitC.InitializationTerminalExecution.OkZeroFinalReturnLoweringData.boxTargetInAdapter
@@ -869,19 +862,19 @@ noncomputable def FinalReturnExecutionResources.toSequential
             (mkOkFunction context
               exact.expression.mkOkFunctionIdentifier)
             [.tempVariable exact.expression.boxTemporary
-              (GeneratedMain.objectPointerType context)])
+              (InitializationHeaderClight.objectPointerType context)])
           (.sequence
             (.return
               (some
                 (.tempVariable exact.expression.mkOkTemporary
-                  (GeneratedMain.objectPointerType context))))
+                  (InitializationHeaderClight.objectPointerType context))))
             continuation))
         allocation.locals temps initialMemory boxMemory
         exact.expression.boxTemporary
         (boxFunction context exact.expression.boxFunctionIdentifier)
         [EntryAdapter.zeroArgument]
         [InitializationHeaderClight.sizeType context]
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         Clight.defaultCallingConvention := by
     refine {
       calledFunction := boxTarget.target.calledFunction
@@ -913,16 +906,16 @@ noncomputable def FinalReturnExecutionResources.toSequential
           (.return
             (some
               (.tempVariable exact.expression.mkOkTemporary
-                (GeneratedMain.objectPointerType context))))
+                (InitializationHeaderClight.objectPointerType context))))
           continuation)
         allocation.locals
         (temps.set exact.expression.boxTemporary first.resultValue)
         boxMemory secondMemory exact.expression.mkOkTemporary
         (mkOkFunction context exact.expression.mkOkFunctionIdentifier)
         [.tempVariable exact.expression.boxTemporary
-          (GeneratedMain.objectPointerType context)]
-        [GeneratedMain.objectPointerType context]
-        (GeneratedMain.objectPointerType context)
+          (InitializationHeaderClight.objectPointerType context)]
+        [InitializationHeaderClight.objectPointerType context]
+        (InitializationHeaderClight.objectPointerType context)
         Clight.defaultCallingConvention := by
     refine {
       calledFunction := mkOkTarget.target.calledFunction

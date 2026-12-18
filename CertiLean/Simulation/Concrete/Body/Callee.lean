@@ -470,16 +470,9 @@ theorem framedLocatedRecursive
 
 end CalleeBodyReadyWith
 
-/--
-**The framed simulation of a certified body that reads ground statics.**
+section FramedLocatedRecursive
 
-`CalleeBodyReadyWith.framedLocatedRecursive` at no once cell (`CalleeBodyReadyAt`): every body
-certified by `CalleeBodyReadyAt … false pointers` has a `FramedLocatedRecursive` simulation in
-`callee.lowered` when the table `pointers` with the values `staticValue` is placed at the root
-(`StaticValues.PlacedAt`, at the signatures of the context of `callee`) and every call of the
-name of an entry under `R` returns its value (`reads`).
--/
-theorem CalleeBodyReadyAt.framedLocatedRecursive
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -509,6 +502,21 @@ theorem CalleeBodyReadyAt.framedLocatedRecursive
       (∃ d ∈ P, d.name = callee.declaration.name) → (∃ d ∈ P, d.name ≠ callee.declaration.name) →
         CallsRefineEntries program runtime projectionIds P functions R)
     {code : Code .impure}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds P primitives functions callee checkedProgramInput baseContext_eq R
+    closed refined entries code
+
+/--
+**The framed simulation of a certified body that reads ground statics.**
+
+`CalleeBodyReadyWith.framedLocatedRecursive` at no once cell (`CalleeBodyReadyAt`): every body
+certified by `CalleeBodyReadyAt … false pointers` has a `FramedLocatedRecursive` simulation in
+`callee.lowered` when the table `pointers` with the values `staticValue` is placed at the root
+(`StaticValues.PlacedAt`, at the signatures of the context of `callee`) and every call of the
+name of an entry under `R` returns its value (`reads`).
+-/
+theorem CalleeBodyReadyAt.framedLocatedRecursive
     {pointers : List (Name × Clight.Ident)}
     (ready :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee false
@@ -554,35 +562,6 @@ entry locals, root world, `reserved` blocks, root memory, join environment and s
 is `CalleeBodyReadyAt.framedLocatedRecursive` at the empty table (`StaticValues.placed_nil`).
 -/
 theorem CalleeBodyReady.framedLocatedRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime}
-    (checkedProgramInput : program.input = certified.program)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    {R : Source.CallRel (Runtime.model primitives)}
-    (closed :
-      ∀ name arguments state finalState result, R name arguments state finalState result →
-        Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
-          Source.Model.leave name arguments state finalState result)
-    (refined : CallsRefine program runtime projectionIds P functions R)
-    (entries :
-      (∃ d ∈ P, d.name = callee.declaration.name) → (∃ d ∈ P, d.name ≠ callee.declaration.name) →
-        CallsRefineEntries program runtime projectionIds P functions R)
-    {code : Code .impure}
     (ready :
       CalleeBodyReady certified program runtime projectionIds P primitives functions callee code)
     {returnType : Expr}
@@ -601,6 +580,8 @@ theorem CalleeBodyReady.framedLocatedRecursive
   CalleeBodyReadyAt.framedLocatedRecursive checkedProgramInput baseContext_eq closed refined entries
     ready returnsReady (staticValue := fun _ => .tagged 0) (StaticValues.placed_nil _ _ _ _ _)
     fun _ member => nomatch member
+
+end FramedLocatedRecursive
 
 /--
 **A module callee from a certified body.**
@@ -796,6 +777,27 @@ theorem outside_of_eq_none
     rw [← same, (callees d member).functionLookup] at unmapped
     exact nomatch unmapped
 
+section LowerRefinesOfCallsRefine
+
+variable
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
+    (checkedProgramInput : program.input = certified.program)
+    (callees :
+      ∀ d ∈ P,
+        ReadyCallee certified program runtime projectionIds P
+          (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions d)
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds P primitives functions checkedProgramInput callees
+
 /--
 **The lowering of a module refines its impure LCNF bodies (claim level 1).**
 
@@ -817,20 +819,6 @@ Then:
   `result`, which has the generated type of `d`'s result type.
 -/
 theorem lower_refines_of_callsRefine
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-    (checkedProgramInput : program.input = certified.program)
-    (callees :
-      ∀ d ∈ P,
-        ReadyCallee certified program runtime projectionIds P
-          (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions d)
     (outside :
       ∀ name arguments state finalState result,
         primitives.call name arguments state finalState result → ∀ d ∈ P, d.name ≠ name)
@@ -874,20 +862,6 @@ every terminating run of the body of a declaration of `P` that `functions` maps,
 arguments of the parameter types, is a `ClightCallRun` of its function.
 -/
 theorem lower_refines
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-    (checkedProgramInput : program.input = certified.program)
-    (callees :
-      ∀ d ∈ P,
-        ReadyCallee certified program runtime projectionIds P
-          (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions d)
     (primitiveCalls :
       ∀ name arguments state finalState result,
         primitives.call name arguments state finalState result → functions name = none) :
@@ -914,20 +888,6 @@ callees, where no primitive call answers the name of a declaration of `P` becaus
 it (`outside_of_eq_none`).
 -/
 theorem lower_refines_entries
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-    (checkedProgramInput : program.input = certified.program)
-    (callees :
-      ∀ d ∈ P,
-        ReadyCallee certified program runtime projectionIds P
-          (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions d)
     (primitiveCalls :
       ∀ name arguments state finalState result,
         primitives.call name arguments state finalState result → functions name = none) :
@@ -935,5 +895,7 @@ theorem lower_refines_entries
   callsRefineEntries_of_entriesCallees (outside_of_eq_none callees primitiveCalls)
     (CallsRefine.of_eq_none primitiveCalls) fun d member =>
       (callees d member).entriesCallee checkedProgramInput
+
+end LowerRefinesOfCallsRefine
 
 end CertiLean.CompCert.V318.Concrete.Runtime

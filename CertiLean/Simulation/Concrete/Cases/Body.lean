@@ -148,7 +148,29 @@ theorem ofStraightLine
 
 end CasesLineReady
 
-namespace LocatedEntryRelation
+section CasesLineRecursive
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {functionDeclaration : Decl .impure}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives projectionIds functionDeclaration directContext lowered
 
 /--
 **Recursive simulation of bodies with ifs and switches on bytes.**
@@ -167,24 +189,7 @@ declaration, the emitted function shadows no runtime helper, `boxHeader` and
 `lean_unsigned_to_nat`, and `literalRefinement` states that every literal step
 of `primitives` is a concrete `LiteralEvaluation`.
 -/
-theorem casesLineRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
+theorem LocatedEntryRelation.casesLineRecursive
     {functionContinuation executionContinuation :
       ClightSemantics.Continuation (clightModel program runtime)}
     {targetLocals :
@@ -301,10 +306,6 @@ theorem casesLineRecursive
                 (executionContinuation := armContinuation)
                 armLocated sourceTyped rootExtension armExecution)
 
-end LocatedEntryRelation
-
-namespace LocatedRoot
-
 /--
 **World-indexed bodies with ifs and switches on bytes.**
 
@@ -316,24 +317,7 @@ result `sourceResult` has an exact generated-body certificate for that same
 world extends. It is `body_of_located` with the simulation
 `LocatedEntryRelation.casesLineRecursive`, whose premises are the remaining ones.
 -/
-theorem body_of_casesLine
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
+theorem LocatedRoot.body_of_casesLine
     {continuation :
       ClightSemantics.Continuation (clightModel program runtime)}
     {entryLocals :
@@ -396,6 +380,6 @@ theorem body_of_casesLine
       literalRefinement ready located sourceTyped rootExtension
       sourceExecution
 
-end LocatedRoot
+end CasesLineRecursive
 
 end CertiLean.CompCert.V318.Concrete.Runtime

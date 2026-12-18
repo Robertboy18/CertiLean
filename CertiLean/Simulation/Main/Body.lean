@@ -529,7 +529,7 @@ structure InitializationPrefixExecutionResources
         data.moduleFunctionIdentifier)
       [ScalarClight.one]
       [ScalarClight.uint8Type]
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention
       (GeneratedMain.resultExpression context
         data.resultIdentifier)
@@ -580,8 +580,9 @@ def InitializationPrefixExecutionResources.finalTemps
       data.moduleResultTemporary
       resources.initializeModule.resultValue
 
-/-- The lowered `lean_setup_args` statement is not `skip`. -/
-theorem InitializationPrefixLoweringData.setupStatement_ne_skip
+section SetupStatementNeSkip
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -595,6 +596,12 @@ theorem InitializationPrefixLoweringData.setupStatement_ne_skip
         output resolved runtime context header main}
     {occurrence : EntryAdapter.MainOccurrence executable}
     {certificate : GeneratedMain.Certificate occurrence}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence certificate
+
+/-- The lowered `lean_setup_args` statement is not `skip`. -/
+theorem InitializationPrefixLoweringData.setupStatement_ne_skip
     (data : InitializationPrefixLoweringData certificate) :
     data.setupStatement ≠ .skip := by
   rw [data.setupStatement_eq]
@@ -603,19 +610,6 @@ theorem InitializationPrefixLoweringData.setupStatement_ne_skip
 
 /-- The lowered module-initializer statement is not `skip`. -/
 theorem InitializationPrefixLoweringData.initializeModuleStatement_ne_skip
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate) :
     data.initializeModuleStatement ≠ .skip := by
   rw [data.initializeModuleStatement_eq]
@@ -624,24 +618,13 @@ theorem InitializationPrefixLoweringData.initializeModuleStatement_ne_skip
 
 /-- The lowered `lean_io_mark_end_initialization` statement is not `skip`. -/
 theorem InitializationPrefixLoweringData.markStatement_ne_skip
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate) :
     data.markStatement ≠ .skip := by
   rw [data.markStatement_eq]
   intro equality
   cases equality
+
+end SetupStatementNeSkip
 
 /--
 Execute the exact checked-Clight initialization prefix emitted by Lean's
@@ -735,9 +718,9 @@ def InitializationPrefixExecutionResources.statementPrefix
   exact SemanticBridge.StatementPrefixExecution.prependSkip
     setupTail data.declarationLowering
 
-/-- The Clight statements of the executed prefix are `skip` (the result declaration), the `lean_setup_args` statement,
-the module-initializer statement and the mark statement. -/
-theorem InitializationPrefixExecutionResources.statementPrefix_clightStatements
+section StatementPrefixClightStatements
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -754,6 +737,13 @@ theorem InitializationPrefixExecutionResources.statementPrefix_clightStatements
     {data : InitializationPrefixLoweringData certificate}
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence certificate data model functionEntry
+
+/-- The Clight statements of the executed prefix are `skip` (the result declaration), the `lean_setup_args` statement,
+the module-initializer statement and the mark statement. -/
+theorem InitializationPrefixExecutionResources.statementPrefix_clightStatements
     {caller : Clight.Function}
     {continuation : ClightSemantics.Continuation model}
     {locals : ClightSemantics.LocalEnvironment model}
@@ -773,22 +763,6 @@ theorem InitializationPrefixExecutionResources.statementPrefix_clightStatements
 /-- The body of the lowered generated `main` is `Clight.Statement.sourceSeq` of the prefix statements followed by
 `data.suffix`. -/
 theorem InitializationPrefixExecutionResources.functionBody_eq
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
     {caller : Clight.Function}
     {continuation : ClightSemantics.Continuation model}
     {locals : ClightSemantics.LocalEnvironment model}
@@ -810,22 +784,6 @@ initialization prefix. The terminal statement is the exact checked-Clight
 suffix beginning with Lean's success/failure conditional.
 -/
 theorem InitializationPrefixExecutionResources.generatedMainExecution
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
     {continuation : ClightSemantics.Continuation model}
     {locals : ClightSemantics.LocalEnvironment model}
     {initialTemps : ClightSemantics.TempEnvironment model}
@@ -846,6 +804,8 @@ theorem InitializationPrefixExecutionResources.generatedMainExecution
   rw [resources.functionBody_eq]
   exact resources.statementPrefix.execution
 
+end StatementPrefixClightStatements
+
 /--
 `Cutil.sseq` retains an ordinary Clight sequence whenever neither side is
 `skip`.
@@ -859,8 +819,9 @@ theorem sourceSequence_eq_sequence_of_ne_skip
   cases left <;> cases right <;>
     simp_all [Clight.Statement.sourceSequence]
 
-/-- The lowered post-initialization conditional is not `skip`. -/
-theorem InitializationPrefixLoweringData.runAfterInitializationStatement_ne_skip
+section RunAfterInitializationStatementNeSkip
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -874,6 +835,12 @@ theorem InitializationPrefixLoweringData.runAfterInitializationStatement_ne_skip
         output resolved runtime context header main}
     {occurrence : EntryAdapter.MainOccurrence executable}
     {certificate : GeneratedMain.Certificate occurrence}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence certificate
+
+/-- The lowered post-initialization conditional is not `skip`. -/
+theorem InitializationPrefixLoweringData.runAfterInitializationStatement_ne_skip
     (data : InitializationPrefixLoweringData certificate) :
     data.runAfterInitializationStatement ≠ .skip := by
   apply lowerBlockSkipIfThenElse_ne_skip
@@ -882,19 +849,6 @@ theorem InitializationPrefixLoweringData.runAfterInitializationStatement_ne_skip
 
 /-- Given its exact lowering data, the lowered `lean_finalize_task_manager` statement is not `skip`. -/
 theorem InitializationPrefixLoweringData.finalizeTaskManagerStatement_ne_skip
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate)
     (exact : FinalizeTaskManagerLoweringData data) :
     data.finalizeTaskManagerStatement ≠ .skip := by
@@ -904,19 +858,6 @@ theorem InitializationPrefixLoweringData.finalizeTaskManagerStatement_ne_skip
 
 /-- The lowered final result conditional is not `skip`. -/
 theorem InitializationPrefixLoweringData.returnResultStatement_ne_skip
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate) :
     data.returnResultStatement ≠ .skip := by
   rw [data.returnResult.statement_eq]
@@ -926,19 +867,6 @@ theorem InitializationPrefixLoweringData.returnResultStatement_ne_skip
 /-- Given the task-manager finalization lowering data, `sourceSeq data.suffix` is the right-nested sequence of the
 post-initialization, finalization and result statements. -/
 theorem InitializationPrefixLoweringData.suffix_eq_nested_sequence
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate)
     (finalizeLowering : FinalizeTaskManagerLoweringData data) :
     Clight.Statement.sourceSeq data.suffix =
@@ -977,6 +905,8 @@ theorem InitializationPrefixLoweringData.suffix_eq_nested_sequence
     (.sequence data.finalizeTaskManagerStatement
       data.returnResultStatement)
     run_ne_skip finalAndReturn_ne_skip
+
+end RunAfterInitializationStatementNeSkip
 
 /--
 Execution resources for the retained three-statement suffix of
@@ -1289,10 +1219,10 @@ theorem initializationSection_loweredFunctionType
           parameterLowering)
   have expectedResultType :
       ToClight.ofType context InitializationClight.objectPointer =
-        .ok (GeneratedMain.objectPointerType context) := by
+        .ok (InitializationHeaderClight.objectPointerType context) := by
     simp [InitializationClight.objectPointer,
       Surface.CType.leanObjectPointer, ToClight.ofType,
-      GeneratedMain.objectPointerType, ToClight.pointerType,
+      InitializationHeaderClight.objectPointerType, ToClight.pointerType,
       Pure.pure, Except.pure, Bind.bind, Except.bind]
   have resultTypeEq :
       ToClight.ofType context InitializationClight.objectPointer =
@@ -1301,18 +1231,16 @@ theorem initializationSection_loweredFunctionType
       resultLowering
   rw [expectedResultType] at resultTypeEq
   have resultType_eq :
-      resultType = GeneratedMain.objectPointerType context :=
+      resultType = InitializationHeaderClight.objectPointerType context :=
     (Except.ok.inj resultTypeEq).symm
   rw [lowered_eq]
   simp only [ClightSemantics.functionType]
   rw [parameterTypes, resultType_eq]
   rfl
 
-/--
-Lowering generated `main`'s two parameters leaves the automatic-variable
-list empty. Parameters occupy their own Clight function field.
--/
-theorem certificate_parameterState_variables_eq
+section CertificateParameterStateVariablesEq
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1325,6 +1253,15 @@ theorem certificate_parameterState_variables_eq
       Program.ExecutableCertificate moduleName declarationNames
         output resolved runtime context header main}
     {occurrence : EntryAdapter.MainOccurrence executable}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence
+
+/--
+Lowering generated `main`'s two parameters leaves the automatic-variable
+list empty. Parameters occupy their own Clight function field.
+-/
+theorem certificate_parameterState_variables_eq
     (certificate : GeneratedMain.Certificate occurrence) :
     certificate.parameterState.variables = [] := by
   obtain ⟨argcIdentifier, argvIdentifier, afterArgc,
@@ -1361,30 +1298,18 @@ Immediately before generated `main` tests its final result, `res` is the only
 Clight automatic variable accumulated so far.
 -/
 theorem InitializationPrefixLoweringData.afterFinalizeTaskManager_variables_eq
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
     {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate) :
     data.afterFinalizeTaskManager.variables = [
       (data.resultIdentifier,
-        GeneratedMain.objectPointerType context)
+        InitializationHeaderClight.objectPointerType context)
     ] := by
   have resultType :
       ToClight.ofType context EntryPointClight.objectPointer =
-        .ok (GeneratedMain.objectPointerType context) := by
+        .ok (InitializationHeaderClight.objectPointerType context) := by
     simp [EntryPointClight.objectPointer,
       Surface.CType.leanObjectPointer, ToClight.ofType,
-      GeneratedMain.objectPointerType, ToClight.pointerType,
+      InitializationHeaderClight.objectPointerType, ToClight.pointerType,
       Pure.pure, Except.pure, Bind.bind, Except.bind]
   have declarationVariables :=
     ToClight.lower_declaration_without_initializer_variables_eq
@@ -1425,13 +1350,15 @@ theorem InitializationPrefixLoweringData.afterFinalizeTaskManager_variables_eq
     _ = data.afterDeclaration.variables :=
       setupVariables
     _ = ToClight.addVariable (data.resultIdentifier,
-          GeneratedMain.objectPointerType context)
+          InitializationHeaderClight.objectPointerType context)
         certificate.parameterState.variables :=
       declarationVariables
     _ = [
         (data.resultIdentifier,
-          GeneratedMain.objectPointerType context)
+          InitializationHeaderClight.objectPointerType context)
       ] := by rw [certificate_parameterState_variables_eq certificate]; rfl
+
+end CertificateParameterStateVariablesEq
 
 /--
 Automatic-variable layout recovered from the complete generated-main
@@ -1460,12 +1387,12 @@ structure GeneratedMainVariableLoweringData
     certificate.finalState.variables = [
       (returnIdentifier, EntryAdapter.signedIntType),
       (data.resultIdentifier,
-        GeneratedMain.objectPointerType context)
+        InitializationHeaderClight.objectPointerType context)
     ]
   functionVariables_eq :
     occurrence.loweredFunction.function.variables = [
       (data.resultIdentifier,
-        GeneratedMain.objectPointerType context),
+        InitializationHeaderClight.objectPointerType context),
       (returnIdentifier, EntryAdapter.signedIntType)
     ]
 
@@ -1582,7 +1509,7 @@ theorem GeneratedMainVariableLoweringData.nonempty
       certificate.finalState.variables = [
         (returnIdentifier, EntryAdapter.signedIntType),
         (data.resultIdentifier,
-          GeneratedMain.objectPointerType context)
+          InitializationHeaderClight.objectPointerType context)
       ] := by
     calc
       certificate.finalState.variables =
@@ -1609,7 +1536,7 @@ theorem GeneratedMainVariableLoweringData.nonempty
       _ = [
           (returnIdentifier, EntryAdapter.signedIntType),
           (data.resultIdentifier,
-            GeneratedMain.objectPointerType context)
+            InitializationHeaderClight.objectPointerType context)
         ] := by
         rw [data.afterFinalizeTaskManager_variables_eq]
         exact ToClight.addVariable_of_not_mem fun member => by
@@ -1617,7 +1544,7 @@ theorem GeneratedMainVariableLoweringData.nonempty
   have functionVariables :
       occurrence.loweredFunction.function.variables = [
         (data.resultIdentifier,
-          GeneratedMain.objectPointerType context),
+          InitializationHeaderClight.objectPointerType context),
         (returnIdentifier, EntryAdapter.signedIntType)
       ] := by
     calc
@@ -1626,7 +1553,7 @@ theorem GeneratedMainVariableLoweringData.nonempty
         rw [certificate.lowered_eq]
       _ = [
           (data.resultIdentifier,
-            GeneratedMain.objectPointerType context),
+            InitializationHeaderClight.objectPointerType context),
           (returnIdentifier, EntryAdapter.signedIntType)
         ] := by simp [finalStateVariablesEq]
   exact ⟨{
@@ -1656,11 +1583,9 @@ noncomputable def InitializationPrefixLoweringData.variableLowering
     GeneratedMainVariableLoweringData data :=
   Classical.choice (GeneratedMainVariableLoweringData.nonempty data)
 
-/--
-The two checked parameters of the selected generated `main` use the exact
-identifiers already recovered by the statement-level lowering certificate.
--/
-theorem InitializationPrefixLoweringData.functionParameters_eq
+section FunctionParametersEq
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1674,6 +1599,15 @@ theorem InitializationPrefixLoweringData.functionParameters_eq
         output resolved runtime context header main}
     {occurrence : EntryAdapter.MainOccurrence executable}
     {certificate : GeneratedMain.Certificate occurrence}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence certificate
+
+/--
+The two checked parameters of the selected generated `main` use the exact
+identifiers already recovered by the statement-level lowering certificate.
+-/
+theorem InitializationPrefixLoweringData.functionParameters_eq
     (data : InitializationPrefixLoweringData certificate) :
     occurrence.loweredFunction.function.parameters = [
       (data.argcIdentifier, EntryAdapter.signedIntType),
@@ -1700,19 +1634,6 @@ because they arise from four distinct source spellings through the checked
 identifier table.
 -/
 theorem GeneratedMainVariableLoweringData.allocationNamesNodup
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
     {data : InitializationPrefixLoweringData certificate}
     (variables : GeneratedMainVariableLoweringData data)
     (sourceIdentifiersInjective :
@@ -1747,5 +1668,7 @@ theorem GeneratedMainVariableLoweringData.allocationNamesNodup
   rw [data.functionParameters_eq, variables.functionVariables_eq]
   simp [List.nodup_cons, argc_ne_argv, argc_ne_res, argc_ne_ret,
     argv_ne_res, argv_ne_ret, res_ne_ret]
+
+end FunctionParametersEq
 
 end CertiLean.EmitC.GeneratedMainSimulation

@@ -391,12 +391,12 @@ theorem Readiness.preserveExistingBlocks
         (by
           change
             Memory.dereferenceLocation
-                (GeneratedMain.objectPointerType context) later
+                (InitializationHeaderClight.objectPointerType context) later
                 functionEntryResources.allocationResources.resultBlock
                 Offset.zero .full =
               some value
           rw [← preservation.dereferenceLocation
-            valid (GeneratedMain.objectPointerType context)
+            valid (InitializationHeaderClight.objectPointerType context)
             Offset.zero .full]
           exact earlierDereference)
     casted := readiness.casted
@@ -489,7 +489,7 @@ structure Resources
         LP64ClightContext.context functionIdentifier)
       [GeneratedMain.resultExpression
         LP64ClightContext.context resultIdentifier]
-      [GeneratedMain.objectPointerType LP64ClightContext.context]
+      [InitializationHeaderClight.objectPointerType LP64ClightContext.context]
       EmitC.ScalarClight.boolType
       Clight.defaultCallingConvention
   resultValue_eq :
@@ -592,7 +592,7 @@ theorem ofRepresentation
           LP64ClightContext.context resultIdentifier]
         [InlineHeaderClight.objectPointerType ids] [value] := by
     have objectPointerType_eq :
-        GeneratedMain.objectPointerType LP64ClightContext.context =
+        InitializationHeaderClight.objectPointerType LP64ClightContext.context =
           InlineHeaderClight.objectPointerType ids := by
       rfl
     simpa only [objectPointerType_eq] using
@@ -620,7 +620,7 @@ theorem ofRepresentation
           LP64ClightContext.context functionIdentifier)
         [GeneratedMain.resultExpression
           LP64ClightContext.context resultIdentifier]
-        [GeneratedMain.objectPointerType LP64ClightContext.context]
+        [InitializationHeaderClight.objectPointerType LP64ClightContext.context]
         EmitC.ScalarClight.boolType
         Clight.defaultCallingConvention := {
     calledFunction := internalCall.calledFunction
@@ -634,7 +634,7 @@ theorem ofRepresentation
         GeneratedMainSimulation.resultIsOkFunction,
         GeneratedMainSimulation.resultIsOkFunctionType,
         EmitC.ScalarClight.boolType,
-        GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.boolType,
         InlineHeaderClight.functionExpression,
@@ -648,7 +648,7 @@ theorem ofRepresentation
         GeneratedMainSimulation.resultIsOkFunction,
         GeneratedMainSimulation.resultIsOkFunctionType,
         EmitC.ScalarClight.boolType,
-        GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.boolType,
         InlineHeaderClight.functionExpression,
@@ -658,7 +658,7 @@ theorem ofRepresentation
         ObjectHeaderIdentifiers.objectPointerType] using
         internalCall.evaluateFunction
     evaluateArguments := by
-      simpa [GeneratedMain.objectPointerType,
+      simpa [InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.objectPointerType,
         InlineHeaderClight.objectType,
@@ -668,7 +668,7 @@ theorem ofRepresentation
     functionType := by
       simpa [ids,
         EmitC.ScalarClight.boolType,
-        GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.boolType,
         InlineHeaderClight.objectPointerType,

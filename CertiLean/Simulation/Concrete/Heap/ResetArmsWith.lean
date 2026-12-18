@@ -48,17 +48,11 @@ open Lean
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-`countedReleasedPairRecursive` with one further entry premise `extra`, at every Clight tail: one
-field that the fast arm of the reset switch releases, `let u := oproj[i] x; dec u`, extends a
-simulation of `next` under `CountsReady headroom`, `nextFact` and `extra` to one of the field under
-`CountsReady headroom`, `fact` and `extra`, when `extra` is kept by the projection's call and the
-assignment of its result (`extraLetAssign`), the count write and the release of the `dec`
-(`extraDecrement`, `extraRelease`) and target-only activity (`extraPreserve`). The other premises
-are those of `countedReleasedPairRecursive`.
--/
-theorem countedReleasedPairRecursiveWith
+section CountedReleasedPairRecursiveWith
+
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -72,6 +66,20 @@ theorem countedReleasedPairRecursiveWith
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives
+
+/--
+`countedReleasedPairRecursive` with one further entry premise `extra`, at every Clight tail: one
+field that the fast arm of the reset switch releases, `let u := oproj[i] x; dec u`, extends a
+simulation of `next` under `CountsReady headroom`, `nextFact` and `extra` to one of the field under
+`CountsReady headroom`, `fact` and `extra`, when `extra` is kept by the projection's call and the
+assignment of its result (`extraLetAssign`), the count write and the release of the `dec`
+(`extraDecrement`, `extraRelease`) and target-only activity (`extraPreserve`). The other premises
+are those of `countedReleasedPairRecursive`.
+-/
+theorem countedReleasedPairRecursiveWith
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
     {functionContinuation executionContinuation :
@@ -159,7 +167,6 @@ theorem countedReleasedPairRecursiveWith
         exact kept holds read projection decrement)
       extraDecrement extraRelease extraPreserve (fun freed => nomatch freed) nextRecursive)
 
-open CertiLean.CompCert.V318.Concrete.Laws in
 /--
 `countedReleasedFieldsRecursive` with one further entry premise `extra`, at every Clight tail:
 every fast arm `(let u := oproj[i] x; dec u)*; jmp j x c` that `releasedFields j x c` parses has a
@@ -170,19 +177,6 @@ field by `countedReleasedPairRecursiveWith`. The other premises are those of
 `countedReleasedFieldsRecursive`.
 -/
 theorem countedReleasedFieldsRecursiveWith
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
     {functionContinuation executionContinuation :
@@ -277,7 +271,6 @@ theorem countedReleasedFieldsRecursiveWith
         located counts holds)
     jump parsed
 
-open CertiLean.CompCert.V318.Concrete.Laws in
 /--
 `countedMaskedFieldsRecursive` with one further entry premise `extra`, at every Clight tail: every
 slow arm `(inc z)*; dec x; jmp j ◾ c` that `maskedFields j x c` parses, with the list `masked` of
@@ -291,19 +284,6 @@ of the `dec` (`extraDecrement`, `extraRelease`, `extraPreserve`): induction alon
 `countedMaskedFieldsRecursive`.
 -/
 theorem countedMaskedFieldsRecursiveWith
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
@@ -393,6 +373,8 @@ theorem countedMaskedFieldsRecursiveWith
         checkedProgramInput decrementHeader functionNames (ready shape) (released shape)
         extraDecrement extraRelease extraPreserve (fun freed => nomatch freed) (jump shape))
     parsed
+
+end CountedReleasedPairRecursiveWith
 
 end LocatedEntryRelation
 

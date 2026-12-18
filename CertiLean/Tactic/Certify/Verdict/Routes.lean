@@ -50,7 +50,10 @@ body of a declaration, decided on its evaluation under `Config.lp64` before G, a
 is evaluated under `Config.lp64InlineClosure` (`RouteFlags.inline`). `routeFlags` is the block of
 the decision that computes them, over the values of the decision that it reads; it is meta code and
 states no theorem. `closureMemberBodies` gives the bodies of the other members of a module that the
-search before G reads when the counted route may call them (`ClosureStep.call`).
+search before G reads when the counted route may call them (`ClosureStep.call`). The candidate of
+the call route (`callCandidate?`), whether the line route may take a body (`lineAllowed`) and phase
+S on the compiled evaluation before the kernel steps (`selectCompiled`) are blocks of the decision
+too.
 -/
 
 namespace CertiLean.Tactic.Certify.Verdict
@@ -735,7 +738,11 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   -- (`EndToEnd.intLiteral?`, a call of `lean_nat_to_int` on a literal), or a closed term whose
   -- body reads such a closed term through its once cell, is evaluated under the
   -- inline-closure header, where the call route gives the initializer of that cell its node of
-  -- `lean_nat_to_int` at the dispatcher (`Calls.dispatcherNodes`, `Once.intInitRefines`). Such a
+  -- `lean_nat_to_int` at the dispatcher (`Calls.dispatcherNodes`, `Once.intInitRefines`). So is a
+  -- body that reads through its once cell a closed term whose body reads, through at most four
+  -- once cells, a closed term whose body is a natural literal converted by `Int8.ofNat` to
+  -- `Int64.ofNat` (`Calls.intOfNatKinds`), whose node of `lean_intN_of_nat` is at the
+  -- dispatcher too (`Once.addObjectScalarClaim`). Such a
   -- body sets `intInitSeen?`, and a rejection there is decided again from the start without
   -- `intInit` (`certifyRecordedCosting`), by the routes that decide it without this flag.
   let onceIntInit := intInit && intInitSeen?.isSome && !inline && shapedCandidate?.isNone &&
@@ -751,11 +758,23 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
           else none
       let intCell (name : Name) : Bool :=
         (closedBody name).any fun body => (intLiteral? body).isSome
+      let reads (body : Code .impure) : List Name :=
+        (Once.onceReadsWithin recording evaluation.functions body).map (·.name)
+      let ofNatCell (name : Name) : Bool :=
+        (closedBody name).any fun
+          | .let first (.let second (.return _)) =>
+            (first.value matches .lit (.nat _)) && match second.value with
+              | .fap callee _ => Calls.intOfNatKinds.any (·.2 == callee)
+              | _ => false
+          | _ => false
+      let below (names : List Name) : List Name :=
+        names.flatMap fun name => ((closedBody name).map reads).getD []
       (evaluation.definitions.find? (·.declaration.name == f)).any fun definition =>
         match definition.declaration.value with
         | .code code => (Once.onceReadsWithin recording evaluation.functions code).any fun read =>
-          intCell read.name || (closedBody read.name).any fun body =>
-            (Once.onceReadsWithin recording evaluation.functions body).any (intCell ·.name)
+          intCell read.name || (closedBody read.name).any (fun body => (reads body).any intCell) ||
+            ((List.range 4).foldl (fun (level, found) _ =>
+                (below level, found || (below level).any ofNatCell)) ([read.name], false)).2
         | .extern _ => false
     | _ => false
   if onceIntInit then if let some seen := intInitSeen? then seen.set true
@@ -910,5 +929,83 @@ def closureMemberBodies (projections : Bool) :
       Option (Array (Option Name) × List (Code .impure))
   | some (names, bodies) => some (names, bodies.map (Counted.closureTail · projections))
   | none => none
+
+/-- The candidate of the call route for the body of `f` on `evaluation` (`callsCandidate?`); none
+when `skip` holds (`certifyRecordedCostingWith` with `noTotal?` or with requested members: the
+routes of level (1) and (2) only). -/
+def callCandidate? (f : Name) (object skip : Bool) (evaluation : Evaluation) :
+    MetaM (Option Nat) :=
+  if skip then pure none else callsCandidate? f object evaluation
+
+/-- Whether the line route may take the body of `f` on `evaluation`, where `candidate?` is the
+candidate of the call route (`callCandidate?`). It keeps the literal refinement of a folded
+conditional. Otherwise the call route takes no body that reaches a definition without a scalar
+signature (`callsTotal`), where a specialization has the signature of its key
+(`Calls.specializationNode`); the line route keeps a body that reaches a `Char` signature
+(`charSignature`) or a structure with a scalar field (`LeanScalar.wrapSignature`). -/
+def lineAllowed (f : Name) (candidate? : Evaluation → MetaM (Option Nat))
+    (evaluation : Evaluation) : MetaM Bool := do
+  let some index ← candidate? evaluation | return true
+  if ← foldedConditional f evaluation then return true
+  let some members := Module.members? evaluation index |
+    return (← charSignature f) || (← LeanScalar.wrapSignature f)
+  members.anyM fun j => do
+    let some definition := evaluation.definitions[j]? | return false
+    let name := definition.declaration.name
+    let parameters := definition.declaration.params.toList
+    if ← Calls.specializationNode name parameters then return false
+    return ((← scalarSignature? name parameters) matches .error _) ||
+      (← charSignature name) || (← LeanScalar.wrapSignature name)
+
+/-- S of `certifyRecordedCostingWith` on the evaluation `compiled` of the recording of `f` under
+the configuration `configName` of the route flags `flags`, before the kernel steps: none when the
+evaluation fails or its lowered globals fail the tests of `globalsRejection?` (K runs first and
+reports why), else the selection of `selectBody`, at the line route when `lineAllowed` holds and
+with the join route with call `let`s when the call route may not take the body (`candidate?`). A
+callee route body whose calls the module route may take (`Module.takesCalls`, with the header
+targets `Calls.lineHeaders`), the counted route on the module route (`Counted.takesCalls`) or the
+counted closure route at its header (`Counted.takesClosure`, `Counted.natClosure`), and every body
+at the run-check or covered header, is selected again with the line route first when it passes
+the line route's checks and `residual` (no closing tactic) holds; `roots` is whether members are
+requested. A body that S rejects goes on to the kernel steps with its rejection when the call
+route may take it or the counted route with join points (`CountedJoins.candidate`); otherwise the
+rejection stops the decision. -/
+def selectCompiled (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : Recording)
+    (object : Bool) (compiled : Except Evaluation.Error Evaluation) (configName : Name)
+    (flags : RouteFlags) (lineAllowed : Evaluation → MetaM Bool)
+    (candidate? : Evaluation → MetaM (Option Nat)) (roots residual : Bool) :
+    DecisionM (Option (Except Rejection BodySelection)) :=
+  match compiled with
+  | .ok evaluation => do
+    if (globalsRejection? evaluation flags.inline configName).isNone then
+      -- The line route takes no body that the call route may take.
+      let line ← lineAllowed evaluation
+      -- The join route with call `let`s waits for the call route (`selectBody`).
+      let joinCalls := (← candidate? evaluation).isNone
+      let attempt : TermElabM (Except Rejection BodySelection) :=
+        ExceptT.run (selectBody spent f recording object evaluation line roots joinCalls
+          flags.joinDataHeader (joinShaped := flags.joinShaped?.isSome))
+      match ← (ExceptT.lift attempt : DecisionM (Except Rejection BodySelection)) with
+      | .ok selection =>
+        let headerNames := ((← Calls.lineHeaders evaluation selection.index
+          (mkConst ``Unit.unit)).map fun header => some header.row.function).toArray
+        if line && selection.callee && !selection.line && residual && (flags.runHeader ||
+            flags.coveredHeader ||
+            (← Module.takesCalls evaluation selection.index selection.code headerNames) ||
+              (← Counted.takesCalls evaluation selection.index selection.code headerNames) ||
+              (flags.countedHeader && Counted.takesClosure selection.code) ||
+              (flags.countedHeader && Counted.natClosure selection.code)) then
+          let lineAttempt : TermElabM (Except Rejection BodySelection) :=
+            ExceptT.run (selectBody spent f recording object evaluation line true joinCalls
+              flags.joinDataHeader (joinShaped := flags.joinShaped?.isSome))
+          pure (some (← (ExceptT.lift lineAttempt : DecisionM _)))
+        else pure (some (.ok selection))
+      | .error rejection =>
+        if (← candidate? evaluation).isSome ||
+            (← CountedJoins.candidate recording evaluation f) then
+          pure (some (.error rejection))
+        else throwThe Rejection rejection
+    else pure none
+  | .error _ => pure none
 
 end CertiLean.Tactic.Certify.Verdict

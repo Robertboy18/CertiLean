@@ -40,6 +40,9 @@ that body; the counted runs of the block are in `CertiLean.Simulation.Concrete.H
   `ResetCellsFact.constructorLet` are the steps at several open reuse cells, each named by the
   value of an owned local that stays or by a frame value; the lemmas at one cell are their cases
   `[cell]`.
+* `ResetCellsKindFact.allocate`: allocating a single-threaded object of count 1 and of kind `kind`
+  whose synchronous children are the values of owned locals keeps it, with the new local owned in
+  their place; `ResetCellsFact.allocateConstructor` is its case at constructor payloads.
 * `ResetReuseEntryHeldCells.naturalLet`: a `let` of a `Nat` literal below `UInt32.size` at the
   entry of the body of `resetjp` keeps `ResetReuseEntryHeldCells`, with the new local owned (by
   `ResetReuseEntryHeldCells.writeOwned`: the literal is a tagged value, which owns no count);
@@ -251,33 +254,49 @@ theorem heapOwnedCountExcept_next_of_present {state : CertiLean.Runtime.State}
           exact zero bound outside
   exact bounded state.next
 
-/-- **A constructor on the fast arms of nested reset blocks.** Allocating a constructor whose object
-fields are the values of the owned locals `consumed`, tagged values or present objects, and binding
-it to a new local `resultId` keeps `ResetCellsFact` at the open reuse cells `cells` with no pending
-field, with `resultId` in the place of `consumed`, when the value of an owned local that stays or a
-frame value names each cell (`named`), for every frame, split of the owned locals, list of cells
-and state:
-`State.CoversExcept.allocateConstructor` at the cells, since `next` is not a cell
-(`State.CellsOwnedBy.next_not_mem`), no root names `next` (`live`, `below`) and no object outside
-the cells has an edge into `next` (`present`); the values that name the cells still own them. -/
-theorem ResetCellsFact.allocateConstructor {frame : List CertiLean.Runtime.Value}
+/-- Allocating a single-threaded object of count 1 whose payload has kind `kind` keeps
+`State.KindHeap kind`, for every kind, state and object. -/
+theorem _root_.CertiLean.Runtime.State.KindHeap.allocate
+    {kind : CertiLean.Runtime.Payload → Prop} {state : CertiLean.Runtime.State}
+    (heap : state.KindHeap kind) {object : CertiLean.Runtime.HeapObject}
+    (references : object.header.references = .singleThreaded 1) (payload : kind object.payload) :
+    (state.allocate object).1.KindHeap kind := by
+  intro address found lookup
+  by_cases same : address = state.next
+  · subst same
+    rw [CertiLean.Runtime.State.allocate_lookup] at lookup
+    cases lookup
+    exact .inr ⟨1, references, payload⟩
+  · rw [CertiLean.Runtime.State.allocate_preserves_lookup state _ address same] at lookup
+    exact heap address found lookup
+
+/-- **An allocation on the fast arms of nested reset blocks.** Allocating a single-threaded object
+of count 1 whose synchronous children are the values of the owned locals `consumed` (tagged values
+or present objects) and whose payload has kind `kind`, and binding it to a new local `resultId`,
+keeps `ResetCellsKindFact kind` at the open reuse cells with no pending field, with `resultId` in
+the place of `consumed`, when the value of an owned local that stays or a frame value names each
+cell, for every kind, frame, split of the owned locals, list of cells, state and object. -/
+theorem ResetCellsKindFact.allocate {kind : CertiLean.Runtime.Payload → Prop}
+    {frame : List CertiLean.Runtime.Value}
     {consumed kept : List FVarId} {cells : List CertiLean.Runtime.Address}
     {state : CertiLean.Runtime.State} {resultId : FVarId}
-    (holds : ResetCellsFact frame (consumed ++ kept) cells [] state)
+    {object : CertiLean.Runtime.HeapObject}
+    (holds : ResetCellsKindFact kind frame (consumed ++ kept) cells [] state)
     (named : ∀ cell ∈ cells,
       CertiLean.Runtime.Value.heap cell ∈ kept.filterMap state.read ++ frame)
     (fieldsPresent : ∀ value ∈ consumed.filterMap state.read,
       CertiLean.Source.Ownership.Invariant.PresentValue state value)
-    (info : CtorInfo) (fresh : ∀ other ∈ kept, other.name ≠ resultId.name) :
-    ResetCellsFact frame (resultId :: kept) cells []
-      ((state.allocateConstructor info (consumed.filterMap state.read)).1.write resultId
-        (.heap state.next)) := by
+    (references : object.header.references = .singleThreaded 1)
+    (children : object.payload.synchronousChildren? = some (consumed.filterMap state.read))
+    (payload : kind object.payload)
+    (fresh : ∀ other ∈ kept, other.name ≠ resultId.name) :
+    ResetCellsKindFact kind frame (resultId :: kept) cells []
+      ((state.allocate object).1.write resultId (.heap state.next)) := by
   have nextOut : state.next ∉ cells := holds.owners.next_not_mem holds.below
   have cellNe : ∀ cell ∈ cells, cell ≠ state.next := fun _ member same =>
     nextOut (same ▸ member)
   have others : ∀ address, address ≠ state.next →
-      (state.allocateConstructor info (consumed.filterMap state.read)).1.heap address =
-        state.heap address := fun address same =>
+      (state.allocate object).1.heap address = state.heap address := fun address same =>
     CertiLean.Runtime.State.allocate_preserves_lookup state _ address same
   have roots : (consumed ++ kept).filterMap state.read ++ frame =
       [] ++ consumed.filterMap state.read ++ (kept.filterMap state.read ++ frame) := by
@@ -293,25 +312,27 @@ theorem ResetCellsFact.allocateConstructor {frame : List CertiLean.Runtime.Value
     rw [List.append_nil, ← roots] at member
     obtain ⟨found, foundLookup⟩ := Option.isSome_iff_exists.mp (holds.live _ member)
     exact Nat.lt_irrefl _ (holds.below _ found foundLookup)
-  have moved := CertiLean.Runtime.State.CoversExcept.allocateConstructor (info := info) covers
+  have count : object.header.references.count? = some 1 := by
+    rw [references]
+    rfl
+  have moved := CertiLean.Runtime.State.CoversExcept.allocate count children covers
     nextOut (CertiLean.Runtime.ownedAddressCount_eq_zero notNext)
     (heapOwnedCountExcept_next_of_present holds.below holds.present)
-  have head : ((state.allocateConstructor info (consumed.filterMap state.read)).1.write resultId
-      (.heap state.next)).read resultId = some (.heap state.next) := by
+  have head : ((state.allocate object).1.write resultId (.heap state.next)).read resultId =
+      some (.heap state.next) := by
     rw [CertiLean.Runtime.State.read_write]
     simp
   have values : (resultId :: kept).filterMap
-      ((state.allocateConstructor info (consumed.filterMap state.read)).1.write resultId
-        (.heap state.next)).read =
+      ((state.allocate object).1.write resultId (.heap state.next)).read =
       .heap state.next :: kept.filterMap state.read := by
     rw [List.filterMap_cons, head,
       CertiLean.Source.Ownership.Invariant.filterMap_read_write fresh]
     rfl
   have grown : ∀ address, (state.heap address).isSome →
-      (((state.allocateConstructor info (consumed.filterMap state.read)).1.write resultId
-        (.heap state.next)).heap address).isSome :=
-    fun _ found => state.allocateConstructor_isSome info _ found
-  refine ⟨?_, ?_, fun cell member => ?_, ?_, ?_, ?_, ?_⟩
+      (((state.allocate object).1.write resultId (.heap state.next)).heap address).isSome :=
+    fun _ found => state.allocate_isSome object found
+  refine ⟨?_, ?_, fun cell member => ?_, ?_, ?_, ?_, ?_, fun cell member found lookup =>
+    holds.cellsConstructor cell member found ((others cell (cellNe cell member)).symm.trans lookup)⟩
   · rw [values, List.nil_append]
     exact moved
   · rw [values]
@@ -325,27 +346,47 @@ theorem ResetCellsFact.allocateConstructor {frame : List CertiLean.Runtime.Value
     intro address member
     rcases List.mem_cons.mp member with same | rest
     · cases same
-      show ((state.allocateConstructor info (consumed.filterMap state.read)).1.heap
-        state.next).isSome = true
-      rw [CertiLean.Runtime.State.allocateConstructor_lookup]
+      show ((state.allocate object).1.heap state.next).isSome = true
+      rw [CertiLean.Runtime.State.allocate_lookup]
       rfl
     · refine grown address (holds.live address ?_)
       rw [List.filterMap_append, List.append_assoc]
       exact List.mem_append_right _ rest
   · exact (state.allocate_heapBelowNext _ holds.below).write _ _
-  · exact (holds.cascade.allocateConstructor info _).write _ _
-  · intro holder object outside lookup
+  · exact (holds.cascade.allocate references payload).write _ _
+  · intro holder found outside lookup
     by_cases same : holder = state.next
     · subst same
-      have found : (state.allocateConstructor info (consumed.filterMap state.read)).1.heap
-          state.next = some object := lookup
-      rw [CertiLean.Runtime.State.allocateConstructor_lookup] at found
-      cases found
-      exact ⟨consumed.filterMap state.read, rfl, fun value member =>
+      have atNext : (state.allocate object).1.heap state.next = some found := lookup
+      rw [CertiLean.Runtime.State.allocate_lookup] at atNext
+      cases atNext
+      exact ⟨consumed.filterMap state.read, children, fun value member =>
         (fieldsPresent value member).mono grown⟩
-    · have old : state.heap holder = some object := (others holder same).symm.trans lookup
-      obtain ⟨children, synchronous, presence⟩ := holds.present holder object outside old
+    · have old : state.heap holder = some found := (others holder same).symm.trans lookup
+      obtain ⟨children, synchronous, presence⟩ := holds.present holder found outside old
       exact ⟨children, synchronous, fun value member => (presence value member).mono grown⟩
+
+/-- **A constructor on the fast arms of nested reset blocks.** Allocating a constructor whose object
+fields are the values of the owned locals `consumed`, tagged values or present objects, and binding
+it to a new local `resultId` keeps `ResetCellsFact` at the open reuse cells `cells` with no pending
+field, with `resultId` in the place of `consumed`, when the value of an owned local that stays or a
+frame value names each cell (`named`), for every frame, split of the owned locals, list of cells
+and state: `ResetCellsKindFact.allocate` at constructor payloads (`ResetCellsFact.kindFact`,
+`ResetCellsKindFact.cellsFact`); the new object is a single-threaded constructor of count 1 whose
+synchronous children are its object fields. -/
+theorem ResetCellsFact.allocateConstructor {frame : List CertiLean.Runtime.Value}
+    {consumed kept : List FVarId} {cells : List CertiLean.Runtime.Address}
+    {state : CertiLean.Runtime.State} {resultId : FVarId}
+    (holds : ResetCellsFact frame (consumed ++ kept) cells [] state)
+    (named : ∀ cell ∈ cells,
+      CertiLean.Runtime.Value.heap cell ∈ kept.filterMap state.read ++ frame)
+    (fieldsPresent : ∀ value ∈ consumed.filterMap state.read,
+      CertiLean.Source.Ownership.Invariant.PresentValue state value)
+    (info : CtorInfo) (fresh : ∀ other ∈ kept, other.name ≠ resultId.name) :
+    ResetCellsFact frame (resultId :: kept) cells []
+      ((state.allocateConstructor info (consumed.filterMap state.read)).1.write resultId
+        (.heap state.next)) :=
+  (holds.kindFact.allocate named fieldsPresent rfl rfl ⟨_, _, _, rfl⟩ fresh).cellsFact
 
 /-- **A constructor on the fast arm.** Allocating a constructor whose object fields are the values
 of the owned locals `consumed`, tagged values or present objects, and binding it to a new local

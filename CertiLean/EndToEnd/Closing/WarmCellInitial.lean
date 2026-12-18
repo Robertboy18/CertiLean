@@ -47,8 +47,9 @@ in every world, which a tagged scalar has (`OnceStatics.readBack_of_isObject`,
   the cells stored.
 * `WarmModuleCallRefinesAt.cellInitialRuns`: the kernel's checks of the statics and the cells and
   the claim at `Closing.TablesWarm` give `WarmModuleCellInitialRuns`.
-* `WarmModuleClosedCellRuns`: `WarmModuleCellInitialRuns` with, for each cell, an initializer
-  defined in the program whose call returns the value of the cell (`OnceInitRefines`).
+* `CellsInitialized`: for each cell, an initializer defined in the program whose call returns
+  the value of the cell (`OnceInitRefines`).
+* `WarmModuleClosedCellRuns`: `WarmModuleCellInitialRuns` with `CellsInitialized`.
 
 ## Scope
 
@@ -563,12 +564,21 @@ theorem WarmModuleCallRefinesAt.cellInitialRuns {input : Input}
     ⟨fun member memberIn => placed.placedAt (Input.of_tableObjectsCheck objectsChecked member
       memberIn), warm⟩ valid related casted
 
+/-- The initializers of the once cells `cells` return their values `cellValue`: for each cell
+`(c, _, _, _)`, the identifier `init` of `c` in `inits`, a function `initFunction` defined at
+`init` in the program, and `OnceInitRefines program initFunction (cellValue c)` (no parameter,
+and each call from every source state returns `cellValue c` and keeps the state). -/
+def CellsInitialized (program : CheckedProgram)
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
+    (inits : List (Name × Clight.Ident)) (cellValue : Name → SourceValue) : Prop :=
+  ∀ entry ∈ cells, ∃ init initFunction, inits.lookup entry.1 = some init ∧
+    (init, .function (.internal initFunction)) ∈ program.input.definitions ∧
+    OnceInitRefines program initFunction (cellValue entry.1)
+
 /-- The run of `WarmModuleCellInitialRuns` from the world of the initial memory with the values
-`cellValue` of the once cells `cells` stored, together with, for each cell `(c, _, _, _)`, its
-initializer: the identifier `init` of `c` in `inits`, a function `initFunction` defined at `init`
-in the program, and `OnceInitRefines program initFunction (cellValue c)` (no parameter,
-and each call from every source state returns `cellValue c` and keeps the state). So the value
-stored in each cell is the value its initializer returns. -/
+`cellValue` of the once cells `cells` stored, together with the initializers `inits` of the cells,
+which return those values (`CellsInitialized`). So the value stored in each cell is the value its
+initializer returns. -/
 def WarmModuleClosedCellRuns (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
     (declarations : List (Decl .impure)) (pointers : List (Name × Clight.Ident))
     (strings : List (Name × String)) (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
@@ -577,8 +587,6 @@ def WarmModuleClosedCellRuns (program : CheckedProgram) (runtime : Concrete.Runt
     (code : Code .impure) : Prop :=
   WarmModuleCellInitialRuns program runtime declarations pointers strings cells cellValue P
       function declaration code ∧
-    ∀ entry ∈ cells, ∃ init initFunction, inits.lookup entry.1 = some init ∧
-      (init, .function (.internal initFunction)) ∈ program.input.definitions ∧
-      OnceInitRefines program initFunction (cellValue entry.1)
+    CellsInitialized program cells inits cellValue
 
 end CertiLean.EndToEnd.Closing

@@ -341,7 +341,9 @@ it adds them; `sections`, `sections_render`, `params`, `declaration`,
 `parameter`, `links`, `statics` (the ground route), `holes`, `residual`, `body_ready`, `returns`,
 `computes` and `total` only in some cases, and the claims from the reached memories, each named
 after its source claim `n` as `n_reached` (`refines_reached`, `typed_reached`,
-`refines_initial_closed_reached`, `refines_initial_nested_reached`), only in some cases. Every name
+`refines_initial_closed_reached`, `refines_initial_nested_reached`), and those from the initial
+memory as `n_reached_initial` (`refines_reached_initial`, `typed_reached_initial`), only in some
+cases. Every name
 of the list is reserved: certify rejects a function one of whose names exists already. The call
 route (`certifyCalls`) also adds `callee.g.input` and `callee.g.computes` for each callee `g` of
 `f`, and the
@@ -353,7 +355,7 @@ def certificateSuffixes : List Name :=
     `checks, `input, `ready, `program, `function, `params, `declaration, `code, `parameter,
     `links, `statics, `holes, `residual, `body_ready, `refines, `returns, `computes, `total,
     `refines_reached, `typed_reached, `refines_initial_closed_reached,
-    `refines_initial_nested_reached,
+    `refines_initial_nested_reached, `refines_reached_initial, `typed_reached_initial,
     `initializers, `initializers_eq, `byteIndex, `byteIndexBody, `byteIndexRuns, `byteIndexEncoding,
     `objectIndex, `objectIndexLayout, `objectIndexClosure, `objectIndexCallRun, `runtime, `returnsValue]
 

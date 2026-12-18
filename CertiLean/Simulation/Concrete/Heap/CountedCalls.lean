@@ -394,21 +394,9 @@ theorem CountedClightCallRun.allArguments {program : CheckedProgram}
 
 namespace LocatedEntryRelation
 
-/--
-**The counted call `let` of a callee with a signature (claim level 1).**
+section CountedSignatureLetRecursiveOn
 
-`countedCallLetRecursive` (`Heap/CallLet.lean`) for the `CallLet` `call` of a name that
-`signatures` maps to `signature`, that is not a self tail call (`notTail`), with the generated
-function of the signature (`function_eq`), arguments whose locals have the parameter types
-(`parameterTypes`) and a result type that the `let` accepts (`resultTyped`), when the calls of
-`primitives` are `CountedCallsOn … headrooms` and `headroom` is one of `headrooms`: a
-counted simulation of the continuation `next` at headroom `headroom` and fact `nextFact` extends to
-`let x := f arguments; next` at headroom `headroom + signature.cost` and fact `fact`, at every
-result relation, when a new object has room for `headroom + signature.cost` increments
-(`fits`). The fact is not a floor: `transport` only has to carry it through the source
-evaluation of the `let`.
--/
-theorem countedSignatureLetRecursiveOn
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -432,6 +420,26 @@ theorem countedSignatureLetRecursiveOn
     {next : Code .impure}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
+
+include program runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory sourceJoins sourceResult
+    resultRelation functions signatures declaration next headroom fact nextFact
+
+/--
+**The counted call `let` of a callee with a signature (claim level 1).**
+
+`countedCallLetRecursive` (`Heap/CallLet.lean`) for the `CallLet` `call` of a name that
+`signatures` maps to `signature`, that is not a self tail call (`notTail`), with the generated
+function of the signature (`function_eq`), arguments whose locals have the parameter types
+(`parameterTypes`) and a result type that the `let` accepts (`resultTyped`), when the calls of
+`primitives` are `CountedCallsOn … headrooms` and `headroom` is one of `headrooms`: a
+counted simulation of the continuation `next` at headroom `headroom` and fact `nextFact` extends to
+`let x := f arguments; next` at headroom `headroom + signature.cost` and fact `fact`, at every
+result relation, when a new object has room for `headroom + signature.cost` increments
+(`fits`). The fact is not a floor: `transport` only has to carry it through the source
+evaluation of the `let`.
+-/
+theorem countedSignatureLetRecursiveOn
     {headrooms : Nat → Prop}
     (calls : CountedCallsOn program runtime projectionIds primitives headrooms signatures)
     (admitted : headrooms headroom)
@@ -489,29 +497,6 @@ headroom `headroom` and fact `nextFact` extends to `let x := f arguments; next` 
 for `headroom + signature.cost` increments (`fits`).
 -/
 theorem countedSignatureLetRecursive
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {functions : Name → Option Clight.Function}
-    {signatures : Name → Option (CallSignature program runtime)}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {headroom : Nat}
-    {fact nextFact : Runtime.State → Prop}
     (calls : CountedCalls program runtime projectionIds primitives signatures)
     (call : CallLet program directContext lowered.function functions declaration)
     (notTail : Direct.isTailCall directContext (.let declaration next) = false)
@@ -544,6 +529,8 @@ theorem countedSignatureLetRecursive
       (.let declaration next) :=
   countedSignatureLetRecursiveOn (headrooms := fun _ => True) calls trivial call notTail
     signature_eq fits function_eq parameterTypes argumentsSetup resultTyped transport nextRecursive
+
+end CountedSignatureLetRecursiveOn
 
 end LocatedEntryRelation
 

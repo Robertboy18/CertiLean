@@ -606,14 +606,9 @@ open CertiLean.EmitC
 
 namespace GroundStatics
 
-/--
-The pointer global `name` whose target `pointerTarget?` reads from the items of the translation
-unit of an LP64 complete-program certificate, and that target, have valid blocks in the initial
-memory of its program: the C name `name` names a block of `Global.ofProgram certificate.program`
-that is valid in that memory and holds, readable as a 64-bit word at offset 0, the pointer to
-offset 0 of the block of the C name `target`, which is valid in that memory too.
--/
-theorem _root_.CertiLean.EmitC.Program.Certificate.pointerTarget?_load
+section PointerTargetLoad
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -626,6 +621,18 @@ theorem _root_.CertiLean.EmitC.Program.Certificate.pointerTarget?_load
         resolved runtime LP64ClightContext.context header main)
     {memory : Memory.State}
     (initialized : Global.initialMemory certificate.program = some memory)
+
+include moduleName declarationNames output resolved runtime header main certificate memory
+    initialized
+
+/--
+The pointer global `name` whose target `pointerTarget?` reads from the items of the translation
+unit of an LP64 complete-program certificate, and that target, have valid blocks in the initial
+memory of its program: the C name `name` names a block of `Global.ofProgram certificate.program`
+that is valid in that memory and holds, readable as a 64-bit word at offset 0, the pointer to
+offset 0 of the block of the C name `target`, which is valid in that memory too.
+-/
+theorem _root_.CertiLean.EmitC.Program.Certificate.pointerTarget?_load
     {name target : String}
     (read : ToClight.pointerTarget? certificate.surfaceUnit.items name = some target) :
     ∃ block targetBlock,
@@ -670,18 +677,6 @@ valid and holds, readable as a 64-bit word at offset 0, the pointer to offset 0 
 its name, which is the block of the pointer global of no entry.
 -/
 theorem pointerTargets_initialMemory
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certificate :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime LP64ClightContext.context header main)
-    {memory : Memory.State}
-    (initialized : Global.initialMemory certificate.program = some memory)
     {pointers : List (Name × Clight.Ident)}
     (distinct : (pointers.map Prod.fst).Nodup)
     (reads : ∀ entry ∈ pointers, ∃ cName target,
@@ -748,18 +743,6 @@ source address for each name such that the table is placed in the initial memory
 `BlockAllocation.identity`, with the pointer blocks of the table as the reserved set.
 -/
 theorem placed_initialMemory
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certificate :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime LP64ClightContext.context header main)
-    {memory : Memory.State}
-    (initialized : Global.initialMemory certificate.program = some memory)
     {pointers : List (Name × Clight.Ident)}
     (distinct : (pointers.map Prod.fst).Nodup)
     (reads : ∀ entry ∈ pointers, ∃ cName target,
@@ -784,18 +767,6 @@ block is a valid block of the initial memory, and every source address below the
 world is the address of a name of `pointers`.
 -/
 theorem placed_avoids_initialMemory
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certificate :
-      Program.Certificate moduleName declarationNames output
-        resolved runtime LP64ClightContext.context header main)
-    {memory : Memory.State}
-    (initialized : Global.initialMemory certificate.program = some memory)
     {pointers : List (Name × Clight.Ident)}
     (distinct : (pointers.map Prod.fst).Nodup)
     (reads : ∀ entry ∈ pointers, ∃ cName target,
@@ -824,6 +795,8 @@ theorem placed_avoids_initialMemory
   rw [symbol] at pointerSymbol
   cases pointerSymbol
   exact valid
+
+end PointerTargetLoad
 
 /-- The source state of the static objects `objects` below the source frontier `sourceNext`: no
 locals, the object `objects address` at every source address below `sourceNext` and no object at

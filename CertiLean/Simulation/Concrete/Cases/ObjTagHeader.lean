@@ -53,17 +53,9 @@ theorem ObjectHeaderDiscriminant.of_objectTag {state : CertiLean.Runtime.State}
   | tagged payload fits => exact .tagged payload fits
   | heap address object lookup _ _ _ _ => exact .heap address object lookup
 
-/--
-The Clight1 `lean_obj_tag` callee on the target value of a discriminant of any kind
-(`ObjectHeaderDiscriminant`) related in the current world: the source case tag is below `2^32`,
-and the call returns it as an `unsigned int` with a final memory that preserves every block of the
-entry memory.
+section ExistsClight1ObjectTagHeaderCallee
 
-A tagged scalar is a constructor discriminant (`exists_clight1ObjectTagCallee`); for a heap object
-of any kind the `m_tag` read and the block validity come from the header tag relation `headers`
-and this is `exists_clight1ObjectTagHeapCallee`. Both assume `IsScalarRuntimeLayer.Call`.
--/
-theorem exists_clight1ObjectTagHeaderCallee
+variable
     (program : CheckedProgram)
     (base : Runtime.Interface)
     {ids : InlineHeaderClight.Identifiers}
@@ -76,6 +68,20 @@ theorem exists_clight1ObjectTagHeaderCallee
     (relation :
       AllocationStateRelation projectionIds reserved allocation sourceState memory)
     (headers : EmbeddedHeaderHeapRelation allocation.embedding sourceState.heap memory)
+
+include program base ids slice projectionIds reserved allocation sourceState memory relation headers
+
+/--
+The Clight1 `lean_obj_tag` callee on the target value of a discriminant of any kind
+(`ObjectHeaderDiscriminant`) related in the current world: the source case tag is below `2^32`,
+and the call returns it as an `unsigned int` with a final memory that preserves every block of the
+entry memory.
+
+A tagged scalar is a constructor discriminant (`exists_clight1ObjectTagCallee`); for a heap object
+of any kind the `m_tag` read and the block validity come from the header tag relation `headers`
+and this is `exists_clight1ObjectTagHeapCallee`. Both assume `IsScalarRuntimeLayer.Call`.
+-/
+theorem exists_clight1ObjectTagHeaderCallee
     {sourceDiscriminant : CertiLean.Runtime.Value}
     {targetValue : Value}
     (valueRelated : allocation.ValueRelation sourceDiscriminant targetValue)
@@ -123,18 +129,6 @@ In every world with the header tag relation `headers`, if every value read for t
 `LocatedEntryRelation.objectTagIfSimulation_of_callee`.
 -/
 theorem objectTagCallee_of_headers
-    (program : CheckedProgram)
-    (base : Runtime.Interface)
-    {ids : InlineHeaderClight.Identifiers}
-    (slice : IsScalarRuntimeLayer.Clight1ObjectTagSlice program ids)
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {reserved : Block → Prop}
-    {allocation : BlockAllocation}
-    {sourceState : CertiLean.Runtime.State}
-    {memory : Memory.State}
-    (relation :
-      AllocationStateRelation projectionIds reserved allocation sourceState memory)
-    (headers : EmbeddedHeaderHeapRelation allocation.embedding sourceState.heap memory)
     {discriminant : FVarId}
     (discriminants :
       ∀ value, sourceState.read discriminant = some value →
@@ -164,5 +158,7 @@ theorem objectTagCallee_of_headers
   fun value read _ tagRead _ valueRelated =>
     exists_clight1ObjectTagHeaderCallee program base slice relation headers valueRelated
       (discriminants value read) tagRead
+
+end ExistsClight1ObjectTagHeaderCallee
 
 end CertiLean.CompCert.V318.Concrete.Runtime

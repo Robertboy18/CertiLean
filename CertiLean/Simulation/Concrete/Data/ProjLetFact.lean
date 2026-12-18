@@ -33,13 +33,9 @@ open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 
-/--
-`CountsReady headroom` at the evaluated state and the memory after the call of a `let` call
-outcome holds after the store of the result into the destination local, at the evaluated state
-with the destination written: the destination block is a local block, so no heap object lies in
-it, and the store keeps the contents and permissions of every other block.
--/
-theorem LetCallOutcome.countsReady_of_callMemory
+section CountsReadyOfCallMemory
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -58,6 +54,17 @@ theorem LetCallOutcome.countsReady_of_callMemory
     (outcome :
       LetCallOutcome program runtime projectionIds targetLocals allocation
         sourceState evaluatedState initialMemory destination sourceResult)
+
+include program runtime projectionIds targetLocals allocation sourceState evaluatedState
+    initialMemory directContext loweringState declaration destination sourceResult outcome
+
+/--
+`CountsReady headroom` at the evaluated state and the memory after the call of a `let` call
+outcome holds after the store of the result into the destination local, at the evaluated state
+with the destination written: the destination block is a local block, so no heap object lies in
+it, and the store keeps the contents and permissions of every other block.
+-/
+theorem LetCallOutcome.countsReady_of_callMemory
     {headroom : Nat}
     (counts : CountsReady headroom outcome.laterAllocation evaluatedState outcome.callMemory) :
     CountsReady headroom outcome.laterAllocation
@@ -84,24 +91,6 @@ memory: `CountsReady.preserveTarget` carries the counts through the call, whose 
 every block, and `countsReady_of_callMemory` through the store of the result.
 -/
 theorem LetCallOutcome.countsReady
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {sourceState evaluatedState : Runtime.State}
-    {initialMemory : Memory.State}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {declaration : LetDecl .impure}
-    {destination :
-      LetLocal directContext LP64ClightContext.context
-        loweringState declaration}
-    {sourceResult : Runtime.Value}
-    (outcome :
-      LetCallOutcome program runtime projectionIds targetLocals allocation
-        sourceState evaluatedState initialMemory destination sourceResult)
     (preservation : initialMemory.PreservesExistingBlocks outcome.callMemory)
     {headroom : Nat}
     (counts : CountsReady headroom allocation sourceState initialMemory)
@@ -111,6 +100,8 @@ theorem LetCallOutcome.countsReady
   outcome.countsReady_of_callMemory fun address object lookup =>
     counts.preserveTarget outcome.initialRelation.runtime outcome.allocationExtension
       preservation address object (heap_eq ▸ lookup)
+
+end CountsReadyOfCallMemory
 
 namespace LocatedEntryRelation
 

@@ -90,9 +90,10 @@ example (value : Lean.Name → CertiLean.Runtime.Value)
 /-- `refines_reached` of `tmAddSecs`: at every value of the closed terms read that have the IR types
 of their cells, the run from every memory reached from an initial world with statics by emitted
 closure placements, constructor objects and stores into the reserved blocks, at those blocks, under
-the caller premise of its claim (the once cells warm, `Closing.TablesWarm`) and the premise of its
-claim on the arguments (big arguments at the marked positions, `countedBigArgumentsAt`), with no
-premise on the counts or the tie of the memory (`CountedStaticReachedRuns.of_drops`). -/
+the caller premise of its claim (the once cells warm, `Closing.TablesWarm`), with no premise on the
+counts or the tie of the memory (`CountedStaticReachedRuns.of_drops`) and none on the arguments:
+the body drops and passes at a marked index of a call no parameter (`bigArgumentsTypedAt` at no
+source type, `CountedStaticReachedRuns.of_freeAt`). -/
 example (value : Lean.Name → CertiLean.Runtime.Value)
     (typed : ∀ entry ∈ tmAddSecs.certified.cells,
       CompCert.V318.Concrete.Runtime.GeneratedValueType (value entry.1) entry.2.1) :
@@ -106,15 +107,19 @@ example (value : Lean.Name → CertiLean.Runtime.Value)
           tmAddSecs.certified.program.input tmAddSecs.certified.module_statics tmAddSecs.certified.cells
           value)
         tmAddSecs.certified.function tmAddSecs.certified.declaration tmAddSecs.certified.code
-        (CompCert.V318.Concrete.Runtime.countedBigArgumentsAt
-          (List.map EndToEnd.Closing.Input.declaration
-            [tmAddSecs.certified.input,
-              tmAddSecs.certified.callee.CertiLean.Tactic.MarkedTablesTests.tmToNs.input,
-              tmAddSecs.certified.callee.CertiLean.Tactic.MarkedTablesTests.tmOfNs.input])
-          (CompCert.V318.Concrete.Runtime.marksOf
-            [(``tmAddSecs, []), (``tmToNs, []), (``tmOfNs, [])])
-          tmAddSecs.certified.declaration.name) :=
+        fun _ _ => True :=
   ⟨_, _, _, tmAddSecs.certified.refines_reached value typed⟩
+
+/-- The check behind the premise of `refines_reached`: at the marking of the route, the body of
+`tmAddSecs` drops and passes at a marked index of a call no parameter. -/
+example : CompCert.V318.Concrete.Runtime.bigArgumentsTypedAt
+    (List.map EndToEnd.Closing.Input.declaration
+      [tmAddSecs.certified.input,
+        tmAddSecs.certified.callee.CertiLean.Tactic.MarkedTablesTests.tmToNs.input,
+        tmAddSecs.certified.callee.CertiLean.Tactic.MarkedTablesTests.tmOfNs.input])
+    (CompCert.V318.Concrete.Runtime.marksOf [(``tmAddSecs, []), (``tmToNs, []), (``tmOfNs, [])])
+    tmAddSecs.certified.declaration.name [] = true := by
+  decide
 
 /-- The caller premise of `refines_reached` of `tmAddSecs` holds at a reached memory: at the stored
 value `lean_box(1)` of its once cells, the kernel passes the checks of

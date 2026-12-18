@@ -649,6 +649,36 @@ theorem onceColdReadLet_of_cold
 
 end OnceColdReadLet
 
+section OnceColdReadLet
+
+variable
+    {base : Runtime.Interface} {program : CheckedProgram}
+    {invariant : Option (Runtime.State → Prop)}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation
+        (clightModel program (extend base program.input (InitRun program base)))}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment
+        (clightModel program (extend base program.input (InitRun program base)))}
+    {rootAllocation : BlockAllocation}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State
+          (clightModel program (extend base program.input (InitRun program base))) → Prop}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
+    {reserved kept : Block → Prop} {rootMemory : Memory.State} {returnType : Expr}
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+    {name : Name}
+    {info : Direct.FunctionInfo}
+
 /--
 **The scalar once read of a cold or warm cell.** A once read `let x := c` (`fap c #[]`, `c` not
 the current function) at a scalar IR type, in the concrete model whose runtime is `base` extended
@@ -677,32 +707,6 @@ The step is the call `t = once(&c, &c_once, _init_c);`, on its cold path for a c
 and on its warm path for a warm one (`clight1TypedOnceWarm_callReturn`), followed by `x = t;`.
 -/
 theorem onceColdReadLet
-    {base : Runtime.Interface} {program : CheckedProgram}
-    {invariant : Option (Runtime.State → Prop)}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation
-        (clightModel program (extend base program.input (InitRun program base)))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (extend base program.input (InitRun program base)))}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State
-          (clightModel program (extend base program.input (InitRun program base))) → Prop}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    {reserved kept : Block → Prop} {rootMemory : Memory.State} {returnType : Expr}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {name : Name}
-    {info : Direct.FunctionInfo}
     {onceName coldName : String}
     {surface : Surface.CType}
     {valueType : Clight.CType}
@@ -809,32 +813,6 @@ in a world reached from the root frame, so `warm` holds there. Every program, re
 `warm` and continuation.
 -/
 theorem onceObjectReadLetWarm
-    {base : Runtime.Interface} {program : CheckedProgram}
-    {invariant : Option (Runtime.State → Prop)}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation
-        (clightModel program (extend base program.input (InitRun program base)))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (extend base program.input (InitRun program base)))}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State
-          (clightModel program (extend base program.input (InitRun program base))) → Prop}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    {reserved kept : Block → Prop} {rootMemory : Memory.State} {returnType : Expr}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {name : Name}
-    {info : Direct.FunctionInfo}
     {onceName : String}
     {surface : Surface.CType}
     {ids : OnceHeaderClight.Identifiers}
@@ -1027,32 +1005,6 @@ relates the state after the mark) and on its warm path for a warm one, followed 
 is `onceObjectReadLetWarm` at the premise on the caller worlds that always holds.
 -/
 theorem onceObjectReadLet
-    {base : Runtime.Interface} {program : CheckedProgram}
-    {invariant : Option (Runtime.State → Prop)}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation
-        (clightModel program (extend base program.input (InitRun program base)))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program (extend base program.input (InitRun program base)))}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State
-          (clightModel program (extend base program.input (InitRun program base))) → Prop}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    {reserved kept : Block → Prop} {rootMemory : Memory.State} {returnType : Expr}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {name : Name}
-    {info : Direct.FunctionInfo}
     {onceName : String}
     {surface : Surface.CType}
     {ids : OnceHeaderClight.Identifiers}
@@ -1147,6 +1099,8 @@ theorem onceObjectReadLet
     (fun run => ClightCallRun.warm _ (initRefines run)) (fun _ _ _ _ _ _ _ _ => trivial)
     initSilent initObject reach coldCalls cellsRelated member storedObject globalsReserved
     keptReserved keptOutside reads preserves nextRecursive
+
+end OnceColdReadLet
 
 end LocatedRecursiveWith
 

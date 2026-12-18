@@ -31,6 +31,10 @@ heap the caller's heap every caller condition but `warm` holds there:
   premise of the claim on its arguments;
 * `CountedStaticReachedRuns.of_belowNext`: a premise that the source state is below its heap
   frontier is dropped, since every reached source state is;
+* `CountedStaticReachedRuns.of_reps`: a premise that values of their source types meet below the
+  heap frontier becomes the premise `SourceReps types`; its instances at `countedBigArguments P`
+  and at a marking `countedBigArgumentsAt P marks` (`of_sourceReps`, `of_sourceRepsAt`), and with
+  no source type no premise (`of_repsNil`, `of_free`, `of_freeAt`);
 * `ContractOnceShapedModuleCallRefinesOver.staticReachedRuns`: the claims of the contract module
   route with once reads at shaped members give it at the caller premise `OnceStatics.Warm`, under
   the shapes of the arguments only;
@@ -296,14 +300,51 @@ theorem CountedStaticReachedRuns.of_belowNext {program : CheckedProgram}
       ⟨premise, (reached.ready projectionIds).1.1.sourceWellFormed.heapBelowNext⟩
       bound execution codeMap reserved allocation memory argumentValues reached
 
-/-- **A static reached claim from values of the source types.** `CountedStaticReachedRuns` at the
-premise `countedBigArguments P name` gives `CountedStaticReachedRuns` at the premise
-`SourceReps types` when `bigArgumentsTyped P name types` holds: a memory reached from a world with
+/-- **A static reached claim from values of the source types.** `CountedStaticReachedRuns` at a
+premise `pre` that values of `SourceReps types` meet in every state below its heap frontier gives
+`CountedStaticReachedRuns` at the premise `SourceReps types`: a memory reached from a world with
 statics is related to its source state (`ClosureStaticReached.ready`), which is then below its heap
-frontier, so there values of their source types are `countedBigArguments P name`
-(`countedBigArguments_of_sourceReps`, `CountedStaticReachedRuns.of_belowNext`). For every
-program, runtime map, projection identifiers, model, argument map, caller premise, module, name,
-source types, function and body. -/
+frontier (`CountedStaticReachedRuns.of_belowNext`). For every program, runtime map, projection
+identifiers, model, argument map, caller premise, function, body, premise and source types. -/
+theorem CountedStaticReachedRuns.of_reps {program : CheckedProgram}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop} {function : Clight.Function}
+    {declaration : Decl .impure} {code : Code .impure}
+    {pre : List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    {types : List CertiLean.Runtime.SourceType}
+    (runs : CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
+      declaration code pre)
+    (implies : ∀ values state, CertiLean.Runtime.SourceReps types values state →
+      state.HeapBelowNext → pre values state) :
+    CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
+      declaration code (CertiLean.Runtime.SourceReps types) :=
+  CountedStaticReachedRuns.of_belowNext fun arguments state entryState result bodyState
+      typedArguments premise =>
+    runs arguments state entryState result bodyState typedArguments
+      (implies _ _ premise.1 premise.2)
+
+/-- **A static reached claim at no source type has no premise on its arguments.**
+`CountedStaticReachedRuns` at the premise `SourceReps []`, which every list of values meets, gives
+`CountedStaticReachedRuns` at the premise `True`. -/
+theorem CountedStaticReachedRuns.of_repsNil {program : CheckedProgram}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop} {function : Clight.Function}
+    {declaration : Decl .impure} {code : Code .impure}
+    (runs : CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
+      declaration code (CertiLean.Runtime.SourceReps [])) :
+    CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
+      declaration code fun _ _ => True :=
+  fun arguments state entryState result bodyState typedArguments _ =>
+    runs arguments state entryState result bodyState typedArguments fun _ member => nomatch member
+
+/-- `CountedStaticReachedRuns.of_reps` at the premise `countedBigArguments P name` when
+`bigArgumentsTyped P name types` holds (`countedBigArguments_of_sourceReps`). -/
 theorem CountedStaticReachedRuns.of_sourceReps {program : CheckedProgram}
     {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -317,15 +358,13 @@ theorem CountedStaticReachedRuns.of_sourceReps {program : CheckedProgram}
     (typed : bigArgumentsTyped P name types = true) :
     CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
       declaration code (CertiLean.Runtime.SourceReps types) :=
-  CountedStaticReachedRuns.of_belowNext fun arguments state entryState result bodyState
-      typedArguments premise =>
-    runs arguments state entryState result bodyState typedArguments
-      (countedBigArguments_of_sourceReps typed premise.1 premise.2)
+  CountedStaticReachedRuns.of_reps runs fun _ _ => countedBigArguments_of_sourceReps typed
 
 /-- **A static reached claim of a body that drops and passes no parameter has no premise on its
 arguments.** `CountedStaticReachedRuns` at the premise `countedBigArguments P name` gives
 `CountedStaticReachedRuns` at the premise `True` when `bigArgumentsFree P name` holds
-(`CountedStaticReachedRuns.of_sourceReps` at no source type). -/
+(`CountedStaticReachedRuns.of_sourceReps` at no source type,
+`CountedStaticReachedRuns.of_repsNil`). -/
 theorem CountedStaticReachedRuns.of_free {program : CheckedProgram}
     {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -338,9 +377,43 @@ theorem CountedStaticReachedRuns.of_free {program : CheckedProgram}
     (free : bigArgumentsFree P name = true) :
     CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
       declaration code fun _ _ => True :=
-  fun arguments state entryState result bodyState typedArguments _ =>
-    CountedStaticReachedRuns.of_sourceReps runs free arguments state entryState result bodyState
-      typedArguments fun _ member => nomatch member
+  CountedStaticReachedRuns.of_repsNil (CountedStaticReachedRuns.of_sourceReps runs free)
+
+/-- `CountedStaticReachedRuns.of_reps` at the premise `countedBigArgumentsAt P marks name` of a
+marking when `bigArgumentsTypedAt P marks name types` holds
+(`countedBigArgumentsAt_of_sourceReps`). -/
+theorem CountedStaticReachedRuns.of_sourceRepsAt {program : CheckedProgram}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop} {function : Clight.Function}
+    {declaration : Decl .impure} {code : Code .impure} {P : List (Decl .impure)}
+    {marks : Name → Option (List Nat)} {name : Name} {types : List CertiLean.Runtime.SourceType}
+    (runs : CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
+      declaration code (countedBigArgumentsAt P marks name))
+    (typed : bigArgumentsTypedAt P marks name types = true) :
+    CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
+      declaration code (CertiLean.Runtime.SourceReps types) :=
+  CountedStaticReachedRuns.of_reps runs fun _ _ => countedBigArgumentsAt_of_sourceReps typed
+
+/-- `CountedStaticReachedRuns.of_free` at a marking: no premise on the arguments when
+`bigArgumentsTypedAt P marks name []` holds (`CountedStaticReachedRuns.of_sourceRepsAt` at no
+source type, `CountedStaticReachedRuns.of_repsNil`). -/
+theorem CountedStaticReachedRuns.of_freeAt {program : CheckedProgram}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop} {function : Clight.Function}
+    {declaration : Decl .impure} {code : Code .impure} {P : List (Decl .impure)}
+    {marks : Name → Option (List Nat)} {name : Name}
+    (runs : CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
+      declaration code (countedBigArgumentsAt P marks name))
+    (free : bigArgumentsTypedAt P marks name [] = true) :
+    CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
+      declaration code fun _ _ => True :=
+  CountedStaticReachedRuns.of_repsNil (CountedStaticReachedRuns.of_sourceRepsAt runs free)
 
 /-- **The contract module claims with once reads at shaped members at memories reached from a
 world with statics.** `ContractOnceShapedModuleCallRefinesOver base` (the claim of

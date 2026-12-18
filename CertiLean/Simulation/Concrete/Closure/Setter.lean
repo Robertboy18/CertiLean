@@ -332,6 +332,25 @@ theorem cast_objectPointer_self
       some argument := by
   rcases shape with ⟨block, offset, rfl⟩ | ⟨bits, rfl⟩ <;> rfl
 
+section ExistsPapSetterRuns
+
+variable
+    {certified :
+      Program.Certificate moduleName declarationNames output
+        resolved boundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {header :
+      PartialApplicationHeaderClight.HeaderBoundaryCertificate
+        LP64ClightContext.context runtimeHeader}
+    {function : Clight.Function}
+    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {temps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+    (setting : PapSetterSetting certified program runtime header function locals)
+    {targetIdentifier : Clight.Ident}
+
+include certified program runtime header function locals temps setting targetIdentifier
+
 /--
 In the concrete Clight model of `program`, for a runtime that includes the closure layer, the
 lowered setter statements of `lowered` on the target variable `x` of type `lean_object *` have a
@@ -347,19 +366,6 @@ frame outside `closureBlock` that reads it in `memory` or as a `lean_object *` t
 it.
 -/
 theorem exists_papSetterRuns
-    {certified :
-      Program.Certificate moduleName declarationNames output
-        resolved boundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {header :
-      PartialApplicationHeaderClight.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {temps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    (setting : PapSetterSetting certified program runtime header function locals)
-    {targetIdentifier : Clight.Ident}
     {targetBlock closureBlock : Block}
     {numFixed : Nat}
     (targetLookup :
@@ -494,19 +500,6 @@ fixed arguments whose first `surfaceArguments.length` slots are writable, `x` re
 as in `exists_papSetterRuns`.
 -/
 theorem exists_papSetterRuns_zipIdx
-    {certified :
-      Program.Certificate moduleName declarationNames output
-        resolved boundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {header :
-      PartialApplicationHeaderClight.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {temps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    (setting : PapSetterSetting certified program runtime header function locals)
-    {targetIdentifier : Clight.Ident}
     {targetBlock closureBlock : Block}
     {numFixed : Nat}
     {surfaceArguments : List Surface.Expr}
@@ -585,19 +578,6 @@ valid in `memory`, differs from the block of `x` and reads that value in `memory
 `lean_object *` temporary bound to it.
 -/
 theorem exists_papSetterRuns_of_assign
-    {certified :
-      Program.Certificate moduleName declarationNames output
-        resolved boundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {header :
-      PartialApplicationHeaderClight.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader}
-    {function : Clight.Function}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {temps : ClightSemantics.TempEnvironment (clightModel program runtime)}
-    (setting : PapSetterSetting certified program runtime header function locals)
-    {targetIdentifier : Clight.Ident}
     {targetBlock : Block}
     {numFixed : Nat}
     {surfaceArguments : List Surface.Expr}
@@ -677,6 +657,8 @@ theorem exists_papSetterRuns_of_assign
         ← (closureAllocationMemory_preservesExistingBlocks allocated).dereferenceLocation valid]
       exact read
     · exact .inr temporary
+
+end ExistsPapSetterRuns
 
 /--
 The run `execution` of the allocation statement of a partial-application let from `memory`

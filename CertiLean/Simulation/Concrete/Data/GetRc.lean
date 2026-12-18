@@ -224,17 +224,9 @@ theorem exists_subRcExecution (program : CheckedProgram) (runtime : Runtime.Inte
   have storedInvariant :=
     localAllocationInvariant_of_store
       (Memory.functionEntry_localAllocationInvariant program runtime entry) bodyStore
-  obtain ⟨finalMemory, freed⟩ :=
-    storedInvariant.freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
-  have preservation : stored.PreservesExistingBlocks finalMemory := by
-    apply storedPreservation.freeList _ freed
-    intro range member storedValid
-    apply fresh range member
-    unfold Memory.State.validBlock at storedValid ⊢
-    rw [Memory.State.nextBlock_store storedEquation] at storedValid
-    exact storedValid
+  obtain ⟨finalMemory, freed, preservation⟩ :=
+    Memory.functionEntry_freeLocalsOfInvariant program runtime entry storedInvariant
+      (Memory.State.nextBlock_store storedEquation) storedPreservation
   refine ⟨finalMemory, ⟨⟨bodyMemory, bodyStored, ?_⟩⟩, preservation⟩
   exact
     { locals := locals
@@ -321,13 +313,7 @@ theorem exists_decRefDecrementExecution (program : CheckedProgram)
   let parameter :=
     Laws.GeneratedMain.Clight1Execution.Parameters.singleton entry rfl
       ((Laws.pointerMemory program runtime).pointerAssignmentReadback _ _ block Offset.zero)
-  have absent :
-      ∀ identifier, identifier ≠ ids.projection.objectParameter →
-        locals identifier = none := by
-    intro identifier distinct
-    apply entry.localAbsent
-    show identifier ∉ [ids.projection.objectParameter]
-    simpa using distinct
+  have absent := fun identifier => entry.localAbsent_of_ne (identifier := identifier) rfl
   have entryValid : entryMemory.validBlock block := entryPreservation.validBlock valid
   have entryCount : CountAt entryMemory block Offset.zero rc :=
     count.of_preservesExistingBlocks valid entryPreservation
@@ -346,17 +332,9 @@ theorem exists_decRefDecrementExecution (program : CheckedProgram)
         ((Memory.functionEntry_localAllocationInvariant program runtime
             entry).ofPreservesExistingBlocks countPreservation)
         countStore).ofPreservesExistingBlocks subPreservation
-  obtain ⟨finalMemory, freed⟩ :=
-    decrementedInvariant.freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
-  have preservation : stored.PreservesExistingBlocks finalMemory := by
-    apply (countStoredPreservation.trans subPreservation).freeList _ freed
-    intro range member storedValid
-    apply fresh range member
-    unfold Memory.State.validBlock at storedValid ⊢
-    rw [Memory.State.nextBlock_store storedEquation] at storedValid
-    exact storedValid
+  obtain ⟨finalMemory, freed, preservation⟩ :=
+    Memory.functionEntry_freeLocalsOfInvariant program runtime entry decrementedInvariant
+      (Memory.State.nextBlock_store storedEquation) (countStoredPreservation.trans subPreservation)
   refine ⟨finalMemory, ⟨⟨entryMemory, countMemory, decrementedMemory, ?_⟩⟩, preservation⟩
   exact
     { common :=
@@ -431,18 +409,10 @@ theorem exists_decRefZeroExecution (program : CheckedProgram)
       memory rfl rfl (.pointer _ _)
   have entryPreservation : memory.PreservesExistingBlocks entryMemory :=
     Memory.functionEntry_preservesExistingBlocks program runtime entry
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
-  have entryInvariant := Memory.functionEntry_localAllocationInvariant program runtime entry
   let parameter :=
     Laws.GeneratedMain.Clight1Execution.Parameters.singleton entry rfl
       ((Laws.pointerMemory program runtime).pointerAssignmentReadback _ _ block Offset.zero)
-  have absent :
-      ∀ identifier, identifier ≠ ids.projection.objectParameter →
-        locals identifier = none := by
-    intro identifier distinct
-    apply entry.localAbsent
-    show identifier ∉ [ids.projection.objectParameter]
-    simpa using distinct
+  have absent := fun identifier => entry.localAbsent_of_ne (identifier := identifier) rfl
   have entryValid : entryMemory.validBlock block := entryPreservation.validBlock valid
   have entryCount : CountAt entryMemory block Offset.zero 0 :=
     count.of_preservesExistingBlocks valid entryPreservation
@@ -453,15 +423,9 @@ theorem exists_decRefZeroExecution (program : CheckedProgram)
     entryCount.of_preservesExistingBlocks entryValid countPreservation
   obtain ⟨innerCountMemory, ⟨⟨_, innerGetRc⟩⟩, innerPreservation⟩ :=
     exists_getRcExecution program runtime objectLayout countValid countCount
-  have toInner : memory.PreservesExistingBlocks innerCountMemory :=
-    (entryPreservation.trans countPreservation).trans innerPreservation
-  obtain ⟨finalMemory, freeLocals⟩ :=
-    (entryInvariant.ofPreservesExistingBlocks
-        (countPreservation.trans innerPreservation)).freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have preservation : memory.PreservesExistingBlocks finalMemory :=
-    toInner.freeList (fun range member memoryValid => fresh range member memoryValid)
-      freeLocals
+  obtain ⟨finalMemory, freeLocals, preservation⟩ :=
+    Memory.functionEntry_freeLocalsAfterPreservation program runtime entry
+      (countPreservation.trans innerPreservation)
   refine ⟨finalMemory, ⟨⟨entryMemory, countMemory, innerCountMemory, ?_⟩⟩, preservation⟩
   exact
     { inner :=

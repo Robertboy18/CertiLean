@@ -62,10 +62,10 @@ it.
 
 Run from the package root, with `--list <file>` (default scripts/corpus.tsv), `--prefix <P>`
 (modules CertiLeanAsm/Witness/Corpus/<P><group>.lean, default empty) and `--namespace <N>` (the
-namespace of the instances, default CertiLean.Corpus), and `--lean V` (the Lean version of `read`,
+namespace of the instances, default CertiLeanAsm.Corpus), and `--lean V` (the Lean version of `read`,
 `probe`, `deprecated`, `theorems` and `targets`, default the toolchain of the package):
   python3 scripts/corpus.py [options] probe       write the probe modules Probe/<P><group>.lean
-        (like every scratch module, outside the lib glob `CertiLeanAsm.+`: a build of the package never
+        (like every scratch module, outside the lib glob `CertiLean.+`: a build of the package never
         builds them): `certilean f`, then `computes_witness` with the field
         `(row := probe)`, which stops at the row of the type of the call (or its rejection), before
         any return theorem is tried and any kernel check; print their module names
@@ -96,7 +96,7 @@ namespace of the instances, default CertiLean.Corpus), and `--lean V` (the Lean 
   python3 scripts/corpus.py [options] excluded V  print the corpus modules to leave out at the Lean
         version V (`4.36`), one file per line relative to the package root: the modules of the
         rows absent or rejected at V, then the front-end modules of those modules (which import
-        them), then every other module of CertiLeanAsm/ that imports one of these, directly or through
+        them), then every other module of CertiLean/ that imports one of these, directly or through
         another (`importers`); fail when a module mixes those rows and kept rows, or when such a row
         is certified in a module that the script does not write. At a newer package pin the
         generator checks the missing declarations within their modules; no files are excluded.
@@ -114,7 +114,7 @@ fails, or any other error of the command; or its module is stopped at the time o
 of the check before its end, so not finished: kept out of the modules, recorded in the table; to try
 it again, for example after a fix, remove its `witness` lines from `<list>.out.tsv`: it is pending
 again and its module gets the witness),
-`accepted` (`computes` elaborates), `existing` (certified in CertiLeanAsm/Certify.lean or in a module of
+`accepted` (`computes` elaborates), `existing` (certified in CertiLean/Certify.lean or in a module of
 CertiLeanAsm/Witness, with a `computes` instance in a module of CertiLeanAsm/Witness, so not certified
 again; the table shows the call of that instance; `existing` at every version, where the build
 of the package checks that module), `pending` (the probe accepts it; its corpus
@@ -124,7 +124,7 @@ witness, as for a row `K` or `unknown` at the baseline or a second witness that 
 out; the reason gives its phase there).
 
 Every command refuses to run while CertiLeanAsm/Witness/Corpus/Probe exists: older versions of the
-script wrote their scratch modules there, inside the lib glob `CertiLeanAsm.+`, so a build of the
+script wrote their scratch modules there, inside the lib glob `CertiLean.+`, so a build of the
 package would build them with their expected errors.
 """
 
@@ -142,17 +142,17 @@ LICENSE = ('/-\n'
            '-/')
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUTDIR = os.path.join(ROOT, 'CertiLeanAsm', 'Witness', 'Corpus')
+OUTDIR = os.path.join(ROOT, 'CertiLean', 'Witness', 'Corpus')
 # the front-end modules, one beside each corpus module with a `computes` instance
-FRONTDIR = os.path.join(ROOT, 'CertiLeanAsm', 'FrontEnd', 'Witness', 'Corpus')
+FRONTDIR = os.path.join(ROOT, 'CertiLean', 'FrontEnd', 'Witness', 'Corpus')
 SCRATCH = os.path.join(ROOT, 'Probe')
-# the scratch directory of older versions of the script, inside the lib glob `CertiLeanAsm.+`
+# the scratch directory of older versions of the script, inside the lib glob `CertiLean.+`
 OLD_SCRATCH = os.path.join(OUTDIR, 'Probe')
 PER_MODULE = 6
 # set by `main` from the command line
 DECLARED = OUT = TABLE = None
 PREFIX = ''
-NAMESPACE = 'CertiLean.Corpus'
+NAMESPACE = 'CertiLeanAsm.Corpus'
 TIMEOUT = 900
 # the Lean version of `--lean` (default the toolchain of the package), set by `main`
 LEAN = None
@@ -274,7 +274,7 @@ WIDTH = 100
 CALL = re.compile(r'\(call := ([^\s)]+)')
 PROBE_OK = re.compile(r'^error: computes_witness: \(row := probe\) but the call (.*) has the row (\w+)$', re.S)
 PRE_KERNEL = ('error: computes_witness:', 'error: uncurry%:', 'error: returns_arguments%:')
-THEOREMS = re.compile(r'^theorems of (CertiLeanAsm\.Witness\.Corpus\.\S+): ?(.*)$')
+THEOREMS = re.compile(r'^theorems of (CertiLean\.Witness\.Corpus\.\S+): ?(.*)$')
 AXIOMS = re.compile(r'^#assert_axioms: checked \d+, all within \[.*\]$')
 COUNT = re.compile(r'^info: #assert_axioms: checked (\d+)(, all within \[.*\])$')
 # a message of `lean`: its file (absolute, or relative to the package root), line, column
@@ -429,8 +429,8 @@ def outcomes():
                     continue
                 fn, kind, *text = l.rstrip('\n').split('\t')
                 # Historical reports use the module prefix from before the package rename.
-                if fn.startswith('@CertiLean.Witness.'):
-                    fn = '@CertiLeanAsm.Witness.' + fn[len('@CertiLean.Witness.'):]
+                if fn.startswith('@CertiLeanAsm.Witness.'):
+                    fn = '@CertiLeanAsm.Witness.' + fn[len('@CertiLeanAsm.Witness.'):]
                 if kind in out.get(fn, {}):
                     sys.exit(f'corpus.py: duplicate outcome for {fn} {kind}')
                 out.setdefault(fn, {})[kind] = '\t'.join(text).replace('\\n', '\n')
@@ -492,18 +492,18 @@ def balanced(text, i):
 
 def witness_modules():
     """The modules of CertiLeanAsm/Witness (not those of its directories), with their texts."""
-    wdir = os.path.join(ROOT, 'CertiLeanAsm', 'Witness')
+    wdir = os.path.join(ROOT, 'CertiLean', 'Witness')
     return [('CertiLeanAsm.Witness.' + name[:-5], open(os.path.join(wdir, name)).read())
             for name in sorted(os.listdir(wdir)) if name.endswith('.lean')]
 
 
 def existing():
     """The functions certified outside the corpus, each with the module that certifies it
-    (CertiLeanAsm/Certify.lean or a module of CertiLeanAsm/Witness), and for each function the module of
+    (CertiLean/Certify.lean or a module of CertiLeanAsm/Witness), and for each function the module of
     CertiLeanAsm/Witness with a `computes` instance of it and the call of that instance (a command
     under `#guard_msgs` with an error is one only when the error is of `every`, after `computes`)."""
     certified = {}
-    sources = [('CertiLeanAsm.Certify', open(os.path.join(ROOT, 'CertiLeanAsm', 'Certify.lean')).read())]
+    sources = [('CertiLean.Certify', open(os.path.join(ROOT, 'CertiLean', 'Certify.lean')).read())]
     for mod, text in sources + witness_modules():
         lines = text.split('\n')
         for i, l in enumerate(lines):
@@ -529,7 +529,7 @@ def recorded():
     each with the corpus modules that it imports."""
     rec = {}
     for mod, text in witness_modules():
-        imp = set(re.findall(r'^import CertiLeanAsm\.Witness\.Corpus\.(\S+)$', text, re.M))
+        imp = set(re.findall(r'^import CertiLean\.Witness\.Corpus\.(\S+)$', text, re.M))
         for fn in re.findall(r'^certilean_record (\S+)$', text, re.M):
             rec.setdefault(fn, []).append((mod, imp))
     return rec
@@ -641,7 +641,7 @@ def wrap(lines):
 
 def imports(rows):
     mods = sorted(m for m in {source_module(r) for r in rows} if not m.startswith('Init'))
-    return ['import CertiLeanAsm.Certify', 'import CertiLeanAsm.Entry'] + [f'import {m}' for m in mods]
+    return ['import CertiLean.Certify', 'import CertiLeanAsm.Entry'] + [f'import {m}' for m in mods]
 
 
 def witness(r, extra='', second=False):
@@ -667,18 +667,18 @@ def groups(rows):
 
 def scratch(name):
     """The file and the module name of the scratch module `name` (a probe, theorems or deprecation
-    module): Probe/<name>.lean at the package root, outside the lib glob `CertiLeanAsm.+`, so that a
+    module): Probe/<name>.lean at the package root, outside the lib glob `CertiLean.+`, so that a
     build of the package never builds it."""
     return os.path.join(SCRATCH, name + '.lean'), 'Probe.' + name
 
 
 def old_scratch():
     """Fails while the scratch directory of older versions of the script exists: the package build
-    covers it (the lib glob `CertiLeanAsm.+`) and would build its modules with their expected errors;
+    covers it (the lib glob `CertiLean.+`) and would build its modules with their expected errors;
     its files are not this script's to delete."""
     if os.path.isdir(OLD_SCRATCH):
         sys.exit(f'corpus.py: {rel(OLD_SCRATCH)} holds the scratch modules of an older corpus.py, which '
-                 'the build of the package builds (the lib glob `CertiLeanAsm.+`) with their expected '
+                 'the build of the package builds (the lib glob `CertiLean.+`) with their expected '
                  'errors: move it out of the package; the scratch modules are now under '
                  f'{rel(SCRATCH)}/')
 
@@ -1073,7 +1073,7 @@ def deprecated():
     rows = kept(source_rows(declared(), LEAN), LEAN)
     mods = sorted(m for m in {source_module(r) for r in rows} if not m.startswith('Init'))
     text = [f'-- Generated by scripts/corpus.py deprecated from {rel(DECLARED)}; a scratch module.',
-            'import Lean.Elab.Command', 'import Lean.Linter.Deprecated', 'import CertiLeanAsm.Words'] + [
+            'import Lean.Elab.Command', 'import Lean.Linter.Deprecated', 'import CertiLean.Words'] + [
             f'import {m}' for m in mods] + [
         '', '/-! The deprecated constants of the calls of the declared list. -/', '',
         'set_option linter.deprecated false', '',
@@ -1131,14 +1131,14 @@ def excluded(v):
         if gone and len(gone) < len(chunk):
             sys.exit(f'corpus.py: the module {name} mixes rows absent or rejected at Lean {v} ({gone}) '
                      'and kept rows')
-        path = os.path.join('CertiLeanAsm', 'Witness', 'Corpus', name + '.lean')
+        path = os.path.join('CertiLean', 'Witness', 'Corpus', name + '.lean')
         if gone and not os.path.exists(os.path.join(ROOT, path)):
             sys.exit(f'corpus.py: no module {path}: run the generator first')
         if gone:
             paths.append(path)
             # its front-end module, which imports it
             if front_instances(chunk):
-                path = os.path.join('CertiLeanAsm', 'FrontEnd', 'Witness', 'Corpus', name + '.lean')
+                path = os.path.join('CertiLean', 'FrontEnd', 'Witness', 'Corpus', name + '.lean')
                 if not os.path.exists(os.path.join(ROOT, path)):
                     sys.exit(f'corpus.py: no module {path}: run the generator first')
                 fronts.append(path)
@@ -1162,14 +1162,14 @@ def header_imports(text):
 
 
 def importers(paths):
-    """The modules of the package under CertiLeanAsm/ and legacy CertiLean/ outside `paths` (files relative to the package
+    """The modules of the package under CertiLean/ and legacy CertiLean/ outside `paths` (files relative to the package
     root) that import a module of `paths`, directly or through such a module, sorted: none of them
     builds without the modules of `paths`."""
     def module(path):
         return path[:-len('.lean')].replace(os.sep, '.')
     graph = {}
     # Include importers in the old source tree during a package migration.
-    trees = (os.walk(os.path.join(ROOT, name)) for name in ('CertiLeanAsm', 'CertiLean'))
+    trees = (os.walk(os.path.join(ROOT, name)) for name in ('CertiLean', 'CertiLean'))
     for d, _, files in itertools.chain.from_iterable(trees):
         for f in files:
             if f.endswith('.lean'):
@@ -1257,9 +1257,9 @@ def doc_module(title, chunk, others, certified):
             who = '`certilean`' if r['phase'] == 'R' else '`computes_witness`'
             d.append(f"- `{ident(r['function'])}`: {who} rejects it ({r['phase']});")
         d[-1] = d[-1][:-1] + '.'
-    old = [r for r in others if r['phase'] == 'existing' and certified[r['function']] == 'CertiLeanAsm.Certify']
+    old = [r for r in others if r['phase'] == 'existing' and certified[r['function']] == 'CertiLean.Certify']
     if old:
-        d += ['', 'Certified in `CertiLeanAsm.Certify`, with a `computes` instance in another module, so '
+        d += ['', 'Certified in `CertiLean.Certify`, with a `computes` instance in another module, so '
               'not here: ' + ', '.join(f"`{r['function']}` (`{r['message']}`)" for r in old) + '.']
     own = [r for r in others if r['phase'] == 'existing' and r not in old]
     if own:

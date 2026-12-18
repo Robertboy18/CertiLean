@@ -1545,7 +1545,7 @@ theorem _root_.CertiLean.EmitC.Simulation.LetLocal.lowerPapSetterTarget_of_local
     destination.generatedLocal.binding _ _ resolves]
   simp [ToClight.localExpr, destination.generatedLocal.kind, destinationType,
     ToClight.decayArray, Clight.Expr.typeOf, RuntimeHeaderClight.objectPointerType,
-    GeneratedMain.objectPointerType, ToClight.pointerType]
+    InitializationHeaderClight.objectPointerType, ToClight.pointerType]
 
 open Lean.Compiler.LCNF in
 /--

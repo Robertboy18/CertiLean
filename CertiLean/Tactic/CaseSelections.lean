@@ -25,7 +25,8 @@ conclusion of `I.cases` and `selection : selectAlt? tag caseInfo.alts.toList = s
 at `body`, with every other argument unchanged. Its proof is `cases ready`, then
 `selectAlt?_of_forall` with `cases` and `assumption` on the readiness of each kind of alternative,
 built by `Lean.MVarId.cases` and `Lean.MVarId.apply` and checked by the kernel. The command fails
-if `I.cases` does not have this shape. The generated theorem gets a docstring that prints its
+if `I.cases` does not have this shape. The other premises of `I.cases` (a readiness of the
+discriminant, say) are not used. The generated theorem gets a docstring that prints its
 hypotheses and conclusion.
 -/
 
@@ -62,9 +63,9 @@ def declareCaseSelection (inductiveName : Name) : CommandElabM Unit := do
       let occurrences := (collectFVars {} conclusion).fvarIds
       let bound := (others.extract 0 info.numParams).filter (!occurrences.contains ·.fvarId!) ++
         (occurrences.filter fun x => others.contains (.fvar x)).map Expr.fvar
-      for x in others do
-        unless bound.contains x do
-          throwError "case_selection: the conclusion of {ctorName} does not determine {x}"
+      if alternatives.hasAnyFVar fun x => !bound.contains (.fvar x) then
+        throwError "case_selection: the conclusion of {ctorName} does not determine the \
+          alternatives {alternatives}"
       let code := conclusion.appArg!
       let caseInfo := code.appArg!
       unless code.isAppOfArity ``Lean.Compiler.LCNF.Code.cases 2 && caseInfo.isFVar do

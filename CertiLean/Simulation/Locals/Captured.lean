@@ -1446,15 +1446,13 @@ theorem objectPointerLocal
   have bindingType :
       binding.type = RuntimeHeaderClight.objectPointerType clightContext := by
     simpa [RuntimeHeaderClight.objectPointerType,
-      InitializationHeaderClight.objectPointerType,
-      GeneratedMain.objectPointerType] using
+      InitializationHeaderClight.objectPointerType] using
       (Except.ok.inj translation).symm
   refine ⟨bindingType, ?_⟩
   simp [ToClight.localExpr, kind, bindingType,
     ToClight.decayArray, Clight.Expr.typeOf,
     RuntimeHeaderClight.objectPointerType,
-    InitializationHeaderClight.objectPointerType,
-    GeneratedMain.objectPointerType, ToClight.pointerType]
+    InitializationHeaderClight.objectPointerType, ToClight.pointerType]
 
 end CertiLean.EmitC.RuntimeRefinement
 

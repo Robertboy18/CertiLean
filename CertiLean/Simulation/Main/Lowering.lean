@@ -341,7 +341,7 @@ structure InitializationPrefixLoweringData
       some moduleFunctionIdentifier
   moduleFreshLowering :
     (ToClight.freshTemporary context
-      (GeneratedMain.objectPointerType context)).run
+      (InitializationHeaderClight.objectPointerType context)).run
         afterSetupArguments =
       .ok (moduleResultTemporary, afterInitializeModule)
   initializeModuleStatement_eq :
@@ -355,7 +355,7 @@ structure InitializationPrefixLoweringData
         (.assign
           (GeneratedMain.resultExpression context resultIdentifier)
           (.tempVariable moduleResultTemporary
-            (GeneratedMain.objectPointerType context)))
+            (InitializationHeaderClight.objectPointerType context)))
   markFunctionIdentifier_eq :
     context.identifier "lean_io_mark_end_initialization" =
       some markFunctionIdentifier
@@ -445,7 +445,7 @@ theorem InitializationPrefixLoweringData.nonempty
         some {
           sourceName := "res"
           identifier := entryResultIdentifier
-          type := GeneratedMain.objectPointerType context
+          type := InitializationHeaderClight.objectPointerType context
           kind := .variable
         } := by
     rw [setupLocals_eq]
@@ -580,7 +580,7 @@ theorem InitializationPrefixLoweringData.entryBindings_afterInitializeModule
       data.afterInitializeModule.locals =
         data.afterSetupArguments.locals :=
     ToClight.freshTemporary_preserves_locals context
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       data.afterSetupArguments data.afterInitializeModule
       data.moduleResultTemporary data.moduleFreshLowering
   simpa only [GeneratedMain.EntryBindings, moduleLocals_eq,
@@ -631,7 +631,7 @@ def InitializationPrefixLoweringData.runAfterInitialization
 /-- The Clight function type `bool (lean_object *)` of `lean_io_result_is_ok`. -/
 def resultIsOkFunctionType
     (context : ToClight.Context) : Clight.CType :=
-  .function [GeneratedMain.objectPointerType context]
+  .function [InitializationHeaderClight.objectPointerType context]
     ScalarClight.boolType Clight.defaultCallingConvention
 
 /-- The Clight function designator of `lean_io_result_is_ok`: the global `identifier` at `resultIsOkFunctionType`. -/
@@ -694,7 +694,7 @@ theorem ResultIsOkLoweringData.ofLowering
     simp [ToClight.ofType, ToClight.ofTypes,
       EntryPointClight.objectPointer,
       Surface.CType.leanObjectPointer,
-      GeneratedMain.objectPointerType,
+      InitializationHeaderClight.objectPointerType,
       ToClight.pointerType, resultIsOkFunctionType,
       ScalarClight.boolType, Pure.pure, Except.pure,
       Bind.bind, Except.bind]
@@ -776,9 +776,9 @@ theorem ResultIsOkLoweringData.entryBindings
       freshLowering
   simpa only [GeneratedMain.EntryBindings, locals_eq] using bindings
 
-/-- The condition of the post-initialization conditional has the exact `lean_io_result_is_ok(res)` lowering
-`ResultIsOkLoweringData`. -/
-theorem InitializationPrefixLoweringData.resultIsOkLowering
+section ResultIsOkLowering
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -792,6 +792,13 @@ theorem InitializationPrefixLoweringData.resultIsOkLowering
         output resolved runtime context header main}
     {occurrence : EntryAdapter.MainOccurrence executable}
     {certificate : GeneratedMain.Certificate occurrence}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence certificate
+
+/-- The condition of the post-initialization conditional has the exact `lean_io_result_is_ok(res)` lowering
+`ResultIsOkLoweringData`. -/
+theorem InitializationPrefixLoweringData.resultIsOkLowering
     (data : InitializationPrefixLoweringData certificate) :
     ResultIsOkLoweringData context data.afterInitializeModule
       data.runAfterInitialization.conditionState
@@ -803,24 +810,13 @@ theorem InitializationPrefixLoweringData.resultIsOkLowering
 /-- The entry bindings of `argc`, `argv` and `res` still hold in the lowering state after the post-initialization
 condition. -/
 theorem InitializationPrefixLoweringData.entryBindings_conditionState
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate) :
     GeneratedMain.EntryBindings context context.target.charSignedness
       data.runAfterInitialization.conditionState :=
   ResultIsOkLoweringData.entryBindings data.entryBindings_afterInitializeModule
     data.resultIsOkLowering
+
+end ResultIsOkLowering
 
 /--
 Proof-relevant selection of the exact generated result-test call after module
@@ -870,7 +866,7 @@ noncomputable def
 /-- The Clight function type `void (lean_object *)` of a void runtime function taking one object pointer. -/
 def voidObjectArgumentFunctionType
     (context : ToClight.Context) : Clight.CType :=
-  .function [GeneratedMain.objectPointerType context]
+  .function [InitializationHeaderClight.objectPointerType context]
     .void Clight.defaultCallingConvention
 
 /-- The Clight function designator of a void runtime function taking one object pointer: the global `identifier` at
@@ -928,7 +924,7 @@ theorem ofType_voidObjectArgumentFunction
   simp [ToClight.ofType, ToClight.ofTypes,
     EntryPointClight.objectPointer,
     Surface.CType.leanObjectPointer,
-    GeneratedMain.objectPointerType,
+    InitializationHeaderClight.objectPointerType,
     ToClight.pointerType,
     voidObjectArgumentFunctionType,
     Pure.pure, Except.pure,
@@ -947,7 +943,7 @@ theorem _root_.CertiLean.EmitC.VoidCallLowering.nonempty_of_resultCall
         some {
           sourceName := "res"
           identifier := resultIdentifier
-          type := GeneratedMain.objectPointerType context
+          type := InitializationHeaderClight.objectPointerType context
           kind := .variable
         })
     (lowering :
@@ -1212,7 +1208,7 @@ def runMainFunctionType
   .function
     [EntryAdapter.signedIntType,
       GeneratedMain.argumentVectorType signedness]
-    (GeneratedMain.objectPointerType context)
+    (InitializationHeaderClight.objectPointerType context)
     Clight.defaultCallingConvention
 
 /-- The Clight pointer type to `runMainFunctionType`. -/
@@ -1238,7 +1234,7 @@ def leanRunMainFunctionType
     [runMainPointerType context signedness,
       EntryAdapter.signedIntType,
       GeneratedMain.argumentVectorType signedness]
-    (GeneratedMain.objectPointerType context)
+    (InitializationHeaderClight.objectPointerType context)
     Clight.defaultCallingConvention
 
 /-- The Clight function designator of `lean_run_main`: the global `identifier` at `leanRunMainFunctionType`. -/
@@ -1293,7 +1289,7 @@ def RunMainAssignmentLowering
     context.identifier "lean_run_main" =
       some functionIdentifier ∧
     (ToClight.freshTemporary context
-      (GeneratedMain.objectPointerType context)).run initialState =
+      (InitializationHeaderClight.objectPointerType context)).run initialState =
         .ok (resultTemporary, finalState) ∧
     statement =
       .sequence
@@ -1310,7 +1306,7 @@ def RunMainAssignmentLowering
         (.assign
           (GeneratedMain.resultExpression context resultIdentifier)
           (.tempVariable resultTemporary
-            (GeneratedMain.objectPointerType context)))
+            (InitializationHeaderClight.objectPointerType context)))
 
 /-- Given the entry bindings in `initialState`, a successful lowering of `runMainAssignment` has the exact shape
 `RunMainAssignmentLowering`. -/
@@ -1333,10 +1329,10 @@ theorem RunMainAssignmentLowering.ofLowering
     bindings
   have objectPointerTypeLowering :
       ToClight.ofType context EntryPointClight.objectPointer =
-        .ok (GeneratedMain.objectPointerType context) := by
+        .ok (InitializationHeaderClight.objectPointerType context) := by
     simp [EntryPointClight.objectPointer,
       Surface.CType.leanObjectPointer, ToClight.ofType,
-      GeneratedMain.objectPointerType, ToClight.pointerType,
+      InitializationHeaderClight.objectPointerType, ToClight.pointerType,
       Pure.pure, Except.pure, Bind.bind, Except.bind]
   have runMainTypeLowering :
       ToClight.ofType context
@@ -1352,7 +1348,7 @@ theorem RunMainAssignmentLowering.ofLowering
       ToClight.intType, ToClight.charType,
       ToClight.pointerType,
       GeneratedMain.argumentVectorType,
-      GeneratedMain.objectPointerType,
+      InitializationHeaderClight.objectPointerType,
       runMainFunctionType, EntryAdapter.signedIntType,
       Pure.pure, Except.pure, Bind.bind, Except.bind]
   have runMainPointerTypeLowering :
@@ -1381,7 +1377,7 @@ theorem RunMainAssignmentLowering.ofLowering
       ToClight.intType, ToClight.charType,
       ToClight.pointerType,
       GeneratedMain.argumentVectorType,
-      GeneratedMain.objectPointerType,
+      InitializationHeaderClight.objectPointerType,
       runMainFunctionType, runMainPointerType,
       leanRunMainFunctionType, EntryAdapter.signedIntType,
       Pure.pure, Except.pure, Bind.bind, Except.bind]
@@ -1453,7 +1449,7 @@ structure RunAfterInitializationLoweringData
       some runMainFunctionIdentifier
   freshLowering :
     (ToClight.freshTemporary context
-      (GeneratedMain.objectPointerType context)).run
+      (InitializationHeaderClight.objectPointerType context)).run
         data.runAfterInitialization.conditionState =
       .ok (resultTemporary, afterRunMain)
   thenStatement_eq :
@@ -1486,7 +1482,7 @@ structure RunAfterInitializationLoweringData
             (GeneratedMain.resultExpression context
               resultIdentifier)
             (.tempVariable resultTemporary
-              (GeneratedMain.objectPointerType context)))
+              (InitializationHeaderClight.objectPointerType context)))
       ]
   thenState_eq :
     data.runAfterInitialization.thenState = afterRunMain
@@ -1540,7 +1536,7 @@ theorem
       afterRunMain.locals =
         data.runAfterInitialization.conditionState.locals :=
     ToClight.freshTemporary_preserves_locals context
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       data.runAfterInitialization.conditionState afterRunMain
       resultTemporary freshLowering
   have thenState_eq' :
@@ -1637,11 +1633,11 @@ def RunAfterInitializationLoweringData.runMainStatement
     (.assign
       (GeneratedMain.resultExpression context exact.resultIdentifier)
       (.tempVariable exact.resultTemporary
-        (GeneratedMain.objectPointerType context)))
+        (InitializationHeaderClight.objectPointerType context)))
 
-/-- The lowered then branch of the post-initialization conditional is `sourceSeq` of the `resultCallStatement` of
-`lean_dec_ref(res)`, `taskStatement` and `runMainStatement`. -/
-theorem RunAfterInitializationLoweringData.thenStatement_eq_named
+section ThenStatementEqNamed
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1655,6 +1651,13 @@ theorem RunAfterInitializationLoweringData.thenStatement_eq_named
         output resolved runtime context header main}
     {occurrence : EntryAdapter.MainOccurrence executable}
     {certificate : GeneratedMain.Certificate occurrence}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence certificate
+
+/-- The lowered then branch of the post-initialization conditional is `sourceSeq` of the `resultCallStatement` of
+`lean_dec_ref(res)`, `taskStatement` and `runMainStatement`. -/
+theorem RunAfterInitializationLoweringData.thenStatement_eq_named
     {data : InitializationPrefixLoweringData certificate}
     (exact : RunAfterInitializationLoweringData data) :
     data.runAfterInitialization.thenStatement =
@@ -1670,19 +1673,6 @@ theorem RunAfterInitializationLoweringData.thenStatement_eq_named
 
 /-- `sourceSeq` of the post-initialization, task-manager finalization and result statements is not `skip`. -/
 theorem InitializationPrefixLoweringData.suffix_ne_skip
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : EntryAdapter.MainOccurrence executable}
-    {certificate : GeneratedMain.Certificate occurrence}
     (data : InitializationPrefixLoweringData certificate) :
     Clight.Statement.sourceSeq [
       data.runAfterInitializationStatement,
@@ -1696,6 +1686,8 @@ theorem InitializationPrefixLoweringData.suffix_ne_skip
       apply lowerBlockSkipIfThenElse_ne_skip
       simpa [GeneratedMain.runAfterInitialization] using
         data.runAfterInitializationLowering
+
+end ThenStatementEqNamed
 
 end CertiLean.EmitC.GeneratedMainSimulation
 

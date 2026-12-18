@@ -12,9 +12,8 @@ Authors: Robert Joel
 
 import CertiLean.CompCert.V318.Concrete.LocalBody
 import CertiLean.EndToEnd.CallChain.IncludesFor
-import CertiLean.EndToEnd.Closing.ArrayReached
-import CertiLean.EndToEnd.Closing.ClosureContractsReached
 import CertiLean.EndToEnd.Closing.ClosureCounted
+import CertiLean.EndToEnd.Closing.ClosureKeepsReady
 import CertiLean.EndToEnd.Closing.ClosureReached
 import CertiLean.EndToEnd.Closing.ClosureSharedReached
 import CertiLean.EndToEnd.Closing.ClosureStaticReached
@@ -25,9 +24,7 @@ import CertiLean.EndToEnd.Closing.WarmStaticReached
 import CertiLean.EndToEnd.Closing.CellStaticReached
 import CertiLean.EndToEnd.Closing.StaticsReached
 import CertiLean.EndToEnd.Closing.ReadReached
-import CertiLean.EndToEnd.Closing.ScalarShapedReached
 import CertiLean.EndToEnd.Closing.ScalarShapedInitial
-import CertiLean.EndToEnd.Closing.HeaderShapedReached
 import CertiLean.EndToEnd.Closing.CountedReachedInitial
 import CertiLean.Simulation.Init.DirectLocals
 import CertiLean.EndToEnd.Closing.WarmCall
@@ -103,7 +100,6 @@ import CertiLean.Runtime.Contract.StringEq
 import CertiLean.Runtime.Contract.StringExtract
 import CertiLean.Runtime.Contract.StringGet
 import CertiLean.Runtime.Contract.StringSet
-import CertiLean.Runtime.Contract.TablesCellInitial
 import CertiLean.Runtime.Contract.TablesInitial
 import CertiLean.Runtime.Contract.TablesModule
 import CertiLean.Runtime.Contract.ThunkGet
@@ -118,6 +114,7 @@ import CertiLean.Runtime.Header.Inline.OriginalBox
 import CertiLean.Runtime.Header.Inline.OriginalObjectTagNat
 import CertiLean.Runtime.Header.Inline.LinkedByteTag
 import CertiLean.Runtime.Header.Inline.OriginalScalarEval
+import CertiLean.Runtime.RefCount.OwnedRelease
 import CertiLean.Runtime.RefCount.RunFrame
 import CertiLean.Runtime.SetGuard
 import CertiLean.Simulation.Concrete.Body.ByteArrayCheck
@@ -167,7 +164,7 @@ import CertiLean.Simulation.Concrete.Heap.ResetHeldSteps
 import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
 import CertiLean.Simulation.Concrete.Heap.ResetHeldJoin
 import CertiLean.Simulation.Concrete.Heap.ResetCells
-import CertiLean.Simulation.Concrete.Heap.ResetEntryRun
+import CertiLean.Simulation.Concrete.Heap.ResetCallsRun
 import CertiLean.Simulation.Concrete.Heap.DecrementCall
 import CertiLean.Simulation.Concrete.Heap.HeaderAlloc
 import CertiLean.Simulation.Concrete.Heap.HeaderKeeps
@@ -250,7 +247,6 @@ import CertiLean.Tactic.Header.NatArithOnceModule
 import CertiLean.Tactic.Header.NatAbsClosing
 import CertiLean.Tactic.Header.NatAbsDropsTables
 import CertiLean.Tactic.Header.NatAbsNatArithTables
-import CertiLean.Tactic.Header.NatArithDropsReads
 import CertiLean.Tactic.Header.NatArithDropsTail
 import CertiLean.Tactic.Header.NatArithFieldsTail
 import CertiLean.Tactic.Header.NatBitwise

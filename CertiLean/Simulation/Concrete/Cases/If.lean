@@ -814,22 +814,9 @@ end LocatedEntryRelation
 
 namespace LocatedRecursiveWith
 
-/--
-**Optimized `if` on a byte, followed by a Clight tail.** A `cases` block on a discriminant of
-LCNF type `UInt8` whose alternatives the emitter lowers to a C `if`
-(`caseAlternativesUseSwitch alternatives = false`, that is `[ctor, ctor]` or
-`[ctor, default]`), followed by the Clight statements `clightTail`, has the recursive simulation
-property `LocatedRecursiveWith` at every root frame `frame`, invariant `invariant`, result
-relation `resultRelation` and lexical root `root` when every arm emits no nested join point and
-has it at the empty tail and the same frame, invariant, result relation and root, under the
-continuation of the `if` followed by `clightTail`,
-`afterSourceSeq clightTail executionContinuation` (`scalarIfSimulation`). At `clightTail = []`
-that continuation is `executionContinuation`. At the result relations of `LocatedRecursive` and
-`FramedLocatedRecursiveOn`, which name the call continuation, an arm under
-`afterSourceSeq clightTail executionContinuation` has the call continuation of
-`executionContinuation` (`Continuation.callContinuation_afterSourceSeq`).
--/
-theorem scalarIf
+section ScalarIf
+
+variable
     {frame : Option RootFrame}
     {invariant : Option (Runtime.State → Prop)}
     {program : CheckedProgram}
@@ -851,6 +838,27 @@ theorem scalarIf
     {typeName : Name}
     {resultType : Expr}
     {discriminant : FVarId}
+
+include frame invariant program runtime primitives projectionIds directContext lowered
+    functionContinuation executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+    resultRelation typeName resultType discriminant
+
+/--
+**Optimized `if` on a byte, followed by a Clight tail.** A `cases` block on a discriminant of
+LCNF type `UInt8` whose alternatives the emitter lowers to a C `if`
+(`caseAlternativesUseSwitch alternatives = false`, that is `[ctor, ctor]` or
+`[ctor, default]`), followed by the Clight statements `clightTail`, has the recursive simulation
+property `LocatedRecursiveWith` at every root frame `frame`, invariant `invariant`, result
+relation `resultRelation` and lexical root `root` when every arm emits no nested join point and
+has it at the empty tail and the same frame, invariant, result relation and root, under the
+continuation of the `if` followed by `clightTail`,
+`afterSourceSeq clightTail executionContinuation` (`scalarIfSimulation`). At `clightTail = []`
+that continuation is `executionContinuation`. At the result relations of `LocatedRecursive` and
+`FramedLocatedRecursiveOn`, which name the call continuation, an arm under
+`afterSourceSeq clightTail executionContinuation` has the call continuation of
+`executionContinuation` (`Continuation.callContinuation_afterSourceSeq`).
+-/
+theorem scalarIf
     {alternatives : List (Alt .impure)}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
@@ -889,27 +897,6 @@ and have it at the empty tail and the same frame, invariant, result relation and
 `afterSourceSeq clightTail executionContinuation`: `scalarIf` at these alternatives.
 -/
 theorem scalarTwoConstructor
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
     {firstInfo secondInfo : CtorInfo}
     {firstBody secondBody : Code .impure}
     {clightTail : List Clight.Statement}
@@ -935,6 +922,8 @@ theorem scalarTwoConstructor
           ⟨[.ctorAlt firstInfo firstBody, .ctorAlt secondInfo secondBody]⟩))
       clightTail root :=
   scalarIf compatibility discriminantType rfl armsJoins armsRecursive
+
+end ScalarIf
 
 end LocatedRecursiveWith
 

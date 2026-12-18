@@ -450,19 +450,9 @@ theorem countedIncRecursive_zero
 
 end IncZero
 
-/--
-`countedIncRecursive` at headroom 0, at the framed result relation, whose count premise `CountsReady 0` asks no room
-(`RefCount.Encodes.incrementFits_zero`): a nonpersistent increment `inc x n c false` by any
-`n ≤ LEAN_RC_INC_MAX` extends a counted framed simulation of its continuation `next` at headroom 0
-and the fact `nextFact` to one of `inc x n c false; next` at headroom 0 and the fact `fact`, for
-every count of the object, when every source increment by `n` of the value of `x` from a state
-satisfying `fact` reaches a state satisfying `nextFact` (`transport`). No room is asked: on a count
-without room for `n` the source increment gives `RefCount.stuck` and the word enters the drop band,
-which encodes it, so `CountsReady 0` holds after the call (`exists_incrementStep`,
-`CountsReady.increment_zero`). The other premises are those of `countedIncRecursive`; the proof
-is `countedIncRecursive_zero` at the framed result relation.
--/
-theorem framedIncRecursive_zero
+section FramedIncRecursiveZero
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -476,6 +466,20 @@ theorem framedIncRecursive_zero
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
+
+/--
+`countedIncRecursive` at headroom 0, at the framed result relation, whose count premise `CountsReady 0` asks no room
+(`RefCount.Encodes.incrementFits_zero`): a nonpersistent increment `inc x n c false` by any
+`n ≤ LEAN_RC_INC_MAX` extends a counted framed simulation of its continuation `next` at headroom 0
+and the fact `nextFact` to one of `inc x n c false; next` at headroom 0 and the fact `fact`, for
+every count of the object, when every source increment by `n` of the value of `x` from a state
+satisfying `fact` reaches a state satisfying `nextFact` (`transport`). No room is asked: on a count
+without room for `n` the source increment gives `RefCount.stuck` and the word enters the drop band,
+which encodes it, so `CountsReady 0` holds after the call (`exists_incrementStep`,
+`CountsReady.increment_zero`). The other premises are those of `countedIncRecursive`; the proof
+is `countedIncRecursive_zero` at the framed result relation.
+-/
+theorem framedIncRecursive_zero
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
@@ -531,19 +535,6 @@ the value of `x` from a state with `fact` reaches a state with `nextFact` (`tran
 floor of `countedDecRecursive` is `1` at `x` and `0` elsewhere.
 -/
 theorem countedDecSharedRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {ids : CtorReleaseHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
@@ -610,6 +601,8 @@ theorem countedDecSharedRecursive
         simpa using shared holds read
       · simp [equal] at positive)
     transport nextRecursive
+
+end FramedIncRecursiveZero
 
 /--
 `countedCheckedDecRecursive` with no floor: a nonpersistent single decrement
@@ -701,14 +694,9 @@ theorem countedCheckedDecSharedRecursive
       · simp [equal] at positive)
     transport nextRecursive
 
-/--
-`persistentIncRecursive` for counted simulations, at every result relation `resultRelation`: a
-persistent increment `inc x n c true` extends a counted simulation of `next` at `headroom` and
-`fact` to one of `inc x n c true; next` at the same headroom and fact, both followed by any Clight
-tail `clightTail`, since the source state and the target memory do not change: it is
-`persistentIncRecursiveWith` at the counted entry premises.
--/
-theorem countedPersistentIncRecursive
+section CountedPersistentIncRecursive
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -729,6 +717,15 @@ theorem countedPersistentIncRecursive
         ClightSemantics.State (clightModel program runtime) → Prop}
     {headroom : Nat}
     {fact : Runtime.State → Prop}
+
+/--
+`persistentIncRecursive` for counted simulations, at every result relation `resultRelation`: a
+persistent increment `inc x n c true` extends a counted simulation of `next` at `headroom` and
+`fact` to one of `inc x n c true; next` at the same headroom and fact, both followed by any Clight
+tail `clightTail`, since the source state and the target memory do not change: it is
+`persistentIncRecursiveWith` at the counted entry premises.
+-/
+theorem countedPersistentIncRecursive
     {objectId : FVarId}
     {count : Nat}
     {check : Bool}
@@ -754,26 +751,6 @@ Clight tail `clightTail`, when the source decrement is the concrete reference de
 `persistentDecRecursiveWith` at the counted entry premises.
 -/
 theorem countedPersistentDecRecursive
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
-    {fact : Runtime.State → Prop}
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     {objectId : FVarId}
     {count : Nat}
@@ -791,6 +768,8 @@ theorem countedPersistentDecRecursive
       sourceJoins sourceResult resultRelation headroom fact
       (.dec objectId count check true objects next) root clightTail :=
   persistentDecRecursiveWith decrementRefinement nextRecursive
+
+end CountedPersistentIncRecursive
 
 /--
 `projectionLetFactRecursive` with the frame, at every result relation `resultRelation`: a
@@ -1083,16 +1062,9 @@ theorem countedScalarLiteralLetRecursive
 
 end ScalarLiteralLet
 
-/--
-`countedScalarSwitchSelectedRecursive` with one further entry premise `extra`: a `cases` on a
-`uint8_t` local that takes the general switch route has a simulation under `CountsReady headroom`,
-`fact` and `extra` when every alternative emits no join points and has one under
-`CountsReady headroom`, the fact `armFact alt` of the arm and `extra`, under every execution
-continuation with the same call continuation. The dispatch enters the selected alternative at the
-same world, memory and source state, so both `CountsReady headroom` and `extra` carry over. The
-other premises are those of `countedScalarSwitchSelectedRecursive`.
--/
-theorem countedScalarSwitchSelectedRecursiveWith
+section CountedScalarSwitchSelectedRecursiveWith
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -1115,6 +1087,17 @@ theorem countedScalarSwitchSelectedRecursiveWith
     {resultType : Expr}
     {discriminant : FVarId}
     {alternatives : List (Alt .impure)}
+
+/--
+`countedScalarSwitchSelectedRecursive` with one further entry premise `extra`: a `cases` on a
+`uint8_t` local that takes the general switch route has a simulation under `CountsReady headroom`,
+`fact` and `extra` when every alternative emits no join points and has one under
+`CountsReady headroom`, the fact `armFact alt` of the arm and `extra`, under every execution
+continuation with the same call continuation. The dispatch enters the selected alternative at the
+same world, memory and source state, so both `CountsReady headroom` and `extra` carry over. The
+other premises are those of `countedScalarSwitchSelectedRecursive`.
+-/
+theorem countedScalarSwitchSelectedRecursiveWith
     {root : Option LexicalRoot}
     {discriminantType : Expr}
     {headroom : Nat}
@@ -1194,28 +1177,6 @@ carries over unchanged. It is `countedScalarSwitchSelectedRecursiveWith` at the 
 premise `True`.
 -/
 theorem countedScalarSwitchSelectedRecursive
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
     {root : Option LexicalRoot}
     {discriminantType : Expr}
     {headroom : Nat}
@@ -1264,28 +1225,6 @@ selected alternative at the same world, memory and source state, so `CountsReady
 `armFact := fun _ => fact`.
 -/
 theorem countedScalarSwitchRecursive
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
     {root : Option LexicalRoot}
     {discriminantType : Expr}
     {headroom : Nat}
@@ -1322,28 +1261,6 @@ the same world, memory and source state, so both `CountsReady headroom` and `ext
 The other premises are those of `countedScalarIfTailRecursive`.
 -/
 theorem countedScalarIfTailRecursiveWith
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
     {headroom : Nat}
     {fact : Runtime.State → Prop}
     {armFact : Alt .impure → Runtime.State → Prop}
@@ -1403,28 +1320,6 @@ that `selectAlt?` maps to the arm's code (`scalarIfJoinsSimulationSelected`). Th
 the selected arm at the same world, memory and source state, so `CountsReady headroom` carries over.
 -/
 theorem countedScalarIfTailRecursive
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
     {headroom : Nat}
     {fact : Runtime.State → Prop}
     {armFact : Alt .impure → Runtime.State → Prop}
@@ -1472,28 +1367,6 @@ world, memory and source state, so `CountsReady headroom` carries over. At
 `countedScalarIfTailRecursive` at the empty tail.
 -/
 theorem countedScalarIfRecursive
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {typeName : Name}
-    {resultType : Expr}
-    {discriminant : FVarId}
-    {alternatives : List (Alt .impure)}
     {headroom : Nat}
     {fact : Runtime.State → Prop}
     {armFact : Alt .impure → Runtime.State → Prop}
@@ -1521,6 +1394,8 @@ theorem countedScalarIfRecursive
       (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) root :=
   countedScalarIfTailRecursive (clightTail := []) compatibility discriminantType route armsJoins
     armsRecursive armsFact
+
+end CountedScalarSwitchSelectedRecursiveWith
 
 end LocatedEntryRelation
 
@@ -1683,6 +1558,33 @@ theorem CountedClightCallReturn.allArguments {program : CheckedProgram}
     run reserved allocation memory argumentValues relation counts valid
       (related.nonvoid length filtered casted) casted
 
+section OfCountedReturnRecursive
+
+variable
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (callee : GeneratedCallee program runtime)
+    {primitives : Runtime.Primitives}
+    {headroom finalHeadroom : Nat} {fact : Runtime.State → Prop}
+    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
+    {result : Runtime.Value}
+    (recursive :
+      ∀ (entryLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)),
+        ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
+            callee.lowered.function entryLocals →
+        ∀ (rootAllocation : BlockAllocation) (reserved : Block → Prop) (rootMemory : Memory.State),
+          CountedReturnRecursive program runtime primitives projectionIds
+            callee.directContext callee.lowered .stop .stop entryLocals rootAllocation reserved
+            rootMemory callee.declaration.type JoinEnv.empty (.returned result bodyState)
+            headroom finalHeadroom fact callee.code)
+    (bound :
+      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
+        (Source.Model.enter state) = some entryState)
+    (typed : SourceStateTyped callee.directContext entryState)
+    (entryFact : fact entryState)
+
+include callee recursive bound typed entryFact
+
 /--
 **The top-level call of a generated function whose body keeps the counts to the return (claim
 level (1)).**
@@ -1708,27 +1610,6 @@ every declaration, with or without void parameters; `CountedClightCallReturn.all
 the call from all of `arguments`.
 -/
 theorem CountedClightCallReturn.of_countedReturnRecursive
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    (callee : GeneratedCallee program runtime)
-    {primitives : Runtime.Primitives}
-    {headroom finalHeadroom : Nat} {fact : Runtime.State → Prop}
-    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
-    {result : Runtime.Value}
-    (recursive :
-      ∀ (entryLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)),
-        ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
-            callee.lowered.function entryLocals →
-        ∀ (rootAllocation : BlockAllocation) (reserved : Block → Prop) (rootMemory : Memory.State),
-          CountedReturnRecursive program runtime primitives projectionIds
-            callee.directContext callee.lowered .stop .stop entryLocals rootAllocation reserved
-            rootMemory callee.declaration.type JoinEnv.empty (.returned result bodyState)
-            headroom finalHeadroom fact callee.code)
-    (bound :
-      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
-        (Source.Model.enter state) = some entryState)
-    (typed : SourceStateTyped callee.directContext entryState)
-    (entryFact : fact entryState)
     (execution :
       Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
         (.returned result bodyState)) :
@@ -1760,27 +1641,6 @@ level (1)).** The `CountedClightCallRun` of `CountedClightCallReturn.of_countedR
 from all arguments (`CountedClightCallReturn.allArguments`), by `CountedClightCallReturn.callRun`.
 -/
 theorem CountedClightCallRun.of_countedReturnRecursive
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    (callee : GeneratedCallee program runtime)
-    {primitives : Runtime.Primitives}
-    {headroom finalHeadroom : Nat} {fact : Runtime.State → Prop}
-    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
-    {result : Runtime.Value}
-    (recursive :
-      ∀ (entryLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)),
-        ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
-            callee.lowered.function entryLocals →
-        ∀ (rootAllocation : BlockAllocation) (reserved : Block → Prop) (rootMemory : Memory.State),
-          CountedReturnRecursive program runtime primitives projectionIds
-            callee.directContext callee.lowered .stop .stop entryLocals rootAllocation reserved
-            rootMemory callee.declaration.type JoinEnv.empty (.returned result bodyState)
-            headroom finalHeadroom fact callee.code)
-    (bound :
-      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
-        (Source.Model.enter state) = some entryState)
-    (typed : SourceStateTyped callee.directContext entryState)
-    (entryFact : fact entryState)
     (execution :
       Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
         (.returned result bodyState)) :
@@ -1789,5 +1649,7 @@ theorem CountedClightCallRun.of_countedReturnRecursive
       (Source.Model.leave state bodyState) result :=
   ((CountedClightCallReturn.of_countedReturnRecursive callee recursive bound typed entryFact
     execution).allArguments (bindParams_length_eq_of_some bound) callee.parameters_length).callRun
+
+end OfCountedReturnRecursive
 
 end CertiLean.CompCert.V318.Concrete.Runtime

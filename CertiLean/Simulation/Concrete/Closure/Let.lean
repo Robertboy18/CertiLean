@@ -74,7 +74,7 @@ theorem LetLocal.lowerPapSetterTarget
     destination.generatedLocal.binding _ _ destination.generatedLocal.resolves]
   simp [ToClight.localExpr, destination.generatedLocal.kind, destinationType,
     ToClight.decayArray, Clight.Expr.typeOf, RuntimeHeaderClight.objectPointerType,
-    GeneratedMain.objectPointerType, ToClight.pointerType]
+    InitializationHeaderClight.objectPointerType, ToClight.pointerType]
 
 /--
 The setter statements of a `PapLetLowering`, whose destination has type `lean_object *`, lower in
@@ -526,7 +526,7 @@ theorem objectPointerVariable
         .variable read.sourceBinding.identifier
           (RuntimeHeaderClight.objectPointerType LP64ClightContext.context) := by
     simp [ToClight.localExpr, read.sourceKind, typeEq, ToClight.decayArray, Clight.Expr.typeOf,
-      RuntimeHeaderClight.objectPointerType, GeneratedMain.objectPointerType,
+      RuntimeHeaderClight.objectPointerType, InitializationHeaderClight.objectPointerType,
       ToClight.pointerType]
   refine ⟨typeEq, expression, ?_⟩
   have evaluation := read.evaluation

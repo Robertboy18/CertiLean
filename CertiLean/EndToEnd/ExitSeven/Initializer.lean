@@ -42,7 +42,7 @@ namespace CertiLean.EndToEnd.ExitSeven
 noncomputable section
 
 /-- The Clight type of a Lean object pointer in `ExitSeven`'s program. -/
-def boxedObjectType : Clight.CType := GeneratedMain.objectPointerType clightContext
+def boxedObjectType : Clight.CType := InitializationHeaderClight.objectPointerType clightContext
 /-- The Clight type `uint32_t` of the unboxed constant. -/
 def boxedUInt32Type : Clight.CType := InitializationHeaderClight.uint32Type
 /-- The Clight name of the constant's initializer
@@ -137,7 +137,7 @@ theorem boxedConstantAssignment_lowering (st : ToClight.State) :
   have pointerType :
       ToClight.ofType clightContext InitializationClight.objectPointer = .ok boxedObjectType := by
     simp [boxedObjectType, InitializationClight.objectPointer, Surface.CType.leanObjectPointer,
-      ToClight.ofType, ToClight.pointerType, GeneratedMain.objectPointerType,
+      ToClight.ofType, ToClight.pointerType, InitializationHeaderClight.objectPointerType,
       Pure.pure, Except.pure, Bind.bind, Except.bind]
   exact InitializationClight.directInitialize_lowering clightContext st
     (name := "lp_certiLean_main___boxed__const__1")
@@ -158,7 +158,8 @@ theorem boxedConstantPersist_lowering (st : ToClight.State) :
       (.function [boxedObjectType] .void Clight.defaultCallingConvention) rfl (by
       simp [boxedObjectType, InitializationClight.objectPointer, Surface.CType.leanObjectPointer,
         Surface.Expr.typeOf, Surface.CType.decayArgument, InitializationClight.global,
-        ToClight.ofType, ToClight.ofTypes, ToClight.pointerType, GeneratedMain.objectPointerType,
+        ToClight.ofType, ToClight.ofTypes, ToClight.pointerType,
+        InitializationHeaderClight.objectPointerType,
         Pure.pure, Except.pure, Bind.bind, Except.bind]))
     (by
       have head :=
@@ -167,7 +168,7 @@ theorem boxedConstantPersist_lowering (st : ToClight.State) :
           boxedConstantIdentifier boxedObjectType rfl
           (by
             simp [boxedObjectType, InitializationClight.objectPointer, Surface.CType.leanObjectPointer,
-              ToClight.ofType, ToClight.pointerType, GeneratedMain.objectPointerType,
+              ToClight.ofType, ToClight.pointerType, InitializationHeaderClight.objectPointerType,
               Pure.pure, Except.pure, Bind.bind, Except.bind])
       rw [ToClight.lowerExprList, StateT.run_bind]
       erw [head]

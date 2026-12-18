@@ -1519,27 +1519,9 @@ theorem
             (IsScalarRuntimeLayer.extend base) projectionIds callee.directContext targetLocals
             (.fvar closure :: arguments.toList)
             (List.replicate (arity.value + 1)
-              (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) := by
-        by_cases erased : Arg.erased ∈ arguments.toList
-        · obtain ⟨boxHeader⟩ := erasedBox erased
-          exact AllocationRemainingFVarReads.callArgumentsSetups boxHeader compatibility
-            (fun temps memory =>
-              Clight1.BoxCallExecution.resolvedTarget (temps := temps)
-                certified boxHeader
-                (checkedProgramInput ▸
-                  Laws.globalEnvironment program (IsScalarRuntimeLayer.extend base) memory)
-                (Laws.functionClassification program (IsScalarRuntimeLayer.extend base))
-                (functionAllocation.elim (·.localAbsent
-                  (callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
-                    boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
-                    boxHeader.runtime.initialization.boxIdentifier_eq))))
-            argumentTypes
-        · refine AllocationRemainingFVarReads.callArgumentsSetups_of_variables argumentTypes ?_
-          intro argument member same
-          subst same
-          rcases List.mem_cons.mp member with head | tail
-          · cases head
-          · exact erased tail
+              (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) :=
+        closureApplicationArgumentsSetups checkedProgramInput compatibility
+          functionAllocation argumentTypes erasedBox
       refine
         ClosureCountedRecursiveWith.closureApplicationLet header value_eq size_eq
           objectType rfl

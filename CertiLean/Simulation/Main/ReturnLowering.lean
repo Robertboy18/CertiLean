@@ -465,7 +465,7 @@ open CertiLean.EmitC.ScalarClight (uint32Type)
 def objectUnaryFunctionType
     (context : ToClight.Context)
     (resultType : Clight.CType) : Clight.CType :=
-  .function [GeneratedMain.objectPointerType context]
+  .function [InitializationHeaderClight.objectPointerType context]
     resultType Clight.defaultCallingConvention
 
 /-- The Clight function designator of `lean_io_result_get_value`: the global `identifier` of type
@@ -475,7 +475,7 @@ def ioResultGetValueFunction
     (identifier : Clight.Ident) : Clight.Expr :=
   .variable identifier
     (objectUnaryFunctionType context
-      (GeneratedMain.objectPointerType context))
+      (InitializationHeaderClight.objectPointerType context))
 
 /-- The Clight function designator of `lean_unbox_uint32`: the global `identifier` of type
 `uint32_t (lean_object *)`. -/
@@ -508,7 +508,7 @@ def ExitCodeExpressionLoweringData
       context.identifier "lean_unbox_uint32" =
         some unboxFunctionIdentifier ∧
       (ToClight.freshTemporary context
-        (GeneratedMain.objectPointerType context)).run initialState =
+        (InitializationHeaderClight.objectPointerType context)).run initialState =
         .ok (getValueTemporary, afterGetValue) ∧
       (ToClight.freshTemporary context uint32Type).run afterGetValue =
         .ok (unboxTemporary, finalState) ∧
@@ -521,7 +521,7 @@ def ExitCodeExpressionLoweringData
           .call (some unboxTemporary)
             (unboxUInt32Function context unboxFunctionIdentifier)
             [.tempVariable getValueTemporary
-              (GeneratedMain.objectPointerType context)]
+              (InitializationHeaderClight.objectPointerType context)]
         ]
         value := .tempVariable unboxTemporary uint32Type
       }
@@ -547,10 +547,10 @@ theorem ExitCodeExpressionLoweringData.ofLowering
     bindings
   have objectPointerTypeLowering :
       ToClight.ofType context EntryPointClight.objectPointer =
-        .ok (GeneratedMain.objectPointerType context) := by
+        .ok (InitializationHeaderClight.objectPointerType context) := by
     simp [EntryPointClight.objectPointer,
       Surface.CType.leanObjectPointer, ToClight.ofType,
-      GeneratedMain.objectPointerType, ToClight.pointerType,
+      InitializationHeaderClight.objectPointerType, ToClight.pointerType,
       Pure.pure, Except.pure, Bind.bind, Except.bind]
   have uint32TypeLowering :
       ToClight.ofType context .uint32 = .ok uint32Type := by
@@ -570,7 +570,7 @@ theorem ExitCodeExpressionLoweringData.ofLowering
             [EntryPointClight.objectPointer]) =
         .ok
           (objectUnaryFunctionType context
-            (GeneratedMain.objectPointerType context)) := by
+            (InitializationHeaderClight.objectPointerType context)) := by
     simp [ToClight.ofType, ToClight.ofTypes, objectPointerTypeLowering,
       objectUnaryFunctionType, Bind.bind, Except.bind, Pure.pure,
       Except.pure]
@@ -958,7 +958,7 @@ structure ReturnResultExitCodeLoweringData
           .call (some unboxTemporary)
             (unboxUInt32Function context unboxFunctionIdentifier)
             [.tempVariable getValueTemporary
-              (GeneratedMain.objectPointerType context)],
+              (InitializationHeaderClight.objectPointerType context)],
           .assign
             (.variable returnIdentifier
               EntryAdapter.signedIntType)
@@ -1087,7 +1087,7 @@ theorem
           .call (some unboxTemporary)
             (unboxUInt32Function context unboxFunctionIdentifier)
             [.tempVariable getValueTemporary
-              (GeneratedMain.objectPointerType context)],
+              (InitializationHeaderClight.objectPointerType context)],
           .assign
             (.variable returnIdentifier
               EntryAdapter.signedIntType)
@@ -1109,7 +1109,7 @@ theorem
           .call (some unboxTemporary)
             (unboxUInt32Function context unboxFunctionIdentifier)
             [.tempVariable getValueTemporary
-              (GeneratedMain.objectPointerType context)]
+              (InitializationHeaderClight.objectPointerType context)]
         ]
         value := .tempVariable unboxTemporary uint32Type
       }
@@ -1261,7 +1261,7 @@ def ReturnResultExitCodeLoweringData.declarationStatement
     .call (some exact.unboxTemporary)
       (unboxUInt32Function context exact.unboxFunctionIdentifier)
       [.tempVariable exact.getValueTemporary
-        (GeneratedMain.objectPointerType context)],
+        (InitializationHeaderClight.objectPointerType context)],
     .assign
       (.variable exact.returnIdentifier
         EntryAdapter.signedIntType)

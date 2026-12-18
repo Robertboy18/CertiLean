@@ -159,6 +159,28 @@ theorem ReturnsInternally.of_callReturn
   exact ⟨_, finalMemory, internal, internal.traces_empty, preserves,
     fun _ _ steps => internal.follows (stepFunctional program runtime) steps⟩
 
+section ToNatInternalStepsOfShape
+
+variable
+    {moduleName : Lean.Name}
+    {declarationNames : Array Lean.Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    (certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main)
+    (program : CheckedProgram)
+    (checkedProgramInput : program.input = certified.program)
+    (header :
+      Clight1.LiteralRuntimeHeader.BoundaryCertificate
+        LP64ClightContext.context runtimeHeader)
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program checkedProgramInput header
+
 /-- **A call of `lean_usize_to_nat` on an unsigned parameter takes the small branch, for every
 size.** For the program of a certificate and its literal header, at every runtime interface
 `runtime`, for every internal `function` of one parameter `parameter` of the unsigned integer type
@@ -178,21 +200,6 @@ reached. Its instances are the header's `lean_unsigned_to_nat`
 (`literalUnsignedToNat_internalSteps`) and the table bodies of `lean_uint8_to_nat`,
 `lean_uint16_to_nat` and `lean_uint32_to_nat` (`uintToNat_internalSteps`). -/
 theorem toNat_internalSteps_of_shape
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main)
-    (program : CheckedProgram)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
     (runtime : Runtime.Interface)
     {function : Clight.Function} {parameter temporary : Clight.Ident} {size : Clight.IntSize}
     {argument : Clight.Expr}
@@ -309,21 +316,6 @@ of a certificate and its literal header, at every runtime interface, for every `
 `.long (taggedWord value.toNat)` internally: `toNat_internalSteps_of_shape` at the size `.i32`,
 where every value is canonical. There is no additional small-Nat-bound premise on the value. -/
 theorem literalUnsignedToNat_internalSteps
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main)
-    (program : CheckedProgram)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
     (runtime : Runtime.Interface) (value : UInt32) (initialMemory : Memory.State) :
     ReturnsInternally program runtime
       (Clight1.LiteralHeader.unsignedToNatFunction LP64ClightContext.context header.literalIds)
@@ -342,6 +334,8 @@ theorem literalUnsignedToNat_internalSteps
         IdentifierFacts.parameter_ne_firstCallTemporary header]
       try rfl)
     (.inl rfl) (IdentifierFacts.usizeToNatIdentifier_ne_parameter header) rfl initialMemory
+
+end ToNatInternalStepsOfShape
 
 /-- The LP64 identifier of the C name `lean_usize_to_nat` is the identifier of the header's
 `lean_usize_to_nat` (`header.inline.literalIdentifiers.usizeToNatIdentifier_eq`):
@@ -570,12 +564,9 @@ theorem usizeToNat_computes
 
 end WideToNat
 
-/-- **`lean_unsigned_to_nat` computes `lean_box(value)` for every value.** For the program of a
-certificate and its literal header, at every runtime interface and for every `UInt32` value
-`value`, the call of the header's `lean_unsigned_to_nat` on `.int value` `Computes`
-`.long (taggedWord value.toNat)` (`literalUnsignedToNat_internalSteps`). There is no additional
-small-Nat-bound premise on the value. -/
-theorem literalUnsignedToNat_computes
+section LiteralUnsignedToNatComputes
+
+variable
     {moduleName : Lean.Name}
     {declarationNames : Array Lean.Name}
     {output : String}
@@ -591,6 +582,16 @@ theorem literalUnsignedToNat_computes
     (header :
       Clight1.LiteralRuntimeHeader.BoundaryCertificate
         LP64ClightContext.context runtimeHeader)
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program checkedProgramInput header
+
+/-- **`lean_unsigned_to_nat` computes `lean_box(value)` for every value.** For the program of a
+certificate and its literal header, at every runtime interface and for every `UInt32` value
+`value`, the call of the header's `lean_unsigned_to_nat` on `.int value` `Computes`
+`.long (taggedWord value.toNat)` (`literalUnsignedToNat_internalSteps`). There is no additional
+small-Nat-bound premise on the value. -/
+theorem literalUnsignedToNat_computes
     (runtime : Runtime.Interface) (value : UInt32) :
     CertiLean.Runtime.Header.Inline.Computes program runtime
       (Clight1.LiteralHeader.unsignedToNatFunction LP64ClightContext.context header.literalIds)
@@ -611,21 +612,6 @@ value `.int w.toUInt32` (`Header.scalarValue` of a `UInt8`, `UInt16` or `UInt32`
 canonical laws are `Inline.UIntWidth.uint8.canonical`, …) these are `lean_uint8_to_nat`,
 `lean_uint16_to_nat` and `lean_uint32_to_nat` (`uintToNat_computes_word`). -/
 theorem uintToNat_computes
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main)
-    (program : CheckedProgram)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
     (runtime : Runtime.Interface)
     {ident : String → Clight.Ident} (injective : Function.Injective ident)
     (callee : ident "lean_usize_to_nat" = header.literalIds.usizeToNat)
@@ -639,6 +625,8 @@ theorem uintToNat_computes
     (uintToNat_internalSteps certified program checkedProgramInput header runtime injective
       callee object size canonical)
     (by simp [clightModel])
+
+end LiteralUnsignedToNatComputes
 
 /-- **`lean_usize_to_nat` with a large branch is the same over every certified identifiers.**
 Over every two initialization slices and literal slices of identifiers of a context that resolve

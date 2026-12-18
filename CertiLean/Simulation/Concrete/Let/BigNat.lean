@@ -241,8 +241,10 @@ open CertiLean.EmitC.Simulation
 
 /--
 Concrete execution of one generated `lean_cstr_to_nat` call followed
-by assignment of its result to the exact generated let local; the call and the
-assignment run under every statement continuation (`targetSteps`).
+by assignment of its result to the exact generated let local: the
+`LiteralCallAssignment` of the call of `lean_cstr_to_nat` on the registered
+decimal digits, whose call memory, result and successor allocation are those of
+the runtime outcome `runtimeOutcome`.
 -/
 structure CstrToNatAssignmentExecution
     (base : Runtime.Interface)
@@ -277,12 +279,14 @@ structure CstrToNatAssignmentExecution
         registration.finalState
         (RuntimeHeaderClight.objectPointerType
           LP64ClightContext.context))
-    (sourceValue : Runtime.Value) : Type where
-  block : Block
-  callMemory : Memory.State
-  finalMemory : Memory.State
-  laterAllocation : BlockAllocation
-  resultValue : Value
+    (sourceValue : Runtime.Value) : Type
+    extends LiteralCallAssignment program (CstrToNatRuntimeLayer.extend base)
+      projectionIds caller locals temps allocation evaluatedState
+      initialMemory destination fresh
+      (LiteralCallLowering.cstrFunctionExpression header)
+      [LiteralStringLowering.clightExpr LP64ClightContext.context
+        (toString value) registration.identifier]
+      base.emptyTrace sourceValue where
   target :
     LiteralCallExecution.ResolvedCstrTarget
       (clightModel program (CstrToNatRuntimeLayer.extend base))
@@ -302,59 +306,6 @@ structure CstrToNatAssignmentExecution
     callMemory = runtimeOutcome.finalMemory
   later_eq :
     laterAllocation = runtimeOutcome.laterAllocation
-  destinationLookup :
-    locals destination.generatedLocal.binding.identifier =
-      some (block, destination.generatedLocal.binding.type)
-  assignment :
-    Memory.assign program.composites
-      destination.generatedLocal.binding.type callMemory block
-      (clightModel program
-        (CstrToNatRuntimeLayer.extend base)).zeroOffset
-      (clightModel program
-        (CstrToNatRuntimeLayer.extend base)).fullBitfield
-      resultValue finalMemory
-  targetSteps :
-    ∀ statementContinuation :
-        ClightSemantics.Continuation
-          (clightModel program (CstrToNatRuntimeLayer.extend base)),
-      ClightSemantics.Steps
-        (clightModel program (CstrToNatRuntimeLayer.extend base))
-        (Clight1FunctionEntry program (CstrToNatRuntimeLayer.extend base))
-        (.executing caller
-          (literalCallClightStatement destination
-            (LiteralCallLowering.cstrFunctionExpression header)
-            [LiteralStringLowering.clightExpr LP64ClightContext.context
-              (toString value) registration.identifier]
-            fresh)
-          statementContinuation locals temps initialMemory)
-        [(clightModel program
-            (CstrToNatRuntimeLayer.extend base)).emptyTrace,
-          (clightModel program
-            (CstrToNatRuntimeLayer.extend base)).emptyTrace,
-          (clightModel program
-            (CstrToNatRuntimeLayer.extend base)).emptyTrace,
-          (clightModel program
-            (CstrToNatRuntimeLayer.extend base)).emptyTrace,
-          base.emptyTrace,
-          (clightModel program
-            (CstrToNatRuntimeLayer.extend base)).emptyTrace,
-          (clightModel program
-            (CstrToNatRuntimeLayer.extend base)).emptyTrace,
-          (clightModel program
-            (CstrToNatRuntimeLayer.extend base)).emptyTrace]
-        (.executing caller .skip statementContinuation locals
-          (temps.set fresh.identifier resultValue) finalMemory)
-  allocationExtension :
-    allocation.Extends laterAllocation
-  finalRelation :
-    GeneratedFunctionStateRelation projectionIds program.composites
-      locals laterAllocation
-      (evaluatedState.write declaration.fvarId sourceValue) finalMemory
-  valueRelated :
-    laterAllocation.ValueRelation sourceValue resultValue
-  finalFrame :
-    Global.ProgramLocalFrameBaseline program
-      (CstrToNatRuntimeLayer.extend base) locals finalMemory
 
 namespace CstrToNatAssignmentExecution
 
@@ -644,36 +595,26 @@ def toObjectLiteral
         registration fresh) :
     ObjectLiteralLetExecution program (CstrToNatRuntimeLayer.extend base)
       projectionIds locals temps allocation sourceState evaluatedState
-      sourceValue initialMemory destination fresh where
-  surfaceValue := naturalCstrSurfaceValue directContext value
-  callFunction := LiteralCallLowering.cstrFunctionExpression header
-  callArguments :=
-    [LiteralStringLowering.clightExpr LP64ClightContext.context
-      (toString value) registration.identifier]
-  prefixEmission := execution.lowering.prefixEmission
-  prefixLowering := execution.lowering.prefixLowering
-  temporaryVariables := registration.finalVariables
-  sourceValueIsObject := by
-    cases execution.concreteEvaluation <;> trivial
-  evaluatedRead_eq := by
-    intro identifier
-    cases execution.concreteEvaluation <;> rfl
-  objectType := execution.objectType
-  initialRelation := execution.initialRelation
-  block := execution.targetExecution.block
-  callMemory := execution.targetExecution.callMemory
-  finalMemory := execution.targetExecution.finalMemory
-  laterAllocation := execution.targetExecution.laterAllocation
-  resultValue := execution.targetExecution.resultValue
-  callPreservation := by
-    rw [execution.targetExecution.callMemory_eq]
-    exact execution.targetExecution.runtimeOutcome.preservation
-  destinationLookup := execution.targetExecution.destinationLookup
-  assignment := execution.targetExecution.assignment
-  allocationExtension := execution.targetExecution.allocationExtension
-  finalRelation := execution.targetExecution.finalRelation
-  valueRelated := execution.targetExecution.valueRelated
-  finalFrame := execution.targetExecution.finalFrame
+      sourceValue initialMemory destination fresh :=
+  { execution.targetExecution.toLiteralCallAssignment with
+    surfaceValue := naturalCstrSurfaceValue directContext value
+    callFunction := LiteralCallLowering.cstrFunctionExpression header
+    callArguments :=
+      [LiteralStringLowering.clightExpr LP64ClightContext.context
+        (toString value) registration.identifier]
+    prefixEmission := execution.lowering.prefixEmission
+    prefixLowering := execution.lowering.prefixLowering
+    temporaryVariables := registration.finalVariables
+    sourceValueIsObject := by
+      cases execution.concreteEvaluation <;> trivial
+    evaluatedRead_eq := by
+      intro identifier
+      cases execution.concreteEvaluation <;> rfl
+    objectType := execution.objectType
+    initialRelation := execution.initialRelation
+    callPreservation := by
+      rw [execution.targetExecution.callMemory_eq]
+      exact execution.targetExecution.runtimeOutcome.preservation }
 
 end CstrNaturalLetExecution
 
@@ -975,28 +916,10 @@ theorem ofDecimalLocatedEntry
       stringAddress functionStringMember
         located.located.entry.invariant.localEntry.functionAllocation with
     ⟨stringBlock, stringLocalAbsent, stringPointer⟩
-  have stringPointerCast :
-      (clightModel program (CstrToNatRuntimeLayer.extend base)).cast
-          ((clightModel program
-            (CstrToNatRuntimeLayer.extend base)).pointerValue
-              stringBlock
-              (clightModel program
-                (CstrToNatRuntimeLayer.extend base)).zeroOffset)
-          (RuntimeHeaderClight.charPointerType LP64ClightContext.context)
-          (RuntimeHeaderClight.charPointerType LP64ClightContext.context)
-          initialMemory =
-        some
-          ((clightModel program
-            (CstrToNatRuntimeLayer.extend base)).pointerValue
-              stringBlock
-              (clightModel program
-                (CstrToNatRuntimeLayer.extend base)).zeroOffset) :=
-    (Concrete.Laws.pointerMemory program
-      (CstrToNatRuntimeLayer.extend base)).pointerCasted
-        _ _ stringBlock _ initialMemory
   rcases
       LiteralCallExecution.cstrArgumentsExecuteOfCast stringPointer
-        stringLocalAbsent stringPointerCast with
+        stringLocalAbsent
+        ((Concrete.Laws.pointerMemory program _).pointerCasted _ _ stringBlock _ initialMemory) with
     ⟨argument⟩
   rcases
       cstrNaturalLetExecution lowering valueShape valueStep

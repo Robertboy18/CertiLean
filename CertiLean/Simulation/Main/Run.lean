@@ -117,7 +117,7 @@ structure RunAfterInitializationSuccessExecutionResources
       (resultIsOkFunction context conditionEq.functionIdentifier)
       [GeneratedMain.resultExpression context
         conditionEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       ScalarClight.boolType Clight.defaultCallingConvention
   conditionTrue :
     model.boolValue condition.resultValue ScalarClight.boolType
@@ -137,7 +137,7 @@ structure RunAfterInitializationSuccessExecutionResources
         successEq.decrementFunctionIdentifier)
       [GeneratedMain.resultExpression context
         successEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       .void Clight.defaultCallingConvention
   initializeTaskManager :
     ResolvedVoidCallResources model functionEntry caller
@@ -170,7 +170,7 @@ structure RunAfterInitializationSuccessExecutionResources
         EntryAdapter.signedIntType,
         GeneratedMain.argumentVectorType context.target.charSignedness
       ]
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention
       (GeneratedMain.resultExpression context
         successEq.resultIdentifier)
@@ -440,7 +440,7 @@ structure RunAfterInitializationSkippedExecutionResources
       (resultIsOkFunction context conditionEq.functionIdentifier)
       [GeneratedMain.resultExpression context
         conditionEq.resultIdentifier]
-      [GeneratedMain.objectPointerType context]
+      [InitializationHeaderClight.objectPointerType context]
       ScalarClight.boolType Clight.defaultCallingConvention
   conditionFalse :
     model.boolValue condition.resultValue ScalarClight.boolType
@@ -729,7 +729,7 @@ theorem
       successEq.afterRunMain.locals =
         data.runAfterInitialization.conditionState.locals :=
     ToClight.freshTemporary_preserves_locals context
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       data.runAfterInitialization.conditionState
       successEq.afterRunMain successEq.resultTemporary
       successEq.freshLowering

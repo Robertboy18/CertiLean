@@ -1126,20 +1126,9 @@ theorem BodyProfile.checkRunArms_sound
 
 end
 
-/--
-**A generated function whose body passes the run check on its parameters refines it from
-`CountedArgumentsReady` arguments (claim level (1)).** When the body of `callee` passes
-`BodyProfile.checkRun` at the run call targets `runCalls` against a witness from `headroom` with all
-its parameters owned and no borrowed local, the parameters have distinct names, and no identifier of
-a definition of the program is a local of the function (`globalsAbsent`), every terminating run of
-the body entered with `CountedArgumentsReady` arguments of the parameter types is a
-`CountedClightCallReturn` of the function from `headroom` to `finalHeadroom`: the run
-(`BodyProfile.checkRun_sound`) simulated by `LocalsRunReady.countedClightCallReturnAt` at the empty
-tables of statics and once cells, whose caller premise holds in every memory
-(`StaticValues.placed_nil`). This holds for every body the check accepts; the arguments may share
-the heap with other values, so it is the form a caller's call needs.
--/
-theorem BodyProfile.checkRun_countedClightCallReturn
+section CheckRunCountedClightCallReturn
+
+variable
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {release : Option (PLift (ReleaseFacts program projectionIds runtimeHeader))}
     {decHeader :
@@ -1155,6 +1144,23 @@ theorem BodyProfile.checkRun_countedClightCallReturn
     (checkedProgramInput : program.input = certified.program)
     (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
     (nodup : (callee.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
+
+include profile release decHeader witness headroom checked checkedProgramInput baseContext_eq nodup
+
+/--
+**A generated function whose body passes the run check on its parameters refines it from
+`CountedArgumentsReady` arguments (claim level (1)).** When the body of `callee` passes
+`BodyProfile.checkRun` at the run call targets `runCalls` against a witness from `headroom` with all
+its parameters owned and no borrowed local, the parameters have distinct names, and no identifier of
+a definition of the program is a local of the function (`globalsAbsent`), every terminating run of
+the body entered with `CountedArgumentsReady` arguments of the parameter types is a
+`CountedClightCallReturn` of the function from `headroom` to `finalHeadroom`: the run
+(`BodyProfile.checkRun_sound`) simulated by `LocalsRunReady.countedClightCallReturnAt` at the empty
+tables of statics and once cells, whose caller premise holds in every memory
+(`StaticValues.placed_nil`). This holds for every body the check accepts; the arguments may share
+the heap with other values, so it is the form a caller's call needs.
+-/
+theorem BodyProfile.checkRun_countedClightCallReturn
     (globals : globalsAbsent program callee.lowered.function = true)
     {arguments : List CertiLean.Runtime.Value}
     {state entryState bodyState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
@@ -1195,27 +1201,14 @@ a definition of the program is a local of the function (`globalsAbsent`), the fu
 accepts.
 -/
 theorem BodyProfile.checkRun_argumentsCountedRefines
-    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
-    {release : Option (PLift (ReleaseFacts program projectionIds runtimeHeader))}
-    {decHeader :
-      Option
-        (PLift
-          (Nonempty
-            (OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
-              runtimeHeader)))}
-    {witness : BodyWitness} {headroom : Nat}
-    (checked :
-      profile.checkRun release decHeader callee [] [] runCalls strict finalHeadroom witness headroom
-        (callee.declaration.params.toList.map Param.fvarId) [] callee.code = true)
-    (checkedProgramInput : program.input = certified.program)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    (nodup : (callee.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
     (globals : globalsAbsent program callee.lowered.function = true) :
     ArgumentsCountedRefines program runtime projectionIds primitives callee.lowered.function
       callee.declaration callee.code headroom finalHeadroom :=
   fun _ _ _ _ _ entry typed bound execution =>
     BodyProfile.checkRun_countedClightCallReturn checked checkedProgramInput baseContext_eq nodup
       globals entry.counted typed bound execution
+
+end CheckRunCountedClightCallReturn
 
 end
 

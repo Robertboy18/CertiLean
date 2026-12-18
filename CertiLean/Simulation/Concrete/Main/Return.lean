@@ -342,7 +342,7 @@ theorem ofRepresentation
         (GeneratedMainSimulation.unboxUInt32Function
           LP64ClightContext.context exitEq.unboxFunctionIdentifier)
         [.tempVariable exitEq.getValueTemporary
-          (GeneratedMain.objectPointerType LP64ClightContext.context)])
+          (InitializationHeaderClight.objectPointerType LP64ClightContext.context)])
       (.sequence
         (.assign
           (.variable exitEq.returnIdentifier
@@ -374,7 +374,7 @@ theorem ofRepresentation
           LP64ClightContext.context exitEq.resultIdentifier]
         [InlineHeaderClight.objectPointerType ids] [value] := by
     have objectPointerType_eq :
-        GeneratedMain.objectPointerType LP64ClightContext.context =
+        InitializationHeaderClight.objectPointerType LP64ClightContext.context =
           InlineHeaderClight.objectPointerType ids := by
       rfl
     simpa only [objectPointerType_eq] using
@@ -404,8 +404,8 @@ theorem ofRepresentation
           LP64ClightContext.context exitEq.getValueFunctionIdentifier)
         [GeneratedMain.resultExpression
           LP64ClightContext.context exitEq.resultIdentifier]
-        [GeneratedMain.objectPointerType LP64ClightContext.context]
-        (GeneratedMain.objectPointerType LP64ClightContext.context)
+        [InitializationHeaderClight.objectPointerType LP64ClightContext.context]
+        (InitializationHeaderClight.objectPointerType LP64ClightContext.context)
         Clight.defaultCallingConvention := {
     calledFunction := internalGetValue.calledFunction
     functionValue := internalGetValue.functionValue
@@ -416,7 +416,7 @@ theorem ofRepresentation
       simpa [ids, getValueFunctionIdentifier_eq,
         GeneratedMainSimulation.ioResultGetValueFunction,
         GeneratedMainSimulation.objectUnaryFunctionType,
-        GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.functionExpression,
         ObjectHeaderIdentifiers.unaryFunctionType,
@@ -428,7 +428,7 @@ theorem ofRepresentation
       simpa [ids, getValueFunctionIdentifier_eq,
         GeneratedMainSimulation.ioResultGetValueFunction,
         GeneratedMainSimulation.objectUnaryFunctionType,
-        GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.functionExpression,
         ObjectHeaderIdentifiers.unaryFunctionType,
@@ -437,7 +437,7 @@ theorem ofRepresentation
         ObjectHeaderIdentifiers.objectPointerType] using
         internalGetValue.evaluateFunction
     evaluateArguments := by
-      simpa [GeneratedMain.objectPointerType,
+      simpa [InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.objectPointerType,
         InlineHeaderClight.objectType,
@@ -447,7 +447,7 @@ theorem ofRepresentation
     functionType := by
       simpa [ids,
         GeneratedMainSimulation.objectUnaryFunctionType,
-        GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         ObjectHeaderIdentifiers.unaryFunctionType,
         InlineHeaderClight.objectPointerType,
@@ -507,7 +507,7 @@ theorem ofRepresentation
             getValue.resultValue)
         getValueMemory
         [.tempVariable exitEq.getValueTemporary
-          (GeneratedMain.objectPointerType LP64ClightContext.context)]
+          (InitializationHeaderClight.objectPointerType LP64ClightContext.context)]
         [InlineHeaderClight.objectPointerType ids] [boxed] := by
     have evaluateTemp :
         ClightSemantics.EvalExpr (clightModel program runtime)
@@ -517,18 +517,18 @@ theorem ofRepresentation
               getValue.resultValue)
           getValueMemory
           (.tempVariable exitEq.getValueTemporary
-            (GeneratedMain.objectPointerType LP64ClightContext.context))
+            (InitializationHeaderClight.objectPointerType LP64ClightContext.context))
           boxed :=
       .temp (by
         simp [ClightSemantics.TempEnvironment.set, getValue])
     have castTemp :
         (clightModel program runtime).cast boxed
-            (GeneratedMain.objectPointerType LP64ClightContext.context)
+            (InitializationHeaderClight.objectPointerType LP64ClightContext.context)
             (InlineHeaderClight.objectPointerType ids)
             getValueMemory =
           some boxed := by
       simpa [ids, Clight.Expr.typeOf,
-        GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.objectPointerType,
         InlineHeaderClight.objectType,
@@ -550,7 +550,7 @@ theorem ofRepresentation
           declarationContinuation)
       program runtime programCertificate exitEq.unboxTemporary
       (.tempVariable exitEq.getValueTemporary
-        (GeneratedMain.objectPointerType LP64ClightContext.context))
+        (InitializationHeaderClight.objectPointerType LP64ClightContext.context))
       unboxLocalAbsent unboxArguments unboxExecution
   have unboxFunctionIdentifier_eq :
       exitEq.unboxFunctionIdentifier = ids.unboxUInt32 :=
@@ -576,8 +576,8 @@ theorem ofRepresentation
         (GeneratedMainSimulation.unboxUInt32Function
           LP64ClightContext.context exitEq.unboxFunctionIdentifier)
         [.tempVariable exitEq.getValueTemporary
-          (GeneratedMain.objectPointerType LP64ClightContext.context)]
-        [GeneratedMain.objectPointerType LP64ClightContext.context]
+          (InitializationHeaderClight.objectPointerType LP64ClightContext.context)]
+        [InitializationHeaderClight.objectPointerType LP64ClightContext.context]
         ScalarClight.uint32Type
         Clight.defaultCallingConvention := {
     calledFunction := internalUnbox.calledFunction
@@ -590,7 +590,7 @@ theorem ofRepresentation
         GeneratedMainSimulation.unboxUInt32Function,
         GeneratedMainSimulation.objectUnaryFunctionType,
         ScalarClight.uint32Type,
-        GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.functionExpression,
         ObjectHeaderIdentifiers.unaryFunctionType,
@@ -604,7 +604,7 @@ theorem ofRepresentation
         GeneratedMainSimulation.unboxUInt32Function,
         GeneratedMainSimulation.objectUnaryFunctionType,
         ScalarClight.uint32Type,
-        GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.functionExpression,
         ObjectHeaderIdentifiers.unaryFunctionType,
@@ -614,7 +614,7 @@ theorem ofRepresentation
         ObjectHeaderIdentifiers.objectPointerType] using
         internalUnbox.evaluateFunction
     evaluateArguments := by
-      simpa [GeneratedMain.objectPointerType,
+      simpa [InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         InlineHeaderClight.objectPointerType,
         InlineHeaderClight.objectType,
@@ -625,7 +625,7 @@ theorem ofRepresentation
       simpa [ids,
         GeneratedMainSimulation.objectUnaryFunctionType,
         ScalarClight.uint32Type,
-        GeneratedMain.objectPointerType,
+        InitializationHeaderClight.objectPointerType,
         ToClight.pointerType,
         ObjectHeaderIdentifiers.unaryFunctionType,
         LeanObjectTagClight.uint32Type,

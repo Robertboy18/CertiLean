@@ -92,14 +92,9 @@ theorem GeneratedCallee.papPointers_of_baseContext {program : CheckedProgram}
 
 namespace ClosureOwnedCallsRefine
 
-/--
-**The runs of a checked call whose callee's body has partial applications and reads the tags of
-its parameters (claim level 1).**
-`ownedPapCallRun` with the callee's body certified by `ClosureCasesReady … paps` at the locals of
-the parameters that `tagged` selects, for argument values whose kept values at `tagged` are
-constructor values in the caller's state.
--/
-theorem ownedPapCallRunTagged
+section OwnedPapCallRunTagged
+
+variable
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -121,6 +116,18 @@ theorem ownedPapCallRunTagged
           code paps calls)
     (caller : GeneratedCallee program runtime)
     (callerBase : caller.baseContext = resolved.context runtimeBoundary)
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds P primitives functions calls paps refines caller callerBase
+
+/--
+**The runs of a checked call whose callee's body has partial applications and reads the tags of
+its parameters (claim level 1).**
+`ownedPapCallRun` with the callee's body certified by `ClosureCasesReady … paps` at the locals of
+the parameters that `tagged` selects, for argument values whose kept values at `tagged` are
+constructor values in the caller's state.
+-/
+theorem ownedPapCallRunTagged
     (target : GeneratedCallee program runtime) (keep tagged : Param .impure → Bool) {room : Nat}
     (member : target.declaration ∈ P)
     (paramsNodup : (target.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
@@ -207,27 +214,6 @@ the pointers at the direct context of `target` (`GeneratedCallee.papPointers_of_
 It is `ownedPapCallRunTagged` at no tagged parameter.
 -/
 theorem ownedPapCallRun
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-    {calls : Source.CallRel (Runtime.model primitives)} {paps : List Name}
-    (refines :
-      ∀ {code : Name → Value},
-        CountedApplicationsRefine runtime projectionIds code primitives.applyClosure 0 →
-        (∀ {closureValue : Runtime.Value} {values : List Runtime.Value}
-          {state finalState : Runtime.State} {result : Runtime.Value},
-          primitives.applyClosure closureValue values state finalState result →
-            result.IsObject) →
-        ClosureOwnedCallsRefine certified program runtime projectionIds P primitives functions
-          code paps calls)
-    (caller : GeneratedCallee program runtime)
-    (callerBase : caller.baseContext = resolved.context runtimeBoundary)
     (target : GeneratedCallee program runtime) (keep : Param .impure → Bool) {room : Nat}
     (member : target.declaration ∈ P)
     (paramsNodup : (target.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
@@ -288,6 +274,8 @@ theorem ownedPapCallRun
       intro _ member
       exact nomatch member)
     call
+
+end OwnedPapCallRunTagged
 
 end ClosureOwnedCallsRefine
 

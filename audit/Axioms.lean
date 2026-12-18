@@ -63,7 +63,7 @@ lake build CertiLean CertiLeanTest
 lake env lean audit/Axioms.lean
 ```
 
-The command checks 10218 declarations: each must exist
+The command checks 10269 declarations: each must exist
 and depend on no axiom other than `propext`, `Classical.choice` and
 `Quot.sound`. It fails with every deviation (through
 `CertiLean.Tactic.Axioms.assertAxioms`) and otherwise reports the number of
@@ -8906,6 +8906,27 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.ClosureSharedReached.calledSingle,
   `CertiLean.Runtime.RunCallsKeep.heapCountsAtMost,
   `CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.bodyRuns_singleThreaded,
+  `CertiLean.EndToEnd.BodyKeepsReady.returned,
+  `CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.bodyRuns_keepsReadyWith,
+  `CertiLean.Runtime.Primitives.closeCallsAt_keepsReady,
+  `CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.bodyRuns_keepsReadyClosed,
+  `CertiLean.EndToEnd.BodyKeepsReady.sublist,
+  `CertiLean.EndToEnd.BodyKeepsReady.returnedOwned,
+  `CertiLean.EndToEnd.BodyKeepsReady.unreachable,
+  `CertiLean.EndToEnd.BodyKeepsReady.cases,
+  `CertiLean.EndToEnd.BodyKeepsReady.letKept,
+  `CertiLean.EndToEnd.BodyKeepsReady.letErased,
+  `CertiLean.EndToEnd.BodyKeepsReady.letObjectProjection,
+  `CertiLean.EndToEnd.ReadyJoins.empty,
+  `CertiLean.EndToEnd.ReadyJoins.insert,
+  `CertiLean.EndToEnd.ReadyBody.returns,
+  `CertiLean.EndToEnd.ReadyBody.keepsReady,
+  `CertiLean.EndToEnd.keptLetValue_sound,
+  `CertiLean.EndToEnd.fvarArguments_eq,
+  `CertiLean.EndToEnd.parameter_mem_of_name,
+  `CertiLean.EndToEnd.readyBodyCheck_sound,
+  `CertiLean.EndToEnd.readyBodyCheck_keepsReady,
+  `CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.bodyRuns_keepsReadyChecked,
   `CertiLean.EndToEnd.ClosureSharedReached.runBounded,
   `CertiLean.EndToEnd.HeapCountsAtMost.increment,
   `CertiLean.EndToEnd.HeapCountsAtMost.allocate,
@@ -8940,6 +8961,7 @@ def targets : Array Name := #[
   `CertiLean.Runtime.saturatingApplyClosure.heapBudget,
   `CertiLean.CompCert.V318.Concrete.Runtime.MatchedApplyClosure.heapBudget,
   `CertiLean.EndToEnd.ClosureSharedReached.exists_returnBudget,
+  `CertiLean.EndToEnd.ClosureSharedReached.exists_returnReady,
   `CertiLean.EndToEnd.ClosureRootsRun.of_ready,
   `CertiLean.EndToEnd.ModuleEntryClosureOwnedReachedRefines.rootsRefines,
   `CertiLean.EndToEnd.ModuleEntryClosureSpinesReachedRefines.rootsRefines,
@@ -10548,6 +10570,17 @@ def targets : Array Name := #[
   `CertiLean.Runtime.State.heapRefsExcept_le,
   `CertiLean.Runtime.ReleaseReadyExcept.nil_iff,
   `CertiLean.Runtime.ReleaseReady.except,
+  -- The release cascade framed by the owned objects (Runtime/RefCount/OwnedRelease.lean)
+  `CertiLean.Runtime.OwnedReach.within,
+  `CertiLean.Runtime.OwnedReach.of_heap,
+  `CertiLean.Runtime.OwnedReach.of_childrenWithin,
+  `CertiLean.Runtime.Reaches.ownedReach,
+  `CertiLean.Runtime.SynchronousReleaseStep.ownedReach,
+  `CertiLean.Runtime.SynchronousReleaseStep.keeps,
+  `CertiLean.Runtime.SynchronousRelease.keepsUnowned,
+  `CertiLean.Runtime.ConstructorReleaseField.keepsUnowned,
+  `CertiLean.Runtime.ConstructorReleaseFields.keepsUnowned,
+  `CertiLean.Runtime.ReferenceDecrement.keepsUnowned,
   -- `DeleteLive` at a join body from the jump arguments (Simulation/Concrete/Heap/DeleteReset.lean)
   `CertiLean.EvalArgs.exists_mem_zip,
   `CertiLean.Runtime.DeleteLive.of_bindParams,
@@ -11263,7 +11296,7 @@ def targets : Array Name := #[
   -- the check of covered bodies whose object `cases` arms declare reset blocks
   -- (Simulation/Concrete/Body/CoveredJoinsCheck.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.checkResetBlock_sound,
-  `CertiLean.CompCert.V318.Concrete.Runtime.checkResetPrefix_sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.checkResetPrefixAt_sound,
   `CertiLean.CompCert.V318.Concrete.Runtime.checkCoveredJoins_sound,
   `CertiLean.CompCert.V318.Concrete.Runtime.JoinsFact.of_imageArguments,
   -- the covered claim of a checked body whose object `cases` arms declare reset blocks
@@ -13174,6 +13207,9 @@ def targets : Array Name := #[
   -- the covered claim of a call-free body that jumps to its join points
   -- (EndToEnd/Closing/CoveredJumps.lean; the claim of the covered route with jumps)
   `CertiLean.EndToEnd.Closing.Input.coveredJumpsEntryRefines,
+  -- the covered claim of a body that jumps to its join points and calls the members of its
+  -- module (EndToEnd/Closing/CoveredJumpsMembers.lean; the claim of that route with members)
+  `CertiLean.EndToEnd.Closing.Input.coveredJumpsMembersRefines,
   -- the object cold call from one run of the initializer
   -- (CertiLean/Simulation/Concrete/Body/OnceColdRun.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.OnceColdRuntimeLayer.Call.cold_warm_of_run,
@@ -13268,6 +13304,12 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.countedBigArguments_of_sourceReps,
   `CertiLean.EndToEnd.CountedReachedRuns.of_sourceReps,
   `CertiLean.EndToEnd.CountedStaticReachedRuns.of_sourceReps,
+  `CertiLean.CompCert.V318.Concrete.Runtime.bigParams_of_typedOn,
+  `CertiLean.CompCert.V318.Concrete.Runtime.countedBigArgumentsAt_of_sourceReps,
+  `CertiLean.EndToEnd.CountedStaticReachedRuns.of_reps,
+  `CertiLean.EndToEnd.CountedStaticReachedRuns.of_repsNil,
+  `CertiLean.EndToEnd.CountedStaticReachedRuns.of_sourceRepsAt,
+  `CertiLean.EndToEnd.CountedStaticReachedRuns.of_freeAt,
   `CertiLeanTest.Certify.OnceInitStatic.pairU.certified.refines_static_closed,
   `CertiLeanTest.Certify.OnceInitStatic.tagged_seven,
   `CertiLean.EndToEnd.scalarRead_keepsReach_warm,
@@ -13336,6 +13378,23 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.storedScalarsRun,
   `CertiLean.CompCert.V318.Concrete.Runtime.reuseJumpRun,
   `CertiLean.CompCert.V318.Concrete.Runtime.reuseJoinRun,
+  -- The source run of a covered reset block with a reuse body up to that body
+  -- (Simulation/Concrete/Heap/ResetEntryRun.lean).
+  `CertiLean.CompCert.V318.Concrete.Runtime.reuseHeldRun,
+  `CertiLean.CompCert.V318.Concrete.Runtime.resetReuseRun,
+  -- The source run of the call `let`s and boxed scalar `let`s or the held steps before a reuse
+  -- switch, and of a covered reset block with them (and with arms) up to its reuse body
+  -- (Simulation/Concrete/Heap/ResetCallsRun.lean).
+  `CertiLean.CompCert.V318.Concrete.Runtime.ObjectLocalsBoxed.increment,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ResetReuseEntryHeld.callLetRun,
+  `CertiLean.CompCert.V318.Concrete.Runtime.resetBodyRun,
+  `CertiLean.CompCert.V318.Concrete.Runtime.resetHeldRun,
+  `CertiLean.CompCert.V318.Concrete.Runtime.resetReuseCallsRun,
+  `CertiLean.CompCert.V318.Concrete.Runtime.resetSwitch_origin_heap,
+  `CertiLean.CompCert.V318.Concrete.Runtime.resetHeldBodyRun,
+  `CertiLean.CompCert.V318.Concrete.Runtime.resetReuseHeldRun,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ResetArmsReady.exec,
+  `CertiLean.CompCert.V318.Concrete.Runtime.resetArmsRun,
   -- A body with field reads in front of checked drops and the Nat arithmetic refines from caller
   -- memories with `ScalarHeapReady`, at the inline-closure header
   -- (Tactic/Header/NatArithDropsReads.lean)

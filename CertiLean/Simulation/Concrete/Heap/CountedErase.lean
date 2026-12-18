@@ -120,16 +120,9 @@ theorem CountedRunReady.callErasable
   | persistentInc _ ih => exact .inc ih
   | persistentDec decrementRefinement _ ih => exact .dec decrementRefinement ih
 
-/--
-**A counted call is a call of the erased module (claim level 1).** For the counted callees
-`callees` of the module `P` over `primitives.withConcreteReferenceEffects` (`CountedCallees`),
-every closed call of `P` of a name that `callees` maps to a counted callee, from `state` to
-`finalState` with `result`, is matched by a closed call of the erased module
-`P.map Source.eraseRCDecl` of the same name on the same arguments from `state`, with the same
-result, to a state `erasedFinal` that `finalState` is up to counts and freed objects
-(`State.CountErasure`).
--/
-theorem CountedCallees.eraseRC_of_closedCall
+section EraseRCOfClosedCall
+
+variable
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -150,6 +143,21 @@ theorem CountedCallees.eraseRC_of_closedCall
       CountedCallee certified program runtime projectionIds primitives.withConcreteReferenceEffects}
     (counted_eq : callees name = some counted)
     {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds primitives P callees module name counted counted_eq arguments
+    state finalState result
+
+/--
+**A counted call is a call of the erased module (claim level 1).** For the counted callees
+`callees` of the module `P` over `primitives.withConcreteReferenceEffects` (`CountedCallees`),
+every closed call of `P` of a name that `callees` maps to a counted callee, from `state` to
+`finalState` with `result`, is matched by a closed call of the erased module
+`P.map Source.eraseRCDecl` of the same name on the same arguments from `state`, with the same
+result, to a state `erasedFinal` that `finalState` is up to counts and freed objects
+(`State.CountErasure`).
+-/
+theorem CountedCallees.eraseRC_of_closedCall
     (call :
       Source.closedCall (rt := Runtime.model primitives.withConcreteReferenceEffects) P
         primitives.withConcreteReferenceEffects.call Source.Model.enter Source.Model.leave name
@@ -187,26 +195,6 @@ to `result`), and `result` is the result of a closed call of the erased module
 to counts and freed objects.
 -/
 theorem CountedCallees.countedClightCallRun_eraseRC_of_closedCall
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {primitives : Runtime.Primitives}
-    {P : List (Decl .impure)}
-    {callees :
-      Name →
-        Option
-          (CountedCallee certified program runtime projectionIds
-            primitives.withConcreteReferenceEffects)}
-    (module : CountedCallees P callees)
-    {name : Name}
-    {counted :
-      CountedCallee certified program runtime projectionIds primitives.withConcreteReferenceEffects}
-    (counted_eq : callees name = some counted)
-    {arguments : List Runtime.Value} {state finalState : Runtime.State} {result : Runtime.Value}
     (call :
       Source.closedCall (rt := Runtime.model primitives.withConcreteReferenceEffects) P
         primitives.withConcreteReferenceEffects.call Source.Model.enter Source.Model.leave name
@@ -227,6 +215,8 @@ theorem CountedCallees.countedClightCallRun_eraseRC_of_closedCall
           finalState.CountErasure erasedFinal :=
   ⟨module.countedClightCallRun_of_closedCall counted_eq call typed meets headroom,
     module.eraseRC_of_closedCall counted_eq call⟩
+
+end EraseRCOfClosedCall
 
 /--
 **Counted runs with calls are call-erasable.** When the unbox of `primitives` is the concrete

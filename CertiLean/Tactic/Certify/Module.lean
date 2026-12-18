@@ -427,6 +427,19 @@ def lookupOf (member : Member) : Expr :=
     (mkApp2 (mkConst ``Option.some [0]) functionType
       (mkApp (mkConst ``Closing.Input.function) member.input))
 
+/-- A proof of the premise `type` (`∃ callee, callee.declaration = … ∧ callee.baseContext = … ∧
+functions … = some callee.lowered.function ∧ …`) of a member: the generated callee of the body check
+`ready` (its argument of type `GeneratedCallee`), its declaration and base context by `rfl`, the
+lookup `lookup` and `ready`. -/
+def existsCallee (type lookup ready : Expr) : TermElabM Expr := do
+  let some callee ← (← instantiateMVars (← inferType ready)).getAppArgs.findM? fun argument =>
+      return (← inferType argument).isAppOf ``GeneratedCallee
+    | throwError "no generated callee in the body check {ready}"
+  let proof ← Term.elabTermEnsuringType (← `(⟨$(← Term.exprToSyntax callee), rfl, rfl,
+    $(← Term.exprToSyntax lookup), $(← Term.exprToSyntax ready)⟩)) type
+  Term.synthesizeSyntheticMVarsNoPostponing
+  instantiateMVars proof
+
 /-- The call targets of the members over a program: one `CallTarget` per member, in order, over the
 function map `functionsE` and the proof `namesNodupE` that the definition names of the program are
 distinct. -/

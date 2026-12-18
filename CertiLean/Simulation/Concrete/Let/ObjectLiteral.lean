@@ -288,7 +288,7 @@ noncomputable def capturedRead
         ToClight.decayArray, Clight.Expr.typeOf, destinationType,
         RuntimeHeaderClight.objectPointerType,
         InitializationHeaderClight.objectPointerType,
-        GeneratedMain.objectPointerType, ToClight.pointerType] using
+        InitializationHeaderClight.objectPointerType, ToClight.pointerType] using
           variableRead
   }
 

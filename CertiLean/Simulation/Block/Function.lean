@@ -811,11 +811,9 @@ theorem GeneratedFunctionJoinPlacement.boxedDestinationMembersInFunction
   rw [variables_eq]
   simpa using codeAfterMember
 
-/--
-A named source parameter occurs as its exact checked pair in the parameter
-list of the generated Clight function.
--/
-theorem GeneratedFunctionJoinPlacement.parameterMemberInFunction
+section ParameterMemberInFunction
+
+variable
     (placement :
       GeneratedFunctionJoinPlacement generated label)
     {parameter : Surface.Parameter}
@@ -828,6 +826,14 @@ theorem GeneratedFunctionJoinPlacement.parameterMemberInFunction
       parameter.name = some name)
     (hidentifier :
       clightContext.identifier name = some identifier)
+
+include placement parameter name identifier clightType member hname hidentifier
+
+/--
+A named source parameter occurs as its exact checked pair in the parameter
+list of the generated Clight function.
+-/
+theorem GeneratedFunctionJoinPlacement.parameterMemberInFunction
     (htype :
       ToClight.ofType clightContext parameter.type = .ok clightType) :
     (identifier, clightType) ∈ lowered.function.parameters := by
@@ -842,18 +848,6 @@ the exact Clight binding fixed by identifier and type translation at the
 post-parameter lowering state.
 -/
 theorem GeneratedFunctionJoinPlacement.parameterMemberResolves_eq
-    (placement :
-      GeneratedFunctionJoinPlacement generated label)
-    {parameter : Surface.Parameter}
-    {name : String}
-    {identifier : Clight.Ident}
-    {clightType : Clight.CType}
-    (member :
-      parameter ∈ placement.definition.parameters)
-    (hname :
-      parameter.name = some name)
-    (hidentifier :
-      clightContext.identifier name = some identifier)
     (htype :
       ToClight.ofType clightContext parameter.type = .ok clightType) :
     ToClight.findLocal? name
@@ -867,12 +861,11 @@ theorem GeneratedFunctionJoinPlacement.parameterMemberResolves_eq
   ToClight.lowerParameters_member_resolves_eq
     placement.parametersLowering member hname hidentifier htype
 
-/--
-On the actual boxed path, the emitted `_args` parameter is the exact
-checked Clight function parameter and the exact local binding available before
-the generated unpack declarations execute.
--/
-theorem GeneratedFunctionJoinPlacement.boxedParameter
+end ParameterMemberInFunction
+
+section BoxedParameter
+
+variable
     (placement :
       GeneratedFunctionJoinPlacement generated label)
     {baseContext : Direct.Context}
@@ -897,6 +890,16 @@ theorem GeneratedFunctionJoinPlacement.boxedParameter
         .ok (some placement.definition))
     (hidentifier :
       clightContext.identifier "_args" = some identifier)
+
+include placement baseContext declaration info code identifier clightType hinfo hactive hvalue
+    hboxed hemission hidentifier
+
+/--
+On the actual boxed path, the emitted `_args` parameter is the exact
+checked Clight function parameter and the exact local binding available before
+the generated unpack declarations execute.
+-/
+theorem GeneratedFunctionJoinPlacement.boxedParameter
     (htype :
       ToClight.ofType clightContext
           (.pointer .leanObjectPointer) =
@@ -939,30 +942,6 @@ On the actual boxed path, the checked Clight function has exactly
 the singleton `_args` parameter emitted by Lean's C backend.
 -/
 theorem GeneratedFunctionJoinPlacement.boxedFunctionParameters
-    (placement :
-      GeneratedFunctionJoinPlacement generated label)
-    {baseContext : Direct.Context}
-    {declaration : Decl .impure}
-    {info : Direct.FunctionInfo}
-    {code : Code .impure}
-    {identifier : Clight.Ident}
-    {clightType : Clight.CType}
-    (hinfo :
-      Direct.requireFunction baseContext declaration.name =
-        .ok info)
-    (hactive :
-      ¬(info.hasInitAttribute ||
-        info.declarationMode = .simpleGround))
-    (hvalue :
-      declaration.value = .code code)
-    (hboxed :
-      baseContext.closureMaxArgs < declaration.params.size ∧
-        info.boxedName = true)
-    (hemission :
-      Direct.emitFunctionDefinition baseContext declaration =
-        .ok (some placement.definition))
-    (hidentifier :
-      clightContext.identifier "_args" = some identifier)
     (htype :
       ToClight.ofType clightContext
           (.pointer .leanObjectPointer) =
@@ -972,6 +951,8 @@ theorem GeneratedFunctionJoinPlacement.boxedFunctionParameters
     (emitFunctionDefinition_boxed_lowerParameters
       hinfo hactive hvalue hboxed hemission hidentifier htype
       placement.parametersLowering)
+
+end BoxedParameter
 
 /--
 A named generated-function parameter has the exact binding fixed by identifier

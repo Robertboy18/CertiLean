@@ -75,6 +75,22 @@ theorem ScalarAreaWritable.transport
 
 namespace LocatedEntryRelation
 
+section ExistsScalarSetInternalStep
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+
 /--
 The step of `sset objectId[wordIndex, offset] : type := valueId; next` for every result relation,
 when the runtime header of the checked program defines the integer setters as Clight1 functions:
@@ -101,16 +117,6 @@ Both located entries are anchored at the same lexical root `root` and the same C
 `clightTail`, both arbitrary.
 -/
 theorem exists_scalarSetInternalStep
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -218,31 +224,7 @@ theorem exists_scalarSetInternalStep
     exact setStep
   obtain ⟨address, object, objectFields, usizeFields, scalarBytes, scalar,
       bytes, rfl, rfl, lookup, payload, index, typeMatch, stored, bound,
-      rfl⟩ :
-      ∃ (address : CertiLean.Runtime.Address)
-        (object : CertiLean.Runtime.HeapObject)
-        (objectFields : List CertiLean.Runtime.Value)
-        (usizeFields : List UInt64)
-        (scalarBytes : List UInt8)
-        (scalar : CertiLean.Runtime.Scalar)
-        (bytes : List UInt8),
-        sourceObject = .heap address ∧
-          sourceValue = .scalar scalar ∧
-          sourceState.heap address = some object ∧
-          object.payload =
-            .constructor objectFields usizeFields scalarBytes ∧
-          wordIndex = objectFields.length + usizeFields.length ∧
-          scalar.MatchesType type ∧
-          scalar.storedBytes? .little = some bytes ∧
-          offset + bytes.length ≤ scalarBytes.length ∧
-          laterState =
-            sourceState.replaceObject address
-              (object.withScalarBytes offset bytes) := by
-    cases littleStep with
-    | constructor lookup payload index typeMatch stored bound =>
-        exact
-          ⟨_, _, _, _, _, _, _, rfl, rfl, lookup, payload, index, typeMatch,
-            stored, bound, rfl⟩
+      rfl⟩ := littleStep.exists_constructor
   rcases located.entry.lexicalEntry with ⟨lexicalEntry⟩
   have objectInScope : lexicalEntry.scope.variables objectId := by
     cases lexicalEntry.ready
@@ -515,16 +497,6 @@ external); `littleEndian` is the source byte order. `offsetFit`
 and `aligned` are the conditions of `ScalarSetChain.scalarSet`.
 -/
 theorem scalarSetInternalRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {frame : Option RootFrame}
     {readback : Bool}
     {program : CheckedProgram}
@@ -618,16 +590,6 @@ Both located entries are anchored at the same lexical root `root` and the same C
 `clightTail`, both arbitrary.
 -/
 theorem exists_usizeSetInternalStep
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -997,16 +959,6 @@ and its emitted names; `emittedProgram` and `composites_eq` are the premises of
 header. `indexFit` is the condition of `ScalarSetChain.usizeSet`.
 -/
 theorem usizeSetInternalRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {frame : Option RootFrame}
     {readback : Bool}
     {program : CheckedProgram}
@@ -1065,6 +1017,8 @@ theorem usizeSetInternalRecursive
       (rootExtension.trans extension)
       (RootFrame.Preserves.ofAvoids premises rootExtension preserved callFrame) nextExecution
   exact extend child
+
+end ExistsScalarSetInternalStep
 
 end LocatedEntryRelation
 

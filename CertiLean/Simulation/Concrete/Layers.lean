@@ -591,8 +591,9 @@ open CertiLean.EmitC.Simulation
 
 namespace Simulation.StringLiteralLowering
 
-/-- The emitted UTF-8 byte count fits the signed LP64 literal domain. -/
-theorem byteFit
+section ByteFit
+
+variable
     {runtimeHeader : Program.HeaderBoundary}
     {directContext : Direct.Context}
     {loweringState : ToClight.State}
@@ -615,6 +616,12 @@ theorem byteFit
     (compatibility :
       NatLiteralTargetCompatibility directContext
         LP64ClightContext.context)
+
+include runtimeHeader directContext loweringState declaration destination value registration fresh
+    header compatibility
+
+/-- The emitted UTF-8 byte count fits the signed LP64 literal domain. -/
+theorem byteFit
     (lowering :
       StringLiteralLowering
         header destination value registration fresh) :
@@ -626,28 +633,6 @@ theorem byteFit
 
 /-- The emitted logical character count fits the signed LP64 literal domain. -/
 theorem lengthFit
-    {runtimeHeader : Program.HeaderBoundary}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {declaration : LetDecl .impure}
-    {destination :
-      LetLocal directContext LP64ClightContext.context
-        loweringState declaration}
-    {value : String}
-    {registration :
-      LiteralStringLowering.Registration LP64ClightContext.context
-        loweringState value}
-    {fresh :
-      ToClight.FreshTemporaryCertificate LP64ClightContext.context
-        registration.finalState
-        (RuntimeHeaderClight.objectPointerType
-          LP64ClightContext.context)}
-    {header :
-      LiteralHeaderClight.ExternalBoundaryCertificate
-        LP64ClightContext.context runtimeHeader}
-    (compatibility :
-      NatLiteralTargetCompatibility directContext
-        LP64ClightContext.context)
     (lowering :
       StringLiteralLowering
         header destination value registration fresh) :
@@ -656,6 +641,8 @@ theorem lengthFit
     LP64ClightContext.context value.length rfl
     (emittedNatLiteralSupported_of_emission compatibility
       value.length lowering.lengthExpression lowering.lengthEmission)
+
+end ByteFit
 
 end Simulation.StringLiteralLowering
 

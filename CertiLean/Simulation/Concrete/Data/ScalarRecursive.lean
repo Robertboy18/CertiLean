@@ -329,13 +329,9 @@ theorem returnScalarRecursive
     ⟨resources⟩
   exact ⟨resources.recursive⟩
 
-/--
-A `let` of a value that lowers to `lean_box(index)` for an index below `2 ^ 31`
-(`Clight1.BoxedScalarValue index`) with an object-represented destination
-extends `ScalarLocatedRecursive` of its continuation code to the `let`, as
-`LocatedRecursiveWith.boxedScalarLet` does for `LocatedRecursive`.
--/
-theorem boxedScalarLetScalarRecursive
+section BoxedScalarLetScalarRecursive
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -360,6 +356,14 @@ theorem boxedScalarLetScalarRecursive
     {rootAllocation : BlockAllocation}
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model primitives)}
+
+/--
+A `let` of a value that lowers to `lean_box(index)` for an index below `2 ^ 31`
+(`Clight1.BoxedScalarValue index`) with an object-represented destination
+extends `ScalarLocatedRecursive` of its continuation code to the `let`, as
+`LocatedRecursiveWith.boxedScalarLet` does for `LocatedRecursive`.
+-/
+theorem boxedScalarLetScalarRecursive
     (environment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration directContext lowered.function)
@@ -440,30 +444,6 @@ does for `LocatedRecursive`: `naturalLetSimulation` with the scalar heap relatio
 call and the assignment.
 -/
 theorem naturalLetScalarRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
     (environment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration directContext lowered.function)
@@ -508,30 +488,6 @@ continuation code to the `let`, as `LocatedRecursiveWith.scalarLet` does for
 `LocatedRecursive`.
 -/
 theorem scalarLetScalarRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
     (environment :
       ScalarLiteralProgramEnvironment certified
         functionDeclaration directContext)
@@ -608,6 +564,8 @@ theorem scalarLetScalarRecursive
             (child.simulation.clightStatements ++ []))
           executionContinuation))
       (by simp [scalarLiteralClightStatement])⟩
+
+end BoxedScalarLetScalarRecursive
 
 /--
 **Optimized `if` on a byte.** A `cases` block on a discriminant of LCNF type

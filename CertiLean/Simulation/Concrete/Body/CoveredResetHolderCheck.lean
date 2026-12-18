@@ -10,6 +10,6 @@ import CertiLean.Simulation.Concrete.Body.CoveredJoinsCheck
 
 The check `checkResetHolder` of such a block and its soundness `checkResetHolder_sound` are in
 `CertiLean.Simulation.Concrete.Body.CoveredJoinsCheck` (as `checkResetHolderWith` at
-`scalar = false`), which `checkResetPrefix` calls when `resetCalls = true`. This module only
+`scalar = false`), which `checkResetPrefixAt` calls when `resetCalls = true`. This module only
 imports it and declares nothing.
 -/

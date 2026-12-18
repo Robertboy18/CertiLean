@@ -890,8 +890,9 @@ theorem State.PreservesExistingBlocks.ofBindParameters
         (localsFresh lookup) assignment
   · exact initial
 
-/-- Exact concrete `function_entry1` establishes the full local invariant. -/
-theorem functionEntry_localAllocationInvariant
+section FunctionEntryLocalAllocationInvariant
+
+variable
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
     {function : Clight.Function}
@@ -901,6 +902,11 @@ theorem functionEntry_localAllocationInvariant
       ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {temps :
       ClightSemantics.TempEnvironment (clightModel program runtime)}
+
+include program runtime function arguments initialMemory finalMemory locals temps
+
+/-- Exact concrete `function_entry1` establishes the full local invariant. -/
+theorem functionEntry_localAllocationInvariant
     (entry :
       ClightSemantics.FunctionEntry1
         (clightModel program runtime)
@@ -939,15 +945,6 @@ Exact concrete `function_entry1` allocates a distinct block for every local
 identifier.
 -/
 theorem functionEntry_localBlocksInjective
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    {function : Clight.Function}
-    {arguments : List Value}
-    {initialMemory finalMemory : State}
-    {locals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {temps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
     (entry :
       ClightSemantics.FunctionEntry1
         (clightModel program runtime)
@@ -966,15 +963,6 @@ Every range in exact `blocks_of_env` belongs to a block that was fresh at
 function entry.
 -/
 theorem functionEntry_blocksOfLocalsFresh
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    {function : Clight.Function}
-    {arguments : List Value}
-    {initialMemory finalMemory : State}
-    {locals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {temps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
     (entry :
       ClightSemantics.FunctionEntry1
         (clightModel program runtime)
@@ -1002,15 +990,6 @@ Exact concrete `function_entry1` preserves every block valid in its incoming
 memory.
 -/
 theorem functionEntry_preservesExistingBlocks
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    {function : Clight.Function}
-    {arguments : List Value}
-    {initialMemory finalMemory : State}
-    {locals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {temps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
     (entry :
       ClightSemantics.FunctionEntry1
         (clightModel program runtime)
@@ -1031,6 +1010,49 @@ theorem functionEntry_preservesExistingBlocks
           (allocateVariables_preexistingBlockDistinct
             program runtime allocation valid lookup) rfl
       · exact afterAllocation
+
+end FunctionEntryLocalAllocationInvariant
+
+/--
+Whenever the local allocation invariant holds at `laterMemory`, exact Clight
+local cleanup exists from `laterMemory`, and it preserves every block valid in
+any memory `start` that has the entry memory's allocation frontier and whose
+valid blocks `laterMemory` preserves.
+-/
+theorem functionEntry_freeLocalsOfInvariant
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    {function : Clight.Function}
+    {arguments : List Value}
+    {initialMemory bodyMemory laterMemory start : State}
+    {locals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {temps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    (entry :
+      ClightSemantics.FunctionEntry1
+        (clightModel program runtime)
+        (allocator program runtime)
+        function arguments initialMemory
+        locals temps bodyMemory)
+    (invariant :
+      LocalAllocationInvariant program.composites locals laterMemory)
+    (startNext : start.nextBlock = initialMemory.nextBlock)
+    (startPreservation : start.PreservesExistingBlocks laterMemory) :
+    ∃ finalMemory,
+      (clightModel program runtime).freeLocals
+          ((clightModel program runtime).blocksOfLocals locals)
+          laterMemory finalMemory ∧
+      start.PreservesExistingBlocks finalMemory := by
+  obtain ⟨finalMemory, freedEquation⟩ :=
+    invariant.freeLocalsExists
+      (functionEntry_localBlocksInjective program runtime entry)
+  refine ⟨finalMemory, freedEquation, startPreservation.freeList ?_ freedEquation⟩
+  intro range member valid
+  apply functionEntry_blocksOfLocalsFresh program runtime entry range member
+  unfold State.validBlock at valid ⊢
+  rw [startNext] at valid
+  exact valid
 
 /--
 After any body execution that preserves the entry memory's valid blocks,
@@ -1059,26 +1081,11 @@ theorem functionEntry_freeLocalsAfterPreservation
       (clightModel program runtime).freeLocals
           ((clightModel program runtime).blocksOfLocals locals)
           laterMemory finalMemory ∧
-      initialMemory.PreservesExistingBlocks finalMemory := by
-  have bodyInvariant :=
-    functionEntry_localAllocationInvariant
-      program runtime entry
-  have laterInvariant :=
-    bodyInvariant.ofPreservesExistingBlocks bodyPreservation
-  have blocksInjective : locals.BlocksInjective :=
-    functionEntry_localBlocksInjective
-      program runtime entry
-  obtain ⟨finalMemory, freedEquation⟩ :=
-    laterInvariant.freeLocalsExists
-      blocksInjective
-  refine ⟨finalMemory, ?_, ?_⟩
-  · exact freedEquation
-  · exact
-      ((functionEntry_preservesExistingBlocks
-          program runtime entry).trans bodyPreservation).freeList
-        (functionEntry_blocksOfLocalsFresh
-          program runtime entry)
-        freedEquation
+      initialMemory.PreservesExistingBlocks finalMemory :=
+  functionEntry_freeLocalsOfInvariant program runtime entry
+    ((functionEntry_localAllocationInvariant program runtime entry).ofPreservesExistingBlocks
+      bodyPreservation)
+    rfl ((functionEntry_preservesExistingBlocks program runtime entry).trans bodyPreservation)
 
 /--
 The no-call special case: returning directly from a Clight1 helper always has

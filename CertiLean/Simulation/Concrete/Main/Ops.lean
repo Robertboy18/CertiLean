@@ -102,7 +102,7 @@ def importedInitializerExternal
   ToClight.externalFunction context name
     (ToClight.externalSignature
       [CertiLean.EmitC.ScalarClight.uint8Type]
-      (CertiLean.EmitC.GeneratedMain.objectPointerType context)
+      (CertiLean.EmitC.InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention)
 
 /--
@@ -113,7 +113,7 @@ def resultIsErrorExternal (context : ToClight.Context) :
     Clight.ExternalFunction :=
   ToClight.externalFunction context "lean_io_result_is_error"
     (ToClight.externalSignature
-      [CertiLean.EmitC.GeneratedMain.objectPointerType context]
+      [CertiLean.EmitC.InitializationHeaderClight.objectPointerType context]
       (.int .ibool .unsigned Clight.noAttr)
       Clight.defaultCallingConvention)
 
@@ -126,7 +126,7 @@ def markPersistentExternal (context : ToClight.Context) :
     Clight.ExternalFunction :=
   ToClight.externalFunction context "lean_mark_persistent"
     (ToClight.externalSignature
-      [CertiLean.EmitC.GeneratedMain.objectPointerType context]
+      [CertiLean.EmitC.InitializationHeaderClight.objectPointerType context]
       .void Clight.defaultCallingConvention)
 
 /-- Generated-main calls contributed by one concrete runtime layer. -/

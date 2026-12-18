@@ -44,9 +44,9 @@ reads at the inline-closure header certifies it
 string with zero (`Nat.decEq`) and `fewer` the size of an array with a bound (`Nat.decLt`): the
 array route stops at their comparisons, and their programs define the C function of no operation of
 the table other than the reads (`ArrayCall.keptOp`), so `certilean` certifies them on the
-contract route at the reads of the table (`EndToEnd.ArrayContractCallRefines`), whose premises the
-report states
-as those of the array route (`CertiLeanCertify.claimForm?`). The same route takes the `Nat`
+contract route at the reads of the table (`EndToEnd.ArrayContractCallRefines`); certify adds that
+claim from the memories reached from the initial memory (`ArrayContractCallRefines.reachedRuns`),
+which the report states with no premise (`CertiLeanCertify.claimForm?`). The same route takes the `Nat`
 arithmetic of `Contract.NatArith.family` beside the reads: `bytesLeft` subtracts an index from
 the UTF-8 size of a string (`Nat.sub`) and `sizeAfter` adds the size to a position (`Nat.add`);
 `sizeMod` takes the size modulo a bound: `Nat.mod` is not selected on this route (its call on a
@@ -446,7 +446,7 @@ certilean sizeMod
 certilean Cursor.sizeMod
 
 /--
-info: "#[ArrayCall.ArrayTie caller, StringCall.StringTie caller if ArrayCall.StringsDefined program, ThunkCall.ThunkTie caller if ArrayCall.StringsDefined program] | EndToEnd.dispatcher with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, under the array tie, and the string and thunk ties where a String or Thunk extern is defined, at in-place pushes only"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"
 -/
 #guard_msgs in
 #eval show Lean.CoreM String from do

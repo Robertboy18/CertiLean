@@ -677,15 +677,9 @@ open CertiLean.Simulation.Concrete.Heap
 
 namespace LocatedEntryRelation
 
-/--
-`countedIncRecursive` at the fact `HeapInvariant shapes ∧ CountsAbove floor`: a nonpersistent
-increment `inc x n c false` by any `n ≤ LEAN_RC_INC_MAX` extends a counted framed simulation of
-its continuation `next` at `headroom` to one of `inc x n c false; next` at `headroom + n`, keeping
-the source shapes (`ShapeStep.increment`) and the floor (`CountsAbove.increment`). With the
-located entry and `CountsReady` these facts are the `HeapBoundary` at every entry (its anonymous
-constructor).
--/
-theorem framedIncHeapRecursive
+section FramedIncHeapRecursive
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -699,6 +693,19 @@ theorem framedIncHeapRecursive
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives
+
+/--
+`countedIncRecursive` at the fact `HeapInvariant shapes ∧ CountsAbove floor`: a nonpersistent
+increment `inc x n c false` by any `n ≤ LEAN_RC_INC_MAX` extends a counted framed simulation of
+its continuation `next` at `headroom` to one of `inc x n c false; next` at `headroom + n`, keeping
+the source shapes (`ShapeStep.increment`) and the floor (`CountsAbove.increment`). With the
+located entry and `CountsReady` these facts are the `HeapBoundary` at every entry (its anonymous
+constructor).
+-/
+theorem framedIncHeapRecursive
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
@@ -755,19 +762,6 @@ framed simulation of its continuation `next` at the floor `fun y => floor y - 1`
 (`ShapeStep.decrementNonfinal`). The premises are those of `countedDecRecursive`.
 -/
 theorem framedDecHeapRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {ids : CtorReleaseHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
@@ -818,6 +812,8 @@ theorem framedDecHeapRecursive
     (fun holds _ step =>
       ⟨holds.1.step (ShapeStep.decrementNonfinal step), holds.2.decrementNonfinal step⟩)
     nextRecursive
+
+end FramedIncHeapRecursive
 
 /--
 `countedCheckedDecRecursive` at the fact `HeapInvariant shapes ∧ CountsAbove floor`: a

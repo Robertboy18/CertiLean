@@ -185,10 +185,9 @@ theorem exists_decRefCascadeExecution_of_certificate
 
 end DecRef
 
-/-- A simulation under `CountsReady headroom`, `fact` and the further entry premises `rest` from
-simulations under `first` and `second` in place of `fact`, when every state with `fact` has one of
-them: the fact is only an entry premise. -/
-theorem CountedLocatedRecursiveWith.of_casesWith
+section OfCasesWith
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -209,6 +208,15 @@ theorem CountedLocatedRecursiveWith.of_casesWith
         ClightSemantics.State (clightModel program runtime) → Prop}
     {headroom : Nat}
     {fact first second : Runtime.State → Prop}
+
+include program runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory sourceJoins sourceResult
+    resultRelation headroom fact first second
+
+/-- A simulation under `CountsReady headroom`, `fact` and the further entry premises `rest` from
+simulations under `first` and `second` in place of `fact`, when every state with `fact` has one of
+them: the fact is only an entry premise. -/
+theorem CountedLocatedRecursiveWith.of_casesWith
     {rest : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
     {code : Code .impure}
     {clightTail : List Clight.Statement}
@@ -245,26 +253,6 @@ theorem CountedLocatedRecursiveWith.of_casesWith
 `second` such that every state with `fact` has one of them: the fact is only an entry premise.
 -/
 theorem CountedLocatedRecursiveWith.of_cases
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
-    {fact first second : Runtime.State → Prop}
     {code : Code .impure} {root : Option LexicalRoot}
     (cases : ∀ source, fact source → first source ∨ second source)
     (firstRecursive :
@@ -279,6 +267,8 @@ theorem CountedLocatedRecursiveWith.of_cases
       lowered functionContinuation executionContinuation targetLocals rootAllocation
       reserved rootMemory sourceJoins sourceResult resultRelation headroom fact code root :=
   of_casesWith (rest := []) (clightTail := []) cases firstRecursive secondRecursive
+
+end OfCasesWith
 
 namespace LocatedEntryRelation
 

@@ -109,14 +109,9 @@ theorem CountsReady.papLet
 
 namespace LocatedEntryRelation
 
-/--
-`countedPapLetRecursive` with one further entry premise `extra`: a `let x := pap f ys` extends a
-simulation of its continuation under the entry premises `CountsReady headroom`, `nextFact` and
-`extra` to one of the let under `CountsReady headroom`, `fact` and `extra`, at every result relation
-`resultRelation`, when `extra` carries over every run `PapLetRun` of the let from the entry's
-states (`extraTransport`); the other premises are those of `countedPapLetRecursive`.
--/
-theorem countedPapLetRecursiveWith
+section CountedPapLetRecursiveWith
+
+variable
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {boundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -145,6 +140,20 @@ theorem countedPapLetRecursiveWith
     {declaration : LetDecl .impure} {next : Code .impure} {arguments : Array (Arg .impure)}
     {headroom : Nat}
     {fact nextFact : CertiLean.Runtime.State → Prop}
+
+include moduleName declarationNames output resolved boundary runtimeHeader main certified program
+    runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory sourceJoins sourceResult
+    resultRelation code functionName info declaration next arguments headroom fact nextFact
+
+/--
+`countedPapLetRecursive` with one further entry premise `extra`: a `let x := pap f ys` extends a
+simulation of its continuation under the entry premises `CountsReady headroom`, `nextFact` and
+`extra` to one of the let under `CountsReady headroom`, `fact` and `extra`, at every result relation
+`resultRelation`, when `extra` carries over every run `PapLetRun` of the let from the entry's
+states (`extraTransport`); the other premises are those of `countedPapLetRecursive`.
+-/
+theorem countedPapLetRecursiveWith
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (setting : PapLetSetting certified program runtime directContext lowered.function)
     (callee : PapLetCallee program runtime directContext code functionName info)
@@ -290,34 +299,6 @@ reserved, and the fresh block (`CountsReady.papLet`, `PapLetMemoryRun.preservesR
 and the box calls preserve every existing block (`PapLetRun.preservation`).
 -/
 theorem countedPapLetRecursive
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {boundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved boundary
-        LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : CertiLean.Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (CertiLean.Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {code : Name → Value} {functionName : Name} {info : Direct.FunctionInfo}
-    {declaration : LetDecl .impure} {next : Code .impure} {arguments : Array (Arg .impure)}
-    {headroom : Nat}
-    {fact nextFact : CertiLean.Runtime.State → Prop}
     (setting : PapLetSetting certified program runtime directContext lowered.function)
     (callee : PapLetCallee program runtime directContext code functionName info)
     (partialApply :
@@ -357,6 +338,8 @@ theorem countedPapLetRecursive
         exact withEntryPremises_append [_]
           (nextRecursive reservedValid rootAvoids rootBelow localsUnreserved located))
       reservedValid rootAvoids rootBelow localsUnreserved located counts holds trivial
+
+end CountedPapLetRecursiveWith
 
 end LocatedEntryRelation
 

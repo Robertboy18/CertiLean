@@ -38,19 +38,9 @@ open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC.GeneratedMain
 
-namespace LocatedEntryRelation
+section ObjectTagIfStraightLineRecursive
 
-/-- Recursive basic-block simulation, pinned to the source result and related
-by `ResultRelation` at `rootAllocation`, of a located two-constructor
-`cases` on an object discriminant with empty lowered tail, when both
-constructor bodies are `StraightLineReady` and the runtime is
-`IsScalarRuntimeLayer.extend base`. The hypotheses are those of
-`objectTagIfSimulation` (slice, `lean_obj_tag` identifier, object type,
-literal compatibility, absent `lean_obj_tag` local, discriminant type and
-shape) together with those of `straightLineRecursive` (checked program,
-direct context, emitted function names, box and literal header boundaries,
-literal refinement, typed source state, and `rootAllocation.Extends world`). -/
-theorem objectTagIfStraightLineRecursive
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -72,6 +62,21 @@ theorem objectTagIfStraightLineRecursive
     {continuation :
       ClightSemantics.Continuation
         (clightModel program (IsScalarRuntimeLayer.extend base))}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program base primitives ids projectionIds functionDeclaration directContext lowered continuation
+
+/-- Recursive basic-block simulation, pinned to the source result and related
+by `ResultRelation` at `rootAllocation`, of a located two-constructor
+`cases` on an object discriminant with empty lowered tail, when both
+constructor bodies are `StraightLineReady` and the runtime is
+`IsScalarRuntimeLayer.extend base`. The hypotheses are those of
+`objectTagIfSimulation` (slice, `lean_obj_tag` identifier, object type,
+literal compatibility, absent `lean_obj_tag` local, discriminant type and
+shape) together with those of `straightLineRecursive` (checked program,
+direct context, emitted function names, box and literal header boundaries,
+literal refinement, typed source state, and `rootAllocation.Extends world`). -/
+theorem LocatedEntryRelation.objectTagIfStraightLineRecursive
     {loweringState : ToClight.State}
     {targetLocals :
       ClightSemantics.LocalEnvironment
@@ -188,10 +193,6 @@ theorem objectTagIfStraightLineRecursive
       boxHeader literalHeader literalRefinement ready armLocated sourceTyped
       (rootExtension.trans extension) armExecution
 
-end LocatedEntryRelation
-
-namespace LocatedRoot
-
 /-- Generated-body certificate, for the result relation
 `ResultRelation` rooted at `rootAllocation`, of an emitted function
 entered at its located root whose body is a two-constructor `cases` on an
@@ -200,28 +201,7 @@ runtime `IsScalarRuntimeLayer.extend base`. A `cases` emits no nested join
 point, so this is `body_of_located` with the recursive simulation
 `LocatedEntryRelation.objectTagIfStraightLineRecursive` at the
 root's located entry, and the hypotheses are the ones it takes. -/
-theorem body_of_objectTagStraightLine
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : InlineHeaderClight.Identifiers}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {continuation :
-      ClightSemantics.Continuation
-        (clightModel program (IsScalarRuntimeLayer.extend base))}
+theorem LocatedRoot.body_of_objectTagStraightLine
     {entryLocals :
       ClightSemantics.LocalEnvironment
         (clightModel program (IsScalarRuntimeLayer.extend base))}
@@ -322,6 +302,6 @@ theorem body_of_objectTagStraightLine
         discriminantLookup objectType discriminantShape sourceTyped
         rootExtension sourceExecution
 
-end LocatedRoot
+end ObjectTagIfStraightLineRecursive
 
 end CertiLean.CompCert.V318.Concrete.Runtime

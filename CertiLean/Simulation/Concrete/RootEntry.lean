@@ -257,13 +257,9 @@ theorem GeneratedFunctionStateRelation.ofSingleObject
 
 /-! ## The root invariant -/
 
-/--
-The root runtime invariant at the entry of a generated function whose source
-join environment is empty, with lexical entries anchored at the function's
-parameters and body `root`. The lexical entry is the empty one extended by
-the parameters of `root`, at the start of the spine of `root`.
--/
-theorem AllocationRootRuntimeInvariant.ofFunctionEntryAt
+section OfFunctionEntryAt
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -277,6 +273,17 @@ theorem AllocationRootRuntimeInvariant.ofFunctionEntryAt
     {allocation : BlockAllocation}
     {targetMemory : Memory.State}
     {sourceState : Runtime.State}
+
+include program runtime projectionIds directContext function loweringState targetLocals targetTemps
+    allocation targetMemory sourceState
+
+/--
+The root runtime invariant at the entry of a generated function whose source
+join environment is empty, with lexical entries anchored at the function's
+parameters and body `root`. The lexical entry is the empty one extended by
+the parameters of `root`, at the start of the spine of `root`.
+-/
+theorem AllocationRootRuntimeInvariant.ofFunctionEntryAt
     (root : LexicalRoot)
     (state :
       GeneratedFunctionStateRelation projectionIds program.composites
@@ -335,19 +342,6 @@ function's parameters, unanchored: `ofFunctionEntryAt` at the root of
 `parameters` and `code`, with the spine forgotten.
 -/
 theorem AllocationRootRuntimeInvariant.ofFunctionEntry
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceState : Runtime.State}
     {code : Code .impure}
     (parameters : List (Param .impure))
     (state :
@@ -378,5 +372,7 @@ theorem AllocationRootRuntimeInvariant.ofFunctionEntry
     AllocationRootRuntimeInvariant.ofFunctionEntryAt ⟨parameters, code⟩
       state globals globalsCovered ready origins reads localEntry
   exact ⟨state, ⟨{ resources with spine := .unanchored }⟩, localEntry⟩
+
+end OfFunctionEntryAt
 
 end CertiLean.CompCert.V318.Concrete.Runtime

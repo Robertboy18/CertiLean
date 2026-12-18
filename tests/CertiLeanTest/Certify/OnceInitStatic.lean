@@ -114,10 +114,38 @@ certilean leastChar
 #guard_msgs (drop warning, all) in
 certilean least8
 
+/-- The shape of `Int16.instLeast?`: the closed term `some Int16.minValue`. -/
+def least16 : Option Int16 := some Int16.minValue
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean least16
+
+/-- The shape of `Int32.instLeast?`: the closed term `some Int32.minValue`. -/
+def least32 : Option Int32 := some Int32.minValue
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean least32
+
+/-- The shape of `Int64.instLeast?`: the closed term `some Int64.minValue`. -/
+def least64 : Option Int64 := some Int64.minValue
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean least64
+
 /- The body of `leastChar` is the object once read of its closed term, whose body reads the static
 of the boxed `Char` literal, a tagged scalar: certify states `refines_static_closed`.
 The closed term of `least8` boxes the value of the scalar once cell `least8._closed_1`, not a
-static: certify states its cold claim and no `refines_static_closed`. -/
+static: certify states its cold claim and no `refines_static_closed`. The initializer of that
+scalar cell reads the scalar once cell `least8._closed_0`, the literal `Int8.ofNat 128`, whose
+initializer the call route takes at the node of `lean_int8_of_nat` of the inline-closure header:
+certify states the object claim from the initial memory over object and scalar cells
+(`refines_initial_nested`, `EndToEnd.OnceObjectScalarRefines` at depth 3), and the same at
+`least16`. The closed terms of `least32` and `least64` read the compiler's boxed constant of the
+value, not a scalar once cell, so their initializers read no once cell and this claim does not
+apply there. -/
 run_meta do
   let env ← getEnv
   unless env.contains ``leastChar.certified.refines_static_closed do
@@ -126,5 +154,12 @@ run_meta do
     throwError "no cold claim at the object once read of least8"
   if env.contains `CertiLeanTest.Certify.OnceInitStatic.least8.certified.refines_static_closed then
     throwError "a refines_static_closed claim at the closed term of least8"
+  for f in [``least8, ``least16] do
+    let some info := env.find? (f ++ `certified ++ `refines_initial_nested)
+      | throwError "no refines_initial_nested claim at {f}"
+    unless info.type.getAppFn.constName? == some ``CertiLean.EndToEnd.OnceObjectScalarRefines do
+      throwError "the claim of {f} is not OnceObjectScalarRefines"
+    unless info.type.getAppArgs[1]? == some (mkNatLit 3) do
+      throwError "the claim of {f} is not at depth 3"
 
 end CertiLeanTest.Certify.OnceInitStatic

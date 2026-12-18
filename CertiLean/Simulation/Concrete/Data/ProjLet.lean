@@ -115,13 +115,9 @@ theorem lowerObjectFunction_generatedMain
         Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType)
       rfl typeLowering)
 
-/--
-The real emission of `let y := x.index` (`oproj`) is one assignment whose
-LP64 lowering is `{ ; t = lean_ctor_get(x, i); } y = t;`, with the
-generated-main `lean_ctor_get` designator, the generated local read of `x`,
-and the emitted literal of `index`.
--/
-theorem objectProjectionLowering
+section ObjectProjectionLowering
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {directContext : Direct.Context}
@@ -134,6 +130,17 @@ theorem objectProjectionLowering
     {memory : Memory.State}
     {objectId : FVarId}
     {sourceObject : CertiLean.Runtime.Value}
+
+include program runtime directContext loweringState targetLocals targetTemps allocation memory
+    objectId sourceObject
+
+/--
+The real emission of `let y := x.index` (`oproj`) is one assignment whose
+LP64 lowering is `{ ; t = lean_ctor_get(x, i); } y = t;`, with the
+generated-main `lean_ctor_get` designator, the generated local read of `x`,
+and the emitted literal of `index`.
+-/
+theorem objectProjectionLowering
     (compatibility :
       NatLiteralTargetCompatibility directContext LP64ClightContext.context)
     {declaration : LetDecl .impure}
@@ -247,18 +254,6 @@ its parameter types, to the target value read from the object-typed local
 `x` and to `i` as a `uint32_t`, for `i < 2 ^ 31`.
 -/
 theorem objectProjectionArguments
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {objectId : FVarId}
-    {sourceObject : CertiLean.Runtime.Value}
     (objectRead :
       AllocationCapturedLocalRead program runtime directContext loweringState
         targetLocals targetTemps allocation memory objectId sourceObject)
@@ -304,6 +299,8 @@ theorem objectProjectionArguments
   exact
     .cons objectRead.evaluation objectCast
       (.cons literal indexCast .nil)
+
+end ObjectProjectionLowering
 
 /-- An object value has the generated type of every object-emitted type. -/
 theorem GeneratedValueType.of_isObject

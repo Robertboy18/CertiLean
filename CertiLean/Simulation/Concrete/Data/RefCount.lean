@@ -262,15 +262,9 @@ end AllocationLexicalEntry
 
 namespace LocatedEntryRelation
 
-/--
-Advance a located entry of `inc x n c false; next` through the exact
-generated void call to the located entry of `next`. The source step is an
-increment and the target memory changes by a count write outside the local
-frame; the lowering state, temporaries, and world are unchanged.  `state` is
-the generated-function state relation after the increment
-(`GeneratedFunctionStateRelation.increment`).
--/
-theorem afterIncrement
+section AfterIncrement
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -285,6 +279,19 @@ theorem afterIncrement
     {targetTemps :
       ClightSemantics.TempEnvironment (clightModel program runtime)}
     {allocation : BlockAllocation}
+
+include program runtime projectionIds directContext function functionStringTable
+    functionContinuation loweringState targetLocals targetTemps allocation
+
+/--
+Advance a located entry of `inc x n c false; next` through the exact
+generated void call to the located entry of `next`. The source step is an
+increment and the target memory changes by a count write outside the local
+frame; the lowering state, temporaries, and world are unchanged.  `state` is
+the generated-function state relation after the increment
+(`GeneratedFunctionStateRelation.increment`).
+-/
+theorem afterIncrement
     {targetMemory laterMemory : Memory.State}
     {sourceJoins : JoinEnv}
     {sourceState laterState : CertiLean.Runtime.State}
@@ -370,20 +377,6 @@ the return and partial-application readiness and the declared locals of `code` g
 `next`. The persistent `inc` and `dec` are the instances (`afterPersistent`, `Data/Decrement.lean`).
 -/
 theorem afterSilent
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {functionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
     {targetMemory : Memory.State}
     {sourceJoins : JoinEnv}
     {sourceState : CertiLean.Runtime.State}
@@ -439,6 +432,8 @@ theorem afterSilent
     }
     codeRegion := ⟨⟨regionContinuation, childRegion⟩⟩
   }
+
+end AfterIncrement
 
 end LocatedEntryRelation
 

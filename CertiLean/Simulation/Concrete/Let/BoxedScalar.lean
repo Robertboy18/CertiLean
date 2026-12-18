@@ -429,8 +429,7 @@ theorem Clight1BoxedScalarLetExecution.convertedValue_eq
   simpa [ToClight.localExpr, destination.generatedLocal.kind,
     Clight.Expr.typeOf, destinationType, clightModel, Scalar.cast,
     classifyCast, RuntimeHeaderClight.objectPointerType,
-    InitializationHeaderClight.objectPointerType,
-    GeneratedMain.objectPointerType, ToClight.pointerType] using cast.symm
+    InitializationHeaderClight.objectPointerType, ToClight.pointerType] using cast.symm
 
 /-- The tagged-local assignment of a boxed-scalar `let` execution. -/
 noncomputable def Clight1BoxedScalarLetExecution.toTagged

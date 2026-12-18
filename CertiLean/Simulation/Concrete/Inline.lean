@@ -937,18 +937,9 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC
 
-/-- **The tagged branch of `lean_usize_to_nat` for every small word, over every temporaries.** For
-the program of a certificate and its literal header, at every runtime interface, every two
-identifiers `first` and `second` of the temporaries of the calls, every identifier `big` of the
-function of the large branch, every `size_t` word `n` with `n.toNat < smallNatBound lean64` and every
-memory, the body of `lean_usize_to_nat` over the identifiers of the header with `first`, `second`
-and `big` for its own has an execution of its tagged branch (`USizeSmallExecution`) on `.long n`
-whose `lean_box` result and returned value are `.long (taggedWord n.toNat)`, in a final memory that
-keeps every block of the initial memory: the function entry binds only the parameter of the
-header, and the temporaries are not read before the call of `lean_box` sets `first`. The instances
-are `lean_usize_to_nat` (`usizeSmallExecution_of_lt`) and the body of `lean_uint64_to_nat` of the
-lowered file (`Clight1Literal.uint64ToNat_internalSteps`). -/
-theorem usizeSmallExecution_of_lt_temporaries
+section UsizeSmallExecutionOfLtTemporaries
+
+variable
     {moduleName : Lean.Name}
     {declarationNames : Array Lean.Name}
     {output : String}
@@ -965,6 +956,22 @@ theorem usizeSmallExecution_of_lt_temporaries
     (header :
       Clight1.LiteralRuntimeHeader.BoundaryCertificate
         LP64ClightContext.context runtimeHeader)
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime checkedProgramInput header
+
+/-- **The tagged branch of `lean_usize_to_nat` for every small word, over every temporaries.** For
+the program of a certificate and its literal header, at every runtime interface, every two
+identifiers `first` and `second` of the temporaries of the calls, every identifier `big` of the
+function of the large branch, every `size_t` word `n` with `n.toNat < smallNatBound lean64` and every
+memory, the body of `lean_usize_to_nat` over the identifiers of the header with `first`, `second`
+and `big` for its own has an execution of its tagged branch (`USizeSmallExecution`) on `.long n`
+whose `lean_box` result and returned value are `.long (taggedWord n.toNat)`, in a final memory that
+keeps every block of the initial memory: the function entry binds only the parameter of the
+header, and the temporaries are not read before the call of `lean_box` sets `first`. The instances
+are `lean_usize_to_nat` (`usizeSmallExecution_of_lt`) and the body of `lean_uint64_to_nat` of the
+lowered file (`Clight1Literal.uint64ToNat_internalSteps`). -/
+theorem usizeSmallExecution_of_lt_temporaries
     (first second big : Clight.Ident)
     {n : UInt64}
     (small : n.toNat < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64)
@@ -1073,22 +1080,6 @@ certificate and its literal header, at every runtime interface, every `size_t` w
 tagged branch (`USizeSmallExecution`) on `.long n` whose `lean_box` result and returned value are
 `.long (taggedWord n.toNat)`, in a final memory that keeps every block of the initial memory. -/
 theorem usizeSmallExecution_of_lt
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main)
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
     {n : UInt64}
     (small : n.toNat < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64)
     (initialMemory : Memory.State) :
@@ -1113,22 +1104,6 @@ Concrete execution of the small `lean_usize_to_nat` branch for one
 zero-extended `UInt32`.
 -/
 theorem usizeSmallExecution_nonempty
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main)
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    (checkedProgramInput : program.input = certified.program)
-    (header :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
     (value : UInt32)
     (initialMemory : Memory.State) :
     ∃ boxMemory finalMemory,
@@ -1145,6 +1120,8 @@ theorem usizeSmallExecution_nonempty
       initialMemory.PreservesExistingBlocks finalMemory :=
   widenedUInt32_toNat value ▸ usizeSmallExecution_of_lt certified program runtime
     checkedProgramInput header (widenedUInt32_toNat_lt value) initialMemory
+
+end UsizeSmallExecutionOfLtTemporaries
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Clight1Literal
 

@@ -434,15 +434,17 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
   let ownedSteps := if casesHead.isSome then applications else ownedPrefix applications
   let closureSteps := applications.extract ownedSteps.size applications.size
   let mut keptNames : Array Name := #[]
-  -- A body at the inline-closure header whose steps are increments (`leadingIncrements`), then
-  -- one closure application of parameters whose result is the discriminant of the `cases` block
-  -- after it (`applyCasesHead?`), with no call of a callee among `others` and no partial
-  -- application (`applyCases`): the claim is `headerEntryClosureSpinesRefines` at
-  -- `applies := true`, on the closure and the argument parameters that the application consumes,
-  -- at `closures := true`, with the room of the increments and the arms.
-  let (applyIncrements, applySteps) := leadingIncrements applications
+  -- A body at the inline-closure header whose steps are field projections, increments, releases
+  -- and closure applications (`leadingSteps`), then one closure application of parameters, of
+  -- fields that those steps project and of results of those applications whose result is the
+  -- discriminant of the `cases` block after it
+  -- (`applyCasesHead?`), with no call of a callee among `others` and no partial application
+  -- (`applyCases`): the claim is `headerEntryClosureSpinesRefines` at `applies := true`, on the
+  -- parameters that the head releases and the closure and the argument parameters that the
+  -- application consumes, at `closures := true`, with the room of the increments and the arms.
+  let (applyLeading, applySteps) := leadingSteps applications
   let applyHead? ← if inline?.isSome && casesHead.isNone && !calls && papNames.isEmpty &&
-        (ownedSteps.isEmpty || applySteps matches #[.apply .., .branch ..]) then
+        ((ownedPrefix applySteps).isEmpty || applySteps matches #[.apply .., .branch ..]) then
       applyCasesHead? applySteps
     else pure none
   let mut room := 0
@@ -487,18 +489,32 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
   let mut armsRoom := 0
   if let some (.apply _ _ closure arguments _, branch) := applyHead? then
     -- The parameters that the increments copy: the application and the arms may consume them
-    -- once more per copy (`ownedErase` takes one copy per use).
+    -- once more per copy (`ownedErase` takes one copy per use). The fields that the head
+    -- projects (owned through its increments) and the results of its closure applications are
+    -- owned locals, not parameters of the claim.
     let mut copied : Array Name := #[]
-    for step in applyIncrements do
+    let mut projected : Array Name := #[]
+    let mut headLocals : List Expr := []
+    for step in applyLeading do
+      if let .apply declaration _ leadingClosure leadingArguments _ := step then
+        headLocals := headLocals ++ leadingClosure :: (← argumentLocals leadingArguments)
+        if let some name ← Body.decodeName (mkApp (mkConst ``FVarId.name)
+            (mkApp2 (mkConst ``LetDecl.fvarId) (mkConst ``Purity.impure) declaration)) then
+          projected := projected.push name
+          copied := copied.push name
       if let .increment objectId .. := step then
         if let some name ← Body.decodeName (mkApp (mkConst ``FVarId.name) objectId) then
           copied := copied.push name
+      if let .projection declaration _ := step then
+        if let some name ← Body.decodeName (mkApp (mkConst ``FVarId.name)
+            (mkApp2 (mkConst ``LetDecl.fvarId) (mkConst ``Purity.impure) declaration)) then
+          projected := projected.push name
     let mut paramNames : Array Name := #[]
     for param in params do
       if let some paramName ←
           Body.decodeName (← mkAppM ``FVarId.name #[← mkAppM ``Param.fvarId #[param]]) then
         paramNames := paramNames.push paramName
-    let headLocals := closure :: (← argumentLocals arguments (skipErased := true))
+    headLocals := headLocals ++ closure :: (← argumentLocals arguments (skipErased := true))
     let mut headNames : Array Name := #[]
     for consumed in headLocals do
       let some name ← Body.decodeName (mkApp (mkConst ``FVarId.name) consumed)
@@ -509,7 +525,11 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
           Body.decodeName (← mkAppM ``FVarId.name #[← mkAppM ``Param.fvarId #[param]])
         if paramName == some name then isParam := true
       unless isParam do
-        throwError "counted: {context.f} applies the local {name}, which is not a parameter"
+        unless projected.contains name && copied.contains name do
+          throwError "counted: {context.f} applies the local {name}, which is neither a \
+            parameter, a field that its head projects and increments nor the result of a \
+            closure application of its head"
+        continue
       if keptNames.contains name && !copied.contains name then
         throwError "counted: {context.f} passes its parameter {name} twice to a closure \
           application"
@@ -519,14 +539,12 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
     if let .branch _ _ _ _ arms := branch then
       let armSteps := arms.foldl (fun steps arm => steps ++ arm.2.2.1) #[]
       let (released, _) ← releasedParams context.f params sharedNames.isEmpty armSteps
-        (applied := headLocals.toArray)
+        (headReleased armSteps) (applied := headLocals.toArray)
       let mut armNames := released
-      for step in armSteps do
-        if let .apply _ _ armClosure armArguments _ := step then
-          for used in armClosure :: (← argumentLocals armArguments (skipErased := true)) do
-            let some name ← Body.decodeName (mkApp (mkConst ``FVarId.name) used) | continue
-            if paramNames.contains name && !armNames.contains name then
-              armNames := armNames.push name
+      for used in ← headConsumed armSteps (all := true) do
+        let some name ← Body.decodeName (mkApp (mkConst ``FVarId.name) used) | continue
+        if paramNames.contains name && !armNames.contains name then
+          armNames := armNames.push name
       for name in armNames do
         if headNames.contains name && !copied.contains name then
           throwError "counted: {context.f} applies its parameter {name} before a `cases` block \
@@ -534,7 +552,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         unless keptNames.contains name do keptNames := keptNames.push name
     closures := true
     armsRoom ← applyCasesRoom branch
-    room := (← ownedRoom applyIncrements) + armsRoom
+    room := (← ownedRoom applyLeading) + armsRoom
   let applyCases := applyHead?.isSome
   -- A body at the inline-closure header that only calls a callee among `others` whose body
   -- releases owned parameters before it applies closures (`ownedPrefix`), with no release and no
@@ -1270,10 +1288,12 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         -- (`ClosureCasesReadyWith.applyCases`, `applyCasesReady`).
         let arguments := bodyReadyType.getAppArgs
         let (proof, applyRoom) ← casesStepsReady casesParameters programE certificateE built
-          arguments[16]! arguments[17]! arguments[19]! arguments[20]! applyIncrements
+          arguments[16]! arguments[17]! arguments[19]! arguments[20]! keeps keepsUnreached
+          applyLeading
           fun owned borrowed shared => applyCasesReady closureParameters casesParameters
             programE certificateE built globalsE owned borrowed arguments[19]! shared keeps
               keepsUnreached returnsConstructors application branch armReady
+              (scalarIfReady closureParameters ``ClosureOwnedBodyReady.scalarIf)
         unless applyRoom == room do
           throwError "counted: the room {applyRoom} of the head of {context.f} is not {room}"
         -- When `pointed`, at the last index of the claim (`casesAt`).
@@ -1847,9 +1867,17 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       | _ => 0
     let countsText := if armsRoom == 0 then "" else
       s!" (and `ApplicationsKeepCounts`, for the room of {armsRoom} increment(s) of the arms)"
-    let applyStart := if applyIncrements.isEmpty then "a closure application" else
-      s!"{applyIncrements.size} increment(s) of its parameters, one \
-        `ClosureCasesReadyWith.increment` each, then a closure application"
+    let applyStart := if applyLeading.isEmpty then "a closure application" else
+      if applyLeading.all (· matches .increment ..) then
+      s!"{applyLeading.size} increment(s) of its parameters, one \
+        `ClosureCasesReadyWith.increment` each, then a closure application" else
+      if applyLeading.any (· matches .apply ..) then
+      s!"{applyLeading.size} field projection(s), increment(s), release(s) and closure \
+        application(s), one `ClosureCasesReadyWith.projection`, `increment`, `decrementOwned` \
+        or `apply` each, then a closure application" else
+      s!"{applyLeading.size} field projection(s), increment(s) and release(s), one \
+        `ClosureCasesReadyWith.projection`, `increment` or `decrementOwned` each, then a \
+        closure application"
     let applyText := s!"The body `{ns ++ `code}` of `{context.f}`, which starts with \
       {applyStart} of its parameters {keptNames.toList} whose result is the discriminant of the \
       case block after it, is certified by `ClosureCasesReadyWith … true` over the generated \

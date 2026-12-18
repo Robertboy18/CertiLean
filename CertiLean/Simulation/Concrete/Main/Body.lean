@@ -273,7 +273,7 @@ noncomputable def finalizeOfSourceResult
       ValueRelation blocks sourceResult callback.resultValue)
     (assignResult :
       (clightModel program runtime).assign
-        (GeneratedMain.objectPointerType LP64ClightContext.context)
+        (InitializationHeaderClight.objectPointerType LP64ClightContext.context)
         externalExecution.finalMemory
         functionEntryResources.allocationResources.resultBlock
         (clightModel program runtime).zeroOffset
@@ -345,11 +345,9 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 
-/--
-In the concrete model, a later memory that keeps every block of generated
-`main`'s automatic variables keeps its `argc`, `argv` and `res` cells.
--/
-theorem CellPreservation.ofLocalFrame
+section OfLocalFrame
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -374,6 +372,15 @@ theorem CellPreservation.ofLocalFrame
         (clightModel program runtime) (allocator program runtime)
         (.long 0) entryMemory)
     {memory later : Memory.State}
+
+include moduleName declarationNames output resolved runtimeBoundary header main executable adapter
+    generatedCertificate data program runtime entryMemory functionEntryResources memory later
+
+/--
+In the concrete model, a later memory that keeps every block of generated
+`main`'s automatic variables keeps its `argc`, `argv` and `res` cells.
+-/
+theorem CellPreservation.ofLocalFrame
     (frame :
       memory.PreservesReservedBlocks
         (LocalBlock functionEntryResources.allocationResources.locals) later) :
@@ -397,30 +404,6 @@ In the concrete model, a later memory that keeps every block valid in
 local-allocation invariant, keeps its `argc`, `argv` and `res` cells.
 -/
 theorem CellPreservation.ofPreservesExistingBlocks
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtimeBoundary LP64ClightContext.context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {generatedCertificate :
-      GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData
-        generatedCertificate}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {entryMemory : Memory.State}
-    (functionEntryResources :
-      GeneratedMainSimulation.GeneratedMainFunctionEntryResources data
-        (clightModel program runtime) (allocator program runtime)
-        (.long 0) entryMemory)
-    {memory later : Memory.State}
     (invariant :
       Memory.LocalAllocationInvariant program.composites
         functionEntryResources.allocationResources.locals memory)
@@ -429,6 +412,8 @@ theorem CellPreservation.ofPreservesExistingBlocks
   .ofLocalFrame functionEntryResources
     (preservation.preservesReservedBlocks fun _ ⟨_, _, lookup⟩ =>
       invariant.blockValid lookup)
+
+end OfLocalFrame
 
 end CertiLean.EmitC.GeneratedMainArgumentPreservation
 
@@ -908,14 +893,14 @@ structure InitializedRun
   /-- The callback result is a casted object pointer. -/
   resultCasted :
     ClightSemantics.CastedValue (clightModel program runtime)
-      (GeneratedMain.objectPointerType LP64ClightContext.context)
+      (InitializationHeaderClight.objectPointerType LP64ClightContext.context)
       callback.resultValue
   /-- The memory after the store of the result into `res`. -/
   assignedMemory : Memory.State
   /-- The store of the result into `res`. -/
   assignResult :
     (clightModel program runtime).assign
-      (GeneratedMain.objectPointerType LP64ClightContext.context)
+      (InitializationHeaderClight.objectPointerType LP64ClightContext.context)
       externalExecution.finalMemory
       functionEntryResources.allocationResources.resultBlock
       (clightModel program runtime).zeroOffset

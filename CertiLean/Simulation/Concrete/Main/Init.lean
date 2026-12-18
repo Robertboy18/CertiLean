@@ -433,7 +433,7 @@ def ImportedAssignmentLoweringData.targetInAdapter
     GeneratedMainSimulation.ResolvedGlobalCallTarget model allocation.locals
       temps memory shape.functionIdentifier
       [ScalarClight.uint8Type]
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention :=
   have headerMember :=
     GeneratedMain.InlineRuntimeHeaderClight.importedInitializerMember_of_build
@@ -494,7 +494,7 @@ def ImportedGuardLoweringData.targetInAdapter
     (memory : model.Memory) :
     GeneratedMainSimulation.ResolvedGlobalCallTarget model allocation.locals
       temps memory shape.functionIdentifier
-      [GeneratedMain.objectPointerType context] ScalarClight.boolType
+      [InitializationHeaderClight.objectPointerType context] ScalarClight.boolType
       Clight.defaultCallingConvention :=
   have headerMember :=
     GeneratedMain.InlineRuntimeHeaderClight.resultIsErrorMember_of_build
@@ -1014,11 +1014,9 @@ open Lean
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
-/--
-`lean_setup_args` resolves, in the adapted program, to the external function
-`char ** lean_setup_args(int, char **)`.
--/
-theorem GeneratedMainAllocationResources.setupArgumentsTargetInAdapter_calledFunction
+section SetupArgumentsTargetInAdapterCalledFunction
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1036,6 +1034,15 @@ theorem GeneratedMainAllocationResources.setupArgumentsTargetInAdapter_calledFun
     {model : ClightSemantics.Model}
     {allocator : ClightSemantics.LocalAllocator model}
     {initialMemory : model.Memory}
+
+include moduleName declarationNames output resolved runtime context header main executable adapter
+    certificate data model allocator initialMemory
+
+/--
+`lean_setup_args` resolves, in the adapted program, to the external function
+`char ** lean_setup_args(int, char **)`.
+-/
+theorem GeneratedMainAllocationResources.setupArgumentsTargetInAdapter_calledFunction
     (resources :
       GeneratedMainAllocationResources data model allocator initialMemory)
     (globalLaws :
@@ -1087,23 +1094,6 @@ theorem GeneratedMainAllocationResources.setupArgumentsTargetInAdapter_calledFun
 header's external function `void lean_io_mark_end_initialization(void)`.
 -/
 theorem GeneratedMainFunctionEntryResources.markEndInitializationTargetInAdapter_calledFunction
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    {data : InitializationPrefixLoweringData certificate}
-    {model : ClightSemantics.Model}
-    {allocator : ClightSemantics.LocalAllocator model}
-    {initialMemory : model.Memory}
     (resources :
       GeneratedMainFunctionEntryResources data model allocator
         (model.longValue 0) initialMemory)
@@ -1121,6 +1111,8 @@ theorem GeneratedMainFunctionEntryResources.markEndInitializationTargetInAdapter
         classification setupResult moduleResult memory).calledFunction =
       markEndInitializationFundef context :=
   rfl
+
+end SetupArgumentsTargetInAdapterCalledFunction
 
 open CertiLean.CompCert.V318.Concrete in
 /--
@@ -1445,11 +1437,11 @@ noncomputable def Config.initializationPrefix
     (moduleResultCasted :
       ClightSemantics.CastedValue
         (clightModel program (configuration.runtime context))
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         initializer.remainder.terminal.returnedValue)
     (assignModuleResult :
       (clightModel program (configuration.runtime context)).assign
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         moduleCallMemory resources.allocationResources.resultBlock
         Offset.zero .full initializer.remainder.terminal.returnedValue
         moduleAssignmentMemory) :
@@ -1917,7 +1909,7 @@ noncomputable def Config.importedAssignment
     castResult := by
       simp [clightModel, Scalar.cast, classifyCast,
         GeneratedMain.resultExpression, Clight.Expr.typeOf,
-        GeneratedMain.objectPointerType, ToClight.pointerType]
+        InitializationHeaderClight.objectPointerType, ToClight.pointerType]
     assignResult := resultStore
   }
 
@@ -1999,7 +1991,7 @@ noncomputable def Config.importedGuard
       obtain ⟨block, offset, rfl, -⟩ := representation
       simp [clightModel, Scalar.cast, classifyCast,
         GeneratedMain.resultExpression, Clight.Expr.typeOf,
-        GeneratedMain.objectPointerType, ToClight.pointerType]
+        InitializationHeaderClight.objectPointerType, ToClight.pointerType]
     executeCallee := fun _ _ _ =>
       .cons
         (.externalFunction

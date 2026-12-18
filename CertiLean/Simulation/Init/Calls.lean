@@ -149,7 +149,7 @@ theorem ofType_importedInitializationFunction
     ToClight.pointerType,
     ScalarClight.uint8Type,
     GeneratedMain.initializationFunctionType,
-    GeneratedMain.objectPointerType,
+    InitializationHeaderClight.objectPointerType,
     Bind.bind, Except.bind, Pure.pure, Except.pure]
 
 /--
@@ -211,7 +211,7 @@ theorem ImportedAssignmentLoweringData.nonempty
   let resultBinding : ToClight.LocalBinding := {
     sourceName := "res"
     identifier := data.body.resultIdentifier
-    type := GeneratedMain.objectPointerType context
+    type := InitializationHeaderClight.objectPointerType context
     kind := .variable
   }
   let builtinBinding : ToClight.LocalBinding := {
@@ -250,11 +250,11 @@ theorem ImportedAssignmentLoweringData.nonempty
         (by simpa [builtinBinding] using bindings.builtin))
   have resultTypeLowering :
       ToClight.ofType context InitializationClight.objectPointer =
-        .ok (GeneratedMain.objectPointerType context) := by
+        .ok (InitializationHeaderClight.objectPointerType context) := by
     simp [InitializationClight.objectPointer,
       Surface.CType.leanObjectPointer,
       ToClight.ofType, ToClight.pointerType,
-      GeneratedMain.objectPointerType,
+      InitializationHeaderClight.objectPointerType,
       Pure.pure, Except.pure, Bind.bind, Except.bind]
   have actualLowering :
       (ToClight.lowerStatement context
@@ -341,14 +341,14 @@ theorem ImportedAssignmentLoweringData.nonempty
             argumentOutput_eq).symm
       have resultType_eq :
           callData.resultType =
-            GeneratedMain.objectPointerType context := by
+            InitializationHeaderClight.objectPointerType context := by
         have actualResultTypeLowering :=
           callData.resultTypeLowering
         rw [resultTypeLowering] at actualResultTypeLowering
         exact (Except.ok.inj actualResultTypeLowering).symm
       have freshLowering :
           (ToClight.freshTemporary context
-            (GeneratedMain.objectPointerType context)).run initialState =
+            (InitializationHeaderClight.objectPointerType context)).run initialState =
           .ok
             (callData.resultTemporary,
               lowering.afterAssignment) := by
@@ -385,7 +385,7 @@ theorem ImportedAssignmentLoweringData.nonempty
           (GeneratedMain.initializationFunction context
             functionIdentifier)
           [builtinExpression data]
-          (GeneratedMain.objectPointerType context)
+          (InitializationHeaderClight.objectPointerType context)
           callData.resultTemporary
           (by intro equality; cases equality)
           lowerLeft lowerFunction lowerArguments
@@ -408,7 +408,7 @@ theorem ImportedAssignmentLoweringData.nonempty
                     (GeneratedMain.resultExpression context
                       data.body.resultIdentifier))
                   (.tempVariable callData.resultTemporary
-                    (GeneratedMain.objectPointerType context))),
+                    (InitializationHeaderClight.objectPointerType context))),
                 lowering.afterAssignment) := by
         simpa [Direct.runtimeCall] using expectedLowering
       rw [expectedLoweringEq] at actualLowering
@@ -425,7 +425,7 @@ theorem ImportedAssignmentLoweringData.nonempty
                 (GeneratedMain.resultExpression context
                   data.body.resultIdentifier)
                 (.tempVariable callData.resultTemporary
-                  (GeneratedMain.objectPointerType context))) := by
+                  (InitializationHeaderClight.objectPointerType context))) := by
         simpa [ToClight.assignLValue] using
           (congrArg Prod.fst output_eq).symm
       exact ⟨{
@@ -448,7 +448,7 @@ theorem ofType_ioResultIsErrorFunction
     ToClight.pointerType,
     resultIsOkFunctionType,
     ScalarClight.boolType,
-    GeneratedMain.objectPointerType,
+    InitializationHeaderClight.objectPointerType,
     Bind.bind, Except.bind, Pure.pure, Except.pure]
 
 /--
@@ -612,7 +612,7 @@ theorem ImportedGuardLoweringData.nonempty
   let resultBinding : ToClight.LocalBinding := {
     sourceName := "res"
     identifier := data.body.resultIdentifier
-    type := GeneratedMain.objectPointerType context
+    type := InitializationHeaderClight.objectPointerType context
     kind := .variable
   }
   have lowerArguments :
@@ -628,7 +628,7 @@ theorem ImportedGuardLoweringData.nonempty
       InitializationClight.localExpr, resultBinding,
       GeneratedMain.resultExpression, ToClight.localExpr,
       ToClight.decayArray, Clight.Expr.typeOf,
-      GeneratedMain.objectPointerType,
+      InitializationHeaderClight.objectPointerType,
       ToClight.pointerType] using
       (ToClight.lower_single_local_expression_list context
         lowering.afterAssignment resultBinding "res"
@@ -773,7 +773,7 @@ theorem ImportedGuardLoweringData.nonempty
         split.thenLowering
     rw [returnEq] at actual
     simpa [resultBinding, GeneratedMain.resultExpression,
-      GeneratedMain.objectPointerType, ToClight.pointerType,
+      InitializationHeaderClight.objectPointerType, ToClight.pointerType,
       ToClight.localExpr, ToClight.decayArray,
       Clight.Expr.typeOf] using
       (Except.ok.inj actual).symm
@@ -892,7 +892,7 @@ theorem ImportedDecrementLoweringData.nonempty
 def boxFunctionType (context : ToClight.Context) : Clight.CType :=
   .function
     [InitializationHeaderClight.sizeType context]
-    (GeneratedMain.objectPointerType context)
+    (InitializationHeaderClight.objectPointerType context)
     Clight.defaultCallingConvention
 
 /-- The exact checked function expression of a generated `lean_box` call. -/
@@ -906,7 +906,7 @@ The checked function type of generated `lean_io_result_mk_ok` calls.
 -/
 def mkOkFunctionType (context : ToClight.Context) : Clight.CType :=
   GeneratedMainSimulation.objectUnaryFunctionType context
-    (GeneratedMain.objectPointerType context)
+    (InitializationHeaderClight.objectPointerType context)
 
 /--
 The exact checked function expression of a generated
@@ -958,7 +958,7 @@ theorem ofType_boxFunction
       ToClight.sizeType, boxFunctionType,
       InitializationHeaderClight.sizeType, InitializationHeaderClight.uint32Type,
       ToClight.intType, pointerBits,
-      GeneratedMain.objectPointerType,
+      InitializationHeaderClight.objectPointerType,
       ToClight.pointerType, Bind.bind, Except.bind,
       Pure.pure, Except.pure]
   · simp [InitializationClight.objectPointer,
@@ -966,7 +966,7 @@ theorem ofType_boxFunction
       ToClight.ofType, ToClight.ofTypes,
       ToClight.sizeType, boxFunctionType,
       InitializationHeaderClight.sizeType, pointerBits,
-      GeneratedMain.objectPointerType,
+      InitializationHeaderClight.objectPointerType,
       ToClight.pointerType, Bind.bind, Except.bind,
       Pure.pure, Except.pure]
 
@@ -985,7 +985,7 @@ theorem ofType_mkOkFunction
     ToClight.ofType, ToClight.ofTypes,
     mkOkFunctionType,
     GeneratedMainSimulation.objectUnaryFunctionType,
-    GeneratedMain.objectPointerType,
+    InitializationHeaderClight.objectPointerType,
     ToClight.pointerType, Bind.bind, Except.bind,
     Pure.pure, Except.pure]
 
@@ -1072,12 +1072,12 @@ structure OkZeroExpressionLoweringData
       some mkOkFunctionIdentifier
   boxFresh :
     (ToClight.freshTemporary context
-      (GeneratedMain.objectPointerType context)).run
+      (InitializationHeaderClight.objectPointerType context)).run
         initialState =
       .ok (boxTemporary, afterBox)
   mkOkFresh :
     (ToClight.freshTemporary context
-      (GeneratedMain.objectPointerType context)).run
+      (InitializationHeaderClight.objectPointerType context)).run
         afterBox =
       .ok (mkOkTemporary, finalState)
   lowered_eq :
@@ -1089,11 +1089,11 @@ structure OkZeroExpressionLoweringData
         .call (some mkOkTemporary)
           (mkOkFunction context mkOkFunctionIdentifier)
           [.tempVariable boxTemporary
-            (GeneratedMain.objectPointerType context)]
+            (InitializationHeaderClight.objectPointerType context)]
       ]
       value :=
         .tempVariable mkOkTemporary
-          (GeneratedMain.objectPointerType context)
+          (InitializationHeaderClight.objectPointerType context)
     }
 
 /--
@@ -1166,21 +1166,21 @@ theorem OkZeroExpressionLoweringData.nonempty
     lowerIntegerZeroArgument_ofLowering inner.argumentLowering
   have objectPointerTypeLowering :
       ToClight.ofType context InitializationClight.objectPointer =
-        .ok (GeneratedMain.objectPointerType context) := by
+        .ok (InitializationHeaderClight.objectPointerType context) := by
     simp [InitializationClight.objectPointer,
       Surface.CType.leanObjectPointer,
-      ToClight.ofType, GeneratedMain.objectPointerType,
+      ToClight.ofType, InitializationHeaderClight.objectPointerType,
       ToClight.pointerType, Pure.pure, Except.pure,
       Bind.bind, Except.bind]
   have innerResultType_eq :
       inner.resultType =
-        GeneratedMain.objectPointerType context := by
+        InitializationHeaderClight.objectPointerType context := by
     have typeLowering := inner.resultTypeLowering
     rw [objectPointerTypeLowering] at typeLowering
     exact (Except.ok.inj typeLowering).symm
   have outerResultType_eq :
       outer.resultType =
-        GeneratedMain.objectPointerType context := by
+        InitializationHeaderClight.objectPointerType context := by
     have typeLowering := outer.resultTypeLowering
     rw [objectPointerTypeLowering] at typeLowering
     exact (Except.ok.inj typeLowering).symm
@@ -1208,14 +1208,14 @@ theorem OkZeroExpressionLoweringData.nonempty
         ]
         value :=
           .tempVariable inner.resultTemporary
-            (GeneratedMain.objectPointerType context)
+            (InitializationHeaderClight.objectPointerType context)
       } := by
     simpa [innerFunction_eq, innerArgumentSetup_eq,
       innerArgumentValues_eq, innerResultType_eq] using
       inner.lowered_eq
   have boxFresh :
       (ToClight.freshTemporary context
-        (GeneratedMain.objectPointerType context)).run
+        (InitializationHeaderClight.objectPointerType context)).run
           initialState =
         .ok (inner.resultTemporary, outer.argumentState) := by
     simpa [innerResultType_eq, innerArgumentState_eq'] using
@@ -1239,14 +1239,14 @@ theorem OkZeroExpressionLoweringData.nonempty
   have outerArgumentValues_eq' :
       outer.argumentValues = [
         .tempVariable inner.resultTemporary
-          (GeneratedMain.objectPointerType context)
+          (InitializationHeaderClight.objectPointerType context)
       ] := by
     calc
       outer.argumentValues = [boxLowered.value] :=
         outerArgumentValues_eq
       _ = [
           .tempVariable inner.resultTemporary
-            (GeneratedMain.objectPointerType context)
+            (InitializationHeaderClight.objectPointerType context)
         ] :=
         congrArg (fun result : ToClight.LoweredExpr =>
           [result.value]) boxLowered_eq
@@ -1259,11 +1259,11 @@ theorem OkZeroExpressionLoweringData.nonempty
           .call (some outer.resultTemporary)
             (mkOkFunction context mkOkFunctionIdentifier)
             [.tempVariable inner.resultTemporary
-              (GeneratedMain.objectPointerType context)]
+              (InitializationHeaderClight.objectPointerType context)]
         ]
         value :=
           .tempVariable outer.resultTemporary
-            (GeneratedMain.objectPointerType context)
+            (InitializationHeaderClight.objectPointerType context)
       } := by
     simpa [outerFunction_eq, outerArgumentSetup_eq',
       outerArgumentValues_eq', outerResultType_eq] using
@@ -1318,12 +1318,12 @@ structure OkZeroFinalReturnLoweringData
             (mkOkFunction context
               expression.mkOkFunctionIdentifier)
             [.tempVariable expression.boxTemporary
-              (GeneratedMain.objectPointerType context)]
+              (InitializationHeaderClight.objectPointerType context)]
         ])
         (.return
           (some
             (.tempVariable expression.mkOkTemporary
-              (GeneratedMain.objectPointerType context))))
+              (InitializationHeaderClight.objectPointerType context))))
 
 /--
 Recover the exact terminal Clight statement from the selected
@@ -1357,14 +1357,14 @@ theorem OkZeroFinalReturnLoweringData.nonempty
         .call (some expression.mkOkTemporary)
           (mkOkFunction context expression.mkOkFunctionIdentifier)
           [.tempVariable expression.boxTemporary
-            (GeneratedMain.objectPointerType context)]
+            (InitializationHeaderClight.objectPointerType context)]
       ] :=
     congrArg (fun result : ToClight.LoweredExpr =>
       result.setup) expression.lowered_eq
   have value_eq :
       terminal.expression.value =
         .tempVariable expression.mkOkTemporary
-          (GeneratedMain.objectPointerType context) :=
+          (InitializationHeaderClight.objectPointerType context) :=
     congrArg (fun result : ToClight.LoweredExpr =>
       result.value) expression.lowered_eq
   exact ⟨{
@@ -1387,12 +1387,12 @@ theorem OkZeroFinalReturnLoweringData.nonempty
                   (mkOkFunction context
                     expression.mkOkFunctionIdentifier)
                   [.tempVariable expression.boxTemporary
-                    (GeneratedMain.objectPointerType context)]
+                    (InitializationHeaderClight.objectPointerType context)]
               ])
               (.return
                 (some
                   (.tempVariable expression.mkOkTemporary
-                    (GeneratedMain.objectPointerType context)))) := by
+                    (InitializationHeaderClight.objectPointerType context)))) := by
           rw [setup_eq, value_eq]
   }⟩
 

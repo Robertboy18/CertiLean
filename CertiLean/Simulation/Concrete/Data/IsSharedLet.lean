@@ -310,21 +310,9 @@ theorem objectPointerType_eq_exclusive {context : ToClight.Context}
   rw [exclusive.leanObjectType]
   rfl
 
-/--
-The `isShared` step for every result relation: a `let c : UInt8 := isShared x`, from a located
-entry of the `let` at lexical root `root` and Clight tail `clightTail`, at the projection
-identifiers of a data runtime header whose `lean_is_exclusive` chain is part of the checked program
-(`exclusive`), a memory whose count words encode the counts of every source object
-(`CountsReady`), a source state typed by `directContext` and a source execution of the `let`,
-has a recursive generated-body simulation under `resultRelation` and `executionContinuation`
-when its continuation `next` has one from the entry after the call (`nextSimulation`).
-`nextSimulation` receives the call outcome, the source step of the `let`, the preservation of
-every existing block by the call memory, the located entry of `next`, the typed written source
-state and the execution of `next`. The source observation leaves the state unchanged; the step
-calls `lean_is_exclusive` into a fresh `_Bool` temporary and stores its negation in the
-destination local.
--/
-theorem isSharedLetSimulation
+section IsSharedLetSimulation
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -345,6 +333,26 @@ theorem isSharedLetSimulation
       ClightSemantics.Continuation (clightModel program runtime)}
     {targetLocals :
       ClightSemantics.LocalEnvironment (clightModel program runtime)}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives ids directContext lowered functionContinuation executionContinuation
+    targetLocals
+
+/--
+The `isShared` step for every result relation: a `let c : UInt8 := isShared x`, from a located
+entry of the `let` at lexical root `root` and Clight tail `clightTail`, at the projection
+identifiers of a data runtime header whose `lean_is_exclusive` chain is part of the checked program
+(`exclusive`), a memory whose count words encode the counts of every source object
+(`CountsReady`), a source state typed by `directContext` and a source execution of the `let`,
+has a recursive generated-body simulation under `resultRelation` and `executionContinuation`
+when its continuation `next` has one from the entry after the call (`nextSimulation`).
+`nextSimulation` receives the call outcome, the source step of the `let`, the preservation of
+every existing block by the call memory, the located entry of `next`, the typed written source
+state and the execution of `next`. The source observation leaves the state unchanged; the step
+calls `lean_is_exclusive` into a fresh `_Bool` temporary and stores its negation in the
+destination local.
+-/
+theorem isSharedLetSimulation
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
@@ -558,26 +566,6 @@ carry over (`LetCallOutcome.countsReady`), and the store of the result writes a 
 the reserved blocks of the frame avoid. The other premises are those of `isSharedLetSimulation`.
 -/
 theorem countedIsSharedLetRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : DataRuntimeHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {rootAllocation : BlockAllocation}
     {reserved : Block → Prop}
     {rootMemory : Memory.State}
@@ -644,6 +632,8 @@ theorem countedIsSharedLetRecursive
             (assignedMemory := outcome.finalMemory) premises outcome.destinationLookup
             outcome.assignment)
           nextExecution
+
+end IsSharedLetSimulation
 
 end LocatedEntryRelation
 

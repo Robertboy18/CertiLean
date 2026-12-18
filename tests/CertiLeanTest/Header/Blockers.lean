@@ -35,6 +35,10 @@ A call of `Int.ofNat`, whose C function `lean_nat_to_int` the contract route tak
 (`Calls.natToIntCallee?`), has the class `contractCall` too: the call in the body of `intOfNat`,
 and so has a call of `Nat.add`, whose C function `lean_nat_add` the contract route takes at the
 lowered slice of the Nat arithmetic (`Calls.natArithCall?`): the call in the body of `sumOf`.
+So has a call of the `Int` arithmetic, whose C functions `lean_int_add`, `lean_int_sub`,
+`lean_int_mul` and `lean_int_neg` the contract route takes (`Calls.intArithCall?`): the calls of
+`Int.mul`, `Int.sub` and `Int.add` in the body of `intAffine` (whose decrements of the two
+temporaries have the class `rc`) and of `Int.neg` in `intNeg`.
 
 A `let` of a natural literal at least `UInt32.size` has the class `bigNatLiteral`: the literal
 `2 ^ 40` in the body of `plusBig`. Its `Nat.add` has class `contractCall`, and the decrement of
@@ -85,6 +89,16 @@ set_option compiler.postponeCompile false in
 /-- The integer of a natural number: a call of `Int.ofNat`, whose C function `lean_nat_to_int` the
 contract route takes. -/
 def intOfNat (n : Nat) : Int := Int.ofNat n
+
+set_option compiler.postponeCompile false in
+/-- `a * x - b + x`: calls of `Int.mul`, `Int.sub` and `Int.add`, whose C functions the contract
+route takes. -/
+def intAffine (a b x : Int) : Int := a * x - b + x
+
+set_option compiler.postponeCompile false in
+/-- The negation of an integer: a call of `Int.neg`, whose C function `lean_int_neg` the contract
+route takes. -/
+def intNeg (x : Int) : Int := -x
 
 set_option compiler.postponeCompile false in
 /-- A natural number plus `2 ^ 40`, a literal at least `UInt32.size`. -/
@@ -165,6 +179,19 @@ def blockersOf (name : Name) : CoreM (Option (List (String × String))) := do
 /-- info: some [("contractCall", "let _x.1 := Int.ofNat n")] -/
 #guard_msgs in
 #eval blockersOf ``intOfNat
+
+/--
+info: some
+  [("contractCall", "let _x.1 := Int.mul a x"), ("contractCall", "let _x.2 := Int.sub _x.1 b"),
+    ("rc", "dec _x.1 (by 1, not persistent)"), ("contractCall", "let _x.3 := Int.add _x.2 x"),
+    ("rc", "dec _x.2 (by 1, not persistent)")]
+-/
+#guard_msgs in
+#eval blockersOf ``intAffine
+
+/-- info: some [("contractCall", "let _x.1 := Int.neg x")] -/
+#guard_msgs in
+#eval blockersOf ``intNeg
 
 /--
 info: some

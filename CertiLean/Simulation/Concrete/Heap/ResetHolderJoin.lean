@@ -54,10 +54,47 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
+section CountedCoveredResetHolderLiteralsJoinWith
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : DataRuntimeHeaderClight.Identifiers}
+    {functionDeclaration : Decl .impure}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {headroom : Nat}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives ids functionDeclaration directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory resultRelation headroom
+
 /--
 **The covered reset block whose body resets a field local, after `let`s in the inner
 block.** `countedCoveredResetHolderJoinRecursive` under one further entry premise `extra` that
@@ -90,34 +127,6 @@ whose body is `readsRecursive` of the inner block
 `ResetReuseEntryHeldCells.nestedEntry`), whose reuse body is `innerReuseRecursive`.
 -/
 theorem JumpStructuralEnvironment.countedCoveredResetHolderLiteralsJoinWith
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : DataRuntimeHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (projection_eq :
       ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection)
@@ -384,10 +393,6 @@ theorem JumpStructuralEnvironment.countedCoveredResetHolderLiteralsJoinWith
   exact general valid avoids below unreserved located counts
     ⟨⟨ResetCellsFact.nil_iff.mpr holds.1.1, fun _ _ => holds.1.2.1, holds.1.2.2⟩, holds.2⟩ held
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
 /--
 **The covered reset block whose body resets a field local.** Under lexical entries anchored at
 `root` and before the Clight tail `clightTail`, every join declaration `jp resetjp t f := body`
@@ -415,34 +420,6 @@ whose inner reuse body is the outer reuse switch,
 `LocatedEntryRelation.countedHeldReuseJoinCountedRecursive`.
 -/
 theorem JumpStructuralEnvironment.countedCoveredResetHolderJoinRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : DataRuntimeHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
     (projection_eq :
       ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection)
     (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
@@ -676,5 +653,7 @@ theorem JumpStructuralEnvironment.countedCoveredResetHolderJoinRecursive
             exact reuseBodyRecursive (same.trans reuseCall_eq)
               bodyLowering valid avoids below unreserved located counts holds.1)
           valid avoids below unreserved located counts holds.1))
+
+end CountedCoveredResetHolderLiteralsJoinWith
 
 end CertiLean.CompCert.V318.Concrete.Runtime

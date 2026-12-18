@@ -394,11 +394,9 @@ structure SelectedCaseRegionDecomposition
 
 namespace CodeRegion
 
-/--
-The checked basic-block lowering of a `cases` region is exactly the
-singleton parent statement recovered by case-lowering inversion.
--/
-theorem casesLoweringAlignment
+section CasesLoweringAlignment
+
+variable
     {model : ClightSemantics.Model}
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -413,6 +411,15 @@ theorem casesLoweringAlignment
       CodeRegion model directContext clightContext function
         functionStringTable initialState functionContinuation
         regionContinuation (.cases caseInfo) clightTail)
+
+include model directContext clightContext function functionStringTable initialState
+    functionContinuation regionContinuation caseInfo clightTail region
+
+/--
+The checked basic-block lowering of a `cases` region is exactly the
+singleton parent statement recovered by case-lowering inversion.
+-/
+theorem casesLoweringAlignment
     (parent :
       CasesLowering directContext clightContext initialState
         caseInfo) :
@@ -443,20 +450,6 @@ theorem casesLoweringAlignment
 
 /-- The exact parent case statement inherits duplicate-free generated labels. -/
 theorem casesStatementLabelsNodup
-    {model : ClightSemantics.Model}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {initialState : ToClight.State}
-    {functionContinuation regionContinuation :
-      ClightSemantics.Continuation model}
-    {caseInfo : Cases .impure}
-    {clightTail : List Clight.Statement}
-    (region :
-      CodeRegion model directContext clightContext function
-        functionStringTable initialState functionContinuation
-        regionContinuation (.cases caseInfo) clightTail)
     (parent :
       CasesLowering directContext clightContext initialState
         caseInfo) :
@@ -477,6 +470,8 @@ theorem casesStatementLabelsNodup
   rw [clightStatements_eq] at basicLabelsNodup
   simpa only [Clight.StatementList.declaredLabels,
     List.append_nil] using basicLabelsNodup
+
+end CasesLoweringAlignment
 
 /--
 Restrict a `cases` region to a chosen complete lowering of its

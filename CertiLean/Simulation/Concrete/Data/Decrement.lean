@@ -27,7 +27,8 @@ count stays above zero, for both emitted forms `lean_dec_ref(x)` (`c = false`) a
   `DecRef.unaryVoidCall_steps_of_member` is its concrete instance, when the program defines
   `f` and the caller's locals do not bind it;
 * `GeneratedMain.Clight1Execution.RefCount.DecHeapExecution.callee` and
-  `DecScalarExecution.callee`: one complete call of the Clight1 `lean_dec` whose
+  `DecScalarExecution.callee` (both structures extend the entry `DecEntryExecution` up to the
+  branch `!t`): one complete call of the Clight1 `lean_dec` whose
   `lean_is_scalar` test fails and whose inner `lean_dec_ref` call is given, and one whose
   test succeeds; `DecRef.exists_decHeapExecution` builds the first on the concrete model for
   a heap pointer whose count is above 1 and `DecRef.exists_decHeapZeroExecution` for one whose
@@ -132,16 +133,72 @@ theorem unaryVoidCall_steps
 /-! ## `lean_dec` -/
 
 /--
-The Clight1 heap path through `lean_dec`: enter the function, call the external
-`lean_is_scalar` on `o`, take the branch `!t`, and run one complete internal call of
-`lean_dec_ref` on `o`.
+The Clight1 call `t = lean_is_scalar(o)` of `lean_dec` runs to `skip` and stores the helper's
+answer `isScalarValue` in the call temporary.
 -/
-structure DecHeapExecution
+theorem isScalarCall_steps {model : ClightSemantics.Model}
+    {functionEntry : ClightSemantics.FunctionEntry model}
+    {ids : CtorReleaseHeaderClight.Identifiers} {locals : ClightSemantics.LocalEnvironment model}
+    {temps : ClightSemantics.TempEnvironment model} {entryMemory : model.Memory}
+    {objectValue isScalarValue : model.Value}
+    (parameter :
+      LocalRead model locals entryMemory ids.projection.objectParameter
+        ids.projection.objectPointerType objectValue)
+    (argumentCast :
+      model.cast objectValue ids.projection.objectPointerType
+          ids.projection.objectPointerType entryMemory =
+        some objectValue)
+    (classifyIsScalar :
+      model.classifyFunction
+          (CtorReleaseHeaderClight.isScalarFunctionExpression ids).typeOf =
+        some
+          ([ids.projection.objectPointerType],
+            CtorReleaseHeaderClight.uint8Type, Clight.defaultCallingConvention))
+    (isScalarResolution :
+      LeanObjectTagClight.GlobalFundefResolution model locals entryMemory ids.isScalar
+        (CtorReleaseHeaderClight.isScalarFundef ids))
+    (scalarTest :
+      model.externalCall AdaptedHeader.isScalar [objectValue] entryMemory
+        model.emptyTrace isScalarValue entryMemory)
+    (continuation : ClightSemantics.Continuation model) :
+    ClightSemantics.Steps model functionEntry
+      (.executing (DataRuntimeHeaderClight.decFunction ids) (isScalarCall ids)
+        continuation locals temps entryMemory)
+      (model.emptyTrace :: AdaptedHeader.isScalarTraces model)
+      (.executing (DataRuntimeHeaderClight.decFunction ids) .skip continuation locals
+        (temps.set ids.projection.callTemporary isScalarValue) entryMemory) := by
+  clight_steps [classifyIsScalar, isScalarResolution.evaluation temps,
+    objectArgumentList (temps := temps) parameter argumentCast,
+    isScalarResolution.findFunction, scalarTest]
+
+/-- The branch condition `!t` of `lean_dec` evaluates to the negation of the stored answer. -/
+theorem notScalarCondition_eval {model : ClightSemantics.Model}
+    {ids : CtorReleaseHeaderClight.Identifiers} {locals : ClightSemantics.LocalEnvironment model}
+    {temps : ClightSemantics.TempEnvironment model} {memory : model.Memory}
+    {isScalarValue notScalarValue : model.Value}
+    (logicalNot :
+      model.unary .notBool isScalarValue CtorReleaseHeaderClight.uint8Type memory =
+        some notScalarValue) :
+    ClightSemantics.EvalExpr model locals
+      (temps.set ids.projection.callTemporary isScalarValue) memory
+      (.unary .notBool (CtorReleaseHeaderClight.scalarCondition ids)
+        CtorReleaseHeaderClight.signedIntType)
+      notScalarValue :=
+  .unary (.temp (by simp [ClightSemantics.TempEnvironment.set])) logicalNot
+
+/--
+The entry of a Clight1 call of `lean_dec` on `o` up to its branch, shared by the heap and the
+scalar paths: enter the function with the locals `locals` and temporaries `temps`, read `o`
+(`objectValue`) from its parameter, call the external `lean_is_scalar` on it with the answer
+`isScalarValue`, and negate that answer to `notScalarValue`, for every model, function entry and
+identifiers.
+-/
+structure DecEntryExecution
     (model : ClightSemantics.Model)
     (functionEntry : ClightSemantics.FunctionEntry model)
     (ids : CtorReleaseHeaderClight.Identifiers)
     (objectValue isScalarValue notScalarValue : model.Value)
-    (initialMemory entryMemory decrementedMemory finalMemory : model.Memory) :
+    (initialMemory entryMemory : model.Memory) :
     Type where
   locals : ClightSemantics.LocalEnvironment model
   temps : ClightSemantics.TempEnvironment model
@@ -173,6 +230,21 @@ structure DecHeapExecution
     model.unary .notBool isScalarValue CtorReleaseHeaderClight.uint8Type
         entryMemory =
       some notScalarValue
+
+/--
+The Clight1 heap path through `lean_dec`: its entry (`DecEntryExecution`: enter the function and
+call the external `lean_is_scalar` on `o`), the branch `!t` taken, and one complete internal call
+of `lean_dec_ref` on `o`.
+-/
+structure DecHeapExecution
+    (model : ClightSemantics.Model)
+    (functionEntry : ClightSemantics.FunctionEntry model)
+    (ids : CtorReleaseHeaderClight.Identifiers)
+    (objectValue isScalarValue notScalarValue : model.Value)
+    (initialMemory entryMemory decrementedMemory finalMemory : model.Memory) :
+    Type
+    extends DecEntryExecution model functionEntry ids objectValue isScalarValue
+      notScalarValue initialMemory entryMemory where
   condition :
     model.boolValue notScalarValue CtorReleaseHeaderClight.signedIntType
         entryMemory =
@@ -231,30 +303,13 @@ theorem DecHeapExecution.steps
         execution.decRefCallee.traces)
       (.executing caller .skip continuation callerLocals callerTemps
         finalMemory) := by
-  have isScalarSteps :
-      ∀ continuation : ClightSemantics.Continuation model,
-        ClightSemantics.Steps model functionEntry
-          (.executing (DataRuntimeHeaderClight.decFunction ids) (isScalarCall ids)
-            continuation execution.locals execution.temps entryMemory)
-          (model.emptyTrace :: AdaptedHeader.isScalarTraces model)
-          (.executing (DataRuntimeHeaderClight.decFunction ids) .skip continuation
-            execution.locals
-            (execution.temps.set ids.projection.callTemporary isScalarValue)
-            entryMemory) := by
-    intro continuation
-    clight_steps [execution.classifyIsScalar,
-      execution.isScalarResolution.evaluation execution.temps,
-      objectArgumentList (temps := execution.temps) execution.parameter
-        execution.argumentCast,
-      execution.isScalarResolution.findFunction, execution.scalarTest]
-  have conditionEvaluation :
-      ClightSemantics.EvalExpr model execution.locals
-        (execution.temps.set ids.projection.callTemporary isScalarValue) entryMemory
-        (.unary .notBool (CtorReleaseHeaderClight.scalarCondition ids)
-          CtorReleaseHeaderClight.signedIntType)
-        notScalarValue :=
-    .unary (.temp (by simp [ClightSemantics.TempEnvironment.set]))
-      execution.logicalNot
+  have isScalarSteps :=
+    isScalarCall_steps (functionEntry := functionEntry) (temps := execution.temps)
+      execution.parameter execution.argumentCast execution.classifyIsScalar
+      execution.isScalarResolution execution.scalarTest
+  have conditionEvaluation :=
+    notScalarCondition_eval (locals := execution.locals) (temps := execution.temps)
+      (ids := ids) execution.logicalNot
   have decRefSteps :
       ∀ continuation : ClightSemantics.Continuation model,
         ClightSemantics.Steps model functionEntry
@@ -298,8 +353,8 @@ def DecHeapExecution.callee
     execution.steps caller callerLocals callerTemps continuation
 
 /--
-The Clight1 scalar path through `lean_dec`: enter the function, call the external
-`lean_is_scalar` on `o`, skip the branch `!t`, and free the locals.
+The Clight1 scalar path through `lean_dec`: its entry (`DecEntryExecution`: enter the function
+and call the external `lean_is_scalar` on `o`), the branch `!t` skipped, and the locals freed.
 -/
 structure DecScalarExecution
     (model : ClightSemantics.Model)
@@ -307,37 +362,9 @@ structure DecScalarExecution
     (ids : CtorReleaseHeaderClight.Identifiers)
     (objectValue isScalarValue notScalarValue : model.Value)
     (initialMemory entryMemory finalMemory : model.Memory) :
-    Type where
-  locals : ClightSemantics.LocalEnvironment model
-  temps : ClightSemantics.TempEnvironment model
-  entry :
-    functionEntry (DataRuntimeHeaderClight.decFunction ids) [objectValue]
-      initialMemory locals temps entryMemory
-  parameter :
-    LocalRead model locals entryMemory ids.projection.objectParameter
-      ids.projection.objectPointerType objectValue
-  callTemporary_ne_objectParameter :
-    ids.projection.callTemporary ≠ ids.projection.objectParameter
-  argumentCast :
-    model.cast objectValue ids.projection.objectPointerType
-        ids.projection.objectPointerType entryMemory =
-      some objectValue
-  classifyIsScalar :
-    model.classifyFunction
-        (CtorReleaseHeaderClight.isScalarFunctionExpression ids).typeOf =
-      some
-        ([ids.projection.objectPointerType],
-          CtorReleaseHeaderClight.uint8Type, Clight.defaultCallingConvention)
-  isScalarResolution :
-    LeanObjectTagClight.GlobalFundefResolution model locals entryMemory ids.isScalar
-      (CtorReleaseHeaderClight.isScalarFundef ids)
-  scalarTest :
-    model.externalCall AdaptedHeader.isScalar [objectValue] entryMemory
-      model.emptyTrace isScalarValue entryMemory
-  logicalNot :
-    model.unary .notBool isScalarValue CtorReleaseHeaderClight.uint8Type
-        entryMemory =
-      some notScalarValue
+    Type
+    extends DecEntryExecution model functionEntry ids objectValue isScalarValue
+      notScalarValue initialMemory entryMemory where
   condition :
     model.boolValue notScalarValue CtorReleaseHeaderClight.signedIntType
         entryMemory =
@@ -378,30 +405,13 @@ theorem DecScalarExecution.steps
       (decScalarTraces model (AdaptedHeader.isScalarTraces model))
       (.executing caller .skip continuation callerLocals callerTemps
         finalMemory) := by
-  have isScalarSteps :
-      ∀ continuation : ClightSemantics.Continuation model,
-        ClightSemantics.Steps model functionEntry
-          (.executing (DataRuntimeHeaderClight.decFunction ids) (isScalarCall ids)
-            continuation execution.locals execution.temps entryMemory)
-          (model.emptyTrace :: AdaptedHeader.isScalarTraces model)
-          (.executing (DataRuntimeHeaderClight.decFunction ids) .skip continuation
-            execution.locals
-            (execution.temps.set ids.projection.callTemporary isScalarValue)
-            entryMemory) := by
-    intro continuation
-    clight_steps [execution.classifyIsScalar,
-      execution.isScalarResolution.evaluation execution.temps,
-      objectArgumentList (temps := execution.temps) execution.parameter
-        execution.argumentCast,
-      execution.isScalarResolution.findFunction, execution.scalarTest]
-  have conditionEvaluation :
-      ClightSemantics.EvalExpr model execution.locals
-        (execution.temps.set ids.projection.callTemporary isScalarValue) entryMemory
-        (.unary .notBool (CtorReleaseHeaderClight.scalarCondition ids)
-          CtorReleaseHeaderClight.signedIntType)
-        notScalarValue :=
-    .unary (.temp (by simp [ClightSemantics.TempEnvironment.set]))
-      execution.logicalNot
+  have isScalarSteps :=
+    isScalarCall_steps (functionEntry := functionEntry) (temps := execution.temps)
+      execution.parameter execution.argumentCast execution.classifyIsScalar
+      execution.isScalarResolution execution.scalarTest
+  have conditionEvaluation :=
+    notScalarCondition_eval (locals := execution.locals) (temps := execution.temps)
+      (ids := ids) execution.logicalNot
   clight_steps [execution.entry,
     decFunction_body ids execution.callTemporary_ne_objectParameter,
     isScalarSteps, conditionEvaluation, execution.condition,
@@ -526,18 +536,9 @@ end AllocationLexicalEntry
 
 namespace LocatedEntryRelation
 
-/--
-Advance a located entry of `dec x n c false k; next` through the generated void call
-to the located entry of `next`. The source step keeps every local read
-(`reads`). The target memory changes to `storedMemory`, which agrees with `targetMemory`
-at every block of the local frame (`agree`; a count write outside the frame,
-`CountWrite.agreesAt`, or a free of a heap block) and where the caller's locals keep their
-allocation invariant (`storedLocals`), and then by activity that preserves every existing
-block (`preservation`), to `laterMemory`. `laterAllocation` extends `allocation`, and `state` is the
-generated-function state relation at `laterAllocation`, `laterState` and `laterMemory`. The
-lowering state and temporaries are unchanged.
--/
-theorem afterDecrement
+section AfterDecrement
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -551,6 +552,22 @@ theorem afterDecrement
       ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {targetTemps :
       ClightSemantics.TempEnvironment (clightModel program runtime)}
+
+include program runtime projectionIds directContext function functionStringTable
+    functionContinuation loweringState targetLocals targetTemps
+
+/--
+Advance a located entry of `dec x n c false k; next` through the generated void call
+to the located entry of `next`. The source step keeps every local read
+(`reads`). The target memory changes to `storedMemory`, which agrees with `targetMemory`
+at every block of the local frame (`agree`; a count write outside the frame,
+`CountWrite.agreesAt`, or a free of a heap block) and where the caller's locals keep their
+allocation invariant (`storedLocals`), and then by activity that preserves every existing
+block (`preservation`), to `laterMemory`. `laterAllocation` extends `allocation`, and `state` is the
+generated-function state relation at `laterAllocation`, `laterState` and `laterMemory`. The
+lowering state and temporaries are unchanged.
+-/
+theorem afterDecrement
     {allocation laterAllocation : BlockAllocation}
     {targetMemory storedMemory laterMemory : Memory.State}
     {sourceJoins : JoinEnv}
@@ -637,19 +654,6 @@ of `next` at the same lowering state, temporaries, world, target memory and sour
 emitter prints no statement for a persistent increment or decrement (`afterSilent`).
 -/
 theorem afterPersistent
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {functionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
     {allocation : BlockAllocation}
     {targetMemory : Memory.State}
     {sourceJoins : JoinEnv}
@@ -678,6 +682,8 @@ theorem afterPersistent
       (by simp only [Direct.emitJoinPoints]) (fun entry => entry.decrementNext entry.capturedReads)
       ReturnReadiness.decrement_next (·.mapCurrent fun ⟨ready⟩ => ⟨ready.decrement_next⟩)
       DeclaredLocals.decrementNext
+
+end AfterDecrement
 
 /--
 A persistent decrement `dec x n c true k` extends a recursive simulation of its continuation
@@ -981,13 +987,7 @@ theorem exists_decHeapExecution (program : CheckedProgram)
   let parameter :=
     Laws.GeneratedMain.Clight1Execution.Parameters.singleton entry rfl
       ((Laws.pointerMemory program runtime).pointerAssignmentReadback _ _ block Offset.zero)
-  have absent :
-      ∀ identifier, identifier ≠ ids.projection.objectParameter →
-        locals identifier = none := by
-    intro identifier distinct
-    apply entry.localAbsent
-    show identifier ∉ [ids.projection.objectParameter]
-    simpa using distinct
+  have absent := fun identifier => entry.localAbsent_of_ne (identifier := identifier) rfl
   have entryValid : entryMemory.validBlock block := entryPreservation.validBlock valid
   have entryCount : CountAt entryMemory block Offset.zero rc :=
     count.of_preservesExistingBlocks valid entryPreservation
@@ -1001,17 +1001,9 @@ theorem exists_decHeapExecution (program : CheckedProgram)
     (localAllocationInvariant_of_store
         (Memory.functionEntry_localAllocationInvariant program runtime entry)
         entryStore).ofPreservesExistingBlocks decRefPreservation
-  obtain ⟨finalMemory, freed⟩ :=
-    decrementedInvariant.freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
-  have preservation : stored.PreservesExistingBlocks finalMemory := by
-    apply (storedPreservation.trans decRefPreservation).freeList _ freed
-    intro range member storedValid
-    apply fresh range member
-    unfold Memory.State.validBlock at storedValid ⊢
-    rw [Memory.State.nextBlock_store storedEquation] at storedValid
-    exact storedValid
+  obtain ⟨finalMemory, freed, preservation⟩ :=
+    Memory.functionEntry_freeLocalsOfInvariant program runtime entry decrementedInvariant
+      (Memory.State.nextBlock_store storedEquation) (storedPreservation.trans decRefPreservation)
   refine ⟨finalMemory, ⟨⟨entryMemory, decrementedMemory, ?_⟩⟩, preservation⟩
   exact
     { locals := locals
@@ -1091,27 +1083,15 @@ theorem exists_decHeapZeroExecution (program : CheckedProgram)
   let parameter :=
     Laws.GeneratedMain.Clight1Execution.Parameters.singleton entry rfl
       ((Laws.pointerMemory program runtime).pointerAssignmentReadback _ _ block Offset.zero)
-  have absent :
-      ∀ identifier, identifier ≠ ids.projection.objectParameter →
-        locals identifier = none := by
-    intro identifier distinct
-    apply entry.localAbsent
-    show identifier ∉ [ids.projection.objectParameter]
-    simpa using distinct
+  have absent := fun identifier => entry.localAbsent_of_ne (identifier := identifier) rfl
   have entryValid : entryMemory.validBlock block := entryPreservation.validBlock valid
   have entryCount : CountAt entryMemory block Offset.zero 0 :=
     count.of_preservesExistingBlocks valid entryPreservation
   obtain ⟨decrementedMemory, ⟨⟨_, _, _, decRef⟩⟩, decRefPreservation⟩ :=
     exists_decRefZeroExecution program runtime objectLayout namesNodup getRcMember
       secondDistinct callDistinct getRcDistinct entryValid entryCount
-  obtain ⟨finalMemory, freed⟩ :=
-    ((Memory.functionEntry_localAllocationInvariant program runtime
-        entry).ofPreservesExistingBlocks decRefPreservation).freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
-  have preservation : memory.PreservesExistingBlocks finalMemory :=
-    (entryPreservation.trans decRefPreservation).freeList
-      (fun range member memoryValid => fresh range member memoryValid) freed
+  obtain ⟨finalMemory, freed, preservation⟩ :=
+    Memory.functionEntry_freeLocalsAfterPreservation program runtime entry decRefPreservation
   refine ⟨finalMemory, ⟨⟨entryMemory, decrementedMemory, ?_⟩⟩, preservation⟩
   exact
     { locals := locals
@@ -1179,19 +1159,8 @@ theorem exists_decScalarExecution (program : CheckedProgram)
           exact
             Scalar.cast_canonical (Memory.scalarContext program.composites)
               True.intro))
-  have absent :
-      ∀ identifier, identifier ≠ ids.projection.objectParameter →
-        locals identifier = none := by
-    intro identifier distinct
-    apply entry.localAbsent
-    show identifier ∉ [ids.projection.objectParameter]
-    simpa using distinct
-  obtain ⟨finalMemory, freed⟩ :=
-    (Memory.functionEntry_localAllocationInvariant program _ entry).freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program _ entry)
-  have preservation : memory.PreservesExistingBlocks finalMemory :=
-    (Memory.functionEntry_preservesExistingBlocks program _ entry).freeList
-      (Memory.functionEntry_blocksOfLocalsFresh program _ entry) freed
+  have absent := fun identifier => entry.localAbsent_of_ne (identifier := identifier) rfl
+  obtain ⟨finalMemory, freed, preservation⟩ := Memory.functionEntry_freeLocals program _ entry
   refine ⟨finalMemory, ⟨⟨entryMemory, ?_⟩⟩, preservation⟩
   exact
     { locals := locals

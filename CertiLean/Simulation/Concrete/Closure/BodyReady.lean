@@ -313,22 +313,9 @@ variable
     ExecResult (Runtime.model primitives) →
       ClightSemantics.State (clightModel program runtime) → Prop}
 
-/--
-**A natural literal in front of closure applications, at further entry premises.**
-`countedNaturalLetRecursiveWith` (`Heap/CountedLetSteps.lean`) at the bundle
-`ClosureHeapAnd code extra` (`ClosureCountedRecursiveWith.iff_bundled`): a `let` of a natural
-literal below `UInt32.size` with an object-represented destination, followed by a body with a
-closure simulation at the fact `nextFact` and the further entry premises `extra`
-(`ClosureCountedRecursiveWith`), has one at every fact `fact` whose every evaluation of the `let`,
-followed by the write of `x`, reaches a state with `nextFact` (`transport`), and at the same
-premises, when every member of `extra` survives a `let` run as a call that preserves every existing
-block and the assignment of a local block (`letAssigns`, `KeepsLetAssign`). The closure blocks
-carry over: the call of `lean_unsigned_to_nat` preserves every existing block
-(`EmbeddedClosureHeapRelation.transport`) and the assignment to the destination local changes no
-block of a source object, since the embedding avoids the local blocks
-(`EmbeddedClosureHeapRelation.transportAssign`).
--/
-theorem closureNaturalLetRecursiveWith
+section ClosureNaturalLetRecursiveWith
+
+variable
     (environment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration directContext lowered.function)
@@ -346,6 +333,26 @@ theorem closureNaturalLetRecursiveWith
     {code : Name → Value}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
+
+include environment literalHeader literalRefinement declaration next literal valueShape range
+    objectType code headroom fact nextFact
+
+/--
+**A natural literal in front of closure applications, at further entry premises.**
+`countedNaturalLetRecursiveWith` (`Heap/CountedLetSteps.lean`) at the bundle
+`ClosureHeapAnd code extra` (`ClosureCountedRecursiveWith.iff_bundled`): a `let` of a natural
+literal below `UInt32.size` with an object-represented destination, followed by a body with a
+closure simulation at the fact `nextFact` and the further entry premises `extra`
+(`ClosureCountedRecursiveWith`), has one at every fact `fact` whose every evaluation of the `let`,
+followed by the write of `x`, reaches a state with `nextFact` (`transport`), and at the same
+premises, when every member of `extra` survives a `let` run as a call that preserves every existing
+block and the assignment of a local block (`letAssigns`, `KeepsLetAssign`). The closure blocks
+carry over: the call of `lean_unsigned_to_nat` preserves every existing block
+(`EmbeddedClosureHeapRelation.transport`) and the assignment to the destination local changes no
+block of a source object, since the embedding avoids the local blocks
+(`EmbeddedClosureHeapRelation.transportAssign`).
+-/
+theorem closureNaturalLetRecursiveWith
     {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
     (transport :
       ∀ {state evaluatedState : Runtime.State} {value : Runtime.Value},
@@ -399,23 +406,6 @@ blocks (`EmbeddedClosureHeapRelation.transportAssign`). It is `closureNaturalLet
 `extra := []`.
 -/
 theorem closureNaturalLetRecursive
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (literalHeader :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (literalRefinement :
-      Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {literal : Nat}
-    (valueShape : declaration.value = .lit (.nat literal))
-    (range : literal < UInt32.size)
-    (objectType : Direct.isObjectType declaration.type = true)
-    {code : Name → Value}
-    {headroom : Nat}
-    {fact nextFact : Runtime.State → Prop}
     (transport :
       ∀ {state evaluatedState : Runtime.State} {value : Runtime.Value},
         fact state →
@@ -432,19 +422,11 @@ theorem closureNaturalLetRecursive
   closureNaturalLetRecursiveWith environment literalHeader literalRefinement valueShape range
     objectType transport (fun _ => nofun) nextRecursive
 
-/--
-**A box in front of closure applications.** `countedBoxLetRecursiveWith` (`Heap/CountedSet.lean`)
-at the further entry premise of `ClosureCountedRecursive`: a `let x := box y`, for each of the
-seven scalar types the emitter boxes, followed by a body with a `ClosureCountedRecursive`
-simulation at the fact `nextFact`, has one at every fact `fact` whose every evaluation of the
-`let`, followed by the write of `x`, reaches a state with `nextFact` (`transport`), for any runtime
-that includes the specialized-boxing layer, when the boxed object has room for increments by
-`headroom` (`room`). The closure blocks carry over: a box adds no closure object
-(`Runtime.BoxEvaluation.closure_lookup`), the call of the `lean_box*` helper preserves every
-existing block (`EmbeddedClosureHeapRelation.transport`) and the assignment to the destination
-local changes no block of a source object (`EmbeddedClosureHeapRelation.ofAgreesAt`).
--/
-theorem closureBoxLetRecursive
+end ClosureNaturalLetRecursiveWith
+
+section ClosureBoxLetRecursive
+
+variable
     (includes : ScalarBoxingRuntimeLayer.Includes runtime)
     (scalarBoxHeader :
       ∀ type : Correspondence.ScalarBoxingType,
@@ -463,6 +445,23 @@ theorem closureBoxLetRecursive
     {sourceType : Expr}
     {valueId : FVarId}
     (valueShape : declaration.value = .box sourceType valueId)
+
+include includes scalarBoxHeader checkedProgramInput functionNames boxingRefinement littleEndian
+    declaration next sourceType valueId valueShape
+
+/--
+**A box in front of closure applications.** `countedBoxLetRecursiveWith` (`Heap/CountedSet.lean`)
+at the further entry premise of `ClosureCountedRecursive`: a `let x := box y`, for each of the
+seven scalar types the emitter boxes, followed by a body with a `ClosureCountedRecursive`
+simulation at the fact `nextFact`, has one at every fact `fact` whose every evaluation of the
+`let`, followed by the write of `x`, reaches a state with `nextFact` (`transport`), for any runtime
+that includes the specialized-boxing layer, when the boxed object has room for increments by
+`headroom` (`room`). The closure blocks carry over: a box adds no closure object
+(`Runtime.BoxEvaluation.closure_lookup`), the call of the `lean_box*` helper preserves every
+existing block (`EmbeddedClosureHeapRelation.transport`) and the assignment to the destination
+local changes no block of a source object (`EmbeddedClosureHeapRelation.ofAgreesAt`).
+-/
+theorem closureBoxLetRecursive
     {code : Name → Value}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
@@ -523,24 +522,6 @@ helper call and the assignment at the unchanged heap
 (`EmbeddedClosureHeapRelation.transportAssign`).
 -/
 theorem closureTaggedBoxLetRecursiveWith
-    (includes : ScalarBoxingRuntimeLayer.Includes runtime)
-    (scalarBoxHeader :
-      ∀ type : Correspondence.ScalarBoxingType,
-        Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate
-          LP64ClightContext.context runtimeHeader type)
-    (checkedProgramInput : program.input = certified.program)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    (boxingRefinement : Runtime.BoxingRefinement primitives)
-    (littleEndian : primitives.byteOrder = .little)
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {sourceType : Expr}
-    {valueId : FVarId}
-    (valueShape : declaration.value = .box sourceType valueId)
     (tagged : taggedBoxType? sourceType = true)
     {code : Name → Value}
     {headroom : Nat}
@@ -589,6 +570,8 @@ theorem closureTaggedBoxLetRecursiveWith
             execution.targetExecution.assignment execution.targetExecution.destinationLookup
             execution.targetExecution.finalRelation)
       (ClosureCountedRecursiveWith.iff_bundled.mp nextRecursive)
+
+end ClosureBoxLetRecursive
 
 /--
 **A constructor in front of closure applications.**
@@ -1258,6 +1241,56 @@ theorem _root_.CertiLean.Source.Model.closurePrims_keepsCountedSteps
   (CertiLean.Source.Model.prims_keepsCounted.withPartialApply
     globals).toKeepsCountedSteps.withCalls CertiLean.Source.Model.prims.call applyClosure
 
+/--
+The arguments `closure :: arguments` of a fixed closure application of a generated callee, with
+the types `types`, have `CallArgumentsSetups`: through the declared `lean_box` when an argument is
+erased (`erasedBox`), and with the empty setup when every argument is a variable.
+-/
+theorem closureApplicationArgumentsSetups
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface} {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {callee : GeneratedCallee program runtime}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {closure : FVarId} {arguments : Array (Arg .impure)} {types : List Clight.CType}
+    (checkedProgramInput : program.input = certified.program)
+    (compatibility :
+      NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
+    (functionAllocation :
+      ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
+        callee.lowered.function targetLocals)
+    (argumentTypes :
+      CallArgumentTypes callee.directContext (.fvar closure :: arguments.toList) types)
+    (erasedBox :
+      Arg.erased ∈ arguments.toList →
+        Nonempty
+          (Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)) :
+    CallArgumentsSetups primitives program runtime projectionIds callee.directContext targetLocals
+      (.fvar closure :: arguments.toList) types := by
+  by_cases erased : Arg.erased ∈ arguments.toList
+  · obtain ⟨boxHeader⟩ := erasedBox erased
+    exact AllocationRemainingFVarReads.callArgumentsSetups boxHeader compatibility
+      (fun temps memory =>
+        Clight1.BoxCallExecution.resolvedTarget (temps := temps)
+          certified boxHeader
+          (checkedProgramInput ▸ Laws.globalEnvironment program runtime memory)
+          (Laws.functionClassification program runtime)
+          (functionAllocation.elim (·.localAbsent
+            (callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
+              boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
+              boxHeader.runtime.initialization.boxIdentifier_eq))))
+      argumentTypes
+  · refine AllocationRemainingFVarReads.callArgumentsSetups_of_variables argumentTypes ?_
+    intro argument member same
+    subst same
+    rcases List.mem_cons.mp member with head | tail
+    · cases head
+    · exact erased tail
+
 namespace ClosureBodyReadyOn
 
 /--
@@ -1391,26 +1424,9 @@ theorem guardedRecursive
           CallArgumentsSetups { primitives with call := R } program runtime projectionIds
             callee.directContext targetLocals (.fvar closure :: arguments.toList)
             (List.replicate (arity.value + 1)
-              (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) := by
-        by_cases erased : Arg.erased ∈ arguments.toList
-        · obtain ⟨boxHeader⟩ := erasedBox erased
-          exact AllocationRemainingFVarReads.callArgumentsSetups boxHeader compatibility
-            (fun temps memory =>
-              Clight1.BoxCallExecution.resolvedTarget (temps := temps)
-                certified boxHeader
-                (checkedProgramInput ▸ Laws.globalEnvironment program runtime memory)
-                (Laws.functionClassification program runtime)
-                (functionAllocation.elim (·.localAbsent
-                  (callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
-                    boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
-                    boxHeader.runtime.initialization.boxIdentifier_eq))))
-            argumentTypes
-        · refine AllocationRemainingFVarReads.callArgumentsSetups_of_variables argumentTypes ?_
-          intro argument member same
-          subst same
-          rcases List.mem_cons.mp member with head | tail
-          · cases head
-          · exact erased tail
+              (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) :=
+        closureApplicationArgumentsSetups checkedProgramInput compatibility
+          functionAllocation argumentTypes erasedBox
       exact
         LocatedEntryRelation.countedClosureApplicationLetRecursive header value_eq size_eq
           (nextFact := fun state => Runtime.GuardedAt false sourceJoins state _)
@@ -1600,24 +1616,9 @@ end ClosureBodyReadyOn
 
 namespace ClosureBodyReady
 
-/--
-**The simulation of a certified body that applies closures, to every result relation of its
-tails.**
+section ClosureCountedRecursiveOn
 
-Under the premises of `closureCountedRecursive` on the program, the callee, the source
-applications and `code`, every body certified by `ClosureBodyReady … paps closures` whose returns
-have the representation of `returnType` has a `ClosureCountedRecursive` simulation in
-`callee.lowered` over the primitives with calls `R`, at `code`, headroom 0 and the fact `True`, to
-every result relation `resultRelation` that its tails reach: every body certified by
-`CalleeBodyReadyAt … counted []` has such a simulation to `resultRelation` (`tail`), and also one
-under the entry premises `CountsReady 0`, `True` and `after` (`callTail`, the body after a call),
-where the calls of the functions that `closures` maps are call runs from the callers that hold the
-closure blocks to the states of `after` (`ClosureCallsRefineTo … closures code after R`) and
-`after` has the laws of `TieKeeps` (`afterKeeps`). It is `ClosureBodyReadyOn.guardedRecursive`
-from the facts of the setter check at the entry and the primitives' steps
-(`ClosureLeafReady`), whose tails are those of the fact `True`.
--/
-theorem closureCountedRecursiveOn
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1640,6 +1641,29 @@ theorem closureCountedRecursiveOn
     (checkedProgramInput : program.input = certified.program)
     (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
     {R : Source.CallRel (Runtime.model primitives)}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds P primitives functions callee paps closures checkedProgramInput
+    baseContext_eq R
+
+/--
+**The simulation of a certified body that applies closures, to every result relation of its
+tails.**
+
+Under the premises of `closureCountedRecursive` on the program, the callee, the source
+applications and `code`, every body certified by `ClosureBodyReady … paps closures` whose returns
+have the representation of `returnType` has a `ClosureCountedRecursive` simulation in
+`callee.lowered` over the primitives with calls `R`, at `code`, headroom 0 and the fact `True`, to
+every result relation `resultRelation` that its tails reach: every body certified by
+`CalleeBodyReadyAt … counted []` has such a simulation to `resultRelation` (`tail`), and also one
+under the entry premises `CountsReady 0`, `True` and `after` (`callTail`, the body after a call),
+where the calls of the functions that `closures` maps are call runs from the callers that hold the
+closure blocks to the states of `after` (`ClosureCallsRefineTo … closures code after R`) and
+`after` has the laws of `TieKeeps` (`afterKeeps`). It is `ClosureBodyReadyOn.guardedRecursive`
+from the facts of the setter check at the entry and the primitives' steps
+(`ClosureLeafReady`), whose tails are those of the fact `True`.
+-/
+theorem closureCountedRecursiveOn
     {code : Name → Value}
     {after : BlockAllocation → Runtime.State → Memory.State → Prop}
     (afterKeeps : TieKeeps projectionIds after)
@@ -1740,28 +1764,6 @@ fact), with both tails through `CalleeBodyReadyWith.countedReturnRecursiveGuarde
 `calls = false`.
 -/
 theorem closureCountedRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime}
-    {paps : List Name}
-    {closures : Name → Option Clight.Function}
-    (checkedProgramInput : program.input = certified.program)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    {R : Source.CallRel (Runtime.model primitives)}
     (closed :
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
@@ -1835,6 +1837,8 @@ theorem closureCountedRecursive
           [fun _ _ _ => True])
       ready.1 returnsReady)
     fun _ _ => ⟨[], [], trivial, ready.2.1, fun _ absent => nomatch absent⟩
+
+end ClosureCountedRecursiveOn
 
 /--
 **The counted call of a generated function whose body applies closures (claim level (1)).**

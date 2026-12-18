@@ -1113,9 +1113,9 @@ end CalleeBodyReadyWith
 
 namespace CalleeBodyReady
 
-/-- A certified body emits no join point outside its `cases` arms
-(`CalleeBodyReadyWith.emitJoinPoints_eq` at `counted = false`). -/
-theorem emitJoinPoints_eq
+section EmitJoinPointsEq
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1134,6 +1134,13 @@ theorem emitJoinPoints_eq
     {functions : Name → Option Clight.Function}
     {callee : GeneratedCallee program runtime}
     {code : Code .impure}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds P primitives functions callee code
+
+/-- A certified body emits no join point outside its `cases` arms
+(`CalleeBodyReadyWith.emitJoinPoints_eq` at `counted = false`). -/
+theorem emitJoinPoints_eq
     (ready :
       CalleeBodyReady certified program runtime projectionIds P primitives functions callee code) :
     Direct.emitJoinPoints callee.directContext code = .ok [] :=
@@ -1142,24 +1149,6 @@ theorem emitJoinPoints_eq
 /-- A body certified by `CalleeBodyReady` is certified by `CalleeBodyReadyAt … true`: every
 constructor but `inc` is the same at both values of `counted`. -/
 theorem counted
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime}
-    {code : Code .impure}
     (ready :
       CalleeBodyReady certified program runtime projectionIds P primitives functions callee code) :
     CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee true []
@@ -1202,6 +1191,8 @@ theorem counted
   | natCall a b c d e f g h i j _ next => exact .natCall a b c d e f g h i j next
   | exactCall a b c d e f g h i j _ next => exact .exactCall a b c d e f g h i j next
   | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
+
+end EmitJoinPointsEq
 
 end CalleeBodyReady
 

@@ -1014,13 +1014,9 @@ theorem EmittedFunctionStartPlacement.declaredJoinCorePlacement
     emittedBodyFinalState := bodyFinalState_eq
   }⟩
 
-/--
-The `_start` label and a generated join label resolve to distinct
-Clight identifiers. The source-name distinction comes from the emitter's
-reserved entry label and generated-binder naming convention; identifier-table
-injectivity transports it to CompCert identifiers.
--/
-theorem EmittedFunctionDeclaredJoinCorePlacement.entryLabel_ne
+section EntryLabelNe
+
+variable
     {model : ClightSemantics.Model}
     {directContext : Direct.Context}
     {code : Code .impure}
@@ -1033,6 +1029,16 @@ theorem EmittedFunctionDeclaredJoinCorePlacement.entryLabel_ne
     {target : FunDecl .impure}
     (core :
       EmittedFunctionDeclaredJoinCorePlacement emitted target)
+
+include model directContext code clightContext lowered continuation emitted target core
+
+/--
+The `_start` label and a generated join label resolve to distinct
+Clight identifiers. The source-name distinction comes from the emitter's
+reserved entry label and generated-binder naming convention; identifier-table
+injectivity transports it to CompCert identifiers.
+-/
+theorem EmittedFunctionDeclaredJoinCorePlacement.entryLabel_ne
     (sourceIdentifiersInjective :
       clightContext.SourceIdentifiersInjective)
     (entryName_eq : emitted.entryName = "_start") :
@@ -1054,18 +1060,6 @@ Uniqueness of the complete generated label inventory proves that
 the selected join's source label is absent from its exact Surface-C prefix.
 -/
 theorem EmittedFunctionDeclaredJoinCorePlacement.surfaceCodeBefore_labelAbsent
-    {model : ClightSemantics.Model}
-    {directContext : Direct.Context}
-    {code : Code .impure}
-    {clightContext : ToClight.Context}
-    {lowered : ToClight.LoweredFunction}
-    {continuation : ClightSemantics.Continuation model}
-    {emitted :
-      EmittedFunctionStartPlacement directContext code clightContext
-        lowered continuation}
-    {target : FunDecl .impure}
-    (core :
-      EmittedFunctionDeclaredJoinCorePlacement emitted target)
     (labelsUnique :
       GeneratedLabelReadiness.Code.GeneratedLabelsUnique
         directContext code) :
@@ -1097,18 +1091,6 @@ The checked lowering of the exact generated prefix transports source-label
 freshness to structural absence of the selected CompCert identifier.
 -/
 theorem EmittedFunctionDeclaredJoinCorePlacement.codeLabelsAbsentOfUnique
-    {model : ClightSemantics.Model}
-    {directContext : Direct.Context}
-    {code : Code .impure}
-    {clightContext : ToClight.Context}
-    {lowered : ToClight.LoweredFunction}
-    {continuation : ClightSemantics.Continuation model}
-    {emitted :
-      EmittedFunctionStartPlacement directContext code clightContext
-        lowered continuation}
-    {target : FunDecl .impure}
-    (core :
-      EmittedFunctionDeclaredJoinCorePlacement emitted target)
     (sourceIdentifiersInjective :
       clightContext.SourceIdentifiersInjective)
     (labelsUnique :
@@ -1125,6 +1107,8 @@ theorem EmittedFunctionDeclaredJoinCorePlacement.codeLabelsAbsentOfUnique
     LabelReadiness.ToClight.StatementListLabelsCorrespond.labelAbsent
       sourceIdentifiersInjective core.targetIdentifier correspond
       (core.surfaceCodeBefore_labelAbsent labelsUnique)
+
+end EntryLabelNe
 
 /--
 Attach the two structural label-layout facts to a placement core. Entry-label

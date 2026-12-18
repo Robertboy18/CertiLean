@@ -16,7 +16,7 @@ LICENSE = ('/-\n'
            '-/')
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(os.path.dirname(HERE), 'CertiLeanAsm', 'FrontEnd')
+ROOT = os.path.join(os.path.dirname(HERE), 'CertiLean', 'FrontEnd')
 SOURCE, TARGET = os.path.join(ROOT, 'Witness'), os.path.join(ROOT, 'Emitted')
 LINE = re.compile(r'^(front_end_witness|front_end_computes) (\S+)( calls)?\s*$', re.M)
 
@@ -26,17 +26,17 @@ def module(rel):
 
 
 def render(rel, instances):
-    # The imported module lives under CertiLeanAsm. Its declarations live under CertiLean.
-    namespace = module(rel).replace('CertiLeanAsm.', 'CertiLean.', 1)
+    # The imported module lives under CertiLean. Its declarations live under CertiLean.
+    namespace = module(rel).replace('CertiLean.', 'CertiLean.', 1)
     entry = all(kind == 'front_end_witness' for kind, _, _ in instances)
     if entry:
-        what = ('`emitted_witness` (`CertiLean.FrontEnd.Emitted`) at each witness of `' + namespace +
+        what = ('`emitted_witness` (`CertiLeanAsm.FrontEnd.Emitted`) at each witness of `' + namespace +
                 '`: in its namespace, `covered`, the coverage check of the reading of the C unit that '
                 'Lean\'s emitter prints for the recording (evaluated by the kernel), and `behavesE`, the '
                 'statement of its `behaves` proved by `Emitted.headline` (`Emitted.headlineCalls` for an '
                 'entry checked with calls) at `readSource` and `covered`.')
     else:
-        what = ('`emitted_computes` (`CertiLean.FrontEnd.Emitted`) at each instance of `' + namespace +
+        what = ('`emitted_computes` (`CertiLeanAsm.FrontEnd.Emitted`) at each instance of `' + namespace +
                 '`: in its namespace, `covered`, the coverage check of the reading of the C unit that '
                 'Lean\'s emitter prints for the recording (evaluated by the kernel), and `computesE`, the '
                 'statement of its `computes` for the same caller, arguments and return theorem, '

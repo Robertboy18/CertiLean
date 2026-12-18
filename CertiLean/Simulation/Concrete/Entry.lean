@@ -655,11 +655,9 @@ structure LocatedEntryRelation
 
 namespace LocatedEntryRelation
 
-/--
-Every automatic variable visible at a located entry belongs to the enclosing
-generated Clight function.
--/
-theorem variableMemberInFunction
+section VariableMemberInFunction
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -677,6 +675,16 @@ theorem variableMemberInFunction
     {targetMemory : Memory.State}
     {sourceJoins : JoinEnv}
     {sourceState : Runtime.State}
+
+include program runtime projectionIds directContext function functionStringTable
+    functionContinuation loweringState targetLocals targetTemps allocation targetMemory sourceJoins
+    sourceState
+
+/--
+Every automatic variable visible at a located entry belongs to the enclosing
+generated Clight function.
+-/
+theorem variableMemberInFunction
     {code : Code .impure}
     {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
@@ -693,23 +701,6 @@ theorem variableMemberInFunction
 
 /-- Recover the allocated block of an exact generated let destination. -/
 theorem letTargetLookup
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {functionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
     {declaration : LetDecl .impure}
     {next : Code .impure}
     {clightTail : List Clight.Statement}
@@ -732,6 +723,8 @@ theorem letTargetLookup
   exact
     located.entry.invariant.localEntry.functionAllocation.elim (·.variableLookup
       functionMember)
+
+end VariableMemberInFunction
 
 /--
 Every string registered by the checked lowering of one exact ordinary-let

@@ -234,6 +234,24 @@ theorem countedBoxedScalarLetRecursiveWith
       edge.execution.lowering.statementLowering steps
       (by simp [Clight1.boxedScalarLetClightStatement])⟩
 
+section CountedBoxedScalarLetRecursive
+
+variable
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (boxHeader :
+      Clight1.BoxHeader.HeaderBoundaryCertificate
+        LP64ClightContext.context runtimeHeader)
+    (literalRefinement :
+      Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+
+include root clightTail environment boxHeader literalRefinement declaration next
+
 /--
 `LocatedRecursiveWith.boxedScalarLet` (`StraightLine.lean`) for the counted simulations, at every
 result relation `resultRelation`, Clight tail `clightTail` and lexical root `root`: a `let` of a
@@ -247,18 +265,6 @@ block, and assigns the result to the destination local, whose block holds no hea
 counts carry over: `countedBoxedScalarLetRecursiveWith` at the further entry premise `True`.
 -/
 theorem countedBoxedScalarLetRecursive
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (boxHeader :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (literalRefinement :
-      Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
     {index : Nat}
     (valueShape : Clight1.BoxedScalarValue index declaration.value)
     (fit : index < 2 ^ 31)
@@ -300,18 +306,6 @@ tail and lexical root, when every evaluation of the `let` from a state with `fac
 write of `x`, reaches a state with `nextFact` (`transport`).
 -/
 theorem countedErasedLetRecursive
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (boxHeader :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (literalRefinement :
-      Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
     (valueShape : declaration.value = .erased)
     (objectType : Direct.isObjectType declaration.type = true)
     {headroom : Nat}
@@ -334,20 +328,11 @@ theorem countedErasedLetRecursive
   countedBoxedScalarLetRecursive environment boxHeader literalRefinement (.of_erased valueShape)
     (by decide) objectType transport nextRecursive
 
-/--
-`LocatedRecursiveWith.naturalLet` (`StraightLine.lean`) for the counted simulations with one further
-entry premise `extra`, at every result relation `resultRelation`, Clight tail `clightTail` and
-lexical root `root`: a `let` of a natural literal below `UInt32.size` with an object-represented
-destination extends a simulation of its continuation `next` under the entry premises
-`CountsReady headroom`, `nextFact` and `extra` to one of the `let` under `CountsReady headroom`,
-`fact` and `extra`, when every evaluation of the `let` from a state with `fact`, followed by the
-write of `x`, reaches a state with `nextFact` (`transport`), and `extra` carries over the target
-step of every edge `NaturalLetEdge` from a located entry of the `let` (`extraTransport`). The source
-step keeps the state; the target step calls the source-stage `lean_unsigned_to_nat`, which preserves
-every existing block, and assigns the result to the destination local, so the counts carry over
-(`CountsReady.preserveTarget`, `CountsReady.assign`).
--/
-theorem countedNaturalLetRecursiveWith
+end CountedBoxedScalarLetRecursive
+
+section CountedNaturalLetRecursiveWith
+
+variable
     (environment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration directContext lowered.function)
@@ -364,6 +349,24 @@ theorem countedNaturalLetRecursiveWith
     (objectType : Direct.isObjectType declaration.type = true)
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
+
+include environment literalHeader literalRefinement declaration next literal valueShape range
+    objectType headroom fact nextFact
+
+/--
+`LocatedRecursiveWith.naturalLet` (`StraightLine.lean`) for the counted simulations with one further
+entry premise `extra`, at every result relation `resultRelation`, Clight tail `clightTail` and
+lexical root `root`: a `let` of a natural literal below `UInt32.size` with an object-represented
+destination extends a simulation of its continuation `next` under the entry premises
+`CountsReady headroom`, `nextFact` and `extra` to one of the `let` under `CountsReady headroom`,
+`fact` and `extra`, when every evaluation of the `let` from a state with `fact`, followed by the
+write of `x`, reaches a state with `nextFact` (`transport`), and `extra` carries over the target
+step of every edge `NaturalLetEdge` from a located entry of the `let` (`extraTransport`). The source
+step keeps the state; the target step calls the source-stage `lean_unsigned_to_nat`, which preserves
+every existing block, and assigns the result to the destination local, so the counts carry over
+(`CountsReady.preserveTarget`, `CountsReady.assign`).
+-/
+theorem countedNaturalLetRecursiveWith
     {root : Option LexicalRoot}
     {clightTail : List Clight.Statement}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -485,22 +488,6 @@ of `x`, reaches a state with `nextFact` (`transport`): `countedNaturalLetRecursi
 further entry premise `True`.
 -/
 theorem countedNaturalLetRecursive
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (literalHeader :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (literalRefinement :
-      Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {literal : Nat}
-    (valueShape : declaration.value = .lit (.nat literal))
-    (range : literal < UInt32.size)
-    (objectType : Direct.isObjectType declaration.type = true)
-    {headroom : Nat}
-    {fact nextFact : Runtime.State → Prop}
     (transport :
       ∀ {state evaluatedState : Runtime.State} {value : Runtime.Value},
         fact state →
@@ -529,6 +516,8 @@ theorem countedNaturalLetRecursive
         exact withEntryPremises_append [_]
           (nextRecursive reservedValid rootAvoids rootBelow localsUnreserved located))
       reservedValid rootAvoids rootBelow localsUnreserved located counts holds trivial
+
+end CountedNaturalLetRecursiveWith
 
 end CountedLetEdges
 

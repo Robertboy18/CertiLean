@@ -97,8 +97,9 @@ example (value : Lean.Name → CertiLean.Runtime.Value)
 their cells, the run from every memory reached from an initial world with statics by emitted closure
 placements, constructor objects and stores into the reserved blocks, at those blocks, from the
 arguments of its parameters that are not void, under the caller premise of its claim (the statics
-placed and the once cells warm, `Closing.TablesWarm`) and the premise of its claim on the arguments
-(`countedBigArguments` at its module), with no premise on the counts or the tie of the memory
+placed and the once cells warm, `Closing.TablesWarm`), with no premise on the arguments, since the
+body drops and passes to a call of its module no parameter (`EndToEnd.bigArgumentsFree`,
+`CountedStaticReachedRuns.of_free`), and no premise on the counts or the tie of the memory
 (`CountedStaticReachedRuns.of_dropsAt`). -/
 example (value : Lean.Name → CertiLean.Runtime.Value)
     (typed : ∀ entry ∈ sbn.certified.cells,
@@ -108,10 +109,7 @@ example (value : Lean.Name → CertiLean.Runtime.Value)
         (CompCert.V318.Concrete.Runtime.nonvoidEntries sbn.certified.declaration.params.toList)
         (EndToEnd.Closing.TablesWarm [sbn.certified.input] sbn.certified.program.input
           sbn.certified.module_statics sbn.certified.cells value)
-        sbn.certified.function sbn.certified.declaration sbn.certified.code
-        (CompCert.V318.Concrete.Runtime.countedBigArguments
-          (List.map EndToEnd.Closing.Input.declaration [sbn.certified.input])
-          sbn.certified.declaration.name) :=
+        sbn.certified.function sbn.certified.declaration sbn.certified.code fun _ _ => True :=
   ⟨_, _, _, sbn.certified.refines_reached value typed⟩
 
 /-- The caller premise of `refines_reached` of `sbn` holds at a reached memory: at the stored value

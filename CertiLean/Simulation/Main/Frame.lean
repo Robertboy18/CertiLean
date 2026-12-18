@@ -68,7 +68,7 @@ structure CellPreservation
       model.zeroOffset model.fullBitfield memory memory'
   result :
     ClightSemantics.DereferencePreservation model
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       functionEntryResources.allocationResources.resultBlock
       model.zeroOffset model.fullBitfield memory memory'
 
@@ -223,8 +223,9 @@ structure LocalBlockSeparation
     resources.allocationResources.resultBlock ≠
       resources.allocationResources.argvBlock
 
-/-- Derive local-block separation from checked names and function entry. -/
-theorem LocalBlockSeparation.ofFunctionEntry
+section OfFunctionEntry
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -243,6 +244,12 @@ theorem LocalBlockSeparation.ofFunctionEntry
     {model : ClightSemantics.Model}
     {allocator : ClightSemantics.LocalAllocator model}
     {initialMemory : model.Memory}
+
+include moduleName declarationNames output resolved runtime context header main executable adapter
+    certificate data model allocator initialMemory
+
+/-- Derive local-block separation from checked names and function entry. -/
+theorem LocalBlockSeparation.ofFunctionEntry
     (resources :
       GeneratedMainSimulation.GeneratedMainFunctionEntryResources data
         model allocator (model.longValue 0) initialMemory)
@@ -294,24 +301,6 @@ Compose the exact call frames and generated assignments into the argument
 preservation certificate consumed by the `lean_run_main` call theorem.
 -/
 theorem ofPrefix
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
-    {model : ClightSemantics.Model}
-    {allocator : ClightSemantics.LocalAllocator model}
-    {initialMemory : model.Memory}
     (functionEntryResources :
       GeneratedMainSimulation.GeneratedMainFunctionEntryResources data
         model allocator (model.longValue 0) initialMemory)
@@ -356,7 +345,7 @@ theorem ofPrefix
       offset_eq, bitfield_eq] using initialization.setup.assignResult
   have moduleAssignment :
       model.assign
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         initialization.moduleCallMemory
         functionEntryResources.allocationResources.resultBlock
         model.zeroOffset model.fullBitfield
@@ -505,6 +494,8 @@ theorem ofPrefix
                 decrementPreservesArgv taskPreservesArgv
   }
 
+end OfFunctionEntry
+
 end CertiLean.EmitC.GeneratedMainArgumentPreservation
 
 /-!
@@ -552,10 +543,11 @@ structure Readiness
       (GeneratedMain.resultExpression context data.resultIdentifier) value
   casted :
     ClightSemantics.CastedValue model
-      (GeneratedMain.objectPointerType context) value
+      (InitializationHeaderClight.objectPointerType context) value
 
-/-- Every checked lookup of the generated `res` name selects its exact id. -/
-theorem resultIdentifier_eq
+section ResultIdentifierEq
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -571,6 +563,12 @@ theorem resultIdentifier_eq
     {certificate : GeneratedMain.Certificate adapter.occurrence}
     {data :
       GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
+
+include moduleName declarationNames output resolved runtime context header main executable adapter
+    certificate data
+
+/-- Every checked lookup of the generated `res` name selects its exact id. -/
+theorem resultIdentifier_eq
     {identifier : Clight.Ident}
     (lookup : context.identifier "res" = some identifier) :
     identifier = data.resultIdentifier :=
@@ -578,21 +576,6 @@ theorem resultIdentifier_eq
 
 /-- Read the same result value through any independently recovered `res` id. -/
 theorem Readiness.evaluation_of_lookup
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
     {model : ClightSemantics.Model}
     {locals : ClightSemantics.LocalEnvironment model}
     {temps : ClightSemantics.TempEnvironment model}
@@ -608,21 +591,6 @@ theorem Readiness.evaluation_of_lookup
 
 /-- The exact one-object call argument evaluates and converts identically. -/
 theorem Readiness.objectArgument
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
     {model : ClightSemantics.Model}
     {locals : ClightSemantics.LocalEnvironment model}
     {temps : ClightSemantics.TempEnvironment model}
@@ -633,7 +601,7 @@ theorem Readiness.objectArgument
     (lookup : context.identifier "res" = some identifier) :
     ClightSemantics.EvalExprList model locals temps memory
       [GeneratedMain.resultExpression context identifier]
-      [GeneratedMain.objectPointerType context] [value] := by
+      [InitializationHeaderClight.objectPointerType context] [value] := by
   exact .cons
     (readiness.evaluation_of_lookup lookup)
     (readiness.casted.cast memory)
@@ -644,21 +612,6 @@ Caller-frame dereference preservation transports a result-local read across
 one memory transition, independently of temporary-environment changes.
 -/
 theorem Readiness.preserve
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
     {model : ClightSemantics.Model}
     {allocator : ClightSemantics.LocalAllocator model}
     {initialMemory : model.Memory}
@@ -694,21 +647,6 @@ The exact assignment performed after module initialization makes its
 converted result readable from `res`.
 -/
 theorem ofInitializationAssignment
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
     {model : ClightSemantics.Model}
     {allocator : ClightSemantics.LocalAllocator model}
     {initialMemory : model.Memory}
@@ -732,7 +670,7 @@ theorem ofInitializationAssignment
       initialization.initializeModule.convertedValue := by
   have assignment :
       model.assign
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         initialization.moduleCallMemory
         functionEntryResources.allocationResources.resultBlock
         model.zeroOffset model.fullBitfield
@@ -746,7 +684,7 @@ theorem ofInitializationAssignment
       initialization.initializeModule.assignResult
   have casted :
       ClightSemantics.CastedValue model
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         initialization.initializeModule.convertedValue :=
     assignmentLaws.castedAfterCast
       initialization.initializeModule.castResult
@@ -764,21 +702,6 @@ Any exact call-and-assignment resource targeting `res` supplies the new
 readable canonical result value after its final store.
 -/
 theorem ofCallAssignment
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
     {model : ClightSemantics.Model}
     {allocator : ClightSemantics.LocalAllocator model}
     {initialMemory : model.Memory}
@@ -813,7 +736,7 @@ theorem ofCallAssignment
   subst targetIdentifier
   have assignmentEq :
       model.assign
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         callMemory functionEntryResources.allocationResources.resultBlock
         model.zeroOffset model.fullBitfield assignment.convertedValue
         finalMemory := by
@@ -824,7 +747,7 @@ theorem ofCallAssignment
       offset_eq, bitfield_eq] using assignment.assignResult
   have casted :
       ClightSemantics.CastedValue model
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         assignment.convertedValue :=
     assignmentLaws.castedAfterCast assignment.castResult
   exact {
@@ -836,5 +759,7 @@ theorem ofCallAssignment
           assignmentEq)
     casted
   }
+
+end ResultIdentifierEq
 
 end CertiLean.EmitC.GeneratedMainResultPreservation

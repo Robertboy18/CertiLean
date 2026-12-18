@@ -433,8 +433,7 @@ theorem ofType_objectPointer
   simp [Surface.CType.leanObjectPointer, ToClight.ofType,
     OwnershipHeaderClight.objectPointerType,
     RuntimeHeaderClight.objectPointerType,
-    InitializationHeaderClight.objectPointerType,
-    GeneratedMain.objectPointerType, ToClight.pointerType,
+    InitializationHeaderClight.objectPointerType, ToClight.pointerType,
     Bind.bind, Pure.pure, Except.bind, Except.pure]
 
 /-- Checked translation of either single-increment function prototype. -/

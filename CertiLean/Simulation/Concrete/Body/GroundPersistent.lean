@@ -361,6 +361,25 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Global
 open CertiLean.EmitC
 
+section GroundConstructorObjectHeaderRelation
+
+variable
+    {moduleName : Lean.Name}
+    {declarationNames : Array Lean.Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtime : Resolve.RuntimeBoundary}
+    {header : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    (certificate :
+      Certificate moduleName declarationNames output
+        resolved runtime LP64ClightContext.context header main)
+    {memory : Memory.State}
+    (initialized : initialMemory certificate.program = some memory)
+
+include moduleName declarationNames output resolved runtime header main certificate memory
+    initialized
+
 /--
 **A constructor static of the initial memory is a persistent constructor object.** In the
 initial memory of an LP64 complete-program certificate, the block of a `const` `lean_ctor_object`
@@ -376,18 +395,6 @@ header relation with:
   writable, since `Genv.init_mem` drops the permission of a read-only global to readable.
 -/
 theorem Certificate.groundConstructorObject_headerRelation
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certificate :
-      Certificate moduleName declarationNames output
-        resolved runtime LP64ClightContext.context header main)
-    {memory : Memory.State}
-    (initialized : initialMemory certificate.program = some memory)
     {definition : Surface.GlobalDefinition} {initializer : Surface.Initializer}
     {objectHeader : ToClight.ObjectHeader} {objects : List ToClight.GroundWord}
     (itemMember : .globalDefinition definition ∈ certificate.surfaceUnit.items)
@@ -469,18 +476,6 @@ of the static satisfies the header relation of `⟨.uncounted, m_tag, m_other⟩
 object fields, no `size_t` field and the other words as scalar bytes, in persistent storage.
 -/
 theorem Certificate.persistentConstructor?_headerRelation
-    {moduleName : Lean.Name}
-    {declarationNames : Array Lean.Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    (certificate :
-      Certificate moduleName declarationNames output
-        resolved runtime LP64ClightContext.context header main)
-    {memory : Memory.State}
-    (initialized : initialMemory certificate.program = some memory)
     {name : String} {objectHeader : ToClight.ObjectHeader} {objects : List ToClight.GroundWord}
     (read : ToClight.persistentConstructor? certificate.surfaceUnit.items name =
       some (objectHeader, objects)) :
@@ -499,5 +494,7 @@ theorem Certificate.persistentConstructor?_headerRelation
       initializer_eq object_eq conditions compactSize_eq
   cases identifier_eq
   exact ⟨block, symbol, valid, relation⟩
+
+end GroundConstructorObjectHeaderRelation
 
 end CertiLean.EmitC.Program

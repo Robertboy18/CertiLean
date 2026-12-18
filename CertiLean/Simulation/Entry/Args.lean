@@ -529,13 +529,9 @@ inductive GeneratedBoxedArgumentMemoryResources
           tailClightStatements)
         initialMemory finalMemory
 
-/--
-One post-entry `_args` value certificate is sufficient for the complete
-generated declaration prefix. Checked lowering proves that every destination
-has a different source name and Clight identifier; distinct local allocation
-and assignment separation then preserve the shared pointer after each store.
--/
-theorem GeneratedBoxedArgumentStoreResources.memoryResources
+section MemoryResources
+
+variable
     {directContext : Direct.Context}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
@@ -557,6 +553,18 @@ theorem GeneratedBoxedArgumentStoreResources.memoryResources
     (argumentIdentifier :
       clightContext.identifier "_args" =
         some generatedLocal.binding.identifier)
+
+include directContext model clightContext bindingLoweringState generatedLocal locals arrayBlock
+    arrayOffset clightSuffix entries surfaceStatements initialLoweringState finalLoweringState
+    clightStatements initialMemory finalMemory sourceIdentifiersInjective argumentIdentifier
+
+/--
+One post-entry `_args` value certificate is sufficient for the complete
+generated declaration prefix. Checked lowering proves that every destination
+has a different source name and Clight identifier; distinct local allocation
+and assignment separation then preserve the shared pointer after each store.
+-/
+theorem GeneratedBoxedArgumentStoreResources.memoryResources
     (separation :
       ClightSemantics.AssignmentSeparation model)
     (blocksInjective :
@@ -631,27 +639,6 @@ preservation of a full-width pointer read across a full-width pointer store
 to a distinct local block.
 -/
 theorem GeneratedBoxedArgumentStoreResources.memoryResourcesWithPointerLaws
-    {directContext : Direct.Context}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {bindingLoweringState : ToClight.State}
-    {generatedLocal :
-      SemanticBridge.GeneratedLocalBindingCertificate clightContext
-        bindingLoweringState (.pointer .leanObjectPointer) "_args"}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {arrayBlock : model.Block}
-    {arrayOffset : model.Offset}
-    {clightSuffix : List Clight.Statement}
-    {entries : List (Lean.Compiler.LCNF.Param .impure × Nat)}
-    {surfaceStatements : List Surface.Statement}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {clightStatements : List Clight.Statement}
-    {initialMemory finalMemory : model.Memory}
-    (sourceIdentifiersInjective :
-      clightContext.SourceIdentifiersInjective)
-    (argumentIdentifier :
-      clightContext.identifier "_args" =
-        some generatedLocal.binding.identifier)
     (pointerMemoryLaws :
       ClightSemantics.PointerMemoryLaws model)
     (blocksInjective :
@@ -759,12 +746,11 @@ theorem GeneratedBoxedArgumentStoreResources.memoryResourcesWithPointerLaws
               (inductionHypothesis tailLowering nextArgumentCertificate)
               tailNonempty
 
-/--
-The exact singleton boxed entry plus the checked CompCert pointer and
-allocation laws provide every memory-side premise for the complete generated
-unpacking prefix.
--/
-theorem GeneratedBoxedArgumentStoreResources.memoryResourcesOfSingletonFunctionEntry
+end MemoryResources
+
+section MemoryResourcesOfSingletonFunctionEntry
+
+variable
     {directContext : Direct.Context}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
@@ -790,6 +776,18 @@ theorem GeneratedBoxedArgumentStoreResources.memoryResourcesOfSingletonFunctionE
     (argumentIdentifier :
       clightContext.identifier "_args" =
         some generatedLocal.binding.identifier)
+
+include directContext model clightContext bindingLoweringState generatedLocal allocator function
+    arguments callMemory initialMemory finalMemory locals temps arrayBlock arrayOffset clightSuffix
+    entries surfaceStatements initialLoweringState finalLoweringState clightStatements
+    sourceIdentifiersInjective argumentIdentifier
+
+/--
+The exact singleton boxed entry plus the checked CompCert pointer and
+allocation laws provide every memory-side premise for the complete generated
+unpacking prefix.
+-/
+theorem GeneratedBoxedArgumentStoreResources.memoryResourcesOfSingletonFunctionEntry
     (pointerMemoryLaws :
       ClightSemantics.PointerMemoryLaws model)
     (entryBlocksInjective :
@@ -859,31 +857,6 @@ the incoming pointer there, and scalar readback makes it available to the
 first generated declaration.
 -/
 theorem GeneratedBoxedArgumentStoreResources.memoryResourcesOfFunctionEntry1
-    {directContext : Direct.Context}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {bindingLoweringState : ToClight.State}
-    {generatedLocal :
-      SemanticBridge.GeneratedLocalBindingCertificate clightContext
-        bindingLoweringState (.pointer .leanObjectPointer) "_args"}
-    {allocator : ClightSemantics.LocalAllocator model}
-    {function : Clight.Function}
-    {arguments : List model.Value}
-    {callMemory initialMemory finalMemory : model.Memory}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {arrayBlock : model.Block}
-    {arrayOffset : model.Offset}
-    {clightSuffix : List Clight.Statement}
-    {entries : List (Lean.Compiler.LCNF.Param .impure × Nat)}
-    {surfaceStatements : List Surface.Statement}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {clightStatements : List Clight.Statement}
-    (sourceIdentifiersInjective :
-      clightContext.SourceIdentifiersInjective)
-    (argumentIdentifier :
-      clightContext.identifier "_args" =
-        some generatedLocal.binding.identifier)
     (separation :
       ClightSemantics.AssignmentSeparation model)
     (blocksInjective :
@@ -926,6 +899,8 @@ theorem GeneratedBoxedArgumentStoreResources.memoryResourcesOfFunctionEntry1
     resources.memoryResources sourceIdentifiersInjective
       argumentIdentifier separation blocksInjective
       argumentCastedValue lowering argumentCertificate
+
+end MemoryResourcesOfSingletonFunctionEntry
 
 /--
 One store-lowering certificate plus the memory-side
@@ -1111,12 +1086,9 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsExecutionResourcesOfSingle
   exact
     ⟨finalMemory, memoryResources.executionResources lowering⟩
 
-/--
-For a successful real boxed function emission at `placement`, the emitted boxed-argument
-declarations lower with stores into the generated `_args` local: the declarations are emitted
-from the outer prefix of the placement, and `_args` is bound in the parameter state.
--/
-theorem BoxedEntryEmission.storeLowering
+section StoreLowering
+
+variable
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :
@@ -1147,6 +1119,17 @@ theorem BoxedEntryEmission.storeLowering
     {label : Clight.Ident}
     {placement :
       SemanticBridge.GeneratedFunctionJoinPlacement generated label}
+
+include rt model resultRelation directContext clightContext basicInitialLoweringState functionEntry
+    lowered bodyContinuation targetLocals targetTemps targetMemory sourceJoins sourceState target
+    sourceResult bodyTail simulation generated label placement
+
+/--
+For a successful real boxed function emission at `placement`, the emitted boxed-argument
+declarations lower with stores into the generated `_args` local: the declarations are emitted
+from the outer prefix of the placement, and `_args` is bound in the parameter state.
+-/
+theorem BoxedEntryEmission.storeLowering
     {baseContext : Direct.Context}
     {declaration : Lean.Compiler.LCNF.Decl .impure}
     {info : Direct.FunctionInfo}
@@ -1212,36 +1195,6 @@ automatically. Consequently, memory-side resources alone determine the
 execution resources for the emitted outer prefix.
 -/
 theorem GeneratedBoxedArgumentMemoryResources.emittedExecutionResources
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {resultRelation :
-      ExecResult rt → ClightSemantics.State model → Prop}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {basicInitialLoweringState : ToClight.State}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {lowered : ToClight.LoweredFunction}
-    {bodyContinuation :
-      ClightSemantics.Continuation model}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {targetMemory : model.Memory}
-    {sourceJoins : JoinEnv}
-    {sourceState : rt.State}
-    {target : Lean.Compiler.LCNF.FunDecl .impure}
-    {sourceResult : ExecResult rt}
-    {bodyTail : List Clight.Statement}
-    {simulation :
-      SemanticBridge.BasicBlockSimulation resultRelation directContext
-        clightContext basicInitialLoweringState functionEntry
-        lowered.function bodyContinuation targetLocals targetTemps
-        targetMemory sourceJoins sourceState target.value sourceResult
-        bodyTail}
-    {generated :
-      SemanticBridge.GeneratedCodeBodySimulation simulation}
-    {label : Clight.Ident}
-    {placement :
-      SemanticBridge.GeneratedFunctionJoinPlacement generated label}
     {continuation : ClightSemantics.Continuation model}
     {entryLocals : ClightSemantics.LocalEnvironment model}
     {entryTemps : ClightSemantics.TempEnvironment model}
@@ -1295,6 +1248,8 @@ theorem GeneratedBoxedArgumentMemoryResources.emittedExecutionResources
   exact
     memoryResources.executionResources
       (BoxedEntryEmission.storeLowering (placement := placement) emission)
+
+end StoreLowering
 
 /--
 The memory premises of a boxed entry whose `_args` local has type `clightType`, whose entry

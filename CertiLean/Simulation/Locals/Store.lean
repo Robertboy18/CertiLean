@@ -705,8 +705,9 @@ noncomputable def ofScalarStore
   convertedRelated :=
     castCompatibility.preserves sourceRelated cast
 
-/-- The generated parameter local evaluates at the exact scalar store slot. -/
-theorem evalLeft
+section EvalLeft
+
+variable
     {primitives : Runtime.Primitives}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
@@ -720,6 +721,12 @@ theorem evalLeft
     {memory memory' : model.Memory}
     {parameter : Param .impure}
     {sourceValue : Runtime.Value}
+
+include primitives model clightContext refinement directContext loweringState targetLocals
+    targetTemps sourceState memory memory' parameter sourceValue
+
+/-- The generated parameter local evaluates at the exact scalar store slot. -/
+theorem evalLeft
     (assignment :
       JumpParameterAssignment refinement directContext
         loweringState targetLocals targetTemps sourceState memory memory'
@@ -732,19 +739,6 @@ theorem evalLeft
 
 /-- The stored type is exactly the type of the generated local lvalue. -/
 theorem assignLocal
-    {primitives : Runtime.Primitives}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {refinement :
-      JumpRuntimeRefinement (Runtime.model primitives) model clightContext}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {sourceState : Runtime.State}
-    {memory memory' : model.Memory}
-    {parameter : Param .impure}
-    {sourceValue : Runtime.Value}
     (assignment :
       JumpParameterAssignment refinement directContext
         loweringState targetLocals targetTemps sourceState memory memory'
@@ -756,6 +750,8 @@ theorem assignLocal
   simpa [ToClight.localExpr, assignment.generatedLocal.kind,
     Clight.Expr.typeOf] using
     assignment.assignment
+
+end EvalLeft
 
 end JumpParameterAssignment
 

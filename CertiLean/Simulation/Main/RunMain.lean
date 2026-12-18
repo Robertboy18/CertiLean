@@ -51,7 +51,7 @@ theorem fundef_type
     (context : ToClight.Context) :
     ClightSemantics.fundefType
         (RuntimeHeaderClight.externalFundef context (RunMainHeaderClight.spec context)) =
-      .function (argumentTypes context) (GeneratedMain.objectPointerType context)
+      .function (argumentTypes context) (InitializationHeaderClight.objectPointerType context)
         Clight.defaultCallingConvention := by
   rfl
 
@@ -110,7 +110,7 @@ structure ResolvedTarget
   target :
     GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
       memory headerCertificate.identifier (argumentTypes context)
-      (GeneratedMain.objectPointerType context) Clight.defaultCallingConvention
+      (InitializationHeaderClight.objectPointerType context) Clight.defaultCallingConvention
   calledFunction_eq :
     target.calledFunction =
       RuntimeHeaderClight.externalFundef context (RunMainHeaderClight.spec context)
@@ -470,11 +470,9 @@ structure GeneratedMainArgumentReadiness
       (GeneratedMain.argumentVectorType context.target.charSignedness)
       argvValue
 
-/--
-Read back the value stored by `argv = lean_setup_args(argc, argv)` and carry
-both generated-main arguments to the later run-main call.
--/
-theorem GeneratedMainArgumentReadiness.ofSetupAssignment
+section OfSetupAssignment
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -492,6 +490,12 @@ theorem GeneratedMainArgumentReadiness.ofSetupAssignment
       GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
     {model : ClightSemantics.Model}
     {allocator : ClightSemantics.LocalAllocator model}
+
+/--
+Read back the value stored by `argv = lean_setup_args(argc, argv)` and carry
+both generated-main arguments to the later run-main call.
+-/
+theorem GeneratedMainArgumentReadiness.ofSetupAssignment
     {initialMemory setupCallMemory setupAssignmentMemory memory :
       model.Memory}
     (resources :
@@ -570,23 +574,6 @@ initialization-prefix execution. The value indexed here is the converted value
 actually stored into the `argv` local by the setup call's assignment.
 -/
 theorem GeneratedMainArgumentReadiness.ofInitializationPrefix
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
-    {model : ClightSemantics.Model}
-    {allocator : ClightSemantics.LocalAllocator model}
     {initialMemory memory : model.Memory}
     (resources :
       GeneratedMainSimulation.GeneratedMainFunctionEntryResources data
@@ -637,23 +624,6 @@ Recover the exact generated-main argument evaluation from the values readable
 at the run-main call.
 -/
 theorem ArgumentExecution.ofGeneratedMain_nonempty
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
-    {model : ClightSemantics.Model}
-    {allocator : ClightSemantics.LocalAllocator model}
     {initialMemory memory : model.Memory}
     (resources :
       GeneratedMainSimulation.GeneratedMainFunctionEntryResources data
@@ -692,6 +662,8 @@ theorem ArgumentExecution.ofGeneratedMain_nonempty
     argcCasted := readiness.argcCasted
     argvCasted := readiness.argvCasted
   }⟩
+
+end OfSetupAssignment
 
 /--
 Administrative memory relation after the callback has returned. The pinned
@@ -850,7 +822,8 @@ noncomputable def ExternalExecution.assignmentResources
     {finalMemory : model.Memory}
     {left : Clight.Expr}
     (castResult :
-      model.cast callback.resultValue (GeneratedMain.objectPointerType context) left.typeOf
+      model.cast callback.resultValue
+        (InitializationHeaderClight.objectPointerType context) left.typeOf
         execution.finalMemory =
       some callback.resultValue)
     (block : model.Block)
@@ -873,7 +846,7 @@ noncomputable def ExternalExecution.assignmentResources
         GeneratedMain.argvExpression context.target.charSignedness
           argvIdentifier
       ]
-      (argumentTypes context) (GeneratedMain.objectPointerType context)
+      (argumentTypes context) (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention left := by
   let target :=
     resolvedTarget (temps := temps) adapter headerCertificate
@@ -888,7 +861,8 @@ noncomputable def ExternalExecution.assignmentResources
     exact
       execution.calleeSteps result caller locals temps
         (.sequence
-          (.assign left (.tempVariable result (GeneratedMain.objectPointerType context)))
+          (.assign left
+            (.tempVariable result (InitializationHeaderClight.objectPointerType context)))
           continuation)
   · exact evaluateLeft
   · exact castResult
@@ -980,8 +954,9 @@ structure IdentifierAgreement
     successEq.runMainFunctionIdentifier =
       headerCertificate.identifier
 
-/-- Identifier agreement follows from injectivity of successful lookup. -/
-theorem IdentifierAgreement.ofCertificates
+section OfCertificates
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -999,6 +974,11 @@ theorem IdentifierAgreement.ofCertificates
       GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
     (successEq :
       GeneratedMainSimulation.RunAfterInitializationLoweringData data)
+
+include successEq
+
+/-- Identifier agreement follows from injectivity of successful lookup. -/
+theorem IdentifierAgreement.ofCertificates
     (headerCertificate :
       RunMainHeaderClight.HeaderBoundaryCertificate context header) :
     IdentifierAgreement successEq headerCertificate := by
@@ -1040,23 +1020,6 @@ refinement, and the two argument-location preservation chains remain as
 semantic inputs beyond that prefix.
 -/
 theorem assignmentWithResultResources_nonempty
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    {data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData certificate}
-    (successEq :
-      GeneratedMainSimulation.RunAfterInitializationLoweringData data)
     {model : ClightSemantics.Model}
     {allocator : ClightSemantics.LocalAllocator model}
     {initialMemory callMemory finalMemory : model.Memory}
@@ -1098,10 +1061,10 @@ theorem assignmentWithResultResources_nonempty
     (temps : ClightSemantics.TempEnvironment model)
     (resultCasted :
       ClightSemantics.CastedValue model
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         callback.resultValue)
     (assignResult :
-      model.assign (GeneratedMain.objectPointerType context)
+      model.assign (InitializationHeaderClight.objectPointerType context)
         externalExecution.finalMemory
         functionEntryResources.allocationResources.resultBlock
         model.zeroOffset model.fullBitfield callback.resultValue
@@ -1130,7 +1093,7 @@ theorem assignmentWithResultResources_nonempty
               EntryAdapter.signedIntType,
               GeneratedMain.argumentVectorType context.target.charSignedness
             ]
-            (GeneratedMain.objectPointerType context)
+            (InitializationHeaderClight.objectPointerType context)
             Clight.defaultCallingConvention
             (GeneratedMain.resultExpression context
               successEq.resultIdentifier) //
@@ -1155,7 +1118,7 @@ theorem assignmentWithResultResources_nonempty
       (by decide) (by decide) (by decide) (by decide)
   have castResult :
       model.cast callback.resultValue
-          (GeneratedMain.objectPointerType context)
+          (InitializationHeaderClight.objectPointerType context)
           (GeneratedMain.resultExpression context
             data.resultIdentifier).typeOf
           externalExecution.finalMemory =
@@ -1203,7 +1166,7 @@ theorem assignmentWithResultResources_nonempty
           EntryAdapter.signedIntType,
           GeneratedMain.argumentVectorType context.target.charSignedness
         ]
-        (GeneratedMain.objectPointerType context)
+        (InitializationHeaderClight.objectPointerType context)
         Clight.defaultCallingConvention
         (GeneratedMain.resultExpression context
           successEq.resultIdentifier) := by
@@ -1249,5 +1212,7 @@ theorem assignmentWithResultResources_nonempty
     }
     · rfl
     · rfl⟩⟩
+
+end OfCertificates
 
 end CertiLean.EmitC.GeneratedMainRunMainExecution

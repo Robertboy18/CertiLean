@@ -560,9 +560,9 @@ structure JumpTargetExecution
     Clight.Statement.sourceSeq bodyStatements =
       Clight.Statement.sourceSeq targetStatements
 
-/-- The checked lowering of the surface jump assignments followed by `goto surfaceLabel` is the assignments' Clight
-statements followed by `goto execution.label`, ending in `finalLoweringState`. -/
-theorem JumpTargetExecution.lowering
+section Lowering
+
+variable
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
     {initialLoweringState finalLoweringState : ToClight.State}
@@ -579,6 +579,14 @@ theorem JumpTargetExecution.lowering
     {surfaceLabel : String}
     {sourceTail : List Clight.Statement}
     {bodyStatements targetStatements : List Clight.Statement}
+
+include model clightContext initialLoweringState finalLoweringState functionEntry function
+    continuation bodyContinuation initialLocals finalLocals initialTemps finalTemps initialMemory
+    finalMemory surfaceAssignments surfaceLabel sourceTail bodyStatements targetStatements
+
+/-- The checked lowering of the surface jump assignments followed by `goto surfaceLabel` is the assignments' Clight
+statements followed by `goto execution.label`, ending in `finalLoweringState`. -/
+theorem JumpTargetExecution.lowering
     (execution :
       JumpTargetExecution model clightContext
         initialLoweringState finalLoweringState
@@ -605,22 +613,6 @@ theorem JumpTargetExecution.lowering
 /-- The Clight jump assignments followed by `goto execution.label` and `sourceTail` step, with the assignments' traces,
 to the execution of `targetStatements` in the body continuation with the final locals, temporaries and memory. -/
 theorem JumpTargetExecution.targetExecution
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {function : Clight.Function}
-    {continuation bodyContinuation :
-      ClightSemantics.Continuation model}
-    {initialLocals finalLocals :
-      ClightSemantics.LocalEnvironment model}
-    {initialTemps finalTemps :
-      ClightSemantics.TempEnvironment model}
-    {initialMemory finalMemory : model.Memory}
-    {surfaceAssignments : List Surface.Statement}
-    {surfaceLabel : String}
-    {sourceTail : List Clight.Statement}
-    {bodyStatements targetStatements : List Clight.Statement}
     (execution :
       JumpTargetExecution model clightContext
         initialLoweringState finalLoweringState
@@ -669,6 +661,8 @@ theorem JumpTargetExecution.targetExecution
             (functionEntry := functionEntry) hlookup))
   simpa only [List.append_assoc, List.singleton_append] using
     execution.assignments.execution.trans hgoto
+
+end Lowering
 
 /--
 A start-label target execution as a jump target execution: the prefix is the jump's assignment
@@ -893,11 +887,9 @@ structure GeneratedCodeBodySimulation
         simulation.finalLoweringState =
       .ok (bodyTail, joinsFinalLoweringState)
 
-/--
-The actual lowered generated body is the same executable Clight sequence as
-the recursive basic-block simulation followed by its nested join labels.
--/
-theorem GeneratedCodeBodySimulation.bodyShape
+section BodyShape
+
+variable
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
     {resultRelation :
@@ -921,6 +913,16 @@ theorem GeneratedCodeBodySimulation.bodyShape
         basicInitialLoweringState functionEntry function continuation
         targetLocals targetTemps targetMemory
         sourceJoins sourceState code sourceResult bodyTail}
+
+include rt model resultRelation directContext clightContext basicInitialLoweringState functionEntry
+    function continuation targetLocals targetTemps targetMemory sourceJoins sourceState code
+    sourceResult bodyTail simulation
+
+/--
+The actual lowered generated body is the same executable Clight sequence as
+the recursive basic-block simulation followed by its nested join labels.
+-/
+theorem GeneratedCodeBodySimulation.bodyShape
     (generated :
       GeneratedCodeBodySimulation simulation) :
     Clight.Statement.sourceSeq generated.labelBodyStatements =
@@ -939,29 +941,6 @@ simulation's target state: the lowered body is the basic block followed by its j
 (`bodyShape`), which the simulation executes.
 -/
 theorem GeneratedCodeBodySimulation.execution_of_prefix
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {resultRelation :
-      ExecResult rt → ClightSemantics.State model → Prop}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {basicInitialLoweringState : ToClight.State}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {function : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {targetLocals : ClightSemantics.LocalEnvironment model}
-    {targetTemps : ClightSemantics.TempEnvironment model}
-    {targetMemory : model.Memory}
-    {sourceJoins : JoinEnv}
-    {sourceState : rt.State}
-    {code : Code .impure}
-    {sourceResult : ExecResult rt}
-    {bodyTail : List Clight.Statement}
-    {simulation :
-      BasicBlockSimulation resultRelation directContext clightContext
-        basicInitialLoweringState functionEntry function continuation
-        targetLocals targetTemps targetMemory
-        sourceJoins sourceState code sourceResult bodyTail}
     (generated :
       GeneratedCodeBodySimulation simulation)
     {start : ClightSemantics.State model} {prefixTraces : List model.Trace}
@@ -974,5 +953,7 @@ theorem GeneratedCodeBodySimulation.execution_of_prefix
       ClightSemantics.Steps model functionEntry start traces simulation.targetState :=
   ⟨prefixTraces ++ simulation.traces,
     prefixExecution.trans (by rw [generated.bodyShape]; exact simulation.targetExecution)⟩
+
+end BodyShape
 
 end CertiLean.EmitC.SemanticBridge

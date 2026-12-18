@@ -50,6 +50,8 @@ simulation of a chain, `ScalarSetChain.writableRecursive`, and
 `Heap/ScalarSet.lean` the framed one). `ScalarSetChain.strip target code`
 computes the tail of the longest such chain at the front of `code`, and
 `ScalarSetChain.strip_chain` proves that `code` is a chain to it.
+`CertiLean.Runtime.ScalarSet.exists_constructor` inverts a scalar set at
+every byte order into its constructor object, scalar and stored bytes.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -88,12 +90,9 @@ def ScalarAreaWritable
     ConstructorScalarSuffixWritable objectFields.length usizeFields.length
       scalarBytes.length memory (allocation.embedding address)
 
-/--
-Writing scalar bytes into the constructor object at `address`, paired with a
-target store, keeps `ScalarAreaWritable`: the object keeps its field counts and
-scalar area length, and a store keeps every writable access.
--/
-theorem ScalarAreaWritable.replaceObject_withScalarBytes
+section ReplaceObjectWithScalarBytes
+
+variable
     {allocation : BlockAllocation}
     {sourceState : CertiLean.Runtime.State}
     {memory storedMemory : Memory.State}
@@ -102,6 +101,15 @@ theorem ScalarAreaWritable.replaceObject_withScalarBytes
     {object : CertiLean.Runtime.HeapObject}
     {objectFields : List CertiLean.Runtime.Value}
     {usizeFields : List UInt64}
+
+include allocation sourceState memory storedMemory target address object objectFields usizeFields
+
+/--
+Writing scalar bytes into the constructor object at `address`, paired with a
+target store, keeps `ScalarAreaWritable`: the object keeps its field counts and
+scalar area length, and a store keeps every writable access.
+-/
+theorem ScalarAreaWritable.replaceObject_withScalarBytes
     {scalarBytes bytes : List UInt8}
     {offset : Nat}
     {chunk : Clight.MemoryChunk}
@@ -148,14 +156,6 @@ with a target store, keeps `ScalarAreaWritable`: the object keeps its field
 counts and scalar area length, and a store keeps every writable access.
 -/
 theorem ScalarAreaWritable.replaceObject_withUSizeField
-    {allocation : BlockAllocation}
-    {sourceState : CertiLean.Runtime.State}
-    {memory storedMemory : Memory.State}
-    {target : FVarId}
-    {address : CertiLean.Runtime.Address}
-    {object : CertiLean.Runtime.HeapObject}
-    {objectFields : List CertiLean.Runtime.Value}
-    {usizeFields : List UInt64}
     {scalarBytes : List UInt8}
     {index : Nat}
     {word : UInt64}
@@ -195,6 +195,8 @@ theorem ScalarAreaWritable.replaceObject_withUSizeField
       readLookup
     rw [CertiLean.Runtime.Heap.insert_other _ _ _ _ same] at otherLookup
     exact (writable sourceRead otherLookup readPayload).ofStore stored
+
+end ReplaceObjectWithScalarBytes
 
 /--
 `WritableLocatedRecursiveWith frame readback … target code` holds when, under the root premises of
@@ -264,12 +266,9 @@ abbrev WritableLocatedRecursive
     directContext lowered functionContinuation executionContinuation targetLocals rootAllocation
     sourceJoins sourceResult target code
 
-/-- `WritableLocatedRecursiveWith` holds when, from the root premises of the frame
-(`RootFrame.Premises`), every located entry with the scalar readback relation when `readback`
-is `true`, a writable scalar area of `target`, a typed source state, a world that the root
-allocation extends and a memory preserving the frame (`RootFrame.Preserves`) has the recursive
-simulation of every source execution. -/
-theorem WritableLocatedRecursiveWith.intro
+section Intro
+
+variable
     {frame : Option RootFrame}
     {readback : Bool}
     {program : CheckedProgram}
@@ -287,6 +286,17 @@ theorem WritableLocatedRecursiveWith.intro
     {sourceResult : ExecResult (Runtime.model primitives)}
     {target : FVarId}
     {code : Code .impure}
+
+include frame readback program runtime primitives projectionIds directContext lowered
+    functionContinuation executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+    target code
+
+/-- `WritableLocatedRecursiveWith` holds when, from the root premises of the frame
+(`RootFrame.Premises`), every located entry with the scalar readback relation when `readback`
+is `true`, a writable scalar area of `target`, a typed source state, a world that the root
+allocation extends and a memory preserving the frame (`RootFrame.Preserves`) has the recursive
+simulation of every source execution. -/
+theorem WritableLocatedRecursiveWith.intro
     (recursive :
       ∀ {loweringState : ToClight.State}
         {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
@@ -334,23 +344,6 @@ with the scalar readback relation when `readback` is `true`, a writable scalar a
 a typed source state, a world that the root allocation extends and a memory preserving the frame
 (`RootFrame.Preserves`). -/
 theorem WritableLocatedRecursiveWith.elim
-    {frame : Option RootFrame}
-    {readback : Bool}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {target : FVarId}
-    {code : Code .impure}
     (recursive :
       WritableLocatedRecursiveWith frame readback program runtime primitives projectionIds
         directContext lowered functionContinuation executionContinuation targetLocals
@@ -389,6 +382,8 @@ theorem WritableLocatedRecursiveWith.elim
   · exact recursive located scalars writable typed extension execution
   · exact recursive premises.1 premises.2.1 premises.2.2.1 premises.2.2.2 located scalars
       writable typed extension preserved execution
+
+end Intro
 
 /-- A memory that preserves the reserved blocks of `frame` keeps doing so across a later memory
 that preserves every block set avoided by a world `allocation` extending `rootAllocation` and
@@ -560,7 +555,60 @@ theorem ScalarSetChain.strip_chain (target : FVarId) :
   | .inc .. | .dec .. | .del .. => .nil
   | .fun _ _ purity => nomatch purity
 
+/--
+Every scalar set, at every byte order, writes the stored bytes of a scalar of
+its type into the scalar area of a constructor object on the heap: the object
+is `.heap address`, the value is `.scalar scalar`, the word index is the
+number of object and `size_t` fields, the bytes fit in the scalar area, and
+the later state replaces the object with its bytes written at `offset`.
+-/
+theorem _root_.CertiLean.Runtime.ScalarSet.exists_constructor
+    {byteOrder sourceObject wordIndex offset sourceValue type sourceState laterState}
+    (setStep :
+      CertiLean.Runtime.ScalarSet byteOrder sourceObject wordIndex offset
+        sourceValue type sourceState laterState) :
+    ∃ (address : CertiLean.Runtime.Address)
+      (object : CertiLean.Runtime.HeapObject)
+      (objectFields : List CertiLean.Runtime.Value)
+      (usizeFields : List UInt64)
+      (scalarBytes : List UInt8)
+      (scalar : CertiLean.Runtime.Scalar)
+      (bytes : List UInt8),
+      sourceObject = .heap address ∧
+        sourceValue = .scalar scalar ∧
+        sourceState.heap address = some object ∧
+        object.payload =
+          .constructor objectFields usizeFields scalarBytes ∧
+        wordIndex = objectFields.length + usizeFields.length ∧
+        scalar.MatchesType type ∧
+        scalar.storedBytes? byteOrder = some bytes ∧
+        offset + bytes.length ≤ scalarBytes.length ∧
+        laterState =
+          sourceState.replaceObject address
+            (object.withScalarBytes offset bytes) := by
+  cases setStep with
+  | constructor lookup payload index typeMatch stored bound =>
+      exact
+        ⟨_, _, _, _, _, _, _, rfl, rfl, lookup, payload, index, typeMatch,
+          stored, bound, rfl⟩
+
 namespace LocatedEntryRelation
+
+section ExistsScalarSetStep
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
 
 /--
 The step of `sset objectId[wordIndex, offset] : type := valueId; next` for
@@ -587,16 +635,6 @@ Both located entries are anchored at the same lexical root `root` and the same C
 `clightTail`, both arbitrary.
 -/
 theorem exists_scalarSetStep
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -693,31 +731,7 @@ theorem exists_scalarSetStep
     exact setStep
   obtain ⟨address, object, objectFields, usizeFields, scalarBytes, scalar,
       bytes, rfl, rfl, lookup, payload, index, typeMatch, stored, bound,
-      rfl⟩ :
-      ∃ (address : CertiLean.Runtime.Address)
-        (object : CertiLean.Runtime.HeapObject)
-        (objectFields : List CertiLean.Runtime.Value)
-        (usizeFields : List UInt64)
-        (scalarBytes : List UInt8)
-        (scalar : CertiLean.Runtime.Scalar)
-        (bytes : List UInt8),
-        sourceObject = .heap address ∧
-          sourceValue = .scalar scalar ∧
-          sourceState.heap address = some object ∧
-          object.payload =
-            .constructor objectFields usizeFields scalarBytes ∧
-          wordIndex = objectFields.length + usizeFields.length ∧
-          scalar.MatchesType type ∧
-          scalar.storedBytes? .little = some bytes ∧
-          offset + bytes.length ≤ scalarBytes.length ∧
-          laterState =
-            sourceState.replaceObject address
-              (object.withScalarBytes offset bytes) := by
-    cases littleStep with
-    | constructor lookup payload index typeMatch stored bound =>
-        exact
-          ⟨_, _, _, _, _, _, _, rfl, rfl, lookup, payload, index, typeMatch,
-            stored, bound, rfl⟩
+      rfl⟩ := littleStep.exists_constructor
   rcases located.entry.lexicalEntry with ⟨lexicalEntry⟩
   have objectInScope : lexicalEntry.scope.variables objectId := by
     cases lexicalEntry.ready
@@ -974,16 +988,6 @@ and its emitted names, `setterHeader` the header certificate of the external
 The step is `exists_scalarSetStep`.
 -/
 theorem scalarSetRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {frame : Option RootFrame}
     {readback : Bool}
     {program : CheckedProgram}
@@ -1068,16 +1072,6 @@ Both located entries are anchored at the same lexical root `root` and the same C
 `clightTail`, both arbitrary.
 -/
 theorem exists_usizeSetStep
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -1416,16 +1410,6 @@ external `lean_ctor_set_usize`. `indexFit` is the condition of
 `ScalarSetChain.usizeSet`. The step is `exists_usizeSetStep`.
 -/
 theorem usizeSetRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {frame : Option RootFrame}
     {readback : Bool}
     {program : CheckedProgram}
@@ -1479,6 +1463,8 @@ theorem usizeSetRecursive
         fun reserved avoids _ => storeFrame reserved avoids)
       nextExecution
   exact extend child
+
+end ExistsScalarSetStep
 
 end LocatedEntryRelation
 

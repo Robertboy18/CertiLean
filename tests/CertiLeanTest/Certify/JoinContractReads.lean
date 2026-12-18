@@ -30,9 +30,14 @@ for every such body that also calls Nat arithmetic of `lean.h`,
   `stampAfter` compares both fields of two stamps before the addition: the route takes these bodies
   too (`JoinShaped.callsCandidate` admits Nat arithmetic beside the field reads) and their
   `certified.refines` is `HeaderNatArithScalarShapedCallRefines`;
-* `stampNext` compares the result of its `Nat.add` and releases it with a `dec`, and `stampBump`
-  also reads the closed term of an `Int` literal: the route does not take these bodies and they
-  keep the rejection of the callee route.
+* `stampNext` compares the result of its `Nat.add` and releases it with a `dec`: the join route
+  does not take it, and the contract module route takes it at the inline-closure header as a body
+  whose field reads in front are followed by checked drops (`EndToEnd.countedReadsBody`), for
+  which `Closing.Input.CalleeEntryReady.countedDropsNatArithReadsCallRefines_linked` gives
+  `HeaderCountedDropsNatArithScalarCallRefines` for every program and such body;
+  `stampNext.certified.refines` is that claim;
+* `stampBump` also reads the closed term of an `Int` literal and an `Int` field first: no route
+  takes it and it keeps the rejection of the callee route.
 -/
 namespace CertiLean.Tactic.JoinContractReadsTests
 
@@ -129,12 +134,18 @@ info: stampAfter.certified.refines : EndToEnd.HeaderNatArithScalarShapedCallRefi
 /-- Whether the nanoseconds of a time stamp are zero and the successor of a number is two. -/
 def stampNext (a : Stamp) (n : Nat) : Bool := a.nsec == 0 && n + 1 == 2
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.JoinContractReadsTests.stampNext (witness hole, without node checks): let nsec.3 := sproj[1, 0] a.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 set_option maxRecDepth 100000 in
 certilean stampNext
+
+/--
+info: stampNext.certified.refines : EndToEnd.HeaderCountedDropsNatArithScalarCallRefines stampNext.certified.program
+  (List.map EndToEnd.Closing.Input.declaration [stampNext.certified.input]) stampNext.certified.function
+  stampNext.certified.declaration stampNext.certified.code
+-/
+#guard_msgs in
+#check @stampNext.certified.refines
 
 /-- Whether a time stamp is zero, and the successor of a number is two. -/
 def stampBump (a : Stamp) (n : Nat) : Bool := a.sec == 0 && a.nsec == 0 && n + 1 == 2

@@ -358,11 +358,9 @@ structure SetInitializedLoweringData
     (data.phaseBody shape).afterSetInitialized =
       (data.phaseBody shape).afterGuard
 
-/--
-Extract the exact initialization-flag assignment from the successful
-lowering.
--/
-theorem SetInitializedLoweringData.nonempty
+section Nonempty
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -375,6 +373,15 @@ theorem SetInitializedLoweringData.nonempty
       Program.ExecutableCertificate moduleName declarationNames
         output resolved runtime context header main}
     {occurrence : SelectedOccurrence executable}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence
+
+/--
+Extract the exact initialization-flag assignment from the successful
+lowering.
+-/
+theorem SetInitializedLoweringData.nonempty
     (data : LoweringData occurrence)
     (shape : PhaseBodyShape occurrence)
     (flag : SelectedFlagOccurrence occurrence) :
@@ -491,18 +498,6 @@ theorem SetInitializedLoweringData.nonempty
 /-- The lowering data of the selected initializer has `SetInitializedLoweringData` for every phase-body shape and
 selected flag occurrence. -/
 theorem LoweringData.setInitialized
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
     (data : LoweringData occurrence)
     (shape : PhaseBodyShape occurrence)
     (flag : SelectedFlagOccurrence occurrence) :
@@ -516,18 +511,6 @@ identifier table maps the distinct spellings `builtin` and `res`
 injectively.
 -/
 theorem BodyLoweringData.allocationNamesNodup
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
     {data : LoweringData occurrence}
     (body : BodyLoweringData data)
     (sourceIdentifiersInjective :
@@ -541,6 +524,8 @@ theorem BodyLoweringData.allocationNamesNodup
       data.builtinIdentifier_eq body.resultIdentifier_eq
   rw [data.parameters_eq, body.functionVariables_eq]
   simp [List.nodup_cons, builtin_ne_result]
+
+end Nonempty
 
 /--
 The exact CompCert allocation traversal (`FunctionAllocation`) of the selected initializer's lowered
@@ -565,8 +550,9 @@ abbrev InitializationAllocationResources
     (initialMemory : model.Memory) :=
   FunctionAllocation context occurrence.loweredFunction.function model allocator initialMemory
 
-/-- The parameter and variable names of the selected initializer's lowered function have no duplicates. -/
-theorem InitializationAllocationResources.namesNodup
+section NamesNodup
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -579,6 +565,12 @@ theorem InitializationAllocationResources.namesNodup
       Program.ExecutableCertificate moduleName declarationNames
         output resolved runtime context header main}
     {occurrence : SelectedOccurrence executable}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence
+
+/-- The parameter and variable names of the selected initializer's lowered function have no duplicates. -/
+theorem InitializationAllocationResources.namesNodup
     {data : LoweringData occurrence}
     {model : ClightSemantics.Model}
     {allocator : ClightSemantics.LocalAllocator model}
@@ -597,18 +589,6 @@ Any checked source identifier distinct from the initializer's `builtin` and
 `res` locals is absent from its allocated local environment.
 -/
 theorem InitializationAllocationResources.localAbsentOfSourceName
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
     {data : LoweringData occurrence}
     {model : ClightSemantics.Model}
     {allocator : ClightSemantics.LocalAllocator model}
@@ -640,18 +620,6 @@ The selected initialization flag cannot be shadowed by either local allocated
 for the generated initializer.
 -/
 theorem SelectedFlagOccurrence.localAbsentFromInitializerLocals
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
     (flag : SelectedFlagOccurrence occurrence)
     {data : LoweringData occurrence}
     {model : ClightSemantics.Model}
@@ -671,6 +639,8 @@ theorem SelectedFlagOccurrence.localAbsentFromInitializerLocals
     intro equality
     have characters := congrArg String.toList equality
     simp at characters
+
+end NamesNodup
 
 /--
 Resolve the exact selected initialization flag in the final adapted program,
@@ -798,7 +768,7 @@ noncomputable def InitializationAllocationResources.resultBlock
     model.Block :=
   resources.block
     (identifier := data.body.resultIdentifier)
-    (type := GeneratedMain.objectPointerType context)
+    (type := InitializationHeaderClight.objectPointerType context)
     resources.namesNodup <| by
       rw [data.parameters_eq, data.body.functionVariables_eq]
       simp
@@ -827,7 +797,7 @@ theorem InitializationAllocationResources.resultLookup
     resources.locals data.body.resultIdentifier =
       some
         (resources.resultBlock,
-          GeneratedMain.objectPointerType context) :=
+          InitializationHeaderClight.objectPointerType context) :=
   resources.lookup _ _
 
 /--
@@ -936,9 +906,9 @@ noncomputable def InitializationFunctionEntryResources.ofMemoryLaws
       data model allocator initialMemory sourceIdentifiersInjective
       memoryLaws
 
-/-- CompCert `function_entry1` of the initializer's lowered function on the argument `1` goes from `initialMemory` to
-the resources' entry memory, with the allocated locals and undefined temporaries. -/
-theorem InitializationFunctionEntryResources.entry
+section Entry
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -951,6 +921,13 @@ theorem InitializationFunctionEntryResources.entry
       Program.ExecutableCertificate moduleName declarationNames
         output resolved runtime context header main}
     {occurrence : SelectedOccurrence executable}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence
+
+/-- CompCert `function_entry1` of the initializer's lowered function on the argument `1` goes from `initialMemory` to
+the resources' entry memory, with the allocated locals and undefined temporaries. -/
+theorem InitializationFunctionEntryResources.entry
     {data : LoweringData occurrence}
     {model : ClightSemantics.Model}
     {allocator : ClightSemantics.LocalAllocator model}
@@ -985,18 +962,6 @@ The selected initialization-flag expression denotes the exact global block
 resolved from the final adapted program.
 -/
 theorem SelectedFlagOccurrence.resolvedLValue
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
     (flag : SelectedFlagOccurrence occurrence)
     {model : ClightSemantics.Model}
     {locals : ClightSemantics.LocalEnvironment model}
@@ -1013,6 +978,8 @@ theorem SelectedFlagOccurrence.resolvedLValue
     SelectedFlagLoweringData.globalDefinition,
     ScalarClight.boolType] using
       resolution.lvalue temps memory
+
+end Entry
 
 /--
 Concrete memory resources for reading the selected initialization flag on the
@@ -1046,8 +1013,9 @@ structure InitializationFlagFalseReadResources
   falseDecision :
     model.boolValue value ScalarClight.boolType memory = some false
 
-/-- The selected flag's lowered expression evaluates to the value read from its resolved global block. -/
-theorem InitializationFlagFalseReadResources.evaluation
+section Evaluation
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1060,6 +1028,12 @@ theorem InitializationFlagFalseReadResources.evaluation
       Program.ExecutableCertificate moduleName declarationNames
         output resolved runtime context header main}
     {occurrence : SelectedOccurrence executable}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence
+
+/-- The selected flag's lowered expression evaluates to the value read from its resolved global block. -/
+theorem InitializationFlagFalseReadResources.evaluation
     {flag : SelectedFlagOccurrence occurrence}
     {model : ClightSemantics.Model}
     {locals : ClightSemantics.LocalEnvironment model}
@@ -1086,18 +1060,6 @@ On a false flag read, the exact generated guard takes its `skip` branch and
 leaves locals, temporaries, and memory unchanged.
 -/
 theorem InitializationGuardLoweringData.executeFalse
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
     {data : LoweringData occurrence}
     {shape : PhaseBodyShape occurrence}
     {flag : SelectedFlagOccurrence occurrence}
@@ -1131,6 +1093,8 @@ theorem InitializationGuardLoweringData.executeFalse
         resources.falseDecision
   clight_steps [guard.statement_eq, resources.evaluation temps,
     falseDecision]
+
+end Evaluation
 
 /--
 Concrete memory resources for converting generated signed integer `1` to the
@@ -1167,10 +1131,9 @@ structure InitializationFlagWriteResources
     model.assign ScalarClight.boolType memory resolution.block
       model.zeroOffset model.fullBitfield converted finalMemory
 
-/--
-Execute the exact generated `initialized = 1` Clight statement.
--/
-theorem SetInitializedLoweringData.execute
+section Execute
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1183,6 +1146,14 @@ theorem SetInitializedLoweringData.execute
       Program.ExecutableCertificate moduleName declarationNames
         output resolved runtime context header main}
     {occurrence : SelectedOccurrence executable}
+
+include moduleName declarationNames output resolved runtime context header main executable
+    occurrence
+
+/--
+Execute the exact generated `initialized = 1` Clight statement.
+-/
+theorem SetInitializedLoweringData.execute
     {data : LoweringData occurrence}
     {shape : PhaseBodyShape occurrence}
     {flag : SelectedFlagOccurrence occurrence}
@@ -1229,18 +1200,6 @@ the declaration `skip`, guard, flag write, runtime-initializer call, and
 recursively lowered remainder.
 -/
 theorem LoweringData.functionBody_eq_phaseBody
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
     (data : LoweringData occurrence)
     (shape : PhaseBodyShape occurrence) :
     occurrence.loweredFunction.function.body =
@@ -1258,18 +1217,6 @@ theorem LoweringData.functionBody_eq_phaseBody
 `sourceSeq` discards the initializer's declaration-only leading `skip`.
 -/
 theorem LoweringData.functionBody_eq_actionSourceSeq
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
     (data : LoweringData occurrence)
     (shape : PhaseBodyShape occurrence) :
     occurrence.loweredFunction.function.body =
@@ -1283,18 +1230,6 @@ theorem LoweringData.functionBody_eq_actionSourceSeq
 
 /-- Under guard lowering data, the guard statement of the phase body is not `skip`. -/
 theorem InitializationGuardLoweringData.statement_ne_skip
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
     {data : LoweringData occurrence}
     {shape : PhaseBodyShape occurrence}
     {flag : SelectedFlagOccurrence occurrence}
@@ -1306,18 +1241,6 @@ theorem InitializationGuardLoweringData.statement_ne_skip
 
 /-- Under set-initialized lowering data, the set-initialized statement of the phase body is not `skip`. -/
 theorem SetInitializedLoweringData.statement_ne_skip
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {occurrence : SelectedOccurrence executable}
     {data : LoweringData occurrence}
     {shape : PhaseBodyShape occurrence}
     {flag : SelectedFlagOccurrence occurrence}
@@ -1326,6 +1249,8 @@ theorem SetInitializedLoweringData.statement_ne_skip
   rw [setInitialized.statement_eq]
   intro equality
   cases equality
+
+end Execute
 
 /-- Traces for one generated flag statement and entry into its source suffix. -/
 def flagStatementSourceSeqTraces
@@ -1713,7 +1638,7 @@ noncomputable def SelectedOccurrence.targetInAdapter
     GeneratedMainSimulation.ResolvedGlobalCallTarget model
       resources.locals temps memory data.moduleFunctionIdentifier
       [ScalarClight.uint8Type]
-      (GeneratedMain.objectPointerType context)
+      (InitializationHeaderClight.objectPointerType context)
       Clight.defaultCallingConvention := by
   have adaptedMember :
       (occurrence.identifier,

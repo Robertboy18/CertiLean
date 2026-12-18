@@ -2207,6 +2207,21 @@ def run (arguments : Arguments) : IO UInt32 := do
         each closed term the body reads through its once read is filled, its state word 1, and \
         whose slot holds the stored value): \
         {listText (contractWarm.toList.map (nameText ·.name))}"
+    -- The contract route at once reads from the initial memory with the value of each
+    -- initializer stored: no premise (`ContractOnceClosedCellRuns`,
+    -- `f.certified.refines_initial_closed`).
+    let contractClosed := contracted.filter fun entry => match entry.verdict with
+      | .certified certified => match certified.refines with
+        | .str _ "refines_initial_closed" => true
+        | _ => false
+      | .rejected _ => false
+    unless contractClosed.isEmpty do
+      IO.println s!"of these, certified from the initial memory of the program with no premise, \
+        with the value that the initializer of each once cell read returns stored in the cell \
+        (ContractOnceClosedCellRuns; fragment contract; f.certified.refines_initial_closed: \
+        f.certified.refines at those values, with the initializer of each closed term certified by \
+        the call route, OnceInitRefines): \
+        {listText (contractClosed.toList.map (nameText ·.name))}"
     -- The ground route: its claim is level 1 at the initial memory of the program with the
     -- values of the statics and the run of the body (`GroundStringInitialRuns`,
     -- `claimRunsBody`), with the values (`GroundStringInitialRefines`, `claimTiesStrings`), with
@@ -2441,9 +2456,10 @@ def run (arguments : Arguments) : IO UInt32 := do
         f.certified.refines_cold, by the kernel's check OnceStatics.cellsDefinedCheck of the \
         cells): {listText (onceInitial.toList.map (nameText ·.name))}"
     -- The claim of the once route from the initial memory of the program with every premise
-    -- discharged: the principal theorem `f.certified.refines_initial_closed`.
+    -- discharged: the principal theorem `f.certified.refines_initial_closed` (of a function of the
+    -- contract route, the line `contractClosed`).
     let onceClosed := entries.filter fun entry => match entry.verdict with
-      | .certified certified => match certified.refines with
+      | .certified certified => certified.fragment != "contract" && match certified.refines with
         | .str _ "refines_initial_closed" => true
         | _ => false
       | .rejected _ => false

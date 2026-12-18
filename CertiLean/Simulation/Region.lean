@@ -1009,8 +1009,9 @@ structure JoinPointRegionDecomposition
 
 namespace CodeRegion
 
-/-- Recover checked lowering of the exact recursive basic block. -/
-theorem checkedBasic
+section CheckedBasic
+
+variable
     {model : ClightSemantics.Model}
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -1021,6 +1022,12 @@ theorem checkedBasic
       ClightSemantics.Continuation model}
     {code : Code .impure}
     {clightTail : List Clight.Statement}
+
+include model directContext clightContext function functionStringTable entryLoweringState
+    functionContinuation regionContinuation code clightTail
+
+/-- Recover checked lowering of the exact recursive basic block. -/
+theorem checkedBasic
     (region :
       CodeRegion model directContext clightContext function
         functionStringTable entryLoweringState functionContinuation
@@ -1034,16 +1041,6 @@ Every automatic variable visible at this recursive entry belongs to the
 enclosing generated Clight function.
 -/
 theorem entryVariableMemberInFunction
-    {model : ClightSemantics.Model}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {entryLoweringState : ToClight.State}
-    {functionContinuation regionContinuation :
-      ClightSemantics.Continuation model}
-    {code : Code .impure}
-    {clightTail : List Clight.Statement}
     (region :
       CodeRegion model directContext clightContext function
         functionStringTable entryLoweringState functionContinuation
@@ -1069,16 +1066,6 @@ Every string registered at this recursive entry belongs to the final string
 table published by the enclosing lowered function.
 -/
 theorem entryStringMemberInFunctionTable
-    {model : ClightSemantics.Model}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {entryLoweringState : ToClight.State}
-    {functionContinuation regionContinuation :
-      ClightSemantics.Continuation model}
-    {code : Code .impure}
-    {clightTail : List Clight.Statement}
     (region :
       CodeRegion model directContext clightContext function
         functionStringTable entryLoweringState functionContinuation
@@ -1100,12 +1087,11 @@ theorem entryStringMemberInFunctionTable
       region.lowering.clightStatements region.lowering.finalState
       region.lowering.lowering).entries entry member
 
-/--
-Restrict a generated-code region to the recursive suffix following one exact
-emitted prefix. The label-free condition ensures that a lookup in the child
-suffix is not shadowed by the already executed prefix.
--/
-theorem afterPrefix
+end CheckedBasic
+
+section AfterPrefix
+
+variable
     {model : ClightSemantics.Model}
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -1135,6 +1121,17 @@ theorem afterPrefix
       (ToClight.lowerStatements clightContext surfacePrefix).run
           initialState =
         .ok (clightPrefix, middleState))
+
+include model directContext clightContext function functionStringTable initialState middleState
+    functionContinuation regionContinuation code next clightTail region surfacePrefix childSurface
+    clightPrefix parentEmission childEmission childJoinEmission prefixLowering
+
+/--
+Restrict a generated-code region to the recursive suffix following one exact
+emitted prefix. The label-free condition ensures that a lookup in the child
+suffix is not shadowed by the already executed prefix.
+-/
+theorem afterPrefix
     (prefixLabelsEmpty :
       Clight.StatementList.declaredLabels clightPrefix = []) :
     Nonempty
@@ -1232,35 +1229,6 @@ Every string registered by an exact emitted prefix belongs to the final string
 table published by the enclosing lowered function.
 -/
 theorem stringMemberAfterPrefixInFunctionTable
-    {model : ClightSemantics.Model}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {initialState middleState : ToClight.State}
-    {functionContinuation regionContinuation :
-      ClightSemantics.Continuation model}
-    {code next : Code .impure}
-    {clightTail : List Clight.Statement}
-    (region :
-      CodeRegion model directContext clightContext function
-        functionStringTable initialState functionContinuation
-        regionContinuation code clightTail)
-    {surfacePrefix childSurface : List Surface.Statement}
-    {clightPrefix : List Clight.Statement}
-    (parentEmission :
-      Direct.emitBasicBlock directContext code =
-        .ok (surfacePrefix ++ childSurface))
-    (childEmission :
-      Direct.emitBasicBlock directContext next =
-        .ok childSurface)
-    (childJoinEmission :
-      Direct.emitJoinPoints directContext next =
-        .ok region.joinLowering.surfaceStatements)
-    (prefixLowering :
-      (ToClight.lowerStatements clightContext surfacePrefix).run
-          initialState =
-        .ok (clightPrefix, middleState))
     (prefixLabelsEmpty :
       Clight.StatementList.declaredLabels clightPrefix = [])
     {entry : String × Clight.Ident}
@@ -1271,6 +1239,8 @@ theorem stringMemberAfterPrefixInFunctionTable
         prefixLowering prefixLabelsEmpty with
     ⟨childRegion⟩
   exact childRegion.entryStringMemberInFunctionTable member
+
+end AfterPrefix
 
 /--
 Restrict a generated-code region after one exact label-free emitted statement.
@@ -1379,12 +1349,9 @@ theorem afterVoidCall
       clightArguments functionLowering argumentsLowering)
     (by rfl)
 
-/--
-Resolve one lexical join declaration and locate both recursive generated-code
-regions. The declared body receives the exact continuation for the remaining
-sibling joins, while the child code retains the enclosing execution tail.
--/
-theorem joinPointDecomposition
+section JoinPointDecomposition
+
+variable
     {model : ClightSemantics.Model}
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -1396,6 +1363,16 @@ theorem joinPointDecomposition
     {declaration : FunDecl .impure}
     {next : Code .impure}
     {clightTail : List Clight.Statement}
+
+include model directContext clightContext function functionStringTable initialState
+    functionContinuation regionContinuation declaration next clightTail
+
+/--
+Resolve one lexical join declaration and locate both recursive generated-code
+regions. The declared body receives the exact continuation for the remaining
+sibling joins, while the child code retains the enclosing execution tail.
+-/
+theorem joinPointDecomposition
     (region :
       CodeRegion model directContext clightContext function
         functionStringTable initialState functionContinuation
@@ -1668,17 +1645,6 @@ tail. The child lexical join tail starts only after the declared body has
 lowered.
 -/
 theorem joinPoint
-    {model : ClightSemantics.Model}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {initialState : ToClight.State}
-    {functionContinuation regionContinuation :
-      ClightSemantics.Continuation model}
-    {declaration : FunDecl .impure}
-    {next : Code .impure}
-    {clightTail : List Clight.Statement}
     (region :
       CodeRegion model directContext clightContext function
         functionStringTable initialState functionContinuation
@@ -1689,6 +1655,8 @@ theorem joinPoint
         regionContinuation next clightTail) := by
   rcases region.joinPointDecomposition with ⟨decomposition⟩
   exact ⟨decomposition.childRegion⟩
+
+end JoinPointDecomposition
 
 end CodeRegion
 

@@ -26,6 +26,17 @@ primitive set whose decrements refine the concrete ones (`DecrementRefinement`).
   locals boxed and room for `headroom`, in which `t` reads the erased value whenever `f` reads `1`.
 * `resetEntryRun`: its case at no open cell, from the covered fact of `x` and the owned locals,
   to `ResetReuseEntry`.
+* `resetLetsRunCells`, `resetLetsRun`: the `let`s of `ResetLets` at the start of the body keep
+  `ResetReuseEntryHeldCells`, the boxed owned locals and the room of the counts.
+* `storedFieldsRun`, `storedScalarsRun`, `reuseJumpRun`, `reuseJoinRun`: every run of a reuse
+  block `jp reusejp z := body; cases f ...` whose `cases` `Source.Ownership.reuseSwitchOf?` reads
+  is a run of `body` from a state of the body's fact, for every choice of the arm facts.
+* `reuseHeldRun`: `reuseJoinRun` at the facts of a reuse switch on the owned locals `held` of
+  `ResetReuseEntryHeld`, to the covered fact of `z` and the remaining owned locals.
+* `resetReuseRun`: the three together for the `resetReuse` case of `CoveredJoinsReadyWith`: every
+  run of the reset block from its entry fact with room for `headroom + masked.length` is a run of
+  the reuse body from the covered fact of `z` and the remaining owned locals with room for
+  `headroom`.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -868,5 +879,219 @@ theorem reuseJoinRun {primitives : Runtime.Primitives} {joins : JoinEnv} {fuel :
       exact reuseJumpRun target (slowBound shape) jumpHolds laterFits jumpExecution
     · simp [selectAlt?, findCtorBody?, findDefaultBody?, fastIndex, slowIndex, Ne.symm first,
         Ne.symm second] at selection
+
+/-- **The source run of the reuse switch of a covered reset block on its owned locals.** For every
+primitive set, frame, join environment, list of owned locals `held`, list of masked locals and
+their positions, size of the reuse cell, token `t`, flag `f` and headroom with room for the count
+of a new object (`room`): every run of `jp reusejp z := body; cases f ...`, whose `cases`
+`reuseSwitchOf?` reads, whose arms jump to `reusejp`, with `held` the consumed locals and
+`restOwned` up to order (`slowReorder`) and the stored locals, the kept masked locals of `pairs`
+and `restOwned` up to order (`fastReorder`), from a state of `ResetReuseEntryHeld` at `held` with
+room for `headroom`, is a run of `body` to the same outcome from a state of the covered fact of
+`z :: restOwned` with room for `headroom`, in the join environment that contains `reuseJoin`. It
+is `reuseJoinRun` at the arm facts of `countedHeldReuseJoinKeptRecursiveWith` at no open cell. -/
+theorem reuseHeldRun {primitives : Runtime.Primitives} {directContext : Direct.Context}
+    {joins : JoinEnv} {frame : List CertiLean.Runtime.Value} {held masked : List FVarId}
+    {indices : List Nat} {size headroom : Nat} {token flag : FVarId}
+    {reuseJoin : FunDecl .impure} {typeName : Name} {resultType : Expr}
+    {alternatives : List (Alt .impure)} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat}
+    {z : Param .impure} {consumed restOwned : List FVarId} {pairs : List (FVarId × Nat)}
+    {state : CertiLean.Runtime.State} {outcome : ExecResult (Runtime.model primitives)}
+    (room : 1 + headroom < 2 ^ 31)
+    (reuseSwitch : Source.Ownership.reuseSwitchOf? reuseFuel token alternatives = some rsw)
+    (reuseTarget : rsw.target = reuseJoin.fvarId)
+    (reuseParams : reuseJoin.params.toList = [z])
+    (reference : ¬(rsw.info.size = 0 && rsw.info.usize = 0 && rsw.info.ssize = 0))
+    (consumedArgs : rsw.args = consumed.map fun id => (.fvar id : Arg .impure))
+    (consumedTypes :
+      ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
+        Direct.isObjectType type = true)
+    (slowReorder : held.Perm (consumed ++ restOwned))
+    (allocFresh : ∀ other ∈ restOwned, other.name ≠ rsw.alloc.fvarId.name)
+    (keptPairs : ∀ pair ∈ pairs, pair ∈ masked.zip indices)
+    (storedPositions : (rsw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range size))
+    (fastReorder : (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm held)
+    (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
+    (holds : ResetReuseEntryHeld directContext frame held masked indices size token flag state)
+    (fits : CountsFit headroom state)
+    (execution :
+      Exec (Runtime.model primitives) joins state
+        (.jp reuseJoin (.cases (.mk typeName resultType flag ⟨alternatives⟩))) outcome) :
+    ∃ bodyState : CertiLean.Runtime.State,
+      CoveredFact frame (z.fvarId :: restOwned) bodyState ∧ CountsFit headroom bodyState ∧
+        Exec (Runtime.model primitives) (joins.insert reuseJoin) bodyState reuseJoin.value
+          outcome := by
+  obtain ⟨_, _, _, _, allocArgs, -, -, -, -, allocValue, argsEq, -⟩ :=
+    Source.Ownership.reuseSwitchOf?_eq_some reuseSwitch
+  obtain ⟨bodyState, bodyHolds, bodyFits, bodyExecution⟩ :=
+    reuseJoinRun
+      (fact := fun source => ResetReuseEntryHeld directContext frame held masked indices size
+        token flag source)
+      (armFact := fun code source => ∃ cell, reuseArmFact
+        (ReuseCellsFact frame restOwned (pairs.map Prod.fst) (pairs.map Prod.snd) token
+          cell [])
+        (fun _ source => ResetCellsFact frame held [] [] source ∧
+          ObjectLocalsBoxed directContext held source) code source)
+      (allocatedFact := ResetCellsFact frame (rsw.alloc.fvarId :: restOwned) [] [])
+      (bodyFact := ResetCellsFact frame (z.fvarId :: restOwned) [] [])
+      reuseSwitch reuseTarget reference room
+      (fun {source value tag code} holds read tagRead chosen => by
+        rcases holds with ⟨cell, fields, flagRead, cellFact, tokenRead,
+            ⟨object, usizeFields, scalarBytes, lookup, payload⟩, maskedReads, nonScalar,
+            length⟩ |
+          ⟨flagRead, covered, boxed⟩
+        · cases flagRead.symm.trans read
+          have tagZero : tag = 0 := (Option.some.inj tagRead).symm
+          have keptReads :
+              (pairs.map Prod.fst).map source.read =
+                (pairs.map Prod.snd).map (fun index => fields[index]?) := by
+            rw [List.map_map, List.map_map]
+            exact List.map_congr_left fun pair member =>
+              map_eq_of_mem_zip maskedReads pair (keptPairs pair member)
+          have present :
+              ∀ value ∈ ([] : List CertiLean.Runtime.Value) ++
+                  (pairs.map Prod.fst).filterMap source.read,
+                CertiLean.Source.Ownership.Invariant.PresentValue source value := by
+            intro value member
+            rw [List.nil_append] at member
+            obtain ⟨id, idMember, readId⟩ := List.mem_filterMap.mp member
+            obtain ⟨⟨first, second⟩, pairMember, rfl⟩ := List.mem_map.mp idMember
+            have inZip := keptPairs _ pairMember
+            have field : source.read first = fields[second]? :=
+              map_eq_of_mem_zip maskedReads _ inZip
+            have heldMember : first ∈ held :=
+              fastReorder.subset (List.mem_append_right _ (List.mem_append_left _
+                (List.mem_map.mpr ⟨_, pairMember, rfl⟩)))
+            cases value with
+            | tagged _ => trivial
+            | heap address =>
+                exact cellFact.live address (List.mem_append_left _
+                  (List.mem_filterMap.mpr ⟨first, List.mem_cons_of_mem _ heldMember, readId⟩))
+            | scalar scalar =>
+                rw [readId] at field
+                exact (nonScalar _ (List.mem_of_getElem? field.symm) scalar rfl).elim
+          exact ⟨cell, reuseArmFact_select reuseSwitch
+            (fun _ rest parsed => ⟨reuseFuel, rsw.stores, rsw.target, [], fields, [], parsed,
+              tokenRead, ⟨object, usizeFields, scalarBytes, lookup, payload⟩,
+              FieldPositions.of_reads keptReads (by rw [length]; exact storedPositions),
+              cellFact.perm ((fastReorder.symm.cons token).filterMap _), present⟩)
+            (fun one => absurd (tagZero.symm.trans one) (by decide)) chosen⟩
+        · cases flagRead.symm.trans read
+          have tagOne : tag = 1 := (Option.some.inj tagRead).symm
+          exact ⟨0, reuseArmFact_select reuseSwitch
+            (fun zero => absurd (tagOne.symm.trans zero) (by decide))
+            (fun _ rest => ⟨covered, boxed⟩) chosen⟩)
+      (fun holds read set => by
+        obtain ⟨cell, holds⟩ := holds
+        exact ⟨cell, reuseArmFact_setTag holds read set⟩)
+      (fun {index argument next source later object value} holds read evaluated store => by
+        obtain ⟨cell, holds⟩ := holds
+        cases argument with
+        | erased =>
+            obtain rfl := EvalArg.erased_value evaluated
+            exact ⟨cell, reuseArmFact_objectSetErased holds read store⟩
+        | fvar valueId =>
+            exact ⟨cell, reuseArmFact_objectSet holds read (EvalArg.fvar_read evaluated)
+              (fun _ member => nomatch member) store⟩
+        | type _ impure => cases impure)
+      (fun holds evaluation => by
+        obtain ⟨_, covered, boxed⟩ := holds
+        exact ResetCellsFact.constructorLet allocValue (argsEq.symm.trans consumedArgs) reference
+          consumedTypes slowReorder allocFresh covered (fun _ member => nomatch member) boxed
+          evaluation)
+      (fun holds step => holds.scalarSet step)
+      (fun holds step => holds.usizeSet step)
+      (fun {args} shape {state boundState values} holds evaluated bound => by
+        obtain ⟨cell, holds⟩ := holds
+        rw [reuseParams] at bound
+        have fast : ReuseCellsFact frame restOwned (pairs.map Prod.fst) (pairs.map Prod.snd)
+            token cell [] (.jmp rsw.target args) state := holds
+        exact ResetCellsFact.bindMove
+          (fast.toCellsFact (fun member => nomatch member)
+            (CertiLean.Runtime.State.CellsOwnedBy.of_exclusive fun _ member => nomatch member))
+          shape zFresh evaluated bound)
+      (fun {args} shape {state boundState values} holds evaluated bound => by
+        rw [reuseParams] at bound
+        exact ResetCellsFact.bindMove holds shape zFresh evaluated bound)
+      holds fits execution
+  exact ⟨bodyState, ResetCellsFact.nil_iff.mp bodyHolds, bodyFits, bodyExecution⟩
+
+/-- **The source run of a covered reset block with a reuse body up to that body.** For every
+primitive set whose decrements refine the concrete ones, program, frame, join environment, list of
+owned locals and headroom with room for the count of a new object (`room`): every run of the
+reset block `jp resetjp t f := (lets; jp reusejp z := body; cases f ...); next` with the source
+premises of the `resetReuse` case of `CoveredJoinsReadyWith` (the reset switch `sw` that
+`resetSwitchOf?` reads from `next`, the `let`s of `ResetLets`, the reuse switch `rsw` that
+`reuseSwitchOf?` reads, whose arms jump to `reusejp`, and the locals and positions of its arms),
+from a state of the entry fact of that case (the covered fact of `x` and the owned locals, the field
+positions of the reset and the boxed owned locals) with room for `headroom + masked.length`, is a
+run of `body` to the same outcome from a state of the covered fact of `z :: restOwned` with room for
+`headroom`, in the join environment that contains both join declarations. It is `resetEntryRun`,
+then `resetLetsRun`, then `reuseHeldRun` at the owned locals `masked' ++ owned'`. -/
+theorem resetReuseRun {primitives : Runtime.Primitives}
+    (refinement : CertiLean.Runtime.DecrementRefinement primitives)
+    {runtimeHeader : Program.HeaderBoundary} {directContext : Direct.Context} {joins : JoinEnv}
+    {fuel : Nat} {decl : FunDecl .impure} {next : Code .impure}
+    {sw : Source.Ownership.ResetSwitch} {token flag : Param .impure}
+    {frame : List CertiLean.Runtime.Value} {owned : List FVarId} {indices : List Nat}
+    {headroom : Nat} {reuseJoin : FunDecl .impure} {typeName : Name} {resultType : Expr}
+    {alternatives : List (Alt .impure)} {rsw : Source.Ownership.ReuseSwitch} {reuseFuel : Nat}
+    {z : Param .impure} {consumed restOwned : List FVarId} {pairs : List (FVarId × Nat)}
+    {lets : List (LetDecl .impure)} {masked' owned' : List FVarId} {indices' : List Nat}
+    {state : CertiLean.Runtime.State} {outcome : ExecResult (Runtime.model primitives)}
+    (room : 1 + headroom < 2 ^ 31)
+    (switch : Source.Ownership.resetSwitchOf? fuel decl next = some sw)
+    (value :
+      decl.value = lets.foldr (fun declaration code => .let declaration code)
+        (.jp reuseJoin (.cases (.mk typeName resultType flag.fvarId ⟨alternatives⟩))))
+    (chain :
+      ResetLets directContext token.fvarId flag.fvarId lets sw.masked indices owned masked'
+        indices' owned')
+    (literals : ResetLiterals primitives runtimeHeader lets)
+    (params : decl.params.toList = [token, flag])
+    (typed : Source.Ownership.resetArmsTyped next = true)
+    (releasedFresh : ∀ pair ∈ sw.released, sw.origin.name ≠ pair.1.name ∧
+      ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ pair.1.name)
+    (checkReleased : ∀ pair ∈ sw.released, pair.1.name ≠ sw.check.name)
+    (checkFresh : ∀ other ∈ sw.masked ++ owned, other.name ≠ sw.check.name)
+    (tokenFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ token.fvarId.name)
+    (flagFresh : ∀ other ∈ sw.masked ++ sw.origin :: owned, other.name ≠ flag.fvarId.name)
+    (distinct : token.fvarId.name ≠ flag.fvarId.name)
+    (reuseSwitch :
+      Source.Ownership.reuseSwitchOf? reuseFuel token.fvarId alternatives = some rsw)
+    (reuseTarget : rsw.target = reuseJoin.fvarId)
+    (reuseParams : reuseJoin.params.toList = [z])
+    (reference : ¬(rsw.info.size = 0 && rsw.info.usize = 0 && rsw.info.ssize = 0))
+    (consumedArgs : rsw.args = consumed.map fun id => (.fvar id : Arg .impure))
+    (consumedTypes :
+      ∀ id ∈ consumed, ∃ type, directContext.localType id = some type ∧
+        Direct.isObjectType type = true)
+    (slowReorder : (masked' ++ owned').Perm (consumed ++ restOwned))
+    (allocFresh : ∀ other ∈ restOwned, other.name ≠ rsw.alloc.fvarId.name)
+    (keptPairs : ∀ pair ∈ pairs, pair ∈ masked'.zip indices')
+    (storedPositions :
+      (rsw.stores.map Prod.fst ++ pairs.map Prod.snd).Perm (List.range sw.size))
+    (fastReorder :
+      (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).Perm
+        (masked' ++ owned'))
+    (zFresh : ∀ other ∈ restOwned, other.name ≠ z.fvarId.name)
+    (holds : CoveredFact frame (sw.origin :: owned) state ∧
+      ResetPositions sw.origin sw.released sw.masked indices state ∧
+      ObjectLocalsBoxed directContext (sw.masked ++ owned) state)
+    (fits : CountsFit (headroom + sw.masked.length) state)
+    (execution : Exec (Runtime.model primitives) joins state (.jp decl next) outcome) :
+    ∃ bodyState : CertiLean.Runtime.State,
+      CoveredFact frame (z.fvarId :: restOwned) bodyState ∧ CountsFit headroom bodyState ∧
+        Exec (Runtime.model primitives) ((joins.insert decl).insert reuseJoin) bodyState
+          reuseJoin.value outcome := by
+  obtain ⟨atEntry, entry, boxed, -, entryFits, entryExecution⟩ :=
+    resetEntryRun refinement switch params typed releasedFresh checkReleased checkFresh
+      tokenFresh flagFresh distinct holds fits execution
+  rw [value] at entryExecution
+  obtain ⟨later, laterEntry, -, laterFits, laterExecution⟩ :=
+    resetLetsRun room chain literals entry boxed entryFits entryExecution
+  exact reuseHeldRun room reuseSwitch reuseTarget reuseParams reference consumedArgs consumedTypes
+    slowReorder allocFresh keptPairs storedPositions fastReorder zFresh laterEntry laterFits
+    laterExecution
 
 end CertiLean.CompCert.V318.Concrete.Runtime

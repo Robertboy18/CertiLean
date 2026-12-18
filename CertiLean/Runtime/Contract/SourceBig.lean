@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.CountedDrops
+import CertiLean.Runtime.Contract.MarkedDrops
 
 /-!
 # Big arguments from the source types of the parameters
@@ -24,10 +25,14 @@ parameters, for every module and every argument list:
 * `typedDrops ids parameters types`: position by position, every parameter with the name of a
   local of `ids` has source type `nat`, `int` or `scalar`; `State.BigParams.of_typedDrops`: then
   arguments that are big numbers at those positions are `State.BigParams ids`;
-* `bigArgumentsTyped P name types`: `typedDrops` at the locals that each body of `P` named `name`
-  drops or passes to a call of `P`; `countedBigArguments_of_typed`: then such arguments are
-  `countedBigArguments P name`. At `types = []` no parameter may be dropped or passed, and the
-  arguments are free (`EndToEnd.bigArgumentsFree`).
+* `bigArgumentsTypedOn ids P name types`: `typedDrops` at the locals `ids code` of each body
+  `code` of `P` named `name`; `bigParams_of_typedOn`: then such arguments are `State.BigParams` at
+  those locals. Two instances: `bigArgumentsTyped P name types` at the locals that a body drops or
+  passes to a call of `P` (`countedBigArguments_of_typed`, `countedBigArguments P name`; at
+  `types = []` no parameter may be dropped or passed, and the arguments are free,
+  `EndToEnd.bigArgumentsFree`), and `bigArgumentsTypedAt P marks name types` at the locals that a
+  body drops or passes at a marked index (`countedBigArgumentsAt_of_sourceReps`,
+  `countedBigArgumentsAt P marks name`).
 
 The source types are an input domain of a claim: a caller of a function whose parameters have the
 types `Nat` and `Int` passes values that represent such numbers, and at a parameter that the
@@ -148,31 +153,56 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 open Lean Lean.Compiler.LCNF
 open CertiLean.Runtime (SourceType SourceReps typedDrops)
 
-/-- `bigArgumentsTyped P name types`: every declaration of `P` named `name` with a body `code` has
-a source type other than `other` in `types` at each parameter with the name of a local that `code`
-drops or passes to a call of `P` (`typedDrops` at `countedDecIds code ++ countedCallIds P code`).
-Linear in the bodies of `P` times the parameters. -/
-def bigArgumentsTyped (P : List (Decl .impure)) (name : Name) (types : List SourceType) : Bool :=
+/-- `bigArgumentsTypedOn ids P name types`: every declaration of `P` named `name` with a body
+`code` has a source type other than `other` in `types` at each parameter with the name of a local
+of `ids code` (`typedDrops`). Linear in the bodies of `P` times the parameters. -/
+def bigArgumentsTypedOn (ids : Code .impure → List FVarId) (P : List (Decl .impure)) (name : Name)
+    (types : List SourceType) : Bool :=
   P.all fun d => match d.value with
-    | .code code => !(d.name == name) ||
-        typedDrops (countedDecIds code ++ countedCallIds P code) d.params.toList types
+    | .code code => !(d.name == name) || typedDrops (ids code) d.params.toList types
     | .extern _ => true
 
-/-- **Big numbers at the typed positions are big arguments.** When `bigArgumentsTyped P name types`
-holds, arguments that are big numbers at the positions of `types` that are not `other` are
-`countedBigArguments P name` (`State.BigParams.of_typedDrops`). For every module, name, types,
-values and state. -/
-theorem countedBigArguments_of_typed {P : List (Decl .impure)} {name : Name}
-    {types : List SourceType} (typed : bigArgumentsTyped P name types = true)
+/-- **Big numbers at the typed positions are big parameters of every body.** When
+`bigArgumentsTypedOn ids P name types` holds, arguments that are big numbers (`State.BigAt` at each
+heap address) at the positions of `types` that are not `other` are `State.BigParams (ids code)` for
+every declaration of `P` named `name` with a body `code` (`State.BigParams.of_typedDrops`). For
+every choice of locals, module, name, types, values and state. -/
+theorem bigParams_of_typedOn {ids : Code .impure → List FVarId} {P : List (Decl .impure)}
+    {name : Name} {types : List SourceType} (typed : bigArgumentsTypedOn ids P name types = true)
     {values : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
     (big : ∀ pair ∈ types.zip values, pair.1 ≠ .other →
       ∀ ⦃address : CertiLean.Runtime.Address⦄, pair.2 = .heap address → state.BigAt address) :
-    countedBigArguments P name values state := by
+    ∀ d ∈ P, d.name = name → ∀ code, d.value = .code code →
+      state.BigParams (ids code) d.params.toList values := by
   intro d member same code value_eq
   have checked := List.all_eq_true.mp typed d member
   rw [value_eq] at checked
   simp only [same, beq_self_eq_true, Bool.not_true, Bool.false_or] at checked
   exact CertiLean.Runtime.State.BigParams.of_typedDrops checked big
+
+/-- `bigArgumentsTyped P name types`: `bigArgumentsTypedOn` at the locals that a body `code`
+drops or passes to a call of `P` (`countedDecIds code ++ countedCallIds P code`). -/
+def bigArgumentsTyped (P : List (Decl .impure)) (name : Name) (types : List SourceType) : Bool :=
+  bigArgumentsTypedOn (fun code => countedDecIds code ++ countedCallIds P code) P name types
+
+/-- **Big numbers at the typed positions are big arguments.** When `bigArgumentsTyped P name types`
+holds, arguments that are big numbers at the positions of `types` that are not `other` are
+`countedBigArguments P name` (`bigParams_of_typedOn`). For every module, name, types, values and
+state. -/
+theorem countedBigArguments_of_typed {P : List (Decl .impure)} {name : Name}
+    {types : List SourceType} (typed : bigArgumentsTyped P name types = true)
+    {values : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
+    (big : ∀ pair ∈ types.zip values, pair.1 ≠ .other →
+      ∀ ⦃address : CertiLean.Runtime.Address⦄, pair.2 = .heap address → state.BigAt address) :
+    countedBigArguments P name values state :=
+  bigParams_of_typedOn typed big
+
+/-- `bigArgumentsTypedAt P marks name types`: `bigArgumentsTypedOn` at the locals that a body
+`code` drops or passes at an index of a call that `marks` gives (`countedDecIds code ++
+countedCallIdsAt marks code`). -/
+def bigArgumentsTypedAt (P : List (Decl .impure)) (marks : Name → Option (List Nat)) (name : Name)
+    (types : List SourceType) : Bool :=
+  bigArgumentsTypedOn (fun code => countedDecIds code ++ countedCallIdsAt marks code) P name types
 
 /-- **Values of their source types are big arguments.** When `bigArgumentsTyped P name types`
 holds, values of `SourceReps types` in a state below its heap frontier are `countedBigArguments P
@@ -184,7 +214,23 @@ theorem countedBigArguments_of_sourceReps {P : List (Decl .impure)} {name : Name
     countedBigArguments P name values state :=
   countedBigArguments_of_typed typed (reps.big bounded)
 
+/-- **Values of their source types are big arguments at a marking.** When
+`bigArgumentsTypedAt P marks name types` holds, values of `SourceReps types` in a state below its
+heap frontier are `countedBigArgumentsAt P marks name` (`SourceReps.big`, `bigParams_of_typedOn`).
+For every module, marking, name, types, values and state. -/
+theorem countedBigArgumentsAt_of_sourceReps {P : List (Decl .impure)}
+    {marks : Name → Option (List Nat)} {name : Name} {types : List SourceType}
+    (typed : bigArgumentsTypedAt P marks name types = true)
+    {values : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
+    (reps : SourceReps types values state) (bounded : state.HeapBelowNext) :
+    countedBigArgumentsAt P marks name values state :=
+  bigParams_of_typedOn typed (reps.big bounded)
+
 /-- An instance of `bigArgumentsTyped`: the empty module, at every name and types. -/
 example (name : Name) (types : List SourceType) : bigArgumentsTyped [] name types = true := rfl
+
+/-- An instance of `bigArgumentsTypedAt`: the empty module, at every marking, name and types. -/
+example (marks : Name → Option (List Nat)) (name : Name) (types : List SourceType) :
+    bigArgumentsTypedAt [] marks name types = true := rfl
 
 end CertiLean.CompCert.V318.Concrete.Runtime

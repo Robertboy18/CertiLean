@@ -44,15 +44,9 @@ open CertiLean.EmitC.Simulation
 
 namespace ClosureCasesReadyOn
 
-/--
-**The counted call of a generated function whose body has object `cases` before it applies
-closures, at every last index whose owned bodies return to the closure blocks.**
-`closureCountedCallRunAt` for a body certified by `ClosureCasesReadyOn` at a last index `after`,
-from `leaf`: every owned body certified at `after` is simulated to the result relation at the
-counts and the closure heap relation at `code`.
-For every program, runtime, primitives, code map and last index.
--/
-theorem closureCountedCallRunWith
+section ClosureCountedCallRunWith
+
+variable
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -66,6 +60,20 @@ theorem closureCountedCallRunWith
     (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
     (checkedProgramInput : program.input = certified.program)
     {R : Source.CallRel (Runtime.model primitives)}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime projectionIds P primitives functions code applies spines above
+    checkedProgramInput R
+
+/--
+**The counted call of a generated function whose body has object `cases` before it applies
+closures, at every last index whose owned bodies return to the closure blocks.**
+`closureCountedCallRunAt` for a body certified by `ClosureCasesReadyOn` at a last index `after`,
+from `leaf`: every owned body certified at `after` is simulated to the result relation at the
+counts and the closure heap relation at `code`.
+For every program, runtime, primitives, code map and last index.
+-/
+theorem closureCountedCallRunWith
     (applications : CountedApplicationsRefine runtime projectionIds code primitives.applyClosure 0)
     (resultsObjects :
       ∀ {closureValue : Runtime.Value} {values : List Runtime.Value}
@@ -218,19 +226,6 @@ and whose returns are `LocatedEntryRelation.countedReturnRecursiveAt` at
 `ClosureCasesReadyOn.closureCountedCallRunToOn` with no discriminant of any kind.
 -/
 theorem closureCountedCallRunAt
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-    {code : Name → Value} {applies : Bool} {spines : List (FVarId × List Nat)}
-    (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
-    (checkedProgramInput : program.input = certified.program)
-    {R : Source.CallRel (Runtime.model primitives)}
     (closed :
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
@@ -314,6 +309,8 @@ theorem closureCountedCallRunAt
       ready.closureCountedRecursiveAt checkedProgramInput closed applications resultsObjects
         baseContext_eq refined entries codePointers returnsReady)
     entry fits tags spined apart sharedArguments sharedClosures nodup typed bound execution
+
+end ClosureCountedCallRunWith
 
 end ClosureCasesReadyOn
 

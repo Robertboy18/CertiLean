@@ -529,8 +529,7 @@ theorem execute
         ToClight.localExpr generatedLocal.binding
     simp [ToClight.decayArray, ToClight.localExpr, generatedLocal.kind,
       destinationType, RuntimeHeaderClight.objectPointerType,
-      InitializationHeaderClight.objectPointerType,
-      GeneratedMain.objectPointerType, ToClight.pointerType,
+      InitializationHeaderClight.objectPointerType, ToClight.pointerType,
       Clight.Expr.typeOf]
   let read :
       GeneratedLocalRead

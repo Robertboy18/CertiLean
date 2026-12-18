@@ -762,7 +762,7 @@ noncomputable def GeneratedMainSuccessExecution.CallbackAgreement.representsResu
       ValueRelation blocks sourceResult callback.resultValue)
     (assignResult :
       (clightModel program runtime).assign
-        (GeneratedMain.objectPointerType LP64ClightContext.context)
+        (InitializationHeaderClight.objectPointerType LP64ClightContext.context)
         externalExecution.finalMemory resultBlock
         (clightModel program runtime).zeroOffset
         (clightModel program runtime).fullBitfield callback.resultValue

@@ -324,6 +324,21 @@ theorem ValueRelation.canonical_clightValueType
     simp [Word32.cast, Word32.ofBits, FixedWidth.zeroExtend] <;>
     omega
 
+section ScalarSetArgumentsEvaluate
+
+variable
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {rt : RuntimeModel}
+    {refinement :
+      JumpRuntimeRefinement rt (clightModel program runtime)
+        LP64ClightContext.context}
+    {directContext : Direct.Context}
+    {compatibility :
+      NatLiteralTargetCompatibility directContext LP64ClightContext.context}
+
+include program runtime rt refinement directContext compatibility
+
 /--
 The lowered arguments of a generated `lean_ctor_set_<type>` call on the
 captured object local `objectRead` and the captured value local `valueRead`
@@ -334,15 +349,6 @@ local has the `lean_object *` surface type, the value local has the setter's
 value type, and its value is canonical for that type.
 -/
 theorem scalarSetArguments_evaluate
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {rt : RuntimeModel}
-    {refinement :
-      JumpRuntimeRefinement rt (clightModel program runtime)
-        LP64ClightContext.context}
-    {directContext : Direct.Context}
-    {compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context}
     {type : ScalarFieldType}
     {identifier : Clight.Ident}
     {loweringState : ToClight.State}
@@ -405,15 +411,6 @@ value, when `index` is below `2 ^ 63`, the object local has the
 64-bit integer value.
 -/
 theorem usizeSetArguments_evaluate
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {rt : RuntimeModel}
-    {refinement :
-      JumpRuntimeRefinement rt (clightModel program runtime)
-        LP64ClightContext.context}
-    {directContext : Direct.Context}
-    {compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context}
     {identifier : Clight.Ident}
     {loweringState : ToClight.State}
     {targetLocals :
@@ -478,6 +475,8 @@ theorem usizeSetArguments_evaluate
       .cons valueRead.evaluation valueCast <|
       .nil
 
+end ScalarSetArgumentsEvaluate
+
 namespace ScalarSetRuntimeLayer
 
 /--
@@ -502,6 +501,20 @@ end ScalarSetRuntimeLayer
 
 namespace GeneratedFunctionStateRelation
 
+section ExistsScalarSetStore
+
+variable
+    {ids : ProjectionHeaderClight.Identifiers}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation}
+    {source source' : CertiLean.Runtime.State}
+    {memory : Memory.State}
+    {address : SourceAddress}
+
+include ids program runtime locals allocation source source' memory address
+
 /--
 A little-endian source `sset` of `.scalar scalar` at byte `start` past word
 `wordIndex` of the heap object at `address` is, for every setter type
@@ -514,14 +527,6 @@ the caller's locals, and at `assigned` the generated-function state relation
 holds of the updated source state. No runtime layer is involved.
 -/
 theorem exists_scalarSetStore
-    {ids : ProjectionHeaderClight.Identifiers}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {source source' : CertiLean.Runtime.State}
-    {memory : Memory.State}
-    {address : SourceAddress}
     {wordIndex start : Nat}
     {scalar : SourceScalar}
     {type : Lean.Expr}
@@ -576,14 +581,6 @@ bits, the object's block is not a block of the caller's locals, and at
 state. No runtime layer is involved.
 -/
 theorem exists_usizeSetStore
-    {ids : ProjectionHeaderClight.Identifiers}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {source source' : CertiLean.Runtime.State}
-    {memory : Memory.State}
-    {address : SourceAddress}
     {index : Nat}
     {word : UInt64}
     (relation :
@@ -638,14 +635,6 @@ relation holds of the updated source state.
 scalar area relation across the same store.)
 -/
 theorem exists_scalarSetCall
-    {ids : ProjectionHeaderClight.Identifiers}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {source source' : CertiLean.Runtime.State}
-    {memory : Memory.State}
-    {address : SourceAddress}
     {wordIndex start : Nat}
     {scalar : SourceScalar}
     {type : Lean.Expr}
@@ -700,14 +689,6 @@ generated-function state relation holds of the updated source state.
 scalar area relation across the same store.)
 -/
 theorem exists_usizeSetCall
-    {ids : ProjectionHeaderClight.Identifiers}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {source source' : CertiLean.Runtime.State}
-    {memory : Memory.State}
-    {address : SourceAddress}
     {index : Nat}
     {word : UInt64}
     (includes : ScalarSetRuntimeLayer.Includes runtime program)
@@ -740,6 +721,8 @@ theorem exists_usizeSetCall
     ⟨assigned,
       includes.call (.usize indexFit rfl rfl rfl rfl assignment),
       laterRelation, notLocal, stored⟩
+
+end ExistsScalarSetStore
 
 
 end GeneratedFunctionStateRelation

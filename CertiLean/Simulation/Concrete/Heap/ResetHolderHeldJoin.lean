@@ -603,35 +603,14 @@ theorem countedCoveredResetNestedHeldReuseKeptRecursive
 
 end HeldReuseKept
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-**A reset block whose reuse switch runs in the body of an enclosing reset block, after held
-steps.** Under lexical entries anchored at `root` and before the Clight tail `clightTail`, the
-reset block `jp resetjp t f := (steps; jp reusejp z := body; cases f ...); next` of
-`countedCoveredResetNestedRecursive`, whose body `decl.value` runs the steps `steps` of
-`ResetHeldReady` with no call (at no signature) from the owned locals `masked ++ owned` to the
-owned locals `held` at the cost `cost`, binding no name of a local of `masked`, of
-`outerToken :: outerFlag :: outerMasked` or of `owned`, before the reuse switch of
-`LocatedEntryRelation.countedHeldReuseJoinKeptRecursive` on its flag `f` and token `t` at the owned
-locals `held` (`slowReorder`, `fastReorder`), has a counted simulation from
-`headroom + cost + masked.length` at the entry fact `ResetReuseEntryHeldCells directContext frame
-(x :: owned) outerMasked outerIndices outerSize outerToken outerFlag cells` of the body of an
-enclosing `resetjp`, with `ResetPositions` and `ObjectLocalsBoxed` of the block, for every frame,
-list of owned locals, list `cells` of open reuse cells, each named by a frame value, enclosing
-field locals, indices and size, and steps, under the premises of
-`countedCoveredResetNestedLiteralsReuseRecursive` for its reuse switch, when `1 + (headroom + cost)`
-is below `2 ^ 31` (`bounded`). On the fast arm of the enclosing block the steps keep
-`ResetOuterFast` with the enclosing reuse cell open (`ResetOuterFast.write`,
-`ResetOuterFast.of_reads`, `ResetOuterFast.scalarSet`, `ResetOuterFast.usizeSet`); on the slow arm
-they keep `ResetOuterSlow` (`ResetOuterSlow.write`, `ResetOuterSlow.of_reads`), by
-`LocatedEntryRelation.countedResetHeldCellsKeptRecursive`; the reuse switch and its body are as in
-`countedCoveredResetNestedLiteralsReuseRecursive`. It is
-`countedCoveredResetNestedHeldReuseKeptRecursive` at the fact `True`.
--/
-theorem countedCoveredResetNestedHeldReuseRecursive
+section CountedCoveredResetNestedHeldReuseRecursive
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -660,6 +639,36 @@ theorem countedCoveredResetNestedHeldReuseRecursive
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
     {headroom : Nat}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives ids functionDeclaration directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory resultRelation headroom
+
+/--
+**A reset block whose reuse switch runs in the body of an enclosing reset block, after held
+steps.** Under lexical entries anchored at `root` and before the Clight tail `clightTail`, the
+reset block `jp resetjp t f := (steps; jp reusejp z := body; cases f ...); next` of
+`countedCoveredResetNestedRecursive`, whose body `decl.value` runs the steps `steps` of
+`ResetHeldReady` with no call (at no signature) from the owned locals `masked ++ owned` to the
+owned locals `held` at the cost `cost`, binding no name of a local of `masked`, of
+`outerToken :: outerFlag :: outerMasked` or of `owned`, before the reuse switch of
+`LocatedEntryRelation.countedHeldReuseJoinKeptRecursive` on its flag `f` and token `t` at the owned
+locals `held` (`slowReorder`, `fastReorder`), has a counted simulation from
+`headroom + cost + masked.length` at the entry fact `ResetReuseEntryHeldCells directContext frame
+(x :: owned) outerMasked outerIndices outerSize outerToken outerFlag cells` of the body of an
+enclosing `resetjp`, with `ResetPositions` and `ObjectLocalsBoxed` of the block, for every frame,
+list of owned locals, list `cells` of open reuse cells, each named by a frame value, enclosing
+field locals, indices and size, and steps, under the premises of
+`countedCoveredResetNestedLiteralsReuseRecursive` for its reuse switch, when `1 + (headroom + cost)`
+is below `2 ^ 31` (`bounded`). On the fast arm of the enclosing block the steps keep
+`ResetOuterFast` with the enclosing reuse cell open (`ResetOuterFast.write`,
+`ResetOuterFast.of_reads`, `ResetOuterFast.scalarSet`, `ResetOuterFast.usizeSet`); on the slow arm
+they keep `ResetOuterSlow` (`ResetOuterSlow.write`, `ResetOuterSlow.of_reads`), by
+`LocatedEntryRelation.countedResetHeldCellsKeptRecursive`; the reuse switch and its body are as in
+`countedCoveredResetNestedLiteralsReuseRecursive`. It is
+`countedCoveredResetNestedHeldReuseKeptRecursive` at the fact `True`.
+-/
+theorem countedCoveredResetNestedHeldReuseRecursive
     (projection_eq :
       ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection)
     (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
@@ -826,10 +835,6 @@ theorem countedCoveredResetNestedHeldReuseRecursive
             · rcases List.mem_singleton.mp member with rfl
               exact (held _ (List.mem_cons_of_mem _ List.mem_cons_self)).1)
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.EmitC.SemanticBridge in
-open CertiLean.CompCert.V318.Concrete.Laws in
 /--
 **The covered reset block whose body resets a field local, after held steps in the inner block.**
 `countedCoveredResetHolderLiteralsJoinWith` with the `let`s of the inner reset block before its
@@ -849,34 +854,6 @@ whose body is `readsRecursive` of the inner block (`countedCoveredResetNestedHel
 entered by `ResetReuseEntryHeldCells.nestedEntry`), whose reuse body is `innerReuseRecursive`.
 -/
 theorem countedCoveredResetHolderHeldJoinWith
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : DataRuntimeHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (projection_eq :
       ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection)
@@ -1125,6 +1102,8 @@ theorem countedCoveredResetHolderHeldJoinWith
   intro valid avoids below unreserved _ _ _ _ _ located counts holds held
   exact general valid avoids below unreserved located counts
     ⟨⟨ResetCellsFact.nil_iff.mpr holds.1.1, fun _ _ => holds.1.2.1, holds.1.2.2⟩, holds.2⟩ held
+
+end CountedCoveredResetNestedHeldReuseRecursive
 
 end JumpStructuralEnvironment
 

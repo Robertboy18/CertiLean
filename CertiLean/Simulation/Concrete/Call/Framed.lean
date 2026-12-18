@@ -148,8 +148,9 @@ abbrev FramedLocatedRecursiveOn
         projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
     code clightTail root
 
-/-- A framed recursive simulation holds on the states of every invariant. -/
-theorem FramedLocatedRecursive.on
+section On
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -167,6 +168,13 @@ theorem FramedLocatedRecursive.on
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model primitives)}
     {code : Code .impure}
+
+include program runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory returnType sourceJoins
+    sourceResult code
+
+/-- A framed recursive simulation holds on the states of every invariant. -/
+theorem FramedLocatedRecursive.on
     (invariant : Runtime.State → Prop)
     (recursive :
       FramedLocatedRecursive program runtime primitives projectionIds directContext lowered
@@ -183,23 +191,6 @@ theorem FramedLocatedRecursive.on
 /-- A framed recursive simulation on the states of the trivial invariant is a framed recursive
 simulation. -/
 theorem FramedLocatedRecursive.of_onTrue
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {returnType : Expr}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {code : Code .impure}
     (recursive :
       FramedLocatedRecursiveOn (fun _ => True) program runtime primitives projectionIds
         directContext lowered functionContinuation executionContinuation targetLocals rootAllocation
@@ -211,6 +202,8 @@ theorem FramedLocatedRecursive.of_onTrue
     fun located typed extension frame execution =>
       recursive reservedValid rootAvoids rootBelow localsUnreserved located typed trivial
         extension frame execution
+
+end On
 
 namespace LocatedEntryRelation
 

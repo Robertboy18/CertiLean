@@ -1086,6 +1086,26 @@ def GeneratedCallee.BodyRecursiveWith
       callee.BodyRecursiveAt projectionIds primitives ready fact resultRelation result bodyState
         entryLocals rootAllocation reserved rootMemory
 
+section ReturningOfBodyRecursiveAt
+
+variable
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (callee : GeneratedCallee program runtime)
+    {primitives : Runtime.Primitives}
+    {ready : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {fact : Runtime.State → Prop}
+    {resultRelation :
+      ClightSemantics.LocalEnvironment (clightModel program runtime) → BlockAllocation →
+        ExecResult (Runtime.model primitives) →
+          ClightSemantics.State (clightModel program runtime) → Prop}
+    {final : BlockAllocation → Memory.State → Prop}
+    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
+    {result : Runtime.Value}
+
+include program runtime projectionIds callee primitives ready fact resultRelation final arguments
+    state entryState bodyState result
+
 /--
 **The call of a generated function with continuation `stop`, from its body simulation at the
 caller's world.** `GeneratedCallee.returning_of_bodyRecursiveWith` at one caller world: for the
@@ -1102,19 +1122,6 @@ the located root (`LocatedRoot.body_of_located`) and its internal execution
 (`AllocationStateRelation.leave`).
 -/
 theorem GeneratedCallee.returning_of_bodyRecursiveAt
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    (callee : GeneratedCallee program runtime)
-    {primitives : Runtime.Primitives}
-    {ready : BlockAllocation → Runtime.State → Memory.State → Prop}
-    {fact : Runtime.State → Prop}
-    {resultRelation :
-      ClightSemantics.LocalEnvironment (clightModel program runtime) → BlockAllocation →
-        ExecResult (Runtime.model primitives) →
-          ClightSemantics.State (clightModel program runtime) → Prop}
-    {final : BlockAllocation → Memory.State → Prop}
-    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
-    {result : Runtime.Value}
     {reserved : Block → Prop} {allocation : BlockAllocation} {memory : Memory.State}
     {argumentValues : List Value}
     (recursive :
@@ -1220,19 +1227,6 @@ keeps the `reserved` blocks of `memory`, in a world extending `allocation` in wh
 world.
 -/
 theorem GeneratedCallee.returning_of_bodyRecursiveWith
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    (callee : GeneratedCallee program runtime)
-    {primitives : Runtime.Primitives}
-    {ready : BlockAllocation → Runtime.State → Memory.State → Prop}
-    {fact : Runtime.State → Prop}
-    {resultRelation :
-      ClightSemantics.LocalEnvironment (clightModel program runtime) → BlockAllocation →
-        ExecResult (Runtime.model primitives) →
-          ClightSemantics.State (clightModel program runtime) → Prop}
-    {final : BlockAllocation → Memory.State → Prop}
-    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
-    {result : Runtime.Value}
     (recursive :
       callee.BodyRecursiveWith projectionIds primitives ready fact resultRelation result bodyState)
     (returned :
@@ -1278,6 +1272,8 @@ theorem GeneratedCallee.returning_of_bodyRecursiveWith
     callee.returning_of_bodyRecursiveAt
       (fun entryLocals entry rootAllocation _ => recursive entryLocals entry rootAllocation _ _)
       returned bound typed entryFact execution relation entryReady reservedValid related casted
+
+end ReturningOfBodyRecursiveAt
 
 /--
 **The call of a generated function from every caller frame, from its body simulation.**

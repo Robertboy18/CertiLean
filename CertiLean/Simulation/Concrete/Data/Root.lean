@@ -44,16 +44,9 @@ open CertiLean.EmitC.Simulation
 
 namespace LocatedRoot
 
-/--
-For an emitted function with body `code`, entered at its exact located root
-with lexical entries anchored at `lexicalRoot`, a recursive simulation of
-`code` followed by the lowered join points of the body, under the function's
-own continuation from the located entry of the root at the lowering's initial
-state, for the result relation `resultRelation` pinned to `sourceResult`,
-gives an exact generated-body certificate of `code` for `resultRelation` and
-that same `sourceResult`.
--/
-theorem body_of_locatedJoins
+section BodyOfLocatedJoins
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -83,6 +76,21 @@ theorem body_of_locatedJoins
       LocatedRoot program runtime projectionIds directContext
         lowered continuation entryLocals entryTemps allocation outerMemory
         sourceJoins sourceState code emitted lexicalRoot)
+
+include program runtime primitives projectionIds directContext lowered continuation entryLocals
+    entryTemps allocation resultRelation outerMemory sourceJoins sourceState code sourceResult
+    emitted lexicalRoot root
+
+/--
+For an emitted function with body `code`, entered at its exact located root
+with lexical entries anchored at `lexicalRoot`, a recursive simulation of
+`code` followed by the lowered join points of the body, under the function's
+own continuation from the located entry of the root at the lowering's initial
+state, for the result relation `resultRelation` pinned to `sourceResult`,
+gives an exact generated-body certificate of `code` for `resultRelation` and
+that same `sourceResult`.
+-/
+theorem body_of_locatedJoins
     (simulate :
       LocatedEntryRelation program runtime projectionIds
           directContext lowered.function lowered.stringTable continuation
@@ -117,35 +125,6 @@ generated-body certificate of `code` for `resultRelation` and that same
 `sourceResult`.
 -/
 theorem body_of_located
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {continuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {entryLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {entryTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {outerMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {code : Code .impure}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {emitted :
-      EmittedFunctionStartPlacement directContext code
-        LP64ClightContext.context lowered continuation}
-    {lexicalRoot : Option LexicalRoot}
-    (root :
-      LocatedRoot program runtime projectionIds directContext
-        lowered continuation entryLocals entryTemps allocation outerMemory
-        sourceJoins sourceState code emitted lexicalRoot)
     (joinPoints : Direct.emitJoinPoints directContext code = .ok [])
     (simulate :
       LocatedEntryRelation program runtime projectionIds
@@ -170,6 +149,8 @@ theorem body_of_located
   refine root.body_of_locatedJoins fun located => ?_
   rw [joins_eq] at located ⊢
   exact simulate located
+
+end BodyOfLocatedJoins
 
 end LocatedRoot
 

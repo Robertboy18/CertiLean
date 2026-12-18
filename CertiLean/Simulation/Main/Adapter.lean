@@ -331,9 +331,9 @@ def AdapterInvocationLaws.argumentValues
     List model.Value :=
   [model.intValue 0, laws.argvValue]
 
-/-- `model.classifyFunction` classifies the function type of generated `main` as its parameter types, return type and
-calling convention. -/
-theorem AdapterInvocationLaws.classifyMain
+section ClassifyMain
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -349,6 +349,13 @@ theorem AdapterInvocationLaws.classifyMain
     {certificate : GeneratedMain.Certificate adapter.occurrence}
     {model : ClightSemantics.Model}
     {initialMemory : model.Memory}
+
+include moduleName declarationNames output resolved runtime context header main executable adapter
+    certificate model initialMemory
+
+/-- `model.classifyFunction` classifies the function type of generated `main` as its parameter types, return type and
+calling convention. -/
+theorem AdapterInvocationLaws.classifyMain
     (laws : AdapterInvocationLaws context model initialMemory) :
     model.classifyFunction
         (ClightSemantics.functionType
@@ -365,21 +372,6 @@ theorem AdapterInvocationLaws.classifyMain
 /-- The wrapper's `EntryAdapter.callArguments` evaluate, in the empty local environment and the wrapper's undefined
 temporaries at `initialMemory`, to `laws.argumentValues` at the parameter types of generated `main`. -/
 theorem AdapterInvocationLaws.evaluateArguments
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    {model : ClightSemantics.Model}
-    {initialMemory : model.Memory}
     (laws : AdapterInvocationLaws context model initialMemory) :
     ClightSemantics.EvalExprList model
       (ClightSemantics.emptyLocalEnvironment model)
@@ -394,6 +386,8 @@ theorem AdapterInvocationLaws.evaluateArguments
     (ClightSemantics.createUndefinedTemps model
       adapter.wrapper.temporaries)
     initialMemory laws.argvValue laws.signedZeroCast laws.argvZeroCast
+
+end ClassifyMain
 
 /--
 Concrete resources that replace the process adapter's broad generated-entry

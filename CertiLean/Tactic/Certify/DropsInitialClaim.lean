@@ -35,19 +35,26 @@ body needs them. `add` adds, for a function of the route:
   emitted closure placements and constructor objects, where the memory invariant is derived under
   that restriction of the construction histories (for the module claims under their premise on
   the arguments, with none when the body drops and passes to a call of the module no parameter,
-  `EndToEnd.bigArgumentsFree`). The single-function contract route of `Tactic.Certify.Verdict`
+  `EndToEnd.bigArgumentsFree`, and with `Runtime.SourceReps` at the source types of the
+  parameters when it drops or passes parameters of source type `Nat` or `Int` or unboxed scalars
+  only, `bigArgumentsTyped`; the source type of a parameter is its type at run time,
+  `sourceTypes?`). The single-function contract route of `Tactic.Certify.Verdict`
   adds it the same way. When the claim is one of a module with checked drops and reads of a table of
-  statics or once cells (its head, under the binders of the stored values, is in `staticForms`),
+  statics or once cells, or one of the shaped members of a module with once reads (its head, under
+  the binders of the stored values, is in `staticForms`),
   `f.certified.refines_reached` is `EndToEnd.CountedStaticReachedRuns` under the same binders: the
   run from every memory reached from an initial world with statics by emitted closure placements,
   constructor objects and stores into the reserved blocks, under the caller premise of the claim
-  only.
+  and the same premises on the arguments, for a claim of a marking at the locals that a body drops
+  or passes at a marked index (`bigArgumentsTypedAt`).
 -/
 
 namespace CertiLean.Tactic.Certify.DropsInitialClaim
 
 open Lean Meta Elab
 open CertiLean.EndToEnd
+open CertiLean.Runtime (SourceType)
+open CertiLean.CompCert.V318.Concrete.Runtime (bigArgumentsTyped bigArgumentsTypedAt)
 
 /-- The claims of the contract route with count steps and drops, each with its form from the
 initial memory and the empty source heap (`CountedDropsModuleInitialRunsAtPrims` at the same
@@ -141,7 +148,10 @@ def staticForms : List (List Name × Name × Nat × Name × String) :=
       "a module with checked drops and reads of a table of statics or once cells"),
     (markedHeads, ``CountedDropsWarmModuleCallRefinesOn, 11, ``CountedStaticReachedRuns.of_drops,
       "a module with checked drops at marked call positions and reads of a table of statics or \
-        once cells")]
+        once cells"),
+    ([``HeaderContractOnceShapedModuleCallRefines], ``ContractOnceShapedModuleCallRefinesOver, 9,
+      ``ContractOnceShapedModuleCallRefinesOver.staticReachedRuns,
+      "a module with once reads at its members with shaped parameters")]
 
 /-- The arguments of the definition `form` of `arity` arguments of the claim `type`: at most two
 unfoldings; `none` when `type` does not unfold to it. -/
@@ -153,22 +163,115 @@ def unfoldedArguments? (form : Name) (arity : Nat) (type : Expr) : MetaM (Option
       unfolded := next
   return if unfolded.isAppOfArity form arity then some unfolded.getAppArgs else none
 
-/-- When `reachedType`, the claim `CountedReachedRuns` that `value` proves, has the premise
-`countedBigArguments P name` on its arguments and the kernel evaluates `bigArgumentsFree P name`
-to `true` (`Kernel.whnf`): `CountedReachedRuns` with no premise on the arguments and its proof,
-`CountedReachedRuns.of_free` at `value` and that evaluation; otherwise `none`. -/
-def freeArguments? (value reachedType : Expr) : MetaM (Option (Expr × Expr)) := do
-  let reachedType := reachedType.consumeMData
-  unless reachedType.isAppOfArity ``CountedReachedRuns 9 do return none
-  let arguments := reachedType.getAppArgs
-  let pre := arguments.back!.consumeMData
-  unless pre.isAppOfArity ``CertiLean.CompCert.V318.Concrete.Runtime.countedBigArguments 2 do
-    return none
-  let check := mkAppN (mkConst ``bigArgumentsFree) pre.getAppArgs
-  let .ok (.const ``Bool.true _) := Kernel.whnf (← getEnv) {} check | return none
-  let freeValue := mkAppN (mkConst ``CountedReachedRuns.of_free)
-    (arguments.pop ++ pre.getAppArgs ++ #[value, ← mkEqRefl (mkConst ``Bool.true)])
-  return some (freeValue, ← instantiateMVars (← inferType freeValue))
+/-- The types of the compiled code that it passes unboxed, as scalar values. -/
+def scalarTypes : List Name := [``UInt8, ``UInt16, ``UInt32, ``UInt64, ``USize, ``Float, ``Float32]
+
+/-- The source types of the impure parameters `params` of the declaration `f`, position by
+position (`Runtime.SourceType`): `scalar` at a parameter whose impure type is one of `scalarTypes`;
+elsewhere `Nat`, `Int` or another type, from its declaration of the compiler's mono phase
+(`getMonoDecl?`, at the same positions, which `toImpure` keeps) when that has as many parameters,
+else from its type in the environment when that has one binder per parameter. The mono phase types
+a parameter by its runtime value: a parameter of type `Fin n`, of a subtype of `Nat` or `Int`, or of
+a structure whose one field of runtime relevance is a `Nat` or an `Int` has the type of that field
+there, so its argument is a number of that type; a declaration that the compiler adds has a mono
+declaration and none in the environment. `none` when neither has as many parameters. -/
+def sourceTypes? (f : Name) (params : Array (Compiler.LCNF.Param .impure)) :
+    MetaM (Option (List SourceType)) := do
+  let classify (type : Expr) : SourceType :=
+    if type.isConstOf ``Nat then .nat else if type.isConstOf ``Int then .int else .other
+  let unboxed (types : List SourceType) : List SourceType :=
+    (params.toList.zip types).map fun (param, type) =>
+      if scalarTypes.any param.type.isConstOf then .scalar else type
+  if let some mono ← Compiler.LCNF.getMonoDecl? f then
+    if mono.params.size == params.size then
+      return some (unboxed (mono.params.toList.map (classify ·.type)))
+  let some info := (← getEnv).find? f | return none
+  forallTelescope info.type fun xs _ => do
+    if xs.size != params.size then return none
+    return some (unboxed (← xs.toList.mapM fun x => return classify (← inferType x)))
+
+/-- The list `types` of source types as text, `[.other, .nat]` style. -/
+def sourceTypesText (types : List SourceType) : String :=
+  "[" ++ ", ".intercalate (types.map fun
+    | .nat => ".nat"
+    | .int => ".int"
+    | .other => ".other"
+    | .scalar => ".scalar") ++ "]"
+
+/-- The term of the list `types` of source types. -/
+def sourceTypesExpr (types : List SourceType) : MetaM Expr :=
+  mkListLit (mkConst ``SourceType) (types.map fun
+    | .nat => mkConst ``SourceType.nat
+    | .int => mkConst ``SourceType.int
+    | .other => mkConst ``SourceType.other
+    | .scalar => mkConst ``SourceType.scalar)
+
+/-- When `reachedType`, the claim that `value` proves, is `CountedReachedRuns` or, under leading
+binders, `CountedStaticReachedRuns`, with the premise `countedBigArguments P name` on its arguments
+at a `P` and `name` free of those binders: when the kernel evaluates `bigArgumentsFree P name` to
+`true` (`Kernel.whnf`), the claim with no premise on the arguments and its proof,
+`CountedReachedRuns.of_free` or `CountedStaticReachedRuns.of_free` at `value` and that evaluation,
+with `none`; otherwise, when `name` evaluates to (`Expr.name?`, else `reduceEval`) a declaration
+whose impure parameters have source types `types` (`sourceTypes?`, at least one not `other`) and
+the kernel evaluates `bigArgumentsTyped P name types` to `true`, the claim under the premise
+`Runtime.SourceReps types` on the arguments (each argument at a parameter of source type `Nat` or
+`Int` represents a number of that type, each at an unboxed scalar parameter is a scalar value) and
+its proof, `CountedReachedRuns.of_sourceReps` or
+`CountedStaticReachedRuns.of_sourceReps`, with `some types`; otherwise `none`. The same for a
+`CountedStaticReachedRuns` with the premise `countedBigArgumentsAt P marks name` of a marking, by
+`bigArgumentsTypedAt P marks name` at no source type (`CountedStaticReachedRuns.of_freeAt`) and at
+`types` (`CountedStaticReachedRuns.of_sourceRepsAt`); the last component tells this marked case. -/
+def argumentPremise? (value reachedType : Expr) :
+    MetaM (Option (Expr × Expr × Option (List SourceType) × Bool)) :=
+  forallTelescope reachedType fun binders body => do
+    let body := body.consumeMData
+    let some (ofFree, ofSourceReps) :=
+        if body.isAppOfArity ``CountedReachedRuns 9 then
+          some (``CountedReachedRuns.of_free, ``CountedReachedRuns.of_sourceReps)
+        else if body.isAppOfArity ``CountedStaticReachedRuns 10 then
+          some (``CountedStaticReachedRuns.of_free, ``CountedStaticReachedRuns.of_sourceReps)
+        else none
+      | return none
+    let arguments := body.getAppArgs
+    let pre := arguments.back!.consumeMData
+    let marked := body.isAppOf ``CountedStaticReachedRuns &&
+      pre.isAppOfArity ``CertiLean.CompCert.V318.Concrete.Runtime.countedBigArgumentsAt 3
+    unless (pre.isAppOfArity ``CertiLean.CompCert.V318.Concrete.Runtime.countedBigArguments 2 ||
+        marked) && !pre.hasFVar do
+      return none
+    let (ofFree, ofSourceReps, typedCheck) := if marked then
+        (``CountedStaticReachedRuns.of_freeAt, ``CountedStaticReachedRuns.of_sourceRepsAt,
+          ``bigArgumentsTypedAt)
+      else (ofFree, ofSourceReps, ``bigArgumentsTyped)
+    let evaluates (check : Expr) : MetaM Bool := do
+      return match Kernel.whnf (← getEnv) {} check with
+        | .ok (.const ``Bool.true _) => true
+        | _ => false
+    let proved (theoremName : Name) (extra : Array Expr) (types? : Option (List SourceType)) := do
+      let premiseValue ← mkLambdaFVars binders (mkAppN (mkConst theoremName)
+        (arguments.pop ++ pre.getAppArgs ++ extra ++
+          #[value.beta binders, ← mkEqRefl (mkConst ``Bool.true)]))
+      return some (premiseValue, ← instantiateMVars (← inferType premiseValue), types?, marked)
+    let freeCheck ← if marked then
+        pure (mkAppN (mkConst typedCheck) (pre.getAppArgs.push (← sourceTypesExpr [])))
+      else pure (mkAppN (mkConst ``bigArgumentsFree) pre.getAppArgs)
+    if ← evaluates freeCheck then
+      return ← proved ofFree #[] none
+    let nameE := pre.getAppArgs.back!.consumeMData
+    let some f ← match nameE.name? with
+        | some f => pure (some f)
+        | none => try pure (some (← reduceEval (α := Name) nameE)) catch _ => pure none
+      | return none
+    let params? ← match ← Compiler.LCNF.getLocalImpureDecl? f with
+      | some declaration => pure (some declaration.params)
+      | none => pure ((← Compiler.LCNF.getImpureSignature? f).map (·.params))
+    let some params := params? | return none
+    let some types ← sourceTypes? f params | return none
+    unless types.any (· != .other) do return none
+    let typesE ← sourceTypesExpr types
+    unless ← evaluates (mkAppN (mkConst typedCheck) (pre.getAppArgs.push typesE)) do
+      return none
+    proved ofSourceReps #[typesE] (some types)
 
 /-- When the head of the claim `type` of the theorem `refinesName` is in `reachedHeads`:
 `refinesName_reached` (named after `refinesName`, `Name.appendAfter`), `CountedReachedRuns` at the
@@ -176,7 +279,10 @@ runtime map `runtime` that unification finds, by `CountedReachedRuns.of_contract
 when it is among the heads of `unfoldedForms`: `refinesName_reached`, `CountedReachedRuns` at the
 runtime map of the ghost and the premise of the claim on its arguments, by the theorem of the form
 at the arguments of the unfolded claim and `refinesName`, or with no premise on the arguments when
-the body drops and passes no parameter (`freeArguments?`); when the head of the claim under its
+the body drops and passes no parameter, or under the premise that the arguments represent
+numbers of the source types `Nat` and `Int` of the parameters, and scalar values at its unboxed
+scalar parameters, when the body drops or passes only parameters of those types
+(`argumentPremise?`); when the head of the claim under its
 leading binders is among the heads of `staticForms`: `refinesName_reached`,
 `CountedStaticReachedRuns` under the same binders, by the theorem of the form at the arguments of
 the unfolded claim and `refinesName` at the binders. Its name with the kernel's heartbeats;
@@ -204,19 +310,41 @@ def addReached (hooks : Module.Hooks) (refinesName : Name) (type : Expr) :
             | return none
           let reachedType ← instantiateMVars (← inferType value)
           let short := reached.replacePrefix `CertiLean .anonymous
-          let free? ← if static then pure none else freeArguments? value reachedType
-          let premise := if free?.isSome then
-              "with no premise on its arguments: the body drops and passes to a call of the \
-                module no parameter (`EndToEnd.bigArgumentsFree` evaluated by the kernel, \
-                `EndToEnd.CountedReachedRuns.of_free`)"
-            else "with the premise of the claim on its arguments"
+          let premise? ← argumentPremise? value reachedType
+          let form := if static then "CountedStaticReachedRuns" else "CountedReachedRuns"
+          let premise := match premise? with
+            | some (_, _, none, false) =>
+                s!"no premise on its arguments: the body drops and passes to a call of the \
+                  module no parameter (`EndToEnd.bigArgumentsFree` evaluated by the kernel, \
+                  `EndToEnd.{form}.of_free`)"
+            | some (_, _, none, true) =>
+                "no premise on its arguments: the body drops and passes at a marked index of a \
+                  call of the module no parameter (`bigArgumentsTypedAt` at no source type \
+                  evaluated by the kernel, `EndToEnd.CountedStaticReachedRuns.of_freeAt`)"
+            | some (_, _, some types, true) =>
+                s!"the premise `Runtime.SourceReps {sourceTypesText types}` on its arguments: \
+                  each argument at a parameter of source type `Nat` or `Int` represents a number \
+                  of that type and each at an unboxed scalar parameter is a scalar value, and the \
+                  body drops and passes at a marked index of a call of the module parameters of \
+                  those types only (`bigArgumentsTypedAt` evaluated by the kernel, \
+                  `EndToEnd.CountedStaticReachedRuns.of_sourceRepsAt`)"
+            | some (_, _, some types, false) =>
+                s!"the premise `Runtime.SourceReps {sourceTypesText types}` on its arguments: \
+                  each argument at a parameter of source type `Nat` or `Int` represents a number \
+                  of that type and each at an unboxed scalar parameter is a scalar value, and the \
+                  body drops and passes to a call of the module parameters \
+                  of those types only (`bigArgumentsTyped` evaluated by the kernel, \
+                  `EndToEnd.{form}.of_sourceReps`)"
+            | none => "the premise of the claim on its arguments"
           -- the premises of the claim at any other memory: the read tie of the `Array` claims
           -- too, which `CountedReachedRuns.of_array` derives at the reached memories only
           let others := if reached == ``CountedReachedRuns.of_array then
               "`CountsReady 0` and the read tie `ArrayCall.ReadTie` (with the string and thunk \
                 ties when `ArrayCall.StringsDefined program`) at the entry"
             else "`CountsReady 0` at the entry"
-          let (value, reachedType) := free?.getD (value, reachedType)
+          let (value, reachedType) :=
+            (premise?.map fun (value, reachedType, _, _) => (value, reachedType)).getD
+              (value, reachedType)
           if static then
             return some (value, reachedType,
               s!"The claim `{refinesName}` of {kind} holds from every memory reached from an \
@@ -228,9 +356,8 @@ def addReached (hooks : Module.Hooks) (refinesName : Name) (type : Expr) :
                 (`EndToEnd.ClosureStaticReached.ready`), and its source heap holds ground \
                 strings, closures and constructor objects only, so the tie of the claim holds \
                 there (`EndToEnd.ClosureStaticReached.mpzTied`): this run keeps only the caller \
-                premise of the claim on the memory, and the premise of the claim on its \
-                arguments. From any other memory the claim is `{refinesName}`, under \
-                `CountsReady 0` at the entry.")
+                premise of the claim on the memory, and {premise}. From any other memory the \
+                claim is `{refinesName}`, under {others}.")
           return some (value, reachedType,
             s!"The claim `{refinesName}` of {kind} holds from every memory reached from the \
               initial memory of the program by emitted closure placements and constructor \
@@ -241,7 +368,7 @@ def addReached (hooks : Module.Hooks) (refinesName : Name) (type : Expr) :
               claim holds there (`EndToEnd.ClosureEntryReached.mpzTied`, \
               `EndToEnd.ClosureEntryReached.routeTieAt`): the memory invariant is derived under \
               the restriction of the construction histories to those placements and objects, \
-              {premise}. The initial memory of the program is reached \
+              with {premise}. The initial memory of the program is reached \
               (`EndToEnd.ClosureEntryReached.initial`). From any other memory the claim is \
               `{refinesName}`, under {others}."))
         fun _ => return none

@@ -776,21 +776,13 @@ theorem ResetReuseEntryHeld.incrementReach {context : Direct.Context}
   ResetReuseEntryHeldCells.incrementReach (holds := holds)
     (fun _ member => absurd member List.not_mem_nil) read step reach room
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-**A field projection before the reuse switch of a reset block, with open enclosing cells.** A
-`let y := oproj[i] m` at an object type extends a counted simulation of its continuation `next`
-from `headroom` at `ResetReuseEntryHeldCells` of the owned locals `held` to one of the `let` at the
-same fact, with the same frame, masked locals, indices, size, token, flag and open cells `cells`,
-at the same result relation, execution continuation, lexical root `root` and Clight tail
-`clightTail`, for every program, runtime, primitives, context, frame, list of locals, list of
-indices, list of cells and headroom, when `y` has a name that none of `held`, `masked`, `token`
-and `flag` has. It is `countedProjectionLetRecursive`: the `let` keeps the heap and writes `y`
-(`ResetReuseEntryHeldCells.writeFresh`); `y` is not owned until an `inc`.
--/
-theorem LocatedEntryRelation.countedHeldProjectionCellsRecursive
+section CountedHeldProjectionCellsRecursive
+
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.CompCert.V318.Concrete.Laws
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -809,6 +801,22 @@ theorem LocatedEntryRelation.countedHeldProjectionCellsRecursive
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
     {root : Option LexicalRoot}
+
+include program runtime primitives directContext lowered functionContinuation executionContinuation
+    targetLocals rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation root
+
+/--
+**A field projection before the reuse switch of a reset block, with open enclosing cells.** A
+`let y := oproj[i] m` at an object type extends a counted simulation of its continuation `next`
+from `headroom` at `ResetReuseEntryHeldCells` of the owned locals `held` to one of the `let` at the
+same fact, with the same frame, masked locals, indices, size, token, flag and open cells `cells`,
+at the same result relation, execution continuation, lexical root `root` and Clight tail
+`clightTail`, for every program, runtime, primitives, context, frame, list of locals, list of
+indices, list of cells and headroom, when `y` has a name that none of `held`, `masked`, `token`
+and `flag` has. It is `countedProjectionLetRecursive`: the `let` keeps the heap and writes `y`
+(`ResetReuseEntryHeldCells.writeFresh`); `y` is not owned until an `inc`.
+-/
+theorem LocatedEntryRelation.countedHeldProjectionCellsRecursive
     {clightTail : List Clight.Statement} {cells : List CertiLean.Runtime.Address}
     (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
     (composites_eq :
@@ -848,9 +856,6 @@ theorem LocatedEntryRelation.countedHeldProjectionCellsRecursive
     (fun holds _ _ => holds.writeFresh fresh maskedFresh tokenFresh flagFresh)
     nextRecursive
 
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.CompCert.V318.Concrete.Laws in
 /--
 **A field projection before the reuse switch of a reset block.** A `let y := oproj[i] m` at an
 object type extends a counted simulation of its continuation `next` from `headroom` at
@@ -864,24 +869,6 @@ It is the case of no open enclosing cell of
 `LocatedEntryRelation.countedHeldProjectionCellsRecursive`.
 -/
 theorem LocatedEntryRelation.countedHeldProjectionRecursive
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {root : Option LexicalRoot}
     {clightTail : List Clight.Statement}
     (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
     (composites_eq :
@@ -922,6 +909,8 @@ theorem LocatedEntryRelation.countedHeldProjectionRecursive
     flagFresh ?_ valid avoids below unreserved located counts holds
   intro valid avoids below unreserved _ _ _ _ _ located counts holds
   exact nextRecursive valid avoids below unreserved located counts holds
+
+end CountedHeldProjectionCellsRecursive
 
 /-- The call `let`s and boxed scalar `let`s of `ResetBodyReady … signatures held lets held' cost`
 followed by a reuse switch `inner` that is no `return` are code of `ResetHeldReady` with no

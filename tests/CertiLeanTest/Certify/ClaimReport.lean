@@ -46,9 +46,11 @@ the report on the theorems of the test modules `Certify.ConstantRead`, `Certify.
   claim at the initial memory, with the runtime scope `EndToEnd.dispatcher at the initial memory`;
   the claim of `pickPair` itself, `GroundConstructorInitialRuns`, is not in that class (it is
   listed by its own head);
-* `ArrayCall.single`, the literal `#[a]` on the array route, is claimed at `ArrayCallRefines`: the
-  premises are the array tie and, in a program that defines a `String` extern, the string tie, and
-  the runtime scope says that the claim covers in-place pushes only. Distinct from the premise, `arrayDomains` gives the domains of the
+* `ArrayCall.single`, the literal `#[a]` on the array route, is claimed at `ArrayCallRefines`, and
+  certify adds that claim from the memories reached from the initial memory
+  (`ArrayCallRefines.reachedRuns`), which the report states: no premise there, and from any other
+  memory the counts and the array tie and, in a program that defines a `String` or `Thunk` extern,
+  the string and thunk ties; the runtime scope says that the claim covers in-place pushes only. Distinct from the premise, `arrayDomains` gives the domains of the
   source steps of the `Array` calls: `Array.push` steps only on an array object with the
   single-threaded count one and `size < capacity`, and `Array.mkEmpty` only at a capacity whose
   object size fits. `Nat.add`, outside the table of the array route, has no array domain;
@@ -216,7 +218,7 @@ info: "#[] | EndToEnd.dispatcher at the initial memory | initial false"
 #eval claimText ``GroundTests.pickPair.certified.refines
 
 /--
-info: "#[ArrayCall.ArrayTie caller, StringCall.StringTie caller if ArrayCall.StringsDefined program, ThunkCall.ThunkTie caller if ArrayCall.ThunksDefined program] | EndToEnd.dispatcher with the assumed Array, String and Thunk contracts, under the array tie, the string tie where a String or Thunk extern is defined and the thunk tie where Thunk.get is defined, at in-place pushes only | initial false"
+info: "#[] | EndToEnd.dispatcher with the assumed Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ArrayTie caller and StringCall.StringTie caller if ArrayCall.StringsDefined program and ThunkCall.ThunkTie caller if ArrayCall.ThunksDefined program | initial false"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ArrayCall.single.certified.refines
@@ -446,31 +448,31 @@ info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from eve
 #eval claimText ``ContractCountedTests.clampInt.certified.refines
 
 /--
-info: "#[ParametersShaped entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts | initial false"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ContractTail.allLt5.certified.refines
 
 /--
-info: "#[ParametersShaped entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts | initial false"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.JoinContractTests.bump.certified.refines
 
 /--
-info: "#[ParametersShaped entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts | initial false"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from the initial memory and the empty source heap | initial false"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.JoinContractTests.pickW.certified.refines
 
 /--
-info: "#[ParametersShaped entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts | initial false"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.JoinContractTests.satW.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts | initial false"
+info: "#[ParametersOfTypes entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ContractTail.allLt5.certified.typed
@@ -675,8 +677,9 @@ info: (#["  claim: unclassified (certify does not read the premises of this stat
 #guard_msgs in
 #eval reportOf ``Nat.add_comm
 
-/-- The principal theorems `f.certified.refines`, `f.certified.refines_initial_closed` and
-`f.certified.refines_initial_nested` of the environment, and the typed claims `f.certified.typed` of
+/-- The principal theorems `f.certified.refines`, `f.certified.refines_initial_closed`,
+`f.certified.refines_initial_nested` and `f.certified.refines_static_closed` of the environment, and
+the typed claims `f.certified.typed` of
 the shaped route (the principal theorems of their functions), whose claim certify does not
 classify (`claimForm?`), sorted. -/
 def unclassifiedClaims : CoreM (Array Name) := do
@@ -684,7 +687,8 @@ def unclassifiedClaims : CoreM (Array Name) := do
   let names := env.constants.fold (init := #[]) fun names name info =>
     match name with
     | .str (.str _ "certified") "refines" | .str (.str _ "certified") "refines_initial_closed"
-    | .str (.str _ "certified") "refines_initial_nested" | .str (.str _ "certified") "typed" =>
+    | .str (.str _ "certified") "refines_initial_nested" | .str (.str _ "certified") "typed"
+    | .str (.str _ "certified") "refines_static_closed" =>
         if (claimForm? env info.type).isSome then names else names.push name
     | _ => names
   return names.qsort Name.lt
@@ -850,6 +854,8 @@ HeaderNatArithScalarShapedCallRefines 1: #[ParametersShaped entry, CountsReady c
 HeaderContractShapedModuleCallRefines 1: #[ParametersShaped entry, CountsReady caller, MpzTied caller] / #[CountsReady caller, MpzTied caller]
 HeaderNatArithShapedModuleCallRefines 1: #[ParametersShaped entry, CountsReady caller, MpzTied caller] / #[CountsReady caller, MpzTied caller]
 HeaderContractWarmShapedCallRefines 2: #[ParametersShaped entry, CountsReady caller, MpzTied caller, StaticValues.PlacedAt caller, OnceStatics.Warm caller] / #[CountsReady caller, MpzTied caller, StaticValues.PlacedAt caller, OnceStatics.Warm caller]
+HeaderContractOnceShapedModuleCallRefines 2: #[ParametersShaped entry, CountsReady caller, MpzTied caller, OnceStatics.Warm caller] / #[CountsReady caller, MpzTied caller, OnceStatics.Warm caller]
+HeaderContractOnceShapedModuleCallRefines 1: #[ParametersShaped entry, CountsReady caller, MpzTied caller, OnceStatics.Warm caller] / #[ParametersShaped entry, CountsReady caller, MpzTied caller]
 StaticsCountedRefines 5: #[StaticValues.PlacedAt caller, OnceStatics.Warm caller, CountedArgumentsReady entry, Persistent statics entry, CountsReady entry] / #[OnceStatics.Warm caller, CountedArgumentsReady entry, Persistent statics entry, CountsReady entry]
 StaticsCountedRefines 6: #[StaticValues.PlacedAt caller, OnceStatics.Warm caller, CountedArgumentsReady entry, Persistent statics entry, CountsReady entry] / #[StaticValues.PlacedAt caller, CountedArgumentsReady entry, Persistent statics entry, CountsReady entry]
 TaggedStaticsCountedRefines 5: #[StaticValues.PlacedAt caller, OnceStatics.Warm caller, CountedArgumentsReady entry, ConstructorsTagged entry, ObjectTagDiscriminant arguments, Persistent statics entry, CountsReady entry] / #[OnceStatics.Warm caller, CountedArgumentsReady entry, ConstructorsTagged entry, ObjectTagDiscriminant arguments, Persistent statics entry, CountsReady entry]
@@ -877,6 +883,8 @@ TaggedStaticsCountedRefines 6: #[StaticValues.PlacedAt caller, OnceStatics.Warm 
       (``CertiLean.EndToEnd.HeaderContractShapedModuleCallRefines, 1, noShape),
       (``CertiLean.EndToEnd.HeaderNatArithShapedModuleCallRefines, 1, noShape),
       (``CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines, 2, noShape),
+      (``CertiLean.EndToEnd.HeaderContractOnceShapedModuleCallRefines, 2, noShape),
+      (``CertiLean.EndToEnd.HeaderContractOnceShapedModuleCallRefines, 1, noCells),
       (``CertiLean.CompCert.V318.Concrete.Runtime.StaticsCountedRefines, 5, noStatics), (``CertiLean.CompCert.V318.Concrete.Runtime.StaticsCountedRefines, 6, noCells),
       (``CertiLean.CompCert.V318.Concrete.Runtime.TaggedStaticsCountedRefines, 5, noStatics),
       (``CertiLean.CompCert.V318.Concrete.Runtime.TaggedStaticsCountedRefines, 6, noCells)] do

@@ -11,8 +11,7 @@ import CertiLean.Tactic.Certify.CodeName
 namespace CertiLean.Tactic.Certify
 
 open Lean Meta Elab Compiler.LCNF CertiLean.EndToEnd CertiLean.EmitC CertiLean.CompCert.V318
-open Lean.Elab.Term (TermElabM withDeclName withoutErrToSorry elabTermEnsuringType
-  synthesizeSyntheticMVarsNoPostponing exprToSyntax)
+open Lean.Elab.Term (TermElabM exprToSyntax)
 
 def hasBoxedIndexBody (recording : Recording) (root : Name) : Bool :=
   recording.internalized.declarations.any fun decl => Id.run do
@@ -22,25 +21,11 @@ def hasBoxedIndexBody (recording : Recording) (root : Name) : Bool :=
     let .fap name #[.erased, .fvar arg] := result.value | return false
     return name == ``getObjTagNat && input.fvarId == arg && out == result.fvarId
 
-private def termFor (name : Name) (term : Term) (expected : Option Expr := none) : TermElabM Expr :=
-  withDeclName name <| withOptions (Elab.async.set · false) <| withoutErrToSorry do
-    let value ← elabTermEnsuringType term expected
-    synthesizeSyntheticMVarsNoPostponing
-    let value ← instantiateMVars value
-    if value.hasMVar then throwError "unresolved metavariables in {name}"
-    return value
-
 def addObjectIndex (spec root ns : Name) : TermElabM KernelCost := do
   unless ctorIdxImplementation? (← getEnv) spec == some root do
     throwError "not the compiler-generated constructor index of {spec.getPrefix}"
-  let add (suffix : Name) (term : Term) (doc : String) := do
-    let name := ns ++ suffix
-    let value ← termFor name term
-    addDefinition name (← inferType value) value doc
-  let prove (suffix : Name) (type term : Term) (doc : String) := do
-    let name := ns ++ suffix
-    let type ← termFor name type
-    addTheorem name type (← termFor name term type) doc
+  let add (suffix : Name) := addElabDefinition (ns ++ suffix)
+  let prove (suffix : Name) := addElabTheorem (ns ++ suffix)
   let ident (suffix : Name) := mkCIdent (ns ++ suffix)
   let recExpr := mkConst (ns ++ `record)
   let initCost ← addValue (ns ++ `initializers) (ns ++ `initializers_eq)
@@ -57,7 +42,7 @@ def addObjectIndex (spec root ns : Name) : TermElabM KernelCost := do
     (by decide +kernel) (by decide +kernel) (by decide +kernel))) "The assembled recording and its unique requested row."
   add `objectIndexLayout (← `((ObjectIndexTarget.layout? ($prepared).chosen.row.lowered.function).get (by decide +kernel)))
     "The names recovered from the lowered caller's ABI and body."
-  let arity ← termFor (ns ++ `objectIndexClosure) (← `(($prepared).entryDeclaration.params.size))
+  let arity ← elabClosed (ns ++ `objectIndexClosure) (← `(($prepared).entryDeclaration.params.size))
   let paired ← withTransparency .all <| isDefEq arity (mkNatLit 2)
   let closureTerm ← if paired then `(show ($prepared).Closure from
       ⟨$layout, ObjectIndexTarget.matches_of_layout? (by kernel_rfl) (by kernel_rfl), by kernel_rfl,

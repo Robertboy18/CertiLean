@@ -37,7 +37,6 @@ def anyBig (xs : Array Nat) : Bool := xs.any (· > 3)
 info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.ContractArrayLinked.anyBig.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
 -/
 #guard_msgs (drop warning, all) in
-set_option maxHeartbeats 400000 in
 #eval verdictOf ``anyBig
 
 end CertiLeanTest.Certify.ContractArrayLinked

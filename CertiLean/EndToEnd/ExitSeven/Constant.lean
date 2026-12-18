@@ -73,7 +73,7 @@ theorem boxedConstantIdentifier_eq :
 /-- The Clight variable of `lp_certiLean_main___boxed__const__1`: a `lean_object *` cell of 8
 bytes initialized to zero, neither read-only nor volatile. -/
 def boxedConstantVariable : Clight.GlobVar Clight.CType where
-  info := GeneratedMain.objectPointerType clightContext
+  info := InitializationHeaderClight.objectPointerType clightContext
   initializers := [.space 8]
   readonly := false
   volatile := false

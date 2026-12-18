@@ -289,23 +289,9 @@ theorem scalarProjectionArguments
 
 namespace LocatedEntryRelation
 
-/--
-The `sproj` step for every result relation: a `let y := sproj[n, k] x` whose result type is the
-expression of the scalar field type `fieldType` (`typed`), with `k` a multiple of the field's width
-(`aligned`) and `8 * n + k < 2 ^ 32` (`fit`), from a located entry of the `let` at lexical root
-`root` followed by the Clight statements `clightTail`, at little-endian primitives (`littleEndian`)
-and the projection identifiers of the generated-main inline header, whose constructor objects have
-their scalar areas related (`scalarHeap`), a source state typed by `directContext` and a source
-execution of the `let`, has a recursive generated-body simulation under `resultRelation` and
-`executionContinuation` when its continuation `next` has one from the entry after the call
-(`nextSimulation`). `nextSimulation` receives the call outcome, the source step of the `let`, the
-preservation of every existing block by the call memory, the located entry of `next`, the typed
-written source state and the execution of `next`. `certificate` gives the generated-main definitions
-of the program, `getters` its scalar getters and `composites_eq` its composite environment;
-`functionNames` the function's emitted names, and `compatibility` the LP64 literal target of the
-direct context. The step calls `lean_ctor_get_<T>` and assigns its result to the destination local.
--/
-theorem scalarProjectionLetSimulation
+section ScalarProjectionLetSimulation
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -330,6 +316,24 @@ theorem scalarProjectionLetSimulation
     {clightTail : List Clight.Statement}
     {declaration : LetDecl .impure}
     {next : Code .impure}
+
+/--
+The `sproj` step for every result relation: a `let y := sproj[n, k] x` whose result type is the
+expression of the scalar field type `fieldType` (`typed`), with `k` a multiple of the field's width
+(`aligned`) and `8 * n + k < 2 ^ 32` (`fit`), from a located entry of the `let` at lexical root
+`root` followed by the Clight statements `clightTail`, at little-endian primitives (`littleEndian`)
+and the projection identifiers of the generated-main inline header, whose constructor objects have
+their scalar areas related (`scalarHeap`), a source state typed by `directContext` and a source
+execution of the `let`, has a recursive generated-body simulation under `resultRelation` and
+`executionContinuation` when its continuation `next` has one from the entry after the call
+(`nextSimulation`). `nextSimulation` receives the call outcome, the source step of the `let`, the
+preservation of every existing block by the call memory, the located entry of `next`, the typed
+written source state and the execution of `next`. `certificate` gives the generated-main definitions
+of the program, `getters` its scalar getters and `composites_eq` its composite environment;
+`functionNames` the function's emitted names, and `compatibility` the LP64 literal target of the
+direct context. The step calls `lean_ctor_get_<T>` and assigns its result to the destination local.
+-/
+theorem scalarProjectionLetSimulation
     {wordIndex offset : Nat}
     {objectId : FVarId}
     {fieldType : ScalarFieldType}
@@ -539,30 +543,6 @@ literal target of the direct context. The step calls `lean_ctor_get_usize` and a
 the destination local.
 -/
 theorem usizeProjectionLetSimulation
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {loweringState : ToClight.State}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {root : Option LexicalRoot}
-    {clightTail : List Clight.Statement}
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
     {index : Nat}
     {objectId : FVarId}
     (certificate :
@@ -738,6 +718,8 @@ theorem usizeProjectionLetSimulation
         child.simulation.emission)
       lowering.statementLowering steps (by simp [projectionClightStatement])⟩
 
+end ScalarProjectionLetSimulation
+
 end LocatedEntryRelation
 
 /--
@@ -797,18 +779,9 @@ theorem CountsReady.keepsLetAssign (headroom : Nat) : KeepsLetAssign (CountsRead
 
 namespace LocatedRecursiveWith
 
-/--
-A `let` run as a call and an assignment into its destination local extends a recursive simulation
-`LocatedRecursiveWith` of its continuation code `next` at the root frame of `reserved`, `rootMemory`
-and `returnType`, the invariant `invariant` and every result relation to the `let`, under the same
-execution continuation, Clight tail `clightTail`, lexical root `root` and entry premises `premises`,
-when one of the premises is `ready` (`readyMember`), every premise survives the step (`keeps`,
-`KeepsLetAssign`), the `let` preserves the invariant (`preserves`), and every located entry of the
-`let` with `ready`, a typed source state and a source execution has a simulation when `next` has one
-from the entry after the call (`step`), in the form of
-`LocatedEntryRelation.scalarProjectionLetSimulation`.
--/
-theorem letCall
+section LetCall
+
+variable
     {reserved : Block → Prop}
     {rootMemory : Memory.State}
     {returnType : Expr}
@@ -828,6 +801,19 @@ theorem letCall
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
+
+/--
+A `let` run as a call and an assignment into its destination local extends a recursive simulation
+`LocatedRecursiveWith` of its continuation code `next` at the root frame of `reserved`, `rootMemory`
+and `returnType`, the invariant `invariant` and every result relation to the `let`, under the same
+execution continuation, Clight tail `clightTail`, lexical root `root` and entry premises `premises`,
+when one of the premises is `ready` (`readyMember`), every premise survives the step (`keeps`,
+`KeepsLetAssign`), the `let` preserves the invariant (`preserves`), and every located entry of the
+`let` with `ready`, a typed source state and a source execution has a simulation when `next` has one
+from the entry after the call (`step`), in the form of
+`LocatedEntryRelation.scalarProjectionLetSimulation`.
+-/
+theorem letCall
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {declaration : LetDecl .impure}
     {next : Code .impure}
@@ -923,25 +909,6 @@ gives the generated-main definitions of the program, `getters` its scalar getter
 `compatibility` the LP64 literal target of the direct context.
 -/
 theorem scalarProjectionLet
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {returnType : Expr}
-    {invariant : Runtime.State → Prop}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {declaration : LetDecl .impure}
     {next : Code .impure}
     {wordIndex offset : Nat}
@@ -990,25 +957,6 @@ root frame, invariant, result relation, execution continuation and entry premise
 premises of `scalarProjectionLet` other than the byte order and the field layout.
 -/
 theorem usizeProjectionLet
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {returnType : Expr}
-    {invariant : Runtime.State → Prop}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {declaration : LetDecl .impure}
     {next : Code .impure}
     {index : Nat}
@@ -1046,6 +994,8 @@ theorem usizeProjectionLet
     (fun located => LocatedEntryRelation.usizeProjectionLetSimulation certificate composites_eq
       getters functionNames compatibility valueShape typed bound located)
     nextRecursive
+
+end LetCall
 
 end LocatedRecursiveWith
 

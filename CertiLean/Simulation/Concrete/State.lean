@@ -201,8 +201,7 @@ theorem canonicalFor
               LP64ClightContext.context))
       subst targetType
       simpa [RuntimeHeaderClight.objectPointerType,
-        InitializationHeaderClight.objectPointerType,
-        GeneratedMain.objectPointerType, ToClight.pointerType] using
+        InitializationHeaderClight.objectPointerType, ToClight.pointerType] using
         related.canonicalFor_objectPointer (by trivial)
           LP64ClightContext.context.leanObjectType Clight.noAttr
   | heap address sourceType objectEmission =>
@@ -220,8 +219,7 @@ theorem canonicalFor
               LP64ClightContext.context))
       subst targetType
       simpa [RuntimeHeaderClight.objectPointerType,
-        InitializationHeaderClight.objectPointerType,
-        GeneratedMain.objectPointerType, ToClight.pointerType] using
+        InitializationHeaderClight.objectPointerType, ToClight.pointerType] using
         related.canonicalFor_objectPointer (by trivial)
           LP64ClightContext.context.leanObjectType Clight.noAttr
   | scalar value =>
@@ -333,8 +331,9 @@ structure AllocationStateRelation
 
 namespace AllocationStateRelation
 
-/-- Every allocated source object address belongs to the current world. -/
-theorem heapAddressBelow
+section HeapAddressBelow
+
+variable
     {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop}
     {allocation : BlockAllocation}
@@ -344,6 +343,11 @@ theorem heapAddressBelow
       AllocationStateRelation ids reserved allocation source memory)
     {address : SourceAddress}
     {object : Runtime.HeapObject}
+
+include ids reserved allocation source memory relation address object
+
+/-- Every allocated source object address belongs to the current world. -/
+theorem heapAddressBelow
     (lookup : source.heap address = some object) :
     address < allocation.sourceNext := by
   rw [← relation.sourceNext_eq]
@@ -351,15 +355,6 @@ theorem heapAddressBelow
 
 /-- Every allocated source object maps to a valid concrete block. -/
 theorem heapBlockValid
-    {ids : ProjectionHeaderClight.Identifiers}
-    {reserved : Block → Prop}
-    {allocation : BlockAllocation}
-    {source : Runtime.State}
-    {memory : Memory.State}
-    (relation :
-      AllocationStateRelation ids reserved allocation source memory)
-    {address : SourceAddress}
-    {object : Runtime.HeapObject}
     (lookup : source.heap address = some object) :
     memory.validBlock (allocation.embedding address) := by
   unfold Memory.State.validBlock
@@ -370,19 +365,12 @@ theorem heapBlockValid
 
 /-- Every allocated source heap block is outside reserved generated storage. -/
 theorem heapBlock_not_reserved
-    {ids : ProjectionHeaderClight.Identifiers}
-    {reserved : Block → Prop}
-    {allocation : BlockAllocation}
-    {source : Runtime.State}
-    {memory : Memory.State}
-    (relation :
-      AllocationStateRelation ids reserved allocation source memory)
-    {address : SourceAddress}
-    {object : Runtime.HeapObject}
     (lookup : source.heap address = some object) :
     ¬ reserved (allocation.embedding address) :=
   relation.avoidsReserved address
     (relation.heapAddressBelow lookup)
+
+end HeapAddressBelow
 
 /--
 A matching source-local write and target assignment to reserved generated

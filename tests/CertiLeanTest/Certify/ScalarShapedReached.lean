@@ -15,8 +15,9 @@ import CertiLeanTest.Certify.ScalarReadsByte
 `CountedScalarShapedModuleCallRefines`, both from headroom 0. `.staticReached` gives the same run
 from every memory reached from an initial world with statics
 (`CountedScalarShapedStaticReachedAt`), with no premise on the counts, the relation or the
-validity of that memory. These are examples; the theorems are the library theorems for every
-program, shape context, function and body.
+validity of that memory, and `certilean` adds that claim as `f.certified.refines_reached`.
+These are examples; the theorems are the library theorems for every program, shape context,
+function and body.
 -/
 
 namespace CertiLeanTest.Certify.ScalarShapedReached
@@ -41,6 +42,18 @@ theorem wrapPos_staticReached :
 /-- `wrapPos_staticReached` is `CountedScalarShapedStaticReachedAt` at the declarations of the
 module. -/
 example := (wrapPos_staticReached : CountedScalarShapedStaticReachedAt _ _ _ _ _ _ _ _ _)
+
+/-- `certilean` adds the same claim as `zoneOf.certified.refines_reached`, beside `refines`
+(`WarmReached.add?`). -/
+example :=
+  (CountedFieldReads.zoneOf.certified.refines_reached :
+    CountedScalarShapedStaticReachedAt _ _ _ _ _ [_] _ _ _)
+
+/-- `certilean` adds the same claim as `wrapPos.certified.refines_reached`, beside `refines`
+(`WarmReached.add?`). -/
+example :=
+  (ScalarReadsByte.wrapPos.certified.refines_reached :
+    CountedScalarShapedStaticReachedAt _ _ _ _ _ _ _ _ _)
 
 /-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -691,26 +691,10 @@ example {program : CheckedProgram} {runtime : Runtime.Interface}
     (CallsShaped.prim results) (letCheck := ScalarPrefix.readCheck)
     (fun _ read => .inr (.inr read)) checked bound typed entryFact execution
 
-/--
-**A callee with join points, object `cases`, calls and `let`s of a class `other` refines in the
-model of its closed calls under every entry premise with the laws of the join route (claim level
-1).** Let `callee`, the entry premise `good` with its laws (`laws`, `JoinLaws`) and the step of the
-`other` `let`s (`otherStep`, at every call relation) be as in `JoinedCallee.shapedCallRunAt` at
-`primitives` with the partial applications of the module `[callee.declaration]`, and let every
-`let` that `letCheck` accepts be a call `let` of that module over `functions` (`JoinCallStep`), a
-projection or unbox `let` (`JoinDataStep`) or a `let` of `other` (`letSound`). Let the calls of
-`primitives` be shaped (`primitiveShaped`), let the closed calls of the declaration over
-`primitives` refine over `functions` under `good` (`refined`), and let no `let` of the body apply
-a function named as the declaration (`selfFree`). When `JoinBodyReady.checkWith` accepts its body
-with the heap-shape tests of `shapes` and the `let` check `letCheck` (`checked`), every run of the
-body in the model of the closed calls, from arguments with the generated parameter types and the
-parameter shapes of `shapes` in a heap below its frontier, gives the `ClightCallRunAt good` of
-`callee.lowered.function`: the run is a run under the closed calls of the other names
-(`exec_restrict`), which are calls of `primitives` (`Source.closedCall_cases`), so
-`JoinedCallee.shapedCallRunAt` applies. For every program, runtime with the object-tag layer,
-primitive set, entry premise with those laws, class `other`, `let` check, shape context and body.
--/
-theorem JoinedCallee.shapedRefinesAt {program : CheckedProgram}
+section ShapedRefinesAt
+
+variable
+    {program : CheckedProgram}
     {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
     {primitives : Runtime.Primitives}
     {functions : Name → Option Clight.Function}
@@ -739,6 +723,32 @@ theorem JoinedCallee.shapedRefinesAt {program : CheckedProgram}
     (literalRefinement : Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
     (boxing : Runtime.BoxingRefinement primitives)
     (layer : ObjectTagLayer program runtime)
+
+include program runtime callee primitives functions signature shapes letCheck moduleName
+    declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    functionDeclaration argumentsEnvironment header literalHeader structural compatibility
+    literalEnvironment literalRefinement boxing layer
+
+/--
+**A callee with join points, object `cases`, calls and `let`s of a class `other` refines in the
+model of its closed calls under every entry premise with the laws of the join route (claim level
+1).** Let `callee`, the entry premise `good` with its laws (`laws`, `JoinLaws`) and the step of the
+`other` `let`s (`otherStep`, at every call relation) be as in `JoinedCallee.shapedCallRunAt` at
+`primitives` with the partial applications of the module `[callee.declaration]`, and let every
+`let` that `letCheck` accepts be a call `let` of that module over `functions` (`JoinCallStep`), a
+projection or unbox `let` (`JoinDataStep`) or a `let` of `other` (`letSound`). Let the calls of
+`primitives` be shaped (`primitiveShaped`), let the closed calls of the declaration over
+`primitives` refine over `functions` under `good` (`refined`), and let no `let` of the body apply
+a function named as the declaration (`selfFree`). When `JoinBodyReady.checkWith` accepts its body
+with the heap-shape tests of `shapes` and the `let` check `letCheck` (`checked`), every run of the
+body in the model of the closed calls, from arguments with the generated parameter types and the
+parameter shapes of `shapes` in a heap below its frontier, gives the `ClightCallRunAt good` of
+`callee.lowered.function`: the run is a run under the closed calls of the other names
+(`exec_restrict`), which are calls of `primitives` (`Source.closedCall_cases`), so
+`JoinedCallee.shapedCallRunAt` applies. For every program, runtime with the object-tag layer,
+primitive set, entry premise with those laws, class `other`, `let` check, shape context and body.
+-/
+theorem JoinedCallee.shapedRefinesAt
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
         (model := clightModel program runtime) (clightContext := LP64ClightContext.context)
@@ -906,35 +916,7 @@ of `let` gives its `ClightCallRunAt ScalarHeapReady` (`ClightCallRunBetween.read
 every program, runtime with the object-tag layer, primitive set, `let` check, shape context, claim
 context and body.
 -/
-theorem JoinedCallee.scalarHeapShapedRefines {program : CheckedProgram}
-    {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
-    {primitives : Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    {signature : ShapeSignature} {shapes : ShapeContext}
-    {letCheck : LetDecl .impure → Bool}
-    {moduleName : Name} {declarationNames : Array Name} {output : String}
-    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved runtimeBoundary
-        LP64ClightContext.context runtimeHeader main}
-    {functionDeclaration : Decl .impure}
-    (argumentsEnvironment :
-      ErasedLetProgramEnvironment certified program runtime functionDeclaration
-        callee.directContext callee.lowered.function)
-    (header : Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (literalHeader :
-      Clight1.LiteralRuntimeHeader.BoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (structural :
-      JumpStructuralEnvironment program runtime
-        Program.GeneratedMainInlineHeader.identifiers.projection callee.directContext
-        callee.lowered .stop (some ⟨callee.declaration.params.toList, callee.code⟩))
-    (compatibility : NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
-    (literalEnvironment :
-      ScalarLiteralProgramEnvironment certified functionDeclaration callee.directContext)
-    (literalRefinement : Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    (boxing : Runtime.BoxingRefinement primitives)
-    (layer : ObjectTagLayer program runtime)
+theorem JoinedCallee.scalarHeapShapedRefines
     (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
     (composites_eq : program.composites = GeneratedMain.Clight1Execution.Layout.composites)
     (getters : GetterMembers program)
@@ -992,5 +974,7 @@ theorem JoinedCallee.scalarHeapShapedRefines {program : CheckedProgram}
         exact ScalarHeapReady.keepsLetAssign) read)
     letSound refined primitiveShaped selfFree checked arguments state entryState bodyState result
     typedArguments shaped below bound execution)
+
+end ShapedRefinesAt
 
 end CertiLean.CompCert.V318.Concrete.Runtime

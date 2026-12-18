@@ -401,8 +401,9 @@ def cstrResolvedTarget
         header.cstrToNat.identifier_eq))
 
 
-/-- The definition names of the checked program of an erased-let environment are distinct. -/
-theorem namesNodup
+section NamesNodup
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -418,6 +419,12 @@ theorem namesNodup
     {functionDeclaration : Decl .impure}
     {directContext : Direct.Context}
     {function : Clight.Function}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime functionDeclaration directContext function
+
+/-- The definition names of the checked program of an erased-let environment are distinct. -/
+theorem namesNodup
     (environment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration directContext function) :
@@ -430,21 +437,6 @@ The string-global obligation of a function of an erased-let environment whose st
 contained in the final string table of the certificate.
 -/
 theorem literalStringGlobalAvailable
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
     (environment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration directContext function)
@@ -466,21 +458,6 @@ block at every function-entry local environment, when the program has an initial
 (`LiteralFunctionNames.stringGlobalNameSeparation`).
 -/
 theorem literalStringAddressAvailable
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
     (environment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration directContext function)
@@ -511,6 +488,8 @@ theorem literalStringAddressAvailable
       LP64ClightContext.context initialMemory identifier value
       environment.namesNodup (stringGlobal member) initialized
   exact ⟨block, localAbsent, .addressOf (.global localAbsent symbol)⟩
+
+end NamesNodup
 
 end ErasedLetProgramEnvironment
 

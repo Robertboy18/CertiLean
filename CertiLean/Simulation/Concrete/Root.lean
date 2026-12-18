@@ -160,8 +160,9 @@ structure AllocationRootEntryInvariant
 
 namespace AllocationRootEntryInvariant
 
-/-- Attach exact generated current-parameter placement to root runtime facts. -/
-theorem ofRuntimeInvariant
+section OfRuntimeInvariant
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -178,6 +179,12 @@ theorem ofRuntimeInvariant
     {sourceState : Runtime.State}
     {code : Code .impure}
     {root : Option LexicalRoot}
+
+include program runtime projectionIds directContext function loweringState targetLocals targetTemps
+    allocation targetMemory sourceJoins sourceState code root
+
+/-- Attach exact generated current-parameter placement to root runtime facts. -/
+theorem ofRuntimeInvariant
     (runtimeEntry :
       AllocationRootRuntimeInvariant program runtime projectionIds
         directContext function loweringState targetLocals targetTemps allocation
@@ -200,22 +207,6 @@ Attach whole-code readiness selected from the exact emitted declaration and
 construct the ordinary recursive world invariant.
 -/
 theorem withStaticReadiness
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {code : Code .impure}
-    {root : Option LexicalRoot}
     (entry :
       AllocationRootEntryInvariant program runtime projectionIds
         directContext function loweringState targetLocals targetTemps allocation
@@ -260,6 +251,8 @@ theorem withStaticReadiness
     returnsReady := returnsReady
     partialApplicationLocalsReady := partialApplicationLocalsReady
   }
+
+end OfRuntimeInvariant
 
 /--
 Transport the static-free root invariant through checked lowering that

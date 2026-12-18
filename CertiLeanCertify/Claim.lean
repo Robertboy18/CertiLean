@@ -956,6 +956,18 @@ def closureReachedFitScope : String :=
     and constructor objects (ClosureEntryReached), where CountsFit entry holds; from any other \
     memory, under CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller"
 
+/-- The end of the runtime scope of `EndToEnd.ModuleEntryClosureContractsReachedRefines`
+(`claimForm?`): the call runs from every memory reached from the initial memory by emitted closure
+placements and constructor objects (`ClosureEntryReached`), at the runtime of the ghost of the
+caller's world and heap, where the counts fit and the caller world is tied to that ghost
+(`ModuleEntryClosureContractsRefines.reachedRefines`); from any other memory, under the conditions
+of `ModuleEntryClosureContractsRefines`. -/
+def closureContractsReachedScope : String :=
+  ", from every memory reached from the initial memory by emitted closure placements \
+    and constructor objects (ClosureEntryReached), at the entry world and heap of that memory, \
+    where CountsFit entry and MpzTied caller hold; from any other memory, under CountsFit entry, \
+    CountsReady entry, EmbeddedClosureHeapRelation caller and MpzTied caller"
+
 /-- The end of the runtime scope of `EndToEnd.ModuleEntryClosureOwnedUnkeptRefines` and
 `ModuleEntryClosureSpinesUnkeptRefines` (`claimForm?`): `closureReachedFitScope` for a function
 that keeps no parameter, where the arguments are ready at every reached memory
@@ -980,7 +992,8 @@ def closureRootsScope : String :=
     (ClosureRootsReached entry); under ArgumentsReady entry" ++ closureReachedFitScope
 
 /-- The runtime scope of `EndToEnd.IntArithCallRefines`, `IntArithOnceCallRefines`,
-`IntArithModuleCallRefines` and `IntArithOnceModuleCallRefines` (`claimForm?`). -/
+`IntArithModuleCallRefines` and `IntArithOnceModuleCallRefines`, and of
+`ContractOnceClosedCellRuns` over the `Int` arithmetic runtime (`claimForm?`). -/
 def intArithScope : String :=
   "EndToEnd.dispatcher with the assumed big-number contracts and the Int arithmetic contracts"
 
@@ -1141,7 +1154,9 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   claim from every memory reached from the initial memory by emitted closure placements and
   constructor objects): none at
   `fun _ _ => True`, `countedBigArguments caller arguments` at `countedBigArguments P name` (a
-  claim of a module with checked drops, also with reads of the `Array` table), `DeepParams caller
+  claim of a module with checked drops, also with reads of the `Array` table), `SourceReps caller
+  arguments` at `Runtime.SourceReps types` (the same claim when the body drops or passes only
+  parameters of source type `Nat` or `Int`), `DeepParams caller
   arguments` at `deepSetsArguments P deep name` (a claim of a module with projected parameter
   fields), `ParametersShaped entry` (none at the empty shape context), `ParametersRepresent entry`
   or `ParametersOfTypes entry` at a premise of that head on the source heap (a shaped counted
@@ -1150,22 +1165,31 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   ghost of the caller's world and heap) the scope of the counted contract claim at `runtime`
   (`contractReachedScope?`); then `countedReachedScope`, at the runtime
   `contractArrayRuntimeOver base` followed by ` and ` and `readPremise`. A runtime map or a
-  premise of no such form is unclassified.
-- `CountedStaticReachedRuns` at a runtime map `runtime`, a caller premise `warm` and a premise
-  `pre` on the arguments (a claim of a module with checked drops and reads of a table of statics
-  or once cells from every memory reached from an initial world with statics): the conjuncts of
-  `warm` (`warmPremises`; `StaticValues.PlacedAt caller` and `OnceStatics.Warm caller` at
+  premise of no such form is unclassified. `ScalarEntry declaration claim` at the same claim from
+  the initial memory of the program (`CountedReachedInitialRuns`, with the same arguments): the
+  premises of `pre`; the scope of `runtime` then `, from the initial memory and the empty source
+  heap`.
+- `CountedStaticReachedRuns` at a runtime map `runtime`, a caller premise `warm` and a premise `pre`
+  on the arguments (a claim of a module with checked drops and reads of a table of statics or once
+  cells from every memory reached from an initial world with statics): the conjuncts of `warm`
+  (`warmPremises`; `StaticValues.PlacedAt caller` and `OnceStatics.Warm caller` at
   `Closing.TablesWarm`), then `countedBigArguments caller arguments` at `countedBigArguments P
-  name` or `countedBigArgumentsAt marks caller arguments` at `countedBigArgumentsAt P marks name`;
-  the scope of the counted contract claim at `runtime` (`contractReachedScope?`) then
-  `staticReachedScope`. A runtime map or a premise of no such form is unclassified.
+  name`, `SourceReps caller arguments` at `Runtime.SourceReps types` or `countedBigArgumentsAt marks
+  caller arguments` at `countedBigArgumentsAt P marks name`, nothing at the premise `True`
+  (`CountedStaticReachedRuns.of_free`), `ParametersShaped entry` at `ParametersShaped shapes` (none
+  at the empty shape context; the shaped members of a module with once reads,
+  `ContractOnceShapedModuleCallRefinesOver.staticReachedRuns`); the scope of the counted contract
+  claim at `runtime` (`contractReachedScope?`) then `staticReachedScope`. A runtime map or a premise
+  of no such form is unclassified.
 - `ShapedCallRefines`, `ShapedModuleCallRefines`: `ParametersShaped entry`;
   `FieldShapedCallRefines` also `ParametersClaimed entry`; `CountedShapedCallRefines`,
   `CountedShapedModuleCallRefines` also `CountsReady entry`; `ScalarShapedCallRefines` also
   `ParametersClaimed entry` and `ScalarHeapReady caller` (the caller memory relates the scalar
   and `size_t` areas of every constructor object of the source heap);
   `CountedScalarShapedCallRefines`, `CountedScalarShapedModuleCallRefines` also `CountsReady entry`
-  and `ScalarHeapReady caller`;
+  and `ScalarHeapReady caller`; `CountedScalarShapedStaticReachedAt` (those claims from the
+  memories reached from an initial world with statics, `f.certified.refines_reached`): those but
+  `CountsReady entry`, then `staticReachedScope` after `<runtime>`;
   `ScalarShapedCallRefinesWith` the same as `ScalarShapedCallRefines`, and at `counted = true`
   also `CountsReady caller`; `<runtime>`. On these heads, their typed forms below and the contract
   heads with a shape context, the empty shape context `fun _ => none` has no
@@ -1191,6 +1215,10 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   body of object `cases`): also `ConstructorsTagged entry` (every local and every object field of
   a constructor object of the entered frame holds a constructor value) and
   `ObjectTagDiscriminant arguments`; the same scope, of constructor values in such a frame.
+  `ArgumentsCountedStaticReachedAt` and `TaggedArgumentsCountedStaticReachedAt` (the same claims
+  from the memories reached from an initial world with statics, `f.certified.refines_reached`):
+  those but `CountsReady entry`; the same scope without the counts of the caller memory, then
+  `staticReachedScope`.
 - `StaticsCountedRefines`: `StaticValues.PlacedAt caller` (unless the table of statics has no
   entries) and `OnceStatics.Warm caller` (unless the table of once cells has none), the conjuncts
   of its caller premise, then `CountedArgumentsReady entry`, `Persistent statics entry` (the value
@@ -1213,6 +1241,10 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   every entry world and entry heap, at the runtime with the contracts of the slow paths): those
   of `ModuleEntryClosureSpinesRefines` and, last, `MpzTied caller` (the caller world is tied to
   the ghost of the entry world and heap); `<runtime>`.
+  `ModuleEntryClosureContractsReachedRefines` (that claim, and the same run from every reached
+  memory at the runtime of the ghost of its world and heap,
+  `ModuleEntryClosureContractsRefines.reachedRefines`): `ArgumentsReady entry` and
+  `ParametersSpines entry`; `<runtime>`, then `closureContractsReachedScope`.
   `ModuleEntryClosureOwnedInitialRefines` (the run from every memory with the counts and the
   closure blocks back to one, and the initial memory of the program has a source state with both):
   those of `ModuleEntryClosureOwnedRefines`, as the caller still needs the counts and the closure
@@ -1260,6 +1292,16 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   of the program`; `OnceObjectNestedRefines` with no binder at a literal depth: the stored
   values at the declared cells are objects of their IR types. The run at `onceColdDispatcherAt`
   matches a terminating source run at the declared depth, not an unconditional return;
+  `OnceObjectScalarRefines` with no binder at a literal depth (the claim
+  `f.certified.refines_initial_nested` of an object once read whose initializers box a scalar once
+  read): the stored values at the declared object cells are objects of their IR types; the same
+  scope at the fixed stored values of the claim at its scalar cells;
+  `OnceCellsCallRefinesWarm` (the claim `f.certified.refines_static_closed` of the once route at an
+  object once read of a closed term whose initializer reads ground statics, with the cell cold or
+  warm): the conjuncts of its caller premise (`warmPremises`, `StaticValues.Placed caller`), then
+  its binders on the stored value `value c` of the closed term `c` (its IR type `τ`, an object)
+  and on the values of the statics (each a tagged scalar); `EndToEnd.onceColdDispatcher, with the
+  once cell read cold or warm`;
   `WarmCallRefines`: the conjuncts of its caller premise
   (`warmPremises`); `WarmCountedRefines` (a body with nonpersistent increments): these and
   `CountsReady entry`; all `EndToEnd.dispatcher`. `WarmCountedRefinesAt`: those of
@@ -1290,7 +1332,13 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   `StaticValues.PlacedAt caller` and `OnceStatics.Warm caller` (`Closing.TablesWarm`);
   `ContractTablesValueInitialRuns` (the same with no once cell, from the initial memory and the
   initial source state with the objects of the statics): none, with the contract scope followed by
-  `, from the initial memory and the initial source state`; `CountedContractCallRefines` and its
+  `, from the initial memory and the initial source state`; `ContractOnceClosedCellRuns` (the
+  claim of `ContractOnceModuleCallRefines` or `IntArithOnceModuleCallRefines` from the initial
+  memory with the value of each once cell stored, paired with `OnceInitRefines` of its
+  initializer): none, with the scope of its base runtime (the contract scope over
+  `EndToEnd.dispatcher`, `intArithScope` over the `Int` arithmetic runtime of it, else the runtime
+  text of the base) followed by `, from the initial memory and the initial source state with each
+  once cell holding the value its initializer returns`; `CountedContractCallRefines` and its
   module form `CountedContractModuleCallRefines`: `CountsReady entry` (at the caller's own world the
   tie of its premise `WithCounts 0 (MpzTied ...)` holds, `MpzGhost.withCounts_withWord`);
   `CountedDropsModuleCallRefines`: `CountsReady entry` and `countedBigArguments caller arguments`
@@ -1306,10 +1354,11 @@ interface of the statement (`every runtime interface` when the theorem binds it,
 - `HeaderContractCallRefines`, `HeaderContractModuleCallRefines`: none;
   `HeaderContractOnceCallRefines`, `HeaderContractOnceModuleCallRefines`: `OnceStatics.Warm caller`;
   `HeaderContractOnceShapedModuleCallRefines` (the same module with members that have an object
-  `cases` on a parameter): `ParametersShaped entry`, `CountsReady entry` (its run is a
-  `ClightCallRunAtWarm` at `WithCounts 0` of the tie, whose counts are a caller premise; at the
-  caller's own world the tie holds, `MpzGhost.withCounts_withWord`), `OnceStatics.Warm caller`
-  (none at a table of once cells with no cell, `OnceStatics.warm_nil`);
+  `cases` on a parameter): `ParametersShaped entry` (none at the empty shape context),
+  `CountsReady caller` and `MpzTied caller` (its run is a `ClightCallRunAtWarm` at `WithCounts 0`
+  of the tie, from every caller world that extends the entry world: the counts and the tie are
+  both caller premises at every context and table), `OnceStatics.Warm caller` (none at a table of
+  once cells with no cell, `OnceStatics.warm_nil`);
   `HeaderCountedContractModuleCallRefines`: `CountsReady entry`;
   `HeaderCountedDropsModuleCallRefines`: `CountsReady entry` and
   `countedBigArguments caller arguments`; `HeaderDeepSetsModuleCallRefines`: `CountsReady entry` and
@@ -1353,7 +1402,9 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   reads): the same, then `ScalarHeapReady caller`;
   `HeaderCountedNatArithModuleCallRefines`: `CountsReady entry`;
   `HeaderCountedDropsNatArithModuleCallRefines`: `CountsReady entry` and
-  `countedBigArguments caller arguments`; `HeaderDeepSetsNatArithModuleCallRefines`:
+  `countedBigArguments caller arguments`; `HeaderCountedDropsNatArithScalarCallRefines` (with
+  field reads in front): the same, then `ScalarHeapReady caller`;
+  `HeaderDeepSetsNatArithModuleCallRefines`:
   `CountsReady entry` and `DeepParams caller arguments`; all
   `headerNatArithScope`.
   `CountedNatArithOnceModuleCallRefines` (`natArithScope`) and
@@ -1521,11 +1572,61 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       (if empty `cells then #[] else warm)
   let contract := "EndToEnd.dispatcher with the assumed big-number contracts"
   let dispatcher := "EndToEnd.dispatcher"
+  -- The premises on the arguments, the runtime scope and the reached memories of a claim
+  -- `EndToEnd.CountedReachedRuns` with the arguments `arguments`, for its form at the reached
+  -- memories and, at an entry with scalar parameters, from the initial memory
+  -- (`EndToEnd.CountedReachedInitialRuns`, whose arguments are the same).
+  let reachedRuns (arguments : Array Expr) : Option (Array String × String × ReachedMemories) :=
+    let premises? : Option (Array String) := match arguments[8]?.map (·.consumeMData) with
+      | some (Expr.lam _ _ (Expr.lam _ _ fixed _) _) =>
+          let fixed := fixed.consumeMData
+          match fixed.getAppFn.constName? with
+          | some `True => some #[]
+          -- the shaped counted claims at reached memories (`CountedShapedCallRefines.reachedRuns`
+          -- and the typed and table-typed forms): their premise on the arguments at the entry
+          | some `CertiLean.Simulation.Concrete.Heap.ParametersShaped =>
+              if fixed.getAppArgs[0]?.any (emptyContext env ``Option.none) then some #[]
+              else some #["ParametersShaped entry"]
+          | some `CertiLean.Simulation.Concrete.Heap.ParametersRepresent => some represent
+          | some `CertiLean.Simulation.Concrete.Heap.ParametersOfTypes => some ofTypes
+          | _ => none
+      | some pre =>
+          match pre.getAppFn.constName? with
+          | some `CertiLean.CompCert.V318.Concrete.Runtime.countedBigArguments => some #[big]
+          | some `CertiLean.CompCert.V318.Concrete.Runtime.deepSetsArguments => some #[deep]
+          | some `CertiLean.Runtime.SourceReps => some #["SourceReps caller arguments"]
+          | _ => none
+      | none => none
+    premises?.bind fun premises => arguments[1]?.bind fun runtime =>
+      let read := match runtime.consumeMData with
+        | .lam _ _ (.lam _ _ fixed _) _ =>
+            fixed.consumeMData.isAppOf `CertiLean.EndToEnd.contractArrayRuntimeOver
+        | _ => false
+      -- the claims of the array route at reached memories (`ArrayCallRefines.reachedRuns`, its
+      -- counted, module and runtime forms): a source model with the steps of the `Array`
+      -- calls at a runtime map of no contract-array runtime; their pushes write in place, and
+      -- at any other memory the counts and the ties of the array route are the premises
+      let array := !read && arguments[3]?.any fun primitives =>
+        (primitives.find? (·.isConstOf `CertiLean.Runtime.Primitives.withArrayCalls)).isSome
+      let scope := match runtime.consumeMData with
+        | .lam _ _ (.lam _ _ fixed _) _ =>
+            if fixed.hasLooseBVar 0 || fixed.hasLooseBVar 1 then contractReachedScope? runtime
+            else if fixed.consumeMData.isAppOf `CertiLean.EndToEnd.arrayRuntime then
+              some "EndToEnd.dispatcher with the assumed Array, String and Thunk contracts"
+            else some (runtimeText (fixed.lowerLooseBVars 2 2))
+        | _ => contractReachedScope? runtime
+      let scope := if array then scope.map (· ++ ", at in-place pushes only") else scope
+      let reached := ReachedMemories.counted
+        (if read then #[readPremise] else if array then gatedArrayPremises else #[])
+      scope.map fun scope => (premises, scope, reached)
   let initialForm (claim : Expr) (premises : Array String) : Option ClaimForm :=
     let initial := ", from the initial memory and the empty source heap"
     match claim.consumeMData.getAppFn.constName? with
     | some `CertiLean.EndToEnd.EntryCountedInitialRuns => some ⟨premises, dispatcher ++ initial,
         none⟩
+    | some `CertiLean.EndToEnd.CountedReachedInitialRuns =>
+        (reachedRuns claim.consumeMData.getAppArgs).map fun (pre, scope, _) =>
+          ⟨premises ++ pre, scope ++ initial, none⟩
     | some `CertiLean.EndToEnd.ModuleEntryCountedInitialRunsWith =>
         claim.consumeMData.getAppArgs[1]?.map fun runtime =>
           ⟨premises, runtimeText runtime ++ initial, none⟩
@@ -1575,44 +1676,26 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.EndToEnd.ModuleEntryCountedRefinesAt
   | `CertiLean.EndToEnd.ModuleEntryCountedRefinesWith => atArg 1 counts
   | `CertiLean.EndToEnd.CountedReachedRuns =>
-      let premises? : Option (Array String) := match arguments[8]?.map (·.consumeMData) with
-        | some (Expr.lam _ _ (Expr.lam _ _ fixed _) _) =>
-            let fixed := fixed.consumeMData
-            match fixed.getAppFn.constName? with
-            | some `True => some #[]
-            -- the shaped counted claims at reached memories (`CountedShapedCallRefines.reachedRuns`
-            -- and the typed and table-typed forms): their premise on the arguments at the entry
-            | some `CertiLean.Simulation.Concrete.Heap.ParametersShaped =>
-                if fixed.getAppArgs[0]?.any (emptyContext env ``Option.none) then some #[]
-                else some #["ParametersShaped entry"]
-            | some `CertiLean.Simulation.Concrete.Heap.ParametersRepresent => some represent
-            | some `CertiLean.Simulation.Concrete.Heap.ParametersOfTypes => some ofTypes
-            | _ => none
-        | some pre =>
-            match pre.getAppFn.constName? with
-            | some `CertiLean.CompCert.V318.Concrete.Runtime.countedBigArguments => some #[big]
-            | some `CertiLean.CompCert.V318.Concrete.Runtime.deepSetsArguments => some #[deep]
-            | _ => none
-        | none => none
-      premises?.bind fun premises => arguments[1]?.bind fun runtime =>
-        let scope := match runtime.consumeMData with
-          | .lam _ _ (.lam _ _ fixed _) _ =>
-              if fixed.hasLooseBVar 0 || fixed.hasLooseBVar 1 then contractReachedScope? runtime
-              else some (runtimeText (fixed.lowerLooseBVars 2 2))
-          | _ => contractReachedScope? runtime
-        let read := match runtime.consumeMData with
-          | .lam _ _ (.lam _ _ fixed _) _ =>
-              fixed.consumeMData.isAppOf `CertiLean.EndToEnd.contractArrayRuntimeOver
-          | _ => false
-        let reached := ReachedMemories.counted (if read then #[readPremise] else #[])
-        scope.map fun scope =>
-          ⟨premises, scope ++ countedReachedScopeUnder reached.others, some reached⟩
+      (reachedRuns arguments).map fun (premises, scope, reached) =>
+        ⟨premises, scope ++ countedReachedScopeUnder reached.others, some reached⟩
   | `CertiLean.EndToEnd.CountedStaticReachedRuns =>
       let premises? : Option (Array String) := arguments[9]?.bind fun pre =>
-        match pre.consumeMData.getAppFn.constName? with
-        | some `CertiLean.CompCert.V318.Concrete.Runtime.countedBigArguments => some #[big]
-        | some `CertiLean.CompCert.V318.Concrete.Runtime.countedBigArgumentsAt => some #[marked]
-        | _ => none
+        match pre.consumeMData with
+        -- a body that drops and passes no parameter (`CountedStaticReachedRuns.of_free`), and the
+        -- shaped members of a module with once reads
+        -- (`ContractOnceShapedModuleCallRefinesOver.staticReachedRuns`)
+        | .lam _ _ (.lam _ _ fixed _) _ =>
+            let fixed := fixed.consumeMData
+            if fixed.isConstOf `True then some #[]
+            else if fixed.isAppOf `CertiLean.Simulation.Concrete.Heap.ParametersShaped then
+              if fixed.getAppArgs[0]?.any (emptyContext env ``Option.none) then some #[]
+              else some #["ParametersShaped entry"]
+            else none
+        | pre => match pre.getAppFn.constName? with
+          | some `CertiLean.CompCert.V318.Concrete.Runtime.countedBigArguments => some #[big]
+          | some `CertiLean.CompCert.V318.Concrete.Runtime.countedBigArgumentsAt => some #[marked]
+          | some `CertiLean.Runtime.SourceReps => some #["SourceReps caller arguments"]
+          | _ => none
       match premises?, arguments[5]?, arguments[1]? with
       | some premises, some warm, some runtime =>
           (contractReachedScope? runtime).map fun scope =>
@@ -1648,6 +1731,10 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.CompCert.V318.Concrete.Runtime.CountedScalarShapedCallRefines
   | `CertiLean.CompCert.V318.Concrete.Runtime.CountedScalarShapedModuleCallRefines =>
       atArg 1 (shaped ++ counts ++ #["ScalarHeapReady caller"])
+  | `CertiLean.CompCert.V318.Concrete.Runtime.CountedScalarShapedStaticReachedAt =>
+      arguments[1]?.map fun runtime =>
+        ⟨shaped ++ #["ScalarHeapReady caller"], runtimeText runtime ++ staticReachedScope,
+          some .static⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.ScalarShapedCallRefines =>
       atArg 1 (shaped ++ claimed ++ #["ScalarHeapReady caller"])
   | `CertiLean.CompCert.V318.Concrete.Runtime.ScalarShapedCallRefinesWith =>
@@ -1678,6 +1765,17 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         ⟨tables ++ #["CountedArgumentsReady entry", "ConstructorsTagged entry",
             "ObjectTagDiscriminant arguments", "Persistent statics entry"],
           runtimeText runtime ++ staticReachedScope, some .static⟩
+  | `CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCountedStaticReachedAt =>
+      arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry"],
+        s!"{runtimeText runtime} from callers whose arguments are ArgumentsReady: uncounted \
+          objects and single-threaded constructors only, one thread" ++ staticReachedScope,
+        some .static⟩
+  | `CertiLean.CompCert.V318.Concrete.Runtime.TaggedArgumentsCountedStaticReachedAt =>
+      arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "ConstructorsTagged entry",
+          "ObjectTagDiscriminant arguments"],
+        s!"{runtimeText runtime} from callers whose arguments are ArgumentsReady constructor \
+          values in a ConstructorsTagged entry frame: uncounted objects and single-threaded \
+          constructors only, one thread" ++ staticReachedScope, some .static⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureCountedRefinesWith =>
       atArg 1 #["CountsReady entry", "EmbeddedClosureHeapRelation caller"]
   | `CertiLean.EndToEnd.ModuleEntryClosureOwnedRefines =>
@@ -1690,6 +1788,9 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.EndToEnd.ModuleEntryClosureContractsRefines =>
       atArg 1 #["ArgumentsReady entry", "CountsFit entry", "ParametersSpines entry",
         "CountsReady entry", "EmbeddedClosureHeapRelation caller", "MpzTied caller"]
+  | `CertiLean.EndToEnd.ModuleEntryClosureContractsReachedRefines =>
+      arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "ParametersSpines entry"],
+        runtimeText runtime ++ closureContractsReachedScope, none⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureOwnedInitialRefines =>
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "CountsFit entry",
           "CountsReady entry", "EmbeddedClosureHeapRelation caller"],
@@ -1744,6 +1845,19 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         s!"EndToEnd.onceColdDispatcherAt at depth {depth}, \
           from the initial memory with empty source cells; refinement of terminating source runs \
           at matching cold or warm cells"
+  | `CertiLean.EndToEnd.OnceObjectScalarRefines => do
+      let argument ← arguments[1]?
+      let depth ← argument.rawNatLit? <|> argument.nat?.filter (fun numeral => argument == mkNatLit numeral)
+      closed 10 #["stored values at the declared object once cells are objects of their IR types"]
+        s!"EndToEnd.onceColdDispatcherAt at depth {depth}, \
+          from the initial memory with empty source cells and the fixed stored values of the claim \
+          at its scalar once cells; refinement of terminating source runs at matching cold or warm \
+          cells"
+  | `CertiLean.EndToEnd.OnceCellsCallRefinesWarm =>
+      arguments[0]?.map fun premise => ⟨warmPremises env 4 premise ++
+          #["typed: GeneratedValueType (value c) τ", "stored: IsObject (value c)",
+            "tagged: each static read holds a tagged scalar"],
+        "EndToEnd.onceColdDispatcher, with the once cell read cold or warm", none⟩
   | `CertiLean.EndToEnd.WarmCallRefines =>
       arguments[2]?.map fun premise => ⟨warmPremises env 4 premise, dispatcher, none⟩
   | `CertiLean.EndToEnd.WarmCountedRefines =>
@@ -1789,17 +1903,24 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       some ⟨#[], "EndToEnd.dispatcher at the initial memory", none⟩
   | `CertiLean.EndToEnd.ContractCallRefines | `CertiLean.EndToEnd.ContractModuleCallRefines =>
       some ⟨#[], contract, none⟩
-  | `CertiLean.EndToEnd.ContractOnceClosedCellRuns => do
-      let base ← arguments[1]?
-      let scope ← contractBaseScope? (if base.isLambda then base.bindingBody! else base)
-      closed 10 #[] s!"{scope}, from the initial world with each once cell holding the value \
-        its initializer returns at the dispatcher"
   | `CertiLean.EndToEnd.ContractOnceCallRefines
   | `CertiLean.EndToEnd.ContractOnceModuleCallRefines => some ⟨warm, contract, none⟩
   | `CertiLean.EndToEnd.ContractTablesModuleCallRefines =>
     some ⟨listTables, contract, none⟩
   | `CertiLean.EndToEnd.ContractTablesValueInitialRuns =>
     some ⟨#[], s!"{contract}, from the initial memory and the initial source state", none⟩
+  | `CertiLean.EndToEnd.ContractOnceClosedCellRuns =>
+    arguments[0]?.map fun base =>
+      let isDispatcher (expr : Expr) :=
+        expr.consumeMData.getAppFn.isConstOf ``CertiLean.EndToEnd.dispatcher
+      let scope := match base.consumeMData with
+        | .lam _ _ inner _ => if isDispatcher inner then contract else runtimeText inner
+        | other =>
+          if other.getAppFn.isConstOf `CertiLean.Tactic.Header.IntArithRun.extend &&
+              other.getAppArgs[0]?.any isDispatcher then intArithScope
+          else runtimeText other
+      ⟨#[], s!"{scope}, from the initial memory and the initial source state with each once cell \
+        holding the value its initializer returns", none⟩
   | `CertiLean.EndToEnd.CountedContractCallRefines
   | `CertiLean.EndToEnd.CountedContractModuleCallRefines => some ⟨counts, contract, none⟩
   | `CertiLean.EndToEnd.CountedDropsModuleCallRefines => some ⟨counts.push big, contract, none⟩
@@ -1827,7 +1948,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.EndToEnd.HeaderContractOnceModuleCallRefines =>
       some ⟨warm, "generated-main data runtime with the assumed big-number contracts", none⟩
   | `CertiLean.EndToEnd.HeaderContractOnceShapedModuleCallRefines =>
-      some ⟨shapedAt 2 ++ counts ++ warmAt 1,
+      some ⟨shapedAt 2 ++ #["CountsReady caller", "MpzTied caller"] ++ warmAt 1,
         "generated-main data runtime with the assumed big-number contracts", none⟩
   | `CertiLean.EndToEnd.CoveredContractCallRefines =>
       some ⟨#["CoveredFact entry", "CountsReady caller", "1 + (headroom + budget) < 2 ^ 31",
@@ -1893,6 +2014,8 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       some ⟨counts, headerNatArithScope, none⟩
   | `CertiLean.EndToEnd.HeaderCountedDropsNatArithModuleCallRefines =>
       some ⟨counts.push big, headerNatArithScope, none⟩
+  | `CertiLean.EndToEnd.HeaderCountedDropsNatArithScalarCallRefines =>
+      some ⟨(counts.push big).push "ScalarHeapReady caller", headerNatArithScope, none⟩
   | `CertiLean.EndToEnd.HeaderDeepSetsNatArithModuleCallRefines =>
       some ⟨counts.push deep, headerNatArithScope, none⟩
   | `CertiLean.EndToEnd.IntArithCallRefines | `CertiLean.EndToEnd.IntArithModuleCallRefines =>
@@ -1981,19 +2104,24 @@ theorem is `refines`: the theorem `refines_reached` named after it (`Name.append
 is one, the claim `refines` from the memories reached from an initial memory
 (`EndToEnd.CountedReachedRuns`, `EndToEnd.WarmCountedStaticReachedAt`,
 `Closing.WarmModuleCountedStaticReachedAt`; `Tactic.Certify.CountedInitialClaim.addClaims`,
-`ShapedReached.add?`, `WarmReached.add?`), and `refines` otherwise. So `f.certified.refines` maps to
-`f.certified.refines_reached`, `f.certified.typed` to `f.certified.typed_reached`, and a side claim
-such as `f.certified.owned_big` with no reached claim to itself. With `generated? = some names`, the
-names of the theorems the certification generated (`generatedNames`), `refines_reached` is taken
-only when it is among them, never by its name alone: a constant of that name that certify did not
-generate is not the claim of the function. -/
+`ShapedReached.add?`, `WarmReached.add?`), and `refines` otherwise; before it, the theorem
+`refines_reached_initial` named after that one when there is one, the reached claim from the
+initial memory of the program at an entry with scalar parameters (`EndToEnd.ScalarEntry` of
+`EndToEnd.CountedReachedInitialRuns`, `ShapedReached.addInitial?`). So `f.certified.refines` maps
+to `f.certified.refines_reached_initial` or `f.certified.refines_reached`, `f.certified.typed` to
+`f.certified.typed_reached_initial` or `f.certified.typed_reached`, and a side claim such as
+`f.certified.owned_big` with no reached claim to itself. With `generated? = some names`, the
+names of the theorems the certification generated (`generatedNames`), `refines_reached` and
+`refines_reached_initial` are taken only when they are among them, never by their names alone: a
+constant of such a name that certify did not generate is not the claim of the function. -/
 def claimTheorem (env : Environment) (refines : Name) (generated? : Option (Array Name) := none) :
     Name :=
   let reached := refines.appendAfter "_reached"
-  let found := match generated? with
-    | some generated => generated.contains reached
-    | none => env.contains reached
-  if found then reached else refines
+  let initial := reached.appendAfter "_initial"
+  let found (name : Name) : Bool := match generated? with
+    | some generated => generated.contains name
+    | none => env.contains name
+  if found initial then initial else if found reached then reached else refines
 
 /-- The names of the theorems that the certification of the function `f` generated, from the
 names of its checked steps (`Certified.kernelHeartbeats`, relative to `f.certified`), for

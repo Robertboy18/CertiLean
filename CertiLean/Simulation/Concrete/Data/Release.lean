@@ -515,13 +515,7 @@ theorem exists_decRefColdExecution_of_coldRelease (program : CheckedProgram)
   let parameter :=
     Laws.GeneratedMain.Clight1Execution.Parameters.singleton entry rfl
       ((Laws.pointerMemory program runtime).pointerAssignmentReadback _ _ block Offset.zero)
-  have absent :
-      ∀ identifier, identifier ≠ ids.projection.objectParameter →
-        locals identifier = none := by
-    intro identifier distinct
-    apply entry.localAbsent
-    show identifier ∉ [ids.projection.objectParameter]
-    simpa using distinct
+  have absent := fun identifier => entry.localAbsent_of_ne (identifier := identifier) rfl
   have entryValid : entryMemory.validBlock block := entryPreservation.validBlock valid
   have entryCount : CountAt entryMemory block Offset.zero rc :=
     count.of_preservesExistingBlocks valid entryPreservation
@@ -570,15 +564,9 @@ theorem exists_decRefColdExecution_of_coldRelease (program : CheckedProgram)
               ⟨(identifier, (localBlock, type)), (locals.elementsLookup _ _).mpr localLookup,
                 rfl⟩
           exact fresh _ member localValid))
-  obtain ⟨finalMemory, freeLocals⟩ := callInvariant.freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have preservation : cascadeMemory.PreservesExistingBlocks finalMemory := by
-    apply callPreservation.freeList _ freeLocals
-    intro range member cascadeValid
-    apply fresh range member
-    unfold Memory.State.validBlock at cascadeValid ⊢
-    rw [cascadeNext] at cascadeValid
-    exact cascadeValid
+  obtain ⟨finalMemory, freeLocals, preservation⟩ :=
+    Memory.functionEntry_freeLocalsOfInvariant program runtime entry callInvariant cascadeNext
+      callPreservation
   let coldResolution :=
     (Laws.globalEnvironment program runtime innerCountMemory).resolveFunctionMember
       namesNodup decRefColdMember locals (absent _ decRefColdDistinct)
@@ -761,13 +749,7 @@ theorem exists_decHeapColdExecution_of_coldRelease (program : CheckedProgram)
   let parameter :=
     Laws.GeneratedMain.Clight1Execution.Parameters.singleton entry rfl
       ((Laws.pointerMemory program runtime).pointerAssignmentReadback _ _ block Offset.zero)
-  have absent :
-      ∀ identifier, identifier ≠ ids.projection.objectParameter →
-        locals identifier = none := by
-    intro identifier distinct
-    apply entry.localAbsent
-    show identifier ∉ [ids.projection.objectParameter]
-    simpa using distinct
+  have absent := fun identifier => entry.localAbsent_of_ne (identifier := identifier) rfl
   obtain ⟨entryCascade, entryCascadePreservation, entryCascadeNext, entryAgree, entryCold⟩ :=
     coldRelease_of_preservesExistingBlocks cascadeNext cold entryPreservation
   obtain ⟨decrementedMemory, ⟨⟨_, _, _, _, coldExecution⟩⟩, coldPreservation⟩ :=
@@ -788,16 +770,9 @@ theorem exists_decHeapColdExecution_of_coldRelease (program : CheckedProgram)
                   rfl⟩
             exact fresh _ member localValid))).ofPreservesExistingBlocks
       coldPreservation
-  obtain ⟨finalMemory, freeLocals⟩ :=
-    decrementedInvariant.freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have preservation : cascadeMemory.PreservesExistingBlocks finalMemory := by
-    apply (entryCascadePreservation.trans coldPreservation).freeList _ freeLocals
-    intro range member cascadeValid
-    apply fresh range member
-    unfold Memory.State.validBlock at cascadeValid ⊢
-    rw [cascadeNext] at cascadeValid
-    exact cascadeValid
+  obtain ⟨finalMemory, freeLocals, preservation⟩ :=
+    Memory.functionEntry_freeLocalsOfInvariant program runtime entry decrementedInvariant
+      cascadeNext (entryCascadePreservation.trans coldPreservation)
   refine ⟨finalMemory, ⟨⟨entryMemory, decrementedMemory, ?_⟩⟩, preservation⟩
   exact
     { locals := locals
@@ -927,33 +902,11 @@ def Freeable (allocation : BlockAllocation) (source : CertiLean.Runtime.State)
 
 namespace LocatedEntryRelation
 
-open CertiLean.EmitC.CtorReleaseHeaderClight in
-/--
-The final `dec x n c false k; next` emitted as one void call, on the constructor at
-`address` of a final count (single-threaded or thread-shared 1, encoded by `1` or `-1`,
-`RefCount.Final.encodes_eq`) whose object fields the source release keeps alive
-(`kept`: each is tagged, an uncounted object, or a single-threaded object whose count is above
-the number of times the fields name it). The source release from `sourceState` to `laterState`
-(`release`) erases the object and decrements its heap fields in order; the C deletion loop of
-`lean_dec_ref_cold` on the object's block runs `FieldDrops` over the same fields, a count write
-`rc - 1` or a skip for each, and frees the block (`exists_fieldDrops`), reaching a memory
-`cascadeMemory` related to `laterState`. Suppose that, given a word `rc` that encodes the count,
-the block's validity, its count `rc`, the frontier of `cascadeMemory` and a `ColdRelease` of the
-block from every memory that preserves the blocks of `targetMemory`, to a memory that preserves
-the blocks of `cascadeMemory`, has the same frontier and agrees on every block not valid in
-`targetMemory`, the target call reaches a memory satisfying `Call` that preserves every block of
-`cascadeMemory` (`call`). Then there are a final memory satisfying `Call` and a world extending
-`allocation` such that the located entry of `next` holds at the later world, `laterState` and the
-final memory, and so do `CountsReady headroom` and `CountsAbove` at `floor` lowered by the
-number of heap fields. The final memory keeps every set of blocks `reserved` that is valid in
-`targetMemory` and that `allocation.embedding` avoids: the deletion loop writes only counts of
-heap objects and frees the object's block. Every further entry premise kept by the count writes
-(`KeepsDecrement`), the free (`KeepsRelease`) and target-only activity preserving every existing
-block (`KeepsPreserveTarget`) holds at the later world, `laterState` and the final memory if it
-holds at the start. `DecRef.exists_decRefColdExecution_of_coldRelease`
-gives `call` for `lean_dec_ref`.
--/
-theorem exists_finalReleaseStep_of_keptFields
+section ExistsFinalReleaseStepOfKeptFields
+
+open CertiLean.EmitC.CtorReleaseHeaderClight
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -985,6 +938,38 @@ theorem exists_finalReleaseStep_of_keptFields
     {childSurface : List Surface.Statement}
     {address : SourceAddress}
     {object : CertiLean.Runtime.HeapObject}
+
+include program runtime projectionIds directContext function functionStringTable
+    functionContinuation loweringState targetLocals targetTemps allocation targetMemory sourceJoins
+    sourceState laterState objectId count check objects next clightTail root surfaceFunction
+    surfaceArguments clightFunction clightArguments childSurface address object
+
+/--
+The final `dec x n c false k; next` emitted as one void call, on the constructor at
+`address` of a final count (single-threaded or thread-shared 1, encoded by `1` or `-1`,
+`RefCount.Final.encodes_eq`) whose object fields the source release keeps alive
+(`kept`: each is tagged, an uncounted object, or a single-threaded object whose count is above
+the number of times the fields name it). The source release from `sourceState` to `laterState`
+(`release`) erases the object and decrements its heap fields in order; the C deletion loop of
+`lean_dec_ref_cold` on the object's block runs `FieldDrops` over the same fields, a count write
+`rc - 1` or a skip for each, and frees the block (`exists_fieldDrops`), reaching a memory
+`cascadeMemory` related to `laterState`. Suppose that, given a word `rc` that encodes the count,
+the block's validity, its count `rc`, the frontier of `cascadeMemory` and a `ColdRelease` of the
+block from every memory that preserves the blocks of `targetMemory`, to a memory that preserves
+the blocks of `cascadeMemory`, has the same frontier and agrees on every block not valid in
+`targetMemory`, the target call reaches a memory satisfying `Call` that preserves every block of
+`cascadeMemory` (`call`). Then there are a final memory satisfying `Call` and a world extending
+`allocation` such that the located entry of `next` holds at the later world, `laterState` and the
+final memory, and so do `CountsReady headroom` and `CountsAbove` at `floor` lowered by the
+number of heap fields. The final memory keeps every set of blocks `reserved` that is valid in
+`targetMemory` and that `allocation.embedding` avoids: the deletion loop writes only counts of
+heap objects and frees the object's block. Every further entry premise kept by the count writes
+(`KeepsDecrement`), the free (`KeepsRelease`) and target-only activity preserving every existing
+block (`KeepsPreserveTarget`) holds at the later world, `laterState` and the final memory if it
+holds at the start. `DecRef.exists_decRefColdExecution_of_coldRelease`
+gives `call` for `lean_dec_ref`.
+-/
+theorem exists_finalReleaseStep_of_keptFields
     {objectFields : List SourceValue}
     {usizeFields : List UInt64}
     {scalarBytes : List UInt8}
@@ -1183,7 +1168,6 @@ theorem exists_finalReleaseStep_of_keptFields
           (keepsRelease droppedRelation.runtime keptLookup freedEquation
             (droppedKeeps _ keepsDecrement holds))⟩
 
-open CertiLean.EmitC.CtorReleaseHeaderClight in
 /--
 The final `dec x n c false k; next` emitted as one void call, on the big number at `address` of
 a final count (single-threaded or thread-shared 1, encoded by `1` or `-1`) whose block has the
@@ -1202,37 +1186,6 @@ preserving every existing block (`KeepsPreserveTarget`) holds at the later world
 the final memory if it holds at the start.
 -/
 theorem exists_finalReleaseStep_of_mpz
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {functionStringTable : ToClight.StringTable}
-    {functionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState laterState : CertiLean.Runtime.State}
-    {objectId : FVarId}
-    {count : Nat}
-    {check : Bool}
-    {objects : Option Nat}
-    {next : Code .impure}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    {surfaceFunction : Surface.Expr}
-    {surfaceArguments : List Surface.Expr}
-    {clightFunction : Clight.Expr}
-    {clightArguments : List Clight.Expr}
-    {childSurface : List Surface.Statement}
-    {address : SourceAddress}
-    {object : CertiLean.Runtime.HeapObject}
     {value : Int}
     {headroom : Nat}
     {floor : FVarId → Nat}
@@ -1381,6 +1334,36 @@ theorem exists_finalReleaseStep_of_mpz
         keepsPreserve cascadeRelation.runtime extension preservation
           (keepsRelease relation.runtime lookup freedEquation holds)⟩
 
+end ExistsFinalReleaseStepOfKeptFields
+
+section ExistsFinalDecRefStep
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : CtorReleaseHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives ids directContext lowered functionContinuation executionContinuation
+    targetLocals
+
 /--
 One final step of a nonpersistent single decrement `dec x 1 false false none`, emitted as
 `lean_dec_ref(x)`, for every result relation. From a located entry of the `dec` at
@@ -1402,26 +1385,6 @@ target runs one call of the Clight1 `lean_dec_ref`, whose call of `lean_dec_ref_
 `objectLayout`, `namesNodup` and `functionNames` are those of `exists_nonfinalDecRefStep`.
 -/
 theorem exists_finalDecRefStep
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : CtorReleaseHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {sourceJoins : JoinEnv}
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
@@ -1636,26 +1599,6 @@ Clight1 release chain `release`, `checkedProgramInput` fixes the checked program
 `functionNames` the function's emitted names.
 -/
 theorem decReleaseSimulation_of_keptFields
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : CtorReleaseHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {rootAllocation : BlockAllocation}
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model primitives)}
@@ -1738,6 +1681,36 @@ theorem decReleaseSimulation_of_keptFields
       (rootExtension.trans extension) nextExecution
   exact extend child
 
+end ExistsFinalDecRefStep
+
+section ExistsFinalDecStep
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {base : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : CtorReleaseHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program (IsScalarRuntimeLayer.extend base))}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program base primitives ids directContext lowered functionContinuation executionContinuation
+    targetLocals
+
 /--
 One step of a nonpersistent single decrement `dec x 1 true false none`, emitted as `lean_dec(x)`,
 other than the store of `rc - 1` at a single-threaded count above 1 (`exists_nonfinalDecStep`),
@@ -1777,26 +1750,6 @@ On the big number the source release erases the object and the cold release free
 `release`, `objectLayout`, `namesNodup` and `functionNames` are those of `exists_finalDecRefStep`.
 -/
 theorem exists_finalDecStep
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : CtorReleaseHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program (IsScalarRuntimeLayer.extend base))}
     {sourceJoins : JoinEnv}
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
@@ -2254,26 +2207,6 @@ Clight1 release chain `release`, `checkedProgramInput` fixes the checked program
 `functionNames` the function's emitted names.
 -/
 theorem checkedDecReleaseSimulation_of_keptFields
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : CtorReleaseHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program (IsScalarRuntimeLayer.extend base))}
     {rootAllocation : BlockAllocation}
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model primitives)}
@@ -2355,6 +2288,8 @@ theorem checkedDecReleaseSimulation_of_keptFields
     nextRecursive childLocated laterCounts laterAbove laterTyped
       (rootExtension.trans extension) nextExecution
   exact extend child
+
+end ExistsFinalDecStep
 
 /--
 A nonpersistent single decrement `dec x 1 false false none`, emitted as `lean_dec_ref(x)`,

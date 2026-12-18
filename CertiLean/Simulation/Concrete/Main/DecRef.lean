@@ -476,7 +476,7 @@ in the adapted program to the header's declaration.
 def ImportedDecrementLoweringData.targetInAdapter :
     GeneratedMainSimulation.ResolvedGlobalCallTarget model allocation.locals
       temps memory shape.functionIdentifier
-      [GeneratedMain.objectPointerType context] .void
+      [InitializationHeaderClight.objectPointerType context] .void
       Clight.defaultCallingConvention :=
   have headerMember :=
     GeneratedMain.InlineRuntimeHeaderClight.decRefMember_of_build
@@ -599,7 +599,7 @@ noncomputable def Config.importedDecrement
     castArgument := by
       simp [clightModel, Scalar.cast, classifyCast,
         GeneratedMain.resultExpression, Clight.Expr.typeOf,
-        GeneratedMain.objectPointerType, ToClight.pointerType]
+        InitializationHeaderClight.objectPointerType, ToClight.pointerType]
     executeCallee := fun _ _ _ =>
       .cons
         (.externalFunction (configuration.decRef_externalCall decRef release))

@@ -579,23 +579,9 @@ theorem CountedClightCallReturnAbove.allArguments
     run reserved allocation memory argumentValues aboveHolds relation counts goodHolds valid
       (related.nonvoid length filtered casted) casted
 
-/-- **The top-level counted call of a generated function whose body keeps a premise, from the
-caller worlds of `above`.** Let the body of `callee` have a counted simulation from `headroom` to
-`finalHeadroom` under the entry premises `CountsReady headroom`, `fact` and `good`, to the result
-relation `ResultRelationAt (WithCounts finalHeadroom good)` (framed by the `reserved` blocks of the
-caller memory and the declaration's result type), at the entry locals of every function entry and
-every root world extending a caller world where `above` holds (`recursive`). Let `good` survive
-target-only activity that keeps every existing block (`preserves`) and read the source state only
-through its heap (`heaps`). When `bindParams` binds the parameters to `arguments` in the frame
-`Source.Model.enter state`, giving a typed source state with `fact`, and the body runs from it to
-`result` in `bodyState`, the call has a `CountedClightCallReturnAbove above good` to
-`Source.Model.leave state bodyState` from the arguments that the lowered function takes
-(`nonvoidEntries`): from every caller world with `above`, the counts and `good`, to the return
-to `stop` with the counts at `finalHeadroom` and `good`. It is
-`GeneratedCallee.returning_of_bodyRecursiveAt` at the entry premise `WithCounts headroom good`,
-which the caller's counts and `good` give at the callee's entry (`CountsReady.of_bindParams`,
-`preserves`, `heaps`). This holds for every declaration and every such `good` and `above`. -/
-theorem CountedClightCallReturnAbove.of_countedRecursiveAt
+section OfCountedRecursiveAt
+
+variable
     (callee : GeneratedCallee program runtime)
     {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
@@ -632,6 +618,27 @@ theorem CountedClightCallReturnAbove.of_countedRecursiveAt
         (Source.Model.enter state) = some entryState)
     (typed : SourceStateTyped callee.directContext entryState)
     (entryFact : fact entryState)
+
+include callee above good headroom finalHeadroom fact arguments state entryState bodyState result
+    recursive preserves heaps bound typed entryFact
+
+/-- **The top-level counted call of a generated function whose body keeps a premise, from the
+caller worlds of `above`.** Let the body of `callee` have a counted simulation from `headroom` to
+`finalHeadroom` under the entry premises `CountsReady headroom`, `fact` and `good`, to the result
+relation `ResultRelationAt (WithCounts finalHeadroom good)` (framed by the `reserved` blocks of the
+caller memory and the declaration's result type), at the entry locals of every function entry and
+every root world extending a caller world where `above` holds (`recursive`). Let `good` survive
+target-only activity that keeps every existing block (`preserves`) and read the source state only
+through its heap (`heaps`). When `bindParams` binds the parameters to `arguments` in the frame
+`Source.Model.enter state`, giving a typed source state with `fact`, and the body runs from it to
+`result` in `bodyState`, the call has a `CountedClightCallReturnAbove above good` to
+`Source.Model.leave state bodyState` from the arguments that the lowered function takes
+(`nonvoidEntries`): from every caller world with `above`, the counts and `good`, to the return
+to `stop` with the counts at `finalHeadroom` and `good`. It is
+`GeneratedCallee.returning_of_bodyRecursiveAt` at the entry premise `WithCounts headroom good`,
+which the caller's counts and `good` give at the callee's entry (`CountsReady.of_bindParams`,
+`preserves`, `heaps`). This holds for every declaration and every such `good` and `above`. -/
+theorem CountedClightCallReturnAbove.of_countedRecursiveAt
     (execution :
       Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
         (.returned result bodyState)) :
@@ -683,42 +690,6 @@ arguments that the lowered function takes (`nonvoidEntries`): the top-level call
 caller's frame (`CountedClightCallReturnAbove.callRun`). This holds for every declaration and
 every such `good` and `above`. -/
 theorem CountedClightCallRunAbove.of_countedRecursiveAt
-    (callee : GeneratedCallee program runtime)
-    {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
-    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    {headroom finalHeadroom : Nat} {fact : CertiLean.Runtime.State → Prop}
-    {arguments : List CertiLean.Runtime.Value}
-    {state entryState bodyState : CertiLean.Runtime.State}
-    {result : CertiLean.Runtime.Value}
-    (recursive :
-      ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State),
-        above reserved allocation memory →
-        ∀ (entryLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)),
-          ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
-              callee.lowered.function entryLocals →
-          ∀ (rootAllocation : BlockAllocation), allocation.Extends rootAllocation →
-            LocatedRecursiveWith (some ⟨reserved, memory, default⟩) none program runtime
-              primitives projectionIds callee.directContext callee.lowered .stop .stop entryLocals
-              rootAllocation JoinEnv.empty (.returned result bodyState)
-              (FramedResultRelation reserved memory callee.declaration.type
-                (ResultRelationAt (WithCounts finalHeadroom good) program runtime primitives
-                  projectionIds
-                  (ClightSemantics.Continuation.stop :
-                    ClightSemantics.Continuation (clightModel program runtime)).callContinuation
-                  entryLocals rootAllocation))
-              callee.code
-              (entryPremises := [CountsReady headroom, fun _ sourceState _ => fact sourceState,
-                good]))
-    (preserves : KeepsPreserveTarget good)
-    (heaps :
-      ∀ ⦃allocation : BlockAllocation⦄ ⦃source later : CertiLean.Runtime.State⦄
-        ⦃memory : Memory.State⦄,
-        good allocation source memory → later.heap = source.heap → good allocation later memory)
-    (bound :
-      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
-        (Source.Model.enter state) = some entryState)
-    (typed : SourceStateTyped callee.directContext entryState)
-    (entryFact : fact entryState)
     (execution :
       Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
         (.returned result bodyState)) :
@@ -728,5 +699,7 @@ theorem CountedClightCallRunAbove.of_countedRecursiveAt
       (Source.Model.leave state bodyState) result :=
   (CountedClightCallReturnAbove.of_countedRecursiveAt callee recursive preserves heaps bound typed
     entryFact execution).callRun
+
+end OfCountedRecursiveAt
 
 end CertiLean.CompCert.V318.Concrete.Runtime

@@ -449,19 +449,9 @@ variable
     ExecResult (Runtime.model primitives) →
       ClightSemantics.State (clightModel program runtime) → Prop}
 
-/--
-`countedFramedScalarSetRecursive` with one further entry premise `extra` that survives the setter
-step (`KeepsScalarStore`, `extraKeeps`), at every result relation `resultRelation`:
-`sset objectId[wordIndex, offset] : type := valueId; next` extends a simulation of `next` under the
-entry premises `CountsReady headroom`, `nextFact` and `extra` to one of the `sset` under
-`CountsReady headroom`, `fact` and `extra`, under the same execution continuation and frame. The
-step (`exists_scalarSetStep`) keeps the scalar heap relation and every premise that the store
-keeps, so `extra` may be the scalar heap relation (`KeepsScalarStore.scalarHeap`) or a premise kept
-by the store (`KeepsReplaceStore.keepsScalarStore`). The other premises are those of
-`countedFramedScalarSetRecursive`.
-The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
--/
-theorem countedFramedScalarSetRecursiveStore
+section CountedFramedScalarSetRecursiveStore
+
+variable
     (includes : ScalarSetRuntimeLayer.Includes runtime program)
     (environment :
       ErasedLetProgramEnvironment certified program
@@ -483,6 +473,23 @@ theorem countedFramedScalarSetRecursiveStore
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     {root : Option LexicalRoot}
+
+include includes environment littleEndian objectId valueId wordIndex offset type next setterHeader
+    offsetFit aligned headroom fact nextFact root
+
+/--
+`countedFramedScalarSetRecursive` with one further entry premise `extra` that survives the setter
+step (`KeepsScalarStore`, `extraKeeps`), at every result relation `resultRelation`:
+`sset objectId[wordIndex, offset] : type := valueId; next` extends a simulation of `next` under the
+entry premises `CountsReady headroom`, `nextFact` and `extra` to one of the `sset` under
+`CountsReady headroom`, `fact` and `extra`, under the same execution continuation and frame. The
+step (`exists_scalarSetStep`) keeps the scalar heap relation and every premise that the store
+keeps, so `extra` may be the scalar heap relation (`KeepsScalarStore.scalarHeap`) or a premise kept
+by the store (`KeepsReplaceStore.keepsScalarStore`). The other premises are those of
+`countedFramedScalarSetRecursive`.
+The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
+-/
+theorem countedFramedScalarSetRecursiveStore
     {clightTail : List Clight.Statement}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (transport :
@@ -543,27 +550,6 @@ The other premises are those of `countedFramedScalarSetRecursive`.
 The `sset` and `next` share the Clight tail `clightTail`, which is arbitrary.
 -/
 theorem countedFramedScalarSetRecursiveWith
-    (includes : ScalarSetRuntimeLayer.Includes runtime program)
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (littleEndian : primitives.byteOrder = .little)
-    {objectId valueId : FVarId}
-    {wordIndex offset : Nat}
-    {type : Expr}
-    {next : Code .impure}
-    (setterHeader :
-      ∀ {fieldType : ScalarFieldType}, fieldType.supported.expr = type →
-        ScalarSetHeaderClight.HeaderBoundaryCertificate
-          LP64ClightContext.context runtimeHeader fieldType)
-    (offsetFit : 8 * wordIndex + offset < UInt32.size)
-    (aligned :
-      Int.ofNat (8 + 8 * wordIndex + offset) %
-          ScalarSetRuntimeLayer.storeAlignment type =
-        0)
-    {headroom : Nat}
-    {fact nextFact : Runtime.State → Prop}
-    {root : Option LexicalRoot}
     {clightTail : List Clight.Statement}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (transport :
@@ -603,27 +589,6 @@ memory (`AllocationStateRelation.scalarAreaWritable`). The other premises are th
 It is `countedFramedScalarSetRecursiveWith` at the further entry premise `True`.
 -/
 theorem countedFramedScalarSetRecursive
-    (includes : ScalarSetRuntimeLayer.Includes runtime program)
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (littleEndian : primitives.byteOrder = .little)
-    {objectId valueId : FVarId}
-    {wordIndex offset : Nat}
-    {type : Expr}
-    {next : Code .impure}
-    (setterHeader :
-      ∀ {fieldType : ScalarFieldType}, fieldType.supported.expr = type →
-        ScalarSetHeaderClight.HeaderBoundaryCertificate
-          LP64ClightContext.context runtimeHeader fieldType)
-    (offsetFit : 8 * wordIndex + offset < UInt32.size)
-    (aligned :
-      Int.ofNat (8 + 8 * wordIndex + offset) %
-          ScalarSetRuntimeLayer.storeAlignment type =
-        0)
-    {headroom : Nat}
-    {fact nextFact : Runtime.State → Prop}
-    {root : Option LexicalRoot}
     (transport :
       ∀ {source later : Runtime.State} {sourceObject sourceValue : Runtime.Value},
         fact source →
@@ -643,6 +608,8 @@ theorem countedFramedScalarSetRecursive
     (countedFramedScalarSetRecursiveWith includes environment littleEndian setterHeader offsetFit
       aligned transport counted (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial))
     nextRecursive
+
+end CountedFramedScalarSetRecursiveStore
 
 /--
 `countedFramedUSizeSetRecursive` with one further entry premise `extra` that survives the setter
@@ -949,15 +916,9 @@ theorem countedFramedScalarSetInternalRecursiveWith
 
 end FramedScalarSet
 
-/--
-`countedFramedScalarSetRecursive` when the runtime header of the checked program defines the
-integer setters as Clight1 functions: the step (`exists_scalarSetInternalStep`) runs the body of
-`lean_ctor_set_<type>`, which stores past the count word of the object's block, in an extended
-world, and keeps `CountsReady headroom`. The other premises are those of
-`scalarSetInternalRecursive`.
-It is `countedFramedScalarSetInternalRecursiveWith` at the further entry premise `True`.
--/
-theorem countedFramedScalarSetInternalRecursive
+section CountedFramedScalarSetInternalRecursive
+
+variable
     (environment :
       ErasedLetProgramEnvironment certified program
         runtime functionDeclaration directContext lowered.function)
@@ -971,6 +932,18 @@ theorem countedFramedScalarSetInternalRecursive
         LP64ClightContext.context runtimeHeader
         Program.GeneratedMainInlineHeader.identifiers
         ConstructorSetter.identifiers)
+
+include environment emittedProgram composites_eq setters
+
+/--
+`countedFramedScalarSetRecursive` when the runtime header of the checked program defines the
+integer setters as Clight1 functions: the step (`exists_scalarSetInternalStep`) runs the body of
+`lean_ctor_set_<type>`, which stores past the count word of the object's block, in an extended
+world, and keeps `CountsReady headroom`. The other premises are those of
+`scalarSetInternalRecursive`.
+It is `countedFramedScalarSetInternalRecursiveWith` at the further entry premise `True`.
+-/
+theorem countedFramedScalarSetInternalRecursive
     (littleEndian : primitives.byteOrder = .little)
     {objectId valueId : FVarId}
     {wordIndex offset : Nat}
@@ -1020,19 +993,6 @@ Clight1 setter step (`KeepsScalarStoreExtend`, `extraKeeps`), at every result re
 The `uset` and `next` share the Clight tail `clightTail`, which is arbitrary.
 -/
 theorem countedFramedUSizeSetInternalRecursiveStore
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (emittedProgram :
-      Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq :
-      program.composites =
-        Program.GeneratedMainInlineHeader.compositeEnvironment)
-    (setters :
-      DataSetterRuntimeHeaderClight.SetterBoundaryCertificate
-        LP64ClightContext.context runtimeHeader
-        Program.GeneratedMainInlineHeader.identifiers
-        ConstructorSetter.identifiers)
     {objectId valueId : FVarId}
     {index : Nat}
     {next : Code .impure}
@@ -1103,19 +1063,6 @@ premise. The other premises are those of `countedFramedUSizeSetInternalRecursive
 The `uset` and `next` share the Clight tail `clightTail`, which is arbitrary.
 -/
 theorem countedFramedUSizeSetInternalRecursiveWith
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (emittedProgram :
-      Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq :
-      program.composites =
-        Program.GeneratedMainInlineHeader.compositeEnvironment)
-    (setters :
-      DataSetterRuntimeHeaderClight.SetterBoundaryCertificate
-        LP64ClightContext.context runtimeHeader
-        Program.GeneratedMainInlineHeader.identifiers
-        ConstructorSetter.identifiers)
     {objectId valueId : FVarId}
     {index : Nat}
     {next : Code .impure}
@@ -1158,19 +1105,6 @@ are those of `usizeSetInternalRecursive`.
 It is `countedFramedUSizeSetInternalRecursiveWith` at the further entry premise `True`.
 -/
 theorem countedFramedUSizeSetInternalRecursive
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (emittedProgram :
-      Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq :
-      program.composites =
-        Program.GeneratedMainInlineHeader.compositeEnvironment)
-    (setters :
-      DataSetterRuntimeHeaderClight.SetterBoundaryCertificate
-        LP64ClightContext.context runtimeHeader
-        Program.GeneratedMainInlineHeader.identifiers
-        ConstructorSetter.identifiers)
     {objectId valueId : FVarId}
     {index : Nat}
     {next : Code .impure}
@@ -1197,6 +1131,8 @@ theorem countedFramedUSizeSetInternalRecursive
       indexFit transport counted (extra := fun _ _ _ => True) (fun _ _ _ _ _ _ _ => trivial)
       (fun _ _ _ _ => trivial))
     nextRecursive
+
+end CountedFramedScalarSetInternalRecursive
 
 end CountedSetters
 
@@ -1555,6 +1491,27 @@ theorem countedReferenceConstructorLetRecursiveWith
 
 end ConstructorLetExtra
 
+section CountedReferenceConstructorLetRecursive
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives projectionIds
+
 /--
 A `let x := ctor info arguments` of a constructor with at least one field extends a counted
 simulation of its continuation at every result relation `resultRelation`, at `headroom` and
@@ -1573,20 +1530,6 @@ the scalar area of `x` is writable at every related memory, so the counted sette
 `countedReferenceConstructorLetRecursiveWith` at the further entry premise `True`.
 -/
 theorem countedReferenceConstructorLetRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
     {functionDeclaration : Decl .impure}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
@@ -1674,20 +1617,6 @@ reserved. A tagged box (`UInt8`, `UInt16`, `UInt32`) keeps the heap; an allocati
 `boxLetFramedRecursive`.
 -/
 theorem countedBoxLetRecursiveWith
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
     {functionContinuation executionContinuation :
@@ -1824,20 +1753,6 @@ keeps the counts. The other premises are those of `boxLetFramedRecursive`:
 `countedBoxLetRecursiveWith` at the further entry premise `True`.
 -/
 theorem countedBoxLetRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
     {functionContinuation executionContinuation :
@@ -1901,6 +1816,8 @@ theorem countedBoxLetRecursive
         exact withEntryPremises_append [_]
           (nextRecursive reservedValid rootAvoids rootBelow localsUnreserved located))
       reservedValid rootAvoids rootBelow localsUnreserved located counts holds trivial
+
+end CountedReferenceConstructorLetRecursive
 
 end LocatedEntryRelation
 

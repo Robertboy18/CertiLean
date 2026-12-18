@@ -530,17 +530,9 @@ theorem exists_setExecution
       ((Memory.functionEntry_localAllocationInvariant program runtime entry).ofPreservesExistingBlocks
         dataPreservation)
       callStore
-  obtain ⟨finalMemory, freed⟩ :=
-    storedInvariant.freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
-  have preservation : assigned.PreservesExistingBlocks finalMemory := by
-    apply storedPreservation.freeList _ freed
-    intro range member assignedValid
-    apply fresh range member
-    unfold Memory.State.validBlock at assignedValid ⊢
-    rw [Memory.State.nextBlock_store storedEquation] at assignedValid
-    exact assignedValid
+  obtain ⟨finalMemory, freed, preservation⟩ :=
+    Memory.functionEntry_freeLocalsOfInvariant program runtime entry storedInvariant
+      (Memory.State.nextBlock_store storedEquation) storedPreservation
   refine ⟨bodyMemory, callMemory, stored, finalMemory, ⟨?_⟩, preservation⟩
   exact
     { locals := locals

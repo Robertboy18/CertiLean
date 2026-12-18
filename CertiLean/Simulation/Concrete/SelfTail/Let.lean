@@ -706,22 +706,9 @@ theorem LocatedEntryRelation.selfTailSimulation
         resultRelated := ⟨rfl, resultRelated⟩ }
   exact ⟨{ simulation := simulation, derivation := .selfTail site.selected simulation }⟩
 
-/--
-**The located step of a self tail call, at every root frame, invariant, list of entry premises
-and result relation.** In the complete-program environment of the current function, a self tail
-call `site` has a recursive simulation `LocatedRecursiveWith` at the root frame `frame`, every
-invariant, the entry premises `entryPremises` and the result relation `resultRelation`, followed
-by any Clight tail, under the execution continuation of `placement`, at every root.
+section SelfTailLetWith
 
-This is `selfTailSimulation` at `resultRelation`. What happens after the jump is the hypothesis
-`restart` (`SelfTailRestartWith` at `frame`, `entryPremises` and `resultRelation`), which is given
-the entry premises at the `let`: from the target frame after the assignments, the function body
-at `_start` runs to a state related by `resultRelation` to the source result of the `let`. The
-jump assignments write only blocks of the function's locals, which are not reserved
-(`SelfTailAssigned.reservedPreservation`), so the memory after them preserves the reserved blocks
-of `frame`. A module discharges `restart` by induction on its closed calls.
--/
-theorem LocatedRecursiveWith.selfTailLetWith
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -748,6 +735,28 @@ theorem LocatedRecursiveWith.selfTailLetWith
     {rootAllocation : BlockAllocation}
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model primitives)}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    frame invariant program runtime primitives projectionIds functionDeclaration directContext
+    lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+    sourceResult
+
+/--
+**The located step of a self tail call, at every root frame, invariant, list of entry premises
+and result relation.** In the complete-program environment of the current function, a self tail
+call `site` has a recursive simulation `LocatedRecursiveWith` at the root frame `frame`, every
+invariant, the entry premises `entryPremises` and the result relation `resultRelation`, followed
+by any Clight tail, under the execution continuation of `placement`, at every root.
+
+This is `selfTailSimulation` at `resultRelation`. What happens after the jump is the hypothesis
+`restart` (`SelfTailRestartWith` at `frame`, `entryPremises` and `resultRelation`), which is given
+the entry premises at the `let`: from the target frame after the assignments, the function body
+at `_start` runs to a state related by `resultRelation` to the source result of the `let`. The
+jump assignments write only blocks of the function's locals, which are not reserved
+(`SelfTailAssigned.reservedPreservation`), so the memory after them preserves the reserved blocks
+of `frame`. A module discharges `restart` by induction on its closed calls.
+-/
+theorem LocatedRecursiveWith.selfTailLetWith
     {entryPremises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
     {resultRelation :
       ExecResult (Runtime.model primitives) →
@@ -801,32 +810,6 @@ rooted at `rootAllocation` (`RootFrame.resultRelation`), from `restart` (`SelfTa
 `frame`).
 -/
 theorem LocatedRecursiveWith.selfTailLet
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
     {declaration : LetDecl .impure}
     {next rootCode : Code .impure}
     {clightTail : List Clight.Statement}
@@ -853,5 +836,7 @@ theorem LocatedRecursiveWith.selfTailLet
           projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
       (.let declaration next) clightTail root :=
   selfTailLetWith environment header site placement entryName_eq restart
+
+end SelfTailLetWith
 
 end CertiLean.CompCert.V318.Concrete.Runtime

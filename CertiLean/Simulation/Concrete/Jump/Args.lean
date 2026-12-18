@@ -41,11 +41,9 @@ open CertiLean.EmitC
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.Simulation
 
-/--
-The generated caller and join-parameter bindings of one captured jump
-argument have literally equal Clight types.
--/
-theorem jumpCapturedBindingTypes_eq
+section JumpCapturedBindingTypesEq
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {directContext : Direct.Context}
@@ -65,6 +63,15 @@ theorem jumpCapturedBindingTypes_eq
     (read :
       AllocationCapturedLocalRead program runtime directContext loweringState
         targetLocals targetTemps allocation memory argumentId sourceValue)
+
+include program runtime directContext function loweringState targetLocals targetTemps allocation
+    memory parameter argumentId sourceValue types read
+
+/--
+The generated caller and join-parameter bindings of one captured jump
+argument have literally equal Clight types.
+-/
+theorem jumpCapturedBindingTypes_eq
     (destination :
       AllocationJumpDestination directContext function loweringState
         parameter) :
@@ -87,25 +94,6 @@ The exact generated caller expression has the destination parameter's Clight
 type. In particular, the emitted assignment performs a same-type cast.
 -/
 theorem jumpCapturedExpressionType_eq
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {parameter : Param .impure}
-    {argumentId : FVarId}
-    {sourceValue : Runtime.Value}
-    (types :
-      Readiness.JumpCapturedTypeReadiness directContext parameter argumentId)
-    (read :
-      AllocationCapturedLocalRead program runtime directContext loweringState
-        targetLocals targetTemps allocation memory argumentId sourceValue)
     (destination :
       AllocationJumpDestination directContext function loweringState
         parameter) :
@@ -137,6 +125,8 @@ theorem jumpCapturedExpressionType_eq
           (.intro sourceType surfaceType sourceTypeLookup sourceTypeEmission
             parameterTypeEmission)
           read destination
+
+end JumpCapturedBindingTypesEq
 
 /--
 The typing of the current source state makes the captured concrete value

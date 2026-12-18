@@ -1014,8 +1014,9 @@ structure ConstructorErasedSetterExecution
 
 namespace ConstructorErasedSetterExecution
 
-/-- The final pending constructor after the exact erased-field statement. -/
-theorem pending
+section Pending
+
+variable
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -1044,6 +1045,13 @@ theorem pending
       NatLiteralTargetCompatibility directContext
         LP64ClightContext.context}
     {loweringState : ToClight.State}
+
+include base program projectionIds runtimeHeader header targetLocals targetTemps baseAllocation
+    allocation baseState sourceState sourceResult info sourceArguments targetResult initialized
+    initialMemory directContext compatibility loweringState
+
+/-- The final pending constructor after the exact erased-field statement. -/
+theorem pending
     {objectRead :
       GeneratedLocalRead
         (clightContext := LP64ClightContext.context)
@@ -1074,34 +1082,6 @@ Execute one erased constructor field, including internal helper cleanup,
 target-world growth, exact setter arguments, and concrete field assignment.
 -/
 theorem execute
-    {base : Runtime.Interface}
-    {program : CheckedProgram}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {runtimeHeader : Program.HeaderBoundary}
-    {header :
-      Clight1.ObjectSet.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program
-          (ConstructorRuntimeLayer.extend base program projectionIds))}
-    {targetTemps :
-      ClightSemantics.TempEnvironment
-        (clightModel program
-          (ConstructorRuntimeLayer.extend base program projectionIds))}
-    {baseAllocation allocation : BlockAllocation}
-    {baseState sourceState : Runtime.State}
-    {sourceResult : SourceValue}
-    {info : Lean.Compiler.LCNF.CtorInfo}
-    {sourceArguments : List SourceValue}
-    {targetResult : Value}
-    {initialized : Nat}
-    {initialMemory : Memory.State}
-    {directContext : Direct.Context}
-    {compatibility :
-      NatLiteralTargetCompatibility directContext
-        LP64ClightContext.context}
-    {loweringState : ToClight.State}
     (pending :
       PendingConstructorRelationCore projectionIds program.composites
         targetLocals baseAllocation allocation baseState sourceState sourceResult info
@@ -1216,8 +1196,7 @@ theorem execute
       objectReadAfterBoxType_eq, ToClight.decayArray,
       Clight.Expr.typeOf,
       RuntimeHeaderClight.objectPointerType,
-      InitializationHeaderClight.objectPointerType,
-      GeneratedMain.objectPointerType, ToClight.pointerType]
+      InitializationHeaderClight.objectPointerType, ToClight.pointerType]
   have objectCast :
       (clightModel program runtime).cast
           objectReadAfterBox.targetValue
@@ -1308,6 +1287,8 @@ theorem execute
     targetSetterArguments_eq := by
       simp [targetExecution]
   }⟩
+
+end Pending
 
 end ConstructorErasedSetterExecution
 
@@ -1400,8 +1381,9 @@ structure ConstructorFVarSetterExecution
 
 namespace ConstructorFVarSetterExecution
 
-/-- The final pending constructor after the exact captured-field statement. -/
-theorem pending
+section Pending
+
+variable
     {primitives : Runtime.Primitives}
     {base : Runtime.Interface}
     {program : CheckedProgram}
@@ -1420,6 +1402,12 @@ theorem pending
           (ConstructorRuntimeLayer.extend base program projectionIds))}
     {baseAllocation allocation : BlockAllocation}
     {baseState sourceState : Runtime.State}
+
+include primitives base program projectionIds runtimeHeader header targetLocals targetTemps
+    baseAllocation allocation baseState sourceState
+
+/-- The final pending constructor after the exact captured-field statement. -/
+theorem pending
     {sourceResult : SourceValue}
     {info : Lean.Compiler.LCNF.CtorInfo}
     {sourceArguments : List SourceValue}
@@ -1463,24 +1451,6 @@ Execute one captured constructor field from its exact source-stage lowering
 and concrete generated-local reads.
 -/
 theorem execute
-    {primitives : Runtime.Primitives}
-    {base : Runtime.Interface}
-    {program : CheckedProgram}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {runtimeHeader : Program.HeaderBoundary}
-    {header :
-      Clight1.ObjectSet.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment
-        (clightModel program
-          (ConstructorRuntimeLayer.extend base program projectionIds))}
-    {targetTemps :
-      ClightSemantics.TempEnvironment
-        (clightModel program
-          (ConstructorRuntimeLayer.extend base program projectionIds))}
-    {baseAllocation allocation : BlockAllocation}
-    {baseState sourceState : Runtime.State}
     {sourceResult sourceArgument : SourceValue}
     {info : Lean.Compiler.LCNF.CtorInfo}
     {sourceArguments : List SourceValue}
@@ -1562,8 +1532,7 @@ theorem execute
     simp [ToClight.localExpr, objectRead.generatedLocal.kind,
       objectType_eq, ToClight.decayArray, Clight.Expr.typeOf,
       RuntimeHeaderClight.objectPointerType,
-      InitializationHeaderClight.objectPointerType,
-      GeneratedMain.objectPointerType, ToClight.pointerType]
+      InitializationHeaderClight.objectPointerType, ToClight.pointerType]
   have objectCast :
       (clightModel program runtime).cast
           objectRead.targetValue
@@ -1620,6 +1589,8 @@ theorem execute
     targetSetterArguments_eq := by
       simp [targetExecution]
   }⟩
+
+end Pending
 
 end ConstructorFVarSetterExecution
 

@@ -263,11 +263,9 @@ abbrev LocatedRecursive
       projectionIds executionContinuation.callContinuation targetLocals rootAllocation)
     code clightTail root
 
-/--
-An entry invariant anchored at a root is an unanchored entry invariant at the
-same point.
--/
-theorem AllocationEntryInvariant.unanchored
+section Unanchored
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -284,6 +282,15 @@ theorem AllocationEntryInvariant.unanchored
     {sourceState : Runtime.State}
     {code : Code .impure}
     {root : Option LexicalRoot}
+
+include program runtime projectionIds directContext function loweringState targetLocals targetTemps
+    allocation targetMemory sourceJoins sourceState code root
+
+/--
+An entry invariant anchored at a root is an unanchored entry invariant at the
+same point.
+-/
+theorem AllocationEntryInvariant.unanchored
     (invariant :
       AllocationEntryInvariant program runtime projectionIds directContext
         function loweringState targetLocals targetTemps allocation targetMemory
@@ -301,22 +308,6 @@ A recursive world-indexed relation anchored at a root is an unanchored one at
 the same point.
 -/
 theorem AllocationEntryRelation.unanchored
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {function : Clight.Function}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {targetMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceState : Runtime.State}
-    {code : Code .impure}
-    {root : Option LexicalRoot}
     (entry :
       AllocationEntryRelation program runtime projectionIds directContext
         function loweringState targetLocals targetTemps allocation targetMemory
@@ -325,6 +316,8 @@ theorem AllocationEntryRelation.unanchored
       function loweringState targetLocals targetTemps allocation targetMemory
       sourceJoins sourceState code :=
   { entry with invariant := entry.invariant.unanchored }
+
+end Unanchored
 
 /--
 A located world-indexed relation anchored at a root is an unanchored one at

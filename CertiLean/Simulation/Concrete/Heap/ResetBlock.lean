@@ -917,11 +917,9 @@ theorem CoveredFact.bindErasedJump {primitives : Runtime.Primitives}
     flagFresh distinct evaluated bound
   exact ⟨ResetCellsFact.nil_iff.mp fact, read⟩
 
-/-- A counted simulation at the fact `fact`, under lexical entries anchored at `root` and before
-the Clight tail `clightTail`, from counted simulations at every fact `facts a` of a family, when
-every state with `fact` has one of them, for every index type: the fact is only an entry premise.
--/
-theorem CountedLocatedRecursiveWith.of_exists
+section OfExists
+
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -940,6 +938,16 @@ theorem CountedLocatedRecursiveWith.of_exists
     {resultRelation :
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
+
+include program runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory sourceJoins sourceResult
+    resultRelation
+
+/-- A counted simulation at the fact `fact`, under lexical entries anchored at `root` and before
+the Clight tail `clightTail`, from counted simulations at every fact `facts a` of a family, when
+every state with `fact` has one of them, for every index type: the fact is only an entry premise.
+-/
+theorem CountedLocatedRecursiveWith.of_exists
     {headroom : Nat} {index : Sort _}
     {fact : Runtime.State → Prop} {facts : index → Runtime.State → Prop}
     {code : Code .impure} {root : Option LexicalRoot} {clightTail : List Clight.Statement}
@@ -960,24 +968,6 @@ theorem CountedLocatedRecursiveWith.of_exists
 
 /-- A counted simulation at `fact` is one at `fact` and any further fact `extra`. -/
 theorem CountedLocatedRecursiveWith.of_and
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
     {headroom : Nat}
     {fact extra : CertiLean.Runtime.State → Prop} {code : Code .impure}
     {root : Option LexicalRoot} {clightTail : List Clight.Statement}
@@ -991,6 +981,8 @@ theorem CountedLocatedRecursiveWith.of_and
       root clightTail :=
   CountedLocatedRecursiveWith.of_exists (index := Unit) (facts := fun _ => fact)
     (fun _ holds => ⟨(), holds.1⟩) fun _ => recursive
+
+end OfExists
 
 namespace LocatedEntryRelation
 
@@ -1087,21 +1079,9 @@ end LocatedEntryRelation
 
 namespace JumpStructuralEnvironment
 
-/--
-**The jump of a fast arm into `del token; rest`.** Under lexical entries anchored at `root`, the
-jump `jmp j x c` that ends a fast arm, to join points `j (token flag)` whose body is
-`del token; rest`, has a counted simulation at the fast-arm fact `ResetArmFact frame
-(kept ++ x :: owned) x cell fields j c`, at any Clight tail, for every frame, pair of lists of
-owned locals, reuse cell and list of fields, when the names of `token` and `flag` differ from each
-other and from the owned locals, `rest` emits no join point (`restJoins`), and `rest` has a counted
-simulation at the covered fact `CoveredFact frame (kept ++ owned)` from unanchored located entries
-at the Clight tail `[]`, under every continuation with the call continuation of
-`executionContinuation` (`restRecursive`): binding `x` to `token` gives the fast-arm fact with no
-pending field (`ResetArmFact.bindJump`), `token` names the counted constructor at `cell`
-(`ResetCellFact.deleteLive`), and its deletion reaches the covered fact of the other owned locals
-(`ResetCellFact.deleteObject`), at `countedDeleteJumpRecursive`.
--/
-theorem countedResetArmJumpRecursive
+section CountedResetArmJumpRecursive
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1130,6 +1110,27 @@ theorem countedResetArmJumpRecursive
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
     {headroom : Nat}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives projectionIds functionDeclaration directContext lowered
+    functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+    resultRelation headroom
+
+/--
+**The jump of a fast arm into `del token; rest`.** Under lexical entries anchored at `root`, the
+jump `jmp j x c` that ends a fast arm, to join points `j (token flag)` whose body is
+`del token; rest`, has a counted simulation at the fast-arm fact `ResetArmFact frame
+(kept ++ x :: owned) x cell fields j c`, at any Clight tail, for every frame, pair of lists of
+owned locals, reuse cell and list of fields, when the names of `token` and `flag` differ from each
+other and from the owned locals, `rest` emits no join point (`restJoins`), and `rest` has a counted
+simulation at the covered fact `CoveredFact frame (kept ++ owned)` from unanchored located entries
+at the Clight tail `[]`, under every continuation with the call continuation of
+`executionContinuation` (`restRecursive`): binding `x` to `token` gives the fast-arm fact with no
+pending field (`ResetArmFact.bindJump`), `token` names the counted constructor at `cell`
+(`ResetCellFact.deleteLive`), and its deletion reaches the covered fact of the other owned locals
+(`ResetCellFact.deleteObject`), at `countedDeleteJumpRecursive`.
+-/
+theorem countedResetArmJumpRecursive
     (includes : RefCountRuntimeLayer.Includes runtime)
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
@@ -1210,34 +1211,6 @@ names no heap object, and deleting it keeps the state (`DeleteObject.tagged`), a
 `countedDeleteJumpRecursive`.
 -/
 theorem countedResetSlowJumpRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
     {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
     (includes : RefCountRuntimeLayer.Includes runtime)
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
@@ -1308,19 +1281,15 @@ theorem countedResetSlowJumpRecursive
       exact holds.1)
     restJoins restRecursive
 
+end CountedResetArmJumpRecursive
+
 end JumpStructuralEnvironment
 
 namespace LocatedEntryRelation
 
-/--
-`countedResetSlowArmCellsWith` under one further entry premise `extra` that every increment by
-`1` and every reference decrement with its release keeps (`KeepsIncrementZero`, `KeepsDecrement`,
-`KeepsRelease`, `KeepsPreserveTarget`; `ScalarHeapReady` meets them all): the slow arm
-`(inc z)*; dec x; jmp j ◾ c` has a simulation under `CountsReady`, the cell fact and `extra` when
-the jump has one under the same three premises. The other premises are those of
-`countedResetSlowArmCellsWith`.
--/
-theorem countedResetSlowArmCellsExtra
+section CountedResetSlowArmCellsExtra
+
+variable
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1349,6 +1318,21 @@ theorem countedResetSlowArmCellsExtra
         ClightSemantics.State (clightModel program runtime) → Prop}
     {headroom : Nat}
     {frame : List CertiLean.Runtime.Value} {owned masked : List FVarId}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation reserved rootMemory resultRelation headroom
+    frame owned masked
+
+/--
+`countedResetSlowArmCellsWith` under one further entry premise `extra` that every increment by
+`1` and every reference decrement with its release keeps (`KeepsIncrementZero`, `KeepsDecrement`,
+`KeepsRelease`, `KeepsPreserveTarget`; `ScalarHeapReady` meets them all): the slow arm
+`(inc z)*; dec x; jmp j ◾ c` has a simulation under `CountsReady`, the cell fact and `extra` when
+the jump has one under the same three premises. The other premises are those of
+`countedResetSlowArmCellsWith`.
+-/
+theorem countedResetSlowArmCellsExtra
     {cells : List CertiLean.Runtime.Address}
     {keep : CertiLean.Runtime.State → Prop}
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -1487,34 +1471,6 @@ one unit of the headroom), and `dec x` releases the owned local `x`, whose value
 `ResetCellsFact.decrementReady`, `ResetCellsFact.referenceDecrement`).
 -/
 theorem countedResetSlowArmCellsWith
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
-    {frame : List CertiLean.Runtime.Value} {owned masked : List FVarId}
     {cells : List CertiLean.Runtime.Address}
     {keep : CertiLean.Runtime.State → Prop}
     (includes : RefCountRuntimeLayer.Includes runtime)
@@ -1584,34 +1540,6 @@ from `headroom` at `CoveredFact frame kept` and `keep` for every reordering `kep
 `ResetCellsFact` is `CoveredFact` (`ResetCellsFact.nil_iff`).
 -/
 theorem countedResetSlowArmWith
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {headroom : Nat}
-    {frame : List CertiLean.Runtime.Value} {owned masked : List FVarId}
     {keep : CertiLean.Runtime.State → Prop}
     (includes : RefCountRuntimeLayer.Includes runtime)
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
@@ -1665,9 +1593,31 @@ theorem countedResetSlowArmWith
   exact arm valid avoids below unreserved located counts
     ⟨ResetCellsFact.nil_iff.mpr holds.1, holds.2⟩
 
+end CountedResetSlowArmCellsExtra
+
 end LocatedEntryRelation
 
 namespace JumpStructuralEnvironment
+
+section CountedResetSlowArmRecursive
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+
+include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
+    program runtime primitives
 
 /--
 **The slow arm of the reset switch, into `del token; rest`.** Under lexical entries anchored at
@@ -1684,19 +1634,6 @@ under every continuation with the call continuation of `executionContinuation`
 of `rest` follows (`OwnedLocalsCovered.perm`, `CountedLocatedRecursiveWith.of_exists`).
 -/
 theorem countedResetSlowArmRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {functionDeclaration : Decl .impure}
     {directContext : Direct.Context}
@@ -1804,19 +1741,6 @@ cell (`countedResetArmJumpRecursive`), and the cell is only an entry premise
 (`CountedLocatedRecursiveWith.of_exists`).
 -/
 theorem countedResetFastArmRecursive
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
     {functionDeclaration : Decl .impure}
     {directContext : Direct.Context}
     {lowered : ToClight.LoweredFunction}
@@ -1908,6 +1832,8 @@ theorem countedResetFastArmRecursive
           checkedProgramInput deleteHeader functionNames argumentsEnvironment header body params
           tokenFresh flagFresh distinct restJoins restRecursive)
         parsed)
+
+end CountedResetSlowArmRecursive
 
 end JumpStructuralEnvironment
 

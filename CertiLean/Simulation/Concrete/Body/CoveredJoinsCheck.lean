@@ -19,7 +19,7 @@ The facts at the nodes of the checked tree (`JoinsFact`, `ScalarJoinsFact`, `Fie
   `checkCoveredJoins` at `resetCalls = true`): a tree of object `cases` emitted as an `if` on locals
   of object type, ending in bodies that emit no join point and pass `checkCoveredCases`, or in the
   first field read `let y := x.i` of a local `x` of `owned` with known layouts, before the other
-  field reads of `x` and a reset block (`checkResetPrefix`, `checkResetBlock`), or (when `resetCalls
+  field reads of `x` and a reset block (`checkResetPrefixAt`, `checkResetBlock`), or (when `resetCalls
   = true` and `whole = true`) in a field read `let y := x.i` of object type to a local outside
   `owned`, `selected` and the domain of `fieldLayoutsOf`, before such a tree at the layouts
   `layoutsAtField` that give `y` the layouts of the position `i` of `fieldLayoutsOf x`, or (when
@@ -43,12 +43,12 @@ The facts at the nodes of the checked tree (`JoinsFact`, `ScalarJoinsFact`, `Fie
   true`) or `OwnedJoinsFact` (`whole = false`) is `CoveredJoinsReadyWith` from `finalHeadroom +
   budget` to `finalHeadroom` at that fact, for every program, frame, final headroom and fact;
   `CoveredJoinsReady.of_check` is its case `whole = true` with no field layouts.
-  `checkResetPrefix_sound` and `checkResetBlock_sound` are its parts after the first read.
+  `checkResetPrefixAt_sound` and `checkResetBlock_sound` are its parts after the first read.
 * `checkResetNested context call budget fuel x owned masked indices pending shapes decl next`: a
   reset block of `x` whose body reads a field of a field local `x'` of `x`, at the layouts that
   `shapes` gives `x'`, before the reset block of `x'`, whose reuse switch holds the reuse switch of
   `x`, before a reuse body that passes `checkCoveredBody`;
-  `checkResetPrefix` accepts it when `resetCalls = true`, with the layouts of the locals read at
+  `checkResetPrefixAt` accepts it when `resetCalls = true`, with the layouts of the locals read at
   the field layouts of `x` (`readShapes`), and `checkResetNested_sound` gives the constructor
   `resetNested` for it. `ResetFieldsShaped.write_read` passes the layouts to a field read.
   `checkCoveredJoins_sound` is its case of a fact that gives `JoinsFact`.
@@ -62,7 +62,7 @@ The facts at the nodes of the checked tree (`JoinsFact`, `ScalarJoinsFact`, `Fie
   same shape with several field reads of `x'` (`holderReadsChecked`), whose layouts in `shapes`
   give the count of its object fields, and the body of the inner reuse join point may start with
   the steps of `resetHeldStepsWith true` (natural literals too) before the reuse join point of the
-  block; `checkResetPrefix` accepts it when `resetCalls = true`, and `checkResetHolder_sound` gives
+  block; `checkResetPrefixAt` accepts it when `resetCalls = true`, and `checkResetHolder_sound` gives
   the constructor `resetReuseNestedHeld` for it. It is `checkResetHolderWith … false …`; at
   `scalar = true` the reads may also read scalar fields of `x'` (`holderScalarReadsChecked`), the
   counts are those of its object reads (`holderObjectReads`), the body of the inner reset join
@@ -71,7 +71,7 @@ The facts at the nodes of the checked tree (`JoinsFact`, `ScalarJoinsFact`, `Fie
   `CoveredScalarJoinsReadyWith.resetHolderLiterals`.
 * `checkResetChainWith context call scalar budget fuel x owned masked indices pending shapes decl
   next`: a reset block whose body reads fields of a holder before a chain of reset blocks nested at
-  any depth (`resetChainWith? … scalar …`); `checkResetPrefix` accepts it at `scalar = false` when
+  any depth (`resetChainWith? … scalar …`); `checkResetPrefixAt` accepts it at `scalar = false` when
   `resetCalls = true`, the prefix of the scalar route (`checkScalarResetPrefixWith`) at
   `scalar = true`, and `checkResetChainWith_sound` gives the constructor `resetReuseNestedChain`
   (`scalar = false`) or `CoveredScalarJoinsReadyWith.resetNestedChain` (`scalar = true`).
@@ -1555,32 +1555,6 @@ theorem checkResetPrefixAt_sound
         code :=
   checkResetPrefixWithDelete_sound (deletion := false) includes decrementRefinement incrementHeader
     decrementHeader lets literals constructors calls finalHeadroom nofun boxFacts
-
-/-- `checkResetPrefixAt_sound` at `boxes = false`: field reads and a reset block that pass
-`checkResetPrefix`, at the premises of `checkCoveredBody_sound`, are `CoveredJoinsReadyWith` from
-`finalHeadroom + budget` to `finalHeadroom` at the same facts, for every final headroom, frame and
-fact. -/
-theorem checkResetPrefix_sound
-    {resetCalls : Bool} {budget fuel : Nat} {x : FVarId} {owned : List FVarId}
-    {fields : Option (List (Nat × List ConstructorLayout))} :
-    ∀ {shapes : List (FVarId × List ConstructorLayout)} {masked : List FVarId}
-      {indices pending : List Nat} {code : Code .impure}
-      {fact : CertiLean.Runtime.State → Prop} {released : List (FVarId × Nat)},
-      released.map Prod.snd = pending →
-      (∀ state, fact state → CoveredFact frame (x :: owned) state ∧
-        ResetPositions x released masked indices state ∧
-        ObjectLocalsBoxed directContext (masked ++ owned) state ∧
-        ResetFieldsShaped shapes state ∧
-        ∀ positions, fields = some positions → ∀ ⦃value : CertiLean.Runtime.Value⦄,
-          state.read x = some value → ObjectShape.Holds state.heap (.fields positions) value) →
-      ReturnTypeReadiness.CodeReady directContext returnType code →
-      checkResetPrefix directContext call resetCalls budget fuel x owned fields shapes masked
-          indices pending code = true →
-      CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
-        returnType caller signatures frame finalHeadroom resetCalls (finalHeadroom + budget) fact
-        code :=
-  checkResetPrefixAt_sound (boxes := false) includes decrementRefinement incrementHeader
-    decrementHeader lets literals constructors calls finalHeadroom nofun
 
 /-- **Soundness of `checkCoveredJoinsWithDelete`, for all programs.** At the premises of
 `checkCoveredBody_sound` and the facts that a tagged box needs (`TaggedBoxFacts`) when

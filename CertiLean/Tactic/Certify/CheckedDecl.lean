@@ -39,4 +39,27 @@ def addTheorem (name : Name) (type value : Expr) (doc : String) : CoreM KernelCo
   addDocStringCore name doc
   return { heartbeats, milliseconds }
 
+/-- Elaborate `term` for the declaration `name` (against `expected` when given), synchronously and
+without error recovery; an error is raised when the result keeps a metavariable. -/
+def elabClosed (name : Name) (term : Term) (expected : Option Expr := none) :
+    Elab.TermElabM Expr :=
+  Elab.Term.withDeclName name <| withOptions (Elab.async.set · false) <|
+    Elab.Term.withoutErrToSorry do
+      let value ← Elab.Term.elabTermEnsuringType term expected
+      Elab.Term.synthesizeSyntheticMVarsNoPostponing
+      let value ← instantiateMVars value
+      if value.hasMVar then throwError "unresolved metavariables in {name}"
+      return value
+
+/-- `addDefinition` of the elaborated `term` (`elabClosed`), at its inferred type. -/
+def addElabDefinition (name : Name) (term : Term) (doc : String) : Elab.TermElabM Unit := do
+  let value ← elabClosed name term
+  addDefinition name (← Meta.inferType value) value doc
+
+/-- `addTheorem` of the elaborated statement `type` and of `proof` elaborated against it. -/
+def addElabTheorem (name : Name) (type proof : Term) (doc : String) :
+    Elab.TermElabM KernelCost := do
+  let type ← elabClosed name type
+  addTheorem name type (← elabClosed name proof type) doc
+
 end CertiLean.Tactic.Certify

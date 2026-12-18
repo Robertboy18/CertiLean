@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Impure.Selection
 import CertiLean.Simulation.Let.PapLowering
 
 /-!
@@ -353,72 +354,12 @@ def checkCodeWithFuel :
 namespace CodeReady
 
 field_inversions CodeReady letDecl.valueReady letDecl.nextReady joinPoint.bodyReady
-    joinPoint.nextReady usizeSet.nextReady scalarSet.nextReady increment.nextReady
-    decrement.nextReady
+    joinPoint.nextReady cases.alternatives usizeSet.nextReady scalarSet.nextReady
+    increment.nextReady decrement.nextReady
 
-/-- Function-local callable readiness of the constructor alternative body selected by `findCtorBody?`, from readiness of
-the alternatives. -/
-private noncomputable def selectedCtor
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {function : Clight.Function}
-    {alternatives : List (Alt .impure)}
-    (ready :
-      AltsReady directContext clightContext function alternatives)
-    (selection :
-      findCtorBody? tag alternatives = some body) :
-    CodeReady directContext clightContext function body := by
-  cases ready with
-  | nil =>
-      simp [findCtorBody?] at selection
-  | @cons alternative alternatives headReady tailReady =>
-      cases alternative with
-      | alt name params code impossible =>
-          exact False.elim (by cases impossible)
-      | ctorAlt info code =>
-          by_cases tagEqual : info.cidx = tag
-          · have codeEqual : code = body := by
-              simpa [findCtorBody?, tagEqual] using selection
-            subst body
-            cases headReady
-            assumption
-          · exact
-              selectedCtor tailReady
-                (by simpa [findCtorBody?, tagEqual] using selection)
-      | default code =>
-          exact
-            selectedCtor tailReady
-              (by simpa [findCtorBody?] using selection)
+field_inversions AltsReady cons_head := cons.headReady cons.tailReady
 
-/-- Function-local callable readiness of the default alternative body selected by `findDefaultBody?`, from readiness of
-the alternatives. -/
-private noncomputable def selectedDefault
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {function : Clight.Function}
-    {alternatives : List (Alt .impure)}
-    (ready :
-      AltsReady directContext clightContext function alternatives)
-    (selection :
-      findDefaultBody? alternatives = some body) :
-    CodeReady directContext clightContext function body := by
-  cases ready with
-  | nil =>
-      simp [findDefaultBody?] at selection
-  | @cons alternative alternatives headReady tailReady =>
-      cases alternative with
-      | alt name params code impossible =>
-          exact False.elim (by cases impossible)
-      | ctorAlt info code =>
-          exact
-            selectedDefault tailReady
-              (by simpa [findDefaultBody?] using selection)
-      | default code =>
-          have codeEqual : code = body := by
-            simpa [findDefaultBody?] using selection
-          subst body
-          cases headReady
-          assumption
+field_inversions AltReady constructor.codeReady default.codeReady
 
 /-- Transfer local-name readiness to the source-selected case alternative. -/
 noncomputable def cases_selected
@@ -426,21 +367,10 @@ noncomputable def cases_selected
       CodeReady directContext clightContext function (.cases caseInfo))
     (selection :
       selectAlt? tag caseInfo.alts.toList = some body) :
-    CodeReady directContext clightContext function body := by
-  cases ready with
-  | cases alternatives =>
-      unfold selectAlt? at selection
-      cases constructorSelection :
-          findCtorBody? tag caseInfo.alts.toList with
-      | none =>
-          rw [constructorSelection] at selection
-          exact selectedDefault alternatives selection
-      | some constructorBody =>
-          rw [constructorSelection] at selection
-          have bodyEqual : constructorBody = body :=
-            Option.some.inj selection
-          subst body
-          exact selectedCtor alternatives constructorSelection
+    CodeReady directContext clightContext function body :=
+  selectAlt?_rec (L := AltsReady directContext clightContext function)
+    (A := AltReady directContext clightContext function) AltsReady.cons_head AltsReady.cons_tail
+    AltReady.constructor_code AltReady.default_code ready.cases_alternatives selection
 
 end CodeReady
 
@@ -894,100 +824,12 @@ end
 namespace CodeReady
 
 field_inversions CodeReady letDecl.valueReady letDecl.nextReady joinPoint.bodyReady
-    joinPoint.nextReady usizeSet.nextReady scalarSet.nextReady increment.nextReady
-    decrement.nextReady
+    joinPoint.nextReady cases.alternatives usizeSet.nextReady scalarSet.nextReady
+    increment.nextReady decrement.nextReady
 
-end CodeReady
+field_inversions AltsReady cons_head := cons.headReady cons.tailReady
 
-namespace AltsReady
-
-/-- Select readiness for one exact alternative by list membership. -/
-noncomputable def get
-    {model : ClightSemantics.Model}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {alternative : Alt .impure} :
-    (alternatives : List (Alt .impure)) →
-    AltsReady model directContext clightContext alternatives →
-    alternative ∈ alternatives →
-      AltReady model directContext clightContext alternative
-  | [], .nil, membership =>
-      False.elim (by simp at membership)
-  | head :: tail, .cons headReady tailReady, membership => by
-      classical
-      exact
-        if equality : alternative = head then
-          equality ▸ headReady
-        else
-          get tail tailReady (by simpa [equality] using membership)
-
-end AltsReady
-
-namespace CodeReady
-
-/-- Final-program callable readiness of the constructor alternative body selected by `findCtorBody?`, from readiness of
-the alternatives. -/
-private noncomputable def selected_ctor
-    {model : ClightSemantics.Model}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {alternatives : List (Alt .impure)}
-    (alternativesReady :
-      AltsReady model directContext clightContext alternatives)
-    (selection :
-      findCtorBody? tag alternatives = some body) :
-    CodeReady model directContext clightContext body := by
-  cases alternativesReady with
-  | nil =>
-      simp [findCtorBody?] at selection
-  | @cons alternative alternatives headReady tailReady =>
-      cases alternative with
-      | alt name params code impossible =>
-          exact False.elim (by cases impossible)
-      | ctorAlt info code =>
-          by_cases tagEqual : info.cidx = tag
-          · have codeEqual : code = body := by
-              simpa [findCtorBody?, tagEqual] using selection
-            subst body
-            cases headReady
-            assumption
-          · exact
-              selected_ctor tailReady
-                (by simpa [findCtorBody?, tagEqual] using selection)
-      | default code =>
-          exact
-            selected_ctor tailReady
-              (by simpa [findCtorBody?] using selection)
-
-/-- Final-program callable readiness of the default alternative body selected by `findDefaultBody?`, from readiness of
-the alternatives. -/
-private noncomputable def selected_default
-    {model : ClightSemantics.Model}
-    {directContext : Direct.Context}
-    {clightContext : ToClight.Context}
-    {alternatives : List (Alt .impure)}
-    (alternativesReady :
-      AltsReady model directContext clightContext alternatives)
-    (selection :
-      findDefaultBody? alternatives = some body) :
-    CodeReady model directContext clightContext body := by
-  cases alternativesReady with
-  | nil =>
-      simp [findDefaultBody?] at selection
-  | @cons alternative alternatives headReady tailReady =>
-      cases alternative with
-      | alt name params code impossible =>
-          exact False.elim (by cases impossible)
-      | ctorAlt info code =>
-          exact
-            selected_default tailReady
-              (by simpa [findDefaultBody?] using selection)
-      | default code =>
-          have codeEqual : code = body := by
-            simpa [findDefaultBody?] using selection
-          subst body
-          cases headReady
-          assumption
+field_inversions AltReady constructor.codeReady default.codeReady
 
 /-- Transfer readiness to the exact source-selected case alternative. -/
 noncomputable def cases_selected
@@ -995,21 +837,10 @@ noncomputable def cases_selected
       CodeReady model directContext clightContext (.cases caseInfo))
     (selection :
       selectAlt? tag caseInfo.alts.toList = some body) :
-    CodeReady model directContext clightContext body := by
-  cases ready with
-  | cases alternativesReady =>
-      unfold selectAlt? at selection
-      cases constructorSelection :
-          findCtorBody? tag caseInfo.alts.toList with
-      | none =>
-          rw [constructorSelection] at selection
-          exact selected_default alternativesReady selection
-      | some constructorBody =>
-          rw [constructorSelection] at selection
-          have bodyEqual : constructorBody = body :=
-            Option.some.inj selection
-          subst body
-          exact selected_ctor alternativesReady constructorSelection
+    CodeReady model directContext clightContext body :=
+  selectAlt?_rec (L := AltsReady model directContext clightContext)
+    (A := AltReady model directContext clightContext) AltsReady.cons_head AltsReady.cons_tail
+    AltReady.constructor_code AltReady.default_code ready.cases_alternatives selection
 
 end CodeReady
 
