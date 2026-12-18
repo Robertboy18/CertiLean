@@ -9,12 +9,12 @@ import CertiLean.EndToEnd.Dispatcher
 /-!
 # The release calls of the dispatcher are functional
 
-`GeneratedRuntime.Payload` leaves out `lean_dec` and `lean_dec_ref`, the release calls of the
+`GeneratedRuntime.Payload` leaves out `lean_dec`, `lean_dec_ref` and `lean_dec_ref_known`, the release calls of the
 reference-count layer (`RefCountRuntimeLayer.Call.taggedDec`, `RefCountRuntimeLayer.Call.heapDec`;
 `RefCountRuntimeLayer.Payload` says why). At the dispatcher no other layer answers them, so their
 calls are functional there too:
 
-* `ReleaseExternal`: `lean_dec` and `lean_dec_ref` of the LP64 context;
+* `ReleaseExternal`: `lean_dec`, `lean_dec_ref` and `lean_dec_ref_known` of the LP64 context;
 * `refCountCall_of_dispatcher_release`: a call of the dispatcher at a release external is a call
   of its reference-count layer, since every call of the closure, constructor, scalar boxing,
   `lean_is_scalar` and scalar setter layers is at a `NonReleaseName` (the per-layer name lemmas of
@@ -39,24 +39,26 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.EmitC.RuntimeRefinement
 
-/-- `lean_dec` and `lean_dec_ref` of the LP64 context, the release calls of
+/-- `lean_dec`, `lean_dec_ref` and `lean_dec_ref_known` of the LP64 context, the release calls of
 `RefCountRuntimeLayer` outside its `Payload` (a definition of the runtime model, no claim
 level). -/
 def ReleaseExternal (external : Clight.ExternalFunction) : Prop :=
   external = RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_dec" ∨
-    external = RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_dec_ref"
+    external = RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_dec_ref" ∨
+    external = RefCountRuntimeLayer.knownExternal LP64ClightContext.context
 
-/-- A release external is an `EF_external` function whose C name is `lean_dec` or
-`lean_dec_ref`, so not a `NonReleaseName`. -/
+/-- A release external is an `EF_external` function whose C name is `lean_dec`,
+`lean_dec_ref` or `lean_dec_ref_known`, so not a `NonReleaseName`. -/
 theorem ReleaseExternal.named {external : Clight.ExternalFunction}
     (release : ReleaseExternal external) :
     ∃ name signature, external = .external name signature ∧ ¬ NonReleaseName name := by
-  rcases release with rfl | rfl <;>
+  rcases release with rfl | rfl | rfl <;>
     exact ⟨_, _, (by
-      simp [RefCountRuntimeLayer.unaryExternal, ToClight.externalFunction_eq]
+      simp [RefCountRuntimeLayer.unaryExternal, RefCountRuntimeLayer.knownExternal,
+        ToClight.externalFunction_eq]
       exact ⟨rfl, rfl⟩), fun nonRelease => by simp [NonReleaseName] at nonRelease⟩
 
-/-- A call of the dispatcher at `lean_dec` or `lean_dec_ref` is a call of its reference-count
+/-- A call of the dispatcher at `lean_dec`, `lean_dec_ref` or `lean_dec_ref_known` is a call of its reference-count
 layer: the calls of the other five layers are at a `NonReleaseName`
 (`externalCall_dispatcher_iff` and the per-layer name lemmas). -/
 theorem refCountCall_of_dispatcher_release {program : CheckedProgram}
@@ -81,7 +83,7 @@ theorem refCountCall_of_dispatcher_release {program : CheckedProgram}
   · exact h
 
 /-- **The release calls of the dispatcher are functional.** In `clightModel program'
-(dispatcher program)`, two calls of `lean_dec` or `lean_dec_ref` on the same arguments and memory
+(dispatcher program)`, two calls of `lean_dec`, `lean_dec_ref` or `lean_dec_ref_known` on the same arguments and memory
 have the same trace, result and final memory (`RefCountRuntimeLayer.Call.functional`; a
 runtime-model fact, no claim level). -/
 theorem externalsFunctional_dispatcher_release (program' program : CheckedProgram) :
@@ -97,7 +99,7 @@ theorem externalsFunctional_dispatcher_release (program' program : CheckedProgra
 
 /-- **The payload and release calls of the dispatcher are functional.** In `clightModel program'
 (dispatcher program)`, two calls of an external function of `GeneratedRuntime.Payload` or of
-`lean_dec` or `lean_dec_ref` (`ReleaseExternal`) on the same arguments and memory have the same
+`lean_dec`, `lean_dec_ref` or `lean_dec_ref_known` (`ReleaseExternal`) on the same arguments and memory have the same
 trace, result and final memory: the `ExternalsFunctional` premise of level (3) for a body that
 releases objects (a runtime-model fact, no claim level). -/
 theorem externalsFunctional_dispatcher_payloadRelease (program' program : CheckedProgram) :

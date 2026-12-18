@@ -145,6 +145,14 @@ theorem headerBodies_eq (items : List Surface.ExternalItem) :
   rw [headerBodies, headerSymbolBytes_eq]
   exact Utf8.selectByBytes_map (fun definition : EmitC.UIntHeaderClight.Definition => definition.symbol) _ _ _
 
+/-- Include the strict Boolean operators when the unit declares but does not define them.
+Keep `headerBodies` as the integer and conversion table used by `headerBodies_eq`. -/
+def scalarBodies (items : List Surface.ExternalItem) : List EmitC.UIntHeaderClight.Definition :=
+  headerBodies items ++ Utf8.selectByBytes
+    (utf8_bytes_of% (EmitC.UIntHeaderClight.strictDefinitions.map (·.symbol)))
+    EmitC.UIntHeaderClight.strictDefinitions ((functionDeclarationNames items).map Utf8.bytes)
+    ((functionDefinitionNames items ++ headerFunctionNames).map Utf8.bytes)
+
 /-- Whether `lowerTranslationUnit` adds `lean_nat_abs` (`lean.h` lines 2213-2220, which `lean.h`
 defines `static inline`; the C function of `Int.natAbs`), the `lean_int_to_nat` that it calls
 (lines 2204-2211, also `static inline`) and the external `lean_big_int_to_nat` (line 2203) that
@@ -567,7 +575,7 @@ def divExactSymbols (items : List Surface.ExternalItem) : List String :=
 /--
 The function names whose prototypes in `items` `lowerTranslationUnit` lowers to no external
 function: the names of the function definitions of `items`, then `headerFunctionNames`, then the
-symbols of `headerBodies items`, then the symbols that `EmitC.NatCompareClight.definitionsIn`
+symbols of `scalarBodies items`, then the symbols that `EmitC.NatCompareClight.definitionsIn`
 defines for `natCompareBodies items` (`lean_is_scalar`, `lean_scalar_to_int` when an `Int` order
 is selected, and for each comparison its slow path, the comparison and its `dec` wrapper), then
 `ofNatIsScalarNames items`, the symbols of `ofNatBodies items`, the signed symbols of
@@ -583,7 +591,7 @@ of the 15 appends.
 -/
 def definedFunctionNames (items : List Surface.ExternalItem) : List String :=
   functionDefinitionNames items ++ (headerFunctionNames ++
-    ((headerBodies items).map (·.symbol) ++
+    ((scalarBodies items).map (·.symbol) ++
     (EmitC.NatCompareClight.symbolsOf (natCompareBodies items) ++
     (ofNatIsScalarNames items ++ ((ofNatBodies items).map (·.symbol) ++
     ((intOfNatBodies items).map (·.intSymbol) ++ ((scalarToInt64Bodies items).map (·.symbol) ++
@@ -798,7 +806,7 @@ def divExactDefinitions (context : Context) (items : List Surface.ExternalItem) 
 
 /--
 The header definitions that `lowerTranslationUnit` adds to the lowered definitions of `items`:
-the table bodies of `headerBodies items` (`EmitC.UIntHeaderClight.headerDefinition`), then the
+the table bodies of `scalarBodies items` (`EmitC.UIntHeaderClight.headerDefinition`), then the
 comparison definitions of `natCompareBodies items` (`EmitC.NatCompareClight.definitionsIn`), then
 the `ofNat` definitions of `ofNatDefinitions`, then the definitions of the once reads
 of `onceDefinitions`, then the `ofBitVec` definitions of `ofBitVecUnitDefinitions`, then the `Int`
@@ -808,7 +816,7 @@ definitions of `intArithDefinitions`, then the conversions and declarations of
 -/
 def headerDefinitions (context : Context) (items : List Surface.ExternalItem) :
     Result (List (Clight.Ident × Clight.GlobDef)) := do
-  let bodies ← (headerBodies items).mapM (EmitC.UIntHeaderClight.headerDefinition context)
+  let bodies ← (scalarBodies items).mapM (EmitC.UIntHeaderClight.headerDefinition context)
   let natBodies ← EmitC.NatCompareClight.definitionsIn context (natCompareBodies items)
   let ofNatBodies ← ofNatDefinitions context items
   let onceBodies ← onceDefinitions context items

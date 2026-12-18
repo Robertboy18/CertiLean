@@ -346,6 +346,13 @@ def definitions : List Definition := [
   signed_compare_definitions% ++ signed_bitwise_definitions% ++ isize_word_definitions% ++
     toNatDefinitions ++ [uint64ToNatDefinition]
 
+/-- The strict Boolean operators in `lean.h`. Both take two bytes and use one temporary. -/
+def strictDefinitions : List Definition := [
+  ⟨"lean_strict_or", ["b1", "b2", temporaryName], fun id =>
+    BoolHeaderClight.strictOr (id "b1") (id "b2") (id temporaryName)⟩,
+  ⟨"lean_strict_and", ["b1", "b2", temporaryName], fun id =>
+    BoolHeaderClight.strictAnd (id "b1") (id "b2") (id temporaryName)⟩]
+
 /-- The C symbols of `definitions`. -/
 def symbols : List String :=
   definitions.map (·.symbol)

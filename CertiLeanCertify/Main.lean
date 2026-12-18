@@ -19,9 +19,9 @@ import CertiLeanCertify.TrustPolicy
 `lake exe certify [--json] [--statements] [--strict] [--timings] [--ground] [--ground-batch <n>] [--blockers]
 [--auxiliaries] [--package <Package>] <Module>`
 elaborates
-the source of the module `<Module>` (found under the working directory or `tests/`) with the
-module's own imports, as a module of the Lake package `<Package>` when given, and otherwise of
-the root package of the Lake manifest `lake-manifest.json` of the working directory, when there
+the source of the module `<Module>` (found under the working directory, then `tests/`, then the
+toolchain's `src/lean/`) with the module's own imports, as a module of the Lake package
+`<Package>` when given. Only local sources default to the root package of the Lake manifest `lake-manifest.json` of the working directory, when there
 is one (`manifestPackage?`; Lake elaborates a module of a package with the package set, which the
 compiler's C symbol names depend on, and the `#guard_msgs` of a test that prints them), then
 decides each function of the module: a function is
@@ -1705,9 +1705,13 @@ def batchGround (context : Context) (moduleEnv : Environment) (provenance : Prov
 
 /-- Certify the functions of the module and print the report; the exit code. -/
 def run (arguments : Arguments) : IO UInt32 := do
-  let some path ← sourceOf arguments.module
+  let sysroot ← findSysroot
+  let localPath ← sourceOf arguments.module
+  let some path ← (match localPath with
+      | some path => pure (some path)
+      | none => sourceOf arguments.module [sysroot / "src" / "lean"])
     | IO.eprintln s!"certify: no source file for {arguments.module}"; return 2
-  initSearchPath (← findSysroot)
+  initSearchPath sysroot
   enableInitializers
   let input ← IO.FS.readFile path
   let started ← IO.monoMsNow
@@ -1719,7 +1723,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     options messages inputCtx (mainModule := arguments.module)
     (package? := ← match arguments.package? with
       | some package => pure (some package)
-      | none => manifestPackage?)
+      | none => if localPath.isSome then manifestPackage? else pure none)
     (headerStx? := header)
   let context : Context :=
     { fileName := path.toString, fileMap := inputCtx.fileMap,

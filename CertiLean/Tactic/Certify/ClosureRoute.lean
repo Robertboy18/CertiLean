@@ -14,7 +14,7 @@ import CertiLean.Runtime.Header.Inline.CodePointer
 A root whose lowered body allocates a closure on the code pointer of an internal function
 (`lean_alloc_closure((void*)(code), n, k)` with `k < n` fixed arguments), stores the fixed
 arguments (`lean_closure_set`), hands the closure to an internal function of the C file and
-returns that function's result, each through the copies of the lowering into local variables
+returns or branches on its result, through the copies of the lowering into local variables
 (`shape?`), has no node on the call route: the call of `lean_alloc_closure` has no header row.
 The closure route builds the root's `Computes` theorem at
 `ClosureApplicationRuntimeLayer.extend program (dispatcher program)`, or at the tower of
@@ -128,7 +128,8 @@ statements, `lean_alloc_closure((void*)(code), n, k)` into a temporary, with `co
 function of the C file and `k < n`, the copies of the closure into local variables, statements
 (the `lean_closure_set` stores of the `k` fixed arguments), the first call of an internal
 function of the C file on the place that holds the closure into a temporary, its copies, and the
-return of the place that holds its result. -/
+return of that result or a branch testing it. This only selects the route. `ownedFrom` proves
+the branch decision and the continuation at the receiver's actual result. -/
 def shape? (definitions : List (Clight.Ident × Clight.GlobDef)) (body : Clight.Statement) :
     Option Shape := do
   let statements := flatten body
@@ -146,8 +147,12 @@ def shape? (definitions : List (Clight.Ident × Clight.GlobDef)) (body : Clight.
   let receiverIndex ← rest.findIdx? receives
   let .call (some result) (.variable receiver _) _ :: rest := rest.drop receiverIndex | none
   let (resultPlace, rest) := copies (true, result) rest
-  let [.return (some returned)] := rest | none
-  guard (place? returned == some resultPlace)
+  match rest with
+  | [.return (some value)] => guard (place? value == some resultPlace)
+  | [.ifThenElse (.binary _ left right _) _ _] =>
+    guard (place? left == some resultPlace || place? right == some resultPlace)
+  | [.ifThenElse condition _ _] => guard (place? condition == some resultPlace)
+  | _ => none
   let some (.function (.internal _)) := definitions.lookup code | none
   let some (.function (.internal _)) := definitions.lookup receiver | none
   return { code, arity, numFixed, receiver }
@@ -180,6 +185,8 @@ structure Walk where
   program : Expr
   namesNodup : Expr
   boxIds : Expr
+  /-- Limit unfolding of self calls on concrete arguments. -/
+  remainingSelfCalls : Nat := 64
 
 /-- The numeral form of a closed value `value`: `Value.int` or `Value.long` of the numeral of its
 word when the kernel reduces the word to a literal and checks the two values equal
@@ -758,6 +765,11 @@ partial def calleeComputes (walk : Walk) (runtime : Expr) (identifier : Clight.I
   if identifierText identifier == "lean_unbox" then
     return ← functionOf (mkAppN (mkConst ``Header.Unbox.computes_unbox)
       #[walk.program, runtime, Calls.inlineHeaderIdsE, ← word "lean_unbox"])
+  let walk ← if callee.body.calleeIdentifiers.contains identifier then do
+      let n+1 := walk.remainingSelfCalls
+        | throwError "concrete recursion limit reached at {identifierText identifier}"
+      pure { walk with remainingSelfCalls := n }
+    else pure walk
   let calleeE := Calls.quote callee
   if let some shape := shape? walk.evaluation.lowered.definitions callee.body then
     return (calleeE, (← rootComputes walk runtime shape callee calleeE values).1)
@@ -1264,12 +1276,12 @@ def reachedFrom (definitions : List (Clight.Ident × Clight.GlobDef)) (roots : L
   roots.foldl (init := []) fun found root =>
     found ++ (Calls.reachedFunctions definitions root).filter (!found.contains ·)
 
-/-- The functions of the level-(3) claim of the root at `root` with the code `code`: those that
+/-- The functions of the level-(3) claim of the root at `root` with optional closure code: those that
 the root, the code and every internal function of `definitions` at a callee type of
 `lean_apply_1` (`ClosureApplicationRuntimeLayer.calleeFunctionType`, the functions of
 `applyCalleesCheck`) reach. -/
 def closureFunctions (definitions : List (Clight.Ident × Clight.GlobDef))
-    (root code : Clight.Ident) : List Clight.Ident :=
+    (root : Clight.Ident) (code : Option Clight.Ident) : List Clight.Ident :=
   let callees := definitions.filterMap fun (identifier, definition) =>
     match definition with
     | .function (.internal function) =>
@@ -1277,7 +1289,7 @@ def closureFunctions (definitions : List (Clight.Ident × Clight.GlobDef))
           (Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType
             function.parameters.length) then some identifier else none
     | _ => none
-  reachedFrom definitions (root :: code :: callees)
+  reachedFrom definitions (root :: (code.toList ++ callees))
 
 /-- The big-number functions of `lean.h` that the functions `functions` of the definitions
 `definitions` call outside `Header.closureAllowed`, each once: `Calls.calledBignums` at the
@@ -1336,15 +1348,26 @@ def closureTotal (program namesNodup : Expr) (functions : List Clight.Ident)
 
 /-! ## S5: the route -/
 
-/-- The index and shape of `f` in `evaluation` when its lowered body has the shape of the closure
-route (`shape?`) with one argument missing (the arity is one more than the number of fixed
-arguments), the closures that `lean_apply_1` runs. -/
-def candidate? (evaluation : Evaluation) (f : Name) : Option (Nat × Shape) := do
+/-- A closure missing one argument, or a closed caller of a self-recursive
+function. In the latter case there is no callee-first order, but `plainComputes` can
+derive the finite call tree on the actual arguments, with no application layer. -/
+def candidate? (evaluation : Evaluation) (f : Name) : Option (Nat × Option Shape) := do
   let index ← evaluation.definitions.findIdx? (·.declaration.name == f)
   let definition ← evaluation.definitions[index]?
-  let shape ← shape? evaluation.lowered.definitions definition.lowered.function.body
-  guard (shape.arity == shape.numFixed + 1)
-  return (index, shape)
+  let definitions := evaluation.lowered.definitions
+  if let some shape := shape? definitions definition.lowered.function.body then
+    guard (shape.arity == shape.numFixed + 1)
+    return (index, some shape)
+  guard definition.declaration.params.isEmpty
+  let root := LP64ClightContext.sourceIdentifier definition.definition.name
+  guard <| (Calls.reachedFunctions definitions root).any fun id =>
+    match definitions.lookup id with
+    | some (.function (.internal fn)) =>
+      fn.body.calleeIdentifiers.contains id &&
+        (fn.parameters.all (fun p => (p.2 matches .int .. | .long ..)) ||
+          Calls.bodiesCallNatDec evaluation)
+    | _ => false
+  return (index, none)
 
 /-- The name of the `Computes` theorem of the closure route for `f`. -/
 def computesName (f : Name) : Name := f ++ `certified ++ `closureComputes
@@ -1352,18 +1375,14 @@ def computesName (f : Name) : Name := f ++ `certified ++ `closureComputes
 /--
 C: the closure route for the declaration `f`, whose C definition is the definition `index` of
 `evaluation` (the evaluation `evaluationE` of the recording `recordE` under
-`Config.lp64InlineClosure`, with the facts `validE` and the checks `checksE`) of the shape `shape`
-(`candidate?`). `rejection` is the rejection of the selection phase, whose reason the reason of
-the route extends. The route adds the input `f.certified.input`, the program `f.certified.program` and
-the function `f.certified.function`, the theorem `f.certified.closureComputes`
-(`rootComputes`: the root's call on no argument at
-`ClosureApplicationRuntimeLayer.extend program (dispatcher program)`, or at the tower of
-application layers on the dispatcher whose height is one more than the number of roots nested in
-the code (`nesting`), returns the value that the derivations of the root, the receiver and the
-code compute) and `f.certified.total` (`closureTotal`, for `f`), and audits their axioms.
+`Config.lp64InlineClosure`, with the facts `validE` and the checks `checksE`) selected by
+`candidate?`. Extend the selection rejection with any failure. Derive
+`f.certified.closureComputes` at the dispatcher for a closed recursive computation
+(`plainComputes`) or with `nesting` + 1 application layers for a closure (`rootComputes`).
+Build `f.certified.total` with `closureTotal` and audit both theorems.
 -/
 def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Evaluation)
-    (index : Nat) (shape : Shape) (recordE evaluationE validE checksE : Expr)
+    (index : Nat) (shape? : Option Shape) (recordE evaluationE validE checksE : Expr)
     (kernelHeartbeats : Array (String × Nat)) (rejection : Rejection) : DecisionM Certified := do
   let push (cost : StepCost) : DecisionM Unit :=
     spent.modify fun (nodes, costs) => (nodes, costs.push cost)
@@ -1407,8 +1426,10 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
   let functionE := mkConst functionName
   -- One application layer for the closure of the root and one for each root nested in its code,
   -- within as many steps as there are definitions (a chain of calls without a cycle).
-  let depth := nesting evaluation.lowered.definitions evaluation.lowered.definitions.length
-    shape.code + 1
+  let depth := match shape? with
+    | some shape => nesting evaluation.lowered.definitions evaluation.lowered.definitions.length
+        shape.code + 1
+    | none => 0
   let runtime := (List.range depth).foldl (init := mkApp (mkConst ``EndToEnd.dispatcher) programE)
     fun layer _ =>
       mkApp2 (mkConst ``Concrete.Runtime.ClosureApplicationRuntimeLayer.extend) programE layer
@@ -1431,16 +1452,15 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
   -- stops with 'maximum recursion depth has been reached'.
   let computesAttempt : TermElabM (Except String (Expr × KernelCost)) := do
     tryCatchRuntimeEx (withOptions (maxRecDepth.set · recordingRecDepth) do
-      let (proof, w) ← rootComputes walk runtime shape function functionE arguments
+      let (proof, w) ← match shape? with
+        | some shape => rootComputes walk runtime shape function functionE arguments
+        | none => plainComputes walk runtime function functionE arguments
       let type ← inferType proof
       let cost ← addCallsTheorem computesDecl type proof
         s!"At `{runtimeText}`, the call of the Clight function of `{f}` in `{programName}` on no argument returns \
           `{← ppExpr w}` from every memory, to every continuation \
-          (`Runtime.Header.Inline.Computes`): `computes_of_callsReturnOwned` on the derivation \
-          of `CallsReturnOwned` on its lowered body, which allocates a closure of its code \
-          `{identifierText shape.code}` and passes it to `{identifierText shape.receiver}`, whose \
-          derivation is at the owned closure object, and the `Computes` theorems of the code \
-          at the arguments of its applications."
+          (`Runtime.Header.Inline.Computes`), by following the lowered body and its callees \
+          on their concrete arguments."
       return .ok (type, cost))
       fun error => return .error (← error.toMessageData.toString)
   let computesKernel ← match ← computesAttempt with
@@ -1452,7 +1472,7 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
   let totalAttempt : TermElabM (Except String KernelCost) := do
     tryCatchRuntimeEx (withOptions (maxRecDepth.set · recordingRecDepth) do
       let definitions := Calls.dispatcherDefinitions evaluation
-      let functions := closureFunctions definitions identifier shape.code
+      let functions := closureFunctions definitions identifier (shape?.map (·.code))
       let bignums ← closureBignums definitions functions
       let fn := mkLambda `a .default signature.inputType (mkConst spec)
       let computes := mkLambda `a .default signature.inputType (mkConst computesDecl)

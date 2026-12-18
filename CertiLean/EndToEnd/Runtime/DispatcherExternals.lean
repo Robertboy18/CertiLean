@@ -15,7 +15,7 @@ calls are functional there, the `ExternalsFunctional` premise of level (3)
 
 * the payload of the generated runtime (`GeneratedRuntime.Payload`,
   `externalsFunctional_dispatcher`);
-* the release calls `lean_dec` and `lean_dec_ref` (`ReleaseExternal`,
+* the release calls `lean_dec`, `lean_dec_ref` and `lean_dec_ref_known` (`ReleaseExternal`,
   `externalsFunctional_dispatcher_release`);
 * the big-number functions of `lean.h` (`BignumExternal`: an `EF_external` function whose C name
   starts with `lean_nat_big_`, `lean_int_big_` or `lean_big_` or ends with `_of_big_int`,
@@ -167,7 +167,7 @@ theorem externalsFunctional_dispatcher_bignum (program' program : CheckedProgram
 
 /-- **The payload, release and big-number calls of the dispatcher are functional.** In
 `clightModel program' (dispatcher program)`, two calls of an external function of
-`GeneratedRuntime.Payload`, of `lean_dec` or `lean_dec_ref` (`ReleaseExternal`) or of a big-number
+`GeneratedRuntime.Payload`, of `lean_dec`, `lean_dec_ref` or `lean_dec_ref_known` (`ReleaseExternal`) or of a big-number
 function of `lean.h` (`BignumExternal`, which has none) on the same arguments and memory have the
 same trace, result and final memory (a runtime-model fact, no claim level). -/
 theorem externalsFunctional_dispatcher_payloadReleaseBignum (program' program : CheckedProgram) :
@@ -184,7 +184,7 @@ theorem externalsFunctional_dispatcher_payloadReleaseBignum (program' program : 
 dispatcher may call (`Tactic.Certify.Calls.layeredTotal`): the reference-count calls `lean_inc`,
 `lean_inc_ref`, `lean_inc_n`, `lean_inc_ref_n`, `lean_dec_ref_cold` and `lean_del_object`, the
 constructor allocation and setter, the adapted `lean_is_scalar`, the `uint32_t` boxing, and the
-release calls `lean_dec` and `lean_dec_ref`. -/
+release calls `lean_dec`, `lean_dec_ref` and `lean_dec_ref_known`. -/
 def dispatcherExternals : List Clight.ExternalFunction :=
   [RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_inc",
     RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_inc_ref",
@@ -197,7 +197,8 @@ def dispatcherExternals : List Clight.ExternalFunction :=
     AdaptedHeader.isScalar,
     ScalarBoxing.boxExternal LP64ClightContext.context .uint32,
     RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_dec",
-    RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_dec_ref"]
+    RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_dec_ref",
+    RefCountRuntimeLayer.knownExternal LP64ClightContext.context]
 
 /-- Every member of `dispatcherExternals` is a payload or a release call. -/
 theorem payloadRelease_of_mem_dispatcherExternals :
@@ -205,7 +206,7 @@ theorem payloadRelease_of_mem_dispatcherExternals :
       GeneratedRuntime.Payload external ∨ ReleaseExternal external := by
   intro external member
   simp only [dispatcherExternals, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp [GeneratedRuntime.Payload, RefCountRuntimeLayer.Payload, ReleaseExternal]
 
 /-- **The premise `allowedFunctional` at the dispatcher's externals and big-number externals.**

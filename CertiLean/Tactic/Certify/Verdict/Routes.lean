@@ -508,7 +508,11 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   -- an object. A candidate that the route does not take is decided again without the route
   -- (`contractModule` unset, `certifyRecordedCosting`), where the call route at the dispatcher below
   -- may take it.
-  let contractModule? := if contractModule && !routed && !contractHeader then
+  -- Try a concrete recursive derivation before a contract that cannot give a total.
+  let concreteRecursion := match lp64Compiled? with
+    | some (.ok e) => (ClosureRoute.candidate? e f).any (·.2.isNone)
+    | _ => false
+  let contractModule? := if contractModule && !routed && !contractHeader && !concreteRecursion then
       ContractModule.candidate lp64Compiled? f
     else none
   if contractModule?.isSome then
@@ -541,12 +545,15 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
         | .extern _ => false
       | none => false
     | _ => false
+  -- For a closed scalar entry, a module contract can discharge the body with no
+  -- level-3 result. Keep the dispatcher's integer rows available in that case too.
   let dispatcherHeader ← match lp64Compiled? with
     | some (.ok evaluation) =>
-      if routed || contractHeader || (contractModule?.isSome && !natDec) || natClosure then
-        pure false
+      if routed || contractHeader || contractModuleHeader || natClosure then pure false
       else if Calls.bodiesCallDispatcher evaluation || natDec then
-        pure (← candidate? evaluation).isSome
+        pure ((← candidate? evaluation).any fun index =>
+          contractModule?.isNone || natDec ||
+            (evaluation.definitions[index]?).any (·.declaration.params.isEmpty))
       else pure false
     | _ => pure false
   if routed || contractHeader || contractModuleHeader || dispatcherHeader then taken.set true
@@ -867,7 +874,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
     shapedCandidate? := shapedCandidate?, wrapperCandidate? := wrapperCandidate?,
     runCalls := runCalls, runCandidateWith := runCandidateWith, runHeader := runHeader,
     coveredRead := coveredRead, coveredHeader := coveredHeader, coveredContract := coveredContract,
-    contractHeader := contractHeader, contractModule? := contractModule?,
+    contractHeader := contractHeader || onceIntInit, contractModule? := contractModule?,
     contractModuleHeader := contractModuleHeader, natDec := natDec, closureHeader := closureHeader,
     onceHeader := onceHeader, coveredCases := coveredCases, joinDataHeader := joinDataHeader,
     countedHeader := countedHeader, inline := inline, arrayHeader := arrayHeader,

@@ -54,7 +54,7 @@ theorem ToClight.headerDefinition_mem_of_selected {context : ToClight.Context}
   lowering_cases built [ToClight.headerDefinitions] with bodies natBodies ofNatBodies onceBodies
     ofBitVecBodies intArithBodies signedBodies natArithBodies natAbsBodies divExactBodies
   subst built
-  obtain ⟨entry, member, resolved⟩ := image_of_mem_mapM hbodies selected
+  obtain ⟨entry, member, resolved⟩ := image_of_mem_mapM hbodies (List.mem_append_left _ selected)
   exact ⟨entry, by simp [member], resolved⟩
 
 theorem Program.internal_mem_of_selected_header {context : ToClight.Context}

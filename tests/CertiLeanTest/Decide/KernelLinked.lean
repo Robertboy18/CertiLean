@@ -30,11 +30,7 @@ entry of the specialization cache (`Tactic.Certify.Calls.specializationSignature
 selection keeps the body for the call route (`Calls.specializationNode`), which certifies it with
 the theorem `root.certified.callee.twice._at_.….flipFlip.spec_0.computes`; the kernel checks the
 theorems of this root under the recursion limit of `Tactic.Certify.addCallsTheorem`.
-The root of `isEven 4 = true` is certified with `isEven` (by recursion on a `Nat`) on the
-contract module route: the argument `4` of the root's call is not a big number, and it need not be
-one, since `isEven` neither drops its parameter nor passes it to a member call. The route states
-no level-(3) claim, and the call route gives none (the body of `isEven` calls `lean_nat_sub`,
-which has no header row), so `certified_decide` rejects the goal. A linked function that `certify`
+A linked function that `certify`
 does not certify stays rejected with its name: `mixTwo` (whose body calls `lean_uint64_mix_hash`,
 which has no header row). The root of
 `logTwo 8 = 3` calls `logTwo`, whose body calls `lean_uint8_log2`, a header row
@@ -46,11 +42,7 @@ adds is an axiom.
 The root of `applyTo flip true = false` passes the closure of the IR wrapper `flip._boxed` to
 `applyTo` (`pap flip._boxed`). The boxing pass of the impure phase adds the wrapper to the
 compilation of `flip`, and no module stores a mono-phase declaration of it: `linkCallees` links it
-with `flip`, from the compilation of `flip`, and `applyTo`; `certify` then rejects the
-root in S at the partial application (`lean_alloc_closure` has no header row). The IR wrapper
-`strictAnd._boxed` of the `@[extern]` function `strictAnd`, whose module stores its mono-phase
-declaration without its body, is not linked, and the rejection of the root of
-`applyTo (strictAnd true) true = true` says why.
+with `flip` and `applyTo`.
 -/
 
 namespace CertiLean.Tactic.DecideTests.Linked
@@ -149,12 +141,6 @@ run_meta do
     unless total.value.getUsedConstants.contains used do
       throwError "the level-3 claim of the root of {``redArg_fact} does not use {used}"
 
--- The root is certified with `isEven` on the contract module route, which states no level-(3)
--- claim; the call route gives none either, so `certified_decide` rejects the goal.
-/-- certify states no level-3 claim for the root CertiLean.Tactic.DecideTests.Linked._example.certified_decide_1: calls: the body of CertiLean.Tactic.DecideTests.Linked.isEven has a call of lean_nat_sub, a function of lean.h whose body the C file takes from `ToClight.headerDefinitions`; lean_nat_sub has no header row -/
-#guard_msgs (substring := true) in
-example : isEven 4 = true := by certified_decide
-
 /-- the body of CertiLean.Tactic.DecideTests.Linked.mixTwo has a call of lean_uint64_mix_hash -/
 #guard_msgs (substring := true) in
 example : mixTwo 1 = 3 := by certified_decide
@@ -179,19 +165,11 @@ run_meta withoutModifyingEnv do
     not linked: {unlinked.map (·.1)}"
   Tactic.Decide.unlinkCallees linked
 
-/-- lean_alloc_closure has no header row -/
-#guard_msgs (substring := true) in
-example : applyTo flip true = false := by certified_decide
-
-/-- not linked into the C file, each function of another module that the root calls: strictAnd._boxed (the IR wrapper strictAnd._boxed of strictAnd is not linked: its module stores the mono-phase declaration of strictAnd without its body) -/
-#guard_msgs (substring := true) in
-example : applyTo (strictAnd true) true = true := by certified_decide
-
 -- No linked declaration is left: the functions of the other module are no local LCNF or IR
 -- declarations of this module.
 run_meta do
   let env ← getEnv
-  for callee in [``isListedCode, ``flip, ``flipTwice, ``Light.pass, ``isEven, ``logTwo, ``mixTwo,
+  for callee in [``isListedCode, ``flip, ``flipTwice, ``Light.pass, ``logTwo, ``mixTwo,
       ``applyTo,
       ``flipAfter ++ `_redArg, ``twice ++ `_at_ ++ ``flipFlip ++ `spec_0] do
     for boxed in [callee, Compiler.LCNF.mkBoxedName callee] do

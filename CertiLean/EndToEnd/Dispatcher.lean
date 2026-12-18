@@ -24,8 +24,8 @@ the dispatcher at an `EF_external` function is at one whose C name starts with
 dispatcher has no call of `lean_internal_panic_unreachable`
 (`not_externalCall_dispatcher_unreachable`) or of a function of a compiled Lean
 module (`not_externalCall_dispatcher_of_startsWith`). The calls of the five layers
-below the reference-count layer are at a `NonReleaseName`, not `lean_dec` or
-`lean_dec_ref` (`closure_nonReleaseName`, `constructor_nonReleaseName`,
+below the reference-count layer are at a `NonReleaseName`, outside the
+release calls (`closure_nonReleaseName`, `constructor_nonReleaseName`,
 `scalarBoxing_nonReleaseName`, `isScalar_nonReleaseName`,
 `scalarSet_nonReleaseName`; used by `EndToEnd.Runtime.ReleaseFunctional`).
 The dispatcher is the generated runtime over the empty interface
@@ -151,14 +151,14 @@ theorem externalCall_dispatcher_iff
 def DispatcherName (name : String) : Prop :=
   name.startsWith "lean_" = true ∧ name ≠ "lean_internal_panic_unreachable"
 
-/-- A `DispatcherName` other than `lean_dec` and `lean_dec_ref`, the release calls of the
+/-- A `DispatcherName` outside `lean_dec`, `lean_dec_ref` and `lean_dec_ref_known`, the release calls of the
 reference-count layer (`RefCountRuntimeLayer.Call.taggedDec`, `RefCountRuntimeLayer.Call.heapDec`):
 every call at an `EF_external` function of the closure, constructor, scalar boxing,
 `lean_is_scalar` and scalar setter layers is at such a name (`closure_nonReleaseName`,
 `constructor_nonReleaseName`, `scalarBoxing_nonReleaseName`, `isScalar_nonReleaseName`,
 `scalarSet_nonReleaseName`). -/
 def NonReleaseName (name : String) : Prop :=
-  DispatcherName name ∧ name ≠ "lean_dec" ∧ name ≠ "lean_dec_ref"
+  DispatcherName name ∧ name ≠ "lean_dec" ∧ name ≠ "lean_dec_ref" ∧ name ≠ "lean_dec_ref_known"
 
 section Names
 

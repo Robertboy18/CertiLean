@@ -277,7 +277,7 @@ def aliasOf (function caller : Name) : MetaM Bool := do
   catch _ => return false
 
 /-- The header nodes of the internal functions of the lowered file of `evaluation` whose symbol
-is in `UIntHeaderClight.definitions` or is the symbol `lean_uintN_of_nat_mk` of an `ofBitVec`
+is in `UIntHeaderClight.definitions` or `strictDefinitions`, or is the symbol `lean_uintN_of_nat_mk` of an `ofBitVec`
 body (`OfNatClight.ofBitVecDefinitions`, which `ToClight.ofBitVecUnitDefinitions` lowers) and has
 a header row in `rows` whose function is, or has as
 an alias (`aliasOf`), every Lean function that the bodies of `evaluation` at the positions `scope`
@@ -287,7 +287,8 @@ call through the symbol (`externCallers`), over the identifiers
 def headerNodes (rows : Array Header.Row) (evaluation : Evaluation) (scope : List Nat)
     (input : Expr) : MetaM (List HeaderNode) := do
   let mut nodes := #[]
-  for definition in UIntHeaderClight.definitions ++ OfNatClight.ofBitVecDefinitions do
+  for definition in UIntHeaderClight.definitions ++ UIntHeaderClight.strictDefinitions ++
+      OfNatClight.ofBitVecDefinitions do
     let identifier := LP64ClightContext.sourceIdentifier definition.symbol
     let some (.function (.internal function)) := evaluation.lowered.definitions.lookup identifier
       | continue

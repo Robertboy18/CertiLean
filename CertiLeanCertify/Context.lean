@@ -19,10 +19,11 @@ open Lean Elab
 
 namespace CertiLeanCertify
 
-/-- The source file of `module`: under the working directory, or under `tests/`. -/
-def sourceOf (module : Name) : IO (Option System.FilePath) := do
+/-- Find the source file of `module` under the first matching root. -/
+def sourceOf (module : Name) (roots : List System.FilePath := [".", "tests"]) :
+    IO (Option System.FilePath) := do
   let relative := System.mkFilePath (module.components.map toString) |>.addExtension "lean"
-  for root in [("." : System.FilePath), "tests"] do
+  for root in roots do
     if ← (root / relative).pathExists then return some (root / relative)
   return none
 

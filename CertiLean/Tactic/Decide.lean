@@ -5,6 +5,8 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Source.Decide
+import CertiLean.EndToEnd.ReplayLiteral
+import CertiLean.EndToEnd.Evaluation.Assembly
 import CertiLean.Tactic.Certify.Declaration
 
 /-!
@@ -17,15 +19,15 @@ from the C code that Lean's code generator emits for the decision procedure. It
    closed-term extraction off (`compiler.extract_closed false`), so that the recorded impure LCNF
    body, the C file and its Clight program compute `decide p` in the body of the root instead of
    reading a `_closed` constant that the module initializer computes;
-2. certifies the root with `certify`'s library entry point `Tactic.Certify.certifyDeclaration`,
-   the function behind `certilean` and the executable `certify`, and requires its level-(3)
-   claim `root.certified.total` (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`);
+2. requests a level-(3) claim `root.certified.total` from `Tactic.Certify.certifyDeclaration`,
+   the entry behind `certilean` and the executable `certify`, trying checked Clight replay
+   (`replayRoot?`) when the ordinary routes give no total claim;
 3. proves the observation: the same Clight system is totally correct for the constant function
    `true` (`root.observed`), and
 4. closes the goal with `Source.Claim.TotalCorrect.of_totalCorrect_true`.
 
-When `certify` rejects the root, or states no level-(3) claim for it, the tactic fails with
-`certify`'s phase and reason; it never falls back to `decide` or `native_decide`. When the
+When neither path certifies the root, the tactic reports the reason. It never delegates the
+proof to `decide` or `native_decide`. When the original
 rejection is in G (residual) without a residual statement (a hole of the witness search of the body
 validator, before the kernel evaluation), the message also says, for each function of the C file
 that the lowered Clight body of the root calls, what `certify` decides for that function on its own
@@ -59,16 +61,15 @@ follows the lowered Clight body node by node, with the `Computes` theorems
 `Eq.refl`, evaluating the Lean functions of the callees and of the rows on the arguments the body
 passes. The same builder serves a root whose level-(3) claim is the call route's while its
 refinement is of a route with no observation builder of its own, such as the contract module
-route's for a root whose callees compare `Nat`s at the dispatcher (`callsObservation`). So the goals of the kernel mode are those whose root `certify` certifies at level (3) on
-the scalar route (a call-free body, which includes a root the compiler folds to a constant), on
-the module route, or on the call route (a body that calls functions of the C file, such as a
-`@[noinline]` function on `Bool` or `UInt8` whose body is a straight-line Clight body, and
-functions of `lean.h` with a header row, such as the equality and the arithmetic of `UInt8` and
-`UInt32` on its result). A call of a function of `lean.h` without a header row
-(`lean_uint64_mix_hash`, `lean_unsigned_to_nat`) or a callee whose body has a statement outside the
-statements the call route certifies (as a self-recursive function: a self call, which the call route
-does not take) is not certified by the call route, and `certified_decide` rejects its goal with
-`certify`'s reason, which names the callee.
+route's for a root whose callees compare `Nat`s at the dispatcher (`callsObservation`).
+
+**Closed calls.** The closure route can also derive a finite tree of recursive calls on
+concrete arguments. When the usual routes give no total claim, `replayRoot?` records the root
+with the same emitter and kernel checks and looks up its entry in the linked program. The
+interpreter proposes a Boolean. The kernel checks `root.certified.execution` by reduction,
+then checks `Replay.total` at both the root and the Boolean. These claims cover the initialized
+memory and every call continuation under the dispatcher or the literal runtime. A missing
+transition, an unknown runtime call or exhausted fuel cannot establish either theorem.
 
 **Functions of other modules.** The C file of a module declares the compiled functions of other
 modules that its functions call as external functions, whose calls no route of `certify` certifies
@@ -81,7 +82,8 @@ of a function `f`, which the boxing pass of the impure phase adds to the compila
 compiles `g` (for a wrapper `f._boxed`, `f`) from the mono-phase declaration that its module stores,
 by the passes after `saveMono` of the pass manager of the current environment (closed-term
 extraction off, as for the root) and Lean's IR compilation, and keeps it when that stored
-declaration has its body, the compilation adds no mono-phase declaration other than the stored ones,
+declaration supplies a body or the signature for a generated wrapper, the compilation adds
+no mono-phase declaration other than the stored ones,
 and the impure signature of `g` is the one that its module stores; otherwise the environment is
 unchanged and the rejection of the root says why `g` is not linked. The recording of the root and
 its C file then define `g`, and `certify` certifies `g` with the root as a function of the C file
@@ -105,6 +107,7 @@ namespace CertiLean.Tactic.Decide
 
 open Lean Meta Elab Tactic
 open CertiLean.EndToEnd
+open CertiLean.CompCert.V318
 open CertiLean.Tactic.Certify
 
 /-- The root `<decl>.certified_decide_<n> : Bool := @decide p inst`, compiled at once (not
@@ -214,7 +217,8 @@ with `f` when `f` is linked by the conditions below and the compilation adds the
 declaration of `g`, whose signature is equal to the impure signature of `g` that the module of `f`
 stores. `g` is linked only when
 
-* the module of `g` stores the mono-phase declaration of `g` with its body,
+* the module stores the mono-phase declaration with its body, or an external signature
+  when only its generated boxing wrapper is requested and the function has a header row,
 * every mono-phase declaration that the compilation adds is equal to the one that its own module
   stores (so the compilation adds no declaration that the module of `g` does not have), and
 * the compilation adds the impure LCNF declaration of `g`, whose signature is equal to the impure
@@ -233,7 +237,10 @@ def linkCallee (g : Name) : CoreM (Except String Linked) := do
     if f == g then reason else s!"the IR wrapper {g} of {f} is not linked: {reason}"
   let some stored := Compiler.LCNF.getDeclCore? env0 Compiler.LCNF.monoExt f
     | return .error (why s!"its module stores no mono-phase declaration of {f}")
-  if stored.value matches .extern .. then
+  -- The boxing pass can generate a wrapper from a signature. Require a registered
+  -- header proof for the wrapped external. Its actual call is still checked below.
+  if (stored.value matches .extern ..) &&
+      (f == g || !(← Header.headerRows).any (·.function == f)) then
     return .error (why s!"its module stores the mono-phase declaration of {f} without its body")
   let passes ← match passesAfterMono (← Compiler.LCNF.getPassManager) with
     | .ok passes => pure passes
@@ -570,24 +577,131 @@ structure KernelTime where
   certify : KernelCost
   observation : KernelCost
 
+/-- Link the existing word-conversion supplement only when the file needs it.
+The linker's `WordLinked.certificate` covers the same checked recording and lowered unit. -/
+private def wordProgram (e : Evaluation) (ok : (Config.lp64InlineClosure.linkWord e).isOk = true) :=
+  (okValue (Config.lp64InlineClosure.linkWord e) ok).program
+
+/-- Check one execution equation in the kernel and reuse it for both specifications. The
+interpreter only proposes a witness. The right side of the equation is a literal result, not
+the Lean decision. The kernel also checks its encoding against the root in the total theorem. -/
+private def replayProof (root : Name) (word literals : Bool) (fuel : Nat) (result : Bool)
+    (spent : IO.Ref (Nat × Array StepCost)) : DecisionM (Name × Name × KernelTime) := do
+  let ns := root ++ `certified
+  let input := mkConst (ns ++ `input)
+  let program ← if word then do
+      let value := mkApp2 (mkConst ``wordProgram) (mkConst (ns ++ `evaluation))
+        (← mkEqRefl (mkConst ``Bool.true))
+      addDefinition (ns ++ `program) (mkConst ``Concrete.CheckedProgram) value
+        "The checked Clight program with the file's word-conversion header."
+      pure (mkConst (ns ++ `program))
+    else pure (mkApp (mkConst ``Closing.Input.program) input)
+  let fn := mkApp (mkConst ``Closing.Input.function) input
+  let id := mkApp (mkConst ``Closing.Input.identifier) input
+  let runtime := mkApp (mkConst (if literals then ``Replay.literalRuntime else ``EndToEnd.dispatcher))
+    program
+  let handler := mkApp2 (mkConst (if literals then ``Replay.literals else ``Replay.heap)) program
+    (mkNatLit fuel)
+  let out ← withLocalDeclD `b (mkConst ``Bool) fun b =>
+    mkLambdaFVars #[b] (mkApp (mkConst ``Concrete.Value.int)
+      (mkApp (mkConst ``UInt8.toUInt32) (mkApp (mkConst ``Bool.toUInt8) b)))
+  let args := mkApp (mkConst ``List.nil [0]) (mkConst ``Concrete.Value)
+  let observation := toExpr result
+  let rhs ← mkAppM ``Option.some #[← mkAppM ``Prod.mk #[fn, mkApp out observation]]
+  let lhs := mkAppN (mkConst ``Replay.check) #[runtime, program, handler, id, args, mkNatLit fuel]
+  let runName := ns ++ `execution
+  let mark ← Mark.now
+  let replayCost ← addCallsTheorem runName (← mkEq lhs rhs) (← mkEqRefl rhs)
+    "Kernel replay of the initialized Clight call, including its runtime operations."
+  let add (name : Name) (value : Expr) := do
+    let proof := mkAppN (mkConst ``Replay.total) #[runtime, mkConst ``Bool, program, handler,
+      id, fn, args, mkNatLit fuel, out, mkConst ``Source.Claim.boolValue_injective, value,
+      mkConst runName]
+    addCallsTheorem name (← inferType proof) proof
+      s!"Every execution of the closed call of `{root}` from the program's initial memory \
+        at any call continuation terminates and returns the specified Boolean."
+  let total := ns ++ `total
+  let observed := root ++ `observed
+  let totalCost ← add total (mkConst root)
+  let costs := (← spent.get).2
+  let certify := (StepCost.total ((costs.push (← StepCost.since mark "replay" [runName] replayCost))
+    |>.push (← StepCost.since mark "total" [total] totalCost))).kernel
+  let observation ← add observed observation
+  let _ ← auditedAxioms [total, observed]
+  return (total, observed, { certify, observation })
+
+/-- A closed call whose usual routes gave no total claim can still admit direct Clight replay.
+Failure to reach an outer return within the bound leaves the original diagnostic intact. -/
+private def replayRoot? (root : Name) : DecisionM (Option (Name × Name × KernelTime × Bool)) := do
+  if (← noTotalReason? root).isSome then return none
+  let recording ← recordDeclaration root
+  let .ok e := evaluate Config.lp64InlineClosure recording | return none
+  let some index := e.definitions.findIdx? (·.declaration.name == root) | return none
+  let some d := e.definitions[index]? | return none
+  unless d.declaration.params.isEmpty do return none
+  let .ok linked := Config.lp64InlineClosure.linkWord e | return none
+  let fuel := 4096
+  let p := linked.program
+  let id := EmitC.LP64ClightContext.sourceIdentifier d.definition.name
+  let plain := Replay.check p (Replay.heap p fuel) id [] fuel
+  let some (_, .int bit) := plain <|> Replay.check p (Replay.literals p fuel) id [] fuel
+    | return none
+  unless bit == 0 || bit == 1 do return none
+  let ns := root ++ `certified
+  let (recordName, recorded) ← addRecorded recording (ns ++ `record)
+  bridgeRecorded recordName recorded
+  let spent ← IO.mkRef (0, #[])
+  let _ ← checkEvaluation spent root ns true (evaluate Config.lp64InlineClosure recorded)
+  let input ← callsInputOf (mkConst recordName) (mkConst (ns ++ `evaluation))
+    (mkConst (ns ++ `valid)) (mkConst (ns ++ `checks)) index true
+  addDefinition (ns ++ `input) (mkConst ``Closing.Input) input
+    "The root selected from the checked recording for closed Clight execution."
+  let word := EmitC.WordBoundary.demanded (e.fileUnit Config.lp64InlineClosure)
+  let (total, observed, cost) ← replayProof root word plain.isNone fuel (bit == 1) spent
+  return some (total, observed, cost, bit == 1)
+
+private def checkedTotals (root : Name) (unlinked : Array (Name × String)) :
+    TermElabM (Name × Name × KernelTime) := do
+  let before ← saveState
+  let standard : Except Exception (Name × Name × KernelCost) ←
+    try pure (.ok (← certifyRoot root unlinked)) catch e => pure (.error e)
+  match standard with
+  | .ok (refines, total, certify) =>
+    let (observed, observation) ← addObservation root refines
+    return (total, observed, { certify, observation })
+  | .error original =>
+    before.restore
+    let attempt ← tryCatchRuntimeEx (replayRoot? root).run fun err => do
+      if err.isInterrupt then throw err
+      trace[CertiLean.kernel] "closed replay of {root} failed: {err.toMessageData}"
+      return .ok none
+    match attempt with
+    | .ok none => throw original
+    | .error rejection =>
+      throwError "certified_decide: {rejection.phase}: {rejection.reason}"
+    | .ok (some (total, observed, cost, result)) =>
+      unless result do
+        throwError "certified_decide: the proposition is false: the certified program of the \
+          root {root} returns false"
+      return (total, observed, cost)
+
 /-- The proof of `p` (with the instance `inst`), with its `KernelTime`: a new root `decide p`
 (`addRoot`), with the compiled functions of other modules that it calls linked into its C file
-(`linkCallees`), which `certify` certifies at level (3); the kernel checks `root.observed`, and
+(`linkCallees`). `checkedTotals` proves the level-(3) claim and `root.observed`, then
 `Source.Claim.TotalCorrect.of_totalCorrect_true` concludes. The linked declarations are removed
 afterwards (`unlinkCallees`), also when `certify` rejects the root. -/
 def proveByCertifiedCodeTimed (p inst : Expr) : TermElabM (Expr × KernelTime) := do
   let root ← addRoot p inst
   let (linked, unlinked) ← linkCallees root
   try
-    let (refines, total, certifyKernel) ← certifyRoot root unlinked
-    let (observed, observation) ← addObservation root refines
+    let (total, observed, cost) ← checkedTotals root unlinked
     let totalE ← atRuntime (mkConst total)
     let observedE ← atRuntime (mkConst observed)
     let hr ← mkEqRefl (mkApp2 (mkConst ``Decidable.decide) p inst)
     let proof ← mkAppOptM ``Source.Claim.TotalCorrect.of_totalCorrect_true
       #[none, none, none, none, none, none, none, none, some p, some inst, some totalE,
         some (mkConst ``Unit.unit), some hr, some observedE]
-    return (proof, { certify := certifyKernel, observation })
+    return (proof, cost)
   finally
     unlinkCallees linked
 
@@ -609,14 +723,11 @@ def goalProposition (expectedType : Expr) : MetaM (Expr × Expr) := do
   return (p, inst)
 
 /--
-`certified_decide` proves a closed decidable goal `p` from the certified C code of its decision
-procedure: `certify` gives the level-(3) claim of the root `decide p` at Clight, the kernel checks
-that the same Clight program returns `true` by evaluating its recorded impure LCNF body, and
-`Source.Claim.TotalCorrect.of_totalCorrect_true` gives `p`. It fails, with `certify`'s reason, when
-`certify` does not certify the root at level (3); it never falls back to `decide` or
-`native_decide`. The proof depends on `propext`, `Classical.choice` and `Quot.sound` only.
-
-It has no native mode.
+`certified_decide` proves a closed decidable goal `p` from the compiled decision procedure.
+The kernel checks that the Clight entry computes `decide p` and returns `true`, using the ordinary
+certificates or checked replay from initial memory. `Source.Claim.TotalCorrect.of_totalCorrect_true`
+then gives `p`. There is no native mode. The allowed axioms are `propext`, `Classical.choice`
+and `Quot.sound`.
 -/
 syntax (name := certifiedDecide) "certified_decide" : tactic
 

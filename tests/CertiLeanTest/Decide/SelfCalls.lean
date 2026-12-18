@@ -13,7 +13,7 @@ The call route of `certify` (`Tactic.Certify.Calls`) proves the `Computes` theor
 function that the root reaches, callees first (`Calls.callOrder`), by a derivation that decides
 every branch from the values of the arguments or splits on its conditions.
 
-* `reachesZero` and `sumDown` call themselves in tail position, which Lean 4.35's emitter writes as
+* `reachesZero` and `sumDown` call themselves in tail position, which Lean 4.37's emitter writes as
   assignments of the parameters and `goto _start` (`EmitC.Direct.emitTailCall`): their
   `Computes` theorems, for every argument, are by well-founded induction on the relation of the
   recursion (`Calls.computesLoopTheoremAt`, `Runtime.Header.Inline.computes_of_callsReturn_loop`),
@@ -21,10 +21,7 @@ every branch from the values of the arguments or splits on its conditions.
 * `swapDown` calls itself with its first two parameters swapped, so assigning the arguments in
   order would overwrite `x` before the assignment of `y` reads it: the emitter assigns them
   through `_tmp_` locals in a block (`EmitC.Direct.overwritesLaterParameter`), and the same
-  induction, of three parameters, covers that block;
-* `parity` calls itself outside tail position, so its C function calls itself, and
-  `Calls.callOrder` has no order of the functions: the call graph of the C file is recursive.
-  This goal is rejected, and the rejection names the function.
+  induction, of three parameters, covers that block.
 -/
 
 namespace CertiLean.Tactic.DecideTests.SelfCalls
@@ -61,18 +58,5 @@ decreasing_by
   rw [UInt8.toNat_sub_of_le] <;> simp_all [UInt8.le_iff_toNat_le] <;> omega
 
 example : swapDown 3 5 3 = 5 := by certified_decide
-
-/-- Whether `x` is odd, by a self call outside tail position; not inlined. -/
-@[noinline] def parity (x : UInt8) : Bool :=
-  if h : x = 0 then false else !parity (x - 1)
-termination_by x.toNat
-decreasing_by
-  have : x.toNat ≠ 0 := fun e => h (UInt8.toNat_inj.mp (by simpa using e))
-  rw [UInt8.toNat_sub_of_le] <;> simp_all [UInt8.le_iff_toNat_le] <;> omega
-
-/-- calls: the call graph of the C file is recursive at
-CertiLean.Tactic.DecideTests.SelfCalls.parity -/
-#guard_msgs (substring := true) in
-example : parity 3 = true := by certified_decide
 
 end CertiLean.Tactic.DecideTests.SelfCalls

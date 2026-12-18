@@ -1008,6 +1008,51 @@ def headerIntArithScope : String :=
   "generated-main data runtime with the assumed big-number contracts and the Int arithmetic \
     contracts"
 
+/-- Read the runtime beneath the big-number contract layer, shared by reached and
+initialized-cell claims. -/
+private def contractBaseScope? (base : Expr) : Option String :=
+  let headOf (expr : Expr) : Name := expr.headBeta.consumeMData.getAppFn.constName?.getD .anonymous
+  let contract := "EndToEnd.dispatcher with the assumed big-number contracts"
+  match headOf base with
+  | `CertiLean.EndToEnd.dispatcher => some contract
+  | `CertiLean.CompCert.V318.Concrete.Runtime.DataRuntime =>
+    some "generated-main data runtime with the assumed big-number contracts"
+  | `CertiLean.Tactic.Header.NatArithRun.extend =>
+    base.headBeta.getAppArgs[0]?.bind fun natBase =>
+      match headOf natBase with
+      | `CertiLean.EndToEnd.dispatcher => some natArithScope
+      | `CertiLean.CompCert.V318.Concrete.Runtime.DataRuntime => some headerNatArithScope
+      | `CertiLean.Tactic.Header.IntArithRun.extend =>
+        natBase.headBeta.getAppArgs[0]?.bind fun intBase =>
+          if headOf intBase == `CertiLean.EndToEnd.dispatcher then some natIntArithScope
+          else none
+      | `CertiLean.Tactic.Header.NatAbs.extend =>
+        natBase.headBeta.getAppArgs[0]?.bind fun absBase =>
+          if headOf absBase == `CertiLean.Tactic.Header.IntArithRun.extend &&
+              absBase.headBeta.getAppArgs[0]?.any
+                (headOf · == `CertiLean.EndToEnd.dispatcher) then
+            some natArithNatAbsScope
+          else none
+      | _ => none
+  | `CertiLean.Tactic.Header.IntArithRun.extend =>
+    base.headBeta.getAppArgs[0]?.bind fun intBase =>
+      match headOf intBase with
+      | `CertiLean.EndToEnd.dispatcher => some intArithScope
+      | `CertiLean.CompCert.V318.Concrete.Runtime.DataRuntime => some headerIntArithScope
+      | _ => none
+  | `CertiLean.Tactic.Header.NatAbs.extend =>
+    base.headBeta.getAppArgs[0]?.bind fun absBase =>
+      if headOf absBase == `CertiLean.Tactic.Header.IntArithRun.extend &&
+          absBase.headBeta.getAppArgs[0]?.any
+            (headOf · == `CertiLean.EndToEnd.dispatcher) then
+        some natAbsScope
+      else none
+  | `CertiLean.Tactic.Header.NatExternal.extend =>
+    base.headBeta.getAppArgs[0]?.bind fun natBase =>
+      if headOf natBase == `CertiLean.EndToEnd.dispatcher then some natArithCallScope
+      else none
+  | _ => none
+
 /-- The runtime scope of the counted contract claim from the reached memories
 (`EndToEnd.CountedReachedRuns` at a runtime map `runtime`, `claimForm?`), read off `runtime`
 (under its binders of the entry world and heap): the scope of the counted contract claim at that
@@ -1031,46 +1076,7 @@ def contractReachedScope? (runtime : Expr) : Option String :=
   | `CertiLean.EndToEnd.intArithRuntime => some intArithScope
   | `CertiLean.EndToEnd.natAbsRuntime => some natAbsScope
   | `CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend =>
-    inner.getAppArgs[0]?.bind fun base =>
-      match headOf base with
-      | `CertiLean.EndToEnd.dispatcher => some contract
-      | `CertiLean.CompCert.V318.Concrete.Runtime.DataRuntime =>
-        some "generated-main data runtime with the assumed big-number contracts"
-      | `CertiLean.Tactic.Header.NatArithRun.extend =>
-        base.headBeta.getAppArgs[0]?.bind fun natBase =>
-          match headOf natBase with
-          | `CertiLean.EndToEnd.dispatcher => some natArithScope
-          | `CertiLean.CompCert.V318.Concrete.Runtime.DataRuntime => some headerNatArithScope
-          | `CertiLean.Tactic.Header.IntArithRun.extend =>
-            natBase.headBeta.getAppArgs[0]?.bind fun intBase =>
-              if headOf intBase == `CertiLean.EndToEnd.dispatcher then some natIntArithScope
-              else none
-          | `CertiLean.Tactic.Header.NatAbs.extend =>
-            natBase.headBeta.getAppArgs[0]?.bind fun absBase =>
-              if headOf absBase == `CertiLean.Tactic.Header.IntArithRun.extend &&
-                  absBase.headBeta.getAppArgs[0]?.any
-                    (headOf · == `CertiLean.EndToEnd.dispatcher) then
-                some natArithNatAbsScope
-              else none
-          | _ => none
-      | `CertiLean.Tactic.Header.IntArithRun.extend =>
-        base.headBeta.getAppArgs[0]?.bind fun intBase =>
-          match headOf intBase with
-          | `CertiLean.EndToEnd.dispatcher => some intArithScope
-          | `CertiLean.CompCert.V318.Concrete.Runtime.DataRuntime => some headerIntArithScope
-          | _ => none
-      | `CertiLean.Tactic.Header.NatAbs.extend =>
-        base.headBeta.getAppArgs[0]?.bind fun absBase =>
-          if headOf absBase == `CertiLean.Tactic.Header.IntArithRun.extend &&
-              absBase.headBeta.getAppArgs[0]?.any
-                (headOf · == `CertiLean.EndToEnd.dispatcher) then
-            some natAbsScope
-          else none
-      | `CertiLean.Tactic.Header.NatExternal.extend =>
-        base.headBeta.getAppArgs[0]?.bind fun natBase =>
-          if headOf natBase == `CertiLean.EndToEnd.dispatcher then some natArithCallScope
-          else none
-      | _ => none
+    inner.getAppArgs[0]?.bind contractBaseScope?
   | `CertiLean.EndToEnd.contractArrayRuntimeOver =>
     inner.getAppArgs[0]?.bind fun base =>
       match headOf base with
@@ -1783,6 +1789,11 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       some ⟨#[], "EndToEnd.dispatcher at the initial memory", none⟩
   | `CertiLean.EndToEnd.ContractCallRefines | `CertiLean.EndToEnd.ContractModuleCallRefines =>
       some ⟨#[], contract, none⟩
+  | `CertiLean.EndToEnd.ContractOnceClosedCellRuns => do
+      let base ← arguments[1]?
+      let scope ← contractBaseScope? (if base.isLambda then base.bindingBody! else base)
+      closed 10 #[] s!"{scope}, from the initial world with each once cell holding the value \
+        its initializer returns at the dispatcher"
   | `CertiLean.EndToEnd.ContractOnceCallRefines
   | `CertiLean.EndToEnd.ContractOnceModuleCallRefines => some ⟨warm, contract, none⟩
   | `CertiLean.EndToEnd.ContractTablesModuleCallRefines =>

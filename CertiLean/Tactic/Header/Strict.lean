@@ -26,39 +26,6 @@ header rows (`@[header_row]`) of `strictOr` and `strictAnd`, both proved by `hea
 the four pairs of Booleans.
 -/
 
-namespace CertiLean.EmitC.BoolHeaderClight
-
-open CertiLean.CompCert.V318
-
-/-- The body of `return b1 || b2;` and `return b1 && b2;` of two `uint8_t` parameters `first`
-and `second` as `clightgen` gives it: `if (b1) t = whenTrue; else t = whenFalse; return t;`,
-with the `int` temporary `temporary`. -/
-def strict (whenTrue whenFalse : Clight.Expr) (first second temporary : Clight.Ident) :
-    Clight.Function where
-  returnType := ScalarClight.uint8Type
-  callingConvention := Clight.defaultCallingConvention
-  parameters := [(first, ScalarClight.uint8Type), (second, ScalarClight.uint8Type)]
-  variables := []
-  temporaries := [(temporary, UIntHeaderClight.intType)]
-  body := .sequence
-    (.ifThenElse (.variable first ScalarClight.uint8Type)
-      (.setTemp temporary whenTrue) (.setTemp temporary whenFalse))
-    (.return (some (.tempVariable temporary UIntHeaderClight.intType)))
-
-/-- `(_Bool)b2`, the value of the second parameter `second` as a `_Bool`. -/
-def secondBool (second : Clight.Ident) : Clight.Expr :=
-  .cast (.variable second ScalarClight.uint8Type) ScalarClight.boolType
-
-/-- `lean_strict_or`: `return b1 || b2;`. -/
-def strictOr (first second temporary : Clight.Ident) : Clight.Function :=
-  strict (.constInt 1 UIntHeaderClight.intType) (secondBool second) first second temporary
-
-/-- `lean_strict_and`: `return b1 && b2;`. -/
-def strictAnd (first second temporary : Clight.Ident) : Clight.Function :=
-  strict (secondBool second) (.constInt 0 UIntHeaderClight.intType) first second temporary
-
-end CertiLean.EmitC.BoolHeaderClight
-
 namespace CertiLean.Tactic.Header.Bool
 
 open CertiLean.CompCert.V318
