@@ -21,7 +21,7 @@
 <ol class="steps"><li><div class="h">Record the impure LCNF.</div><div>Lean's compiler turns a definition into impure LCNF, its last intermediate form. <code>certilean f</code> reads the declarations the compiler keeps in the environment.</div></li><li><div class="h">Print its C, inside the kernel.</div><div>Our copy of <code>LCNF.EmitC</code> is a Lean function the kernel can evaluate, so the C text it prints is a term we can reason about.</div></li><li><div class="h">Compare with Lean's own emitter.</div><div>The text has to be exactly what Lean's emitter prints for <code>f</code>, character for character.</div></li><li><div class="h">Lower the C to Clight.</div><div>The text becomes a program in our Lean transcription of CompCert 3.18's Clight, the C dialect CompCert's semantics is written in.</div></li><li><div class="h">Prove, or say why not.</div><div>Then it adds theorems about that program under <code>f.certified</code>, or fails with the reason. <code>lake exe certify &lt;Module&gt;</code> does this for every function of a module and prints one verdict per function.</div></li></ol>
 <p>The library uses Lean 4.37.0 and nothing else (no Mathlib). Every theorem it adds is checked by Lean's kernel, and <code>audit/Axioms.lean</code> checks that the whole library uses only <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>.</p>
 <h2>Three claim levels</h2>
-<p>So what exactly do we prove about a function? Every result is at one of three levels, and we count them separately (<a href="https://github.com/Robertboy18/CertiLean/blob/b5dba0df8b8a4a4b0719ca87856d1dc120d941d0/CertiLean/Source/Claim.lean"><code>CertiLean/Source/Claim.lean</code></a>).</p>
+<p>So what exactly do we prove about a function? Every result is at one of three levels, and we count them separately (<a href="https://github.com/Robertboy18/CertiLean/blob/60d4241e5fcdb8ab00574cde8f842466854d98d9/CertiLean/Source/Claim.lean"><code>CertiLean/Source/Claim.lean</code></a>).</p>
 <div class="levels">
 <div class="level"><h3>1 · Operational refinement</h3><p><code>EndToEnd.Refines</code>, the theorem <code>f.certified.refines</code>. Every execution of the stored impure LCNF body is matched by Clight steps of the emitted function, ending in a related state. It doesn't mention the Lean definition, and it says nothing on inputs where the body has no execution.</p></div>
 <div class="level idle"><h3>2 · Partial correctness against a specification</h3><p><code>Source.Claim.PartialCorrect</code>. Every run that ends gives a value that meets the specification. It says nothing about runs that don't end. certify states nothing at this level, and we prove it only at the source model.</p></div>
@@ -45,12 +45,12 @@
 <li>our lowering of the C text to Clight, which stands in for CompCert's front end (the assembly package also has forms that start from the C text, with a reader and an elaboration trusted in its place, as CompCert's parser and elaborator are);</li>
 <li>Lean's compiler and emitter as they run, and the contracts we assume of the external C functions.</li>
 </ul>
-<p><a href="https://github.com/Robertboy18/CertiLean/blob/b5dba0df8b8a4a4b0719ca87856d1dc120d941d0/docs/TRUST.md">docs/TRUST.md</a> has the full list, with the reason for each item.</p>
+<p><a href="https://github.com/Robertboy18/CertiLean/blob/60d4241e5fcdb8ab00574cde8f842466854d98d9/docs/TRUST.md">docs/TRUST.md</a> has the full list, with the reason for each item.</p>
 
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Release <a href="https://github.com/Robertboy18/CertiLean/commit/b5dba0df8b8a4a4b0719ca87856d1dc120d941d0"><code>b5dba0df8b8a</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/b5dba0df8b8a4a4b0719ca87856d1dc120d941d0/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean">Code</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/b5dba0df8b8a4a4b0719ca87856d1dc120d941d0/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/b5dba0df8b8a4a4b0719ca87856d1dc120d941d0/NOTICE">NOTICE</a></span></div></footer>
+Release <a href="https://github.com/Robertboy18/CertiLean/commit/60d4241e5fcdb8ab00574cde8f842466854d98d9"><code>60d4241e5fcd</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/60d4241e5fcdb8ab00574cde8f842466854d98d9/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean">Code</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/60d4241e5fcdb8ab00574cde8f842466854d98d9/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/60d4241e5fcdb8ab00574cde8f842466854d98d9/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
