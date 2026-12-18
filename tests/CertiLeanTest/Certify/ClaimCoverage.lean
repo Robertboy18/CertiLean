@@ -12,6 +12,7 @@ import CertiLeanTest.Certify.ArrayStaticModule
 import CertiLeanTest.Certify.CasesReads
 import CertiLeanTest.Certify.CasesStaticOnce
 import CertiLeanTest.Certify.ClosureParameter
+import CertiLeanTest.Certify.ClosureSelfTail
 import CertiLeanTest.Certify.ContractAlone
 import CertiLeanTest.Certify.ContractCallee
 import CertiLeanTest.Certify.ContractCellInitial
@@ -116,7 +117,11 @@ constructor and closure allocations from the initial memory (`InitialLayout`, wh
 kept arguments as roots (`ClosureRootsReached entry`, which gives `ArgumentsReady entry`) and,
 under `ArgumentsReady entry`, from every reached memory: the counts and the closure blocks hold
 at the initial memory of the program, every certified call keeps them, and every count fits at a
-reached memory. The claim of
+reached memory. The claim of `ClosureSelfTailTests.elemLike`, a self tail body that
+applies its closure parameter, certified by the closure cases at its self tail calls
+(`ModuleEntryClosureSpinesRootsRefines`), states `ParametersSpines entry` and the named premise
+`SelfTailCallsFrom (HeapCountsFit 4)` (every run of the body makes its calls from heaps whose
+counts have the room 4 of the body), without `ArgumentsReady entry` at the initial layout. The claim of
 `RunModule.sumSwap`,
 a body that begins with object `cases` taken by the object-cases run check
 (`TaggedArgumentsCountedRefines`), states `ConstructorsTagged entry` and
@@ -725,6 +730,12 @@ info: "#[] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplication
 #eval claimText ``CertiLean.Tactic.ClosureParameterTests.mapRevAt.certified.refines
 
 /--
+info: "#[ParametersSpines entry, SelfTailCallsFrom (HeapCountsFit 4)] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds, and when the source state, the memory and the kept arguments are reached as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached entry); under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), where CountsFit entry holds; from any other memory, under CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller | initial false"
+-/
+#guard_msgs in
+#eval claimText ``CertiLean.Tactic.ClosureSelfTailTests.elemLike.certified.refines
+
+/--
 info: "#[ArrayCall.ArrayTie caller, StringCall.StringTie caller if ArrayCall.StringsDefined program, ThunkCall.ThunkTie caller if ArrayCall.StringsDefined program, StaticValues.PlacedAt caller] | EndToEnd.dispatcher with the assumed Array, String and Thunk contracts, under the array tie, and the string and thunk ties where a String or Thunk extern is defined, at in-place pushes only | initial false"
 -/
 #guard_msgs in
@@ -736,11 +747,13 @@ info: "#[ArrayCall.ArrayTie caller, StringCall.StringTie caller if ArrayCall.Str
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ArrayStaticModule.twiceLit.certified.refines
 
-/-! The plain report states the memories of the run of the claim of `mapRevAt` without a premise
-on a line of its own, beside its premises (`CertiLeanCertify.initialLines`). -/
+/-! The plain report states the runs of the claim of `mapRevAt` without `ArgumentsReady entry`, at
+kept arguments laid out from the initial memory and at kept arguments reached as roots, and where
+`ArgumentsReady entry` stays a premise, on a line of its own, beside its premises
+(`CertiLeanCertify.initialLines`). -/
 
 /--
-info: #["  reached: the call runs from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld), where the memory invariant is derived under that restriction of the construction histories and CountsFit entry is proved (ClosureEntryReached.countsFit); from any other memory CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller stay premises of the call"]
+info: #["  reached: the call runs without ArgumentsReady entry when the kept arguments are the values of a layout of argument trees that fit (boxed scalars, constructor objects and closures, each closure with fewer than 2^16 fixed arguments and only with closures in the release cascade, ArgumentTree.Fits) by emitted constructor and closure allocations from the source state of the initial memory (InitialLayout, InitialLayout.argumentsReady), from every memory reached from the initial memory by emitted closure placements and constructor objects with the source state of that layout (ClosureEntryReached), where CountsFit entry is proved; and when the source state, the memory and the kept arguments are reached together as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached); at other kept arguments, from every such reached memory, ArgumentsReady entry stays a premise of the call, and from any other memory ArgumentsReady entry, CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller do"]
 -/
 #guard_msgs in
 #eval show Lean.CoreM (Array String) from do

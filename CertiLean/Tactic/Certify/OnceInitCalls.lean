@@ -32,6 +32,8 @@ of the cold claims (`OnceColdCallRefines`, `OnceInitialRefines`) is about that i
   `Once.initRefinesProof`: the premise `OnceInitRefines` of the initializer at the stored value
   `.scalar s`, for the scalar `s` of the meaning, or `.tagged p`, for an initializer that returns
   `lean_box(p)`, from `scope.certified.computes` at the dispatcher of the program of the reader.
+* `Once.closedInitRefines`: the stored value of a closed term and the premise `OnceInitRefines` of
+  its initializer, by the three steps above.
 * `Once.addInitialClosedClaim`: certify's claim `f.certified.refines_initial_closed`, the claim
   `f.certified.refines_initial` from the initial memory of the program with every premise
   discharged by the three steps above at each closed term that the body of `f` reads.
@@ -342,6 +344,36 @@ def Once.valueMap (entries : List (Name × Expr)) : MetaM (Option Expr) := do
         (← mkAppM ``BEq.beq #[n, toExpr c]) value body
     return some (← mkLambdaFVars #[n] body)
 
+/-- The stored value of the closed term `c`, the initializer of its once cell and the proof of
+`OnceInitRefines` of that initializer at the program `programE`: its Lean meaning
+(`Once.closedMeaning?`), the theorems of the call route on its initializer, the definition of `c`
+in `evaluation`, under the names `base.<c>.certified.*` at the last component `<c>` of `c`
+(`Once.initializerComputes`, at the record `recordE`, the evaluation `evaluationE`, the facts
+`validE` and the checks `checksE` of the reader), the initializer `base.<c>.certified.function` and
+`Once.initRefinesProof`. An error when `c` has no meaning, its initializer no definition or the
+call route rejects it. -/
+def Once.closedInitRefines (spent : IO.Ref (Nat × Array StepCost)) (configName : Name)
+    (evaluation : Evaluation) (recordE evaluationE validE checksE : Expr) (base : Name)
+    (programE : Expr) (c : Name) : Elab.Term.TermElabM (Expr × Expr × Expr) := do
+  let lean ← match ← Once.closedMeaning? evaluation c with
+    | .ok lean => pure lean
+    | .error reason => throwError "no Lean meaning of {c}: {reason}"
+  let some index := evaluation.definitions.findIdx? (·.declaration.name == c)
+    | throwError "no C definition of {c}"
+  let fail {α : Type} (reason : String) : DecisionM α :=
+    throwThe Rejection { phase := "once", reason }
+  let scope := base ++ .mkSimple (c.componentsRev.head?.map toString |>.getD "")
+  let result ← ExceptT.run (Once.initializerComputes spent c scope configName evaluation index
+    recordE evaluationE validE checksE lean fail)
+  let names ← match result with
+    | .ok names => pure names
+    | .error rejection => throwError "the call route rejects {c}: {rejection.reason}"
+  let computes := scope ++ `certified ++ `computes
+  unless names.contains computes do throwError "no {computes}"
+  let functionE := mkConst (scope ++ `certified ++ `function)
+  let (value, proof) ← Once.initRefinesProof programE functionE computes
+  return (value, functionE, proof)
+
 /-- The docstring of the claim `f.certified.refines_initial_closed` of the once route, of the
 function `f`, whose body starts with the scalar once reads of the closed terms `names`. -/
 def Once.refinesClosedDoc (ns f : Name) (names : List Name) : String :=
@@ -393,23 +425,8 @@ def Once.addInitialClosedClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
     let programE := mkConst (ns ++ `program)
     let mut entries : Array (Name × Expr × Expr × Expr) := #[]
     for c in reads do
-      let lean ← match ← Once.closedMeaning? evaluation c with
-        | .ok lean => pure lean
-        | .error reason => throwError "no Lean meaning of {c}: {reason}"
-      let some index := evaluation.definitions.findIdx? (·.declaration.name == c)
-        | throwError "no C definition of {c}"
-      let fail {α : Type} (reason : String) : DecisionM α :=
-        throwThe Rejection { phase := "once", reason }
-      let scope := ns ++ `init ++ .mkSimple (c.componentsRev.head?.map toString |>.getD "")
-      let result ← ExceptT.run (Once.initializerComputes spent c scope configName evaluation index
-        recordE evaluationE validE checksE lean fail)
-      let names ← match result with
-        | .ok names => pure names
-        | .error rejection => throwError "the call route rejects {c}: {rejection.reason}"
-      let computes := scope ++ `certified ++ `computes
-      unless names.contains computes do throwError "no {computes}"
-      let functionE := mkConst (scope ++ `certified ++ `function)
-      let (value, proof) ← Once.initRefinesProof programE functionE computes
+      let (value, functionE, proof) ← Once.closedInitRefines spent configName evaluation recordE
+        evaluationE validE checksE (ns ++ `init) programE c
       entries := entries.push (c, value, functionE, proof)
     let some valueE ← Once.valueMap (entries.toList.map fun (c, value, _) => (c, value))
       | throwError "no once read"

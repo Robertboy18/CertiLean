@@ -13,11 +13,17 @@ import CertiLeanCertify.Claim
 whose body is a small `Int` literal (`EndToEnd.intLiteral?`), and the body of `boolInt` is a `cases`
 on the byte local `b` whose arms read the two closed terms through their object once cells
 (`lean_obj_once`). certify states `refines_initial_nested`, the principal claim
-(`EndToEnd.OnceObjectNestedRefines` at depth 1, `Tactic.Certify.Once.addObjectCasesClaim`): from
+(`EndToEnd.OnceObjectNestedRefines` at depth 1, `Tactic.Certify.Once.addCasesClaim`): from
 the initial memory of the program, at every map of names to stored values whose values at the two
 cells are objects of their IR types, the C body of `boolInt` refines its LCNF body with no other
 premise. The example checks its statement and its classification by the claim report. The body
 of `intTriple` reads two closed terms at its head with no `cases`, a tree of one leaf.
+
+`Sig.toInt32` maps the four constructors of an enumeration to `Int32` literals. Its body is a
+`cases` on the byte of its argument whose arms read scalar once cells (`Int32.ofNat` of a literal).
+certify states `refines_initial_closed` (`EndToEnd.OnceInitialRefines`): from the initial memory of
+the program, the C body refines its LCNF body with the values that the initializers of the cells
+compute, with no premise.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -68,5 +74,27 @@ run_meta do
   let types ← Meta.whnfD (type.getArg! 2)
   let some (_, entries) := types.listLit? | throwError "no list of types: {types}"
   unless entries.length == 2 do throwError "the premise names {entries.length} cells"
+
+/-- Four constructors, as a byte. -/
+inductive Sig
+  | a | b | c | d
+
+/-- An `Int32` literal at each constructor. -/
+def Sig.toInt32 : Sig → Int32
+  | .a => 1 | .b => 2 | .c => 15 | .d => 9
+
+set_option maxHeartbeats 400000 in
+certilean Sig.toInt32
+
+/- `refines_initial_closed` of `Sig.toInt32` is `OnceInitialRefines` of the program with no binder,
+and the claim report classifies it with no premise. -/
+run_meta do
+  let type := (← getConstInfo ``Sig.toInt32.certified.refines_initial_closed).type.consumeMData
+  unless type.isAppOfArity ``OnceInitialRefines 5 do
+    throwError "unexpected statement of refines_initial_closed: {type}"
+  let some claim := CertiLeanCertify.claimForm? (← getEnv) type
+    | throwError "unclassified scalar cases claim"
+  unless claim.premises.isEmpty do
+    throwError "premises {claim.premises} at the scalar cases claim"
 
 end CertiLeanTest.Certify.CasesInitial

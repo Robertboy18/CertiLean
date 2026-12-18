@@ -604,6 +604,21 @@ def appliesCases : Code .impure → Bool
       | _ => false) && cases.discr == declaration.fvarId
   | _ => false
 
+/-- Whether the impure body `code` starts with closure applications after the head `let`s of
+`closureTail? true` and partially applies a function (`let x := pap g ys`) among its `let`s, before
+or after a closure application, or is one `cases` block with an arm of that kind, at any depth. The
+counted route takes a member with such a body as a pap callee (`certifyClosure`), whose partial
+applications are certified at its own input. -/
+partial def papsApply : Code .impure → Bool
+  | .cases cases => cases.alts.any fun alternative => papsApply alternative.getCode
+  | code => (closureTail? true code).isSome && paps code
+where
+  /-- Whether a `pap` comes among the `let`s, increments, releases and scalar stores of `code`. -/
+  paps : Code .impure → Bool
+    | .let declaration next => declaration.value matches .pap .. || paps next
+    | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ | .sset _ _ _ _ _ next _ => paps next
+    | _ => false
+
 /-- Whether the closure route may take the impure body `code` at the inline-closure header
 (`Context.header`): it starts with closure applications after the head `let`s of
 `closureTail? true`, and it projects or unboxes an object (`Module.projects`) or starts with a
@@ -1091,13 +1106,17 @@ or `keeps : Runtime.ApplicationsKeepReady (MatchedApplyClosure call) ∧ Applica
 (MatchedApplyClosure call)` when `rooms` (an increment follows an application,
 `incrementAfterApply`). When `big` (a `Nat.sub` let in front of an application,
 `ClosureStep.natArithApply`), `Runtime.ApplicationsKeepReadyBig` in place of
-`Runtime.ApplicationsKeepReady`. -/
+`Runtime.ApplicationsKeepReady`. `Runtime.ApplicationsKeepReady` is at the flags `bigs = scalars =
+false`. -/
 def withKeeps {α : Type} (needed rooms : Bool) (call : Expr) (k : Option Expr → TermElabM α)
     (big : Bool := false) : TermElabM α := do
   if needed then
     let applications := mkApp (mkConst ``MatchedApplyClosure) call
-    let ready := mkApp (mkConst (if big then ``CertiLean.Runtime.ApplicationsKeepReadyBig
-      else ``CertiLean.Runtime.ApplicationsKeepReady)) applications
+    let ready := if big then
+        mkApp (mkConst ``CertiLean.Runtime.ApplicationsKeepReadyBig) applications
+      else
+        mkApp3 (mkConst ``CertiLean.Runtime.ApplicationsKeepReady) applications
+          (mkConst ``Bool.false) (mkConst ``Bool.false)
     let premise := if rooms then
         mkApp2 (mkConst ``And) ready (mkApp (mkConst ``ApplicationsKeepCounts) applications)
       else ready

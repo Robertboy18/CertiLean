@@ -22,8 +22,9 @@ file joins them, for every program, every module and every two tables:
   `NatAbs.extend (IntArithRun.extend (dispatcher program) ghost) ghost`, the ghost
   `MpzGhost.withMalloc` and `dispatcherIds`, from the caller worlds of `Closing.TablesWarm`;
 * `Closing.Input.contractModuleTableFunctionsNatAbs`: the function map of the contract module
-  route, then the Clight1 `lean_nat_abs` at the names of `Int.natAbs`, with no function at the
-  names of the tables;
+  route at a selection of `Int.ofNat`, then the Clight1 bodies of the selected kinds of the `Int`
+  arithmetic of `lean.h`, then the Clight1 `lean_nat_abs` at the names of `Int.natAbs`, with no
+  function at the names of the tables;
 * `Closing.Input.CalleeEntryReady.countedDropsNatAbsTablesModuleCallRefines_linked`: the claim
   for every member of a module whose bodies are certified with both tables at `counted = true` and
   `drops` over that map. It holds for every program.
@@ -66,22 +67,25 @@ open CertiLean.EmitC.SemanticBridge
 variable {input : Input}
 
 variable (input) in
-/-- `input.contractModuleFunctions members links selection false intIds` and, at the other names,
-the Clight1 `lean_nat_abs` at the identifiers `ids` at every name whose canonical name is
-`Int.natAbs` (`NatAbs.functions`), at the names other than those of the entries of the table of
-statics `pointers` and of the table of once cells `cells`, and none at those: the function map of
+/-- `input.contractModuleFunctions members links selection intSelected intIds` and, at the other
+names, the Clight1 bodies of the kinds `arithSelected` of the `Int` arithmetic of `lean.h` at the
+LP64 identifiers (`IntArithRun.selectedFunctions`), then the Clight1 `lean_nat_abs` at the
+identifiers `ids` at every name whose canonical name is `Int.natAbs` (`NatAbs.functions`), at the
+names other than those of the entries of the table of statics `pointers` and of the table of once
+cells `cells`, and none at those: the function map of
 `CalleeEntryReady.countedDropsNatAbsTablesModuleCallRefines_linked`, whose members read the two
 tables through `Primitives.withWarmCells`. -/
 def contractModuleTableFunctionsNatAbs (members : List Input)
-    (links : List (Name × Clight.Function)) (selection : ContractSelection)
-    (intIds : NatToIntClight.Identifiers) (ids : NatAbsClight.Identifiers)
-    (pointers : List (Name × Clight.Ident))
+    (links : List (Name × Clight.Function)) (selection : ContractSelection) (intSelected : Bool)
+    (intIds : NatToIntClight.Identifiers) (arithSelected : List IntArithClight.Kind)
+    (ids : NatAbsClight.Identifiers) (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) : Name → Option Clight.Function :=
   fun name =>
     if pointers.any (·.1 == name) then none
     else if cells.any (·.1 == name) then none
-    else (input.contractModuleFunctions members links selection false intIds name).or
-      (NatAbs.functions (NatAbsClight.function Contract.NatComparison.objectPointer ids) name)
+    else (input.contractModuleFunctions members links selection intSelected intIds name).or
+      ((IntArithRun.selectedFunctions arithSelected name).or
+        (NatAbs.functions (NatAbsClight.function Contract.NatComparison.objectPointer ids) name))
 
 /--
 **The members of a module with checked drops, calls of `Int.natAbs`, ground statics and once
@@ -90,15 +94,18 @@ cells (claim level 1 under the contract scope and the contracts of `Contract.Nat
 `Contract.IntArith.family`).**
 
 For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions,
-the slices of the selected contracts (`sliced`), identifiers `ids` of `lean_nat_abs` with its
-program facts (`targets`, `NatAbs.Targets`), a module `members` none of whose names is a modeled
+the slices of the selected contracts (`sliced`), a selection `intSelected` of `Int.ofNat` whose
+slice is in `input.program` when selected (`intSliced`), identifiers `ids` of `lean_nat_abs` with
+its program facts (`targets`, `NatAbs.Targets`), a list `arithSelected` of kinds of the `Int`
+arithmetic of `lean.h`, the remainders included, whose slices are in `input.program`
+(`arithSliced`), a module `members` none of whose names is a modeled
 extern (`notExtern`), a table of ground statics `pointers` and a table of once cells `cells`, none
 of whose names is a declaration of the module (`undeclared`): if at the headed ghost of
 `MpzGhost.withMalloc entry entryHeap` of every entry world and entry heap every declaration `d` of
 the module has a generated callee at the runtime
 `ContractLayer.extend (NatAbs.extend (IntArithRun.extend (dispatcher input.program) ghost) ghost)
 ghost`, emitted in the context of the function section of `input`, whose lowered function
-`input.contractModuleTableFunctionsNatAbs … ids pointers cells` maps the name of `d` to, whose
+`input.contractModuleTableFunctionsNatAbs … pointers cells` maps the name of `d` to, whose
 direct context is that of an input of `members`, whose context calls no name of the tables as a
 standard extern, with a body certified at `counted = true`, with the ground reads of `pointers`,
 the once reads of `cells` and at `drops` over the top-half primitives with the partial
@@ -106,7 +113,8 @@ applications at the arities of the module (`callees`), every body passes
 `ContractLine.checkCountedWith drops excluded checked` (`lines`) and the `let`s of the module pass
 `warmBigLetsModule` at the names of the tables (`bigLets`), then for every value `value` of the
 generated type of each cell (`valueTyped`) every member refines under the closed calls of the
-module, the contracts and `lean_nat_abs` over the stored values of the tables, from the caller
+module, the contracts, the selected `Int` arithmetic and `lean_nat_abs` over the stored values of
+the tables, from the caller
 worlds where the statics are placed with the values `value` and the cells are warm with them, from
 big arguments at the parameters that it drops or passes to a call of the module
 (`CountedDropsNatAbsTablesModuleCallRefines`).
@@ -114,17 +122,23 @@ big arguments at the parameters that it drops or passes to a call of the module
 It is `Closing.Input.countedDropsTablesWarm_of` at that base runtime, the frame law
 `MpzGhost.withMalloc_framed` and the primitive calls of
 `CalleeEntryReady.countedModulePrimitivesRefineAt` joined with
-`NatAbs.Targets.callsRefineAt_countedRoute` (`CallsRefineAt.or`) at the headed ghost, a ghost of
-the route (`MpzGhost.mallocHeaded_route`). It holds for every program.
+`IntArithRun.callsRefineAt_selected_withCountsRoute` and
+`NatAbs.Targets.callsRefineAt_countedRoute` (`CallsRefineAt.or`), and with the calls of
+`lean_nat_to_int` of `Contract.IntOfNat.callsRefineAt_prim_withCounts`
+(`callsRefineAt_contractModuleFunctions_or`), at the headed ghost, a ghost of the route
+(`MpzGhost.mallocHeaded_route`). It holds for every program.
 -/
 theorem CalleeEntryReady.countedDropsNatAbsTablesModuleCallRefines_linked
     (ready : input.CalleeEntryReady) {members : List Input} (links : List (Name × Clight.Function))
     (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
     {selection : ContractSelection} (sliced : selection.Slices input.program)
-    {intIds : NatToIntClight.Identifiers}
+    {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
+    (intSliced : intSelected = true → Contract.IntOfNat.Slice input.program intIds)
     {ids : NatAbsClight.Identifiers} {boxIds : InitializationHeaderClight.Identifiers}
     {compareIds : NatCompareClight.Identifiers}
-    (targets : NatAbs.Targets input.program ids boxIds compareIds) {drops : Bool}
+    (targets : NatAbs.Targets input.program ids boxIds compareIds)
+    {arithSelected : List IntArithClight.Kind}
+    (arithSliced : ∀ kind ∈ arithSelected, IntArithRun.SliceCore input.program kind) {drops : Bool}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
     (undeclared :
@@ -141,8 +155,8 @@ theorem CalleeEntryReady.countedDropsNatAbsTablesModuleCallRefines_linked
                   (MpzGhost.withMalloc entry entryHeap).headed)
                 (MpzGhost.withMalloc entry entryHeap).headed),
             callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
-              input.contractModuleTableFunctionsNatAbs members links selection intIds ids pointers
-                  cells d.name = some callee.lowered.function ∧
+              input.contractModuleTableFunctionsNatAbs members links selection intSelected intIds
+                  arithSelected ids pointers cells d.name = some callee.lowered.function ∧
               (∃ holder ∈ members, callee.directContext = holder.directContext) ∧
               (∀ pointer ∈ pointers, ∀ info cName,
                 Direct.requireFunction callee.directContext pointer.1 = .ok info →
@@ -160,8 +174,8 @@ theorem CalleeEntryReady.countedDropsNatAbsTablesModuleCallRefines_linked
                 (members.map Input.declaration)
                 (Source.Model.prims.withPartialApply
                   (GlobalInfo.ofDecls (members.map Input.declaration)))
-                (input.contractModuleTableFunctionsNatAbs members links selection intIds ids
-                  pointers cells)
+                (input.contractModuleTableFunctionsNatAbs members links selection intSelected intIds
+                  arithSelected ids pointers cells)
                 callee true pointers cells false drops callee.code)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     {checked : List (Decl .impure)} {excluded : List Name}
@@ -176,15 +190,15 @@ theorem CalleeEntryReady.countedDropsNatAbsTablesModuleCallRefines_linked
     {declaration : Decl .impure} (member : declaration ∈ members.map Input.declaration)
     {code : Code .impure} (isCode : declaration.value = .code code) {function : Clight.Function}
     (mapped :
-      input.contractModuleTableFunctionsNatAbs members links selection intIds ids pointers cells
-        declaration.name = some function) :
+      input.contractModuleTableFunctionsNatAbs members links selection intSelected intIds
+        arithSelected ids pointers cells declaration.name = some function) :
     CountedDropsNatAbsTablesModuleCallRefines input.program members pointers cells value
       (members.map Input.declaration) function declaration code :=
   countedDropsTablesWarm_of
     (base := fun ghost => NatAbs.extend (IntArithRun.extend (dispatcher input.program) ghost) ghost)
     MpzGhost.withMalloc_framed
-    (functions := input.contractModuleTableFunctionsNatAbs members links selection intIds ids
-      pointers cells)
+    (functions := input.contractModuleTableFunctionsNatAbs members links selection intSelected
+      intIds arithSelected ids pointers cells)
     (fun _ => rfl) undeclared callees notExtern lines bigLets
     (fun entry entryHeap => by
       have lifted : DataRuntimeIncludes
@@ -217,12 +231,25 @@ theorem CalleeEntryReady.countedDropsNatAbsTablesModuleCallRefines_linked
           cases call with
           | entry member external_eq trace_eq rule =>
               exact Or.inl (Or.inl (Or.inr (.entry member external_eq trace_eq rule)))⟩
-      exact (ready.countedModulePrimitivesRefineAt notExtern links linked lifted.isScalar sliced
-          (intIds := intIds) (MpzGhost.mallocHeaded_route entry entryHeap).framed).or
-        (targets.callsRefineAt_countedRoute (route := MpzGhost.mallocHeaded_route entry entryHeap)
-          (lifted.isScalar.lift _) (lifted.refCount.lift _) (ContractLayer.includes_extend _ _)
-          contracts intContracts
-          (canonical_ne_of_members notExtern (f := ``Int.natAbs) (by decide +kernel))))
+      exact callsRefineAt_contractModuleFunctions_or
+        ((ready.countedModulePrimitivesRefineAt notExtern links linked lifted.isScalar sliced
+            (intIds := intIds) (MpzGhost.mallocHeaded_route entry entryHeap).framed).or
+          ((IntArithRun.callsRefineAt_selected_withCountsRoute
+              (route := MpzGhost.mallocHeaded_route entry entryHeap) (lifted.isScalar.lift _)
+              (ContractLayer.includes_extend _ _) intContracts arithSliced
+              fun d declarationMem kind _ =>
+                canonical_ne_of_members notExtern (f := (IntArithRun.intOp kind).name)
+                  (by rcases kind with _ | (_ | _ | _) | (_ | _ | _ | _) <;> decide +kernel)
+                  d declarationMem).or
+            (targets.callsRefineAt_countedRoute
+              (route := MpzGhost.mallocHeaded_route entry entryHeap)
+              (lifted.isScalar.lift _) (lifted.refCount.lift _) (ContractLayer.includes_extend _ _)
+              contracts intContracts
+              (canonical_ne_of_members notExtern (f := ``Int.natAbs) (by decide +kernel)))))
+        fun selected => Contract.IntOfNat.callsRefineAt_prim_withCounts (intSliced selected)
+          (lifted.isScalar.lift _) (route := MpzGhost.mallocHeaded_route entry entryHeap)
+          (ContractLayer.includesOf_extend _ _)
+          (canonical_ne_of_members notExtern (f := ``Int.ofNat) (by decide +kernel)))
     value valueTyped member isCode mapped
 
 end Closing.Input

@@ -23,7 +23,10 @@ decides such a body on the contract route at once reads
 every base runtime with the adapted `lean_is_scalar` and every table of once cells.
 
 `startDays` (`s.start.tdiv 86400`, the shape of `Duration.toDays`) and `stopBig`
-(`s.stop * 10 ^ 20`) are certified so. `startMod` (`s.start % 86400`, `Int.emod`) calls a
+(`s.stop * 10 ^ 20`) are certified so. The call route certifies the initializer of the closed term
+`86400` of `startDays`, so its principal claim is `f.certified.refines_initial_closed`
+(`EndToEnd.ContractOnceClosedCellRuns`, with no premise): the run from the initial memory with the
+value of the closed term stored in its cell, paired with the run of the initializer. `startMod` (`s.start % 86400`, `Int.emod`) calls a
 remainder, which these routes take only with drops: the contract module route takes it with count
 steps and drops at both tables, `EndToEnd.HeaderCountedDropsIntArithTablesModuleCallRefines`.
 
@@ -134,6 +137,21 @@ run_meta do
     unless info.type.getForallBody.getAppFn.constName? ==
         some ``CertiLean.EndToEnd.HeaderIntArithOnceCallRefines do
       throwError "unexpected claim of {f}: {info.type}"
+
+open Lean in
+-- The principal claim of `startDays` is `EndToEnd.ContractOnceClosedCellRuns`
+-- (`ContractCells.add` at the module of the declaration alone): the run from the initial memory
+-- with `86400` stored in the once cell, paired with the run of its initializer. The closed term
+-- of `stopBig` is a big integer, whose initializer the call route does not take: no such claim.
+#guard_msgs in
+run_meta do
+  let some info := (← getEnv).find? `OnceField.startDays.certified.refines_initial_closed
+    | throwError "no claim from the initial memory at startDays"
+  unless info.type.getAppFn.constName? ==
+      some ``CertiLean.EndToEnd.ContractOnceClosedCellRuns do
+    throwError "unexpected claim from the initial memory at startDays: {info.type}"
+  if (← getEnv).contains `OnceField.stopBig.certified.refines_initial_closed then
+    throwError "a claim from the initial memory at the big integer of stopBig"
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

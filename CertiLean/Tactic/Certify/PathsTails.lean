@@ -398,8 +398,8 @@ def certifyTails (hooks : Module.Hooks) (context : Context) : TermElabM Outcome 
   let #[callees, reads, results, pointers, restrict, bodyReadyPremise] := premises
     | throwError "tails: unexpected statement of {claim}"
   let applications := mkApp (mkConst ``MatchedApplyClosure) call
-  withLocalDeclD `keeps (mkApp (mkConst ``CertiLean.Runtime.ApplicationsKeepReady) applications)
-      fun keeps =>
+  withLocalDeclD `keeps (mkApp3 (mkConst ``CertiLean.Runtime.ApplicationsKeepReady) applications
+      (mkConst ``Bool.false) (mkConst ``Bool.false)) fun keeps =>
   withLocalDeclD `keepsUnreached (mkApp (mkConst ``ApplicationsKeepUnreached) applications)
       fun keepsUnreached =>
   withLocalDeclD `keepsShapes (mkApp (mkConst ``ApplicationsKeepFrameShapes) applications)

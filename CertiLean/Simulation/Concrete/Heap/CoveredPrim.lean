@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Heap.CoveredRun
+import CertiLean.Simulation.Concrete.Heap.DecrementKind
 import CertiLean.Simulation.Concrete.Heap.DecrementMpz
 import CertiLean.Source.Ownership.Final
 
@@ -43,6 +44,9 @@ program and every state:
 * `Source.Model.Prim.leafCovered_write`: the same on the owned locals: binding the result to a
   local that no owned local names puts that local in front of the owned locals, with the same
   frame (the step keeps every local, `Source.Model.Prim.frame`).
+* `Source.Model.NatCallOp.Step.leafCovered_write`: the same for every step of the table of the
+  exported `Nat` runtime functions (`lean_nat_gcd`, `lean_nat_pow`, ...): it reads its arguments
+  and returns a tagged value or a fresh big number.
 * `LeafCovered.move`: the value of the first owned local moves to a new local, the case of
   `Int.ofNat` returning its consumed argument.
 * `LeafCovered.decrement`: a `dec` with no known object count of the first owned local keeps
@@ -329,8 +333,8 @@ theorem _root_.CertiLean.Runtime.ReleaseReady.of_leafCascade
 target memory `memory`, in a heap whose objects have present synchronous children and satisfy
 `State.KindHeap kind`, at every payload kind `kind` whose payloads the release cascade frees at
 these flags (`cascades`), when the big numbers have their headers at `bigs = true` (`headers`):
-an object at a final count is single-threaded with count `1` and its worklist is
-`ReleaseReady.of_kindHeap`. At `scalars = true` the kind may hold strings and scalar arrays
+`DecrementReady.of_kindHeap` at these flags, at the world and memory (`DecrementReady.readyAt`).
+At `scalars = true` the kind may hold strings and scalar arrays
 (`Payload.ScalarOf`), so the last reference of a string or a scalar array is ready. It holds for
 every frame, list of owned locals, state, world and memory. -/
 theorem DecrementReadyAt.of_kindHeap {frame : List CertiLean.Runtime.Value}
@@ -343,16 +347,9 @@ theorem DecrementReadyAt.of_kindHeap {frame : List CertiLean.Runtime.Value}
     (heap : source.KindHeap kind)
     (cascades : ∀ payload, kind payload → payload.Cascades closures bigs scalars)
     (headers : bigs = true → MpzHeaders allocation source memory) :
-    DecrementReadyAt objectId allocation source memory closures [] bigs scalars := by
-  intro address object read lookup final
-  rcases heap address object lookup with uncounted | ⟨references, single, _⟩
-  · rw [uncounted] at final
-    cases final
-  · rw [single] at final
-    cases final
-    exact .inr (.inl ⟨single, CertiLean.Runtime.ReleaseReadyExcept.nil_iff.mpr
-      (CertiLean.Runtime.ReleaseReady.of_kindHeap ready member read children heap cascades),
-      headers⟩)
+    DecrementReadyAt objectId allocation source memory closures [] bigs scalars :=
+  DecrementReady.readyAt (DecrementReady.of_kindHeap ready member children heap cascades) allocation
+    memory headers
 
 /-- An owned local of `OwnedLocalsCovered` is `DecrementReadyAt` with big numbers (`bigs = true`)
 at a world `allocation` and a target memory `memory` that a headed ghost ties to the heap
@@ -466,6 +463,26 @@ theorem Prim.leafCovered_write {f : Name} {vs frame : List Value} {owned : List 
   rw [List.filterMap_cons, State.read_write, ite_eq_left rfl,
     Source.Ownership.Invariant.filterMap_read_write fresh,
     reads]
+  exact ⟨later.1.write resultId r, later.2.1.write _ _, later.2.2⟩
+
+/-- **The calls of the `Nat` table keep the covered fact with big-number leaves.** Binding the
+result of a step of an operation of the table of the exported `Nat` runtime functions
+(`NatCallOp.Step`) from a `LeafCovered` state to a local `resultId` that no owned local names
+gives a `LeafCovered` state with `resultId` in front of the owned locals and the same frame, for
+every operation, arguments and state: the arguments are read and not consumed, every local is
+kept (`natLiteral_frame`), and the result is the evaluation of a `Nat` literal, a tagged value or
+a fresh big number (`natLiteral_leafCovered`). -/
+theorem NatCallOp.Step.leafCovered_write {op : NatCallOp} {vs frame : List Value}
+    {owned : List FVarId} {s s' : State} {r : Value} {resultId : FVarId}
+    (holds : LeafCovered (owned.filterMap s.read ++ frame) s) (h : op.Step vs s s' r)
+    (fresh : ∀ other ∈ owned, other.name ≠ resultId.name) :
+    LeafCovered ((resultId :: owned).filterMap (s'.write resultId r).read ++ frame)
+      (s'.write resultId r) := by
+  obtain ⟨_, _, _, evaluation⟩ := h
+  have reads : s'.read = s.read := funext (natLiteral_frame holds.1.below evaluation).2.2.2
+  have later := natLiteral_leafCovered holds evaluation
+  rw [List.filterMap_cons, State.read_write, ite_eq_left rfl,
+    Source.Ownership.Invariant.filterMap_read_write fresh, reads]
   exact ⟨later.1.write resultId r, later.2.1.write _ _, later.2.2⟩
 
 end CertiLean.Source.Model

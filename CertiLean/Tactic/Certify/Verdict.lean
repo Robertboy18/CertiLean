@@ -1406,7 +1406,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
     let mut contractCovered := false
     -- The table `f.certified.cells` of the contract route at once reads and the closed terms read
     -- (`Tactic.Certify.ContractOnce`).
-    let mut contractCells? : Option (Expr × List Name) := none
+    let mut contractCells? : Option (Expr × List Once.Read) := none
     -- The reason for no `total` of a shaped body that the contract route takes with its own body
     -- check at once reads or ground statics (`ContractShaped.warmRefines`, `Verdict.warmReason?`).
     let mut contractWarmReason? : Option String := none
@@ -1479,7 +1479,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
               primitivesE codeE headerCalls? addResidual bodyReadyName filtered functionE paramsE
               refinesName (Once.addNoPremiseClaim spent configName evaluation recordE
                 evaluationE (mkConst validName) (mkConst checksName) ns f)
-              (Once.addObjectCasesClaim configName evaluation recordE evaluationE
+              (Once.addCasesClaim spent configName evaluation recordE evaluationE
                 (mkConst validName) (mkConst checksName) ns f)
           let once? ← if ground?.isNone && closeResidual?.isNone then once else pure none
           let holes := checkedWitness.holes code
@@ -1644,7 +1644,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
             match attempt with
             | .ok (kernel, linksE, selectionArgs, cellsE?) =>
                 contractSlices? := some (linksE, selectionArgs)
-                contractCells? := cellsE?.map fun cellsE => (cellsE, cellReads.map (·.name))
+                contractCells? := cellsE?.map (·, cellReads)
                 contractRoute := true
                 contractNatToInt := natToIntNode?.isSome
                 contractNatArith := !natArithNodes.isEmpty
@@ -1756,12 +1756,12 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
       -- `OnceStatics.Warm` of the caller world (`ContractOnce.refinesClaim`), and the reason for
       -- no `total` states the premise.
       let kernel ← inPhase "I (instantiation)" <| match contractCells? with
-        | some (cellsE, names) => do
+        | some (cellsE, reads) => do
             let (type, value) ← ContractOnce.refinesClaim inputE entryReadyE calleeBodyE linksE
               linkedE' selectionArgs (mkConst bodyReadyName) cellsE programE functionE paramsE
               codeE (intArith := contractIntArith) (header := contractHeader)
             addTheorem refinesName type value
-              (ContractOnce.refinesDoc contractNatToInt ns f paramsE.constName! names
+              (ContractOnce.refinesDoc contractNatToInt ns f paramsE.constName! (reads.map (·.name))
                 (intArith := contractIntArith) (header := contractHeader))
         | none => if contractCovered then do
             Verdict.addFirstClaim refinesName (← Verdict.coveredRefines ns f inputE entryReadyE
@@ -1778,13 +1778,18 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
                   lineE]))
             (ContractHeader.refinesDoc contractHeader contractNatToInt ns f paramsE.constName!
               contractNatArith contractIntArith contractCounted contractNatAbs)
-      if let some (_, names) := contractCells? then
-        totalReason? := some (ContractOnce.premise refinesName names)
+      if let some (_, reads) := contractCells? then
+        totalReason? := some (ContractOnce.premise refinesName (reads.map (·.name)))
       else if let some reason := contractWarmReason? then
         totalReason? := some (← Verdict.warmReasonAt refinesName reason)
       kernelHeartbeats := kernelHeartbeats.push ("refines", kernel.heartbeats)
       push (← StepCost.since mark "refines" [refinesName] kernel)
       mark ← Mark.now
+      -- At once reads: the claim from the initial memory with the cells (`ContractCells.add`).
+      if let some (_, reads) := contractCells? then
+        for (name, heartbeats) in ← ContractCells.add hooks (moduleContext [index]) reads inputE do
+          kernelHeartbeats := kernelHeartbeats.push
+            ((name.replacePrefix ns .anonymous).toString, heartbeats)
       -- A counted contract claim: its run from every reached memory (`addReached`).
       if contractCells?.isNone && !contractCovered then
         for (name, heartbeats) in ← DropsInitialClaim.addReached runHooks refinesName

@@ -334,8 +334,8 @@ theorem CoveredLeafReady.leafRecursiveWith
             finalRelated, finalCounts, finalExtra, valueRelated,
             resultTyped _ _ _ _ called typed⟩)
         (fun holds fits evaluation =>
-          CertiLean.Runtime.LeafCovered.primLet call.value_eq prim positive fresh holds fits
-            evaluation)
+          CertiLean.Runtime.LeafCovered.primLet call.value_eq
+            (fun _ _ _ _ step => .inl (prim _ _ _ _ step)) positive fresh holds fits evaluation)
         nextRecursive
   | projection projectionIds_eq certificate composites_eq functionNames compatibility valueShape
       objectType fresh _ nextRecursive =>
@@ -397,8 +397,8 @@ theorem CoveredLeafReady.returnsAt
       obtain ⟨values, -, called⟩ := Source.evalLet_fap_inv shaped
       have grown := grows _ _ _ _ called
       exact ih
-        (CertiLean.Runtime.LeafCovered.primLet call.value_eq prim positive fresh fact fits
-          evaluation)
+        (CertiLean.Runtime.LeafCovered.primLet call.value_eq
+          (fun _ _ _ _ step => .inl (prim _ _ _ _ step)) positive fresh fact fits evaluation)
         ((boxed.of_read (CertiLean.Runtime.State.read_of_natGrow grown)).write
           fun isScalar lookup => resultBoxed _ _ _ _ (isScalar ▸ called) _ lookup)
         ((fits.natGrow bounded grown).write _ _) nextExecution

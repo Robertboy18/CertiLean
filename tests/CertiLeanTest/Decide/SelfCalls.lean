@@ -21,10 +21,15 @@ every branch from the values of the arguments or splits on its conditions.
 * `swapDown` calls itself with its first two parameters swapped, so assigning the arguments in
   order would overwrite `x` before the assignment of `y` reads it: the emitter assigns them
   through `_tmp_` locals in a block (`EmitC.Direct.overwritesLaterParameter`), and the same
-  induction, of three parameters, covers that block.
+  induction, of three parameters, covers that block;
+* `parity` calls itself outside tail position, so its C function calls itself: the root of
+  `parity 3 = true` is certified on the closure route (`root.certified.closureComputes`), and
+  `parity 4 = true` is rejected, its certified program returning `false`.
 -/
 
 namespace CertiLean.Tactic.DecideTests.SelfCalls
+
+open Lean
 
 /-- Whether counting down from `x` by one reaches `0` (always `true`), by a self call in tail
 position; not inlined. -/
@@ -58,5 +63,41 @@ decreasing_by
   rw [UInt8.toNat_sub_of_le] <;> simp_all [UInt8.le_iff_toNat_le] <;> omega
 
 example : swapDown 3 5 3 = 5 := by certified_decide
+
+/-- Whether `x` is odd, by a self call outside tail position; not inlined. -/
+@[noinline] def parity (x : UInt8) : Bool :=
+  if h : x = 0 then false else !parity (x - 1)
+termination_by x.toNat
+decreasing_by
+  have : x.toNat ≠ 0 := fun e => h (UInt8.toNat_inj.mp (by simpa using e))
+  rw [UInt8.toNat_sub_of_le] <;> simp_all [UInt8.le_iff_toNat_le] <;> omega
+
+/-- The root of this goal calls `parity`, which calls itself outside tail position. -/
+theorem parity_fact : parity 3 = true := by certified_decide
+
+/--
+info: 'CertiLean.Tactic.DecideTests.SelfCalls.parity_fact' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms parity_fact
+
+-- The level-(3) claim and the observation of the root of `parity_fact` are on the closure route.
+run_meta do
+  for fact in [``parity_fact] do
+    let root := fact ++ `certified_decide_1_1
+    let .thmInfo info ← getConstInfo fact | throwError "{fact} is not a theorem"
+    for claim in [root ++ `certified ++ `total, root ++ `observed] do
+      unless info.value.getUsedConstants.contains claim do
+        throwError "the proof of {fact} does not use {claim}"
+      let .thmInfo claimInfo ← getConstInfo claim | throwError "{claim} is not a theorem"
+      for used in [root ++ `certified ++ `closureComputes] do
+        unless claimInfo.value.getUsedConstants.contains used do
+          throwError "{claim} is not on the closure route: it does not use {used}"
+
+/--
+error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests.SelfCalls._example.certified_decide_1 returns false (the kernel checks its level-3 claim for the constant false)
+-/
+#guard_msgs in
+example : parity 4 = true := by certified_decide
 
 end CertiLean.Tactic.DecideTests.SelfCalls

@@ -2237,6 +2237,28 @@ names of its checked steps (`Certified.kernelHeartbeats`, relative to `f.certifi
 def generatedNames (f : Name) (kernelHeartbeats : Array (String × Nat)) : Array Name :=
   kernelHeartbeats.map fun (step, _) => f ++ `certified ++ step.toName
 
+/-- The named premises among the leading hypotheses of the statement `type`, which the head of its
+conclusion does not state: `SelfTailCallsFrom (HeapCountsFit <room>)` for the premise
+`Closing.SelfTailCallsFrom … (Closing.HeapCountsFit room)` of the claim of a self tail body at the
+closure cases (every run of the body makes its calls from heaps whose counts have the room `room`;
+`Closing.Input.CalleeEntryReady.headerEntryClosureTailsRefinesTo`), with `room` when the room is a
+numeral. -/
+def namedRunPremises (type : Expr) : Array String := Id.run do
+  let mut premises := #[]
+  let mut rest := type.consumeMData
+  while true do
+    let .forallE _ domain body _ := rest | break
+    let domain := domain.consumeMData
+    if domain.isAppOf ``CertiLean.EndToEnd.Closing.SelfTailCallsFrom then
+      let room := domain.getAppArgs.back?.bind fun fits =>
+        if fits.consumeMData.isAppOfArity ``CertiLean.EndToEnd.Closing.HeapCountsFit 1 then
+          fits.consumeMData.appArg!.consumeMData.nat?
+        else none
+      premises := premises.push
+        s!"SelfTailCallsFrom (HeapCountsFit {(room.map toString).getD "room"})"
+    rest := body.consumeMData
+  return premises
+
 /-- Read the premise report, runtime scope and reached-memory restrictions from one statement. -/
 def claimReportWithReached (env : Environment) (selected : Name) :
     (Option (Array String) × String) × Option ReachedMemories :=
@@ -2244,7 +2266,8 @@ def claimReportWithReached (env : Environment) (selected : Name) :
   | none => ((none, s!"no theorem {selected}"), none)
   | some info =>
       match claimForm? env info.type with
-      | some form => ((some form.premises, form.scope), form.reached?)
+      | some form => ((some (form.premises ++ namedRunPremises info.type), form.scope),
+          form.reached?)
       | none => ((none, s!"unclassified statement \
           {(info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName?).getD
             Name.anonymous}"), none)
@@ -2314,18 +2337,28 @@ inductive BridgeComparison where
   row of an `@[extern]` function, whose C function the module's C file does not define, before
   the record and bridge phases. -/
   | header
+  /-- The bridge phase compared the recording with Lean's emitter on a constructed file: the C
+  file of the module with the bodies of the functions of other modules that certify linked into
+  it (`Decide.linkCallees`), which certify recompiled from the mono-phase declarations that their
+  modules store; on its sections alone, as for `adapted`, when the recording is cut (`cut`). The
+  C text is that of the constructed file, not of the module's C file: nothing compares the linked
+  bodies with the object code of their modules, so the certificate says nothing about the
+  module's C file linked with that object code. -/
+  | linked (cut : Bool)
   deriving BEq, Repr
 
 /-- The bridge comparison of the function with the verdict `verdict`, none when it is not
 certified: `header` when the header route certified it (the fragment `headerFragment`, which no
-other route gives), otherwise `adapted` when its recording is cut (`cut`) and `exact` when not.
+other route gives), otherwise `linked cut` when certify linked functions of other modules into its
+C file (`linked`), `adapted` when its recording is cut (`cut`) and `exact` when neither.
 certify reaches the certified verdict of every route other than the header route only after the
 bridge phase. -/
-def BridgeComparison.ofVerdict? (verdict : Verdict) (cut : Bool) : Option BridgeComparison :=
+def BridgeComparison.ofVerdict? (verdict : Verdict) (cut : Bool) (linked : Bool := false) :
+    Option BridgeComparison :=
   match verdict with
   | .certified certified =>
       some (if certified.fragment == headerFragment then .header
-        else if cut then .adapted else .exact)
+        else if linked then .linked cut else if cut then .adapted else .exact)
   | .rejected _ => none
 
 /-- The line of the plain report under a certified function whose recording the bridge phase
@@ -2334,6 +2367,16 @@ def adaptedLine : String :=
   "  bridge: adapted (compared with Lean's emitter on its sections alone, with the declarations of \
     the closed terms whose chains the recording leaves out turned into their once cells, slots and \
     initializer prototypes, not with emitCForDecls)"
+
+/-- The line of the plain report under a certified function whose C file has the bodies of
+functions of other modules that certify linked into it (`BridgeComparison.linked`, `claimLines`),
+on the sections alone when the recording is cut (`cut`). -/
+def linkedLine (cut : Bool) : String :=
+  s!"  bridge: linked (compared with Lean's emitter on the C file of the module with the bodies \
+    of the linked functions of other modules, which certify recompiled from the mono-phase \
+    declarations that their modules store{if cut then ", on its sections alone" else ""}; the \
+    certificate is about that file, not about the module's C file linked with the object code \
+    of those modules)"
 
 /-- The line of the plain report under a certified function whose claim certify does not
 classify (`claimForm?`, `claimLines`). -/
@@ -2371,12 +2414,32 @@ def closureReachedFitLine : String :=
     CountsFit entry is proved (ClosureEntryReached.countsFit); from any other memory CountsFit \
     entry, CountsReady entry and EmbeddedClosureHeapRelation caller stay premises of the call"
 
+/-- The line of the plain report under a certified function whose claim has the scope
+`closureRootsScope` (`initialLines`): the two runs without `ArgumentsReady entry`, at kept
+arguments laid out from the initial memory (`InitialLayout`) and at kept arguments reached as roots
+(`ClosureRootsReached`), and the memories where `ArgumentsReady entry` stays a premise. -/
+def closureRootsLine : String :=
+  "  reached: the call runs without ArgumentsReady entry when the kept arguments are the values of \
+    a layout of argument trees that fit (boxed scalars, constructor objects and closures, each \
+    closure with fewer than 2^16 fixed arguments and only with closures in the release cascade, \
+    ArgumentTree.Fits) by emitted constructor and closure allocations from the source state of \
+    the initial memory (InitialLayout, InitialLayout.argumentsReady), from every memory reached \
+    from the initial memory by emitted closure placements and constructor objects with the source \
+    state of that layout (ClosureEntryReached), where CountsFit entry is proved; and when the \
+    source state, the memory and the kept arguments are reached together as roots of emitted \
+    constructor and closure allocations from the initial ones (ClosureRootsReached); at other kept \
+    arguments, from every such reached memory, ArgumentsReady entry stays a premise of the call, \
+    and from any other memory ArgumentsReady entry, CountsFit entry, CountsReady entry and \
+    EmbeddedClosureHeapRelation caller do"
+
 /-- The lines of the plain report under a certified function from the runtime scope `scope` of its
 claim (`claimScope`): `closureInitialLine` when the scope ends with `closureInitialScope`,
-`closureReachedLine` when it ends with `closureReachedScope`, `closureReachedFitLine` when it ends
-with `closureReachedFitScope`, none otherwise. -/
+`closureRootsLine` when it ends with `closureRootsScope` (which ends with `closureReachedFitScope`,
+so it is tested first), `closureReachedLine` when it ends with `closureReachedScope`,
+`closureReachedFitLine` when it ends with `closureReachedFitScope`, none otherwise. -/
 def initialLines (scope : String) : Array String :=
   if scope.endsWith closureInitialScope then #[closureInitialLine]
+  else if scope.endsWith closureRootsScope then #[closureRootsLine]
   else if scope.endsWith closureReachedScope then #[closureReachedLine]
   else if scope.endsWith closureReachedFitScope then #[closureReachedFitLine] else #[]
 
@@ -2406,17 +2469,22 @@ premises `premises` of its claim (`claimPremises`), the domains `domains` of the
 its calls (`Tactic.Header.stepDomains`, `arrayDomains`), its bridge comparison `bridge?`
 (`BridgeComparison.ofVerdict?`) and whether certify classifies its claim (`classified`):
 `unclassifiedLine` when it does not, `  premise: p` for each premise, then `  domain: d` for each
-domain, then `adaptedLine` when adapted. A function of the header route has no line of its
-comparison: its verdict line names the fragment `header` and the header row. -/
+domain, then `adaptedLine` when adapted and `linkedLine` when linked. A function of the header
+route has no line of its comparison: its verdict line names the fragment `header` and the header
+row. -/
 def claimLines (premises domains : Array String) (bridge? : Option BridgeComparison)
     (classified : Bool) : Array String :=
   (if classified then #[] else #[unclassifiedLine]) ++
     premises.map (s!"  premise: {·}") ++ domains.map (s!"  domain: {·}") ++
-    (if bridge? == some .adapted then #[adaptedLine] else #[])
+    (match bridge? with
+      | some .adapted => #[adaptedLine]
+      | some (.linked cut) => #[linkedLine cut]
+      | _ => #[])
 
 /-- The fields of the JSON report of a function from the same data as `claimLines`:
 `"claim": "unclassified"` when certify does not classify its claim, `premises` and `domains` when
-they are not empty, and `"bridge": "adapted"` or `"bridge": "header"` at those comparisons: a
+they are not empty, and `"bridge": "adapted"`, `"bridge": "header"`, `"bridge": "linked"` or
+`"bridge": "linked-adapted"` (`BridgeComparison.linked`, not cut or cut) at those comparisons: a
 certified function without the field was compared with `emitCForDecls` exactly
 (`BridgeComparison.exact`). -/
 def claimFields (premises domains : Array String) (bridge? : Option BridgeComparison)
@@ -2427,6 +2495,7 @@ def claimFields (premises domains : Array String) (bridge? : Option BridgeCompar
     (match bridge? with
       | some .adapted => [("bridge", toJson "adapted")]
       | some .header => [("bridge", toJson "header")]
+      | some (.linked cut) => [("bridge", toJson (if cut then "linked-adapted" else "linked"))]
       | _ => [])
 
 /-- The text of the layouts `layouts` of the local `localName` of a claim (`claimLayouts`):

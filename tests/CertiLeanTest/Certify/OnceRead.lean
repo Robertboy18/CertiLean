@@ -349,6 +349,20 @@ run_meta do
       some ``CertiLean.EndToEnd.OnceInitialRefines do
     throwError "the initial claim of OnceRead.onceScalar is not an OnceInitialRefines claim"
 
+-- The claim from the initial memory on the contract route at once reads (`ContractCells.add` at
+-- the module of the declaration alone): at the closed integer `3600000` of `onceThenDiv`, certify
+-- states `refines_initial_closed` with the head `ContractOnceClosedCellRuns`, over the `Int`
+-- arithmetic runtime of its claim `IntArithOnceCallRefines`.
+open Lean in
+run_meta do
+  let some info := (← getEnv).find? `OnceRead.onceThenDiv.certified.refines_initial_closed
+    | throwError "certify stated no initial claim at the closed integer of OnceRead.onceThenDiv"
+  unless info.type.getAppFn.constName? ==
+        some ``CertiLean.EndToEnd.ContractOnceClosedCellRuns &&
+      info.type.getAppArgs[0]!.getAppFn.constName? ==
+        some ``CertiLean.Tactic.Header.IntArithRun.extend do
+    throwError "the initial claim of OnceRead.onceThenDiv is not a ContractOnceClosedCellRuns claim"
+
 open Lean in
 run_meta do
   let some info := (← getEnv).find? `OnceRead.onceBinder.certified.refines_cold

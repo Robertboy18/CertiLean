@@ -13,10 +13,12 @@ import CertiLean.Tactic.Certify.WarmModule
 
 On the contract module route (`Tactic.Certify.ContractModule`) a module whose members read once
 cells and no ground static has the claim `f.certified.refines`: for every map `value` of values of
-the IR types of the cells, `ContractOnceModuleCallRefinesOver false` at the identifiers
-`dispatcherIds` and the once statics of the cells with `value`, over the base runtime of the route
+the IR types of the cells, `ContractOnceModuleCallRefinesOver false` at the projection identifiers
+and the once statics of the cells with `value`, over the base runtime of the route
 (`ContractOnceModuleCallRefines` over the dispatcher, `IntArithOnceModuleCallRefines` over the
-`Int` arithmetic runtime). When the call route certifies the initializer of every cell to compute
+`Int` arithmetic runtime). The single-declaration route of a body with once reads has the claim
+`ContractOnceCallRefinesOver` (`ContractOnce.refinesClaim`, at the dispatcher identifiers or at
+those of the generated-main header), which is that claim at the module of the declaration alone. When the call route certifies the initializer of every cell to compute
 a scalar or a tagged scalar object (`WarmModule.closedCells`) and the kernel passes the checks of
 the cells, `add` adds `f.certified.refines_initial_closed`: the run from the initial memory of the
 program with the value of each closed term stored in its cell, paired with the run of each
@@ -47,19 +49,28 @@ open CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete.Runtime
 
-/-- The base runtime, the declarations of the members, the function, the declaration and the code
-of the claim `type` of `f.certified.refines` on the contract module route, when under its two binders
-`value` and `typed` it unfolds to `ContractOnceModuleCallRefinesOver false` at `dispatcherIds` and
-none of these arguments reads the binders; `none` otherwise. -/
+/-- The base runtime, the projection identifiers, the declarations of the members, the function,
+the declaration and the code of the claim `type` of `f.certified.refines`, when under its two binders
+`value` and `typed` it unfolds to `ContractOnceModuleCallRefinesOver false` (the contract module
+route) or to `ContractOnceCallRefinesOver` (the single-declaration route, whose module is the
+declaration alone: `ContractOnceModuleCallRefinesOver false` at it by definition) and none of these
+arguments reads the binders; `none` otherwise. -/
 def onceArguments? (type : Expr) : MetaM (Option (Array Expr)) :=
   forallBoundedTelescope type (some 2) fun binders body => do
     unless binders.size == 2 do return none
-    let some arguments ←
-        DropsInitialClaim.unfoldedArguments? ``ContractOnceModuleCallRefinesOver 9 body
-      | return none
-    unless arguments[0]!.isConstOf ``Bool.false && arguments[3]!.isConstOf ``dispatcherIds do
-      return none
-    let kept := #[arguments[1]!, arguments[5]!, arguments[6]!, arguments[7]!, arguments[8]!]
+    let kept ← match ←
+        DropsInitialClaim.unfoldedArguments? ``ContractOnceModuleCallRefinesOver 9 body with
+      | some arguments =>
+        unless arguments[0]!.isConstOf ``Bool.false do return none
+        pure #[arguments[1]!, arguments[3]!, arguments[5]!, arguments[6]!, arguments[7]!,
+          arguments[8]!]
+      | none =>
+        let some arguments ←
+            DropsInitialClaim.unfoldedArguments? ``ContractOnceCallRefinesOver 7 body
+          | return none
+        let declaration := arguments[5]!
+        pure #[arguments[0]!, arguments[2]!, ← mkListLit (← inferType declaration) [declaration],
+          arguments[4]!, declaration, arguments[6]!]
     if kept.any (·.hasAnyFVar fun id => binders.any (·.fvarId! == id)) then return none
     return some kept
 
@@ -105,7 +116,8 @@ def bounded (f : Name) (attempt : TermElabM Nat) : TermElabM (Option Nat) := do
     pure none
 
 /--
-The claim `f.certified.refines_initial_closed` of the contract module route for the declaration of
+The claim `f.certified.refines_initial_closed` of the contract module route, or of the
+single-declaration route at the module of the declaration alone, for the declaration of
 `context.f` whose members read the once cells of `reads` (the definition `f.certified.cells`), at
 the input `inputE` of `f`, when the claim `f.certified.refines` has the form of `onceArguments?`:
 `ContractOnceClosedCellRuns` at its base runtime, by
@@ -129,8 +141,8 @@ def add (hooks : Module.Hooks) (context : Module.Context) (reads : List Once.Rea
   if reads.isEmpty then return #[]
   let some info := (← getEnv).find? refinesName | return #[]
   let some kept ← onceArguments? info.type | return #[]
-  let (baseE, declarationsE, functionE, declarationE, codeE) :=
-    (kept[0]!, kept[1]!, kept[2]!, kept[3]!, kept[4]!)
+  let (baseE, idsE, declarationsE, functionE, declarationE, codeE) :=
+    (kept[0]!, kept[1]!, kept[2]!, kept[3]!, kept[4]!, kept[5]!)
   if (← getEnv).contains closedName then
     throwError "{closedName} exists already; certify adds it as the claim {refinesName} from the \
       initial memory with the once cells stored"
@@ -158,7 +170,7 @@ def add (hooks : Module.Hooks) (context : Module.Context) (reads : List Once.Rea
       | throwError "unexpected statement of {theoremName}"
     let distinct ← mkDecideProof distinctType
     let initialProof := mkAppN (mkConst theoremName)
-      (leading ++ #[fits, checked, distinct, cells.targetsE, cells.typedE, declarationsE,
+      (leading ++ #[fits, checked, distinct, cells.targetsE, cells.typedE, idsE, declarationsE,
         functionE, declarationE, codeE, mkConst refinesName])
     let recordedE ← mkAppM ``Array.toList #[mkApp
       (mkConst ``CertiLean.EmitC.Resolve.InternalizedDeclarations.declarations)

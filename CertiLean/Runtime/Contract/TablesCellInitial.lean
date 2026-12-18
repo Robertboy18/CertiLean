@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.TablesInitial
 import CertiLean.EndToEnd.Closing.WarmCellInitial
+import CertiLean.EndToEnd.Closing.CountedInitial
 
 /-!
 # The contract module route with ground statics and once cells, at the initial memory
@@ -24,7 +25,8 @@ that world and its heap ties it there (`MpzGhost.withWord_ties`).
   the statics, over a base runtime of every ghost and over `dispatcher program`.
 * `ContractWarmModuleCallRefinesOver.cellInitialRuns`: the kernel's checks of the statics and the
   cells and the claim `ContractWarmModuleCallRefinesOver false base` at the tables at every map of
-  values of the types of the cells give `ContractWarmCellInitialRunsOver`;
+  values of the types of the cells, at every projection identifiers, give
+  `ContractWarmCellInitialRunsOver`;
   `ContractTablesModuleCallRefines.cellInitialRuns` is its instance at `dispatcher program`.
 * `ContractOnceModuleCallRefinesOver.tables`: the claim of the contract route with once reads is
   the claim with ground statics and once reads at the empty table of statics.
@@ -115,11 +117,12 @@ cells `cells` that passes `OnceStatics.cellsDefinedCheck` at chunks `chunk` at l
 slot chunks of the values `cellValue` (`fits`), whose slot and cell identifiers are pairwise
 distinct (`distinct`) and apart from the statics (`apartChecked`), whose values have words in every
 world that read back at their slot chunk (`targets`) and the types of the cells (`typed`), and a
-claim `ContractWarmModuleCallRefinesOver false base` at `Closing.TablesWarm` and
-`Closing.tablesStored` at every map of values of the types of the cells,
-`ContractWarmCellInitialRunsOver` holds: at the memory of `Closing.Input.cellsInitialWorld` the
+claim `ContractWarmModuleCallRefinesOver false base` at some projection identifiers
+`projectionIds`, `Closing.TablesWarm` and `Closing.tablesStored` at every map of values of the
+types of the cells, `ContractWarmCellInitialRunsOver` holds: at the memory of `Closing.Input.cellsInitialWorld` the
 statics are placed at the signatures of every member, the cells are warm, the world is related to
-its source state, every reserved block is valid and the ghost of the world ties it. -/
+its source state at every projection identifiers (`AllocationStateRelation.withIds`), every
+reserved block is valid and the ghost of the world ties it. -/
 theorem ContractWarmModuleCallRefinesOver.cellInitialRuns
     {base : MpzGhost → Runtime.Interface} {input : Closing.Input}
     {pointers : List (Name × Clight.Ident)} {names : List (Name × String)}
@@ -144,11 +147,12 @@ theorem ContractWarmModuleCallRefinesOver.cellInitialRuns
         Memory.decode (OnceStatics.slotChunk (cellValue entry.1))
           (Memory.encode (OnceStatics.slotChunk (cellValue entry.1)) target) = target)
     (typed : ∀ entry ∈ cells, GeneratedValueType (cellValue entry.1) entry.2.1)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
     {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
     {code : Code .impure}
     (refines : ∀ value : Name → SourceValue,
       (∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1) →
-      ContractWarmModuleCallRefinesOver false base input.program dispatcherIds
+      ContractWarmModuleCallRefinesOver false base input.program projectionIds
         (Closing.TablesWarm members input.program.input pointers cells value)
         (Closing.tablesStored pointers cells value) P function declaration code) :
     ContractWarmCellInitialRunsOver base input.program
@@ -167,12 +171,16 @@ theorem ContractWarmModuleCallRefinesOver.cellInitialRuns
       allocation allocation (GroundStatics.initialSourceOf allocation.sourceNext objects)
       warmMemory :=
     And.intro (BlockAllocation.Extends.refl allocation) (MpzGhost.withWord_ties _ _ warmMemory)
-  exact refines _ (fun entry member => by rw [cellValueEq entry member]; exact typed entry member)
-    allocation _ arguments _ entryState result bodyState typedArguments bound execution _
-    allocation warmMemory argumentValues caller callerLocals callerTemps continuation temporary
-    warmRelation tied valid
-    ⟨fun member memberIn => placed.placedAt
-      (Closing.Input.of_tableObjectsCheck objectsChecked member memberIn), warm⟩ related casted
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extended, preserved,
+      finalRelation, rest⟩ :=
+    refines _ (fun entry member => by rw [cellValueEq entry member]; exact typed entry member)
+      allocation _ arguments _ entryState result bodyState typedArguments bound execution _
+      allocation warmMemory argumentValues caller callerLocals callerTemps continuation temporary
+      (warmRelation.withIds projectionIds) tied valid
+      ⟨fun member memberIn => placed.placedAt
+        (Closing.Input.of_tableObjectsCheck objectsChecked member memberIn), warm⟩ related casted
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extended, preserved,
+    finalRelation.withIds dispatcherIds, rest⟩
 
 /-- `ContractWarmModuleCallRefinesOver.cellInitialRuns` at the base runtime `dispatcher program`:
 the claim `ContractTablesModuleCallRefines` at every map of values of the types of the cells gives
@@ -244,7 +252,8 @@ theorem ContractOnceModuleCallRefinesOver.tables {counted : Bool}
 cells stored.** `ContractWarmModuleCallRefinesOver.cellInitialRuns` at the empty table of statics,
 through `ContractOnceModuleCallRefinesOver.tables`, for every base runtime `base` of every ghost
 (`ContractOnceModuleCallRefines` at `dispatcher program`, `IntArithOnceModuleCallRefines` at the
-`Int` arithmetic over it): the kernel's checks of the statics hold there by computation, and the
+`Int` arithmetic over it) and every projection identifiers `projectionIds` (those of the generated
+header too): the kernel's checks of the statics hold there by computation, and the
 premises left are those of the cells. -/
 theorem ContractOnceModuleCallRefinesOver.cellInitialRuns {base : MpzGhost → Runtime.Interface}
     {input : Closing.Input} {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
@@ -261,11 +270,12 @@ theorem ContractOnceModuleCallRefinesOver.cellInitialRuns {base : MpzGhost → R
         Memory.decode (OnceStatics.slotChunk (cellValue entry.1))
           (Memory.encode (OnceStatics.slotChunk (cellValue entry.1)) target) = target)
     (typed : ∀ entry ∈ cells, GeneratedValueType (cellValue entry.1) entry.2.1)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
     {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
     {code : Code .impure}
     (refines : ∀ value : Name → SourceValue,
       (∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1) →
-      ContractOnceModuleCallRefinesOver false base input.program dispatcherIds
+      ContractOnceModuleCallRefinesOver false base input.program projectionIds
         (OnceStatics.mk (cells.map fun entry => (entry.1, entry.2.2)) value) P function
         declaration code) :
     ContractWarmCellInitialRunsOver base input.program

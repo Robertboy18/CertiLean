@@ -50,21 +50,22 @@ earlier version, is now certified).
 modules that are not external (`Entry.others`) is decided again, from the environment before its
 first decision, with those functions linked into its C file: `generateVerdict` links them
 (`Decide.linkCallees`, which compiles each one from the mono-phase declaration that its module
-stores, read in the module's imports at the private level, where it has its body also when the
-module of the callee is a module of the module system, by the passes after `saveMono`, with
-closed-term extraction off) into certify's own compilation of the module and into the module's
-environment, and rejects when the two link different functions; the provenance checks of the record
-phase (`Provenance.rejection?`, `moduleDifference?`) then range over the declarations of the module
-alone. Each step of the second decision runs under a limit of heartbeats (`--linked-heartbeats <n>`,
-in thousands, default 200000, 0 for no limit): a step that reaches it ends the second decision. The
-second verdict is kept only when it certifies (under `--timings`, the standard error gets
-`certify: <f> with the linked functions of other modules: <phase>: <reason>` when it rejects), and
-the JSON object of the function then lists the linked functions in the field `linkedCallees`: its
-certificates are about the C file of the function with the bodies of the linked functions, which
-certify certifies as functions of that file, as it does the functions of the module that the
-function calls. No check compares those bodies with the C code that the modules of the callees
-compiled (an `.olean` stores no impure body), so such a certificate says nothing about the object
-code of those modules.
+stores, read in the module's imports at the private level, which `run` reads before the module's
+first command (`linkSource`), where it has its body also when the module of the callee is a module
+of the module system, by the passes after `saveMono`, reading the closed terms of its module as its
+module's IR does) into certify's own compilation of the module and into the module's environment,
+and rejects when the two link different functions; the provenance checks of the record phase
+(`Provenance.rejection?`, `moduleDifference?`) then range over the declarations of the module alone.
+Each step of the second decision runs under a limit of heartbeats (`--linked-heartbeats <n>`, in
+thousands, default 200000, 0 for no limit): a step that reaches it ends the second decision. The
+second verdict is kept only when it certifies (under `--timings`, the standard error gets `certify:
+<f> with the linked functions of other modules: <phase>: <reason>` when it rejects), and the JSON
+object of the function then lists the linked functions in the field `linkedCallees` and its bridge
+comparison is `linked` (`BridgeComparison.linked`): its certificates are about the C file of the
+function with the bodies of the linked functions, which certify certifies as functions of that file,
+as it does the functions of the module that the function calls. No check compares those bodies with
+the C code that the modules of the callees compiled (an `.olean` stores no impure body), so such a
+certificate says nothing about the object code of those modules.
 
 The record phase runs in the environment after certify's own compilation of the module
 (`recordDeclaration`, `compileControlled`, below), the bridge phase in the module's environment
@@ -891,7 +892,8 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
     | none => pure (provenance.controlled.env, moduleEnv, #[])
     | some (linkedRef, source) =>
         let ((linked, unlinked), controlledEnv) ← context.run provenance.controlled.env
-          (CertiLean.Tactic.Decide.linkCallees code (source? := source))
+          (CertiLean.Tactic.Decide.linkCallees code (source? := source)
+            (closedTerms := true))
         if linked.isEmpty then
           let reason := if unlinked.isEmpty then
               s!"{code} calls no function of another module that certify links"
@@ -899,7 +901,8 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
               {"; ".intercalate (unlinked.toList.map fun (g, why) => s!"{g}: {why}")}"
           return (.rejected { phase := "R (record)", reason }, certifying)
         let ((linkedHere, _), moduleEnv) ←
-          context.run moduleEnv (CertiLean.Tactic.Decide.linkCallees code (source? := source))
+          context.run moduleEnv (CertiLean.Tactic.Decide.linkCallees code (source? := source)
+            (closedTerms := true))
         unless linkedHere.map (·.callee) == linked.map (·.callee) do
           let reason := s!"certify links other functions of other modules for {code} in the \
             module's environment than in its controlled compilation"
@@ -1363,6 +1366,21 @@ def run (arguments : Arguments) : IO UInt32 := do
   -- model, "Untrusted modules").
   let importStarted ← IO.monoMsNow
   let certifyingEnv ← certifyingEnvironment env.header context.options
+  -- The module's imports at the private level, with their `.ir` data, where the mono-phase
+  -- declarations of the functions of other modules have their bodies (`Decide.linkCallee`): for
+  -- the same reason read here, before the module's first command, and the only environment that
+  -- the functions of other modules are linked from. The certifying environment imports them at
+  -- that level when it imports them at all; so do the imports of a module that is not a module of
+  -- the module system (`env`).
+  let linkSource ← if header.imports.all (certifyingEnv.getModuleIdx? ·.module |>.isSome) then
+      pure certifyingEnv
+    else if !header.isModule then pure env else
+    try
+      importModules header.imports options (loadExts := true) (level := .private)
+    catch error =>
+      if arguments.timings then
+        IO.eprintln s!"certify: the imports of {arguments.module} at the private level: {error}"
+      pure env
   let importMs := (← IO.monoMsNow) - importStarted
   let elaborated ← elaborateCommands inputCtx parserState (Command.mkState env messages options)
   let messages := elaborated.state.messages
@@ -1415,11 +1433,6 @@ def run (arguments : Arguments) : IO UInt32 := do
     if let some env := certifying then
       certifying := some (← batchGround context moduleEnv provenance certificates copied
         arguments.groundBatch arguments.timings plain env)
-  -- The module's imports at the private level, with their `.ir` data, where the mono-phase
-  -- declarations of the functions of other modules have their bodies (`Decide.linkCallee`):
-  -- imported at the first decision with linked functions.
-  let linkSource ← IO.mkRef (none : Option Environment)
-  let moduleImports := header.imports
   let mut entries : Array Entry := #[]
   for name in plain ++ named do
     -- Lean gives the anonymous name to a definition declared under a name that ends in `_hyg`.
@@ -1478,23 +1491,10 @@ def run (arguments : Arguments) : IO UInt32 := do
           let adaptedAfter ← adapted.get
           copied.set copiedBefore
           adapted.modify (·.erase name)
-          let source ← match ← linkSource.get with
-            | some source => pure source
-            | none =>
-                let source ← try
-                    enableInitializers
-                    importModules moduleImports options (loadExts := true) (level := .private)
-                  catch error =>
-                    if arguments.timings then
-                      IO.eprintln s!"certify: the imports of {arguments.module} at the private \
-                        level: {error}"
-                    pure moduleEnv
-                linkSource.set (some source)
-                pure source
           let second ← try
               some <$> decideFunction
                 { context with maxHeartbeats := arguments.linkedHeartbeats * 1000 } moduleEnv
-                provenance certifying copied adapted existing name (some (linkedRef, source))
+                provenance certifying copied adapted existing name (some (linkedRef, linkSource))
             catch error =>
               if (runtimeException? error).isNone then throw error
               pure none
@@ -1645,7 +1645,8 @@ def run (arguments : Arguments) : IO UInt32 := do
         natCompareBodies := natDefined.map externText,
         ofNatBodies := ofNatDefined.map externText, onceBodies := onceTexts,
         coldPathExterns := coldTexts, unlisted?,
-        bridge? := BridgeComparison.ofVerdict? verdict ((← adapted.get).contains name),
+        bridge? := BridgeComparison.ofVerdict? verdict ((← adapted.get).contains name)
+          (linked := !linked.isEmpty),
         others, linked, csimp, domains, premises, classified, level1Scope, reachedMemories?, reached?, coldClaim?, initialClaim?,
         reachedInitial?, headerRow?, statements?
         layouts := match verdict, certifying with
@@ -2154,11 +2155,15 @@ def run (arguments : Arguments) : IO UInt32 := do
         every stored object, OnceObjectInitialRefines): \
         {listText (onceClosed.toList.map (nameText ·.name))}"
     -- Every certified function with premises that no line above lists, so that no certified
-    -- function drops out of the summary: the lines under each function list its premises.
+    -- function drops out of the summary: the lines under each function list its premises. A claim
+    -- from the reached memories counts with the premises at the other memories
+    -- (`reachedMemories?`), also when its own premises are empty.
     let listed := contracted ++ grounded ++ groundConstants ++ onceWarm ++ onceCounted ++
       onceStatic ++ onceStaticAt ++ onceClosed
     let unlistedPremises := entries.filter fun entry => match entry.verdict with
-      | .certified _ => !entry.premises.isEmpty && !listed.any (·.name == entry.name)
+      | .certified _ =>
+        (!entry.premises.isEmpty || entry.reachedMemories?.isSome) &&
+          !listed.any (·.name == entry.name)
       | .rejected _ => false
     unless unlistedPremises.isEmpty do
       IO.println s!"certified at level 1 under the premises of their claims, which the lines under \
@@ -2169,8 +2174,15 @@ def run (arguments : Arguments) : IO UInt32 := do
       IO.println s!"certified with the C text of an adapted file, which the bridge phase compares \
         with Lean's emitter on the sections alone, not with emitCForDecls (the recording leaves \
         closed-term chains out; every other certified function outside the header route, \
-        fragment header, is compared with emitCForDecls exactly): \
-        {listText (adaptedEntries.toList.map (nameText ·.name))}"
+        fragment header, and outside the linked ones below is compared with emitCForDecls \
+        exactly): {listText (adaptedEntries.toList.map (nameText ·.name))}"
+    let linkedEntries := entries.filter fun entry => entry.bridge? matches some (.linked _)
+    unless linkedEntries.isEmpty do
+      IO.println s!"certified with the C text of a constructed file, the module's C file with the \
+        bodies of the linked functions of other modules that certify recompiled from the \
+        mono-phase declarations that their modules store (bridge: linked under each function): \
+        the certificates say nothing about the module's C file linked with the object code of \
+        those modules: {listText (linkedEntries.toList.map (nameText ·.name))}"
     let restricted := entries.filter (!·.domains.isEmpty)
     unless restricted.isEmpty do
       IO.println s!"certified only on the domains of the source steps of the externs they call, \

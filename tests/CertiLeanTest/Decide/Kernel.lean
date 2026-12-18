@@ -14,7 +14,12 @@ import CertiLean.Tactic.Decide
 `Classical.choice` and `Quot.sound` only; the proof of `10 < 2 ^ 5` is
 `Source.Claim.TotalCorrect.of_totalCorrect_true` applied to `root.certified.total` and
 `root.observed`. It rejects the false propositions `10 > 2 ^ 5` and `(3 : UInt8) = 4` (the
-certified program returns `false`). It
+certified program returns `false`). The root of `[1, 2, 3].all (· < 5) = true` calls the
+specialization `List.all._at_.….spec_0`, on which the routes of `certify` give no level-(3) claim:
+`certified_decide` proves it by checked Clight replay of the closed call (`Decide.replayRoot?`),
+with `root.certified.total` and `root.observed` from `Replay.total` at the execution equation
+`root.certified.execution` that the kernel checks, and rejects `[1, 2, 3].all (· < 2) = true`, whose
+replay returns `false`. It
 rejects a goal with a free variable and a goal with no `Decidable` instance. The tactic has no
 native mode. No declaration of this file or of the roots it adds is an axiom. The goals whose
 roots call other functions, on the call route, are in `CertiLeanTest.Decide.KernelCalls`, a
@@ -71,6 +76,35 @@ error: certified_decide: the proposition is false: the certified program of the 
 -/
 #guard_msgs in
 example : (3 : UInt8) = 4 := by certified_decide
+
+/-- The root of this goal is certified by checked Clight replay only. -/
+theorem all_fact : [1, 2, 3].all (· < 5) = true := by certified_decide
+
+/--
+info: 'CertiLean.Tactic.DecideTests.all_fact' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms all_fact
+
+-- The level-(3) claim and the observation of the root of `all_fact` are `Replay.total` at the
+-- execution equation that the kernel checks.
+run_meta do
+  for fact in [``all_fact] do
+    let root := fact ++ `certified_decide_1_1
+    let .thmInfo info ← getConstInfo fact | throwError "{fact} is not a theorem"
+    for claim in [root ++ `certified ++ `total, root ++ `observed] do
+      unless info.value.getUsedConstants.contains claim do
+        throwError "the proof of {fact} does not use {claim}"
+      let .thmInfo claimInfo ← getConstInfo claim | throwError "{claim} is not a theorem"
+      for used in [``EndToEnd.Replay.total, root ++ `certified ++ `execution] do
+        unless claimInfo.value.getUsedConstants.contains used do
+          throwError "{claim} is not a replay claim: it does not use {used}"
+
+/--
+error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests._example.certified_decide_1 returns false
+-/
+#guard_msgs in
+example : [1, 2, 3].all (· < 2) = true := by certified_decide
 
 /--
 error: certified_decide: the proposition has free variables:

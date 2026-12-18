@@ -192,9 +192,9 @@ def refinesDoc (header : Bool) (ns f declaration : Name) (natArith : Bool := fal
       " and the contracts of the Nat and `Int` arithmetic of `lean.h` and of the slow path of \
         `Int.natAbs`"
     else if natArith then " and the contracts of the Nat arithmetic of `lean.h`"
-    else if intArith then " and the contracts of the `Int` arithmetic of `lean.h`"
     else if natAbs then
       " and the contracts of the `Int` arithmetic of `lean.h` and of the slow path of `Int.natAbs`"
+    else if intArith then " and the contracts of the `Int` arithmetic of `lean.h`"
     else ""
   let base := if header then
       s!"DataRuntime EndToEnd.dispatcherBase {ns ++ `program} \

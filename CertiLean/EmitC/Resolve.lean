@@ -444,8 +444,10 @@ def FunctionTable.index (table : FunctionTable) : KeyTrie Name Direct.FunctionIn
   .ofList Name.index (KeyTrie.depthFor table.entries.length)
     (table.entries.map fun information => (information.signature.name, information))
 
-/-- The entry of a name in its leaf of `table.index`, the names compared by the UTF-8 bytes of their components. -/
-def FunctionTable.indexed (table : FunctionTable) : Name → Option Direct.FunctionInfo :=
+/-- The entry of a name in its leaf of `table.index`, the names compared by the UTF-8 bytes of their components. It
+is expanded where it is used (`macro_inline`), so that compiled code builds the index once where the function is made,
+not at every name it is asked. -/
+@[macro_inline] def FunctionTable.indexed (table : FunctionTable) : Name → Option Direct.FunctionInfo :=
   let index := table.index
   fun name => (index.bucket (Name.index name)).lookup name
 
@@ -644,21 +646,23 @@ where
       | _ => return ()
     | _ => return ()
 
-/-- The `Direct.Context` of a resolved function section: local names, types and join points from the internalized
-locals (looked up in the leaves of their index, `LocalTable.index`), function information from the leaves of the index
-of the function table (`FunctionTable.indexed`, the same answers as `FunctionTable.lookup` by
+/-- The `Direct.Context` of a resolved function section: local names, types and join points from the internalized locals
+(looked up in the leaves of their index, `LocalTable.index`, built once), function information from the leaves of the
+index of the function table (`FunctionTable.indexed`, the same answers as `FunctionTable.lookup` by
 `FunctionSection.context_functionInfo`), the fields of `runtime`, and the default current function with no parameters.
 -/
 def FunctionSection.context
     (resolved : FunctionSection)
-    (runtime : RuntimeBoundary) : Direct.Context := {
+    (runtime : RuntimeBoundary) : Direct.Context :=
+  let locals := resolved.internalized.locals.index
+  {
   localName := fun fvarId =>
-    surfaceLocalName? (resolved.internalized.locals.index.table fvarId) fvarId
+    surfaceLocalName? (locals.table fvarId) fvarId
   localType := fun fvarId =>
-    localType? (resolved.internalized.locals.index.table fvarId) fvarId
+    localType? (locals.table fvarId) fvarId
   functionInfo := resolved.functions.indexed
   joinInfo := fun fvarId =>
-    joinDeclaration? (resolved.internalized.locals.index.table fvarId) fvarId
+    joinDeclaration? (locals.table fvarId) fvarId
   currentFunction := default
   currentParameters := #[]
   closureMaxArgs := runtime.closureMaxArgs

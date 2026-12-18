@@ -405,10 +405,10 @@ integer types (`Source.Model.ofNatNames`, `Source.Model.ofIntNames`), one of the
 least: the module of the definition alone at the once cells, whose selection takes the conversions
 (`selection`); or it passes `ContractLine.checkCountedWith true [] []` (decrements included),
 projects and unboxes no object, reads a closed term through a once cell or a ground static, calls
-`Int.natAbs` and otherwise only comparisons of the contract registry and the Nat arithmetic of
-`lean.h` (`Calls.natArithNames`), and no other function of `Int` (`callsIntOther` at
-`Calls.natAbsNames`): the route of both tables with the calls of `Int.natAbs`
-(`natAbs` in `certify`); or it reads a closed term through a once cell (also at a projection),
+`Int.natAbs` and otherwise only comparisons of the contract registry and the `Nat` and `Int`
+arithmetic of `lean.h` (`Calls.natArithNames`, `intArithName`), and no other function of `Int`
+(`callsIntOther` at `Calls.natAbsNames`): the route of both tables with the calls of
+`Int.natAbs` (`natAbs` in `certify`); or it reads a closed term through a once cell (also at a projection),
 has no count step, calls a remainder of the `Int` arithmetic of `lean.h`
 (`callsIntRemainder`) and otherwise only that arithmetic and comparisons of the contract registry:
 the route of both tables with drops and that arithmetic (`remainderCells` in `certify`). A
@@ -447,7 +447,7 @@ def moduleAlone (evaluation : Evaluation) (index : Nat) : Bool :=
             !callsIntOther code Calls.natAbsNames && calls.contains ``Int.natAbs &&
             calls.all fun name =>
               CallResultType.contractNames.contains name || name == ``Int.natAbs ||
-                EmitC.NatArithClight.Kind.all.any fun kind =>
+                intArithName name || EmitC.NatArithClight.Kind.all.any fun kind =>
                   (Calls.natArithNames kind).contains name) ||
           (callsIntRemainder code && !noOnce &&
             ContractLine.check [] [] code &&
@@ -1218,13 +1218,14 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   -- `Int` arithmetic of `lean.h` when a body calls a comparison of the contract registry
   -- (`callsComparison`): the route of both tables with both arithmetics (`natIntTables`).
   -- With the calls of `Int.natAbs` (a name of `Calls.natAbsNames`) at the LP64 header, also
-  -- without count steps: the same route with `lean_nat_abs` (`natAbsTables`).
+  -- without count steps and with the `Int` arithmetic of `lean.h`: the same route with
+  -- `lean_nat_abs` (`natAbsTables`).
   let natAbs := !header && bodies.any fun body =>
     (Module.codeCalls body).any Calls.natAbsNames.contains
   let cellsCounted := (counted || natAbs) && !drops && !callsNatToInt &&
     !bodies.any (callsIntOther · (if natAbs then Calls.natAbsNames else [])) &&
     (!(EmitC.IntArithClight.Kind.all.any fun kind => bodies.any (Calls.callsIntArith kind)) ||
-      counted && !natAbs && !header && !array && bodies.any callsComparison) &&
+      natAbs || counted && !header && !array && bodies.any callsComparison) &&
     !(EmitC.NatArithClight.Kind.all.any fun kind => bodies.any (Calls.callsNatArith kind)) &&
     bodies.any fun body => !(Once.codeReads context.evaluation.functions body).isEmpty
   -- Without count steps and drops, a module whose bodies read closed terms through once cells and
@@ -1382,17 +1383,20 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     Calls.intArithNode? context.evaluation inputE namesNodupE header kind
   let intArith := !intArithNodes.isEmpty
   -- With count steps and drops at the LP64 header, without projected fields, the `Array` table,
-  -- the calls of the table and self tail calls, without the `Int` arithmetic of `lean.h` beside
-  -- the calls of `Int.natAbs`, and with `Int.ofNat` only with the Nat or the `Int` arithmetic, a
+  -- the calls of the table and self tail calls, and with `Int.ofNat` only with the Nat or the
+  -- `Int` arithmetic, a
   -- module that reads ground statics or closed terms takes both tables too (`dropsTables`): the
   -- claim `CountedDropsTablesModuleCallRefines`, with the Nat arithmetic
   -- `CountedDropsNatArithTablesModuleCallRefines`, with the `Int` arithmetic
   -- `CountedDropsIntArithTablesModuleCallRefines`, whose `let`s pass `warmBigLetsModule` at the
   -- names of the tables. At the inline-closure header only with the `Int` arithmetic and `let`s
-  -- that pass `warmBigLetsModule`: `HeaderCountedDropsIntArithTablesModuleCallRefines`.
-  let dropsTables := drops && counted && (!header || intArith) && !(intArith && natAbs) &&
+  -- that pass `warmBigLetsModule`: `HeaderCountedDropsIntArithTablesModuleCallRefines`. With the
+  -- calls of `Int.natAbs` (`natAbs`) also a module that reads neither: both tables are then empty
+  -- (the theorems hold at every two tables), as for the bodies of other modules compiled without
+  -- closed terms.
+  let dropsTables := drops && counted && (!header || intArith) &&
     !fields && !array && !natCalls && !selfTails && (natArith || intArith || !callsNatToInt) &&
-    (!statics.isEmpty || !reads.isEmpty) &&
+    (!statics.isEmpty || !reads.isEmpty || natAbs) &&
     (!header || marked ||
       warmBigLetsModule declarations (statics.toList.map (·.1) ++ reads.map (·.name)))
   -- With the Nat and the `Int` arithmetic of `lean.h` at the LP64 header, without `Int.natAbs`,
@@ -1509,15 +1513,17 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   -- With the calls of `Int.natAbs` at `dropsTables` (`natAbsTables`):
   -- the lowered `lean_nat_abs` with its program facts (`Calls.natAbsNode?`, at the slices of the
   -- comparisons of the selection, the third argument of `Closing.ContractSelection.Slices.mk`),
-  -- the function map `Closing.Input.contractModuleTableFunctionsNatAbs`, its call targets, the
+  -- the function map `Closing.Input.contractModuleTableFunctionsNatAbs` at the kinds of the `Int`
+  -- arithmetic that the bodies call, its call targets, the
   -- runtime with the contracts of `Contract.NatAbs.family` and the claim
   -- `CountedDropsNatAbsTablesModuleCallRefines`; with the Nat arithmetic the function map
   -- `Closing.Input.contractModuleTableFunctionsNatNatAbs` and the claim
-  -- `CountedDropsNatArithNatAbsTablesModuleCallRefines`.
-  let natAbsNode? ← if natAbs && dropsTables && !callsNatToInt then
+  -- `CountedDropsNatArithNatAbsTablesModuleCallRefines`; both maps take the selection of
+  -- `Int.ofNat` (`intSelectedE`).
+  let natAbsNode? ← if natAbs && dropsTables then
       Calls.natAbsNode? context.evaluation inputE namesNodupE header nodes slicedE.getAppArgs[2]!
     else pure none
-  if natAbs && dropsTables && !callsNatToInt && natAbsNode?.isNone then
+  if natAbs && dropsTables && natAbsNode?.isNone then
     throwError "natAbs: the lowered unit has no `lean_nat_abs` with the program facts of \
       `NatAbs.Targets` at the LP64 header (`Calls.natAbsNode?`)"
   let natAbsTables := natAbsNode?.isSome
@@ -1529,6 +1535,10 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     else if tables && natArith && natAbsTables then
       mkAppN (mkConst ``Closing.Input.contractModuleTableFunctionsNatNatAbs)
         #[inputE, membersE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, natSelectedE,
+          mkConst ``Contract.NatAbs.lp64Identifiers, staticsE, cellsE]
+    else if tables && natAbsTables then
+      mkAppN (mkConst ``Closing.Input.contractModuleTableFunctionsNatAbs)
+        #[inputE, membersE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, arithSelectedE,
           mkConst ``Contract.NatAbs.lp64Identifiers, staticsE, cellsE]
     else if tables && natArith && intArith then
       mkAppN (mkConst ``Closing.Input.contractModuleTableFunctionsNatInt)
@@ -1542,10 +1552,6 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       mkAppN (mkConst ``Closing.Input.contractModuleTableFunctionsInt)
         #[inputE, membersE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, arithSelectedE,
           staticsE, cellsE]
-    else if tables && natAbsTables then
-      mkAppN (mkConst ``Closing.Input.contractModuleTableFunctionsNatAbs)
-        #[inputE, membersE, linksE, selectionE, Calls.natToIntIdsE,
-          mkConst ``Contract.NatAbs.lp64Identifiers, staticsE, cellsE]
     else if tables then
       mkAppN (mkConst ``Closing.Input.contractModuleTableFunctions)
         #[inputE, membersE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, staticsE,
@@ -1733,10 +1739,10 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
         {if reads.isEmpty then "" else s!" and the once cells of `{ns ++ `cells}`"} \
         (`CalleeBodyReadyWith` at those tables), over the function map \
         `Closing.Input.{if natArith && natAbsTables then "contractModuleTableFunctionsNatNatAbs"
+          else if natAbsTables then "contractModuleTableFunctionsNatAbs"
           else if natArith && intArith then "contractModuleTableFunctionsNatInt"
           else if natArith then "contractModuleTableFunctionsNat"
           else if intArith then "contractModuleTableFunctionsInt"
-          else if natAbsTables then "contractModuleTableFunctionsNatAbs"
           else "contractModuleTableFunctions"}`, which has no function at their names."
       else if once then s!" The body reads the once cells of `{ns ++ `cells}` through \
         their once targets (`CalleeBodyReadyWith` at that table), over the function map \
@@ -1942,7 +1948,7 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   -- proof for every member over the program of `f` (`Closing.Input.LineCalleeReady.readyCallee`)
   -- by `List.forall_mem_map`.
   let runtimeArguments ←
-    if tables && drops && intArith && !natArith then
+    if tables && drops && intArith && !natArith && !natAbsTables then
       if header then headerRuntime programE else baseArgs false programE
     else if (drops && (natArith || intArith) && !header && !fields) || tables then pure #[]
     else if drops && !header then baseArgs false programE
@@ -1998,13 +2004,14 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       pure (arguments.push (← mkDecideProof (← binderAt claimType arguments)))
     else pure <| if counted then
       #[inputE, entryReadyE, membersE, linksE, linkedE] ++ runtimeArguments ++
-        (if drops && (natArith || intArith) && !fields then
+        (if drops && (natArith || intArith || natAbsTables) && !fields then
           #[selectionE, slicedE, intSelectedE, Calls.natToIntIdsE, intSlicedE]
         else #[selectionE, slicedE, Calls.natToIntIdsE]) ++
         ((natAbsNode?.map (·.claimArgs)).getD #[]) ++
         (if natArith && intArith then #[natSelectedE, natSlicedE, arithSelectedE, arithSlicedE]
           else if natArith then #[natSelectedE, natSlicedE]
-          else if drops && intArith then #[arithSelectedE, arithSlicedE] else #[]) ++
+          else if drops && (intArith || natAbsTables) then #[arithSelectedE, arithSlicedE]
+          else #[]) ++
         (if drops && (((!natArith || header || fields) && !intArith) || tables) then
           #[mkConst ``Bool.true]
           else #[])

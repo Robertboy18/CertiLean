@@ -58,7 +58,14 @@ arguments from `CasesOnPathsWith.keptFacts_of_closedCall`: `optBeq4`, of the sha
 `DecidableEq` of a copy of `Sum`, are certified at
 `EndToEnd.ModuleEntryClosureOwnedRootsRefines`; `optBeq`, whose callee's inner `cases` blocks
 have a `default` alternative, so that the other option is not inspected on every path, stays
-rejected.
+rejected. A reduceArity wrapper whose callee partially applies among its closure applications,
+or in an arm of its `cases` block (`Counted.papsApply`), the shape of a `bind` after the instance
+is taken apart, is certified: `forMC`, of the shape of `List.forM`, `applyThenPap`, whose partial
+application comes after an application, `mapThen`, `x >>= fun a => pure (f a)` at a monad parameter, at
+`EndToEnd.ModuleEntryClosureOwnedRootsRefines`, and `applyLoop`, of the shape of
+`WellFounded.fixC`, whose lambda calls the callee again and which keeps no parameter, at
+`EndToEnd.ModuleEntryClosureOwnedUnkeptRefines`; `papThenSucc`, whose callee adds to the result
+of its application, stays rejected.
 These are examples of one general step for every body of these shapes, not proofs about these
 functions.
 
@@ -309,13 +316,66 @@ error: certilean: G (residual): callee: the body validator leaves 1 hole in the 
 #guard_msgs (drop warning, all) in
 certilean altS
 
+/-- `x >>= fun a => pure (f a)` at a monad parameter: the callee `mapThen._redArg` projects
+`bind` and `pure` out of the instance, releases it, partially applies its lambda and applies
+`bind`, a pap callee of the owned call (`Counted.papsApply`), so the wrapper is certified. -/
+def mapThen {m : Type → Type} [Monad m] (f : Nat → Nat) (x : m Nat) : m Nat :=
+  x >>= fun a => pure (f a)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean mapThen
+
+/-- The shape of `WellFounded.fixC`: the callee `applyLoop._redArg` partially applies its lambda,
+which calls the callee again, and passes it to the closure parameter; the wrapper is certified. -/
+partial def applyLoop {α : Type} [Inhabited α] (f : α → (α → α) → α) (x : α) : α :=
+  f x fun y => applyLoop f y
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean applyLoop
+
+/-- A pap callee that adds to the result of its closure application: the callee
+`papThenSucc._redArg` calls `Nat.add` after the application, which the closure steps do not take,
+so the wrapper stays rejected. -/
+def papThenSucc {α : Type} [Inhabited α] (f : Nat → (Nat → Nat) → Nat) (k x : Nat) : Nat :=
+  f x (fun y => y + k) + 1
+
+/--
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.PapHeadTests.papThenSucc (witness hole, without node checks): let _x.19 := CertiLean.Tactic.PapHeadTests.papThenSucc._redArg f.16 k.17 x.18; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+-/
+#guard_msgs (drop warning, all) in
+certilean papThenSucc
+
+/-- The shape of `List.forM`: the callee `forMC._redArg` is one `cases` block on the list whose
+`cons` arm partially applies the recursive lambda, applies `f` to the head and applies `bind` to
+both, a pap callee (`Counted.papsApply`), so the wrapper is certified. -/
+def forMC {α : Type} {m : Type → Type} [Monad m] (f : α → m PUnit) : List α → m PUnit
+  | [] => pure ()
+  | a :: as => do f a; forMC f as
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean forMC
+
+/-- A partial application after a closure application: the callee `applyThenPap._redArg` applies
+`f`, then partially applies its lambda and applies `bind`, a pap callee (`Counted.papsApply`), so
+the wrapper is certified. -/
+def applyThenPap {m : Type → Type} [Monad m] (f : Nat → m Nat) (g : Nat → Nat) (x : Nat) :
+    m Nat :=
+  f x >>= fun a => pure (g a)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean applyThenPap
+
 -- The claims of the bodies with an owned head at the header, with or without partial
 -- applications in a call: `ModuleEntryClosureOwnedRootsRefines`.
 open Lean Meta in
 run_meta do
   let claims := [``liftA, ``finallyA, ``finallyS, ``spAnd, ``spNot, ``liftE, ``sumElim, ``orElseL,
       ``orElseS, ``optBeq4, ``instDecidableEqSumD.decEq, ``optionForM, ``liftB, ``optionForIn',
-      ``spPure, ``spExists, ``spForall].map
+      ``spPure, ``spExists, ``spForall, ``mapThen].map
       (·, ``CertiLean.EndToEnd.ModuleEntryClosureOwnedRootsRefines)
   let mut unexpected := #[]
   for (name, claim) in claims do
@@ -323,6 +383,14 @@ run_meta do
     let head ← forallTelescope info.type fun _ body => pure body.getAppFn.constName?
     unless head == some claim do unexpected := unexpected.push (name, head)
   unless unexpected.isEmpty do throwError "unexpected claims {unexpected}"
+
+-- The claim of `applyLoop`, which keeps no parameter: `ModuleEntryClosureOwnedUnkeptRefines`.
+open Lean Meta in
+run_meta do
+  let info ← getConstInfo (``applyLoop ++ `certified ++ `refines)
+  let head ← forallTelescope info.type fun _ body => pure body.getAppFn.constName?
+  unless head == some ``CertiLean.EndToEnd.ModuleEntryClosureOwnedUnkeptRefines do
+    throwError "unexpected claim of applyLoop: {head}"
 
 -- The premise `pointers` of each claim with partial applications is over the functions
 -- `f ∈ paps`.

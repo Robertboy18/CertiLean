@@ -240,10 +240,14 @@ structure Entry where
   its sections alone, with the declarations of the closed terms whose chains it leaves out adapted
   (`Recording.isCut`, `declareCut (emitSection ...)`), so that its C text is that of an adapted
   file, not of the module's C file; `header` for a function of the header route, which certifies
-  the lean.h body of its header row before the record and bridge phases (`headerVerdict?`). The
-  plain report prints the line `  bridge: adapted (...)` under an adapted function, and the JSON
-  report has the field `"bridge": "adapted"` or `"bridge": "header"`; a certified function without
-  the field was compared with `emitCForDecls` exactly. -/
+  the lean.h body of its header row before the record and bridge phases (`headerVerdict?`);
+  `linked cut` for a function whose C file has the bodies of functions of other modules that
+  certify linked into it (`linked`), so that its C text is that of a constructed file. The plain
+  report prints the line `  bridge: adapted (...)` under an adapted function and
+  `  bridge: linked (...)` under a linked one, and the JSON report has the field
+  `"bridge": "adapted"`, `"bridge": "header"`, `"bridge": "linked"` or
+  `"bridge": "linked-adapted"`; a certified function without the field was compared with
+  `emitCForDecls` exactly. -/
   bridge? : Option BridgeComparison := none
   /-- Whether certify classifies the statement of the claim of a certified function
   (`claimForm?`): when it does not, `premises` is empty although the statement may have premises,

@@ -91,12 +91,7 @@ theorem toIntP_countedDropsNatCallIntArithModuleCallRefines :
   toIntP.certified.refines
 
 /--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of
-CertiLeanTest.Certify.NatIntDrops.absL (witness hole, without node checks): let _x.13 :=
-CertiLeanTest.Certify.NatIntDrops.toIntL m.10 x.11; the search has no case for this node, and
-the search with node checks leaves a hole at it or above it, so certify stops before the kernel
-evaluation; the contract module route fails: the witness call 1 (hole) of the member
-CertiLeanTest.Certify.NatIntDrops.absL has holes under the contract profile
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.NatIntDrops.absL (witness hole, without node checks): let _x.13 := CertiLeanTest.Certify.NatIntDrops.toIntL m.10 x.11; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: drops: a `let` whose local a body drops or passes to a call of the module calls a ground static or a closed term that the body reads (`warmBigLetsModule`)
 -/
 #guard_msgs (drop warning, all) in
 certilean absL

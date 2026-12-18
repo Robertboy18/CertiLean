@@ -79,10 +79,15 @@ alone with both tables at the claim with the `Int` arithmetic,
 function map `Closing.Input.contractModuleTableFunctionsInt`; so does `dayOfNat`, that of
 `Std.Time.Day.Ordinal`. These are examples: the route takes every single declaration with checked
 drops that reads ground statics or closed terms, when no `let` whose local the body drops calls a
-name of the tables (`warmBigLetsModule`). `pairAbs` stays rejected: it releases its argument and
-reads a closed term through its once cell, but it calls both `Int.sub`, of the `Int` arithmetic of
-`lean.h`, and `Int.natAbs`, a function of `Int` outside that table, which the route does not take
-together at the tables.
+name of the tables (`warmBigLetsModule`). `hourSub` reads its bounds as closed terms through their
+once cells and calls `Int.sub`, of the `Int` arithmetic of `lean.h`, beside `Int.decLt` and
+`Int.natAbs`: the route takes it alone with both tables at the claim with the calls of
+`lean_nat_abs`, `EndToEnd.CountedDropsNatAbsTablesModuleCallRefines`, over the function map
+`Closing.Input.contractModuleTableFunctionsNatAbs` with the `Int` arithmetic selected. This is an
+example: the route takes every such single declaration. `pairAbs` stays rejected: it releases its
+argument and reads a closed term through its once cell, but it converts its argument with
+`Int.ofNat` beside `Int.sub` and `Int.natAbs`, a conversion that the route with the calls of
+`lean_nat_abs` does not take.
 
 `durNanos`, the body of `Std.Time.Duration.toNanoseconds`, and `ptSecs`, that of
 `Std.Time.PlainTime.toSeconds`, project the `Int` fields of their structure argument, read closed
@@ -586,6 +591,26 @@ example (value : Lean.Name → CertiLean.Runtime.Value)
       (List.map EndToEnd.Closing.Input.declaration [isign.certified.input])
       isign.certified.function isign.certified.declaration isign.certified.code :=
   isign.certified.refines value typed
+
+/-- The distance of an hour ordinal above `b` as a natural number, `24` below `1`: it calls
+`Int.sub`, `Int.decLt` and `Int.natAbs`. -/
+def hourSub (ordinal : Std.Time.Hour.Ordinal) (b : Int) : Nat :=
+  if ordinal.val - b < 1 then 24 else (ordinal.val - b).natAbs
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean hourSub
+
+/-- The claim of `hourSub`, a body that calls `Int.sub` beside `Int.natAbs`, over the module of its
+definition alone at its once cells, the `Int` arithmetic and the calls of `lean_nat_abs`. -/
+example (value : Lean.Name → CertiLean.Runtime.Value)
+    (typed : ∀ entry ∈ hourSub.certified.cells,
+      CompCert.V318.Concrete.Runtime.GeneratedValueType (value entry.1) entry.2.1) :
+    EndToEnd.CountedDropsNatAbsTablesModuleCallRefines hourSub.certified.program
+      [hourSub.certified.input] hourSub.certified.module_statics hourSub.certified.cells value
+      (List.map EndToEnd.Closing.Input.declaration [hourSub.certified.input])
+      hourSub.certified.function hourSub.certified.declaration hourSub.certified.code :=
+  hourSub.certified.refines value typed
 
 /-- `Std.Time.Weekday.ofOrdinal`: the day of the week of its number, from `1` (Monday) to `7`. -/
 def wday : Std.Time.Weekday.Ordinal → Std.Time.Weekday

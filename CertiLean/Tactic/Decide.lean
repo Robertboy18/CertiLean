@@ -81,7 +81,8 @@ of a function `f`, which the boxing pass of the impure phase adds to the compila
 (`Lean.Compiler.LCNF.addBoxedVersions`) and which is taken from that compilation. `linkCallee`
 compiles `g` (for a wrapper `f._boxed`, `f`) from the mono-phase declaration that its module stores,
 by the passes after `saveMono` of the pass manager of the current environment (closed-term
-extraction off, as for the root) and Lean's IR compilation, and keeps it when that stored
+extraction off, as for the root, or, with `closedTerms`, reading the closed terms of its module) and
+Lean's IR compilation, and keeps it when that stored
 declaration supplies a body or the signature for a generated wrapper, the compilation adds
 no mono-phase declaration other than the stored ones,
 and the impure signature of `g` is the one that its module stores; otherwise the environment is
@@ -236,6 +237,50 @@ def unresolvedReferences (env : Environment) (decl : Compiler.LCNF.Decl .pure) :
         else names.push name
   | .extern _ => #[]
 
+/-- The constants that the IR body `body` applies (`Lean.IR.Expr.fap`) or partially applies
+(`Lean.IR.Expr.pap`), in order, with repetitions. -/
+partial def irConstants : IR.FnBody → Array Name
+  | .vdecl _ _ e b =>
+      (match e with
+        | .fap c _ | .pap c _ => #[c]
+        | _ => #[]) ++ irConstants b
+  | .jdecl _ _ v b => irConstants v ++ irConstants b
+  | .case _ _ _ alternatives =>
+      alternatives.foldl (init := #[]) fun names alternative =>
+        names ++ irConstants alternative.body
+  | b => if b.isTerminal then #[] else irConstants b.body
+
+/-- Whether `name` has the form of the closed terms that Lean's closed-term extraction adds
+(`Lean.Compiler.LCNF.extractClosed`): its last component is `_closed_<n>`. -/
+def closedTermForm : Name → Bool
+  | .str _ last => last.startsWith "_closed_"
+  | _ => false
+
+/-- Adds to the closed-term cache of the environment (`Lean.cacheClosedTermName`) the closed terms
+that the compiled function `g` reads in the IR that `source` stores (`Lean.IR.findEnvDecl`),
+directly or through the closed terms they read, under the expressions of their stored mono-phase
+declarations, at most `limit` of them. Closed-term extraction keys its cache by these
+expressions (`Lean.Compiler.LCNF.Code.toExpr`) and the cache is not stored with a module, so
+after this the extraction from the stored mono-phase declaration of `g` reads the same closed
+terms as the compilation of its module, and Lean's C emitter takes them for closed terms
+(`Lean.isClosedTermName`). -/
+def cacheClosedTerms (source : Environment) (g : Name) (limit : Nat := 256) : CoreM Unit := do
+  let mut pending := ((IR.findEnvDecl source g).map fun
+      | .fdecl (body := body) .. => irConstants body
+      | .extern .. => #[]).getD #[]
+  let mut seen : Array Name := #[]
+  for _ in [0:limit] do
+    let some c := pending.back? | break
+    pending := pending.pop
+    if seen.contains c || !closedTermForm c then continue
+    seen := seen.push c
+    let some stored := Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt c | continue
+    let .code code := stored.value | continue
+    unless stored.params.isEmpty do continue
+    modifyEnv fun env => cacheClosedTermName env code.toExpr c
+    if let some (.fdecl (body := body) ..) := IR.findEnvDecl source c then
+      pending := pending ++ irConstants body
+
 /-- Compiles the function `g` of another module, a constant or an auxiliary declaration of the
 compiler (as a `_redArg` or a `_at_….spec_<n>` specialization, which is not a constant), from the
 mono-phase declaration that its module stores, so that its impure LCNF declaration is a local
@@ -244,11 +289,14 @@ unchanged, why `g` is not linked. The compilation runs the passes that follow `s
 pass manager of the current environment (`passesAfterMono` of
 `Lean.Compiler.LCNF.getPassManager`, whose impure passes the `@[cpass]` declarations of the
 environment can change) on that declaration, with closed-term extraction off as for the root
-(`addRoot`), and then Lean's IR compilation. An IR wrapper `g = f._boxed`, of which no module
-stores a mono-phase declaration, is taken from the compilation of `f` (`compiledOf`): it is linked
-with `f` when `f` is linked by the conditions below and the compilation adds the impure LCNF
-declaration of `g`, whose signature is equal to the impure signature of `g` that the module of `f`
-stores. `g` is linked only when
+(`addRoot`), and then Lean's IR compilation. With `closedTerms`, the closed terms that the stored IR
+of `g` reads are first added to the closed-term cache (`cacheClosedTerms`) and the compilation
+extracts closed terms, except for a closed term `g` itself, so that `g` reads the closed terms of
+its module, as in its module's IR, instead of computing them in its body. An IR wrapper
+`g = f._boxed`, of which no module stores a mono-phase declaration, is taken from the compilation
+of `f` (`compiledOf`): it is linked with `f` when `f` is linked by the conditions below and the
+compilation adds the impure LCNF declaration of `g`, whose signature is equal to the impure
+signature of `g` that the module of `f` stores. `g` is linked only when
 
 * the module stores the mono-phase declaration with its body, or an external signature
   when only its generated boxing wrapper is requested and the function has a header row,
@@ -268,7 +316,7 @@ compiler environment compute from the stored mono-phase declaration of `g`. No c
 impure body or the C code that the module of `g` compiled: an `.olean` stores no impure body
 (`Lean.Compiler.LCNF.impureExt` is not persistent), and the passes after `saveMono` of the current
 environment may differ from those of that module. -/
-def linkCallee (g : Name) (source? : Option Environment := none) :
+def linkCallee (g : Name) (source? : Option Environment := none) (closedTerms : Bool := false) :
     CoreM (Except String Linked) := do
   let env0 ← getEnv
   let source := source?.getD env0
@@ -296,8 +344,12 @@ def linkCallee (g : Name) (source? : Option Environment := none) :
   -- is saved first when the environment has no mono-phase declaration of `f`.
   if (Compiler.LCNF.getDeclCore? env0 Compiler.LCNF.monoExt f).isNone then
     modifyEnv (Compiler.LCNF.saveMonoDeclCore · stored)
+  -- With `closedTerms`, the closed terms of `g` are extracted as its module extracted them
+  -- (`cacheClosedTerms`); a closed term itself is compiled without extraction, as there.
+  if closedTerms then cacheClosedTerms source f
+  let extract := closedTerms && !isClosedTermName (← getEnv) f
   try
-    withOptions (Compiler.LCNF.compiler.extract_closed.set · false) do
+    withOptions (Compiler.LCNF.compiler.extract_closed.set · extract) do
     Compiler.LCNF.CompilerM.run (phase := .mono) do
       let decls ← runPasses passes #[← stored.internalize]
       discard <| IR.compile (← IR.toIR decls)
@@ -333,7 +385,8 @@ functions, with the stored declarations of `source?` (`linkCallee`): the functio
 order of linking, and the functions not linked, each with the reason. Before a function, the
 functions that its stored declaration refers to and that the environment does not resolve
 (`unresolvedReferences`) are linked, when `source?` stores them. -/
-def linkCallees (root : Name) (limit : Nat := 64) (source? : Option Environment := none) :
+def linkCallees (root : Name) (limit : Nat := 64) (source? : Option Environment := none)
+    (closedTerms : Bool := false) :
     CoreM (Array Linked × Array (Name × String)) := do
   let mut linked : Array Linked := #[]
   let mut unlinked : Array (Name × String) := #[]
@@ -353,7 +406,7 @@ def linkCallees (root : Name) (limit : Nat := 64) (source? : Option Environment 
             (Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt name).isSome
         | break
       g := next
-    match ← linkCallee g source? with
+    match ← linkCallee g source? closedTerms with
     | .ok link => linked := linked.push link
     | .error reason => unlinked := unlinked.push (g, reason)
   for g in ← otherModuleCallees #[root] do

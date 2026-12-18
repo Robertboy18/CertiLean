@@ -289,15 +289,17 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
   let built? := inline?.map fun (inlineName, _) =>
     mkApp2 (mkConst ``Closing.Input.inlineHeader_build_eq) context.inputE (mkConst inlineName)
   -- The members among `calleeNames` whose heads release before partial applications and a
-  -- return (`releasesBeforePap`, at the inline-closure header), or that are one `cases` block with
-  -- such a head in an arm (`releasesBeforePapCases`): the pap callees.
+  -- return (`releasesBeforePap`, at the inline-closure header), that are one `cases` block with
+  -- such a head in an arm (`releasesBeforePapCases`), or that partially apply among their closure
+  -- applications (`papsApply`): the pap callees.
   let papCallees : List Name := match context.module? with
     | some module => calleeNames.filter fun name =>
       match module.evaluation.definitions.find?
           fun (definition : FunctionEvaluation) => definition.declaration.name == name with
       | some definition => match definition.declaration.value with
         | .code code =>
-          context.header && (releasesBeforePap false code || releasesBeforePapCases code)
+          context.header &&
+            (releasesBeforePap false code || releasesBeforePapCases code || papsApply code)
         | .extern _ => false
       | none => false
     | none => []

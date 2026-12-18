@@ -28,7 +28,8 @@ The source facts of the scalar and application steps of a run on owned locals
 * `EvalLet.closureApply_inv`: the inversion of the evaluation of a closure application;
 * `ApplicationsKeepReady applyClosure`: every closure application of `applyClosure` consumes its
   closure and arguments, beside any further values `frame`, from an `ArgumentsReady` worklist and
-  returns a result that forms one with `frame`. The empty relation meets it
+  returns a result that forms one with `frame`, at the cascade flags `bigs` and `scalars`
+  (default `false`). At every value of them the empty relation meets it
   (`applicationsKeepReady_empty`), and so do the applications that keep the state and return a
   tagged word (`applicationsKeepReady_tagged`);
 * `OwnedLocalsReady.applyClosure_erased`: at such applications, an application of an owned closure
@@ -129,25 +130,28 @@ theorem _root_.CertiLean.EvalLet.closureApply_inv {rt : RuntimeModel}
   cases evaluation with
   | closureApply read arguments applying => exact ⟨_, _, read, arguments, applying⟩
 
-/-- `ApplicationsKeepReady applyClosure`: every application `applyClosure closure values state
-finalState result` from a state where the closure, its arguments and further values `frame` form
-an `ArgumentsReady` worklist (at `closures := true`) ends in a state where the result and `frame`
-form one: an application consumes its closure and arguments, returns an owned result and keeps the
-values it does not consume as ready as they were. -/
-def ApplicationsKeepReady (applyClosure : Value → List Value → State → State → Value → Prop) :
-    Prop :=
+/-- `ApplicationsKeepReady applyClosure bigs scalars`: every application `applyClosure closure
+values state finalState result` from a state where the closure, its arguments and further values
+`frame` form an `ArgumentsReady` worklist (at `closures := true` and the flags `bigs` and `scalars`,
+default `false`) ends in a state where the result and `frame` form one at the same flags: an
+application consumes its closure and arguments, returns an owned result and keeps the values it
+does not consume as ready as they were. -/
+def ApplicationsKeepReady (applyClosure : Value → List Value → State → State → Value → Prop)
+    (bigs scalars : Bool := false) : Prop :=
   ∀ ⦃closure values state finalState result⦄, applyClosure closure values state finalState result →
-    ∀ frame : List Value, ArgumentsReady (closure :: values ++ frame) state true →
-      ArgumentsReady (result :: frame) finalState true
+    ∀ frame : List Value, ArgumentsReady (closure :: values ++ frame) state true bigs scalars →
+      ArgumentsReady (result :: frame) finalState true bigs scalars
 
-/-- The relation with no application meets `ApplicationsKeepReady`. -/
-theorem applicationsKeepReady_empty : ApplicationsKeepReady fun _ _ _ _ _ => False :=
+/-- The relation with no application meets `ApplicationsKeepReady` at every flag. -/
+theorem applicationsKeepReady_empty {bigs scalars : Bool} :
+    ApplicationsKeepReady (fun _ _ _ _ _ => False) bigs scalars :=
   fun _ _ _ _ _ applied => applied.elim
 
-/-- The applications that keep the state and return a tagged word meet `ApplicationsKeepReady`. -/
-theorem applicationsKeepReady_tagged :
-    ApplicationsKeepReady fun _ _ state finalState result =>
-      finalState = state ∧ ∃ word, result = .tagged word := by
+/-- The applications that keep the state and return a tagged word meet `ApplicationsKeepReady` at
+every flag. -/
+theorem applicationsKeepReady_tagged {bigs scalars : Bool} :
+    ApplicationsKeepReady (fun _ _ state finalState result =>
+      finalState = state ∧ ∃ word, result = .tagged word) bigs scalars := by
   intro closure values state finalState result applied frame ready
   obtain ⟨same, word, tagged⟩ := applied
   subst same tagged
@@ -162,13 +166,14 @@ an application of the owned closure `closure` to the values `values`, which are 
 owned locals `consumed` and the erased values `extra` up to order, where the owned locals are
 `closure`, `consumed` and `rest` up to order, from `OwnedLocalsReady` locals at `closures := true`,
 that keeps the reads of the locals, leaves `rest` and the result local `resultId`, when it is none
-of `rest`, `OwnedLocalsReady` with no borrowed local. -/
+of `rest`, `OwnedLocalsReady` with no borrowed local, at every value of the flags `bigs` and
+`scalars` of the applications. -/
 theorem OwnedLocalsReady.applyClosure_erased
-    {applyClosure : Value → List Value → State → State → Value → Prop}
+    {applyClosure : Value → List Value → State → State → Value → Prop} {bigs scalars : Bool}
     {owned borrowed consumed rest : List Lean.FVarId} {closure resultId : Lean.FVarId}
     {state finalState : State} {closureValue result : Value} {values extra : List Value}
-    (keeps : ApplicationsKeepReady applyClosure)
-    (ready : OwnedLocalsReady owned borrowed state true)
+    (keeps : ApplicationsKeepReady applyClosure bigs scalars)
+    (ready : OwnedLocalsReady owned borrowed state true bigs scalars)
     (perm : owned.Perm (closure :: consumed ++ rest))
     (read : state.read closure = some closureValue)
     (reads : values.Perm (consumed.filterMap state.read ++ extra))
@@ -176,7 +181,8 @@ theorem OwnedLocalsReady.applyClosure_erased
     (apply : applyClosure closureValue values state finalState result)
     (kept : ∀ fvarId, finalState.read fvarId = state.read fvarId)
     (fresh : ∀ other ∈ rest, other.name ≠ resultId.name) :
-    OwnedLocalsReady (resultId :: rest) [] (finalState.write resultId result) true := by
+    OwnedLocalsReady (resultId :: rest) [] (finalState.write resultId result) true bigs
+      scalars := by
   have before : (extra ++ owned.filterMap state.read).Perm
       (closureValue :: values ++ rest.filterMap state.read) := by
     have moved := perm.filterMap state.read
@@ -198,20 +204,22 @@ theorem OwnedLocalsReady.applyClosure_erased
   exact after.of_heap_eq rfl rfl
 
 /-- `OwnedLocalsReady.applyClosure_erased` without erased values: an application of the owned
-closure `closure` to the reads of the owned locals `consumed`. -/
+closure `closure` to the reads of the owned locals `consumed`, at every value of the flags `bigs`
+and `scalars`. -/
 theorem OwnedLocalsReady.applyClosure
-    {applyClosure : Value → List Value → State → State → Value → Prop}
+    {applyClosure : Value → List Value → State → State → Value → Prop} {bigs scalars : Bool}
     {owned borrowed consumed rest : List Lean.FVarId} {closure resultId : Lean.FVarId}
     {state finalState : State} {closureValue result : Value} {values : List Value}
-    (keeps : ApplicationsKeepReady applyClosure)
-    (ready : OwnedLocalsReady owned borrowed state true)
+    (keeps : ApplicationsKeepReady applyClosure bigs scalars)
+    (ready : OwnedLocalsReady owned borrowed state true bigs scalars)
     (perm : owned.Perm (closure :: consumed ++ rest))
     (read : state.read closure = some closureValue)
     (reads : consumed.filterMap state.read = values)
     (apply : applyClosure closureValue values state finalState result)
     (kept : ∀ fvarId, finalState.read fvarId = state.read fvarId)
     (fresh : ∀ other ∈ rest, other.name ≠ resultId.name) :
-    OwnedLocalsReady (resultId :: rest) [] (finalState.write resultId result) true :=
+    OwnedLocalsReady (resultId :: rest) [] (finalState.write resultId result) true bigs
+      scalars :=
   applyClosure_erased (extra := []) keeps ready perm read (by simp [reads]) nofun apply kept fresh
 
 /-- Arguments whose variable arguments are the locals `consumed`, beside erased arguments, evaluate

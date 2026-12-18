@@ -160,8 +160,8 @@ counted. After the cold claim and `refines_initial`, `closed` of the closed term
 claim with no premise (`Once.addNoPremiseClaim`), whose cost the outcome adds; after the cold claim
 of an object once read, `closed` of its closed term adds the cold claim at its initializer. At a
 body that is a tree of `cases` with no once read at its head, or whose object once read at its head
-is followed by other once reads, `cases` adds the claim with no premise at the object once reads of
-its leaves.
+is followed by other once reads, `cases` adds the claim with no premise at the once reads of its
+leaves.
 -/
 def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.impure)
     (statics : Array (Name × String)) (ns : Name) (f : Name) (onceHeader : Bool) (inputE : Expr)
@@ -237,8 +237,8 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
         | none => (rest, nextE)
       -- A body that is a tree of `cases` with no once read at its head, or whose object once
       -- read at its head is followed by other once reads: the claim with no premise at the
-      -- object once reads of its leaves (`cases`, `Once.addObjectCasesClaim`), whose theorems
-      -- stay, and no cold claim.
+      -- once reads of its leaves (`cases`, `Once.addCasesClaim`), whose theorems stay, and no
+      -- cold claim.
       if chain.isEmpty && ((object?.isNone && (code matches .cases _)) ||
           (object?.isSome && !(Once.codeReads evaluation.functions rest).isEmpty)) then
         discard cases

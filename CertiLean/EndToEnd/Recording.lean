@@ -49,18 +49,26 @@ structure Table (κ α : Type) where
 def Table.get {κ α : Type} [BEq κ] (table : Table κ α) (key : κ) : α :=
   (table.entries.lookup key).getD table.default
 
-/-- The answers of `table` from the leaves of a `KeyTrie` by `index`, of the depth `KeyTrie.depthFor` of the number
-of entries: the tree is built once, and the answer at `key` is the recorded answer in the leaf of `key`, or the
-default. -/
-def Table.getIn {κ α : Type} [BEq κ] (index : κ → Nat) (table : Table κ α) : κ → α :=
-  let trie := KeyTrie.ofList index (KeyTrie.depthFor table.entries.length) table.entries
-  fun key => ((trie.bucket (index key)).lookup key).getD table.default
+/-- The entries of `table` in the leaves of a `KeyTrie` by `index`, of the depth `KeyTrie.depthFor` of the number of
+entries. -/
+def Table.trie {κ α : Type} (index : κ → Nat) (table : Table κ α) : KeyTrie κ α :=
+  KeyTrie.ofList index (KeyTrie.depthFor table.entries.length) table.entries
+
+/-- The recorded answer at `key` in its leaf of `trie` by `index`, or `default`. -/
+def Table.answer {κ α : Type} [BEq κ] (index : κ → Nat) (trie : KeyTrie κ α) (default : α) (key : κ) : α :=
+  ((trie.bucket (index key)).lookup key).getD default
+
+/-- The answers of `table` from the leaves of its `Table.trie` by `index`. It is expanded where it is used
+(`macro_inline`), so that compiled code builds the tree once where the function is made, not at every key it is
+asked. -/
+@[macro_inline] def Table.getIn {κ α : Type} [BEq κ] (index : κ → Nat) (table : Table κ α) : κ → α :=
+  Table.answer index (table.trie index) table.default
 
 /-- For every lawful boolean equality and every index, `Table.getIn` is `Table.get`. -/
 theorem Table.getIn_eq {κ α : Type} [BEq κ] [LawfulBEq κ] (index : κ → Nat) (table : Table κ α) :
     table.getIn index = table.get := by
   funext key
-  simp only [Table.getIn, Table.get, KeyTrie.lookup_bucket_ofList]
+  simp only [Table.getIn, Table.answer, Table.trie, Table.get, KeyTrie.lookup_bucket_ofList]
 
 /-- The emitter's environment queries, each recorded at the keys it is asked. -/
 structure EnvironmentRecord where
@@ -105,7 +113,7 @@ def EnvironmentRecord.toEmitEnvironment (r : EnvironmentRecord) :
   isSimpleGroundDecl := r.isSimpleGroundDecl.getIn Name.index
   isClosedTermName := r.isClosedTermName.getIn Name.index
   externAttrData? := r.externAttrData?.getIn Name.index
-  externNameFor? backend name := r.externNameFor?.getIn (fun key => Name.index key.2) (backend, name)
+  externNameFor? := Function.curry (r.externNameFor?.getIn fun key => Name.index key.2)
   isExternC := r.isExternC.getIn Name.index
   hasInitAttr := r.hasInitAttr.getIn Name.index
   isIOUnitInitFn := r.isIOUnitInitFn.getIn Name.index
