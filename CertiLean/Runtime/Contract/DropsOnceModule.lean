@@ -156,15 +156,15 @@ from the caller worlds of a premise `warm`.**
 
 `DropsKeeps.callRunNats` for a body certified at the ground statics `pointers` and the once cells
 `cells` (`bodyReady`), from the caller worlds that satisfy `warm`: the statics are placed and the
-cells are filled at every world of `warm` (`placed`, `cellsWarm`), `warm` passes to later worlds
-and larger sets of reserved blocks (`transport`, `mono`), the calls of the statics and the cells
-leave the state unchanged and return their values (`staticReads`, `onceReads`), and the calls of
-`P` refine at `ClightCallRunAtWarm (WithCounts 0 good) warm` from the calls of `pre`, from the
-arguments that the C functions take (`entries`). The body simulation is
-`CalleeBodyReadyWith.countedFramedLocatedRecursiveOnExacts` at the warm caller worlds of the root
-frame of the callee (`RootFrame.WarmWithin`), where `warm` holds by transport from the caller; the
-calls of `P` refine there by `ClightCallRunAtWarm.within` and `CallsRefineOn.ofEntries`. It holds
-for every program.
+cells are filled at every world of `warm` (`placed`, `cellsWarm`), `warm` passes to later worlds and
+larger sets of reserved blocks (`transport`, `mono`), the calls of the statics and the cells leave
+the state unchanged and return their values (`staticReads`, `onceReads`), and the calls of `P`
+refine at `ClightCallRunAtWarm (WithCounts 0 good) warm` from the calls of `pre`, from the arguments
+that the C functions take (`entries`). The body simulation is
+`CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops` at drops of big numbers
+(`CountedDropReady.of_mpz`) and the warm caller worlds of the root frame of the callee
+(`RootFrame.WarmWithin`), where `warm` holds by transport from the caller; the calls of `P` refine
+there by `ClightCallRunAtWarm.within` and `CallsRefineOn.ofEntries`. It holds for every program.
 -/
 theorem DropsKeeps.callRunNatsWarm
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -315,10 +315,10 @@ theorem DropsKeeps.callRunNatsWarm
                   finalState result)
             entries fun _ _ _ _ _ _ _ ran held =>
               (ran held).imp fun _ run => ClightCallRunAtWarm.within transport mono run
-        CalleeBodyReadyWith.countedFramedLocatedRecursiveOnExacts checkedProgramInput
+        CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops checkedProgramInput
           baseContext_eq (invariant := some invariant)
           (fun _ _ _ _ _ called =>
-            Source.closedCall_of_le (fun _ _ _ _ _ withNats => Or.inl withNats)
+            Source.closedCall_of_le (fun _ _ _ _ _ withNats => Or.inl (Or.inl withNats))
               (closed _ _ _ _ _ called))
           keeps.keeps keeps.increment keeps.replaceStore keeps.preserveTarget incKeeps scalarKeeps
           usizeKeeps
@@ -329,11 +329,15 @@ theorem DropsKeeps.callRunNatsWarm
             (fun op _ _ _ _ withNats =>
               Source.Model.ExactOp.call_of_withNatCalls (op := op) rfl withNats)
             closed)
+          (TableCallsRefineAt.of_closedCall
+            (fun op _ _ _ _ withNats =>
+              Source.Model.ByteArrayOp.call_of_withExacts (op := op) rfl (Or.inl withNats))
+            closed)
           rows bodyReady line
           (warmEntries.imp fun _ _ _ _ _ _ _ ran held => ran held.1)
           lets callsPre
           (fun _ _ member =>
-            ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
+            CountedDropReady.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
               fun holds read lookup => (dropsBig holds member read).2 lookup,
               fun holds _ decrement => decKeeps holds decrement⟩)
           callee.returnTypesReady

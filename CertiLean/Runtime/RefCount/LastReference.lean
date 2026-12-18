@@ -31,7 +31,7 @@ takes such a `dec` keeps afterwards:
   reference of a count-1 object, `ReleaseReady.count_le_one`, and the counts of its fields), on a
   heap below its frontier, every generic decrement of the value, final or not, leaves `rest`
   `ReleaseReady`.
-* `Reaches.of_cons_uncounted`, `ReleaseReady.cons_uncounted`: a value naming an uncounted
+* `ReachesWith.of_cons_uncounted`, `ReleaseReady.cons_uncounted`: a value naming an uncounted
   (persistent) object, such as a closed term, joins every `ReleaseReady` worklist;
   `SynchronousReleaseStep.heap_uncounted`, `SynchronousRelease.heap_uncounted`: every release
   keeps it.
@@ -148,7 +148,7 @@ theorem ReleaseReady.decrement {state final : State} {address : Address} {rest :
 /-- What a worklist with a value naming an uncounted object reaches: that object, or what the
 rest of the worklist reaches (an uncounted object is not single-threaded, so no field or fixed
 argument is followed from it). -/
-theorem Reaches.of_cons_uncounted {state : State} {worklist : List Value}
+theorem ReachesWith.of_cons_uncounted {state : State} {worklist : List Value}
     {address target : Address} {object : HeapObject}
     (lookup : state.heap address = some object)
     (uncounted : object.header.references = .uncounted)
@@ -175,6 +175,7 @@ theorem Reaches.of_cons_uncounted {state : State} {worklist : List Value}
         rw [uncounted] at single
         cases single
       · exact .inr (.closureField reached holderLookup single payload member)
+  | arrayElement flag => cases flag
 
 /-- A value naming an uncounted (persistent) object, such as the value of a closed term, which
 its initialization marks persistent, joins every `ReleaseReady` worklist: its release is the
@@ -368,7 +369,7 @@ theorem RefCount.decrementNonfinal_singleThreaded {current next : RefCount}
 `later.ShapesOf state`: every object of `later` is, at the same address, an object of `state` with
 the same payload that is single-threaded exactly when that one is. Every release and every
 increment with room keeps the shapes (`SynchronousRelease.shapesOf`, `Increment.shapesOf`), so
-the paths of `Reaches` in `later` are paths in `state` (`Reaches.of_shapesOf`).
+the paths of `Reaches` in `later` are paths in `state` (`ReachesWith.of_shapesOf`).
 -/
 def State.ShapesOf (later state : State) : Prop :=
   ∀ address object', later.heap address = some object' →
@@ -453,9 +454,10 @@ theorem Increment.shapesOf {value : Value} {count : Nat} {check : Bool} {state l
           room _ _ references rfl lookup counted)
 
 /-- A path in a state that keeps the shapes of `state` is a path in `state`. -/
-theorem Reaches.of_shapesOf {state later : State} {worklist : List Value} {address : Address}
-    (shapes : later.ShapesOf state) (reaches : Reaches later worklist address) :
-    Reaches state worklist address := by
+theorem ReachesWith.of_shapesOf {arrays : Bool} {state later : State} {worklist : List Value}
+    {address : Address} (shapes : later.ShapesOf state)
+    (reaches : ReachesWith arrays later worklist address) :
+    ReachesWith arrays state worklist address := by
   induction reaches with
   | root member => exact .root member
   | field _ lookup single payload member reaches =>
@@ -466,6 +468,10 @@ theorem Reaches.of_shapesOf {state later : State} {worklist : List Value} {addre
       obtain ⟨object, lookup0, payload0, single0⟩ := shapes _ _ lookup
       obtain ⟨references, counted⟩ := single0.mp ⟨_, single⟩
       exact .closureField reaches lookup0 counted (payload0.symm.trans payload) member
+  | arrayElement flag _ lookup single payload member reaches =>
+      obtain ⟨object, lookup0, payload0, single0⟩ := shapes _ _ lookup
+      obtain ⟨references, counted⟩ := single0.mp ⟨_, single⟩
+      exact .arrayElement flag reaches lookup0 counted (payload0.symm.trans payload) member
 
 /-- `OwnedSingleThreaded owned state`: every object that the owned locals reach is allocated and
 single-threaded, so that a projection or an increment of an owned or borrowed local finds a
@@ -523,7 +529,7 @@ theorem OwnedSingleThreaded.write {owned : List Lean.FVarId} {state : State}
     OwnedSingleThreaded owned (state.write writtenId value) := by
   intro address reaches
   rw [State.filterMap_read_write fresh] at reaches
-  exact single address (Reaches.of_heap_eq (state' := state.write writtenId value) rfl reaches)
+  exact single address (ReachesWith.of_heap_eq (state' := state.write writtenId value) rfl reaches)
 
 /-- An increment with room of a value that the owned locals reach keeps `OwnedSingleThreaded`,
 with `count` more occurrences of the incremented local. -/
@@ -548,7 +554,7 @@ theorem OwnedSingleThreaded.increment {owned : List Lean.FVarId} {state later : 
 
 /-- What a worklist headed by a new constructor reaches after its allocation: the new object, or
 what its fields and the rest of the worklist reach before it. -/
-theorem Reaches.of_allocateConstructor {state : State} {worklist objectFields : List Value}
+theorem ReachesWith.of_allocateConstructor {state : State} {worklist objectFields : List Value}
     {info : Lean.Compiler.LCNF.CtorInfo} {target : Address}
     (reaches : Reaches (state.allocateConstructor info objectFields).1
       (.heap state.next :: worklist) target) :
@@ -582,6 +588,7 @@ theorem Reaches.of_allocateConstructor {state : State} {worklist objectFields : 
         · have lookup0 : state.heap holder = some object := by
             simpa [State.allocateConstructor, State.allocate, Heap.insert, same] using lookup
           exact .inr (.closureField reached lookup0 single payload member)
+  | arrayElement flag => cases flag
 
 /-- A constructor allocation keeps `OwnedSingleThreaded`: the new object has count 1 and the
 objects it reaches through its fields, the owned arguments, are kept. -/
@@ -605,8 +612,8 @@ theorem OwnedSingleThreaded.allocateConstructor {arguments owned : List Lean.FVa
   rw [List.filterMap_cons_some head, State.filterMap_read_write fresh, reads] at reaches
   have before : Reaches (state.allocateConstructor info objectFields).1
       (.heap state.next :: owned.filterMap state.read) address :=
-    Reaches.of_heap_eq (State.write_heap _ _ _) reaches
-  rcases Reaches.of_allocateConstructor before with same | reached
+    ReachesWith.of_heap_eq (State.write_heap _ _ _) reaches
+  rcases ReachesWith.of_allocateConstructor before with same | reached
   · subst same
     exact ⟨_, 1, State.allocateConstructor_lookup .., rfl⟩
   · rw [← values, ← List.filterMap_append] at reached
@@ -829,7 +836,7 @@ theorem OwnedPersistentReady.closedRead {owned borrowed persistent : List Lean.F
   rw [State.read_write] at borrowedRead
   split at borrowedRead
   · next same => exact absurd same (freshBorrowed borrowedId member)
-  · exact Reaches.of_heap_eq (state' := state) rfl
+  · exact ReachesWith.of_heap_eq (state' := state) rfl
       (ready.2.2.2.2.1 borrowedId member address borrowedRead)
 
 /-- A permutation of the owned locals keeps `OwnedPersistentReady`. -/
@@ -919,7 +926,7 @@ theorem OwnedPersistentReady.projection {owned borrowed persistent : List Lean.F
     have inBorrowed : borrowedId ∈ borrowed :=
       (List.mem_cons.mp member).resolve_left fun same => different (same ▸ rfl)
     rw [State.filterMap_read_write fresh]
-    exact Reaches.of_heap_eq (state' := state) rfl
+    exact ReachesWith.of_heap_eq (state' := state) rfl
       (ready.2.2.2.2.1 borrowedId inBorrowed address borrowedRead)
 
 /-- **A scalar write beside persistent locals.** A write of a value that is not a heap object to
@@ -939,7 +946,7 @@ theorem OwnedPersistentReady.write {owned borrowed persistent : List Lean.FVarId
   rw [State.read_write] at borrowedRead
   split at borrowedRead
   · exact absurd (Option.some.inj borrowedRead) (scalar address)
-  · exact Reaches.of_heap_eq (state' := state) rfl
+  · exact ReachesWith.of_heap_eq (state' := state) rfl
       (ready.2.2.2.2.1 borrowedId member address borrowedRead)
 
 /-- **The constructor step beside persistent locals.** `let x := ctor ys` of owned locals `ys`
@@ -1070,6 +1077,7 @@ theorem persistentCell_ready :
     induction reaches with
     | root member => cases member
     | field _ _ _ _ _ previous | closureField _ _ _ _ _ previous => exact previous
+    | arrayElement flag => cases flag
   · simp only [State.read, persistentCell, Option.some.injEq] at read
     subst read
     intro address equal
@@ -1098,6 +1106,7 @@ theorem persistentCell_ownedPersistentReady (writtenId : Lean.FVarId) :
       induction reaches with
       | root member => cases member
       | field _ _ _ _ _ previous | closureField _ _ _ _ _ previous => exact previous
+      | arrayElement flag => cases flag
     · simp only [persistentCell] at lookup ⊢
       split at lookup
       · next equal =>
@@ -1113,6 +1122,7 @@ theorem persistentCell_ownedPersistentReady (writtenId : Lean.FVarId) :
       induction reaches with
       | root member => cases member
       | field _ _ _ _ _ previous | closureField _ _ _ _ _ previous => exact previous
+      | arrayElement flag => cases flag
   have ready : OwnedPersistentReady [] [] [] persistentCell :=
     OwnedPersistentReady.of_countedArguments (owned := []) arguments
   refine ⟨arguments, fun single => ?_, ready, ready.closedRead (fun _ member => nomatch member)

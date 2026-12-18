@@ -12,9 +12,13 @@ import CertiLean.Source.Forall2
 
 The primitives of the source model (`Source.Model.Prim`) are the functions whose C body is a
 `static inline` function of `lean.h` or a header row. `Nat.shiftLeft`, `Nat.pow`, `Nat.gcd`,
-`Nat.log2` and `Nat.powMod` are neither: the C file calls the exported runtime functions
-`lean_nat_shiftl`, `lean_nat_pow`, `lean_nat_gcd`, `lean_nat_log2` and `lean_nat_powmod`
-(lean.h:1804-1809) as external declarations, on every tuple of arguments. This module gives their
+`Nat.log2` and `Nat.powMod` are neither. The C file calls `lean_nat_pow`, `lean_nat_gcd`,
+`lean_nat_log2` and `lean_nat_powmod`, exported runtime functions (lean.h:1879-1883), and
+`lean_nat_shiftl`, a `static inline` wrapper of `lean.h` (lean.h:1891-1908) that returns the
+shifted tagged number when the first argument is the tagged `0`, or when both arguments are tagged
+and the result is a tagged number, and otherwise calls the exported runtime function
+`lean_nat_big_shiftl` (lean.h:1877). None of the five is a header row: the checked program
+declares each as an external, called on every tuple of arguments. This module gives their
 source steps in a table outside `Source.primNames`, in the namespace of the model, as
 `ArrayCall.lean` does for the `Array` externs:
 

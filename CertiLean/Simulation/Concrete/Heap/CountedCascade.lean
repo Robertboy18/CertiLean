@@ -8,6 +8,7 @@ import CertiLean.Runtime.RefCount.RunCalls
 import CertiLean.Simulation.Concrete.Data.ReleaseCascade
 import CertiLean.Simulation.Concrete.Heap.CallLet
 import CertiLean.Simulation.Concrete.Heap.CountedOnceRead
+import CertiLean.Simulation.Concrete.Heap.CountedRelease
 import CertiLean.Simulation.Concrete.Heap.CountedSet
 import CertiLean.Simulation.Concrete.Heap.CountedSteps
 import CertiLean.Simulation.Concrete.Heap.DecrementCall
@@ -788,6 +789,411 @@ theorem countedDecLocalsRecursive
     nextRecursive
 
 end
+
+/--
+**The checked decrement that frees an object and every object its release reaches.** A
+nonpersistent single decrement `dec x 1 true false none`, emitted as `lean_dec(x)`, extends a
+simulation of its continuation `next` under the entry premises `CountsReady headroom`, `nextFact`
+and `extra` to one of the `dec` under `CountsReady headroom`, `fact` and `extra`, at every result
+relation, on the concrete model whose runtime includes the adapted `lean_is_scalar`
+(`IsScalarRuntimeLayer.extend base`) and the reference-count layer (`includes`), when at every
+state with `fact` the local `x` reads an object of single-threaded count 1 whose worklist
+`[.heap address]` is `ReleaseReady` (`ready`: every object that the release reaches is uncounted
+or a single-threaded constructor, or when `closures` holds a closure, whose count covers its
+references; at `closures = true`, `extra` relates the closures of the source heap to their blocks,
+`closureHeap`, so the deletion loop frees closures and drops their fixed arguments; when `scalars`
+holds, also a string or a scalar array, whose block has the header of its kind by `extra`,
+`scalarHeaders`, closed by `nofun` at `scalars = false`), and every
+source decrement of the value of `x` from a state with `fact` reaches a state with `nextFact`
+(`transport`). The
+target runs the heap path of `lean_dec`, whose `lean_dec_ref` reads the count 1 and calls
+`lean_dec_ref_cold`, whose deletion loop frees every object of the release whose count reaches
+zero (`GeneratedFunctionStateRelation.exists_coldRelease`,
+`DecRef.exists_decHeapColdExecution_of_coldRelease`), as the external contract
+`RefCountRuntimeLayer.ColdRelease` states it. The rest of the heap is framed: the cascade writes
+only counts of the objects that the release reaches and frees their blocks. `extra` is kept by
+count writes (`KeepsDecrement`), by the erasure of a heap object with the free of its block
+(`KeepsRelease`) and by target-only activity that preserves every existing block
+(`KeepsPreserveTarget`). The other premises are those of `countedCheckedDecFreeableRecursiveWith`,
+which frees one object only. It holds for every program, function and continuation.
+-/
+theorem countedCheckedDecCascadeRecursiveWith
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {base : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : CtorReleaseHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program (IsScalarRuntimeLayer.extend base)) → Prop}
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    (checkedProgramInput : program.input = certified.program)
+    (release :
+      GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate
+        LP64ClightContext.context runtimeHeader ids)
+    (includes : RefCountRuntimeLayer.Includes (IsScalarRuntimeLayer.extend base))
+    (objectLayout :
+      program.composites ids.projection.objectComposite =
+        some ids.projection.objectLayout)
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program (IsScalarRuntimeLayer.extend base))
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    {objectId : FVarId}
+    {next : Code .impure}
+    {headroom : Nat}
+    {fact nextFact : Runtime.State → Prop}
+    {closures scalars : Bool}
+    (ready :
+      ∀ {source : Runtime.State}, fact source →
+        ∃ address object, source.read objectId = some (.heap address) ∧
+          source.heap address = some object ∧
+            object.header.references = .singleThreaded 1 ∧
+              CertiLean.Runtime.ReleaseReady source [.heap address] closures false scalars)
+    (transport :
+      ∀ {source later : Runtime.State} {value : Runtime.Value},
+        fact source → source.read objectId = some value →
+          CertiLean.Runtime.ReferenceDecrement value 1 true false none source later →
+            nextFact later)
+    (extraDecrement : KeepsDecrement extra)
+    (extraRelease : KeepsRelease extra)
+    (extraPreserve : KeepsPreserveTarget extra)
+    (closureHeap :
+      closures = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
+        {memory : Memory.State}, extra allocation source memory →
+          ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
+        (IsScalarRuntimeLayer.extend base) primitives ids.projection directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation next
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra]))
+    (scalarHeaders :
+      scalars = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
+        {memory : Memory.State}, extra allocation source memory →
+          PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory := by
+      nofun) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
+      (IsScalarRuntimeLayer.extend base) primitives ids.projection directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation (.dec objectId 1 true false none next)
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
+    targetMemory sourceState located counts holds extraHolds sourceTyped rootExtension rootFrame
+    sourceExecution
+  obtain ⟨value, laterState, valueRead, decrementStep, nextExecution⟩ :=
+    (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp sourceExecution
+  obtain ⟨address, object, heapRead, lookup, single, releaseReady⟩ := ready holds
+  obtain rfl : value = .heap address := Option.some.inj (valueRead.symm.trans heapRead)
+  have synchronous :
+      CertiLean.Runtime.SynchronousRelease [.heap address] sourceState [] laterState := by
+    cases decrementRefinement.decrement decrementStep with
+    | genericHeap _ synchronous => exact synchronous
+  have reads : ∀ fvarId, laterState.read fvarId = sourceState.read fvarId :=
+    decrementRefinement.decrement_preserves_read decrementStep
+  rcases located.entry.lexicalEntry with ⟨lexicalEntry⟩
+  have inScope : lexicalEntry.scope.variables objectId := by
+    cases lexicalEntry.ready
+    assumption
+  let read := lexicalEntry.capturedReads.capture inScope valueRead
+  obtain
+      ⟨decrementStatement, childStatements, decrementEmission, childEmission,
+        parentEmission⟩ :=
+    located.entry.emissionReady.nonpersistentDecrement
+  have objectType : read.sourceSurfaceType = .leanObjectPointer :=
+    sourceTyped.surfaceType_of_object valueRead (by intro _ equality; cases equality)
+      read.argumentEmission
+  obtain ⟨statement_eq, functionLowering⟩ :=
+    DecRef.decrementCall_lowering release read.argumentEmission decrementEmission
+      loweringState
+  subst statement_eq
+  have argumentsLowering :=
+    ToClight.lower_single_local_expression_list LP64ClightContext.context loweringState
+      read.sourceBinding read.sourceName read.sourceSurfaceType read.sourceBindingLookup
+  have decMember :
+      (ids.dec,
+          .function (.internal (GeneratedMain.DataRuntimeHeaderClight.decFunction ids))) ∈
+        program.input.definitions := by
+    rw [checkedProgramInput]
+    exact certified.headerDefinition_mem release.decMember
+  have decRefMember :
+      (ids.decRef,
+          .function (.internal (GeneratedMain.DataRuntimeHeaderClight.decRefFunction ids))) ∈
+        program.input.definitions := by
+    rw [checkedProgramInput]
+    exact certified.headerDefinition_mem release.decRefMember
+  have getRcMember :
+      (ids.getRc,
+          .function (.internal (GeneratedMain.DataRuntimeHeaderClight.getRcFunction ids))) ∈
+        program.input.definitions := by
+    rw [checkedProgramInput]
+    exact certified.headerDefinition_mem release.getRcMember
+  have decRefColdMember :
+      (ids.decRefCold,
+          .function (CtorReleaseHeaderClight.decRefColdFundef LP64ClightContext.context ids)) ∈
+        program.input.definitions := by
+    rw [checkedProgramInput]
+    exact certified.headerDefinition_mem release.decRefColdMember
+  have isScalarMember :
+      (ids.isScalar, .function (CtorReleaseHeaderClight.isScalarFundef ids)) ∈
+        program.input.definitions := by
+    rw [checkedProgramInput]
+    exact certified.headerDefinition_mem release.isScalarMember
+  have relation := located.entry.invariant.state
+  obtain ⟨cascadeMemory, _, cascadeRelation, cascadeCounts, keeps, agree, frame, _, cold⟩ :=
+    GeneratedFunctionStateRelation.exists_coldRelease relation counts lookup single
+      (CertiLean.Runtime.ReleaseReadyExcept.nil_iff.mpr releaseReady) synchronous
+      (fun freed => closureHeap freed extraHolds) nofun
+      fun scalar => scalarHeaders scalar extraHolds
+  obtain ⟨⟨rc, count, encodes⟩, _, _⟩ := counts _ _ lookup
+  rw [single] at encodes
+  have one : rc = 1 := by
+    rw [CertiLean.Runtime.RcModel.toInt_eq_iff, Int32.toInt_one]
+    simpa using encodes.2
+  subst one
+  have cascadeNext : cascadeMemory.nextBlock = targetMemory.nextBlock :=
+    cascadeRelation.runtime.targetNext_eq.trans relation.runtime.targetNext_eq.symm
+  obtain ⟨finalMemory, ⟨⟨_, _, execution⟩⟩, preservation⟩ :=
+    DecRef.exists_decHeapColdExecution_of_coldRelease program _ includes
+      (DecRef.objectPointerType_eq release) objectLayout namesNodup getRcMember
+      decRefColdMember decRefMember isScalarMember
+      (DecRef.freshIdentifier_ne_identifier release.secondCallTemporaryIdentifier_eq
+        release.objectParameterIdentifier_eq)
+      (DecRef.freshIdentifier_ne_identifier release.callTemporaryIdentifier_eq
+        release.objectParameterIdentifier_eq)
+      (LP64ClightContext.sourceIdentifiersInjective.identifiers_ne (by decide)
+        release.getRcIdentifier_eq release.objectParameterIdentifier_eq)
+      (LP64ClightContext.sourceIdentifiersInjective.identifiers_ne (by decide)
+        release.decRefColdIdentifier_eq release.objectParameterIdentifier_eq)
+      (LP64ClightContext.sourceIdentifiersInjective.identifiers_ne (by decide)
+        release.decRefIdentifier_eq release.objectParameterIdentifier_eq)
+      (LP64ClightContext.sourceIdentifiersInjective.identifiers_ne (by decide)
+        release.isScalarIdentifier_eq release.objectParameterIdentifier_eq)
+      (fun _ => IsScalarRuntimeLayer.heap_external _) (relation.runtime.heapBlockValid lookup)
+      count (by decide) (by decide) cascadeNext cold
+  obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
+    cascadeRelation.preserveTarget preservation
+  have allocationAvoids : allocation.embedding.Avoids reserved :=
+    rootExtension.avoids rootAvoids fun block isReserved =>
+      Nat.lt_of_lt_of_le (reservedValid block isReserved) rootBelow
+  have callFrame : targetMemory.PreservesReservedBlocks reserved finalMemory :=
+    (frame reserved (relation.runtime.avoidsLive allocationAvoids)).trans
+      (preservation.preservesReservedBlocks fun block member => by
+        have validBefore := rootFrame.validBlock (reservedValid block member)
+        unfold Memory.State.validBlock at validBefore ⊢
+        rw [cascadeNext]
+        exact validBefore)
+  obtain ⟨child⟩ :=
+    nextRecursive reservedValid rootAvoids rootBelow localsUnreserved
+      (located.afterDecrement reads agree cascadeRelation.callerLocals extension preservation
+        laterRelation parentEmission childEmission functionLowering argumentsLowering)
+      (cascadeCounts.preserveTarget cascadeRelation.runtime extension preservation)
+      (transport holds valueRead (decrementRefinement.decrement decrementStep))
+      (extraPreserve cascadeRelation.runtime extension preservation
+        (keeps extra extraDecrement extraRelease extraHolds))
+      (sourceTyped.ofReads reads)
+      (rootExtension.trans extension) (rootFrame.trans callFrame) nextExecution
+  have childStatements_eq : childStatements = child.simulation.surfaceStatements :=
+    Except.ok.inj (childEmission.symm.trans child.simulation.emission)
+  subst childStatements_eq
+  have pointer : read.targetValue = .pointer (allocation.embedding address) Offset.zero :=
+    (EmbeddedValueRelation.heap_iff.mp read.valueRelated).2
+  have arguments :
+      ClightSemantics.EvalExprList (clightModel program (IsScalarRuntimeLayer.extend base))
+        targetLocals targetTemps targetMemory
+        [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
+        [ids.projection.objectPointerType]
+        [.pointer (allocation.embedding address) Offset.zero] := by
+    rw [← DecRef.objectPointerType_eq release, ← pointer]
+    exact
+      ClightSemantics.EvalExprList.cons read.evaluation
+        (read.toTargetRead.objectPointerCast
+          objectType)
+        (ClightSemantics.EvalExprList.nil
+          (model := clightModel program (IsScalarRuntimeLayer.extend base))
+          (locals := targetLocals) (temps := targetTemps) (memory := targetMemory))
+  have localAbsent : targetLocals ids.dec = none :=
+    located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+      (functionNames.runtimeIdentifierAbsent "lean_dec" ids.dec
+        (OwnershipDecrementFunctionNames.generatedNameSeparation true none)
+        release.decIdentifier_eq))
+  have callSteps :=
+    DecRef.unaryVoidCall_steps_of_member program (IsScalarRuntimeLayer.extend base)
+      namesNodup decMember
+      (GeneratedMain.Clight1Execution.RefCount.decFunction_type ids)
+      (caller := lowered.function)
+      (continuation :=
+        .sequence
+          (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ []))
+          executionContinuation)
+      localAbsent arguments (execution.callee targetLocals targetTemps)
+  have statementSteps :=
+    ClightSemantics.Steps.cons ClightSemantics.Step.sequence
+      (ClightSemantics.Steps.cons ClightSemantics.Step.skipSequence callSteps)
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.decrement valueRead decrementStep child.simulation.sourceExecution) parentEmission
+      (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
+        loweringState loweringState _ _ _ _ functionLowering argumentsLowering)
+      statementSteps (by intro equality; cases equality)⟩
+
+/--
+**The checked decrement whose last reference frees one object or a cascade.** A nonpersistent
+single decrement `dec x 1 true false none`, emitted as `lean_dec(x)`, extends a simulation of its
+continuation `next` under `CountsReady headroom`, `nextFact` and `extra` to one of the `dec` under
+`CountsReady headroom`, `fact` and `extra`, when at every entry with `fact` and `extra` an object
+of a final count that `x` reads is either one that the final `lean_dec` frees alone (`Freeable`:
+a constructor whose object fields stay alive, or a big number with its header;
+`countedCheckedDecFreeableRecursiveWith`), or an object of single-threaded count 1 whose worklist
+`[.heap address]` is `ReleaseReady ... closures false scalars` (with `closureHeap` when `closures`
+holds and `scalarHeaders` when `scalars` holds), which
+the deletion loop frees together with every object of
+its release whose count reaches zero (`countedCheckedDecCascadeRecursiveWith`). Each state takes
+the step of its case (`CountedLocatedRecursiveWith.of_casesWith`). The other premises are those of
+the two steps. It holds for every program, function and continuation.
+-/
+theorem countedCheckedDecFreeingRecursiveWith
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {base : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : CtorReleaseHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program (IsScalarRuntimeLayer.extend base)) → Prop}
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    (checkedProgramInput : program.input = certified.program)
+    (release :
+      GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate
+        LP64ClightContext.context runtimeHeader ids)
+    (includes : RefCountRuntimeLayer.Includes (IsScalarRuntimeLayer.extend base))
+    (objectLayout :
+      program.composites ids.projection.objectComposite =
+        some ids.projection.objectLayout)
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program (IsScalarRuntimeLayer.extend base))
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    {objectId : FVarId}
+    {next : Code .impure}
+    {headroom : Nat}
+    {fact nextFact : Runtime.State → Prop}
+    {closures scalars : Bool}
+    (heapCase :
+      ∀ {reservedBlocks : Block → Prop} {allocation : BlockAllocation}
+        {source : Runtime.State} {memory : Memory.State} {address : SourceAddress}
+        {object : Runtime.HeapObject},
+        AllocationStateRelation ids.projection reservedBlocks allocation source memory →
+          fact source → extra allocation source memory →
+            source.read objectId = some (.heap address) → source.heap address = some object →
+              object.header.references.Final →
+                (∃ heapFields, Freeable allocation source memory heapFields address object) ∨
+                  object.header.references = .singleThreaded 1 ∧
+                    CertiLean.Runtime.ReleaseReady source [.heap address] closures false
+                      scalars)
+    (transport :
+      ∀ {source later : Runtime.State} {value : Runtime.Value},
+        fact source → source.read objectId = some value →
+          CertiLean.Runtime.ReferenceDecrement value 1 true false none source later →
+            nextFact later)
+    (extraDecrement : KeepsDecrement extra)
+    (extraRelease : KeepsRelease extra)
+    (extraPreserve : KeepsPreserveTarget extra)
+    (closureHeap :
+      closures = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
+        {memory : Memory.State}, extra allocation source memory →
+          ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
+        (IsScalarRuntimeLayer.extend base) primitives ids.projection directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation next
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra]))
+    (scalarHeaders :
+      scalars = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
+        {memory : Memory.State}, extra allocation source memory →
+          PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory := by
+      nofun) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
+      (IsScalarRuntimeLayer.extend base) primitives ids.projection directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation (.dec objectId 1 true false none next)
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  let cascades : Runtime.State → Prop := fun source =>
+    ∃ address object, source.read objectId = some (.heap address) ∧
+      source.heap address = some object ∧
+        object.header.references = .singleThreaded 1 ∧
+          CertiLean.Runtime.ReleaseReady source [.heap address] closures false scalars
+  CountedLocatedRecursiveWith.of_casesWith (rest := [extra])
+    (first := fun source => fact source ∧ ¬ cascades source)
+    (second := fun source => fact source ∧ cascades source)
+    (fun source holds =>
+      (Classical.em (cascades source)).elim (fun yes => .inr ⟨holds, yes⟩)
+        (fun no => .inl ⟨holds, no⟩))
+    (countedCheckedDecFreeableRecursiveWith
+      (fact := fun source => fact source ∧ ¬ cascades source)
+      decrementRefinement checkedProgramInput release includes objectLayout namesNodup
+      functionNames
+      (fun relation holds extraHolds read lookup final =>
+        (heapCase relation holds.1 extraHolds read lookup final).elim id
+          fun ⟨single, ready⟩ => absurd ⟨_, _, read, lookup, single, ready⟩ holds.2)
+      (fun holds read decrement => transport holds.1 read decrement)
+      extraDecrement extraRelease extraPreserve nextRecursive)
+    (countedCheckedDecCascadeRecursiveWith (fact := fun source => fact source ∧ cascades source)
+      decrementRefinement checkedProgramInput release includes objectLayout namesNodup
+      functionNames (fun holds => holds.2)
+      (fun holds read decrement => transport holds.1 read decrement)
+      extraDecrement extraRelease extraPreserve closureHeap nextRecursive scalarHeaders)
 
 end LocatedEntryRelation
 

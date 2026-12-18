@@ -188,12 +188,15 @@ at every address or value of the statics (the claim is the head of the statement
 binders), and from the initial memory `ArrayGroundStringInitialRuns` and
 `ArrayGroundValueInitialRuns`, and the claims of the calls of
 the exported `Nat` runtime functions `NatCallRefines`, `NatModuleCallRefines` and
-`ModelCallRefinesAt`, and the claims of the modules with checked drops, which are
+`ModelCallRefinesAt`, the claims of the reads of a byte array `ByteArrayCallRefines` and
+`ByteArrayModuleCallRefines`, and the claims of the modules with checked drops, which are
 `CountedDropsModuleCallRefinesAtPrims` or `ContractModuleCallRefinesOn` at some arguments:
 `CountedDropsModuleCallRefines`, `HeaderCountedDropsModuleCallRefines`,
 `Closing.Input.CountedDropsNatArithModuleCallRefines`,
 `HeaderCountedDropsNatArithModuleCallRefines`, `Closing.Input.CountedDropsNatCallModuleCallRefines`,
 `Closing.Input.CountedDropsIntArithModuleCallRefines`,
+`Closing.Input.CountedDropsNatIntArithModuleCallRefines`,
+`Closing.Input.CountedDropsNatCallIntArithModuleCallRefines`,
 `DeepSetsModuleCallRefines`, `HeaderDeepSetsModuleCallRefines`,
 `DeepSetsNatArithModuleCallRefines` and `HeaderDeepSetsNatArithModuleCallRefines`, and with ground
 statics and once cells `CountedDropsTablesModuleCallRefines`,
@@ -206,7 +209,9 @@ statics and once cells `CountedDropsTablesModuleCallRefines`,
 `HeaderCountedMarkedIntArithTablesModuleCallRefines`, which are
 `CountedDropsWarmModuleCallRefinesOn` at every map of values of the cells, and the claim of the
 covered route with reset blocks at the arguments of the parameters that are not void
-`CoveredJoinsPresentEntryRefines` and its scalar form `CoveredScalarJoinsPresentEntryRefines`. Every
+`CoveredJoinsPresentEntryRefines` and its scalar form `CoveredScalarJoinsPresentEntryRefines`, and
+the claim of the covered read routes `ReadCallRefines`, whose outcome `CoveredCallAbove` runs the
+C function from the arguments of the parameters that are not void. Every
 other claim relates the argument values of the C function to the arguments of all of the
 parameters, and the C function of a declaration with a void parameter has no C parameter at it
 (`emitDefinitionParameters`), so there no argument values meet that premise and such a claim holds
@@ -228,11 +233,14 @@ def nonvoidClaims : List Name :=
     ``CountedArrayCallRefines, ``CountedArrayModuleCallRefines, ``ArrayGroundCallRefines,
     ``ArrayStaticCallRefines, ``ArrayGroundStringInitialRuns, ``ArrayGroundValueInitialRuns,
     ``ArrayStaticModuleCallRefines, ``CountedArrayStaticModuleCallRefines,
-    ``NatCallRefines, ``NatModuleCallRefines, ``ModelCallRefinesAt, ``CountedDropsModuleCallRefines,
+    ``NatCallRefines, ``NatModuleCallRefines, ``ModelCallRefinesAt, ``ByteArrayCallRefines,
+    ``ByteArrayModuleCallRefines, ``CountedDropsModuleCallRefines,
     ``HeaderCountedDropsModuleCallRefines, ``Closing.Input.CountedDropsNatArithModuleCallRefines,
     ``HeaderCountedDropsNatArithModuleCallRefines,
     ``Closing.Input.CountedDropsNatCallModuleCallRefines,
-    ``Closing.Input.CountedDropsIntArithModuleCallRefines, ``DeepSetsModuleCallRefines,
+    ``Closing.Input.CountedDropsIntArithModuleCallRefines,
+    ``Closing.Input.CountedDropsNatIntArithModuleCallRefines,
+    ``Closing.Input.CountedDropsNatCallIntArithModuleCallRefines, ``DeepSetsModuleCallRefines,
     ``HeaderDeepSetsModuleCallRefines, ``DeepSetsNatArithModuleCallRefines,
     ``HeaderDeepSetsNatArithModuleCallRefines, ``CountedDropsTablesModuleCallRefines,
     ``CountedDropsNatArithTablesModuleCallRefines, ``CountedDropsNatAbsTablesModuleCallRefines,
@@ -243,11 +251,26 @@ def nonvoidClaims : List Name :=
     ``HeaderCountedMarkedIntArithTablesModuleCallRefines,
     ``CountedDropsNatIntArithTablesModuleCallRefines,
     ``CompCert.V318.Concrete.Runtime.CoveredJoinsPresentEntryRefines,
-    ``CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines]
+    ``CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines,
+    ``CompCert.V318.Concrete.Runtime.ReadCallRefines]
+
+/--
+The head constant of the claim `type` of a refinement theorem: past its binders and premises, past
+an existential (`∃ x, body` names the head of `body`) and past the conjuncts before the last one
+(`a ∧ b` names the head of `b`). The claim of the covered read route is
+`∀ value, cells → ∃ signature, ... ∧ ReadCallRefines ...`, named `ReadCallRefines`.
+-/
+partial def claimHead (type : Expr) : Option Name :=
+  let body := type.getForallBody.consumeMData
+  match body.getAppFn.constName?, body.getAppArgs with
+  | some ``Exists, #[_, .lam _ _ inner _] => claimHead inner
+  | some ``And, #[_, right] => claimHead right
+  | head, _ => head
 
 /--
 `certified`, when the declaration `f` of `recording` has no void parameter or `certified` is a
-refinement theorem whose claim (past its binders) is one of `nonvoidClaims`, with no other
+refinement theorem whose claim (`claimHead`: past its binders, existentials and all conjuncts but
+the last) is one of `nonvoidClaims`, with no other
 certificate; otherwise the rejection in S that names the void parameter and the claim of the route
 (`voidParameter`).
 -/
@@ -256,9 +279,10 @@ def voidParameterCheck (f : Name) (recording : Recording) (certified : Certified
   unless recording.localDeclarations.any fun declaration =>
       declaration.name == f && declaration.params.any (·.type.isVoid) do
     return certified
-  let claim :=
-    (← getConstInfo certified.refines).type.getForallBody.consumeMData.getAppFn.constName?
-  if certified.kind == .refines && claim.any nonvoidClaims.contains && certified.returns?.isNone &&
+  let type := (← getConstInfo certified.refines).type
+  let claim := type.getForallBody.consumeMData.getAppFn.constName?
+  if certified.kind == .refines && (claimHead type).any nonvoidClaims.contains &&
+      certified.returns?.isNone &&
       certified.returnsAtCalls?.isNone && certified.returnsValue?.isNone &&
       certified.total?.isNone then
     return certified

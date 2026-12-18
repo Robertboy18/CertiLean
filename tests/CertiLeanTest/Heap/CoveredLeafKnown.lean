@@ -51,7 +51,7 @@ example :
       CertiLean.Runtime.Payload.Leaf (.constructor objectFields usizeFields scalarBytes)) ∧
       ∀ payload, CertiLean.Runtime.Payload.Leaf payload → payload.Cascades false true :=
   ⟨fun _ _ _ => .inl ⟨_, _, _, rfl⟩, fun _ payload =>
-    payload.elim .inl fun big => .inr (.inr ⟨rfl, big⟩)⟩
+    payload.elim .inl fun big => .inr (.inr (.inl ⟨rfl, big⟩))⟩
 
 /-- The entry premise of `LocatedEntryRelation.coveredKindCallLetRecursiveWith` at `Payload.Leaf`
 is `LeafCovered` for the owned locals and the frame. -/

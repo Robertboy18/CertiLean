@@ -32,6 +32,10 @@ runtime functions (`Source.Model.NatCallOp`, the explicit trusted contracts
   for a module whose bodies may make self tail calls (`Closing.Input.ContractModuleCalleesReady`
   at `tails = true`), with distinct declaration and parameter names, from
   `Closing.Input.countedDropsModuleTailsCallRefinesOverNats`.
+* `Closing.Input.contractModuleFunctionsNat_eq_none`: the function map of the contract module
+  route with the Nat arithmetic maps no name that no contract lookup finds, whose canonical name is
+  not `Int.ofNat`, and that neither the declaration, nor a member, nor a link, nor a kind of the
+  selection has.
 * `Closing.Input.contractModuleFunctionsNat_natCallOp`: the premise `natFunctions` of that claim,
   for every function map of the contract module route with the Nat arithmetic whose declaration,
   members and links have no name of the table (`selectedFunctions_natCallOp`,
@@ -143,10 +147,43 @@ theorem contractSources_natCallOp (op : Source.Model.NatCallOp) :
       decide (Source.canonical op.name ≠ ``Int.ofNat)) = true := by
   cases op <;> decide +kernel
 
+/-- **The function map of the contract module route with the Nat arithmetic at a name that nothing
+has.** No contract lookup finds `name` and its canonical name is not `Int.ofNat` (`sources`, a
+Boolean test), it is not the name of the declaration (`notOwn`) nor of a member (`notMember`), no
+link has it (`unlinked`) and no kind of the selection `natSelected` maps it (`unselected`): the
+function map maps it to nothing, for every selection and both values of `intSelected`. -/
+theorem contractModuleFunctionsNat_eq_none {members : List Input}
+    {links : List (Name × Clight.Function)} {selection : ContractSelection} {intSelected : Bool}
+    {intIds : NatToIntClight.Identifiers} {natSelected : List NatArithClight.Kind} {name : Name}
+    (sources :
+      ((Contract.NatComparison.ofSource? name).isNone &&
+        (Contract.OfNat.ofSource? name).isNone && (Contract.OfNat.intOfSource? name).isNone &&
+        (Contract.OfNat.ofIntSource? name).isNone &&
+        (Contract.OfBitVec.ofBitVecSource? name).isNone &&
+        decide (Source.canonical name ≠ ``Int.ofNat)) = true)
+    (notOwn : name ≠ input.declaration.name)
+    (notMember : ∀ member ∈ members, member.declaration.name ≠ name)
+    (unlinked : links.lookup name = none)
+    (unselected : NatArithRun.selectedFunctions natSelected name = none) :
+    input.contractModuleFunctionsNat members links selection intSelected intIds natSelected
+      name = none := by
+  obtain ⟨⟨⟨⟨⟨comparison, ofNat⟩, intOfNat⟩, ofInt⟩, ofBitVec⟩, notInt⟩ := by
+    simpa only [Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] using sources
+  have own : input.functions name = none := ite_eq_right fun same => notOwn same
+  have member : moduleFunctions members name = none :=
+    moduleFunctions_eq_none fun other otherMem same => notMember other otherMem same
+  cases intSelected <;>
+  simp only [contractModuleFunctionsNat, contractModuleFunctions, contractFunctionsTied,
+    contractFunctions, Contract.NatComparison.functions, Contract.OfNat.functions,
+    Contract.OfNat.ofIntFunctions, Contract.OfBitVec.ofBitVecFunctions,
+    Contract.IntOfNat.functions, Bool.cond_true, Bool.cond_false, comparison, ofNat, intOfNat,
+    ofInt, ofBitVec, notInt, Option.filter_none, Option.map_none, own, member, unlinked,
+    unselected, Option.or_none, ↓reduceIte]
+
 /-- The function map of the contract module route with the Nat arithmetic maps no operation of the
 table of the exported `Nat` runtime functions when neither the declaration (`notOwn`), nor a member
 (`notMember`), nor a link (`unlinked`, a Boolean test) has the name of one, for every selection and
-both values of `intSelected`: the premise `natFunctions` of
+both values of `intSelected` (`contractModuleFunctionsNat_eq_none`): the premise `natFunctions` of
 `CalleeEntryReady.countedDropsNatCallModuleCallRefines_linked`. -/
 theorem contractModuleFunctionsNat_natCallOp {members : List Input}
     {links : List (Name × Clight.Function)} {selection : ContractSelection} {intSelected : Bool}
@@ -157,27 +194,15 @@ theorem contractModuleFunctionsNat_natCallOp {members : List Input}
     (unlinked : (Source.Model.NatCallOp.all.all fun op => (links.lookup op.name).isNone) = true)
     (op : Source.Model.NatCallOp) :
     input.contractModuleFunctionsNat members links selection intSelected intIds natSelected
-      op.name = none := by
-  obtain ⟨⟨⟨⟨⟨comparison, ofNat⟩, intOfNat⟩, ofInt⟩, ofBitVec⟩, notInt⟩ := by
-    simpa only [Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] using
-      contractSources_natCallOp op
+      op.name = none :=
   have named : op.name ∈ Source.Model.NatCallOp.all.map Source.Model.NatCallOp.name :=
     List.mem_map.mpr ⟨op, Source.Model.NatCallOp.mem_all op, rfl⟩
-  have own : input.functions op.name = none :=
-    ite_eq_right fun same : op.name = input.declaration.name => notOwn (same ▸ named)
-  have member : moduleFunctions members op.name = none :=
-    moduleFunctions_eq_none fun other otherMem (same : other.declaration.name = op.name) =>
-      notMember other otherMem (same ▸ named)
-  have link : links.lookup op.name = none :=
-    Option.isNone_iff_eq_none.mp
-      (List.all_eq_true.mp unlinked op (Source.Model.NatCallOp.mem_all op))
-  cases intSelected <;>
-  simp only [contractModuleFunctionsNat, contractModuleFunctions, contractFunctionsTied,
-    contractFunctions, Contract.NatComparison.functions, Contract.OfNat.functions,
-    Contract.OfNat.ofIntFunctions, Contract.OfBitVec.ofBitVecFunctions,
-    Contract.IntOfNat.functions, Bool.cond_true, Bool.cond_false, comparison, ofNat, intOfNat,
-    ofInt, ofBitVec, notInt, Option.filter_none, Option.map_none, own, member, link,
-    selectedFunctions_natCallOp, Option.or_none, ↓reduceIte]
+  contractModuleFunctionsNat_eq_none (contractSources_natCallOp op)
+    (fun same => notOwn (same ▸ named))
+    (fun other otherMem same => notMember other otherMem (same ▸ named))
+    (Option.isNone_iff_eq_none.mp
+      (List.all_eq_true.mp unlinked op (Source.Model.NatCallOp.mem_all op)))
+    (selectedFunctions_natCallOp natSelected op)
 
 /-- `CountedDropsModuleCallRefinesAtPrims` at the source model with the calls of the table of the
 exported `Nat` runtime functions over the runtime of the closed theorems `dispatcher program` with

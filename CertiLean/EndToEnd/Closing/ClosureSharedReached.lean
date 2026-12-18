@@ -53,21 +53,18 @@ for every program:
   `HeapBudget.of_heap`, `HeapBudget.of_counts`, `HeapBudget.allocate` (an object of count 1) and
   `HeapBudget.increment` (the budget of an increment is its count); `HeapBudget.bounded`: a
   budget `extra` of a call gives the premise `bounded` of `ClosureSharedReached.returned`;
-* `Primitives.Budgeted primitives`: every primitive step has a budget; `Exec.heapBudget`: then
-  every run of every code in `model primitives` has one (a budget of the run, not of the code: a
-  join point entered again spends its increments again); `Source.Model.prims_budgeted`: the
-  source primitives are budgeted (`LiteralEvaluation.heapBudget`, `BoxEvaluation.heapBudget`,
-  `UnboxEvaluation.heapBudget`, `ReferenceDecrement.heapBudget`, `DeleteObject.heapBudget`, with
-  `ConstructorReleaseFields.heapCountsAtMost`, and `Source.Model.Prim.heapBudget` for the
-  modeled externs, with `Source.Model.NatAbsKept.heapBudget`);
-  `Primitives.Budgeted.withPartialApply` (`closurePartialApply.heapBudget`),
-  `Primitives.Budgeted.withApplyClosure` and `Primitives.Budgeted.closeCallsAt`: the closed models
-  of every program are budgeted when their primitives are, so every run of the closed source
-  model of every program has a budget; `HeapBudget.ofCall`: a call that runs a body from the
-  frame of its caller has the budget of the body run, which gives the premise `bounded` of
-  `ClosureSharedReached.exists_returnRun` with `HeapBudget.bounded`;
-  `saturatingApplyClosure.heapBudget` (with `Increments.heapBudget`) and
-  `MatchedApplyClosure.heapBudget`: closure applications have budgets when their calls do;
+  `HeapBudget.mono` (a larger amount) and `HeapBudget.zero_trans`; every pair of states has the
+  budget `2 ^ 31`, so only a fixed amount bounds a count;
+* the fixed budgets of the source steps: `LiteralEvaluation.heapBudget`,
+  `BoxEvaluation.heapBudget`, `UnboxEvaluation.heapBudget`, `ReferenceDecrement.heapBudget`,
+  `DeleteObject.heapBudget` and `closurePartialApply.heapBudget` (budget 0, with
+  `ConstructorReleaseFields.heapCountsAtMost`), `Source.Model.Prim.heapBudget` (budget 1 for
+  every modeled extern, with `Source.Model.NatAbsKept.heapBudget`) and `Increments.heapBudget`
+  (its length); the budget of a whole run at a cost that the run fixes is in
+  EndToEnd/Closing/RunCost.lean (`RunCost.heapBudget`); `HeapBudget.call`: a call that runs a
+  body from the frame of its caller has the budget of the body run, at the same amount, which
+  gives the premise `bounded` of `ClosureSharedReached.exists_returnRun` with
+  `HeapBudget.bounded` whenever the caller bounds that amount;
 * `ClosureSharedReached.counts`: every object of the source heap is single-threaded with a count
   at most `1 + increments`, and lies below the frontier, while `1 + increments < 2 ^ 31`;
 * `ClosureSharedReached.countsFit`: `CountsFit room` when `1 + increments + room < 2 ^ 31`;
@@ -105,8 +102,8 @@ for every program:
   with a strict `LocalsRunReady`), the source return taken from the body run itself; its count
   bound premise follows when every terminating execution of the body from a heap within the count
   bound ends in a single-threaded heap (`ClosureSharedReached.runBounded`);
-  `ClosureSharedReached.exists_returnBudget`: with that premise derived when the closure
-  applications have budgets, for the budget `extra` of the body run (`HeapBudget.ofCall`);
+  `ClosureSharedReached.returnBudget`: with that premise derived from a budget `extra` of the body
+  run that the caller gives and bounds (`HeapBudget.call`);
   `ClosureSharedReached.exists_returnReady`: with released closures, so does a run from a memory
   whose roots are all the arguments, when the body runs keep worklists ready (`CallsKeepReady`,
   which `RunCallTarget.bodyRuns_keepsReadyWith` derives from the law of the body,
@@ -454,8 +451,12 @@ theorem _root_.CertiLean.Runtime.SynchronousRelease.heapCountsAtMost {bound : Na
 
 /-- `HeapBudget spent state later`: from every count bound `bound ≥ 1` of `state` with
 `bound + spent < 2 ^ 31`, the counts of `later` are at most `bound + spent` (`HeapCountsAtMost`).
-A step or run from `state` to `later` with this budget raises the counts by at most `spent`
-in total. -/
+It bounds counts only below saturation: at `2 ^ 31 ≤ 1 + spent` it asks nothing, so every pair of
+states has the budget `2 ^ 31`, and a budget whose amount is only known to exist bounds no count.
+The amounts here are fixed: by the step (`HeapBudget.increment` spends its count, the modeled
+externs spend at most 1, `Source.Model.Prim.heapBudget`), or by a cost derivation of the run
+(`RunCost.heapBudget`, EndToEnd/Closing/RunCost.lean), and a caller bounds them
+(`HeapBudget.call`, `HeapBudget.bounded`, `ClosureSharedReached.returnBudget`). -/
 def HeapBudget (spent : Nat) (state later : CertiLean.Runtime.State) : Prop :=
   ∀ bound, 1 ≤ bound → bound + spent < 2 ^ 31 → HeapCountsAtMost bound state →
     HeapCountsAtMost (bound + spent) later
@@ -471,6 +472,18 @@ theorem HeapBudget.trans {first second : Nat} {state middle later : CertiLean.Ru
     HeapBudget (first + second) state later := fun bound positive room counts => by
   rw [← Nat.add_assoc]
   exact after (bound + first) (by omega) (by omega) (before bound positive (by omega) counts)
+
+/-- A budget holds at every larger amount (`HeapCountsAtMost.mono`). -/
+theorem HeapBudget.mono {small large : Nat} {state later : CertiLean.Runtime.State}
+    (budget : HeapBudget small state later) (le : small ≤ large) : HeapBudget large state later :=
+  fun bound positive room counts =>
+    (budget bound positive (by omega) counts).mono (Nat.add_le_add_left le bound)
+
+/-- A step of budget 0 followed by a run of budget `spent` has the budget `spent`. -/
+theorem HeapBudget.zero_trans {spent : Nat} {state middle later : CertiLean.Runtime.State}
+    (before : HeapBudget 0 state middle) (after : HeapBudget spent middle later) :
+    HeapBudget spent state later := by
+  simpa only [Nat.zero_add] using before.trans after
 
 /-- A step that keeps every count bound `bound ≥ 1` has the budget 0. -/
 theorem HeapBudget.of_counts {state later : CertiLean.Runtime.State}
@@ -503,120 +516,23 @@ theorem HeapBudget.bounded {increments extra : Nat} {state later : CertiLean.Run
   rw [← Nat.add_assoc] at room ⊢
   exact budget _ (by omega) room counts
 
-/-- `primitives.Budgeted`: every step of the primitives `primitives` has a count budget
-(`HeapBudget`), whatever its arguments. -/
-structure _root_.CertiLean.Runtime.Primitives.Budgeted
-    (primitives : CertiLean.Runtime.Primitives) : Prop where
-  /-- Literals have a budget. -/
-  literal : ∀ {literal state later result}, primitives.literal literal state later result →
-    ∃ spent, HeapBudget spent state later
-  /-- Calls have a budget. -/
-  call : ∀ {name arguments state later result},
-    primitives.call name arguments state later result → ∃ spent, HeapBudget spent state later
-  /-- Partial applications have a budget. -/
-  partialApply : ∀ {name arguments state later result},
-    primitives.partialApply name arguments state later result →
-      ∃ spent, HeapBudget spent state later
-  /-- Closure applications have a budget. -/
-  applyClosure : ∀ {closure arguments state later result},
-    primitives.applyClosure closure arguments state later result →
-      ∃ spent, HeapBudget spent state later
-  /-- Resets have a budget. -/
-  reset : ∀ {fields object state later result}, primitives.reset fields object state later result →
-    ∃ spent, HeapBudget spent state later
-  /-- Reuses have a budget. -/
-  reuse : ∀ {object info updateHeader arguments state later result},
-    primitives.reuse object info updateHeader arguments state later result →
-      ∃ spent, HeapBudget spent state later
-  /-- Boxing has a budget. -/
-  box : ∀ {type value state later result}, primitives.box type value state later result →
-    ∃ spent, HeapBudget spent state later
-  /-- Unboxing has a budget. -/
-  unbox : ∀ {type value state later result}, primitives.unbox type value state later result →
-    ∃ spent, HeapBudget spent state later
-  /-- Decrements have a budget. -/
-  decrement : ∀ {value count check persistent objects state later},
-    primitives.decrement value count check persistent objects state later →
-      ∃ spent, HeapBudget spent state later
-  /-- Deletions have a budget. -/
-  delete : ∀ {value state later}, primitives.delete value state later →
-    ∃ spent, HeapBudget spent state later
-
-/-- **Every run has a count budget.** Every run of every code in the model of primitives whose
-steps have count budgets (`Primitives.Budgeted`), in every join environment, has a count budget
-from its first state to its last (`HeapBudget`): the steps that the model defines have one (writes,
-projections and sharing tests keep the heap and the frontier, a constructor allocates a count 1,
-`HeapCountsAtMost.constructorAllocation`, field and tag updates keep the counts,
-`HeapCountsAtMost.replaceObject`, and an increment by `count` spends `count`,
-`HeapCountsAtMost.increment`), and budgets add (`HeapBudget.trans`, through `Exec.keeps`). The
-budget is a measure of the run, not of the code: a join point that is entered again spends its
-increments again. For every program, code and run. -/
-theorem _root_.CertiLean.Exec.heapBudget {primitives : CertiLean.Runtime.Primitives}
-    (budgeted : primitives.Budgeted) {joins : JoinEnv} {state : CertiLean.Runtime.State}
-    {code : Code .impure} {result : ExecResult (CertiLean.Runtime.model primitives)}
-    (execution : Exec (CertiLean.Runtime.model primitives) joins state code result) :
-    ∃ spent, HeapBudget spent state result.state := by
-  have same : ∀ {state : CertiLean.Runtime.State}, ∃ spent, HeapBudget spent state state :=
-    ⟨0, HeapBudget.of_heap rfl rfl⟩
-  refine (CertiLean.Exec.keeps (rt := CertiLean.Runtime.model primitives) (fun _ => True)
-    (fun state later => ∃ spent, HeapBudget spent state later) (fun _ => same)
-    (fun ⟨_, first⟩ ⟨_, second⟩ => ⟨_, first.trans second⟩)
-    (fun _ _ _ => ⟨trivial, 0, HeapBudget.of_heap rfl rfl⟩) ?_
-    (fun set _ => ⟨trivial, 0, fun _ _ _ counts => by
-      cases set; exact counts.replaceObject ‹_› (by
-        unfold CertiLean.Runtime.HeapObject.withObjectField; split <;> rfl)⟩)
-    (fun set _ => ⟨trivial, 0, fun _ _ _ counts => by
-      cases set; exact counts.replaceObject ‹_› (by
-        unfold CertiLean.Runtime.HeapObject.withUSizeField; split <;> rfl)⟩)
-    (fun set _ => ⟨trivial, 0, fun _ _ _ counts => by
-      cases set; exact counts.replaceObject ‹_› (by
-        unfold CertiLean.Runtime.HeapObject.withScalarBytes; split <;> rfl)⟩)
-    (fun set _ => ⟨trivial, 0, fun _ _ _ counts => by
-      cases set with | constructor held => exact counts.replaceObject held rfl⟩)
-    (fun step _ => ⟨trivial, _, .increment step⟩)
-    (fun step _ => ⟨trivial, budgeted.decrement step⟩) execution
-    (.inl fun step _ => ⟨trivial, budgeted.delete step⟩) trivial).1.2
-  intro state type value later result evaluated _
-  refine ⟨trivial, ?_⟩
-  cases evaluated with
-  | literal step => exact budgeted.literal step
-  | erased => exact same
-  | closureApply _ _ step => exact budgeted.applyClosure step
-  | constructor _ allocation =>
-      exact ⟨0, fun _ positive _ counts => counts.constructorAllocation positive allocation⟩
-  | objectProjection _ projection =>
-      rw [CertiLean.Runtime.ObjectProjection.preservesState projection]; exact same
-  | usizeProjection _ projection =>
-      rw [CertiLean.Runtime.USizeProjection.preservesState projection]; exact same
-  | scalarProjection _ projection =>
-      rw [CertiLean.Runtime.ScalarProjection.preservesState projection]; exact same
-  | fullApply _ step => exact budgeted.call step
-  | partialApply _ step => exact budgeted.partialApply step
-  | reset _ step => exact budgeted.reset step
-  | reuse _ _ step => exact budgeted.reuse step
-  | box _ step => exact budgeted.box step
-  | unbox _ step => exact budgeted.unbox step
-  | isShared _ step => rw [CertiLean.Runtime.IsShared.preservesState step]; exact same
-
 /-- A call that runs a body from the frame of its caller (`Source.Model.enter`, then `bindParams`,
 which keep the heap and the frontier) and returns to it (`Source.Model.leave`, the heap of the
-body run) has the budget of the body run (`Exec.heapBudget`). For every budgeted primitives,
-parameters, arguments and body. -/
-theorem HeapBudget.ofCall {primitives : CertiLean.Runtime.Primitives}
-    (budgeted : primitives.Budgeted) {params : List (Param .impure)}
-    {arguments : List CertiLean.Runtime.Value}
-    {state entryState bodyState : CertiLean.Runtime.State} {body : Code .impure}
-    {result : CertiLean.Runtime.Value}
+body run) has the budget `spent` of the body run, at the same amount. For every primitives,
+parameters, arguments, body run and amount. -/
+theorem HeapBudget.call {primitives : CertiLean.Runtime.Primitives}
+    {params : List (Param .impure)} {arguments : List CertiLean.Runtime.Value}
+    {state entryState bodyState : CertiLean.Runtime.State} {spent : Nat}
     (bound : bindParams (CertiLean.Runtime.model primitives) params arguments
       (Source.Model.enter state) = some entryState)
-    (execution : Exec (CertiLean.Runtime.model primitives) .empty entryState body
-      (.returned result bodyState)) :
-    ∃ spent, HeapBudget spent state (Source.Model.leave state bodyState) :=
-  have ⟨spent, budget⟩ := CertiLean.Exec.heapBudget budgeted execution
+    (budget : HeapBudget spent entryState bodyState) :
+    HeapBudget spent state (Source.Model.leave state bodyState) := by
   have ⟨heap, next⟩ := CertiLean.bindParams_invariant
     (fun later : CertiLean.Runtime.State => later.heap = state.heap ∧ later.next = state.next)
     (fun _ _ _ same => same) bound ⟨rfl, rfl⟩
-  ⟨0 + (spent + 0), (HeapBudget.of_heap heap next).trans (budget.trans (.of_heap rfl rfl))⟩
+  have total : HeapBudget (0 + (spent + 0)) state (Source.Model.leave state bodyState) :=
+    (HeapBudget.of_heap heap next).trans (budget.trans (.of_heap rfl rfl))
+  rwa [Nat.add_zero, Nat.zero_add] at total
 
 /-- A source literal has the budget 0: it keeps the state or allocates one object of count 1. -/
 theorem _root_.CertiLean.Runtime.LiteralEvaluation.heapBudget {limits literal state later result}
@@ -692,110 +608,57 @@ theorem _root_.CertiLean.Runtime.closurePartialApply.heapBudget
   obtain ⟨_, _, _, _, rfl, _⟩ := CertiLean.Runtime.closurePartialApply_iff.1 step
   exact .allocate rfl
 
-/-- The reference step of `Int.natAbs` (`Source.Model.NatAbsKept`) has a budget: it keeps the
+/-- The reference step of `Int.natAbs` (`Source.Model.NatAbsKept`) has the budget 1: it keeps the
 state, or increments the argument by one and drops it again (`HeapCountsAtMost.decrement`). -/
 theorem _root_.CertiLean.Source.Model.NatAbsKept.heapBudget {i value state kept}
     (step : CertiLean.Source.Model.NatAbsKept i value state kept) :
-    ∃ spent, HeapBudget spent state kept := by
+    HeapBudget 1 state kept := by
   cases value with
   | heap =>
       by_cases nonneg : 0 ≤ i
       · simp only [CertiLean.Source.Model.NatAbsKept, nonneg, ↓reduceIte] at step
         obtain ⟨_, increment, decrement⟩ := step
-        exact ⟨1 + 0, (HeapBudget.increment increment).trans
-          (.of_counts fun _ _ counts => counts.decrement decrement)⟩
+        exact (HeapBudget.increment increment).trans
+          (.of_counts fun _ _ counts => counts.decrement decrement)
       · simp only [CertiLean.Source.Model.NatAbsKept, nonneg, ↓reduceIte] at step
-        exact ⟨0, step ▸ .of_heap rfl rfl⟩
+        exact (step ▸ HeapBudget.of_heap rfl rfl : HeapBudget 0 state kept).mono (by omega)
   | _ =>
       simp only [CertiLean.Source.Model.NatAbsKept] at step
-      exact ⟨0, step ▸ .of_heap rfl rfl⟩
+      exact (step ▸ HeapBudget.of_heap rfl rfl : HeapBudget 0 state kept).mono (by omega)
 
-/-- Every modeled extern (`Source.Model.Prim`) has a budget: it keeps the state, allocates one
+/-- Every modeled extern (`Source.Model.Prim`) has the budget 1: it keeps the state, allocates one
 object of count 1, or adds one reference to an argument (a retained `Int` or `Nat.mod` argument,
 or the increment of `Int.natAbs` before its non-final drop). -/
 theorem _root_.CertiLean.Source.Model.Prim.heapBudget {name arguments state later result}
     (step : CertiLean.Source.Model.Prim name arguments state later result) :
-    ∃ spent, HeapBudget spent state later := by
+    HeapBudget 1 state later := by
+  have zero : ∀ {state later : CertiLean.Runtime.State},
+      HeapBudget 0 state later → HeapBudget 1 state later := fun budget => budget.mono (by omega)
   induction step with
   | natAdd _ _ step | natSub _ _ step | natMul _ _ step | natDiv _ _ step | natLand _ _ step
   | natLor _ _ step | natXor _ _ step | natShiftRight _ _ _ step =>
-      exact ⟨0, CertiLean.Runtime.LiteralEvaluation.heapBudget step⟩
+      exact zero (CertiLean.Runtime.LiteralEvaluation.heapBudget step)
   | intOfNat _ step =>
       rcases step with ⟨_, rfl, _⟩ | ⟨_, _, rfl, _⟩
-      · exact ⟨0, .of_heap rfl rfl⟩
-      · exact ⟨0, .allocate rfl⟩
+      · exact zero (.of_heap rfl rfl)
+      · exact zero (.allocate rfl)
   | intArith _ _ step =>
       unfold CertiLean.Source.Model.IntOp.Result at step
       split at step
-      · exact ⟨1, .increment step.2⟩
+      · exact .increment step.2
       · rcases step with ⟨_, rfl, _⟩ | ⟨_, rfl, _⟩
-        · exact ⟨0, .of_heap rfl rfl⟩
-        · exact ⟨0, .allocate rfl⟩
+        · exact zero (.of_heap rfl rfl)
+        · exact zero (.allocate rfl)
   | natMod _ _ step =>
       unfold CertiLean.Source.Model.NatModResult at step
       split at step
-      · exact ⟨1, .increment step.2⟩
-      · exact ⟨0, CertiLean.Runtime.LiteralEvaluation.heapBudget step⟩
+      · exact .increment step.2
+      · exact zero (CertiLean.Runtime.LiteralEvaluation.heapBudget step)
   | intNatAbs _ kept step =>
-      have ⟨spent, budget⟩ := CertiLean.Source.Model.NatAbsKept.heapBudget kept
-      exact ⟨spent + 0, budget.trans (CertiLean.Runtime.LiteralEvaluation.heapBudget step)⟩
+      exact (CertiLean.Source.Model.NatAbsKept.heapBudget kept).trans
+        (CertiLean.Runtime.LiteralEvaluation.heapBudget step)
   | cAlias _ _ _ alias => exact alias
-  | _ => exact ⟨0, .of_heap rfl rfl⟩
-
-/-- The source primitives (`Source.Model.prims`) are budgeted: literals, boxes, unboxes,
-decrements and deletes have the budget 0, every modeled extern has one (`Prim.heapBudget`), and
-the other steps have none. -/
-theorem _root_.CertiLean.Source.Model.prims_budgeted :
-    CertiLean.Source.Model.prims.Budgeted where
-  literal step := ⟨0, CertiLean.Runtime.LiteralEvaluation.heapBudget step⟩
-  call step := CertiLean.Source.Model.Prim.heapBudget step
-  partialApply step := step.elim
-  applyClosure step := step.elim
-  reset step := step.elim
-  reuse step := step.elim
-  box step := ⟨0, CertiLean.Runtime.BoxEvaluation.heapBudget step⟩
-  unbox step := ⟨0, CertiLean.Runtime.UnboxEvaluation.heapBudget step⟩
-  decrement step := ⟨0, CertiLean.Runtime.ReferenceDecrement.heapBudget step⟩
-  delete step := ⟨0, CertiLean.Runtime.DeleteObject.heapBudget step⟩
-
-/-- Budgeted primitives stay budgeted with the partial applications of the closed models
-(`closurePartialApply`, budget 0). -/
-theorem _root_.CertiLean.Runtime.Primitives.Budgeted.withPartialApply
-    {primitives : CertiLean.Runtime.Primitives} (budgeted : primitives.Budgeted)
-    (globals : GlobalInfo) : (primitives.withPartialApply globals).Budgeted :=
-  { budgeted with
-    partialApply := fun step => ⟨0, CertiLean.Runtime.closurePartialApply.heapBudget step⟩ }
-
-/-- Budgeted primitives stay budgeted with closure applications that have a budget. -/
-theorem _root_.CertiLean.Runtime.Primitives.Budgeted.withApplyClosure
-    {primitives : CertiLean.Runtime.Primitives} (budgeted : primitives.Budgeted)
-    {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
-      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (applied : ∀ {closure arguments state later result}, applyClosure closure arguments state later
-      result → ∃ spent, HeapBudget spent state later) :
-    (primitives.withApplyClosure applyClosure).Budgeted :=
-  { budgeted with applyClosure := applied }
-
-/-- **Closed models are budgeted.** When `primitives` is budgeted, so is
-`primitives.closeCallsAt globals P`, for every program `P` and arities `globals`: a call of a
-declaration of `P` runs its body from the caller's heap (`Source.Model.enter`, `bindParams`) and
-returns its heap (`Source.Model.leave`), so it has the budget of the run of the body
-(`HeapBudget.ofCall`, by induction over closed calls, `Source.closedCall_induction`). -/
-theorem _root_.CertiLean.Runtime.Primitives.Budgeted.closeCallsAt
-    {primitives : CertiLean.Runtime.Primitives} (budgeted : primitives.Budgeted)
-    (globals : GlobalInfo) (P : List (Decl .impure)) :
-    (primitives.closeCallsAt globals P).Budgeted :=
-  { budgeted.withPartialApply globals with
-    call := fun step => CertiLean.Source.closedCall_induction
-      (T := fun _ _ state later _ => ∃ spent, HeapBudget spent state later)
-      (fun _ _ _ _ _ step => budgeted.call step)
-      (fun R _ inner _ _ _ _ _ _ _ _ _ bound run => by
-        have closed : CertiLean.Runtime.Primitives.Budgeted
-            { primitives.withPartialApply globals with call := R } :=
-          { budgeted.withPartialApply globals with call := fun step => inner _ _ _ _ _ step }
-        exact HeapBudget.ofCall closed
-          ((CertiLean.Source.bindParams_withCall (rt := CertiLean.Runtime.model
-            (primitives.withPartialApply globals)) R _ _ _).trans bound) run) step }
+  | _ => exact zero (.of_heap rfl rfl)
 
 /-- The increments of `lean_inc` on a list of values (`Increments`, one each) have the budget of
 its length. -/
@@ -807,39 +670,6 @@ theorem _root_.CertiLean.Runtime.Increments.heapBudget {values state later}
   | cons first _ rest =>
       rw [List.length_cons, Nat.add_comm]
       exact (HeapBudget.increment first).trans rest
-
-/-- A saturating closure application of `lean_apply_n` (`saturatingApplyClosure call`) has a
-budget when every call of `call` has one: the exclusive application is the call, then the erasure
-of the closure; the shared one increments the fixed arguments (`Increments.heapBudget`), calls,
-then releases the closure (`SynchronousRelease.heapCountsAtMost`). For every call relation. -/
-theorem _root_.CertiLean.Runtime.saturatingApplyClosure.heapBudget
-    {call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (calls : ∀ {function arguments state later result}, call function arguments state later result →
-      ∃ spent, HeapBudget spent state later)
-    {closure arguments state later result}
-    (step : CertiLean.Runtime.saturatingApplyClosure call closure arguments state later result) :
-    ∃ spent, HeapBudget spent state later := by
-  rcases step with ⟨_, _, _, _, _, _, _, _, _, _, _, called, rfl⟩ |
-    ⟨_, _, _, _, _, _, _, _, _, _, _, _, increments, called, decrement⟩
-  · have ⟨spent, budget⟩ := calls called
-    exact ⟨spent + 0, budget.trans (.of_counts fun _ _ counts => counts.erase _)⟩
-  · have ⟨spent, budget⟩ := calls called
-    exact ⟨_, (increments.heapBudget.trans budget).trans
-      (.of_counts fun _ _ counts => decrement.heapCountsAtMost counts)⟩
-
-/-- A matched closure application (`MatchedApplyClosure call`, a saturating application with its
-heap side conditions) has a budget when every call of `call` has one. -/
-theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.MatchedApplyClosure.heapBudget
-    {call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (calls : ∀ {function arguments state later result}, call function arguments state later result →
-      ∃ spent, HeapBudget spent state later)
-    {closure arguments state later result}
-    (step : MatchedApplyClosure call closure arguments state later result) :
-    ∃ spent, HeapBudget spent state later :=
-  CertiLean.Runtime.saturatingApplyClosure.heapBudget calls
-    (step.imp (fun matched => matched.1) (fun matched => matched.1))
 
 /-- The caller conditions of the closure claims (`ClosureCallerReady`) are an entry premise kept by
 the pair of a non-final source decrement and its count write, at every projection identifiers and
@@ -2026,21 +1856,16 @@ theorem ClosureSharedReached.exists_returnReady {rest : List CertiLean.Runtime.V
     (reached.calledReady calls ⟨rfl, entryState, bodyState, bound, execution, rfl⟩ bounded)
     argumentsRelated casted caller callerLocals callerTemps continuation temporary
 
-/-- **A returning call of a spine closure claim with budgeted closure applications gives a shared
-memory.** As `ClosureSharedReached.exists_returnRun`, with its count bound premise derived: when
-every closure application of `applyClosure` has a count budget (`applied`, which
-`MatchedApplyClosure.heapBudget` gives for the matched applications of budgeted calls), the body
-run has a budget `extra` (`HeapBudget.ofCall` in the closed source model,
-`Primitives.Budgeted.closeCallsAt` of `Source.Model.prims_budgeted.withApplyClosure`), and the call
-runs back to a shared memory with `extra` more increments whenever
-`1 + (increments + extra) < 2 ^ 31` (`HeapBudget.bounded`). For every program, function, body and
-closure application relation with budgets. -/
-theorem ClosureSharedReached.exists_returnBudget {rest : List CertiLean.Runtime.Value}
-    {headroom finalHeadroom : Nat}
+/-- **A returning call of a spine closure claim at a budget of its body run gives a shared
+memory.** As `ClosureSharedReached.exists_returnRun`, with its count bound premise derived from a
+budget `extra` of the body run (`HeapBudget.call`, `HeapBudget.bounded`): the call runs back to a
+shared memory with `extra` more increments when `1 + (increments + extra) < 2 ^ 31`. The caller
+gives the amount `extra` and bounds it; a body whose runs make at most `extra` increments has it
+(`HeapBudget.increment`, `HeapBudget.trans`). For every program, function, body, run and amount. -/
+theorem ClosureSharedReached.returnBudget {rest : List CertiLean.Runtime.Value}
+    {extra headroom finalHeadroom : Nat}
     (refines : ModuleEntryClosureSpinesRefinesTo program runtime projectionIds globals P function
       declaration body code keep tagged shared spines room false applyClosure)
-    (applied : ∀ {closure arguments state later result}, applyClosure closure arguments state later
-      result → ∃ spent, HeapBudget spent state later)
     (calls : CertiLean.Runtime.RunCallsKeep
       (RunCallTarget.bodyRuns
         ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P) declaration
@@ -2061,9 +1886,11 @@ theorem ClosureSharedReached.exists_returnBudget {rest : List CertiLean.Runtime.
       (CertiLean.Runtime.model
         ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
       .empty entryState body (.returned result bodyState))
+    (budget : HeapBudget extra entryState bodyState)
     (reached : ClosureSharedReached projectionIds program code false increments allocation state
       memory (arguments ++ rest))
     (fits : 1 + increments + room < 2 ^ 31) (room' : 1 + increments + headroom < 2 ^ 31)
+    (total : 1 + (increments + extra) < 2 ^ 31)
     (argumentsRelated : allocation.ArgumentsRelation
       (nonvoidEntries declaration.params.toList arguments) argumentValues)
     (casted : ArgumentsCasted program runtime memory (function.parameters.map Prod.snd)
@@ -2073,23 +1900,20 @@ theorem ClosureSharedReached.exists_returnBudget {rest : List CertiLean.Runtime.
     (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
     (continuation : ClightSemantics.Continuation (clightModel program runtime))
     (temporary : Clight.Ident) :
-    ∃ extra, 1 + (increments + extra) < 2 ^ 31 →
-      ∃ resultValue finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-          (.calling (.internal function) argumentValues
-            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-          traces
-          (.executing caller .skip continuation callerLocals
-            (callerTemps.set temporary resultValue) finalMemory) ∧
-        ClosureSharedReached projectionIds program code false (increments + extra)
-          finalAllocation (Source.Model.leave state bodyState) finalMemory (result :: rest) ∧
-        finalAllocation.ValueRelation result resultValue ∧
-        GeneratedValueType result declaration.type :=
-  have ⟨extra, budget⟩ := HeapBudget.ofCall
-    ((Source.Model.prims_budgeted.withApplyClosure applied).closeCallsAt globals P) bound execution
-  ⟨extra, fun total => ClosureSharedReached.exists_returnRun refines calls tags sharedValues spined
-    typed bound execution reached fits room' (budget.bounded total) argumentsRelated casted caller
-    callerLocals callerTemps continuation temporary⟩
+    ∃ resultValue finalMemory finalAllocation traces,
+      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+        (.calling (.internal function) argumentValues
+          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
+        traces
+        (.executing caller .skip continuation callerLocals
+          (callerTemps.set temporary resultValue) finalMemory) ∧
+      ClosureSharedReached projectionIds program code false (increments + extra)
+        finalAllocation (Source.Model.leave state bodyState) finalMemory (result :: rest) ∧
+      finalAllocation.ValueRelation result resultValue ∧
+      GeneratedValueType result declaration.type :=
+  ClosureSharedReached.exists_returnRun refines calls tags sharedValues spined typed bound execution
+    reached fits room' ((HeapBudget.call bound budget).bounded total) argumentsRelated casted caller
+    callerLocals callerTemps continuation temporary
 
 /-- **A call of a spine closure claim gives a shared memory.** At every source run of `body` as in
 `ModuleEntryClosureSpinesRefinesTo.sharedRun`, from every world and memory of a

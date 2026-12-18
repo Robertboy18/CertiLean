@@ -11,7 +11,7 @@ import CertiLean.Simulation.Concrete.Heap.Run
 
 `CountedLocatedRecursiveWith` (`Heap/Counted.lean`) is `LocatedRecursiveWith` at a root frame
 with the two entry premises `CountsReady headroom` and `fact`; the ground-read step
-`LocatedRecursiveWith.groundReadLet_entryPremise` (`Body/GroundRead.lean`) works at one entry
+`LocatedRecursiveWith.groundReadLetStep_entryPremise` (`Body/GroundRead.lean`) works at one entry
 premise. This module joins them:
 
 * `CountedLocatedRecursiveWith.iff_entryPremise`: the two entry premises are the one premise of
@@ -130,9 +130,11 @@ theorem countedGroundReadLetRecursive
       sourceJoins sourceResult resultRelation headroom fact (.let declaration next) root
       clightTail :=
   CountedLocatedRecursiveWith.iff_entryPremise.mpr
-    (LocatedRecursiveWith.groundReadLet_entryPremise (frame := some ⟨reserved, rootMemory, default⟩)
-      (invariant := none) valueShape objectType notCurrent infoRequired callMode referenceMode
-      parameters signatureObject identifierResolution notLocal member placed reads trivial
+    (LocatedRecursiveWith.groundReadLetStep_entryPremise
+      (frame := some ⟨reserved, rootMemory, default⟩) (invariant := none) (nextInvariant := none)
+      valueShape objectType notCurrent infoRequired callMode referenceMode
+      parameters signatureObject identifierResolution notLocal member placed reads
+      (fun _ _ _ _ _ => trivial)
       (fun _ _ _ _ _ _ _ execution relation premise =>
         ⟨premise.1.assignLocation (CertiLean.Runtime.State.write_heap _ _ _) relation.runtime
             execution.destinationLookup execution.assignment,

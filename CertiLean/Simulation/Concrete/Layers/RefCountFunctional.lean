@@ -20,12 +20,15 @@ and memory:
   the increment leaves the count unchanged, the store of the count and the unchanged memory agree
   by `Memory.State.store_int32_of_load`;
 * `FieldDrop.functional`, `FieldDrops.functional`, `ConstructorRelease.functional`,
-  `ClosureRelease.functional`, `MpzRelease.functional`, `Cascade.functional`: each step of the
-  deletion loop of `lean_dec_ref_cold` is unique; the header field `m_other` and the closure
-  field `m_num_fixed` are read modulo `2 ^ 32` and singled out by their bounds `otherFit` and
-  `fixedFit`, the free is the function `Memory.State.mallocFree`, and no block is two of a
-  constructor, a closure and a big number (`ConstructorRelease.not_mpz`,
-  `ConstructorRelease.not_closure`, `ClosureRelease.not_mpz`: the tags differ);
+  `ClosureRelease.functional`, `ArrayRelease.functional`, `MpzRelease.functional`,
+  `ScalarRelease.functional`, `Cascade.functional`: each step of the deletion loop of
+  `lean_dec_ref_cold` is unique; the header field `m_other` and the closure field `m_num_fixed`
+  are read modulo `2 ^ 32` and singled out by their bounds `otherFit` and `fixedFit`, the array
+  size is the 64-bit word at byte 8, the free is the function `Memory.State.mallocFree`, and no
+  block is two of a constructor, a closure, an array, a big number and a string or scalar array
+  (`ConstructorRelease.not_mpz`, `ConstructorRelease.not_closure`, `ClosureRelease.not_mpz`,
+  `ConstructorRelease.not_scalar`, `ClosureRelease.not_scalar`, `MpzRelease.not_scalar`,
+  `ArrayRelease.not_scalar`, and for the arrays the tag read of each step: the tags differ);
 * `ColdRelease.functional`: the memory effect of `lean_dec_ref_cold` on a block is unique;
 * `DecRefRuntimeLayer.Release.functional`: the memory effect of `lean_dec_ref` (and of `lean_dec`
   on an object) on a block is unique;
@@ -274,6 +277,165 @@ theorem ClosureRelease.not_mpz {memory : Memory.State} {block : Block} {todo : L
   simp only [SpecialTag.encode] at same
   omega
 
+/-- **`lean_del_core` on an array is unique.** The size read at byte 8 is unique, the drops of
+the elements by `FieldDrops.functional` and the free is the function `Memory.State.mallocFree` (a
+runtime-model fact, no claim level). -/
+theorem ArrayRelease.functional {memory : Memory.State} {block : Block}
+    {todo : List Block} {finalMemory finalMemory' : Memory.State}
+    {laterTodo laterTodo' : List Block}
+    (h : ArrayRelease memory block todo finalMemory laterTodo)
+    (h' : ArrayRelease memory block todo finalMemory' laterTodo') :
+    finalMemory = finalMemory' ∧ laterTodo = laterTodo' := by
+  cases h with
+  | intro _ sizeRead drops freed =>
+  cases h' with
+  | intro _ sizeRead' drops' freed' =>
+  cases Option.some.inj (sizeRead.symm.trans sizeRead')
+  obtain ⟨rfl, rfl⟩ := drops.functional drops'
+  exact ⟨Option.some.inj (freed.symm.trans freed'), rfl⟩
+
+/-- **`lean_del_core` on a string or a scalar array is unique.** The free is the function
+`Memory.State.mallocFree` (a runtime-model fact, no claim level). -/
+theorem ScalarRelease.functional {memory : Memory.State} {block : Block}
+    {finalMemory finalMemory' : Memory.State} (h : ScalarRelease memory block finalMemory)
+    (h' : ScalarRelease memory block finalMemory') : finalMemory = finalMemory' := by
+  cases h with
+  | intro _ _ freed =>
+  cases h' with
+  | intro _ _ freed' =>
+  exact Option.some.inj (freed.symm.trans freed')
+
+/-- The tag that `lean_del_core` reads on a string or a scalar array: 249 or 248. -/
+theorem ScalarRelease.tag {memory : Memory.State} {block : Block} {finalMemory : Memory.State}
+    (h : ScalarRelease memory block finalMemory) :
+    ∃ tag, (tag = 248 ∨ tag = 249) ∧
+      Memory.dereference ProjectionHeaderClight.signedIntType memory block
+        Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat tag)) := by
+  cases h with
+  | intro scalarKind tagRead _ =>
+  rcases scalarKind with rfl | rfl
+  · exact ⟨_, .inr rfl, tagRead⟩
+  · exact ⟨_, .inl rfl, tagRead⟩
+
+/-- A block is not both a constructor and a string or scalar array: the tag read is at most 243
+for one and 248 or 249 for the other. -/
+theorem ConstructorRelease.not_scalar {memory : Memory.State} {block : Block} {todo : List Block}
+    {finalMemory finalMemory' : Memory.State} {laterTodo : List Block}
+    (h : ConstructorRelease memory block todo finalMemory laterTodo)
+    (h' : ScalarRelease memory block finalMemory') : False := by
+  cases h with
+  | intro tagRead tagFit _ _ _ _ =>
+  obtain ⟨tag, scalarKind, tagRead'⟩ := h'.tag
+  unfold Memory.dereference at tagRead tagRead'
+  have fit : RuntimeLimits.lean64.maxCtorTag = 243 := rfl
+  have same := ofNat_inj_of_lt (Nat.lt_of_le_of_lt tagFit (by rw [fit]; decide))
+    (by rcases scalarKind with rfl | rfl <;> decide)
+    (Value.int.inj (Option.some.inj (tagRead.symm.trans tagRead')))
+  omega
+
+/-- A block is not both a closure and a string or scalar array: the tag read is 245 for one and
+248 or 249 for the other. -/
+theorem ClosureRelease.not_scalar {memory : Memory.State} {block : Block} {todo : List Block}
+    {finalMemory finalMemory' : Memory.State} {laterTodo : List Block}
+    (h : ClosureRelease memory block todo finalMemory laterTodo)
+    (h' : ScalarRelease memory block finalMemory') : False := by
+  cases h with
+  | intro tagRead _ _ _ _ =>
+  obtain ⟨tag, scalarKind, tagRead'⟩ := h'.tag
+  unfold Memory.dereference at tagRead tagRead'
+  have same := ofNat_inj_of_lt (by decide) (by rcases scalarKind with rfl | rfl <;> decide)
+    (Value.int.inj (Option.some.inj (tagRead.symm.trans tagRead')))
+  simp only [SpecialTag.encode] at same
+  omega
+
+/-- A block is not both a big number and a string or scalar array: the tag read is 250 for one
+and 248 or 249 for the other. -/
+theorem MpzRelease.not_scalar {memory : Memory.State} {block : Block}
+    {finalMemory finalMemory' : Memory.State}
+    (h : MpzRelease memory block finalMemory)
+    (h' : ScalarRelease memory block finalMemory') : False := by
+  cases h with
+  | intro tagRead _ =>
+  obtain ⟨tag, scalarKind, tagRead'⟩ := h'.tag
+  unfold Memory.dereference at tagRead tagRead'
+  have same := ofNat_inj_of_lt (by decide) (by rcases scalarKind with rfl | rfl <;> decide)
+    (Value.int.inj (Option.some.inj (tagRead.symm.trans tagRead')))
+  simp only [SpecialTag.encode] at same
+  omega
+
+/-- A block is not both an array and a string or scalar array: the tag read is 246 for one and
+248 or 249 for the other. -/
+theorem ArrayRelease.not_scalar {memory : Memory.State} {block : Block} {todo : List Block}
+    {finalMemory finalMemory' : Memory.State} {laterTodo : List Block}
+    (h : ArrayRelease memory block todo finalMemory laterTodo)
+    (h' : ScalarRelease memory block finalMemory') : False := by
+  cases h with
+  | intro tagRead _ _ _ =>
+  obtain ⟨tag, scalarKind, tagRead'⟩ := h'.tag
+  unfold Memory.dereference at tagRead tagRead'
+  have same := ofNat_inj_of_lt (by decide) (by rcases scalarKind with rfl | rfl <;> decide)
+    (Value.int.inj (Option.some.inj (tagRead.symm.trans tagRead')))
+  simp only [SpecialTag.encode] at same
+  omega
+
+/-- The `m_tag` read of a block is unique below `UInt32.size`. -/
+private theorem tag_unique {memory : Memory.State} {block : Block} {a b : Nat}
+    (read : Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat a)))
+    (read' : Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat b)))
+    (ha : a < UInt32.size) (hb : b < UInt32.size) : a = b := by
+  unfold Memory.dereference at read read'
+  exact ofNat_inj_of_lt ha hb (Value.int.inj (Option.some.inj (read.symm.trans read')))
+
+/-- The `m_tag` of a released constructor is at most 243. -/
+private theorem ConstructorRelease.tag {memory : Memory.State} {block : Block}
+    {todo laterTodo : List Block} {finalMemory : Memory.State}
+    (h : ConstructorRelease memory block todo finalMemory laterTodo) :
+    ∃ tag, Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat tag)) ∧
+      tag ≤ 243 := by
+  cases h with
+  | intro tagRead tagFit _ _ _ _ => exact ⟨_, tagRead, tagFit⟩
+
+/-- The `m_tag` of a released array is 246. -/
+private theorem ArrayRelease.tag {memory : Memory.State} {block : Block}
+    {todo laterTodo : List Block} {finalMemory : Memory.State}
+    (h : ArrayRelease memory block todo finalMemory laterTodo) :
+    ∃ tag, Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat tag)) ∧
+      tag = 246 := by
+  cases h with
+  | intro tagRead _ _ _ => exact ⟨_, tagRead, rfl⟩
+
+/-- The `m_tag` of a released closure is 245. -/
+private theorem ClosureRelease.tag {memory : Memory.State} {block : Block}
+    {todo laterTodo : List Block} {finalMemory : Memory.State}
+    (h : ClosureRelease memory block todo finalMemory laterTodo) :
+    ∃ tag, Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat tag)) ∧
+      tag = 245 := by
+  cases h with
+  | intro tagRead _ _ _ _ => exact ⟨_, tagRead, rfl⟩
+
+/-- The `m_tag` of a released big number is 250. -/
+private theorem MpzRelease.tag {memory : Memory.State} {block : Block}
+    {finalMemory : Memory.State} (h : MpzRelease memory block finalMemory) :
+    ∃ tag, Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat tag)) ∧
+      tag = 250 := by
+  cases h with
+  | intro tagRead _ => exact ⟨_, tagRead, rfl⟩
+
+/-- Closes a goal from two steps of the deletion loop on one block whose tag classes differ. -/
+local macro "distinct_tags" first:term:max second:term:max : tactic =>
+  `(tactic| (obtain ⟨tag, read, tagClass⟩ := ($first).tag
+             obtain ⟨tag', read', tagClass'⟩ := ($second).tag
+             have same := tag_unique read read'
+               (by rw [show UInt32.size = 4294967296 from rfl]; omega)
+               (by rw [show UInt32.size = 4294967296 from rfl]; omega)
+             exfalso
+             omega))
 /-- **The deletion loop is unique.** Two `Cascade` runs from the same memory and worklist reach
 the same memory (a runtime-model fact, no claim level). -/
 theorem Cascade.functional {memory finalMemory finalMemory' : Memory.State} {todo : List Block}
@@ -288,6 +450,8 @@ theorem Cascade.functional {memory finalMemory finalMemory' : Memory.State} {tod
       exact ih rest'
     | mpz release' _ => exact (release.not_mpz release').elim
     | closure release' _ => exact (release.not_closure release').elim
+    | scalar release' _ => exact (release.not_scalar release').elim
+    | array release' _ => distinct_tags release release'
   | mpz release _ ih =>
     cases h' with
     | next release' _ => exact (release'.not_mpz release).elim
@@ -295,11 +459,33 @@ theorem Cascade.functional {memory finalMemory finalMemory' : Memory.State} {tod
       cases release.functional release'
       exact ih rest'
     | closure release' _ => exact (release'.not_mpz release).elim
+    | scalar release' _ => exact (release.not_scalar release').elim
+    | array release' _ => distinct_tags release release'
   | closure release _ ih =>
     cases h' with
     | next release' _ => exact (release'.not_closure release).elim
     | mpz release' _ => exact (release.not_mpz release').elim
     | closure release' rest' =>
+      obtain ⟨rfl, rfl⟩ := release.functional release'
+      exact ih rest'
+    | scalar release' _ => exact (release.not_scalar release').elim
+    | array release' _ => distinct_tags release release'
+  | scalar release _ ih =>
+    cases h' with
+    | next release' _ => exact (release'.not_scalar release).elim
+    | mpz release' _ => exact (release'.not_scalar release).elim
+    | closure release' _ => exact (release'.not_scalar release).elim
+    | scalar release' rest' =>
+      cases release.functional release'
+      exact ih rest'
+    | array release' _ => exact (release'.not_scalar release).elim
+  | array release _ ih =>
+    cases h' with
+    | next release' _ => distinct_tags release release'
+    | mpz release' _ => distinct_tags release release'
+    | closure release' _ => distinct_tags release release'
+    | scalar release' _ => exact (release.not_scalar release').elim
+    | array release' rest' =>
       obtain ⟨rfl, rfl⟩ := release.functional release'
       exact ih rest'
 

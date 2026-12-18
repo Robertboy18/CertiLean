@@ -123,4 +123,33 @@ example : ∃ memory, initialMemory natAdd.certified.groundCertificate.program =
     natAdd.certified.groundClaim.1 CertiLean.GlobalInfo.empty
   ⟨memory, initialized, block, word, found, load, ground, represents⟩
 
+/-- A closure-valued instance, certified beside a constant whose value has no closures. -/
+instance instMulPoint : Mul Point := ⟨fun p q => ⟨p.x * q.x, p.y * q.y⟩⟩
+
+/-- A constant whose value has no closures. -/
+def pointName : String := "point"
+
+certify_ground instMulPoint pointName
+
+/- Beside `instMulPoint`, whose value is a closure, `pointName` keeps the map `fun _ => none` that it
+has alone: it has `groundRefines` and no `groundClaim`, and `instMulPoint` has both. -/
+run_meta do
+  let env ← Lean.getEnv
+  unless env.contains ``instMulPoint.certified.groundClaim do
+    throwError "certify_ground instMulPoint pointName: instMulPoint.certified.groundClaim is missing"
+  unless env.contains ``pointName.certified.groundRefines do
+    throwError "certify_ground instMulPoint pointName: pointName.certified.groundRefines is missing"
+  if env.contains (``pointName ++ `certified ++ `groundClaim) then
+    throwError "certify_ground instMulPoint pointName: pointName.certified.groundClaim exists, so \
+      pointName was read at the map of the closures of instMulPoint"
+
+/-- The refinement of `pointName`, certified beside `instMulPoint`, at every `globals` and at the
+map `fun _ => none` (the default of `GroundRefines`), as when it is certified alone. -/
+example (globals : CertiLean.GlobalInfo) :
+    CertiLean.EmitC.ToClight.GroundRefines instMulPoint.certified.groundCertificate.program
+      "lp_certiLean_CertiLeanTest_Program_GroundClosure_pointName" globals
+      instMulPoint.certified.record.localDeclarations.toList
+      ``CertiLeanTest.Program.GroundClosure.pointName :=
+  pointName.certified.groundRefines globals
+
 end CertiLeanTest.Program.GroundClosure

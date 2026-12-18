@@ -208,7 +208,7 @@ theorem field_leafContract (runtime : Concrete.Runtime.Interface) :
       (signatureObjects (coveredSignatures runtime)) closedPrimitives.call :=
   (field_coveredModule runtime).callContractWith (closures := false)
     (fun _ _ _ => .inl ⟨_, _, _, rfl⟩)
-    fun _ payload => payload.elim .inl fun big => .inr (.inr ⟨rfl, big⟩)
+    fun _ payload => payload.elim .inl fun big => .inr (.inr (.inl ⟨rfl, big⟩))
 
 /-- A body at the function `fieldOf` that its compiler does not emit, since `p.4` is borrowed:
 the call `let _x.5 := field p.4` of `fieldOf`, then a final `dec p.4` of the call's argument and the

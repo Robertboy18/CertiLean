@@ -31,10 +31,11 @@ lemma at `LocatedRecursiveWith`.
 * `RootFrame.StaticsPlaced`: the table of statics is placed at the root of a frame
   (`StaticValues.Placed` at `some`, the empty table at `none`); `RootFrame.StaticsPlaced.entry`
   reads an entry in every later world and preserving memory.
-* `LocatedRecursiveWith.groundReadLet_entryPremise`: the ground read extends a recursive
-  simulation of the continuation at an entry premise to the `let`, at every root frame,
-  invariant, result relation and Clight tail, when the store of the read word keeps the premise;
-  `LocatedRecursiveWith.groundReadLet` is its instance at the premise `True`.
+* `LocatedRecursiveWith.groundReadLetStep_entryPremise`: the ground read extends a recursive
+  simulation of the continuation at a fact and an entry premise to the `let`, at every root frame,
+  pair of facts, result relation and Clight tail, when the store of the read word keeps the
+  premise and the `let` takes the fact at the `let` to the fact at the continuation;
+  `LocatedRecursiveWith.groundReadLet` is its instance at the premise `True` and one fact.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -599,6 +600,143 @@ variable
     {root : Option LexicalRoot}
 
 /--
+`staticReadLet_entryPremise` from one source fact to another: at its premises, with the fact
+`invariant` at the `let` and the fact `nextInvariant` at its continuation, when every evaluation of
+the value of the `let` from a source state of `invariant`, followed by the write of the destination,
+ends in a source state of `nextInvariant` (`letSteps`), a recursive simulation of the continuation
+at `nextInvariant` extends to the `let` at `invariant`. `staticReadLet_entryPremise` is its instance
+`nextInvariant := invariant`, with `letSteps` from `LetPreservesWith.holds`.
+-/
+theorem staticReadLetStep_entryPremise
+    {nextInvariant : Option (Runtime.State → Prop)}
+    {statics : StaticValues}
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+    {name : Name}
+    {identifier : Clight.Ident}
+    {surfaceValue : Surface.Expr}
+    {rightExpression : Clight.Expr}
+    (valueShape : declaration.value = .fap name #[])
+    (notCurrent : (directContext.currentFunction == name) = false)
+    (lowering :
+      ∀ ⦃loweringState : ToClight.State⦄
+        (destination : LetLocal directContext LP64ClightContext.context loweringState declaration),
+        Direct.emitLet directContext declaration =
+            .ok [scalarLiteralSurfaceStatement destination surfaceValue] ∧
+          (ToClight.lowerStatement LP64ClightContext.context
+              (scalarLiteralSurfaceStatement destination surfaceValue)).run loweringState =
+            .ok
+              (.sequence .skip
+                (.assign (ToClight.localExpr destination.generatedLocal.binding)
+                  rightExpression),
+                loweringState))
+    (valueTyped : GeneratedValueType (statics.value name) declaration.type)
+    (execute :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState : Runtime.State⦄ ⦃memory : Memory.State⦄
+        ⦃loweringState : ToClight.State⦄
+        ⦃targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)⦄
+        ⦃destination : LetLocal directContext LP64ClightContext.context loweringState declaration⦄
+        ⦃destinationBlock block : Block⦄ ⦃word : Value⦄,
+        GeneratedFunctionStateRelation projectionIds program.composites targetLocals allocation
+            sourceState memory →
+          targetLocals destination.generatedLocal.binding.identifier =
+            some (destinationBlock, destination.generatedLocal.binding.type) →
+          targetLocals identifier = none →
+          (Global.ofProgram program.input).findSymbol identifier = some block →
+          memory.load (OnceStatics.slotChunk (statics.value name)) block 0 = some word →
+          allocation.ValueRelation (statics.value name) word →
+          Nonempty
+            (LetAssignmentExecution program runtime targetLocals targetTemps allocation memory
+              destination rightExpression (statics.value name)))
+    (notLocal :
+      identifier ∉ (lowered.function.parameters ++ lowered.function.variables).map Prod.fst)
+    (member : (name, identifier) ∈ statics.pointers)
+    (placed : RootFrame.StaticsPlaced frame directContext program.input statics rootAllocation)
+    (reads :
+      ∀ {arguments state state' result}, primitives.call name arguments state state' result →
+        state' = state ∧ result = statics.value name)
+    (letSteps :
+      ∀ ⦃state evaluatedState : Runtime.State⦄ ⦃value : Runtime.Value⦄,
+        InvariantHolds invariant state →
+          EvalLet (Runtime.model primitives) state declaration.type declaration.value
+              evaluatedState value →
+            InvariantHolds nextInvariant
+              ((Runtime.model primitives).write evaluatedState declaration.fvarId value))
+    {premise nextPremise : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (storeKeeps :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState : Runtime.State⦄ ⦃memory : Memory.State⦄
+        ⦃loweringState : ToClight.State⦄
+        ⦃targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)⦄
+        ⦃destination : LetLocal directContext LP64ClightContext.context loweringState declaration⦄
+        ⦃rightExpression : Clight.Expr⦄
+        (execution :
+          LetAssignmentExecution program runtime targetLocals targetTemps allocation memory
+            destination rightExpression (statics.value name)),
+        GeneratedFunctionStateRelation projectionIds program.composites targetLocals allocation
+            (sourceState.write declaration.fvarId (statics.value name)) execution.finalMemory →
+          premise allocation sourceState memory →
+            nextPremise allocation (sourceState.write declaration.fvarId (statics.value name))
+              execution.finalMemory)
+    (nextRecursive :
+      LocatedRecursiveWith frame nextInvariant program runtime primitives projectionIds
+        directContext lowered functionContinuation executionContinuation targetLocals rootAllocation
+        sourceJoins sourceResult resultRelation next clightTail root [nextPremise]) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation
+      sourceJoins sourceResult resultRelation (.let declaration next) clightTail root
+      [premise] :=
+  intro_entryPremise fun {_ targetTemps _ _ sourceState} premises located entryHolds sourceTyped
+      holds rootExtension preserved sourceExecution => by
+    have notTail : Direct.isTailCall directContext (.let declaration next) = false :=
+      isTailCall_let_fap valueShape notCurrent
+    obtain ⟨evaluatedState, value, valueStep, nextExecution⟩ :=
+      (Exec.let_iff _ _ _ _ _ _).mp sourceExecution
+    have callStep :
+        EvalLet (Runtime.model primitives) sourceState declaration.type (.fap name #[])
+          evaluatedState value := by
+      simpa only [valueShape] using valueStep
+    have invert :
+        ∀ {model : RuntimeModel} {state finalState : model.State} {type : Lean.Expr}
+          {arguments : Array (Arg .impure)} {result : model.Value},
+          EvalLet model state type (.fap name arguments) finalState result →
+            ∃ values, model.call name values state finalState result := by
+      intro model state finalState type arguments result evaluation
+      cases evaluation with
+      | fullApply _ calling => exact ⟨_, calling⟩
+    obtain ⟨_, call⟩ := invert callStep
+    obtain ⟨evaluated_eq, value_eq⟩ := reads call
+    subst evaluatedState
+    subst value
+    rcases located.entry.leadingLetLocal notTail with ⟨destination⟩
+    obtain ⟨destinationBlock, destinationLookup⟩ := located.letTargetLookup destination
+    obtain ⟨emission, lowering⟩ := lowering destination
+    obtain ⟨block, word, symbol, load, related⟩ := placed.entry rootExtension preserved member
+    obtain ⟨execution⟩ :=
+      execute (targetTemps := targetTemps) located.entry.invariant.state destinationLookup
+        (ClightSemantics.FunctionEntry1LocalAllocation.elim
+          located.entry.invariant.localEntry.functionAllocation (·.localAbsent notLocal))
+        symbol load related
+    have childTyped :
+        SourceStateTyped directContext
+          (sourceState.write declaration.fvarId (statics.value name)) :=
+      sourceTyped.writeEmitted destination.localEmission destination.typeEmission valueTyped
+    have childLocated := execution.afterLocated located notTail emission lowering
+    obtain ⟨child⟩ :=
+      nextRecursive.elim_entryPremise premises childLocated
+        (storeKeeps execution childLocated.entry.invariant.state entryHolds)
+        childTyped (letSteps holds valueStep) rootExtension
+        (preserved.assignLocation premises execution.destinationLookup execution.assignment)
+        nextExecution
+    exact
+      ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+        (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
+        (emitBasicBlock_let_singleton notTail emission child.simulation.emission) lowering
+        (execution.steps (functionEntry := Clight1FunctionEntry program runtime) lowered.function
+          (.sequence (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ clightTail))
+            executionContinuation))
+        (by simp)⟩
+
+/--
 A read `let x := g` (`fap g #[]`, `g` not the current function) of an entry `(g, identifier)` of
 the table `statics` extends a recursive simulation `LocatedRecursiveWith` of its continuation
 `next` at the entry premise `nextPremise` to the `let` at the entry premise `premise`, at every
@@ -611,8 +749,10 @@ value, a value related to it (`execute`, a `LetAssignmentExecution`); `identifie
 or variable of the lowered function; the table is placed at the root of the frame
 (`RootFrame.StaticsPlaced`); every call of `g` in `primitives` leaves the state unchanged and
 returns that value (`reads`); the `let` preserves the invariant (`preserves`); and the store of
-the read value into the block of `x` takes `premise` to `nextPremise` (`storeKeeps`). It is the
-common step of `groundReadLet_entryPremise` and `scalarGroundReadLet_entryPremise`.
+the read value into the block of `x` takes `premise` to `nextPremise` (`storeKeeps`).
+`staticReadLetStep_entryPremise`, its form between two facts, is the common step of
+`groundReadLetStep_entryPremise` and `scalarGroundReadLetStep_entryPremise`.
+It is `staticReadLetStep_entryPremise` at `nextInvariant := invariant`.
 -/
 theorem staticReadLet_entryPremise
     {statics : StaticValues}
@@ -685,77 +825,32 @@ theorem staticReadLet_entryPremise
       lowered functionContinuation executionContinuation targetLocals rootAllocation
       sourceJoins sourceResult resultRelation (.let declaration next) clightTail root
       [premise] :=
-  intro_entryPremise fun {_ targetTemps _ _ sourceState} premises located entryHolds sourceTyped
-      holds rootExtension preserved sourceExecution => by
-    have notTail : Direct.isTailCall directContext (.let declaration next) = false :=
-      isTailCall_let_fap valueShape notCurrent
-    obtain ⟨evaluatedState, value, valueStep, nextExecution⟩ :=
-      (Exec.let_iff _ _ _ _ _ _).mp sourceExecution
-    have callStep :
-        EvalLet (Runtime.model primitives) sourceState declaration.type (.fap name #[])
-          evaluatedState value := by
-      simpa only [valueShape] using valueStep
-    have invert :
-        ∀ {model : RuntimeModel} {state finalState : model.State} {type : Lean.Expr}
-          {arguments : Array (Arg .impure)} {result : model.Value},
-          EvalLet model state type (.fap name arguments) finalState result →
-            ∃ values, model.call name values state finalState result := by
-      intro model state finalState type arguments result evaluation
-      cases evaluation with
-      | fullApply _ calling => exact ⟨_, calling⟩
-    obtain ⟨_, call⟩ := invert callStep
-    obtain ⟨evaluated_eq, value_eq⟩ := reads call
-    subst evaluatedState
-    subst value
-    rcases located.entry.leadingLetLocal notTail with ⟨destination⟩
-    obtain ⟨destinationBlock, destinationLookup⟩ := located.letTargetLookup destination
-    obtain ⟨emission, lowering⟩ := lowering destination
-    obtain ⟨block, word, symbol, load, related⟩ := placed.entry rootExtension preserved member
-    obtain ⟨execution⟩ :=
-      execute (targetTemps := targetTemps) located.entry.invariant.state destinationLookup
-        (ClightSemantics.FunctionEntry1LocalAllocation.elim
-          located.entry.invariant.localEntry.functionAllocation (·.localAbsent notLocal))
-        symbol load related
-    have childTyped :
-        SourceStateTyped directContext
-          (sourceState.write declaration.fvarId (statics.value name)) :=
-      sourceTyped.writeEmitted destination.localEmission destination.typeEmission valueTyped
-    have childLocated := execution.afterLocated located notTail emission lowering
-    obtain ⟨child⟩ :=
-      nextRecursive.elim_entryPremise premises childLocated
-        (storeKeeps execution childLocated.entry.invariant.state entryHolds)
-        childTyped (preserves.holds holds valueStep) rootExtension
-        (preserved.assignLocation premises execution.destinationLookup execution.assignment)
-        nextExecution
-    exact
-      ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
-        (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
-        (emitBasicBlock_let_singleton notTail emission child.simulation.emission) lowering
-        (execution.steps (functionEntry := Clight1FunctionEntry program runtime) lowered.function
-          (.sequence (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ clightTail))
-            executionContinuation))
-        (by simp)⟩
+  staticReadLetStep_entryPremise valueShape notCurrent lowering valueTyped execute notLocal member
+    placed reads (fun _ _ _ holds step => preserves.holds holds step) storeKeeps nextRecursive
 
 /--
 A ground read `let x := g` (`fap g #[]`, object type, `g` not the current function) extends a
-recursive simulation `LocatedRecursiveWith` of its continuation `next` at the entry premise
-`nextPremise` to the `let` at the entry premise `premise`, at every root frame, invariant, result
-relation and Clight tail, when: the emitter's entry `info` of `g` is an ordinary declaration without parameters whose
-reference mode is not `closedTerm` (a simple ground declaration or an ordinary one), whose
-signature is at an object type and whose C name resolves to the Clight identifier `identifier`;
-`identifier` is no parameter or variable of the lowered function; `(g, identifier)` is an entry of
-the table `statics`, placed at the root of the frame at the signatures of the context
-(`RootFrame.StaticsPlaced`), so the value of `g` in `statics` is a tagged scalar or a heap
-address; every call of `g` in `primitives` leaves the state unchanged and returns that value
-(`reads`, as under `Primitives.withWarmCells` at `StaticValues.stored`); the `let` preserves the
-invariant (`preserves`); and the store of the read word into the block of `x` takes `premise` to
+recursive simulation `LocatedRecursiveWith` of its continuation `next` at the fact `nextInvariant`
+and the entry premise `nextPremise` to the `let` at the fact `invariant` and the entry premise
+`premise`, at every root frame, result relation and Clight tail, when: the emitter's entry `info`
+of `g` is an ordinary declaration without parameters whose reference mode is not `closedTerm` (a
+simple ground declaration or an ordinary one), whose signature is at an object type and whose C
+name resolves to the Clight identifier `identifier`; `identifier` is no parameter or variable of
+the lowered function; `(g, identifier)` is an entry of the table `statics`, placed at the root of
+the frame at the signatures of the context (`RootFrame.StaticsPlaced`), so the value of `g` in
+`statics` is a tagged scalar or a heap address; every call of `g` in `primitives` leaves the state
+unchanged and returns that value (`reads`, as under `Primitives.withWarmCells` at
+`StaticValues.stored`); every evaluation of the value of the `let` from a source state of
+`invariant`, followed by the write of the destination, ends in a source state of `nextInvariant`
+(`letSteps`); and the store of the read word into the block of `x` takes `premise` to
 `nextPremise` (`storeKeeps`: from the world, source state and memory before the assignment of a
 `LetAssignmentExecution` to its final memory and the source state with the value written, given
 the state relation there). The step is the assignment `x = (lean_object *)(g);`, or `x = g;` in
 the ordinary mode, of the word that the block of `identifier` holds, the tagged word or the
 pointer; it writes only the block of `x`, which is not reserved.
 -/
-theorem groundReadLet_entryPremise
+theorem groundReadLetStep_entryPremise
+    {nextInvariant : Option (Runtime.State → Prop)}
     {statics : StaticValues}
     {declaration : LetDecl .impure}
     {next : Code .impure}
@@ -778,7 +873,13 @@ theorem groundReadLet_entryPremise
     (reads :
       ∀ {arguments state state' result}, primitives.call name arguments state state' result →
         state' = state ∧ result = statics.value name)
-    (preserves : LetPreservesWith invariant primitives declaration)
+    (letSteps :
+      ∀ ⦃state evaluatedState : Runtime.State⦄ ⦃value : Runtime.Value⦄,
+        InvariantHolds invariant state →
+          EvalLet (Runtime.model primitives) state declaration.type declaration.value
+              evaluatedState value →
+            InvariantHolds nextInvariant
+              ((Runtime.model primitives).write evaluatedState declaration.fvarId value))
     {premise nextPremise : BlockAllocation → Runtime.State → Memory.State → Prop}
     (storeKeeps :
       ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState : Runtime.State⦄ ⦃memory : Memory.State⦄
@@ -795,8 +896,8 @@ theorem groundReadLet_entryPremise
             nextPremise allocation (sourceState.write declaration.fvarId (statics.value name))
               execution.finalMemory)
     (nextRecursive :
-      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
-        lowered functionContinuation executionContinuation targetLocals rootAllocation
+      LocatedRecursiveWith frame nextInvariant program runtime primitives projectionIds
+        directContext lowered functionContinuation executionContinuation targetLocals rootAllocation
         sourceJoins sourceResult resultRelation next clightTail root [nextPremise]) :
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation
@@ -811,7 +912,7 @@ theorem groundReadLet_entryPremise
     | .heap address, _ =>
         .heap address _ (Direct.ofImpureType_of_isObjectType declaration.type objectType)
     | .scalar _, object => object.elim
-  staticReadLet_entryPremise valueShape notCurrent
+  staticReadLetStep_entryPremise valueShape notCurrent
     (fun _ destination =>
       groundReadLowering destination valueShape objectType infoRequired callMode referenceMode
         parameters identifierResolution)
@@ -821,14 +922,16 @@ theorem groundReadLet_entryPremise
       LetAssignmentExecution.groundRead (mode := info.referenceMode) (targetTemps := targetTemps)
         relation destination objectType destinationLookup absent symbol object
         (OnceStatics.slotChunk_of_isObject object ▸ load) related)
-    notLocal member placed reads preserves storeKeeps nextRecursive
+    notLocal member placed reads letSteps storeKeeps nextRecursive
 
 /--
 A ground read `let x := g` (`fap g #[]`, object type, `g` not the current function) extends a
 recursive simulation `LocatedRecursiveWith` of its continuation `next` at every root frame,
 invariant, result relation and Clight tail to the `let`, under the premises of
-`groundReadLet_entryPremise` without `storeKeeps`: it is `groundReadLet_entryPremise` at the entry
-premise `fun _ _ _ => True`, added to `nextRecursive` (`append_entryPremises`) and dropped
+`groundReadLetStep_entryPremise` at the one fact `invariant`, without `storeKeeps` and with the
+`let` preserving `invariant` (`preserves`) in place of `letSteps`: it is
+`groundReadLetStep_entryPremise` at the entry premise `fun _ _ _ => True` and `letSteps` from
+`LetPreservesWith.holds`, added to `nextRecursive` (`append_entryPremises`) and dropped
 (`drop_entryPremise`).
 -/
 theorem groundReadLet
@@ -863,9 +966,10 @@ theorem groundReadLet
       lowered functionContinuation executionContinuation targetLocals rootAllocation
       sourceJoins sourceResult resultRelation (.let declaration next) clightTail root :=
   drop_entryPremise (fun _ _ _ _ _ => trivial)
-    (groundReadLet_entryPremise (premise := fun _ _ _ => True) valueShape objectType notCurrent
-      infoRequired callMode referenceMode parameters signatureObject identifierResolution notLocal
-      member placed reads preserves (fun _ _ _ _ _ _ _ _ _ _ => trivial)
+    (groundReadLetStep_entryPremise (premise := fun _ _ _ => True) valueShape objectType
+      notCurrent infoRequired callMode referenceMode parameters signatureObject identifierResolution
+      notLocal member placed reads (fun _ _ _ holds step => preserves.holds holds step)
+      (fun _ _ _ _ _ _ _ _ _ _ => trivial)
       (nextRecursive.append_entryPremises [fun _ _ _ => True]))
 
 end LocatedRecursiveWith

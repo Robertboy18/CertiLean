@@ -18,7 +18,7 @@ With `AllocationStateRelation` it gives the header relation of the whole heap
 any kind (`ObjectTagCalleeRuns.of_headers`).
 
 `OtherHeaders` has every law that the contract line asks of its predicate `good` of the world,
-the source state and the memory (`CalleeBodyReadyWith.countedFramedLocatedRecursiveOnExacts` and
+the source state and the memory (`CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops` and
 the other theorems of the contract line), so the line keeps it through every step of a body and
 the calls keep it through the call contract:
 

@@ -151,6 +151,21 @@ example : sbn.certified.cells ≠ [] := by
 #guard_msgs in
 #assert_axioms sbn_cellStaticReached
 
+/-- `refines_initial_cells` of `sbn`, certify's discharge of the caller premise of its
+`refines_reached`: the run at a memory reached from an initial world with statics by the stores of
+its once cells, where the tables are warm with each cell holding the value its initializer returns
+(`EndToEnd.CountedClosedCellRuns`), with no premise on the arguments. -/
+example : ∃ runtime projectionIds primitives inits cellValue,
+    EndToEnd.CountedClosedCellRuns sbn.certified.program runtime projectionIds primitives
+      (CompCert.V318.Concrete.Runtime.nonvoidEntries sbn.certified.declaration.params.toList)
+      [sbn.certified.input] sbn.certified.module_statics sbn.certified.cells inits cellValue
+      sbn.certified.function sbn.certified.declaration sbn.certified.code fun _ _ => True :=
+  ⟨_, _, _, _, _, sbn.certified.refines_initial_cells⟩
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms sbn.certified.refines_initial_cells
+
 /-- The `Int` of `m - n`. -/
 def subNN (m n : Nat) : Int := match (n - m : Nat) with
   | 0 => Int.ofNat (m - n)

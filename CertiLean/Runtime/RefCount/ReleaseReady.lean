@@ -17,16 +17,19 @@ so the source run that matches it takes the items of the worklist in another ord
 (`SynchronousReleaseAny`). This module states the source invariant that makes the two agree.
 
 * `State.heapRefs state address`: the number of times the object fields of the constructors and
-  the fixed arguments of the closures of the heap name `address`; `State.liveCount`: the number
-  of allocated objects.
+  the fixed arguments of the closures of the heap (and, behind the flag `arrays`, the elements of
+  its arrays) name `address`; `State.liveCount`: the number of allocated objects.
 * `Reaches state worklist address`: `address` is named by the worklist, by an object field of a
   single-threaded constructor or by a fixed argument of a single-threaded closure that it
-  reaches.
+  reaches; `ReachesWith arrays` also follows the elements of single-threaded arrays when
+  `arrays` holds, and `Reaches` is `ReachesWith false`.
 * `ReleaseReady state worklist`: every object that the worklist reaches is uncounted, or a
   single-threaded object that the release cascade frees (`Payload.Cascades`: a constructor, a
-  closure with fewer than `2 ^ 16` fixed arguments, or a big number, each kind but the constructor
-  behind a flag) whose count is at least the number of times the worklist and the heap name it.
-  The lemmas of `ReleaseReady` and `ReleaseReadyExcept` below hold at every value of the flags.
+  closure with fewer than `2 ^ 16` fixed arguments, a big number, a string or scalar array
+  (`Payload.ScalarOf`), or an array, each kind but the constructor behind a flag) whose count is
+  at least the number of times the worklist and the heap name it. The lemmas of `ReleaseReady`
+  and `ReleaseReadyExcept` from `.nil_iff` to `.release` below hold at every value of the flags;
+  the later ones at `scalars = false` and `arrays = false`.
 * `State.heapRefsExcept`, `ReleaseReadyExcept cells`: the same without the names that the holders
   `cells` give; `ReleaseReadyExcept.nil_iff`: at no cell it is `ReleaseReady`, and `.sub`,
   `.perm`, `.tail`, `.count_le_one`, `.nonfinal`, `.final`, `.step`, `.release` of
@@ -35,13 +38,14 @@ so the source run that matches it takes the items of the worklist in another ord
   `heapRefsExcept` lemmas): a reached object is never a cell, so the names that a cell gives are
   never needed; `ReleaseReady.except`: from `ReleaseReady` when the worklist reaches no cell.
 * `ReleaseReady.of_allocated`: `ReleaseReady` from a bound on every allocated object, on a heap
-  whose constructors, closures and worklist name only allocated objects (`Reaches.allocated`).
+  whose constructors, closures and worklist name only allocated objects (`ReachesWith.allocated`).
 * `ReleaseReady.perm`, `.tail`, `.nonfinal` and `.final`: the invariant survives a permutation
   of the worklist and every step of `SynchronousReleaseStep` on its head; `.count_le_one`: an
   object of count 1 occurs at most once in the worklist, so no other item names it.
-* `LocalsReady state locals`: the values of the locals `locals` form a `ReleaseReady` worklist,
-  the heap invariant of a body that releases these locals; `LocalsReady.releaseReady`: the
-  release of each of them is `ReleaseReady`.
+* `LocalsReady state locals`: the values of the locals `locals` form a `ReleaseReady` worklist
+  (at the cascade flags `closures`, `bigs` and `scalars`, as `OwnedLocalsReady` and
+  `ArgumentsReady`), the heap invariant of a body that releases these locals;
+  `LocalsReady.releaseReady`: the release of each of them is `ReleaseReady`.
 * `ReleaseReady.step`, `.release`: on a heap below its frontier, the invariant survives every
   step of `SynchronousReleaseStep` and every `SynchronousRelease`, wherever the released item
   sits in the worklist (`SynchronousRelease.append`).
@@ -57,8 +61,8 @@ so the source run that matches it takes the items of the worklist in another ord
   locals keep the invariant.
 * `State.SingleThreadedHeap`: every allocated object is single-threaded; it survives replacing
   an object by a single-threaded one, every release and every increment with room.
-  `Reaches.replaceObject`: a path survives replacing an object by one with the same payload;
-  `Reaches.allocateConstructor`: a path from the fields of a new constructor survives its
+  `ReachesWith.replaceObject`: a path survives replacing an object by one with the same payload;
+  `ReachesWith.allocateConstructor`: a path from the fields of a new constructor survives its
   allocation, from the new object.
 * `State.FieldsBelowNext`: every object field of a constructor and every fixed argument of a
   closure names an address below the frontier (`State.heapRefs_next`: nothing names the
@@ -83,51 +87,72 @@ All results hold for every state and every worklist.
 
 namespace CertiLean.Runtime
 
-/-- The number of times the object fields of a constructor or the fixed arguments of a closure
-name `address`; zero for every other kind of object. The fixed arguments of a closure count
-whether or not a release may free the closure (the flag `closures` of `ReleaseReady`). -/
-def Payload.refsTo (address : Address) : Payload → Nat
-  | .constructor objectFields _ _ => objectFields.count (.heap address)
-  | .closure _ _ fixedArgs => fixedArgs.count (.heap address)
-  | _ => 0
+/-- The number of times the object fields of a constructor, the fixed arguments of a closure or,
+when `arrays` holds, the elements of an array name `address`; zero for every other kind of
+object. The fixed arguments of a closure count whether or not a release may free the closure
+(the flag `closures` of `ReleaseReady`). `arrays` defaults to `false`. -/
+def Payload.refsTo (address : Address) (payload : Payload) (arrays : Bool := false) : Nat :=
+  match payload, arrays with
+  | .constructor objectFields _ _, _ => objectFields.count (.heap address)
+  | .closure _ _ fixedArgs, _ => fixedArgs.count (.heap address)
+  | .array _ _ elements, true => elements.count (.heap address)
+  | _, _ => 0
 
-/-- `payload.Cascades closures bigs`: the release cascade of `lean_del_core` frees an object of
-this payload, dropping the values that `Payload.refsTo` counts: a constructor; when `closures`
-holds, a closure with fewer than `2 ^ 16` fixed arguments (`m_num_fixed` is 16 bits); and when
-`bigs` holds, a big number, which drops nothing. `bigs` defaults to `false`. -/
-def Payload.Cascades (closures : Bool) (payload : Payload) (bigs : Bool := false) : Prop :=
+/-- `payload.ScalarOf kind`: `payload` is a string and `kind` is `.string`, or `payload` is a
+scalar array and `kind` is `.scalarArray`: the objects whose release by `lean_del_core` frees the
+block at the header tag `kind` and drops nothing. -/
+def Payload.ScalarOf (payload : Payload) (kind : SpecialTag) : Prop :=
+  (kind = .string ∧ ∃ size capacity utf8Length bytes,
+      payload = .string size capacity utf8Length bytes) ∨
+    kind = .scalarArray ∧ ∃ elementBytes size capacity bytes,
+      payload = .scalarArray elementBytes size capacity bytes
+
+/-- `payload.Cascades closures bigs scalars arrays`: the release cascade of `lean_del_core` frees
+an object of this payload, dropping the values that `Payload.refsTo` counts at `arrays`: a
+constructor; when `closures` holds, a closure with fewer than `2 ^ 16` fixed arguments
+(`m_num_fixed` is 16 bits); when `bigs` holds, a big number; when `scalars` holds, a string or a
+scalar array (`Payload.ScalarOf`); and when `arrays` holds, an array with fewer than `2 ^ 64`
+elements (`m_size` is 64 bits), whose elements it drops. A big number, a string and a scalar
+array drop nothing. `bigs`, `scalars` and `arrays` default to `false`. -/
+def Payload.Cascades (closures : Bool) (payload : Payload) (bigs : Bool := false)
+    (scalars : Bool := false) (arrays : Bool := false) : Prop :=
   (∃ objectFields usizeFields scalarBytes,
       payload = .constructor objectFields usizeFields scalarBytes) ∨
     (closures = true ∧ ∃ function arity fixedArgs,
       payload = .closure function arity fixedArgs ∧ fixedArgs.length < 2 ^ 16) ∨
-    bigs = true ∧ ∃ value, payload = .mpz value
+    (bigs = true ∧ ∃ value, payload = .mpz value) ∨
+    (scalars = true ∧ ∃ kind, payload.ScalarOf kind) ∨
+    arrays = true ∧ ∃ size capacity elements,
+      payload = .array size capacity elements ∧ elements.length < 2 ^ 64
 
-/-- The number of times the object fields of the constructors and the fixed arguments of the
-closures of the heap name `address`. -/
-def State.heapRefs (state : State) (address : Address) : Nat :=
+/-- The number of times the object fields of the constructors, the fixed arguments of the
+closures and, when `arrays` holds, the elements of the arrays of the heap name `address`. -/
+def State.heapRefs (state : State) (address : Address) (arrays : Bool := false) : Nat :=
   ((List.range state.next).map fun holder =>
     match state.heap holder with
-    | some object => object.payload.refsTo address
+    | some object => object.payload.refsTo address arrays
     | none => 0).sum
 
 /-- `State.heapRefs` without the holders `cells`: the number of times the object fields of the
 constructors and the fixed arguments of the closures of the heap outside `cells` name
 `address`. -/
-def State.heapRefsExcept (state : State) (cells : List Address) (address : Address) : Nat :=
+def State.heapRefsExcept (state : State) (cells : List Address) (address : Address)
+    (arrays : Bool := false) : Nat :=
   ((List.range state.next).map fun holder =>
     if holder ∈ cells then 0 else
       match state.heap holder with
-      | some object => object.payload.refsTo address
+      | some object => object.payload.refsTo address arrays
       | none => 0).sum
 
 /-- Without held-out cells, `State.heapRefsExcept` is `State.heapRefs`. -/
-theorem State.heapRefsExcept_nil (state : State) (address : Address) :
-    state.heapRefsExcept [] address = state.heapRefs address := by
+theorem State.heapRefsExcept_nil {arrays : Bool} (state : State) (address : Address) :
+    state.heapRefsExcept [] address arrays = state.heapRefs address arrays := by
   simp only [State.heapRefsExcept, State.heapRefs, List.not_mem_nil, ↓reduceIte]
 
 /-- `State.heapRefsExcept` counts at most what `State.heapRefs` counts. -/
-theorem State.heapRefsExcept_le (state : State) (cells : List Address) (address : Address) :
-    state.heapRefsExcept cells address ≤ state.heapRefs address := by
+theorem State.heapRefsExcept_le {arrays : Bool} (state : State) (cells : List Address)
+    (address : Address) :
+    state.heapRefsExcept cells address arrays ≤ state.heapRefs address arrays := by
   unfold State.heapRefsExcept State.heapRefs
   generalize List.range state.next = holders
   induction holders with
@@ -176,45 +201,46 @@ theorem le_sum_range {f : Nat → Nat} {point n : Nat} (below : point < n) :
   omega
 
 /-- An object of the heap outside `cells` names `address` at most `heapRefsExcept` times. -/
-theorem State.refsTo_le_heapRefsExcept {state : State} {cells : List Address}
+theorem State.refsTo_le_heapRefsExcept {arrays : Bool} {state : State} {cells : List Address}
     {holder address : Address} {object : HeapObject} (lookup : state.heap holder = some object)
     (below : holder < state.next) (outside : holder ∉ cells) :
-    object.payload.refsTo address ≤ state.heapRefsExcept cells address := by
+    object.payload.refsTo address arrays ≤ state.heapRefsExcept cells address arrays := by
   have bound :=
     le_sum_range (f := fun holder =>
       if holder ∈ cells then 0 else
         match state.heap holder with
-        | some object => object.payload.refsTo address
+        | some object => object.payload.refsTo address arrays
         | none => 0) below
   simp only [lookup, outside, ↓reduceIte] at bound
   exact bound
 
 /-- An object of the heap names `address` at most `heapRefs` times. -/
-theorem State.refsTo_le_heapRefs {state : State} {holder address : Address}
+theorem State.refsTo_le_heapRefs {arrays : Bool} {state : State} {holder address : Address}
     {object : HeapObject} (lookup : state.heap holder = some object)
     (below : holder < state.next) :
-    object.payload.refsTo address ≤ state.heapRefs address := by
+    object.payload.refsTo address arrays ≤ state.heapRefs address arrays := by
   simpa only [State.heapRefsExcept_nil] using
     State.refsTo_le_heapRefsExcept (cells := []) (address := address) lookup below (by simp)
 
 /-- Erasing an allocated object outside `cells` removes its own references from
 `heapRefsExcept`. -/
-theorem State.heapRefsExcept_eraseObject {state : State} {cells : List Address}
+theorem State.heapRefsExcept_eraseObject {arrays : Bool} {state : State} {cells : List Address}
     {erased address : Address} {object : HeapObject} (lookup : state.heap erased = some object)
     (below : erased < state.next) (outside : erased ∉ cells) :
-    (state.eraseObject erased).heapRefsExcept cells address + object.payload.refsTo address =
-      state.heapRefsExcept cells address := by
+    (state.eraseObject erased).heapRefsExcept cells address arrays +
+        object.payload.refsTo address arrays =
+      state.heapRefsExcept cells address arrays := by
   have equation :=
     sum_range_update
       (f := fun holder =>
         if holder ∈ cells then 0 else
           match (state.eraseObject erased).heap holder with
-          | some object => object.payload.refsTo address
+          | some object => object.payload.refsTo address arrays
           | none => 0)
       (g := fun holder =>
         if holder ∈ cells then 0 else
           match state.heap holder with
-          | some object => object.payload.refsTo address
+          | some object => object.payload.refsTo address arrays
           | none => 0)
       (point := erased)
       (fun index different => by
@@ -225,11 +251,11 @@ theorem State.heapRefsExcept_eraseObject {state : State} {cells : List Address}
   omega
 
 /-- Erasing an allocated object removes its own references from `heapRefs`. -/
-theorem State.heapRefs_eraseObject {state : State} {erased address : Address}
+theorem State.heapRefs_eraseObject {arrays : Bool} {state : State} {erased address : Address}
     {object : HeapObject} (lookup : state.heap erased = some object)
     (below : erased < state.next) :
-    (state.eraseObject erased).heapRefs address + object.payload.refsTo address =
-      state.heapRefs address := by
+    (state.eraseObject erased).heapRefs address arrays + object.payload.refsTo address arrays =
+      state.heapRefs address arrays := by
   simpa only [State.heapRefsExcept_nil] using
     State.heapRefsExcept_eraseObject (cells := []) (address := address) lookup below (by simp)
 
@@ -257,12 +283,12 @@ theorem State.liveCount_eraseObject {state : State} {erased : Address}
   omega
 
 /-- A replacement that keeps the payload keeps `heapRefsExcept`. -/
-theorem State.heapRefsExcept_replaceObject {state : State} {cells : List Address}
+theorem State.heapRefsExcept_replaceObject {arrays : Bool} {state : State} {cells : List Address}
     {replaced address : Address} {object replacement : HeapObject}
     (lookup : state.heap replaced = some object)
     (payload : replacement.payload = object.payload) :
-    (state.replaceObject replaced replacement).heapRefsExcept cells address =
-      state.heapRefsExcept cells address := by
+    (state.replaceObject replaced replacement).heapRefsExcept cells address arrays =
+      state.heapRefsExcept cells address arrays := by
   unfold State.heapRefsExcept
   simp only [State.replaceObject]
   congr 1
@@ -274,10 +300,11 @@ theorem State.heapRefsExcept_replaceObject {state : State} {cells : List Address
   · simp [Heap.insert, same]
 
 /-- A replacement that keeps the payload keeps `heapRefs`. -/
-theorem State.heapRefs_replaceObject {state : State} {replaced address : Address}
+theorem State.heapRefs_replaceObject {arrays : Bool} {state : State} {replaced address : Address}
     {object replacement : HeapObject} (lookup : state.heap replaced = some object)
     (payload : replacement.payload = object.payload) :
-    (state.replaceObject replaced replacement).heapRefs address = state.heapRefs address := by
+    (state.replaceObject replaced replacement).heapRefs address arrays =
+      state.heapRefs address arrays := by
   simpa only [State.heapRefsExcept_nil] using
     State.heapRefsExcept_replaceObject (cells := []) (address := address) lookup payload
 
@@ -296,78 +323,97 @@ theorem State.liveCount_replaceObject {state : State} {replaced : Address}
   · simp [Heap.insert, same]
 
 /--
-`Reaches state worklist address`: the worklist names `address`, or an object field of a
-single-threaded constructor or a fixed argument of a single-threaded closure that the worklist
-reaches names it. These are the objects that the release of the worklist may free or decrement.
+`ReachesWith arrays state worklist address`: the worklist names `address`, or an object field of
+a single-threaded constructor, a fixed argument of a single-threaded closure or, when `arrays`
+holds, an element of a single-threaded array that the worklist reaches names it. These are the
+objects that the release of the worklist may free or decrement.
 -/
-inductive Reaches (state : State) (worklist : List Value) : Address → Prop
+inductive ReachesWith (arrays : Bool) (state : State) (worklist : List Value) : Address → Prop
   | root {address : Address} (member : Value.heap address ∈ worklist) :
-      Reaches state worklist address
+      ReachesWith arrays state worklist address
   | field {holder address : Address} {object : HeapObject} {references : Nat}
       {objectFields : List Value} {usizeFields : List UInt64} {scalarBytes : List UInt8}
-      (reaches : Reaches state worklist holder)
+      (reaches : ReachesWith arrays state worklist holder)
       (lookup : state.heap holder = some object)
       (single : object.header.references = .singleThreaded references)
       (payload : object.payload = .constructor objectFields usizeFields scalarBytes)
       (member : Value.heap address ∈ objectFields) :
-      Reaches state worklist address
+      ReachesWith arrays state worklist address
   | closureField {holder address : Address} {object : HeapObject} {references : Nat}
       {function : Lean.Name} {arity : Nat} {fixedArgs : List Value}
-      (reaches : Reaches state worklist holder)
+      (reaches : ReachesWith arrays state worklist holder)
       (lookup : state.heap holder = some object)
       (single : object.header.references = .singleThreaded references)
       (payload : object.payload = .closure function arity fixedArgs)
       (member : Value.heap address ∈ fixedArgs) :
-      Reaches state worklist address
+      ReachesWith arrays state worklist address
+  | arrayElement {holder address : Address} {object : HeapObject} {references : Nat}
+      {size capacity : Nat} {elements : List Value} (flag : arrays = true)
+      (reaches : ReachesWith arrays state worklist holder)
+      (lookup : state.heap holder = some object)
+      (single : object.header.references = .singleThreaded references)
+      (payload : object.payload = .array size capacity elements)
+      (member : Value.heap address ∈ elements) :
+      ReachesWith arrays state worklist address
+
+/-- `Reaches state worklist`: `ReachesWith` without array elements, the paths through object
+fields and fixed arguments only. -/
+abbrev Reaches (state : State) (worklist : List Value) : Address → Prop :=
+  ReachesWith false state worklist
 
 /--
-`ReleaseReady state worklist closures bigs`: every object that the worklist reaches is allocated
-and is uncounted, or is a single-threaded object that the release cascade frees
-(`Payload.Cascades closures bigs`: a constructor, a closure when `closures` holds, a big number
-when `bigs` holds; by default both are `false`) whose count is at least the number of times the
-worklist and the heap (`State.heapRefs`) name it. This is the premise under which the release
-cascade of `lean_del_core` frees the same objects as the source release: a field or fixed
-argument reaching count 1 is named nowhere else. The count `State.heapRefs` takes in the fixed
-arguments of every closure of the heap at both values of `closures`, which says only whether a
-reached object may be a closure. So at `closures = false` this is stronger than the readiness
-that counts the object fields of constructors only, when a closure of the heap names a reached
-object; on a heap without closures the two agree.
+`ReleaseReady state worklist closures bigs scalars arrays`: every object that the worklist reaches
+(`ReachesWith arrays`) is allocated and is uncounted, or is a single-threaded object that the
+release cascade frees (`Payload.Cascades closures bigs scalars arrays`: a constructor, a closure
+when `closures` holds, a big number when `bigs` holds, a string or a scalar array when `scalars`
+holds, an array when `arrays` holds; by default all four are `false`) whose count is at least the
+number of times the worklist and the heap (`State.heapRefs` at `arrays`) name it. This is the
+premise under which the release cascade of `lean_del_core` frees the same objects as the source
+release: a field, fixed argument or array element reaching count 1 is named nowhere else. The count
+`State.heapRefs` takes in the fixed arguments of every closure of the heap at both values of
+`closures`, which says only whether a reached object may be a closure. So at `closures = false` this
+is stronger than the readiness that counts the object fields of constructors only, when a closure of
+the heap names a reached object; on a heap without closures the two agree.
 -/
 def ReleaseReady (state : State) (worklist : List Value) (closures : Bool := false)
-    (bigs : Bool := false) : Prop :=
-  ∀ address, Reaches state worklist address →
+    (bigs : Bool := false) (scalars : Bool := false)
+    (arrays : Bool := false) : Prop :=
+  ∀ address, ReachesWith arrays state worklist address →
     ∃ object, state.heap address = some object ∧
       (object.header.references = .uncounted ∨
         ∃ references, object.header.references = .singleThreaded references ∧
-          object.payload.Cascades closures bigs ∧
-            worklist.count (.heap address) + state.heapRefs address ≤ references)
+          object.payload.Cascades closures bigs scalars arrays ∧
+            worklist.count (.heap address) + state.heapRefs address arrays ≤ references)
 
 /--
-`ReleaseReadyExcept cells state worklist closures bigs`: `ReleaseReady` for a worklist whose objects
-are not in `cells`, where a count needs to cover only the names outside the holders `cells`. A
-cell that the source keeps for reuse still names its fields in the heap until it is freed; this
-is the invariant of the release of those fields before the cell goes.
+`ReleaseReadyExcept cells state worklist closures bigs scalars arrays`: `ReleaseReady` for a
+worklist whose objects are not in `cells`, where a count needs to cover only the names outside the
+holders `cells`. A cell that the source keeps for reuse still names its fields in the heap until it
+is freed; this is the invariant of the release of those fields before the cell goes.
 -/
 def ReleaseReadyExcept (cells : List Address) (state : State) (worklist : List Value)
-    (closures : Bool := false) (bigs : Bool := false) : Prop :=
-  ∀ address, Reaches state worklist address → address ∉ cells ∧
+    (closures : Bool := false) (bigs : Bool := false) (scalars : Bool := false)
+    (arrays : Bool := false) : Prop :=
+  ∀ address, ReachesWith arrays state worklist address → address ∉ cells ∧
     ∃ object, state.heap address = some object ∧
       (object.header.references = .uncounted ∨
         ∃ references, object.header.references = .singleThreaded references ∧
-          object.payload.Cascades closures bigs ∧
-            worklist.count (.heap address) + state.heapRefsExcept cells address ≤ references)
+          object.payload.Cascades closures bigs scalars arrays ∧
+            worklist.count (.heap address) + state.heapRefsExcept cells address arrays ≤
+              references)
 
 /-- Without held-out cells, `ReleaseReadyExcept` is `ReleaseReady`. -/
-theorem ReleaseReadyExcept.nil_iff {closures bigs : Bool} {state : State} {worklist : List Value} :
-    ReleaseReadyExcept [] state worklist closures bigs ↔
-      ReleaseReady state worklist closures bigs := by
+theorem ReleaseReadyExcept.nil_iff {closures bigs scalars arrays : Bool} {state : State}
+    {worklist : List Value} :
+    ReleaseReadyExcept [] state worklist closures bigs scalars arrays ↔
+      ReleaseReady state worklist closures bigs scalars arrays := by
   simp only [ReleaseReadyExcept, ReleaseReady, State.heapRefsExcept_nil, List.not_mem_nil,
     not_false_eq_true, true_and]
 
 /-- A payload that names an address (`Payload.refsTo`) holds it among the children that its
 release drops. -/
-theorem Payload.refsTo_pos {payload : Payload} {address : Address}
-    (named : 0 < payload.refsTo address) :
+theorem Payload.refsTo_pos {arrays : Bool} {payload : Payload} {address : Address}
+    (named : 0 < payload.refsTo address arrays) :
     ∃ children, payload.synchronousChildren? = some children ∧ Value.heap address ∈ children := by
   cases payload with
   | constructor objectFields _ _ =>
@@ -376,19 +422,28 @@ theorem Payload.refsTo_pos {payload : Payload} {address : Address}
   | closure _ _ fixedArgs =>
     simp only [Payload.refsTo] at named
     exact ⟨_, rfl, List.count_pos_iff.mp named⟩
+  | array _ _ elements =>
+    cases arrays
+    · simp [Payload.refsTo] at named
+    · simp only [Payload.refsTo] at named
+      exact ⟨_, rfl, List.count_pos_iff.mp named⟩
   | _ => simp [Payload.refsTo] at named
 
 /-- Every object that a worklist reaches is allocated, when every heap value of the worklist is
 allocated and every allocated object names (`Payload.refsTo`) only allocated objects. -/
-theorem Reaches.allocated {state : State} {worklist : List Value} {address : Address}
+theorem ReachesWith.allocated {arrays : Bool} {state : State} {worklist : List Value}
+    {address : Address}
     (roots : ∀ address, Value.heap address ∈ worklist → (state.heap address).isSome)
     (fields :
       ∀ {holder address : Address} {object : HeapObject}, state.heap holder = some object →
-        0 < object.payload.refsTo address → (state.heap address).isSome)
-    (reaches : Reaches state worklist address) : (state.heap address).isSome := by
+        0 < object.payload.refsTo address arrays → (state.heap address).isSome)
+    (reaches : ReachesWith arrays state worklist address) : (state.heap address).isSome := by
   induction reaches with
   | root member => exact roots _ member
   | field _ lookup _ payload member _ | closureField _ lookup _ payload member _ =>
+    exact fields lookup (by rw [payload]; exact List.count_pos_iff.mpr member)
+  | arrayElement flag _ lookup _ payload member _ =>
+    subst flag
     exact fields lookup (by rw [payload]; exact List.count_pos_iff.mpr member)
 
 /--
@@ -397,106 +452,120 @@ objects name (`Payload.refsTo`) only allocated objects, is `ReleaseReady` when e
 object is uncounted or a single-threaded object that the cascade frees whose count is at least
 the number of times the worklist and the heap name it. It holds for every state and worklist.
 -/
-theorem ReleaseReady.of_allocated {closures bigs : Bool} {state : State} {worklist : List Value}
+theorem ReleaseReady.of_allocated {closures bigs scalars arrays : Bool} {state : State}
+    {worklist : List Value}
     (roots : ∀ address, Value.heap address ∈ worklist → (state.heap address).isSome)
     (fields :
       ∀ {holder address : Address} {object : HeapObject}, state.heap holder = some object →
-        0 < object.payload.refsTo address → (state.heap address).isSome)
+        0 < object.payload.refsTo address arrays → (state.heap address).isSome)
     (bound :
       ∀ address object, state.heap address = some object →
         object.header.references = .uncounted ∨
           ∃ references, object.header.references = .singleThreaded references ∧
-            object.payload.Cascades closures bigs ∧
-              worklist.count (.heap address) + state.heapRefs address ≤ references) :
-    ReleaseReady state worklist closures bigs := by
+            object.payload.Cascades closures bigs scalars arrays ∧
+              worklist.count (.heap address) + state.heapRefs address arrays ≤ references) :
+    ReleaseReady state worklist closures bigs scalars arrays := by
   intro address reaches
   obtain ⟨object, lookup⟩ :=
-    Option.isSome_iff_exists.mp (reaches.allocated roots fields)
+    Option.isSome_iff_exists.mp (ReachesWith.allocated roots fields reaches)
   exact ⟨object, lookup, bound address object lookup⟩
 
 /-- A worklist reaches what every worklist naming more heap values reaches. -/
-theorem Reaches.mono {state : State} {worklist worklist' : List Value} {address : Address}
+theorem ReachesWith.mono {arrays : Bool} {state : State} {worklist worklist' : List Value}
+    {address : Address}
     (names : ∀ address, Value.heap address ∈ worklist' → Value.heap address ∈ worklist)
-    (reaches : Reaches state worklist' address) : Reaches state worklist address := by
+    (reaches : ReachesWith arrays state worklist' address) :
+    ReachesWith arrays state worklist address := by
   induction reaches with
   | root member => exact .root (names _ member)
   | field _ lookup single payload member reaches =>
     exact .field reaches lookup single payload member
   | closureField _ lookup single payload member reaches =>
     exact .closureField reaches lookup single payload member
+  | arrayElement flag _ lookup single payload member reaches =>
+    exact .arrayElement flag reaches lookup single payload member
 
 /-- `ReleaseReadyExcept cells` holds of every worklist that names each value at most as often. -/
-theorem ReleaseReadyExcept.sub {closures bigs : Bool} {cells : List Address} {state : State}
+theorem ReleaseReadyExcept.sub {closures bigs scalars arrays : Bool} {cells : List Address}
+    {state : State}
     {worklist worklist' : List Value}
-    (ready : ReleaseReadyExcept cells state worklist closures bigs)
+    (ready : ReleaseReadyExcept cells state worklist closures bigs scalars arrays)
     (fewer : ∀ value, worklist'.count value ≤ worklist.count value) :
-    ReleaseReadyExcept cells state worklist' closures bigs := by
+    ReleaseReadyExcept cells state worklist' closures bigs scalars arrays := by
   intro address reaches
   obtain ⟨outside, object, lookup, counted⟩ :=
-    ready address (reaches.mono fun address member =>
+    ready address (ReachesWith.mono (fun address member =>
       List.count_pos_iff.mp (Nat.lt_of_lt_of_le (List.count_pos_iff.mpr member)
-        (fewer _)))
+        (fewer _))) reaches)
   refine ⟨outside, object, lookup, counted.imp id fun ⟨references, single, cascades, bound⟩ =>
     ⟨references, single, cascades, ?_⟩⟩
   have := fewer (.heap address)
   omega
 
 /-- `ReleaseReady` holds of every worklist that names each value at most as often. -/
-theorem ReleaseReady.sub {closures bigs : Bool} {state : State} {worklist worklist' : List Value}
-    (ready : ReleaseReady state worklist closures bigs)
+theorem ReleaseReady.sub {closures bigs scalars arrays : Bool} {state : State}
+    {worklist worklist' : List Value}
+    (ready : ReleaseReady state worklist closures bigs scalars arrays)
     (fewer : ∀ value, worklist'.count value ≤ worklist.count value) :
-    ReleaseReady state worklist' closures bigs :=
+    ReleaseReady state worklist' closures bigs scalars arrays :=
   ReleaseReadyExcept.nil_iff.mp ((ReleaseReadyExcept.nil_iff.mpr ready).sub fewer)
 
 /-- `ReleaseReady` gives `ReleaseReadyExcept cells` when the worklist reaches no cell. -/
-theorem ReleaseReady.except {closures bigs : Bool} {cells : List Address} {state : State}
-    {worklist : List Value} (ready : ReleaseReady state worklist closures bigs)
-    (outside : ∀ address, Reaches state worklist address → address ∉ cells) :
-    ReleaseReadyExcept cells state worklist closures bigs := by
+theorem ReleaseReady.except {closures bigs scalars arrays : Bool} {cells : List Address}
+    {state : State}
+    {worklist : List Value} (ready : ReleaseReady state worklist closures bigs scalars arrays)
+    (outside : ∀ address, ReachesWith arrays state worklist address → address ∉ cells) :
+    ReleaseReadyExcept cells state worklist closures bigs scalars arrays := by
   intro address reaches
   obtain ⟨object, lookup, counted⟩ := ready address reaches
   refine ⟨outside address reaches, object, lookup, counted.imp id fun ⟨references, single,
     cascades, bound⟩ => ⟨references, single, cascades, ?_⟩⟩
-  have := state.heapRefsExcept_le cells address
+  have := state.heapRefsExcept_le cells address (arrays := arrays)
   omega
 
 /-- `ReleaseReadyExcept cells` depends on the worklist only up to permutation. -/
-theorem ReleaseReadyExcept.perm {closures bigs : Bool} {cells : List Address} {state : State}
+theorem ReleaseReadyExcept.perm {closures bigs scalars arrays : Bool} {cells : List Address}
+    {state : State}
     {worklist worklist' : List Value}
-    (ready : ReleaseReadyExcept cells state worklist closures bigs)
-    (perm : worklist.Perm worklist') : ReleaseReadyExcept cells state worklist' closures bigs :=
+    (ready : ReleaseReadyExcept cells state worklist closures bigs scalars arrays)
+    (perm : worklist.Perm worklist') :
+    ReleaseReadyExcept cells state worklist' closures bigs scalars arrays :=
   ready.sub fun value => Nat.le_of_eq (perm.count_eq value).symm
 
 /-- `ReleaseReady` depends on the worklist only up to permutation. -/
-theorem ReleaseReady.perm {closures bigs : Bool} {state : State} {worklist worklist' : List Value}
-    (ready : ReleaseReady state worklist closures bigs) (perm : worklist.Perm worklist') :
-    ReleaseReady state worklist' closures bigs :=
+theorem ReleaseReady.perm {closures bigs scalars arrays : Bool} {state : State}
+    {worklist worklist' : List Value}
+    (ready : ReleaseReady state worklist closures bigs scalars arrays)
+    (perm : worklist.Perm worklist') :
+    ReleaseReady state worklist' closures bigs scalars arrays :=
   ReleaseReadyExcept.nil_iff.mp ((ReleaseReadyExcept.nil_iff.mpr ready).perm perm)
 
 /-- `ReleaseReadyExcept cells` survives dropping the head of the worklist. -/
-theorem ReleaseReadyExcept.tail {closures bigs : Bool} {cells : List Address} {state : State}
+theorem ReleaseReadyExcept.tail {closures bigs scalars arrays : Bool} {cells : List Address}
+    {state : State}
     {item : Value} {rest : List Value}
-    (ready : ReleaseReadyExcept cells state (item :: rest) closures bigs) :
-    ReleaseReadyExcept cells state rest closures bigs :=
+    (ready : ReleaseReadyExcept cells state (item :: rest) closures bigs scalars arrays) :
+    ReleaseReadyExcept cells state rest closures bigs scalars arrays :=
   ready.sub fun value => by
     rw [List.count_cons]
     omega
 
 /-- `ReleaseReady` survives dropping the head of the worklist. -/
-theorem ReleaseReady.tail {closures bigs : Bool} {state : State} {item : Value} {rest : List Value}
-    (ready : ReleaseReady state (item :: rest) closures bigs) :
-    ReleaseReady state rest closures bigs :=
+theorem ReleaseReady.tail {closures bigs scalars arrays : Bool} {state : State} {item : Value}
+    {rest : List Value}
+    (ready : ReleaseReady state (item :: rest) closures bigs scalars arrays) :
+    ReleaseReady state rest closures bigs scalars arrays :=
   ReleaseReadyExcept.nil_iff.mp (ReleaseReadyExcept.nil_iff.mpr ready).tail
 
 /-- An object of count 1 that the worklist names occurs once in it and is named by no object of
 the heap outside the cells. -/
-theorem ReleaseReadyExcept.count_le_one {closures bigs : Bool} {cells : List Address}
+theorem ReleaseReadyExcept.count_le_one {closures bigs scalars arrays : Bool} {cells : List Address}
     {state : State}
     {worklist : List Value} {address : Address} {object : HeapObject}
-    (ready : ReleaseReadyExcept cells state worklist closures bigs)
+    (ready : ReleaseReadyExcept cells state worklist closures bigs scalars arrays)
     (member : Value.heap address ∈ worklist) (lookup : state.heap address = some object)
     (single : object.header.references = .singleThreaded 1) :
-    worklist.count (.heap address) + state.heapRefsExcept cells address ≤ 1 := by
+    worklist.count (.heap address) + state.heapRefsExcept cells address arrays ≤ 1 := by
   obtain ⟨_, found, foundLookup, counted⟩ := ready address (.root member)
   obtain rfl : found = object := Option.some.inj (foundLookup.symm.trans lookup)
   rcases counted with uncounted | ⟨references, single', _, bound⟩
@@ -508,22 +577,25 @@ theorem ReleaseReadyExcept.count_le_one {closures bigs : Bool} {cells : List Add
 
 /-- An object of count 1 that the worklist names occurs once in it and in no constructor field
 of the heap. -/
-theorem ReleaseReady.count_le_one {closures bigs : Bool} {state : State} {worklist : List Value}
-    {address : Address} {object : HeapObject} (ready : ReleaseReady state worklist closures bigs)
+theorem ReleaseReady.count_le_one {closures bigs scalars arrays : Bool} {state : State}
+    {worklist : List Value}
+    {address : Address} {object : HeapObject}
+    (ready : ReleaseReady state worklist closures bigs scalars arrays)
     (member : Value.heap address ∈ worklist) (lookup : state.heap address = some object)
     (single : object.header.references = .singleThreaded 1) :
-    worklist.count (.heap address) + state.heapRefs address ≤ 1 := by
+    worklist.count (.heap address) + state.heapRefs address arrays ≤ 1 := by
   simpa only [State.heapRefsExcept_nil] using
     (ReleaseReadyExcept.nil_iff.mpr ready).count_le_one member lookup single
 
 /-- `ReleaseReadyExcept cells` after a non-final decrement of the head of the worklist. -/
-theorem ReleaseReadyExcept.nonfinal {closures bigs : Bool} {cells : List Address} {state : State}
+theorem ReleaseReadyExcept.nonfinal {closures bigs scalars arrays : Bool} {cells : List Address}
+    {state : State}
     {address : Address} {rest : List Value} {object : HeapObject} {references : RefCount}
-    (ready : ReleaseReadyExcept cells state (.heap address :: rest) closures bigs)
+    (ready : ReleaseReadyExcept cells state (.heap address :: rest) closures bigs scalars arrays)
     (lookup : state.heap address = some object)
     (decrement : object.header.references.decrementNonfinal = some references) :
     ReleaseReadyExcept cells (state.replaceObject address (object.withReferences references))
-      rest closures bigs := by
+      rest closures bigs scalars arrays := by
   obtain ⟨_, found, foundLookup, counted⟩ := ready address (.root (List.mem_cons_self ..))
   obtain rfl : object = found := Option.some.inj (lookup.symm.trans foundLookup)
   rcases counted with uncounted | ⟨count, single, cascades, bound⟩
@@ -559,9 +631,9 @@ theorem ReleaseReadyExcept.nonfinal {closures bigs : Bool} {cells : List Address
           fun _ => rfl⟩
     have reachesOf :
         ∀ {target : Address},
-          Reaches (state.replaceObject address
+          ReachesWith arrays (state.replaceObject address
               (object.withReferences (.singleThreaded (smaller + 1)))) rest target →
-            Reaches state (.heap address :: rest) target := by
+            ReachesWith arrays state (.heap address :: rest) target := by
       intro target reaches
       induction reaches with
       | root member => exact .root (List.mem_cons_of_mem _ member)
@@ -575,13 +647,19 @@ theorem ReleaseReadyExcept.nonfinal {closures bigs : Bool} {cells : List Address
           obtain ⟨_, originalSingle⟩ := singleOf _ holderSingle
           exact .closureField reaches originalLookup originalSingle
             (samePayload.trans holderPayload) member
+      | arrayElement flag _ holderLookup holderSingle holderPayload member reaches =>
+          obtain ⟨original, originalLookup, samePayload, singleOf, _⟩ := lookupOf holderLookup
+          obtain ⟨_, originalSingle⟩ := singleOf _ holderSingle
+          exact .arrayElement flag reaches originalLookup originalSingle
+            (samePayload.trans holderPayload) member
     intro target reaches
     obtain ⟨targetOutside, targetObject, targetLookup, targetCounted⟩ :=
       ready target (reachesOf reaches)
     have refs :
         (state.replaceObject address
-            (object.withReferences (.singleThreaded (smaller + 1)))).heapRefsExcept cells target =
-          state.heapRefsExcept cells target :=
+            (object.withReferences (.singleThreaded (smaller + 1)))).heapRefsExcept cells target
+              arrays =
+          state.heapRefsExcept cells target arrays :=
       State.heapRefsExcept_replaceObject lookup rfl
     by_cases same : target = address
     · subst same
@@ -601,53 +679,63 @@ theorem ReleaseReadyExcept.nonfinal {closures bigs : Bool} {cells : List Address
       omega
 
 /-- `ReleaseReady` after a non-final decrement of the head of the worklist. -/
-theorem ReleaseReady.nonfinal {closures bigs : Bool} {state : State} {address : Address}
+theorem ReleaseReady.nonfinal {closures bigs scalars arrays : Bool} {state : State}
+    {address : Address}
     {rest : List Value} {object : HeapObject} {references : RefCount}
-    (ready : ReleaseReady state (.heap address :: rest) closures bigs)
+    (ready : ReleaseReady state (.heap address :: rest) closures bigs scalars arrays)
     (lookup : state.heap address = some object)
     (decrement : object.header.references.decrementNonfinal = some references) :
     ReleaseReady (state.replaceObject address (object.withReferences references)) rest
-      closures bigs :=
+      closures bigs scalars arrays :=
   ReleaseReadyExcept.nil_iff.mp ((ReleaseReadyExcept.nil_iff.mpr ready).nonfinal lookup decrement)
 
 /-- The values that `Payload.refsTo` counts in a payload that the cascade frees are its
 synchronous children, the values that its release pushes on the worklist. -/
-theorem Payload.Cascades.refsTo_eq {closures bigs : Bool} {payload : Payload}
+theorem Payload.Cascades.refsTo_eq {closures bigs scalars arrays : Bool} {payload : Payload}
     {children : List Value}
-    (cascades : payload.Cascades closures bigs)
+    (cascades : payload.Cascades closures bigs scalars arrays)
     (released : payload.synchronousChildren? = some children)
-    (address : Address) : payload.refsTo address = children.count (.heap address) := by
-  rcases cascades with ⟨_, _, _, rfl⟩ | ⟨_, _, _, _, rfl, _⟩ | ⟨_, _, rfl⟩ <;>
+    (address : Address) : payload.refsTo address arrays = children.count (.heap address) := by
+  rcases cascades with ⟨_, _, _, rfl⟩ | ⟨_, _, _, _, rfl, _⟩ | ⟨_, _, rfl⟩ |
+      ⟨_, _, ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩⟩ | ⟨rfl, _, _, _, rfl, _⟩ <;>
     simp only [Payload.synchronousChildren?, Option.some.injEq] at released <;>
     subst released <;> rfl
 
 /-- A synchronous child of a reached single-threaded object that the cascade frees is reached. -/
-theorem Reaches.child {closures bigs : Bool} {state : State} {worklist children : List Value}
+theorem ReachesWith.child {closures bigs scalars arrays : Bool} {state : State}
+    {worklist children : List Value}
     {holder address : Address} {object : HeapObject} {references : Nat}
-    (reaches : Reaches state worklist holder) (lookup : state.heap holder = some object)
+    (reaches : ReachesWith arrays state worklist holder) (lookup : state.heap holder = some object)
     (single : object.header.references = .singleThreaded references)
-    (cascades : object.payload.Cascades closures bigs)
+    (cascades : object.payload.Cascades closures bigs scalars arrays)
     (released : object.payload.synchronousChildren? = some children)
-    (member : Value.heap address ∈ children) : Reaches state worklist address := by
-  rcases cascades with ⟨_, _, _, payload⟩ | ⟨_, _, _, _, payload, _⟩ | ⟨_, _, payload⟩ <;>
+    (member : Value.heap address ∈ children) : ReachesWith arrays state worklist address := by
+  rcases cascades with ⟨_, _, _, payload⟩ | ⟨_, _, _, _, payload, _⟩ | ⟨_, _, payload⟩ |
+      ⟨_, _, ⟨_, _, _, _, _, payload⟩ | ⟨_, _, _, _, _, payload⟩⟩ |
+      ⟨flag, _, _, _, payload, _⟩ <;>
     rw [payload] at released <;>
     simp only [Payload.synchronousChildren?, Option.some.injEq] at released <;>
     subst released
   · exact .field reaches lookup single payload member
   · exact .closureField reaches lookup single payload member
   · exact absurd member List.not_mem_nil
+  · exact absurd member List.not_mem_nil
+  · exact absurd member List.not_mem_nil
+  · exact .arrayElement flag reaches lookup single payload member
 
 /-- `ReleaseReadyExcept cells` after the final release of the head of the worklist, an
 allocated object of count 1 that the cascade frees, whose synchronous children (the object fields
 of a constructor, the fixed arguments of a closure) join the worklist. -/
-theorem ReleaseReadyExcept.final {closures bigs : Bool} {cells : List Address} {state : State}
+theorem ReleaseReadyExcept.final {closures bigs scalars arrays : Bool} {cells : List Address}
+    {state : State}
     {address : Address} {rest children : List Value} {object : HeapObject}
-    (ready : ReleaseReadyExcept cells state (.heap address :: rest) closures bigs)
+    (ready : ReleaseReadyExcept cells state (.heap address :: rest) closures bigs scalars arrays)
     (lookup : state.heap address = some object)
     (bounded : ∀ address object, state.heap address = some object → address < state.next)
     (final : object.header.references.Final)
     (released : object.payload.synchronousChildren? = some children) :
-    ReleaseReadyExcept cells (state.eraseObject address) (children ++ rest) closures bigs := by
+    ReleaseReadyExcept cells (state.eraseObject address)
+    (children ++ rest) closures bigs scalars arrays := by
   have below := bounded address object lookup
   obtain ⟨outside, found, foundLookup, counted⟩ := ready address (.root (List.mem_cons_self ..))
   obtain rfl : object = found := Option.some.inj (lookup.symm.trans foundLookup)
@@ -656,28 +744,30 @@ theorem ReleaseReadyExcept.final {closures bigs : Bool} {cells : List Address} {
     cases final
   · rw [single] at final
     cases final
-    have own := State.heapRefsExcept_eraseObject (address := address) lookup below outside
+    have own :=
+      State.heapRefsExcept_eraseObject (address := address) (arrays := arrays) lookup below outside
     rw [cascades.refsTo_eq released] at own
     rw [List.count_cons] at bound
     simp only [beq_self_eq_true, ↓reduceIte] at bound
     have notNamed : ∀ {holder : Address} {holderObject : HeapObject},
         (state.eraseObject address).heap holder = some holderObject →
-          holder ∉ cells → holderObject.payload.refsTo address = 0 := by
+          holder ∉ cells → holderObject.payload.refsTo address arrays = 0 := by
       intro holder holderObject holderLookup holderOutside
       obtain ⟨_, original⟩ := State.eraseObject_heap_some holderLookup
-      have := State.refsTo_le_heapRefsExcept (address := address) holderLookup
+      have := State.refsTo_le_heapRefsExcept (address := address) (arrays := arrays)
+        holderLookup
         (by simpa [State.eraseObject] using bounded holder holderObject original) holderOutside
       omega
     have reachesOf :
         ∀ {target : Address},
-          Reaches (state.eraseObject address) (children ++ rest) target →
-            Reaches state (.heap address :: rest) target ∧ target ≠ address := by
+          ReachesWith arrays (state.eraseObject address) (children ++ rest) target →
+            ReachesWith arrays state (.heap address :: rest) target ∧ target ≠ address := by
       intro target reaches
       induction reaches with
       | root member =>
           rcases List.mem_append.mp member with inFields | inRest
-          · refine ⟨(Reaches.root (List.mem_cons_self ..)).child lookup single cascades released
-              inFields, ?_⟩
+          · refine ⟨ReachesWith.child (ReachesWith.root (List.mem_cons_self ..)) lookup single
+              cascades released inFields, ?_⟩
             rintro rfl
             have := List.count_pos_iff.mpr inFields
             omega
@@ -702,10 +792,20 @@ theorem ReleaseReadyExcept.final {closures bigs : Bool} {cells : List Address} {
           rw [holderPayload] at zero
           simp only [Payload.refsTo] at zero
           exact absurd (List.count_pos_iff.mpr member) (by omega)
+      | arrayElement flag _ holderLookup holderSingle holderPayload member reaches =>
+          obtain ⟨_, original⟩ := State.eraseObject_heap_some holderLookup
+          refine ⟨.arrayElement flag reaches.1 original holderSingle holderPayload member, ?_⟩
+          rintro rfl
+          have zero := notNamed holderLookup (ready _ reaches.1).1
+          rw [holderPayload] at zero
+          subst flag
+          simp only [Payload.refsTo] at zero
+          exact absurd (List.count_pos_iff.mpr member) (by omega)
     intro target reaches
     obtain ⟨reachesBefore, different⟩ := reachesOf reaches
     obtain ⟨targetOutside, targetObject, targetLookup, targetCounted⟩ := ready target reachesBefore
-    have targetOwn := State.heapRefsExcept_eraseObject (address := target) lookup below outside
+    have targetOwn :=
+      State.heapRefsExcept_eraseObject (address := target) (arrays := arrays) lookup below outside
     rw [cascades.refsTo_eq released] at targetOwn
     refine ⟨targetOutside, targetObject,
       by simpa [State.eraseObject, Heap.erase, different] using targetLookup,
@@ -719,34 +819,38 @@ theorem ReleaseReadyExcept.final {closures bigs : Bool} {cells : List Address} {
 /-- `ReleaseReady` after the final release of the head of the worklist, an allocated object of
 count 1 that the cascade frees, whose synchronous children (the object fields of a constructor,
 the fixed arguments of a closure) join the worklist. -/
-theorem ReleaseReady.final {closures bigs : Bool} {state : State} {address : Address}
+theorem ReleaseReady.final {closures bigs scalars arrays : Bool} {state : State} {address : Address}
     {rest children : List Value} {object : HeapObject}
-    (ready : ReleaseReady state (.heap address :: rest) closures bigs)
+    (ready : ReleaseReady state (.heap address :: rest) closures bigs scalars arrays)
     (lookup : state.heap address = some object)
     (bounded : ∀ address object, state.heap address = some object → address < state.next)
     (final : object.header.references.Final)
     (released : object.payload.synchronousChildren? = some children) :
-    ReleaseReady (state.eraseObject address) (children ++ rest) closures bigs :=
+    ReleaseReady (state.eraseObject address) (children ++ rest) closures bigs scalars arrays :=
   ReleaseReadyExcept.nil_iff.mp
     ((ReleaseReadyExcept.nil_iff.mpr ready).final lookup bounded final released)
 
 /--
-`LocalsReady state locals closures`: the values of the locals `locals` form a `ReleaseReady`
-worklist: every object that they reach is uncounted, or a single-threaded constructor (or, when
-`closures = true`, a closure with fewer than `2 ^ 16` fixed arguments) whose count is at least the
-number of these locals that read it plus the number of times the heap's object fields and fixed
-arguments name it. This is the heap invariant under which the final release of each of these
-locals is `ReleaseReady` (`LocalsReady.releaseReady`). `closures` defaults to `false`; every lemma
-below holds for both values.
+`LocalsReady state locals closures bigs scalars`: the values of the locals `locals` form a
+`ReleaseReady` worklist: every object that they reach is uncounted, or a single-threaded constructor
+(or, when `closures = true`, a closure with fewer than `2 ^ 16` fixed arguments; when `bigs = true`,
+a big number; when `scalars = true`, a string or a scalar array) whose count is at least the number
+of these locals that read it plus the number of times the heap's object fields and fixed arguments
+name it. This is the heap invariant under which the final release of each of these locals is
+`ReleaseReady` (`LocalsReady.releaseReady`). The three flags default to `false`; every lemma below
+holds for all their values.
 -/
-def LocalsReady (state : State) (locals : List Lean.FVarId) (closures : Bool := false) : Prop :=
-  ReleaseReady state (locals.filterMap state.read) closures
+def LocalsReady (state : State) (locals : List Lean.FVarId)
+    (closures bigs scalars : Bool := false) : Prop :=
+  ReleaseReady state (locals.filterMap state.read) closures bigs scalars
 
 /-- The release of a local of `locals` that reads a heap object is `ReleaseReady`. -/
-theorem LocalsReady.releaseReady {closures : Bool} {state : State} {locals : List Lean.FVarId}
-    {objectId : Lean.FVarId} {address : Address} (ready : LocalsReady state locals closures)
+theorem LocalsReady.releaseReady {closures bigs scalars : Bool} {state : State}
+    {locals : List Lean.FVarId}
+    {objectId : Lean.FVarId} {address : Address}
+    (ready : LocalsReady state locals closures bigs scalars)
     (member : objectId ∈ locals) (read : state.read objectId = some (.heap address)) :
-    ReleaseReady state [.heap address] closures :=
+    ReleaseReady state [.heap address] closures bigs scalars :=
   ready.sub fun value => by
     by_cases same : value = .heap address
     · subst same
@@ -756,63 +860,74 @@ theorem LocalsReady.releaseReady {closures : Bool} {state : State} {locals : Lis
       exact Nat.zero_le _
 
 /-- A worklist reaches what every worklist whose heap values it reaches reaches. -/
-theorem Reaches.of_roots {state : State} {worklist worklist' : List Value} {address : Address}
-    (roots : ∀ target, Value.heap target ∈ worklist' → Reaches state worklist target)
-    (reaches : Reaches state worklist' address) : Reaches state worklist address := by
+theorem ReachesWith.of_roots {arrays : Bool} {state : State} {worklist worklist' : List Value}
+    {address : Address}
+    (roots : ∀ target, Value.heap target ∈ worklist' → ReachesWith arrays state worklist target)
+    (reaches : ReachesWith arrays state worklist' address) :
+    ReachesWith arrays state worklist address := by
   induction reaches with
   | root member => exact roots _ member
   | field _ lookup single payload member reaches =>
     exact .field reaches lookup single payload member
   | closureField _ lookup single payload member reaches =>
     exact .closureField reaches lookup single payload member
+  | arrayElement flag _ lookup single payload member reaches =>
+    exact .arrayElement flag reaches lookup single payload member
 
 /-- `Reaches` depends on the state only through its heap. -/
-theorem Reaches.of_heap_eq {state state' : State} {worklist : List Value} {address : Address}
-    (heap_eq : state'.heap = state.heap) (reaches : Reaches state' worklist address) :
-    Reaches state worklist address := by
+theorem ReachesWith.of_heap_eq {arrays : Bool} {state state' : State} {worklist : List Value}
+    {address : Address}
+    (heap_eq : state'.heap = state.heap) (reaches : ReachesWith arrays state' worklist address) :
+    ReachesWith arrays state worklist address := by
   induction reaches with
   | root member => exact .root member
   | field _ lookup single payload member reaches =>
     exact .field reaches (by rw [← heap_eq]; exact lookup) single payload member
   | closureField _ lookup single payload member reaches =>
     exact .closureField reaches (by rw [← heap_eq]; exact lookup) single payload member
+  | arrayElement flag _ lookup single payload member reaches =>
+    exact .arrayElement flag reaches (by rw [← heap_eq]; exact lookup) single payload member
 
 /-- `ReleaseReady` depends on the state only through its heap and its allocation frontier. -/
-theorem ReleaseReady.of_heap_eq {closures bigs : Bool} {state state' : State}
+theorem ReleaseReady.of_heap_eq {closures bigs scalars arrays : Bool} {state state' : State}
     {worklist : List Value}
-    (ready : ReleaseReady state worklist closures bigs) (heap_eq : state'.heap = state.heap)
-    (next_eq : state'.next = state.next) : ReleaseReady state' worklist closures bigs := by
-  have refs : ∀ address, state'.heapRefs address = state.heapRefs address := by
+    (ready : ReleaseReady state worklist closures bigs scalars arrays)
+    (heap_eq : state'.heap = state.heap)
+    (next_eq : state'.next = state.next) :
+    ReleaseReady state' worklist closures bigs scalars arrays := by
+  have refs : ∀ address, state'.heapRefs address arrays = state.heapRefs address arrays := by
     intro address
     unfold State.heapRefs
     rw [heap_eq, next_eq]
   intro address reaches
-  obtain ⟨object, lookup, counted⟩ := ready address (reaches.of_heap_eq heap_eq)
+  obtain ⟨object, lookup, counted⟩ := ready address (ReachesWith.of_heap_eq heap_eq reaches)
   refine ⟨object, by rw [heap_eq]; exact lookup, ?_⟩
   rw [refs]
   exact counted
 
 /-- `ReleaseReady` survives adding values that name no heap object to the worklist. -/
-theorem ReleaseReady.append_unnamed {closures bigs : Bool} {state : State} {worklist : List Value}
-    (ready : ReleaseReady state worklist closures bigs) {extra : List Value}
+theorem ReleaseReady.append_unnamed {closures bigs scalars arrays : Bool} {state : State}
+    {worklist : List Value}
+    (ready : ReleaseReady state worklist closures bigs scalars arrays) {extra : List Value}
     (unnamed : ∀ address, Value.heap address ∉ extra) :
-    ReleaseReady state (extra ++ worklist) closures bigs := by
+    ReleaseReady state (extra ++ worklist) closures bigs scalars arrays := by
   intro address reaches
   obtain ⟨object, lookup, counted⟩ :=
-    ready address (reaches.of_roots fun target member =>
-      .root ((List.mem_append.mp member).resolve_left (unnamed target)))
+    ready address (ReachesWith.of_roots (fun target member =>
+      .root ((List.mem_append.mp member).resolve_left (unnamed target))) reaches)
   refine ⟨object, lookup, ?_⟩
   rw [List.count_append, List.count_eq_zero.mpr (unnamed address), Nat.zero_add]
   exact counted
 
 /-- `ReleaseReadyExcept cells` survives every step of `SynchronousReleaseStep` on a heap below
 the allocation frontier. -/
-theorem ReleaseReadyExcept.step {closures bigs : Bool} {cells : List Address} {state state' : State}
+theorem ReleaseReadyExcept.step {closures bigs scalars arrays : Bool} {cells : List Address}
+    {state state' : State}
     {worklist worklist' : List Value}
-    (ready : ReleaseReadyExcept cells state worklist closures bigs)
+    (ready : ReleaseReadyExcept cells state worklist closures bigs scalars arrays)
     (bounded : state.HeapBelowNext)
     (step : SynchronousReleaseStep worklist state worklist' state') :
-    ReleaseReadyExcept cells state' worklist' closures bigs := by
+    ReleaseReadyExcept cells state' worklist' closures bigs scalars arrays := by
   cases step with
   | tagged | uncounted => exact ready.tail
   | nonfinal lookup decrement => exact ready.nonfinal lookup decrement
@@ -820,33 +935,35 @@ theorem ReleaseReadyExcept.step {closures bigs : Bool} {cells : List Address} {s
 
 /-- `ReleaseReady` survives every step of `SynchronousReleaseStep` on a heap below the
 allocation frontier: the worklist after the step is `ReleaseReady` in the state after it. -/
-theorem ReleaseReady.step {closures bigs : Bool} {state state' : State}
+theorem ReleaseReady.step {closures bigs scalars arrays : Bool} {state state' : State}
     {worklist worklist' : List Value}
-    (ready : ReleaseReady state worklist closures bigs) (bounded : state.HeapBelowNext)
+    (ready : ReleaseReady state worklist closures bigs scalars arrays)
+    (bounded : state.HeapBelowNext)
     (step : SynchronousReleaseStep worklist state worklist' state') :
-    ReleaseReady state' worklist' closures bigs :=
+    ReleaseReady state' worklist' closures bigs scalars arrays :=
   ReleaseReadyExcept.nil_iff.mp ((ReleaseReadyExcept.nil_iff.mpr ready).step bounded step)
 
 /-- `ReleaseReadyExcept cells` survives every run of `SynchronousRelease` from a heap below the
 allocation frontier. -/
-theorem ReleaseReadyExcept.release {closures bigs : Bool} {cells : List Address}
+theorem ReleaseReadyExcept.release {closures bigs scalars arrays : Bool} {cells : List Address}
     {state state' : State}
     {worklist worklist' : List Value}
-    (ready : ReleaseReadyExcept cells state worklist closures bigs)
+    (ready : ReleaseReadyExcept cells state worklist closures bigs scalars arrays)
     (bounded : state.HeapBelowNext)
     (release : SynchronousRelease worklist state worklist' state') :
-    ReleaseReadyExcept cells state' worklist' closures bigs := by
+    ReleaseReadyExcept cells state' worklist' closures bigs scalars arrays := by
   induction release with
   | refl => exact ready
   | tail step _ next => exact next (ready.step bounded step) (step.preserves_heapBelowNext bounded)
 
 /-- `ReleaseReady` survives every run of `SynchronousRelease` from a heap below the allocation
 frontier: the worklist where the run stops is `ReleaseReady` in the state where it stops. -/
-theorem ReleaseReady.release {closures bigs : Bool} {state state' : State}
+theorem ReleaseReady.release {closures bigs scalars arrays : Bool} {state state' : State}
     {worklist worklist' : List Value}
-    (ready : ReleaseReady state worklist closures bigs) (bounded : state.HeapBelowNext)
+    (ready : ReleaseReady state worklist closures bigs scalars arrays)
+    (bounded : state.HeapBelowNext)
     (release : SynchronousRelease worklist state worklist' state') :
-    ReleaseReady state' worklist' closures bigs :=
+    ReleaseReady state' worklist' closures bigs scalars arrays :=
   ReleaseReadyExcept.nil_iff.mp ((ReleaseReadyExcept.nil_iff.mpr ready).release bounded release)
 
 /-- A release step on a worklist is the same step on the worklist followed by `rest`. -/
@@ -874,10 +991,11 @@ theorem SynchronousRelease.append {worklist worklist' : List Value} {state state
 `references'`, for a worklist `worklist'` whose heap values the old worklist reaches, that names
 every other object at most as often as the old one, and whose occurrences of the object together
 with the references of the heap to it are at most `references'`. -/
-theorem ReleaseReady.replaceReferences {closures bigs : Bool} {state : State}
+theorem ReleaseReady.replaceReferences {closures bigs scalars : Bool} {state : State}
     {worklist worklist' : List Value}
     {address : Address} {object : HeapObject} {references references' : Nat}
-    (ready : ReleaseReady state worklist closures bigs) (lookup : state.heap address = some object)
+    (ready : ReleaseReady state worklist closures bigs scalars)
+    (lookup : state.heap address = some object)
     (single : object.header.references = .singleThreaded references)
     (roots : ∀ target, Value.heap target ∈ worklist' → Reaches state worklist target)
     (others : ∀ target, target ≠ address →
@@ -885,7 +1003,7 @@ theorem ReleaseReady.replaceReferences {closures bigs : Bool} {state : State}
     (self : worklist'.count (.heap address) + state.heapRefs address ≤ references') :
     ReleaseReady
       (state.replaceObject address (object.withReferences (.singleThreaded references')))
-      worklist' closures bigs := by
+      worklist' closures bigs scalars := by
   have reachesOf :
       ∀ {target : Address},
         Reaches (state.replaceObject address
@@ -912,6 +1030,7 @@ theorem ReleaseReady.replaceReferences {closures bigs : Bool} {state : State}
         exact .closureField reaches lookup single holderPayload member
       · simp only [State.replaceObject, Heap.insert, same, ↓reduceIte] at holderLookup
         exact .closureField reaches holderLookup holderSingle holderPayload member
+    | arrayElement flag => cases flag
   intro target reaches
   obtain ⟨targetObject, targetLookup, targetCounted⟩ := ready target (reachesOf reaches)
   have refs :
@@ -922,7 +1041,7 @@ theorem ReleaseReady.replaceReferences {closures bigs : Bool} {state : State}
   by_cases same : target = address
   · subst same
     obtain rfl : object = targetObject := Option.some.inj (lookup.symm.trans targetLookup)
-    have cascades : object.payload.Cascades closures bigs := by
+    have cascades : object.payload.Cascades closures bigs scalars := by
       rcases targetCounted with uncounted | ⟨_, _, cascades, _⟩
       · rw [single] at uncounted
         cases uncounted
@@ -941,16 +1060,18 @@ theorem ReleaseReady.replaceReferences {closures bigs : Bool} {state : State}
 /-- `ReleaseReady` after an increment by `count` of an object that the worklist reaches, with
 `count` more occurrences of the object in the worklist, when a single-threaded count has room
 for `count` (otherwise it saturates to `RefCount.stuck`, which `ReleaseReady` excludes). -/
-theorem ReleaseReady.increment {closures bigs : Bool} {state : State} {worklist : List Value}
+theorem ReleaseReady.increment {closures bigs scalars : Bool} {state : State}
+    {worklist : List Value}
     {address : Address} {object : HeapObject} {count : Nat}
-    (ready : ReleaseReady state worklist closures bigs) (reached : Reaches state worklist address)
+    (ready : ReleaseReady state worklist closures bigs scalars)
+    (reached : Reaches state worklist address)
     (lookup : state.heap address = some object)
     (room : ∀ references, object.header.references = .singleThreaded references →
       references + count < 2 ^ 31) :
     ReleaseReady
       (state.replaceObject address
         (object.withReferences (object.header.references.increment count)))
-      (List.replicate count (.heap address) ++ worklist) closures bigs := by
+      (List.replicate count (.heap address) ++ worklist) closures bigs scalars := by
   have roots : ∀ target, Value.heap target ∈ List.replicate count (.heap address) ++ worklist →
       Reaches state worklist target := by
     intro target member
@@ -1033,13 +1154,13 @@ theorem State.heapRefs_next {state : State} (fields : state.FieldsBelowNext) :
 /-- `ReleaseReady` after the allocation of a constructor whose object fields leave the
 worklist: the fresh object, of count 1, joins the worklist in their place, on a heap below its
 frontier whose fields name only addresses below it. -/
-theorem ReleaseReady.allocateConstructor {closures bigs : Bool} {state : State}
+theorem ReleaseReady.allocateConstructor {closures bigs scalars : Bool} {state : State}
     {worklist objectFields : List Value} {info : Lean.Compiler.LCNF.CtorInfo}
-    (ready : ReleaseReady state (objectFields ++ worklist) closures bigs)
+    (ready : ReleaseReady state (objectFields ++ worklist) closures bigs scalars)
     (bounded : state.HeapBelowNext)
     (fields : state.FieldsBelowNext) :
     ReleaseReady (state.allocateConstructor info objectFields).1
-      (.heap state.next :: worklist) closures bigs := by
+      (.heap state.next :: worklist) closures bigs scalars := by
   have notNamed : ∀ {values : List Value},
       (∀ address, Value.heap address ∈ values → Value.heap address ∈ objectFields ++ worklist) →
         Value.heap state.next ∉ values := by
@@ -1083,6 +1204,7 @@ theorem ReleaseReady.allocateConstructor {closures bigs : Bool} {state : State}
         rcases reaches with equal | reached
         · exact absurd equal same
         · exact .inr (.closureField reached lookup holderSingle holderPayload member)
+    | arrayElement flag => cases flag
   have refs : ∀ target,
       (state.allocateConstructor info objectFields).1.heapRefs target =
         state.heapRefs target + objectFields.count (.heap target) :=
@@ -1111,15 +1233,17 @@ theorem ReleaseReady.allocateConstructor {closures bigs : Bool} {state : State}
     omega
 
 /-- `LocalsReady` depends on the order of the locals only up to permutation. -/
-theorem LocalsReady.perm {closures : Bool} {state : State} {locals locals' : List Lean.FVarId}
-    (ready : LocalsReady state locals closures) (perm : locals.Perm locals') :
-    LocalsReady state locals' closures :=
+theorem LocalsReady.perm {closures bigs scalars : Bool} {state : State}
+    {locals locals' : List Lean.FVarId}
+    (ready : LocalsReady state locals closures bigs scalars) (perm : locals.Perm locals') :
+    LocalsReady state locals' closures bigs scalars :=
   ReleaseReady.perm ready (perm.filterMap _)
 
 /-- `LocalsReady` survives dropping locals. -/
-theorem LocalsReady.sublist {closures : Bool} {state : State} {locals locals' : List Lean.FVarId}
-    (ready : LocalsReady state locals closures) (sublist : locals'.Sublist locals) :
-    LocalsReady state locals' closures :=
+theorem LocalsReady.sublist {closures bigs scalars : Bool} {state : State}
+    {locals locals' : List Lean.FVarId}
+    (ready : LocalsReady state locals closures bigs scalars) (sublist : locals'.Sublist locals) :
+    LocalsReady state locals' closures bigs scalars :=
   ReleaseReady.sub ready fun value => (sublist.filterMap _).count_le value
 
 /-- **The decrement keeps the other locals ready.** For every count of the object: when the
@@ -1128,12 +1252,14 @@ local `objectId` heads the locals and reads `value`, every release run
 non-final step at a count above 1, the cascade at count 1, nothing for a tagged value), whatever
 it leaves on the worklist (`rest`, for example the fields past the count of a known decrement),
 leaves the other locals `LocalsReady` in `later`. -/
-theorem LocalsReady.release {closures : Bool} {state later : State} {locals : List Lean.FVarId}
+theorem LocalsReady.release {closures bigs scalars : Bool} {state later : State}
+    {locals : List Lean.FVarId}
     {objectId : Lean.FVarId} {value : Value} {rest : List Value}
-    (ready : LocalsReady state (objectId :: locals) closures) (bounded : state.HeapBelowNext)
+    (ready : LocalsReady state (objectId :: locals) closures bigs scalars)
+    (bounded : state.HeapBelowNext)
     (read : state.read objectId = some value)
     (release : SynchronousRelease [value] state rest later) :
-    LocalsReady later locals closures := by
+    LocalsReady later locals closures bigs scalars := by
   have values : (objectId :: locals).filterMap state.read =
       [value] ++ locals.filterMap state.read := by
     simp [read]
@@ -1157,10 +1283,11 @@ theorem State.filterMap_read_write {state : State} {others : List Lean.FVarId}
       rest fun other member => fresh other (List.mem_cons_of_mem _ member)]
 
 /-- A write of a local that is not one of the locals keeps them `LocalsReady`. -/
-theorem LocalsReady.write {closures : Bool} {state : State} {locals : List Lean.FVarId}
-    {writtenId : Lean.FVarId} {value : Value} (ready : LocalsReady state locals closures)
+theorem LocalsReady.write {closures bigs scalars : Bool} {state : State} {locals : List Lean.FVarId}
+    {writtenId : Lean.FVarId} {value : Value}
+    (ready : LocalsReady state locals closures bigs scalars)
     (fresh : ∀ other ∈ locals, other.name ≠ writtenId.name) :
-    LocalsReady (state.write writtenId value) locals closures := by
+    LocalsReady (state.write writtenId value) locals closures bigs scalars := by
   unfold LocalsReady
   rw [State.filterMap_read_write fresh]
   exact ReleaseReady.of_heap_eq ready rfl rfl
@@ -1171,16 +1298,17 @@ When `y` is not one of the locals, the locals stay `LocalsReady`, and the field,
 is reached by them, which is what `LocalsReady.increment` asks for the `inc y` that makes `y`
 owned. `x` itself need not be one of the locals: a borrowed `x` whose value they reach is
 enough. An uncounted (persistent) object is excluded by `single`. -/
-theorem LocalsReady.projection {closures : Bool} {state : State} {locals : List Lean.FVarId}
+theorem LocalsReady.projection {closures bigs scalars : Bool} {state : State}
+    {locals : List Lean.FVarId}
     {resultId : Lean.FVarId} {index : Nat} {object result : Value}
-    (ready : LocalsReady state locals closures)
+    (ready : LocalsReady state locals closures bigs scalars)
     (reached : ∀ address, object = .heap address →
       Reaches state (locals.filterMap state.read) address)
     (single : ∀ address found, object = .heap address → state.heap address = some found →
       ∃ references, found.header.references = .singleThreaded references)
     (projection : ObjectProjection index object state state result)
     (fresh : ∀ other ∈ locals, other.name ≠ resultId.name) :
-    LocalsReady (state.write resultId result) locals closures ∧
+    LocalsReady (state.write resultId result) locals closures bigs scalars ∧
       ∀ address, result = .heap address →
         Reaches (state.write resultId result)
           (locals.filterMap (state.write resultId result).read) address := by
@@ -1191,22 +1319,24 @@ theorem LocalsReady.projection {closures : Bool} {state : State} {locals : List 
     obtain ⟨references, counted⟩ := single _ _ rfl lookup
     subst same
     have reachesHolder := reached _ rfl
-    refine Reaches.of_heap_eq (state := state.write resultId _) (state' := state) rfl ?_
+    refine ReachesWith.of_heap_eq (state := state.write resultId _) (state' := state) rfl ?_
     exact .field reachesHolder lookup counted payload (List.mem_of_getElem? field)
 
 /-- **An increment keeps the locals ready**, with `count` more occurrences of the incremented
 local: the value of `objectId` is tagged, or an object that the locals reach (an owned local, or
 a borrowed field of one) whose single-threaded count has room for `count`. -/
-theorem LocalsReady.increment {closures : Bool} {state later : State} {locals : List Lean.FVarId}
+theorem LocalsReady.increment {closures bigs scalars : Bool} {state later : State}
+    {locals : List Lean.FVarId}
     {objectId : Lean.FVarId} {value : Value} {count : Nat} {check : Bool}
-    (ready : LocalsReady state locals closures) (read : state.read objectId = some value)
+    (ready : LocalsReady state locals closures bigs scalars)
+    (read : state.read objectId = some value)
     (reached : ∀ address, value = .heap address →
       Reaches state (locals.filterMap state.read) address)
     (room : ∀ address object references, value = .heap address →
       state.heap address = some object →
         object.header.references = .singleThreaded references → references + count < 2 ^ 31)
     (step : Increment value count check false state later) :
-    LocalsReady later (List.replicate count objectId ++ locals) closures := by
+    LocalsReady later (List.replicate count objectId ++ locals) closures bigs scalars := by
   have values : (List.replicate count objectId ++ locals).filterMap state.read =
       List.replicate count value ++ locals.filterMap state.read := by
     rw [List.filterMap_append, List.filterMap_replicate_of_some read]
@@ -1217,7 +1347,8 @@ theorem LocalsReady.increment {closures : Bool} {state later : State} {locals : 
     exact ready.append_unnamed fun address member => by
       cases (List.mem_replicate.mp member).2
   | heap lookup =>
-    change ReleaseReady _ ((List.replicate count objectId ++ locals).filterMap state.read) closures
+    change ReleaseReady _
+      ((List.replicate count objectId ++ locals).filterMap state.read) closures bigs scalars
     rw [values]
     exact ready.increment (reached _ rfl) lookup fun references single =>
       room _ _ references rfl lookup single
@@ -1226,17 +1357,18 @@ theorem LocalsReady.increment {closures : Bool} {state later : State} {locals : 
 read the object fields `objectFields`, precede the other locals, the fresh constructor written
 to a local `objectId` that is not one of the other locals takes their place, on a heap below its
 frontier whose constructors name only addresses below it. -/
-theorem LocalsReady.allocateConstructor {closures : Bool} {state : State}
+theorem LocalsReady.allocateConstructor {closures bigs scalars : Bool} {state : State}
     {arguments locals : List Lean.FVarId} {objectFields : List Value}
     {info : Lean.Compiler.LCNF.CtorInfo} {objectId : Lean.FVarId}
-    (ready : LocalsReady state (arguments ++ locals) closures) (bounded : state.HeapBelowNext)
+    (ready : LocalsReady state (arguments ++ locals) closures bigs scalars)
+    (bounded : state.HeapBelowNext)
     (fields : state.FieldsBelowNext)
     (values : arguments.filterMap state.read = objectFields)
     (fresh : ∀ other ∈ locals, other.name ≠ objectId.name) :
     LocalsReady
       ((state.allocateConstructor info objectFields).1.write objectId
         (state.allocateConstructor info objectFields).2)
-      (objectId :: locals) closures := by
+      (objectId :: locals) closures bigs scalars := by
   unfold LocalsReady at ready ⊢
   rw [List.filterMap_append, values] at ready
   have head :
@@ -1250,7 +1382,7 @@ theorem LocalsReady.allocateConstructor {closures : Bool} {state : State}
 /-- A path of object fields and fixed arguments survives replacing an object of the heap by one
 with the same payload
 whose count is single-threaded when the old one was. -/
-theorem Reaches.replaceObject {state : State} {worklist : List Value} {target address : Address}
+theorem ReachesWith.replaceObject {state : State} {worklist : List Value} {target address : Address}
     {object replacement : HeapObject}
     (reaches : Reaches state worklist target) (lookup : state.heap address = some object)
     (payload : replacement.payload = object.payload)
@@ -1280,6 +1412,7 @@ theorem Reaches.replaceObject {state : State} {worklist : List Value} {target ad
     · exact .closureField reaches
         (by simpa [State.replaceObject, Heap.insert, same] using holderLookup)
         holderSingle holderPayload member
+  | arrayElement flag => cases flag
 
 /-- Every object of the heap has a single-threaded count: none is uncounted (persistent),
 thread-shared or saturated. -/
@@ -1418,7 +1551,7 @@ theorem Increment.fieldsBelowNext {value : Value} {count : Nat} {check : Bool}
 
 /-- A path from the object fields of a new constructor or from the rest of the worklist survives
 its allocation on a heap below its frontier, from the new object in place of its fields. -/
-theorem Reaches.allocateConstructor {state : State} {worklist objectFields : List Value}
+theorem ReachesWith.allocateConstructor {state : State} {worklist objectFields : List Value}
     {info : Lean.Compiler.LCNF.CtorInfo} {target : Address} (bounded : state.HeapBelowNext)
     (reaches : Reaches state (objectFields ++ worklist) target) :
     Reaches (state.allocateConstructor info objectFields).1 (.heap state.next :: worklist)
@@ -1435,11 +1568,12 @@ theorem Reaches.allocateConstructor {state : State} {worklist objectFields : Lis
   | closureField _ lookup single payload member reaches =>
     exact .closureField reaches (by simp [State.allocateConstructor, State.allocate, Heap.insert,
       Nat.ne_of_lt (bounded _ _ lookup), lookup]) single payload member
+  | arrayElement flag => cases flag
 
 /--
-`OwnedLocalsReady owned borrowed state closures`: the owned locals `owned` are `LocalsReady` (with
-the same `closures`, default `false`) on a heap below its frontier whose objects are all
-single-threaded (`State.SingleThreadedHeap`) and name only addresses below it
+`OwnedLocalsReady owned borrowed state closures bigs scalars`: the owned locals `owned` are
+`LocalsReady` (with the same flags, default `false`) on a heap below its frontier whose objects
+are all single-threaded (`State.SingleThreadedHeap`) and name only addresses below it
 (`State.FieldsBelowNext`), and every borrowed local of `borrowed` that holds a heap object holds one
 that the owned locals reach. It is the source fact of a counted run on owned locals: an increment of
 an owned or borrowed local adds an owned copy, a projection adds a borrowed local, a constructor
@@ -1447,31 +1581,32 @@ replaces its owned arguments, and a decrement of an owned local drops it and for
 ones.
 -/
 def OwnedLocalsReady (owned borrowed : List Lean.FVarId) (state : State)
-    (closures : Bool := false) : Prop :=
-  LocalsReady state owned closures ∧ state.HeapBelowNext ∧ state.SingleThreadedHeap ∧
+    (closures bigs scalars : Bool := false) : Prop :=
+  LocalsReady state owned closures bigs scalars ∧ state.HeapBelowNext ∧ state.SingleThreadedHeap ∧
     state.FieldsBelowNext ∧
       ∀ borrowedId ∈ borrowed, ∀ address, state.read borrowedId = some (.heap address) →
         Reaches state (owned.filterMap state.read) address
 
 /--
-`ArgumentsReady arguments state closures`: the values `arguments` form a `ReleaseReady` worklist of
-`state` (with the same `closures`, default `false`), on a heap below its frontier whose objects are
-all single-threaded (`State.SingleThreadedHeap`) and name only addresses below it
+`ArgumentsReady arguments state closures bigs scalars`: the values `arguments` form a `ReleaseReady`
+worklist of `state` (with the same flags, default `false`), on a heap below its frontier whose
+objects are all single-threaded (`State.SingleThreadedHeap`) and name only addresses below it
 (`State.FieldsBelowNext`). The counts and the frontier condition take in the fixed arguments of
 every closure of the heap at both values of `closures` (see `ReleaseReady`). It is the caller-side
 entry precondition of a counted run on owned parameters: locals that read `arguments` are
 `OwnedLocalsReady` with no borrowed local (`OwnedLocalsReady.of_arguments`). It depends on the
 state only through its heap and its frontier (`ArgumentsReady.of_heap_eq`).
 -/
-def ArgumentsReady (arguments : List Value) (state : State) (closures : Bool := false) : Prop :=
-  ReleaseReady state arguments closures ∧ state.HeapBelowNext ∧ state.SingleThreadedHeap ∧
-    state.FieldsBelowNext
+def ArgumentsReady (arguments : List Value) (state : State)
+    (closures bigs scalars : Bool := false) : Prop :=
+  ReleaseReady state arguments closures bigs scalars ∧ state.HeapBelowNext ∧
+    state.SingleThreadedHeap ∧ state.FieldsBelowNext
 
 /-- `ArgumentsReady` depends on the state only through its heap and its allocation frontier. -/
-theorem ArgumentsReady.of_heap_eq {closures : Bool} {arguments : List Value}
-    {state state' : State} (ready : ArgumentsReady arguments state closures)
+theorem ArgumentsReady.of_heap_eq {closures bigs scalars : Bool} {arguments : List Value}
+    {state state' : State} (ready : ArgumentsReady arguments state closures bigs scalars)
     (heap_eq : state'.heap = state.heap) (next_eq : state'.next = state.next) :
-    ArgumentsReady arguments state' closures := by
+    ArgumentsReady arguments state' closures bigs scalars := by
   obtain ⟨release, below, single, fields⟩ := ready
   refine ⟨release.of_heap_eq heap_eq next_eq, fun address object lookup => ?_,
     fun address object lookup => ?_, fun lookup named => ?_⟩
@@ -1485,15 +1620,16 @@ theorem ArgumentsReady.of_heap_eq {closures : Bool} {arguments : List Value}
     exact fields lookup named
 
 /-- Locals whose values are `ArgumentsReady` are `OwnedLocalsReady` with no borrowed local. -/
-theorem OwnedLocalsReady.of_arguments {closures : Bool} {owned : List Lean.FVarId}
-    {state : State} (ready : ArgumentsReady (owned.filterMap state.read) state closures) :
-    OwnedLocalsReady owned [] state closures :=
+theorem OwnedLocalsReady.of_arguments {closures bigs scalars : Bool} {owned : List Lean.FVarId}
+    {state : State}
+    (ready : ArgumentsReady (owned.filterMap state.read) state closures bigs scalars) :
+    OwnedLocalsReady owned [] state closures bigs scalars :=
   ⟨ready.1, ready.2.1, ready.2.2.1, ready.2.2.2, fun _ member => nomatch member⟩
 
 /-- An owned or borrowed local that holds a heap object holds one that the owned locals reach. -/
-theorem OwnedLocalsReady.reached {closures : Bool} {owned borrowed : List Lean.FVarId}
+theorem OwnedLocalsReady.reached {closures bigs scalars : Bool} {owned borrowed : List Lean.FVarId}
     {state : State} {objectId : Lean.FVarId} {address : Address}
-    (ready : OwnedLocalsReady owned borrowed state closures)
+    (ready : OwnedLocalsReady owned borrowed state closures bigs scalars)
     (source : objectId ∈ owned ∨ objectId ∈ borrowed)
     (read : state.read objectId = some (.heap address)) :
     Reaches state (owned.filterMap state.read) address := by
@@ -1502,9 +1638,9 @@ theorem OwnedLocalsReady.reached {closures : Bool} {owned borrowed : List Lean.F
   · exact ready.2.2.2.2 objectId member address read
 
 /-- An owned local that holds a heap object holds an allocated single-threaded one. -/
-theorem OwnedLocalsReady.single {closures : Bool} {owned borrowed : List Lean.FVarId}
+theorem OwnedLocalsReady.single {closures bigs scalars : Bool} {owned borrowed : List Lean.FVarId}
     {state : State} {objectId : Lean.FVarId} {address : Address}
-    (ready : OwnedLocalsReady owned borrowed state closures)
+    (ready : OwnedLocalsReady owned borrowed state closures bigs scalars)
     (member : objectId ∈ owned) (read : state.read objectId = some (.heap address)) :
     ∃ object references, state.heap address = some object ∧
       object.header.references = .singleThreaded references := by
@@ -1513,25 +1649,28 @@ theorem OwnedLocalsReady.single {closures : Bool} {owned borrowed : List Lean.FV
   exact ⟨object, references, lookup, counted⟩
 
 /-- A permutation of the owned locals keeps `OwnedLocalsReady`. -/
-theorem OwnedLocalsReady.perm {closures : Bool} {owned owned' borrowed : List Lean.FVarId}
-    {state : State} (ready : OwnedLocalsReady owned borrowed state closures)
-    (perm : owned.Perm owned') : OwnedLocalsReady owned' borrowed state closures :=
+theorem OwnedLocalsReady.perm {closures bigs scalars : Bool}
+    {owned owned' borrowed : List Lean.FVarId}
+    {state : State} (ready : OwnedLocalsReady owned borrowed state closures bigs scalars)
+    (perm : owned.Perm owned') : OwnedLocalsReady owned' borrowed state closures bigs scalars :=
   ⟨ready.1.perm perm, ready.2.1, ready.2.2.1, ready.2.2.2.1, fun borrowedId member address read =>
     (ready.2.2.2.2 borrowedId member address read).mono fun _ inOwned =>
       (perm.filterMap _).subset inOwned⟩
 
 /-- **The increment step on owned locals.** `inc x n` of an owned or borrowed local `x`, with room
 below the saturation bound, adds `n` owned copies of `x` and keeps the borrowed locals reached. -/
-theorem OwnedLocalsReady.increment {closures : Bool} {owned borrowed : List Lean.FVarId}
+theorem OwnedLocalsReady.increment {closures bigs scalars : Bool}
+    {owned borrowed : List Lean.FVarId}
     {state later : State} {objectId : Lean.FVarId} {value : Value} {count : Nat} {check : Bool}
-    (ready : OwnedLocalsReady owned borrowed state closures)
+    (ready : OwnedLocalsReady owned borrowed state closures bigs scalars)
     (source : objectId ∈ owned ∨ objectId ∈ borrowed)
     (read : state.read objectId = some value)
     (room : ∀ address object references, value = .heap address →
       state.heap address = some object →
         object.header.references = .singleThreaded references → references + count < 2 ^ 31)
     (step : Increment value count check false state later) :
-    OwnedLocalsReady (List.replicate count objectId ++ owned) borrowed later closures := by
+    OwnedLocalsReady (List.replicate count objectId ++ owned) borrowed later
+      closures bigs scalars := by
   have reached : ∀ address, value = .heap address →
       Reaches state (owned.filterMap state.read) address := by
     intro address same
@@ -1564,14 +1703,16 @@ theorem OwnedLocalsReady.increment {closures : Bool} {owned borrowed : List Lean
 /-- **The projection step on owned locals.** `let y := x.i` (`oproj`) of an owned or borrowed
 local `x`, where `y` is not an owned local, keeps the owned locals and adds `y` to the borrowed
 ones (`LocalsReady.projection`). -/
-theorem OwnedLocalsReady.projection {closures : Bool} {owned borrowed : List Lean.FVarId}
+theorem OwnedLocalsReady.projection {closures bigs scalars : Bool}
+    {owned borrowed : List Lean.FVarId}
     {state : State} {objectId resultId : Lean.FVarId} {index : Nat} {object result : Value}
-    (ready : OwnedLocalsReady owned borrowed state closures)
+    (ready : OwnedLocalsReady owned borrowed state closures bigs scalars)
     (source : objectId ∈ owned ∨ objectId ∈ borrowed)
     (read : state.read objectId = some object)
     (projection : ObjectProjection index object state state result)
     (fresh : ∀ other ∈ owned, other.name ≠ resultId.name) :
-    OwnedLocalsReady owned (resultId :: borrowed) (state.write resultId result) closures := by
+    OwnedLocalsReady owned (resultId :: borrowed) (state.write resultId result)
+      closures bigs scalars := by
   obtain ⟨localsReady, reachedResult⟩ := LocalsReady.projection ready.1
     (fun address same => ready.reached source (same ▸ read))
     (fun address found _ lookup => ready.2.2.1 address found lookup) projection fresh
@@ -1584,36 +1725,36 @@ theorem OwnedLocalsReady.projection {closures : Bool} {owned borrowed : List Lea
     have inBorrowed : borrowedId ∈ borrowed :=
       (List.mem_cons.mp member).resolve_left fun same => different (same ▸ rfl)
     rw [State.filterMap_read_write fresh]
-    exact Reaches.of_heap_eq (state' := state) rfl
+    exact ReachesWith.of_heap_eq (state' := state) rfl
       (ready.2.2.2.2 borrowedId inBorrowed address borrowedRead)
 
 /-- **A scalar write on owned locals.** A write of a value that is not a heap object to a local
 that is not an owned local keeps the owned and borrowed locals (`LocalsReady.write`); a borrowed
 local that it overwrites holds no heap object afterwards. -/
-theorem OwnedLocalsReady.write {closures : Bool} {owned borrowed : List Lean.FVarId}
+theorem OwnedLocalsReady.write {closures bigs scalars : Bool} {owned borrowed : List Lean.FVarId}
     {state : State} {writtenId : Lean.FVarId} {value : Value}
-    (ready : OwnedLocalsReady owned borrowed state closures)
+    (ready : OwnedLocalsReady owned borrowed state closures bigs scalars)
     (fresh : ∀ other ∈ owned, other.name ≠ writtenId.name)
     (scalar : ∀ address, value ≠ .heap address) :
-    OwnedLocalsReady owned borrowed (state.write writtenId value) closures := by
+    OwnedLocalsReady owned borrowed (state.write writtenId value) closures bigs scalars := by
   refine ⟨ready.1.write fresh, ready.2.1, ready.2.2.1, ready.2.2.2.1,
     fun borrowedId member address borrowedRead => ?_⟩
   rw [State.filterMap_read_write fresh]
   rw [State.read_write] at borrowedRead
   split at borrowedRead
   · exact absurd (Option.some.inj borrowedRead) (scalar address)
-  · exact Reaches.of_heap_eq (state' := state) rfl
+  · exact ReachesWith.of_heap_eq (state' := state) rfl
       (ready.2.2.2.2 borrowedId member address borrowedRead)
 
 /-- **The decrement step on owned locals.** The source release of the owned local `x` heading the
 owned locals leaves the others `OwnedLocalsReady` with no borrowed local, for every count of the
 object and whatever the run leaves on the worklist (`LocalsReady.release`). -/
-theorem OwnedLocalsReady.release {closures : Bool} {owned borrowed : List Lean.FVarId}
+theorem OwnedLocalsReady.release {closures bigs scalars : Bool} {owned borrowed : List Lean.FVarId}
     {state later : State} {objectId : Lean.FVarId} {value : Value} {rest : List Value}
-    (ready : OwnedLocalsReady (objectId :: owned) borrowed state closures)
+    (ready : OwnedLocalsReady (objectId :: owned) borrowed state closures bigs scalars)
     (read : state.read objectId = some value)
     (release : SynchronousRelease [value] state rest later) :
-    OwnedLocalsReady owned [] later closures :=
+    OwnedLocalsReady owned [] later closures bigs scalars :=
   ⟨ready.1.release ready.2.1 read release, release.preserves_heapBelowNext ready.2.1,
     release.singleThreadedHeap ready.2.2.1, release.fieldsBelowNext ready.2.2.2.1,
     fun _ member => nomatch member⟩
@@ -1622,10 +1763,10 @@ theorem OwnedLocalsReady.release {closures : Bool} {owned borrowed : List Lean.F
 not one of the other owned locals, that do not look at reference counts: the locals stay
 `LocalsReady` with `x` for `ys`, the heap stays below its frontier and names only addresses below
 it, and the borrowed locals stay reached, through the new object. -/
-theorem OwnedLocalsReady.allocateConstructor_frame {closures : Bool}
+theorem OwnedLocalsReady.allocateConstructor_frame {closures bigs scalars : Bool}
     {arguments owned borrowed : List Lean.FVarId} {state : State} {objectFields : List Value}
     {info : Lean.Compiler.LCNF.CtorInfo} {objectId : Lean.FVarId}
-    (locals : LocalsReady state (arguments ++ owned) closures)
+    (locals : LocalsReady state (arguments ++ owned) closures bigs scalars)
     (bounded : state.HeapBelowNext) (fields : state.FieldsBelowNext)
     (borrowedReached : ∀ borrowedId ∈ borrowed, ∀ address,
       state.read borrowedId = some (.heap address) →
@@ -1633,7 +1774,7 @@ theorem OwnedLocalsReady.allocateConstructor_frame {closures : Bool}
     (values : arguments.filterMap state.read = objectFields)
     (fresh : ∀ other ∈ owned, other.name ≠ objectId.name) :
     LocalsReady ((state.allocateConstructor info objectFields).1.write objectId
-        (state.allocateConstructor info objectFields).2) (objectId :: owned) closures ∧
+        (state.allocateConstructor info objectFields).2) (objectId :: owned) closures bigs scalars ∧
       ((state.allocateConstructor info objectFields).1.write objectId
         (state.allocateConstructor info objectFields).2).HeapBelowNext ∧
       ((state.allocateConstructor info objectFields).1.write objectId
@@ -1669,21 +1810,21 @@ theorem OwnedLocalsReady.allocateConstructor_frame {closures : Bool}
     · have reached := borrowedReached borrowedId member address
         (by rw [State.read_allocateConstructor] at borrowedRead; exact borrowedRead)
       rw [List.filterMap_append, values] at reached
-      exact Reaches.of_heap_eq (state' := (state.allocateConstructor info objectFields).1) rfl
+      exact ReachesWith.of_heap_eq (state' := (state.allocateConstructor info objectFields).1) rfl
         (reached.allocateConstructor bounded)
 
 /-- **The constructor step on owned locals.** `let x := ctor ys` of owned locals `ys` heading
 the owned locals, where `x` is not one of the other owned locals, replaces `ys` by `x` and keeps
 the borrowed locals reached, through the new object (`LocalsReady.allocateConstructor`). -/
-theorem OwnedLocalsReady.allocateConstructor {closures : Bool}
+theorem OwnedLocalsReady.allocateConstructor {closures bigs scalars : Bool}
     {arguments owned borrowed : List Lean.FVarId} {state : State} {objectFields : List Value}
     {info : Lean.Compiler.LCNF.CtorInfo} {objectId : Lean.FVarId}
-    (ready : OwnedLocalsReady (arguments ++ owned) borrowed state closures)
+    (ready : OwnedLocalsReady (arguments ++ owned) borrowed state closures bigs scalars)
     (values : arguments.filterMap state.read = objectFields)
     (fresh : ∀ other ∈ owned, other.name ≠ objectId.name) :
     OwnedLocalsReady (objectId :: owned) borrowed
       ((state.allocateConstructor info objectFields).1.write objectId
-        (state.allocateConstructor info objectFields).2) closures := by
+        (state.allocateConstructor info objectFields).2) closures bigs scalars := by
   obtain ⟨locals, bounded, fields, borrowedReached⟩ :=
     allocateConstructor_frame ready.1 ready.2.1 ready.2.2.2.1 ready.2.2.2.2 values fresh
   have heap_eq :
@@ -1738,6 +1879,7 @@ theorem State.parentChild_releaseReady (locals : Lean.FVarId → Option Value) :
         rcases reaches with rfl | rfl <;>
           simp only [State.parentChild, Nat.one_ne_zero, reduceIte, Option.some.injEq] at lookup <;>
           subst lookup <;> cases payload
+    | arrayElement flag => cases flag
   intro address reaches
   rcases reached reaches with rfl | rfl
   · exact ⟨_, rfl, .inr ⟨1, rfl, .inl ⟨[.heap 1], [], [], rfl⟩,
@@ -1766,24 +1908,30 @@ theorem State.parentChild_localsReady {locals : Lean.FVarId → Option Value}
   exact State.parentChild_releaseReady _
 
 
-/-- A worklist that is `ReleaseReady` without closures is `ReleaseReady` with closures: allowing
-closures in the cascade only adds a case. -/
-theorem ReleaseReady.closures_true {closures bigs : Bool} {state : State} {worklist : List Value}
-    (ready : ReleaseReady state worklist closures bigs) : ReleaseReady state worklist true bigs :=
+/-- A worklist that is `ReleaseReady` without closures is `ReleaseReady` with closures, at every
+value of `bigs`, `scalars` and `arrays`: allowing closures in the cascade only adds a case. -/
+theorem ReleaseReady.closures_true {closures bigs scalars arrays : Bool} {state : State}
+    {worklist : List Value} (ready : ReleaseReady state worklist closures bigs scalars arrays) :
+    ReleaseReady state worklist true bigs scalars arrays :=
   fun address reaches => (ready address reaches).imp fun _ ⟨lookup, counts⟩ =>
     ⟨lookup, counts.imp_right fun ⟨references, single, cascades, bound⟩ =>
       ⟨references, single, cascades.imp_right (Or.imp_left fun ⟨_, closure⟩ => ⟨rfl, closure⟩),
         bound⟩⟩
 
-/-- `ArgumentsReady` without closures implies `ArgumentsReady` with closures. -/
-theorem ArgumentsReady.closures_true {closures : Bool} {arguments : List Value} {state : State}
-    (ready : ArgumentsReady arguments state closures) : ArgumentsReady arguments state true :=
+/-- `ArgumentsReady` without closures implies `ArgumentsReady` with closures, at every value of
+`bigs` and `scalars`. -/
+theorem ArgumentsReady.closures_true {closures bigs scalars : Bool} {arguments : List Value}
+    {state : State}
+    (ready : ArgumentsReady arguments state closures bigs scalars) :
+    ArgumentsReady arguments state true bigs scalars :=
   ⟨ready.1.closures_true, ready.2⟩
 
-/-- `OwnedLocalsReady` without closures implies `OwnedLocalsReady` with closures. -/
-theorem OwnedLocalsReady.closures_true {closures : Bool} {owned borrowed : List Lean.FVarId}
-    {state : State} (ready : OwnedLocalsReady owned borrowed state closures) :
-    OwnedLocalsReady owned borrowed state true :=
+/-- `OwnedLocalsReady` without closures implies `OwnedLocalsReady` with closures, at every value of
+`bigs` and `scalars`. -/
+theorem OwnedLocalsReady.closures_true {closures bigs scalars : Bool}
+    {owned borrowed : List Lean.FVarId}
+    {state : State} (ready : OwnedLocalsReady owned borrowed state closures bigs scalars) :
+    OwnedLocalsReady owned borrowed state true bigs scalars :=
   ⟨ReleaseReady.closures_true ready.1, ready.2⟩
 
 end CertiLean.Runtime

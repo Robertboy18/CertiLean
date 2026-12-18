@@ -133,7 +133,225 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {primitives : CertiLean.Runtime.Primitives} {functions : Name → Option Clight.Function}
   {shapes : ShapeContext}
 
+/--
+`ShapedLeavesAt program runtime projectionIds callee claims projected leaf shapes code`: the body
+`code` of
+the generated function `callee` is made of the object `cases` and the field projections of
+`CountedShapedReadyAt` above leaves of `leaf`:
+
+* a body `code` with `leaf shapes code`, at the shape context `shapes` of its position;
+* a `cases` on a local of object type, lowered to an `if` or a `switch` on `lean_obj_tag`, whose
+  discriminant has in `shapes` a shape that implies a shape `claimed` of which `claims` holds, over
+  the object-tag layer `layer` of `program` and `runtime`, with every arm made so at its witness
+  `altShapes shapes discriminant alternative`;
+* a `let y := x.i` (`oproj`) at an object type, at the projection identifiers of the
+  generated-main inline header, whose destination has a shape that the shape of the field `i` of
+  `x` implies (`fieldShape`) and of which `projected` holds, followed by a body made so.
+
+A body certified by `CountedShapedReadyAt` is made so above its `body` arms, at every destination
+(`CountedShapedReadyAt.leaves`).
+-/
+inductive ShapedLeavesAt (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (callee : GeneratedCallee program runtime)
+    (claims : ObjectShape → Prop) (projected : FVarId → Prop)
+    (leaf : ShapeContext → Code .impure → Prop) : ShapeContext → Code .impure → Prop where
+  | body {shapes : ShapeContext} {code : Code .impure} (lined : leaf shapes code) :
+      ShapedLeavesAt program runtime projectionIds callee claims projected leaf shapes code
+  | objectTag {shapes : ShapeContext} {typeName : Name} {resultType : Expr}
+      {discriminant : FVarId} {alternatives : List (Alt .impure)} {discriminantType : Expr}
+      {claimed : ObjectShape}
+      (layer : ObjectTagLayer program runtime)
+      (discriminantLookup : callee.directContext.localType discriminant = some discriminantType)
+      (objectType : Direct.isObjectType discriminantType = true)
+      (claim : claims claimed)
+      (shape : ShapeImplies (shapes discriminant) (some claimed) = true)
+      (armsReady :
+        ∀ alternative ∈ alternatives,
+          ShapedLeavesAt program runtime projectionIds callee claims projected leaf
+            (altShapes shapes discriminant alternative) alternative.getCode) :
+      ShapedLeavesAt program runtime projectionIds callee claims projected leaf shapes
+        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
+  | fieldProjection {shapes : ShapeContext} {declaration : LetDecl .impure} {next : Code .impure}
+      {index : Nat} {objectId : FVarId}
+      (projectionIds_eq :
+        projectionIds = Program.GeneratedMainInlineHeader.identifiers.projection)
+      (certificate : Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+      (composites_eq :
+        program.composites = Laws.GeneratedMain.Clight1Execution.Layout.composites)
+      (valueShape : declaration.value = .oproj index objectId)
+      (objectType : Direct.isObjectType declaration.type = true)
+      (shape :
+        ShapeImplies (fieldShape (shapes objectId) index) (shapes declaration.fvarId) = true)
+      (allowed : projected declaration.fvarId)
+      (nextReady : ShapedLeavesAt program runtime projectionIds callee claims projected leaf shapes next) :
+      ShapedLeavesAt program runtime projectionIds callee claims projected leaf shapes
+        (.let declaration next)
+
+/--
+**The located simulation of the object `cases` and field projections above simulated leaves, on
+the states of an invariant family.** Every body `code` made by `ShapedLeavesAt … claims projected
+leaf shapes` of object `cases` and field projections above leaves of `leaf` has the framed recursive
+simulation `LocatedRecursiveWith` on the source states of `invariant shapes`, under the entry
+premise `WithCounts 0 good`, at every execution continuation, when every leaf has it at the shape
+context of its position (`leafRuns`) and emits no join point (`leafJoins`), the family narrows to
+the witness of a selected alternative (`narrow`, `AltSelected`), the field projections of the
+shapes to destinations of `projected` keep it (`projection`, `LetPreserves`) and the `lean_obj_tag`
+callee runs on the
+discriminant of every object `cases` (`tagRuns`, `ObjectTagCalleeRuns`) for every shape `claimed`
+of which `claims` holds and that the shape of the discriminant implies. The `objectTag` case is
+`LocatedEntryRelation.framedObjectTagJoinlessRecursive` with `KeepsPreserveTarget.withCounts`, each
+arm on the states of the family at its witness, and the `fieldProjection` case
+`LocatedEntryRelation.projectionLetSimulation` through `LocatedRecursiveWith.letCall` with
+`KeepsLetAssign.withCounts`. It holds for every program, every family of leaves and every family
+of invariants with these laws.
+-/
+theorem ShapedLeavesAt.recursiveAt
+    {primitives : CertiLean.Runtime.Primitives}
+    {callee : GeneratedCallee program runtime} {claims : ObjectShape → Prop}
+    {projected : FVarId → Prop} {leaf : ShapeContext → Code .impure → Prop}
+    {invariant : ShapeContext → CertiLean.Runtime.State → Prop}
+    (compatibility :
+      NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (keepsPreserve : KeepsPreserveTarget good)
+    (keepsLet : KeepsLetAssign good)
+    (narrow :
+      ∀ {shapes : ShapeContext} {discriminant : FVarId} {alternative : Alt .impure}
+        {state : CertiLean.Runtime.State},
+        invariant shapes state → AltSelected primitives discriminant alternative state →
+          invariant (altShapes shapes discriminant alternative) state)
+    (projection :
+      ∀ {shapes : ShapeContext} {declaration : LetDecl .impure} {index : Nat}
+        {objectId : FVarId},
+        declaration.value = .oproj index objectId →
+          ShapeImplies (fieldShape (shapes objectId) index) (shapes declaration.fvarId) = true →
+            projected declaration.fvarId → LetPreserves (invariant shapes) primitives declaration)
+    (tagRuns :
+      ∀ {shapes : ShapeContext} {ids : GeneratedMain.InlineHeaderClight.Identifiers}
+        {base : Runtime.Interface} {discriminant : FVarId} {claimed : ObjectShape},
+        IsScalarRuntimeLayer.Clight1ObjectTagSlice program ids → claims claimed →
+          ShapeImplies (shapes discriminant) (some claimed) = true →
+            ObjectTagCalleeRuns program base ids projectionIds (invariant shapes)
+              [WithCounts 0 good] discriminant)
+    {returnType : Expr}
+    {functionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    (allocated :
+      ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
+        callee.lowered.function targetLocals)
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
+    (leafJoins :
+      ∀ {shapes : ShapeContext} {code : Code .impure}, leaf shapes code →
+        Direct.emitJoinPoints callee.directContext code = .ok [])
+    (leafRuns :
+      ∀ {shapes : ShapeContext} {code : Code .impure}
+        {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)},
+        leaf shapes code → ReturnTypeReadiness.CodeReady callee.directContext returnType code →
+          LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some (invariant shapes))
+            program runtime primitives projectionIds callee.directContext callee.lowered
+            functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+            sourceResult
+            (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
+              (ResultRelationAt (WithCounts 0 good) program runtime primitives projectionIds
+                executionContinuation.callContinuation targetLocals rootAllocation))
+            code [] none [WithCounts 0 good])
+    {shapes : ShapeContext} {code : Code .impure}
+    (ready : ShapedLeavesAt program runtime projectionIds callee claims projected leaf shapes code)
+    (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
+    {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)} :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some (invariant shapes))
+      program runtime primitives projectionIds callee.directContext callee.lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult
+      (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
+        (ResultRelationAt (WithCounts 0 good) program runtime primitives projectionIds
+          executionContinuation.callContinuation targetLocals rootAllocation))
+      code [] none [WithCounts 0 good] := by
+  have joins :
+      ∀ {shapes : ShapeContext} {code : Code .impure},
+        ShapedLeavesAt program runtime projectionIds callee claims projected leaf shapes code →
+          Direct.emitJoinPoints callee.directContext code = .ok [] := by
+    intro _ _ ready
+    induction ready with
+    | body lined => exact leafJoins lined
+    | objectTag => simp [Direct.emitJoinPoints, Pure.pure, Except.pure]
+    | fieldProjection _ _ _ _ _ _ _ _ nextJoins =>
+        simpa only [Direct.emitJoinPoints] using nextJoins
+  induction ready generalizing executionContinuation with
+  | body lined => exact leafRuns lined returnsReady
+  | @objectTag _ _ _ _ alternatives _ _ layer discriminantLookup objectType claim shape
+      armsReady armsRecursive =>
+      obtain ⟨includes, ids, slice, identifier, leanObjectType⟩ := layer
+      obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
+        ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
+      subst runtime_eq
+      have keepsTag : ∀ premise ∈ [WithCounts 0 good], KeepsPreserveTarget premise := by
+        intro premise member
+        rcases List.mem_singleton.mp member with rfl
+        exact KeepsPreserveTarget.withCounts keepsPreserve 0
+      exact
+        LocatedEntryRelation.framedObjectTagJoinlessRecursive slice identifier leanObjectType
+          compatibility
+          (callee.functionNames.objectTagLocalAbsent allocated
+            (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
+          discriminantLookup objectType (tagRuns slice claim shape)
+          (fun alternative member => joins (armsReady alternative member))
+          (fun alternative member armContinuation armCall => by
+            have arm :=
+              armsRecursive alternative member (executionContinuation := armContinuation)
+                (returnsReady := returnsReady.alternative member)
+            rw [armCall] at arm
+            exact arm.mono_invariant fun _ held => narrow held.1 held.2)
+          keepsTag
+  | fieldProjection projectionIds_eq certificate composites_eq valueShape objectType shape allowed
+      _ nextRecursive =>
+      subst projectionIds_eq
+      exact
+        LocatedRecursiveWith.letCall (primitives := primitives)
+          (List.mem_singleton_self _)
+          (fun premise member => by
+            rcases List.mem_singleton.mp member with rfl
+            exact KeepsLetAssign.withCounts keepsLet 0)
+          (projection valueShape shape allowed)
+          (fun located _ sourceTyped sourceExecution nextSimulation =>
+            LocatedEntryRelation.projectionLetSimulation certificate composites_eq
+              callee.functionNames compatibility valueShape objectType located sourceTyped
+              sourceExecution
+              fun outcome _ _ valueStep preservation childLocated childTyped nextExecution =>
+                nextSimulation outcome valueStep preservation childLocated childTyped
+                  nextExecution)
+          (nextRecursive (returnsReady := returnsReady.letDecl_next))
+
 namespace CountedShapedReadyAt
+
+/-- A body certified by `CountedShapedReadyAt … pointers cells claims shapes tails leaf` is made of
+object `cases` and field projections above its `body` arms (`ShapedLeavesAt`), each certified by
+`CalleeBodyReadyWith … true pointers cells tails false` with `leaf`. -/
+theorem leaves
+    {callee : GeneratedCallee program runtime} {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {claims : ObjectShape → Prop}
+    {tails : Bool} {leaf : Code .impure → Prop} {code : Code .impure}
+    (ready :
+      CountedShapedReadyAt certified program runtime projectionIds P primitives functions callee
+        pointers cells claims shapes tails leaf code) :
+    ShapedLeavesAt program runtime projectionIds callee claims (fun _ => True)
+      (fun _ code =>
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+          true pointers cells tails false code ∧ leaf code)
+      shapes code := by
+  induction ready with
+  | body ready lined => exact .body ⟨ready, lined⟩
+  | objectTag layer discriminantLookup objectType claim shape _ armsLeaves =>
+      exact .objectTag layer discriminantLookup objectType claim shape armsLeaves
+  | fieldProjection projectionIds_eq certificate composites_eq valueShape objectType shape _
+      nextLeaves =>
+      exact .fieldProjection projectionIds_eq certificate composites_eq valueShape objectType shape
+        trivial nextLeaves
+
 
 /--
 **The contract simulation of a certified body with object `cases` at a claim predicate, at ground
@@ -148,13 +366,10 @@ is filled with a value of its type (`filled`, `valueTyped`) and the calls of the
 tables return their values (`staticReads`, `onceReads`), when, at every shape context, the
 `lean_obj_tag` callee runs on the discriminant of every object `cases` at the entry premise
 `WithCounts 0 good` (`tagRuns`, `ObjectTagCalleeRuns`) for every shape `claimed` of which `claims`
-holds and that the shape of the discriminant implies. The `body` case is
-`CalleeBodyReadyWith.countedFramedLocatedRecursiveOn` without invariant at those tables, the
-`objectTag` case `LocatedEntryRelation.framedObjectTagJoinlessRecursive`, with
-`KeepsPreserveTarget.withCounts`, each arm on the states of the invariant under its witness (`heapInvariant_altShapes`, so
-`tagRuns` is used at the shape contexts of the arms), and the `fieldProjection` case
-`LocatedEntryRelation.projectionLetSimulation` through `LocatedRecursiveWith.letCall` with
-`KeepsLetAssign.withCounts`. The calls refine under `WithCounts 0 good` together with a predicate
+holds and that the shape of the discriminant implies. It is `ShapedLeavesAt.recursiveAt` at the
+heap-shape invariant (`heapInvariant_altShapes`, so `tagRuns` is used at the shape contexts of the
+arms, and `heapInvariant_letPreserves_fieldProjection`) over the `body` arms of `leaves`, each run
+by `CalleeBodyReadyWith.countedFramedLocatedRecursiveOn` without invariant at those tables. The calls refine under `WithCounts 0 good` together with a predicate
 `within` of the caller worlds that every world of the root frame has (`withinEntry`) and that
 later worlds and the assignments of local blocks keep (`withinExisting`, `withinAssign`), such as
 the warm caller worlds of the frame (`RootFrame.WarmWithin`); at the trivial predicate it is
@@ -290,11 +505,12 @@ theorem countedRecursiveAtWithin
   have compatibility :
       NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context :=
     programNatLiteralTargetCompatibilityAtDeclaration certified directContext_eq rfl
-  generalize leaf_eq : (fun leaf => ContractLine.checkCounted excluded checked leaf = true) = leaf
-    at ready
-  induction ready generalizing executionContinuation with
-  | body ready line =>
-      subst leaf_eq
+  exact ready.leaves.recursiveAt compatibility keepsPreserve keepsLet (invariant := HeapInvariant)
+    heapInvariant_altShapes
+    (fun value shape _ => heapInvariant_letPreserves_fieldProjection value shape) tagRuns allocated
+    (fun lined => CalleeBodyReadyWith.emitJoinPoints_eq lined.1)
+    (fun {_} {_} {executionContinuation} lined leafReturns => by
+      obtain ⟨ready, line⟩ := lined
       have counted :=
         CalleeBodyReadyWith.countedFramedLocatedRecursiveOn checkedProgramInput baseContext_eq
           closed keeps keepsIncrement keepsStore keepsPreserve (invariant := none)
@@ -303,7 +519,7 @@ theorem countedRecursiveAtWithin
           (CallsRefineAt.on (pre := fun _ _ _ => True) refined) arrays ready line
           (entries.imp fun _ _ _ _ _ _ _ run _ => run)
           (fun _ _ => trivial) (fun _ _ _ _ _ _ _ _ _ => trivial)
-          (fun dropping => nomatch dropping) returnsReady
+          (fun dropping => nomatch dropping) leafReturns
           (staticValue := statics.value) placed staticReads (value := value) valueTyped filled
           onceReads withinExisting withinAssign withinEntry restarts
           (functionContinuation := functionContinuation)
@@ -312,51 +528,8 @@ theorem countedRecursiveAtWithin
       intro valid avoids below unreserved _ _ _ _ _ located counts typed _ extension preserved
         execution
       exact counted valid avoids below unreserved located counts typed extension preserved
-        execution
-  | @objectTag _ _ _ _ _ _ alternatives _ _ layer discriminantLookup objectType claim shape
-      armsReady armsRecursive =>
-      obtain ⟨includes, ids, slice, identifier, leanObjectType⟩ := layer
-      obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
-        ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
-      subst runtime_eq
-      have keepsTag : ∀ premise ∈ [WithCounts 0 good], KeepsPreserveTarget premise := by
-        intro premise member
-        rcases List.mem_singleton.mp member with rfl
-        exact KeepsPreserveTarget.withCounts keepsPreserve 0
-      exact
-        LocatedEntryRelation.framedObjectTagJoinlessRecursive slice identifier leanObjectType
-          compatibility
-          (callee.functionNames.objectTagLocalAbsent allocated
-            (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
-          discriminantLookup objectType (tagRuns slice claim shape)
-          (fun alternative member => (armsReady alternative member).emitJoinPoints_eq)
-          (fun alternative member armContinuation armCall => by
-            have arm :=
-              armsRecursive alternative member (executionContinuation := armContinuation)
-                (returnsReady := returnsReady.alternative member) (restarts := restarts)
-                (leaf_eq := leaf_eq)
-            rw [armCall] at arm
-            exact arm.mono_invariant fun _ held => heapInvariant_altShapes held.1 held.2)
-          keepsTag
-  | fieldProjection projectionIds_eq certificate composites_eq valueShape objectType shape _
-      nextRecursive =>
-      subst projectionIds_eq
-      exact
-        LocatedRecursiveWith.letCall (primitives := { primitives with call := R })
-          (List.mem_singleton_self _)
-          (fun premise member => by
-            rcases List.mem_singleton.mp member with rfl
-            exact KeepsLetAssign.withCounts keepsLet 0)
-          (heapInvariant_letPreserves_fieldProjection valueShape shape)
-          (fun located _ sourceTyped sourceExecution nextSimulation =>
-            LocatedEntryRelation.projectionLetSimulation certificate composites_eq
-              callee.functionNames compatibility valueShape objectType located sourceTyped
-              sourceExecution
-              fun outcome _ _ valueStep preservation childLocated childTyped nextExecution =>
-                nextSimulation outcome valueStep preservation childLocated childTyped
-                  nextExecution)
-          (nextRecursive (returnsReady := returnsReady.letDecl_next) (restarts := restarts)
-            (leaf_eq := leaf_eq))
+        execution)
+    returnsReady
 
 /-- `countedRecursiveAtWithin` at the trivial predicate of the caller worlds: the calls of the
 module refine from every caller world under `WithCounts 0 good`. -/

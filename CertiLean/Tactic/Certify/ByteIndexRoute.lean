@@ -25,11 +25,14 @@ def byteIndexRecordRoute (spec root : Name) : DecisionM Certified := do
     fragment := "byteIndex", refines := theoremName, returns? := none, axioms
     kernelHeartbeats := #[("refines", kernel.heartbeats)], costs := #[cost] }
 
-/-- Certify the byte ABI on source inhabitants. The principal claim is total correctness,
-not operational refinement under an arbitrary interpretation of impure primitives. -/
+/-- Certify the byte ABI on source inhabitants. The principal claim is the refinement
+`f.certified.refines` under the premise that the source primitives satisfy the byte laws
+(`Source.Model.ByteTagSound`); total correctness `f.certified.total` and the returned value
+`f.certified.returnsValue` hold at every runtime with no premise. -/
 def byteIndexRoute (spec root : Name) : DecisionM Certified := do
   let ns := spec ++ `certified
   let mark ← Mark.now
+  let refines := ns ++ `refines
   let returned := ns ++ `returnsValue
   let total := ns ++ `total
   let kernel ← inPhase "K (kernel)" <| addByteIndexReturns spec root (ns ++ `record) ns
@@ -40,11 +43,11 @@ def byteIndexRoute (spec root : Name) : DecisionM Certified := do
     if proof.hasMVar then throwError "unresolved metavariables in the total for {spec}"
     addTheorem total (← inferType proof) proof
       s!"Every execution of the recorded constructor index returns the tagged Nat specified by `{spec}`."
-  let cost ← StepCost.since mark "byteIndex" [returned, total]
+  let cost ← StepCost.since mark "byteIndex" [refines, returned, total]
     { heartbeats := kernel.heartbeats + checked.heartbeats, milliseconds := kernel.milliseconds + checked.milliseconds }
-  let axioms ← auditedAxioms [returned, total]
+  let axioms ← auditedAxioms [refines, returned, total]
   return {
-    fragment := "byteIndex", refines := total, kind := .total, returns? := none
+    fragment := "byteIndex", refines, returns? := none
     returnsValue? := some returned, total? := some total
     totalScope? := some { runtime := .every, inputs := [.scalar], output := .taggedNat }
     axioms, kernelHeartbeats := #[("returnsValue", kernel.heartbeats), ("total", checked.heartbeats)], costs := #[cost] }

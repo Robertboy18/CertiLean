@@ -10,17 +10,20 @@ import CertiLean.Source.Claim.ByteArrayRead
 /-!
 # The calls of the reads of a byte array refine under the byte array tie
 
-* `entry`, `callee`: the contract entry of each read of `Source.Model.ByteArrayOp.table`
-  (`Contract.byteArraySizeEntry`, `Contract.byteArrayFgetEntry`) and its external function as the
-  runtime header declares it (`RuntimeHeaderClight.externalFundef`).
+* `entry`, `entries`, `callee`: the contract entry of each read of
+  `Source.Model.ByteArrayOp.table` (`Contract.byteArraySizeEntry`, `Contract.byteArrayFgetEntry`,
+  `Contract.byteArrayValidateEntry`, `Contract.byteArrayDecEqEntry`, `Contract.byteArrayDecLtEntry`),
+  the list of the five, and the external function of each read as the runtime header declares it
+  (`RuntimeHeaderClight.externalFundef`).
 * `byteArrayCallsRefineAt`: in every program whose definitions at the identifier of the C name of
-  each read are its `callee`, at every runtime that includes both contracts, the calls of the
-  table refine (`TableCallsRefineAt`) at every invariant `good` of the world that gives the byte
-  array tie (`PayloadTie ByteArrayHeld`), at every call relation within the closed calls over
-  primitives with the table: `TableCallsRefineAt.of_runs`, with each source step run by its
-  external call (`byteArraySizeExternal_callRunAt`, `byteArrayFgetExternal_callRunAt`) on the
-  values before the erased proof. General: every program, every caller and every such call
-  relation.
+  each read are its `callee`, at every runtime that includes the contract of each read that the
+  program defines, the calls of the table refine (`TableCallsRefineAt`) at every invariant `good`
+  of the world that gives the byte array tie (`PayloadTie ByteArrayHeld`), at every call relation
+  within the closed calls over primitives with the table: `TableCallsRefineAt.of_runs`, with each
+  source step run by its external call (`byteArraySizeExternal_callRunAt`,
+  `byteArrayFgetExternal_callRunAt`, `byteArrayValidateExternal_callRunAt`, and
+  `byteArrayTestExternal_callRunAt` for the two tests of two arrays) on the values before the
+  erased proof. General: every program, every caller and every such call relation.
 -/
 
 namespace CertiLean.Tactic.Certify.ByteArrayCall
@@ -36,6 +39,18 @@ open CertiLean.Source.Model (ByteArrayOp)
 def entry : ByteArrayOp → Contract.Entry
   | .size => Contract.byteArraySizeEntry
   | .get => Contract.byteArrayFgetEntry
+  | .validate => Contract.byteArrayValidateEntry
+  | .decEq => Contract.byteArrayDecEqEntry
+  | .decLt => Contract.byteArrayDecLtEntry
+
+/-- The contract entries of the five reads. -/
+def entries : List Contract.Entry :=
+  [Contract.byteArraySizeEntry, Contract.byteArrayFgetEntry, Contract.byteArrayValidateEntry,
+    Contract.byteArrayDecEqEntry, Contract.byteArrayDecLtEntry]
+
+/-- The entry of every read is one of `entries`. -/
+theorem entry_mem (op : ByteArrayOp) : entry op ∈ entries := by
+  cases op <;> simp [entries, entry]
 
 /-- The external function of each read, as the runtime header declares its entry. -/
 def callee (op : ByteArrayOp) : Clight.Fundef :=
@@ -43,21 +58,24 @@ def callee (op : ByteArrayOp) : Clight.Fundef :=
 
 /-- **The calls of the reads of a byte array refine under the byte array tie.** In every program
 whose definitions at the identifier of the C name of each read are its `callee` (`defines`), at
-every runtime that includes the contracts `Contract.byteArraySizeEntry` and
-`Contract.byteArrayFgetEntry` (`includes`), the calls of `Source.Model.ByteArrayOp.table` refine
-at every invariant `good` of the world that gives the byte array tie (`tied`), at every call
-relation `R` within the closed calls over primitives `q` with the table (`closed`), where `q` has
-no call of a name of the table that `primitives` has none of (`lift`; at `q := primitives` it is
-`fun _ _ _ _ _ => id`): `TableCallsRefineAt.of_runs`, each step run by its external call on the
-array and, for `ByteArray.get`, the index before the erased proof. -/
+every runtime that includes the contract `entry op` of each read `op` that the program defines
+(`includes`; a read whose C function the program does not define has no call to run), the calls
+of `Source.Model.ByteArrayOp.table` refine at every invariant `good` of the world that gives the
+byte array tie (`tied`), at every call relation `R` within the closed calls over primitives `q`
+with the table (`closed`), where `q` has no call of a name of the table that `primitives` has none
+of (`lift`; at `q := primitives` it is `fun _ _ _ _ _ => id`): `TableCallsRefineAt.of_runs`, each
+step run by its external call on the array and, for `ByteArray.get`, the index before the erased
+proof. -/
 theorem byteArrayCallsRefineAt {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (tied : ∀ {allocation state memory}, good allocation state memory →
       PayloadTie ByteArrayHeld allocation state memory)
     (includes :
-      ContractLayer.IncludesOf [Contract.byteArraySizeEntry, Contract.byteArrayFgetEntry] runtime
-        ghost)
+      ∀ (op : ByteArrayOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
+        LP64ClightContext.context.identifier op.symbol = some identifier →
+          (identifier, .function fundef) ∈ program.input.definitions →
+            ContractLayer.IncludesOf [entry op] runtime ghost)
     (defines :
       ∀ (op : ByteArrayOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier op.symbol = some identifier →
@@ -78,17 +96,25 @@ theorem byteArrayCallsRefineAt {program : CheckedProgram} {runtime : Runtime.Int
       directContext caller R :=
   TableCallsRefineAt.of_runs callee (fun op => (entry op).spec.arguments)
     (fun _ => ⟨_, _, rfl⟩) (fun _ _ _ _ _ step => ByteArrayOp.Step.reads step) lift defines
-    closed fun op _ _ _ _ => fun step typed => by
+    closed fun op _ _ identifier_eq member => fun step typed => by
+      have included := includes op _ _ identifier_eq member
       cases op with
       | size =>
         obtain ⟨a, o, n, c, bytes, rfl, found, payload, small, rfl, rfl⟩ := step
-        exact (byteArraySizeExternal_callRunAt tied
-          (includes.mono fun _ member => by rw [List.mem_singleton.mp member]; simp) found payload small typed).fundefCallRunAt
-            _ _
+        exact (byteArraySizeExternal_callRunAt tied included found payload small
+          typed).fundefCallRunAt _ _
       | get =>
         obtain ⟨a, o, n, c, bytes, i, p, byte, rfl, found, payload, small, got, rfl, rfl⟩ := step
-        exact (byteArrayFgetExternal_callRunAt tied
-          (includes.mono fun _ member => by rw [List.mem_singleton.mp member]; simp) found payload small got
-            typed).fundefCallRunAt _ _
+        exact (byteArrayFgetExternal_callRunAt tied included found payload small got
+          typed).fundefCallRunAt _ _
+      | validate =>
+        obtain ⟨a, o, n, c, bytes, rfl, found, payload, rfl, rfl⟩ := step
+        exact (byteArrayValidateExternal_callRunAt tied included found payload
+          typed).fundefCallRunAt _ _
+      | decEq | decLt =>
+        obtain ⟨a, o, n, c, bytes, b, o', n', c', bytes', rfl, found, payload, found', payload',
+          rfl, rfl⟩ := step
+        exact (byteArrayTestExternal_callRunAt tied included found payload found' payload'
+          typed).fundefCallRunAt _ _
 
 end CertiLean.Tactic.Certify.ByteArrayCall

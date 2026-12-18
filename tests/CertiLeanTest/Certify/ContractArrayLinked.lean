@@ -23,7 +23,13 @@ residual of the body validator (`G (residual)`, hole `let _x.14 := Array.size �
   (`Array.ugetBorrowed`), compares it (`Nat.decLt`), steps the index (`lean_usize_add`) and calls
   itself in tail position.
 
-It is one example; the theorem holds for every module the route takes.
+* `countFrom` and `countU` are definitions alone that compare an index with the size
+  (`Array.size`, `lean_array_get_size`; `Array.usize`, `lean_array_size`) and call themselves in
+  tail position. The route takes them at `tails = true`. Before, the guard of the self tail
+  calls (`ContractModule.tailModule`) took no module of one definition whose body calls the
+  `Array` table, and both stopped at `G (residual)` with the error of the self tail module route.
+
+They are examples; the theorem holds for every module the route takes.
 -/
 
 namespace CertiLeanTest.Certify.ContractArrayLinked
@@ -38,5 +44,28 @@ info: contract: the contract module route at the reads of the `Array` table stat
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``anyBig
+
+/-- Counts from `i` up to the size of `xs`, with a self call in tail position. -/
+def countFrom (xs : Array Nat) (i acc : Nat) : Nat :=
+  if i < xs.size then countFrom xs (i + 1) (acc + 1) else acc
+termination_by xs.size - i
+
+/--
+info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.ContractArrayLinked.countFrom.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
+-/
+#guard_msgs (drop warning, all) in
+#eval verdictOf ``countFrom
+
+/-- Counts a `USize` index up to the unboxed size of `xs`, with fuel and a self call in tail
+position. -/
+def countU (xs : Array Nat) (i : USize) : Nat → Nat → Nat
+  | 0, acc => acc
+  | f + 1, acc => if i < xs.usize then countU xs (i + 1) f (acc + 1) else acc
+
+/--
+info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.ContractArrayLinked.countU.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
+-/
+#guard_msgs (drop warning, all) in
+#eval verdictOf ``countU
 
 end CertiLeanTest.Certify.ContractArrayLinked

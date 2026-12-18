@@ -36,13 +36,17 @@ holds with no call at the closed calls over the primitives alone
 (`TableCallsRefineAt.of_closedCall`). The calls of the table of the exported `Nat` runtime
 functions (the constructor `natCall`) run in the closed calls over the primitives with the `Array`
 calls and the `Nat` calls (`Primitives.withNatCalls`), and the calls of the exact quotients (the
-constructor `exactCall`) in the closed calls with the table `Source.Model.ExactOp.table` as well:
-`CalleeBodyReadyWith.framedLocatedRecursive_withinExacts` takes their refinements under `good` as
-`NatCallsRefineAt` and `TableCallsRefineAt Source.Model.ExactOp.table`, and
+constructor `exactCall`) in the closed calls with the table `Source.Model.ExactOp.table` as well,
+and the reads of a byte array (the constructor `byteArrayCall`) in the closed calls with the table
+`Source.Model.ByteArrayOp.table` on top: `CalleeBodyReadyWith.framedLocatedRecursive_withinBytes`
+takes their refinements under `good` as `NatCallsRefineAt`,
+`TableCallsRefineAt Source.Model.ExactOp.table` and
+`TableCallsRefineAt Source.Model.ByteArrayOp.table`;
 `CalleeBodyReadyWith.framedLocatedRecursive_within` is its instance at the closed calls with the
-`Array` calls alone, where no operation of the `Nat` table and no exact quotient has a call.
+`Array` calls alone, where no operation of the `Nat` table, no exact quotient and no read of a byte
+array has a call.
 `ReadyCallee.bodiesRefineAt_of_callsExacts` gives from
-`CalleeBodyReadyWith.framedLocatedRecursive_withinExacts` the refinement of the bodies of a module
+`CalleeBodyReadyWith.framedLocatedRecursive_withinBytes` the refinement of the bodies of a module
 at one call relation, and `ReadyCallee.bodiesRefineAt_of_callsNats` the same where no exact
 quotient has a call. `ReadyCallee.bodiesRefineAt_withNatCalls` gives the refinement of the bodies
 at the primitives with the `Nat` calls (`BodiesRefineAtEntries` at `primitives.withNatCalls`) when
@@ -72,6 +76,12 @@ theorem CallResultType.externType?_arrayOp (op : Source.Model.ArrayOp) :
 /-- `CallResultType.externType?` has no entry at the name of an exact quotient, so
 `CallResultType.checkExtern` accepts none of them. -/
 theorem CallResultType.externType?_exactOp (op : Source.Model.ExactOp) :
+    CallResultType.externType? op.name = none := by
+  cases op <;> decide +kernel
+
+/-- `CallResultType.externType?` has no entry at the name of a read of a byte array, so
+`CallResultType.checkExtern` accepts none of them. -/
+theorem CallResultType.externType?_byteArrayOp (op : Source.Model.ByteArrayOp) :
     CallResultType.externType? op.name = none := by
   cases op <;> decide +kernel
 
@@ -136,11 +146,12 @@ frame of `FramedLocatedRecursive`,
 no source invariant, the entry premise `good` and the result relation `ResultRelationAt good` (the
 returned world still satisfies `good`: the release of the local blocks at the `return` keeps it by
 `TieKeeps.freeList`), under every call relation `R` contained in the closed calls of `P` over
-`primitives` with the `Array` calls and the `Nat` calls (`Primitives.withArrayCalls`,
-`Primitives.withNatCalls`) whose typed calls refine under `good` together with a predicate `within`
-of the caller worlds of the frame (`CallsRefineAt`), whose calls of the operations of the `Array`
-table and of the table of the exported `Nat` runtime functions refine under `good`
-(`TableCallsRefineAt`, `NatCallsRefineAt`) and whose calls of a name of `functions` that no
+`primitives` with the `Array` calls, the `Nat` calls, the exact quotients and the reads of a byte
+array (`Primitives.withArrayCalls`, `Primitives.withNatCalls`, `Primitives.withTable`) whose
+typed calls refine under `good` together with a predicate `within` of the caller worlds of the
+frame (`CallsRefineAt`), whose calls of the operations of the `Array` table and of the table of
+the exported `Nat` runtime functions refine under `good` (`TableCallsRefineAt`,
+`NatCallsRefineAt`) and whose calls of a name of `functions` that no
 declaration of `P` has are calls of `primitives` with the `Array` calls (`rows`: so no row call is a
 call of the `Nat` table). The
 calls of a declaration of `P` (by `refined`, with the result type of the called declaration,
@@ -161,13 +172,13 @@ the store assigns a local block), from the premises of `CalleeBodyReadyWith.fram
 the value of `c` has the type `type` (`valueTyped`), its cell is filled with it at the root
 (`filled`) and every call of `c` under `R` keeps the state and returns it (`onceReads`). A ground
 read of an entry `(g, identifier)` of `pointers` is
-`LocatedRecursiveWith.groundReadLet_entryPremise` at `good` (the store assigns a local block,
+`LocatedRecursiveWith.groundReadLetStep_entryPremise` at `good` (the store assigns a local block,
 `TieKeeps.write`), from the premises of
 `CalleeBodyReadyWith.framedLocatedRecursive`: the table with the values `staticValue` is placed at
 the root at the signatures of the context of `callee` (`placed`, `StaticValues.PlacedAt`) and
 every call of `g` under `R` keeps the state and returns the value of `g` (`reads`); a scalar
-ground read of such an entry is `LocatedRecursiveWith.scalarGroundReadLet_entryPremise` at `good`
-from the same premises; the bodies with no ground read take the empty table
+ground read of such an entry is `LocatedRecursiveWith.scalarGroundReadLetStep_entryPremise` at
+`good` from the same premises; the bodies with no ground read take the empty table
 (`StaticValues.placed_nil`). A persistent increment keeps the world, the state and the memory
 (`LocatedRecursiveWith.persistentInc_entryPremise`); a reference constructor keeps the block of
 every allocated source address (`LocatedRecursiveWith.referenceConstructorLet_at`). A call of an
@@ -178,8 +189,12 @@ table: `Source.Model.CallTable.closedCall_of_withTable`); a call of an operation
 `Nat` table is the same at `NatCallsRefineAt`, whose result has the type of the step of `op`
 (`Source.Model.CallTable.step_of_closedCall`), and a call of an exact quotient `op` is the same at
 `TableCallsRefineAt Source.Model.ExactOp.table` (no exact name is a name of the `Array` table or of
-the `Nat` table: `Source.Model.ExactOp.call_of_withNatCalls`); an extern that
-`CallResultType.checkExtern` accepts is not an operation of the three tables
+the `Nat` table: `Source.Model.ExactOp.call_of_withNatCalls`), and a call of a read `op` of a byte
+array (`ByteArray.size`, `ByteArray.get`) is the same at
+`TableCallsRefineAt Source.Model.ByteArrayOp.table`, whose result has the type of the step of `op`
+(no read is a name of the other three tables: `Source.Model.ByteArrayOp.call_of_withExacts`,
+`Source.Model.ByteArrayOp.name_outside`); an extern that
+`CallResultType.checkExtern` accepts is not an operation of the four tables
 (`CallResultType.closedCall_of_checkExtern_table`, `CallResultType.closedCall_of_checkExtern`,
 `CallResultType.of_checkExtern_withArrayCalls`). A call of a declaration of `P` at its void
 parameters (`ordinaryMemberCall`) is `LocatedRecursiveWith.ordinaryCallLetAt` at `good` and `within`
@@ -192,7 +207,7 @@ take (`entries`).
 law (`MpzGhost.Framed.keeps`); the warm caller worlds of the frame (`RootFrame.WarmWithin`) have the
 laws of `within` (`RootFrame.WarmWithin.existing`, `RootFrame.WarmWithin.assign`).
 -/
-theorem framedLocatedRecursive_withinExacts
+theorem framedLocatedRecursive_withinBytes
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -216,7 +231,8 @@ theorem framedLocatedRecursive_withinExacts
     (closed :
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := CertiLean.Runtime.model primitives) P
-          (primitives.withArrayCalls.withNatCalls.withTable Source.Model.ExactOp.table).call
+          ((primitives.withArrayCalls.withNatCalls.withTable Source.Model.ExactOp.table).withTable
+            Source.Model.ByteArrayOp.table).call
           Source.Model.enter Source.Model.leave name arguments state finalState result)
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (keeps : TieKeeps projectionIds good)
@@ -245,6 +261,9 @@ theorem framedLocatedRecursive_withinExacts
     (exacts :
       TableCallsRefineAt Source.Model.ExactOp.table good program runtime projectionIds P primitives
         callee.directContext callee.lowered.function R)
+    (bytes :
+      TableCallsRefineAt Source.Model.ByteArrayOp.table good program runtime projectionIds P
+        primitives callee.directContext callee.lowered.function R)
     (rows :
       ∀ ⦃name arguments state finalState result⦄ ⦃function : Clight.Function⦄,
         functions name = some function → (∀ d ∈ P, d.name ≠ name) →
@@ -510,7 +529,10 @@ theorem framedLocatedRecursive_withinExacts
             CallResultType.of_checkExtern_withArrayCalls resultType externCalls
               (CallResultType.closedCall_of_checkExtern resultType
                 (CallResultType.closedCall_of_checkExtern_table (T := Source.Model.ExactOp.table)
-                  CallResultType.externType?_exactOp resultType (closed _ _ _ _ _ called))))
+                  CallResultType.externType?_exactOp resultType
+                  (CallResultType.closedCall_of_checkExtern_table
+                    (T := Source.Model.ByteArrayOp.table) CallResultType.externType?_byteArrayOp
+                    resultType (closed _ _ _ _ _ called)))))
           trivial
           ((nextRecursive line.2 returnsReady.letDecl_next).change_entryPremise
             fun _ _ _ _ _ _ tied => tied.1)).change_entryPremise
@@ -546,11 +568,13 @@ theorem framedLocatedRecursive_withinExacts
   | groundRead member valueShape objectType notCurrent infoRequired callMode referenceMode
       parameters signatureObject identifierResolution notLocal _ nextRecursive =>
       simp only [ContractLine.check, Bool.and_eq_true] at line
-      exact LocatedRecursiveWith.groundReadLet_entryPremise
+      exact LocatedRecursiveWith.groundReadLetStep_entryPremise
         (frame := some ⟨reserved, rootMemory, returnType⟩) (invariant := none)
+        (nextInvariant := none)
         (statics := ⟨pointers, staticValue⟩) valueShape objectType notCurrent infoRequired
         callMode referenceMode parameters signatureObject identifierResolution notLocal member
-        placed (reads _ member) trivial
+        placed (reads _ member)
+        (fun _ _ _ _ _ => trivial)
         (fun _ _ _ _ _ _ _ execution relation tied =>
           keeps.write tied relation execution.destinationLookup execution.assignment)
         (nextRecursive line.2 returnsReady.letDecl_next)
@@ -598,18 +622,25 @@ theorem framedLocatedRecursive_withinExacts
                   outside (fun op' same => op'.name_ne_arrayOp op (same.trans named))
                   (Source.Model.CallTable.closedCall_of_withTable (T := Source.Model.ExactOp.table)
                     outside (fun op' same => op'.name_ne_arrayOp op (same.trans named))
-                    (closed _ _ _ _ _ called)))))
+                    (Source.Model.CallTable.closedCall_of_withTable
+                      (T := Source.Model.ByteArrayOp.table) outside
+                      (fun op' same => op'.name_outside.2.1
+                        ((show op'.name = op.name from same.trans named) ▸
+                          List.mem_map_of_mem (Source.Model.ArrayOp.mem_all op)))
+                      (closed _ _ _ _ _ called))))))
           trivial (nextRecursive line.2 returnsReady.letDecl_next)
   | selfTail allowed => exact absurd allowed Bool.false_ne_true
   | scalarGroundRead member valueShape surfaceEmission slotLowering notCurrent infoRequired
       callMode referenceMode parameters signature identifierResolution notLocal _
       nextRecursive =>
       simp only [ContractLine.check, Bool.and_eq_true] at line
-      exact LocatedRecursiveWith.scalarGroundReadLet_entryPremise
+      exact LocatedRecursiveWith.scalarGroundReadLetStep_entryPremise
         (frame := some ⟨reserved, rootMemory, returnType⟩) (invariant := none)
+        (nextInvariant := none)
         (statics := ⟨pointers, staticValue⟩) valueShape surfaceEmission slotLowering notCurrent
         infoRequired callMode referenceMode parameters signature identifierResolution notLocal
-        member placed (reads _ member) trivial
+        member placed (reads _ member)
+        (fun _ _ _ _ _ => trivial)
         (fun _ _ _ _ _ _ _ execution relation tied =>
           keeps.write tied relation execution.destinationLookup execution.assignment)
         (nextRecursive line.2 returnsReady.letDecl_next)
@@ -697,7 +728,12 @@ theorem framedLocatedRecursive_withinExacts
                   stuck _ _ _ _ (named ▸ op.call_of_withArrayCalls (named ▸ withArrays)))
                 (Source.Model.CallTable.closedCall_of_withTable (T := Source.Model.ExactOp.table)
                   outside (fun op' same => op'.name_ne_natCallOp op (same.trans named))
-                  (closed _ _ _ _ _ called))))
+                  (Source.Model.CallTable.closedCall_of_withTable
+                    (T := Source.Model.ByteArrayOp.table) outside
+                    (fun op' same => op'.name_outside.2.2.1
+                      ((show op'.name = op.name from same.trans named) ▸
+                        List.mem_map_of_mem (Source.Model.NatCallOp.mem_all op)))
+                    (closed _ _ _ _ _ called)))))
           trivial (nextRecursive line.2 returnsReady.letDecl_next)
   | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
   | exactCall op call named symbol notTail outside stuck dropped variables resultTyped _
@@ -723,18 +759,50 @@ theorem framedLocatedRecursive_withinExacts
                 (p := primitives.withArrayCalls.withNatCalls) named outside
                 (fun _ _ _ _ withNats =>
                   stuck _ _ _ _ (Source.Model.ExactOp.call_of_withNatCalls named withNats))
+                (Source.Model.CallTable.closedCall_of_withTable
+                  (T := Source.Model.ByteArrayOp.table) outside
+                  (fun op' same => op'.name_outside.2.2.2.1 (by
+                    rw [show op'.name = op.name from same.trans named]
+                    cases op <;> simp))
+                  (closed _ _ _ _ _ called))))
+          trivial (nextRecursive line.2 returnsReady.letDecl_next)
+  | byteArrayCall op call named symbol notTail outside stuck dropped variables resultTyped _
+      nextRecursive =>
+      simp only [ContractLine.check, Bool.and_eq_true] at line
+      exact
+        LocatedRecursiveWith.presentCallLetAt_of_lowering (invariant := none) (pre := good)
+          (post := good)
+          (fun _ _ _ _ _ relation _ _ extension _ preserved tied =>
+            keeps.preserve tied relation.runtime extension preserved)
+          (fun _ _ _ _ _ _ _ outcome _ _ tied =>
+            keeps.write tied outcome.finalRelation outcome.destinationLookup outcome.assignment)
+          call.toPresentLetTarget
+          (fun _ _ _ _ _ => bytes call op named symbol outside stuck dropped _ _ _ _)
+          notTail (fun d member same => absurd same (outside d member))
+          (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
+            variables)
+          (fun destination _ _ _ emission _ lowering fresh =>
+            call.callLowering destination emission lowering fresh)
+          (fun _ _ _ _ called _ =>
+            resultTyped _ _ _ _
+              (Source.Model.CallTable.step_of_closedCall (T := Source.Model.ByteArrayOp.table)
+                (p := primitives.withArrayCalls.withNatCalls.withTable Source.Model.ExactOp.table)
+                named outside
+                (fun _ _ _ _ withExacts =>
+                  stuck _ _ _ _ (Source.Model.ByteArrayOp.call_of_withExacts named withExacts))
                 (closed _ _ _ _ _ called)))
           trivial (nextRecursive line.2 returnsReady.letDecl_next)
 
 /--
 **The framed simulation of a certified body at a kept entry premise, with the `Array` calls.**
-`CalleeBodyReadyWith.framedLocatedRecursive_withinExacts` at a call relation `R` contained in the
+`CalleeBodyReadyWith.framedLocatedRecursive_withinBytes` at a call relation `R` contained in the
 closed calls of `P` over `primitives` with the `Array` calls (`Primitives.withArrayCalls`): each of
-them is a closed call with the `Nat` calls and the exact quotients as well
-(`Source.closedCall_of_le`), no operation of the table of the exported `Nat` runtime functions and
-no exact quotient has a call there (`TableCallsRefineAt.of_closedCall` at
-`Source.Model.NatCallOp.call_of_withArrayCalls` and at
-`Source.Model.ExactOp.call_of_withNatCalls`), and a call of a name that no declaration of `P`
+them is a closed call with the `Nat` calls, the exact quotients and the reads of a byte array as
+well (`Source.closedCall_of_le`), no operation of the table of the exported `Nat` runtime
+functions, no exact quotient and no read of a byte array has a call there
+(`TableCallsRefineAt.of_closedCall` at `Source.Model.NatCallOp.call_of_withArrayCalls`, at
+`Source.Model.ExactOp.call_of_withNatCalls` and at `Source.Model.ByteArrayOp.call_of_withExacts`),
+and a call of a name that no declaration of `P`
 has is a call of `primitives` with the `Array` calls (`Source.prim_of_closedCall_outside`).
 -/
 theorem framedLocatedRecursive_within
@@ -851,9 +919,9 @@ theorem framedLocatedRecursive_within
         (ResultRelationAt good program runtime { primitives with call := R }
           projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
       code [] none [good] :=
-  framedLocatedRecursive_withinExacts checkedProgramInput baseContext_eq
+  framedLocatedRecursive_withinBytes checkedProgramInput baseContext_eq
     (fun _ _ _ _ _ called =>
-      Source.closedCall_of_le (fun _ _ _ _ _ withArrays => Or.inl (Or.inl withArrays))
+      Source.closedCall_of_le (fun _ _ _ _ _ withArrays => Or.inl (Or.inl (Or.inl withArrays)))
         (closed _ _ _ _ _ called))
     keeps refined entries arrays
     (TableCallsRefineAt.of_closedCall (T := Source.Model.NatCallOp.table)
@@ -861,6 +929,10 @@ theorem framedLocatedRecursive_within
     (TableCallsRefineAt.of_closedCall
       (fun op _ _ _ _ withArrays =>
         Source.Model.ExactOp.call_of_withNatCalls (op := op) rfl (Or.inl withArrays))
+      closed)
+    (TableCallsRefineAt.of_closedCall
+      (fun op _ _ _ _ withArrays =>
+        Source.Model.ByteArrayOp.call_of_withExacts (op := op) rfl (Or.inl (Or.inl withArrays)))
       closed)
     (fun _ _ _ _ _ _ _ outside called =>
       Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ called))
@@ -1431,7 +1503,7 @@ latter also from the arguments that the C functions take (`entries`), and whose 
 of `functions` that no declaration of `P` has are calls of `primitives` with the `Array` calls
 (`rows`), every run of the body of a declaration of `P` under `R` refines under `good`, from the
 arguments of the parameters that are not void (`nonvoidEntries`). The body
-simulation is `CalleeBodyReadyWith.framedLocatedRecursive_withinExacts` at the trivial predicate
+simulation is `CalleeBodyReadyWith.framedLocatedRecursive_withinBytes` at the trivial predicate
 of the caller worlds (`CallsRefineAt.and_true`) and no once cell; the call is
 `ClightCallRunAt.of_locatedRecursive`: the entry of the callee keeps every existing block
 (`TieKeeps.preserve`) and the source heap (`bindParams`, `TieKeeps.heap`), and the return leaves
@@ -1511,13 +1583,21 @@ theorem ReadyCallee.bodiesRefineAt_of_callsExacts
   exact
     ClightCallRunAt.of_locatedRecursive callee (primitives := { primitives with call := R })
       (fun _ _ _ _ _ _ _ _ =>
-        CalleeBodyReadyWith.framedLocatedRecursive_withinExacts checkedProgramInput
+        CalleeBodyReadyWith.framedLocatedRecursive_withinBytes checkedProgramInput
           baseContext_eq
-          closed keeps (within := fun _ _ _ => True) refined.and_true
+          (fun _ _ _ _ _ called =>
+            Source.closedCall_of_le (fun _ _ _ _ _ withExacts => Or.inl withExacts)
+              (closed _ _ _ _ _ called))
+          keeps (within := fun _ _ _ => True) refined.and_true
           (entries.imp fun _ _ _ _ _ _ _ ran outside =>
             (ran outside).imp fun _ run => run.of_good (fun _ _ _ holds => holds.1)
               fun _ _ _ holds => ⟨holds, trivial⟩)
-          (arrays _ _) (nats _ _) (exacts _ _) rows ready (lines _ member _ callee.value)
+          (arrays _ _) (nats _ _) (exacts _ _)
+          (TableCallsRefineAt.of_closedCall
+            (fun op _ _ _ _ withExacts =>
+              Source.Model.ByteArrayOp.call_of_withExacts (op := op) rfl withExacts)
+            closed)
+          rows ready (lines _ member _ callee.value)
           callee.returnTypesReady
           (StaticValues.placed_nil _ (fun _ => .erased) _ _ _) (fun _ static => nomatch static)
           (value := fun _ => .erased) (fun _ cell => nomatch cell) (fun cell => nomatch cell)

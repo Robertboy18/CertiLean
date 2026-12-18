@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Source.Claim.StringData
-import CertiLean.Runtime.Header.Inline.CallSiteFrom
+import CertiLean.Runtime.Header.Inline.CallSiteRelease
 
 /-!
 # The calls of `lean_mk_string_unchecked` and `lean_string_data` as owned-call steps
@@ -34,7 +34,9 @@ import CertiLean.Runtime.Header.Inline.CallSiteFrom
   from the memory of the release (`stringDataMemory`, `stringDataValue`), held by
   `Encoding.list Encoding.char` and fresh (`MemRep.Fresh`) when that list is not empty. A string
   whose release frees it (count 1, or a thread-shared `-1`) has no model call
-  (`StringDataRuntimeLayer.Call`), so the step does not cover it.
+  (`StringDataRuntimeLayer.Call`), so the step does not cover it. It is the step
+  `CallsReturnOwned.release` (`CertiLean/Runtime/Header/Inline/CallSiteRelease.lean`) at the
+  image of the characters.
 
 Like every step of `CallsReturnOwned`, each step is a frame statement: the call preserves the
 blocks of the calling memory outside `owned` (`PreservesBlocksOutside`). The call of
@@ -190,24 +192,19 @@ theorem CallsReturnOwned.stringData {program : CheckedProgram}
     CallsReturnOwned program (StringDataRuntimeLayer.extend base) function locals owned
       (.call result (.variable identifier (.function argumentTypes resultType convention)) args)
       pending S w :=
-  .external target (fun memory var temps hS => by
+  .release target (fun memory var temps hS => by
     obtain ⟨block, text, rc, rc', evaluated, inside, string, count, dropped, writable, next⟩ :=
       hargs memory var temps hS
-    obtain ⟨released, release, effect⟩ :=
-      DecRefRuntimeLayer.exists_release_of_decRef count writable dropped
-    have kept : memory.PreservesBlocksOutside owned released := by
-      rcases effect with stored | ⟨-, rfl⟩
-      · exact (Memory.State.PreservesBlocksOutside.refl owned memory).store (.inr inside) stored
-      · exact Memory.State.PreservesBlocksOutside.refl owned _
-    exact ⟨_, evaluated, base.emptyTrace, _, _,
-      kept.trans ((HeapImage.preservesExistingBlocks_target _ released).outside owned),
-      Or.inr (.data string release),
-      next released release
-        (Encoding.list_holds_ofList projectionIds Char.toNat (fun _ _ h => Char.toNat_inj.mp h)
-          (StringDataRuntimeLayer.stringDataChars text)
-          (fun c _ => StringDataRuntimeLayer.toNat_lt_smallNatBound c) released)
-        (fun nonempty => Encoding.list_fresh_ofList projectionIds Char.toNat
-          (fun _ _ h => Char.toNat_inj.mp h) (StringDataRuntimeLayer.stringDataChars text) nonempty
-          (fun c _ => StringDataRuntimeLayer.toNat_lt_smallNatBound c) released)⟩) hrest
+    exact ⟨block, rc, rc', evaluated, inside, count, dropped, writable, fun released release =>
+      ⟨HeapImage.ofList Char.toNat (StringDataRuntimeLayer.stringDataChars text), _, _,
+        Or.inr (.data string release),
+        next released release
+          (Encoding.list_holds_ofList projectionIds Char.toNat (fun _ _ h => Char.toNat_inj.mp h)
+            (StringDataRuntimeLayer.stringDataChars text)
+            (fun c _ => StringDataRuntimeLayer.toNat_lt_smallNatBound c) released)
+          (fun nonempty => Encoding.list_fresh_ofList projectionIds Char.toNat
+            (fun _ _ h => Char.toNat_inj.mp h) (StringDataRuntimeLayer.stringDataChars text)
+            nonempty (fun c _ => StringDataRuntimeLayer.toNat_lt_smallNatBound c) released)⟩⟩)
+    hrest
 
 end CertiLean.Runtime.Header.Inline

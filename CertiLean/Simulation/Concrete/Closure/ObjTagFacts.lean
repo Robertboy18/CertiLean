@@ -187,7 +187,7 @@ theorem TaggedApart.decrementShared {owned borrowed shared tagged : List FVarId}
   refine ⟨ObjectTagDiscriminant.of_constructors kept tag, fun address eq reaches =>
     far address eq ?_⟩
   rw [reads] at reaches
-  exact CertiLean.Runtime.Reaches.of_shapesOf shapes reaches
+  exact CertiLean.Runtime.ReachesWith.of_shapesOf shapes reaches
 
 /-- A constructor value stays one over a nonpersistent increment, which changes only the count
 of the object it increments. -/

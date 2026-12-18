@@ -10,6 +10,7 @@ import CertiLean.Tactic.Certify.ContractOnce
 import CertiLean.Tactic.Certify.NatArithCalls
 import CertiLean.Tactic.Certify.IntArithCalls
 import CertiLean.Tactic.Certify.Counted
+import CertiLean.Tactic.Certify.PathsTails
 import CertiLean.Tactic.Certify.RunCheck
 import CertiLean.Tactic.Certify.TaggedCall
 import CertiLean.Tactic.Certify.Wrapper
@@ -548,14 +549,39 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
         | .extern _ => false
       | none => false
     | _ => false
+  -- A body whose module the contract module route takes under `Config.lp64`
+  -- (`ContractModule.candidate` = `some false`) with count steps and a call of `Int.ofNat`
+  -- (`ContractModule.countSteps`, `Calls.natToIntNames`), which that route takes only under
+  -- `Config.lp64` (`ContractModule.certifyWithRoots`), and that the call route may not take
+  -- (`lineAllowed`: the body reaches a definition without a scalar signature).
+  let lp64Module ← match lp64Compiled? with
+    | some (.ok evaluation) =>
+      if contractModule? != some false then pure false
+      else match evaluation.definitions.findIdx? (·.declaration.name == f) with
+        | some index =>
+          match evaluation.definitions[index]?, Module.memberBodies? evaluation index
+              (ContractModule.moduleAlone evaluation index) with
+          | some definition, some (_, bodies) =>
+            match definition.declaration.value with
+            | .code code =>
+              let all := code :: bodies
+              if ContractModule.countSteps all &&
+                  all.any (fun body => (Module.codeCalls body).any Calls.natToIntNames.contains)
+              then lineAllowed evaluation
+              else pure false
+            | .extern _ => pure false
+          | _, _ => pure false
+        | none => pure false
+    | _ => pure false
   -- For a closed scalar entry, a module contract can discharge the body with no
-  -- level-3 result. Keep the dispatcher's integer rows available in that case too.
+  -- level-3 result. Keep the dispatcher's integer rows available in that case too. A body of
+  -- `lp64Module` stays under `Config.lp64` for its `Nat` comparisons (`natDec`).
   let dispatcherHeader ← match lp64Compiled? with
     | some (.ok evaluation) =>
       if routed || contractHeader || contractModuleHeader || natClosure then pure false
       else if Calls.bodiesCallDispatcher evaluation || natDec then
         pure ((← candidate? evaluation).any fun index =>
-          contractModule?.isNone || natDec ||
+          contractModule?.isNone || (natDec && !lp64Module) ||
             (evaluation.definitions[index]?).any (·.declaration.params.isEmpty))
       else pure false
     | _ => pure false
@@ -592,7 +618,8 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
         match evaluation.definitions.find? (·.declaration.name == f) with
         | some definition => match definition.declaration.value with
           | .code code =>
-            if Counted.takesClosure code || ((Counted.closureTail? true code).isSome &&
+            if Counted.takesClosure code || Counted.takesTails f code ||
+                ((Counted.closureTail? true code).isSome &&
                 ((evaluation.definitions.findIdx? (·.declaration.name == f)).map
                   (CoveredRoute.objectCasesTop evaluation)).getD false) then
               pure (← candidate? evaluation).isNone

@@ -26,7 +26,9 @@ At an entry whose parameters all have scalar types (`scalarParameters`) every ar
 since the heap has no object (`GroundValueInitialWorld.heap_eq_none`). So such a claim holds from
 the initial memory and the empty source heap with no premise about the caller
 (`CountedDropsModuleCallRefinesAtPrims.initialRuns`, `CountedDropsModuleInitialRunsAtPrims`), at
-the runtime of the ghost of the initial world and its empty heap. The claims
+the runtime of the ghost of the initial world and its empty heap. It is the form at
+`countedBigArguments` of `Closing.Input.ContractModuleCallRefinesOnPrims.initialRuns`, which takes
+any entry precondition that holds at the empty source state of the initial world. The claims
 `CountedDropsModuleInitialRuns`, `HeaderCountedDropsModuleInitialRuns`,
 `CountedDropsNatArithModuleInitialRuns`, `HeaderCountedDropsNatArithModuleInitialRuns` and
 `CountedDropsNatCallModuleInitialRuns` are its forms at the arguments of the five claims of the
@@ -126,18 +128,67 @@ def CountedDropsModuleInitialRunsAtPrims (primitives : CertiLean.Runtime.Primiti
                 (GroundStatics.initialSourceOf allocation.sourceNext objects) bodyState)
               result
 
-/-- **A claim of a module with checked drops holds from the initial memory and the empty source
-heap at an entry with scalar parameters.** From a world of no statics at the initial memory of the
-program, `CountedDropsModuleCallRefinesAtPrims` gives `CountedDropsModuleInitialRunsAtPrims` when
-every parameter of the declaration has a scalar type: the claim at the entry world `allocation`
-and the empty heap of the world, whose arguments are scalars
-(`ParametersTyped.scalar_of_scalarParameters`), so they are `State.BigValues` and
-`countedBigArguments` at every name (`countedBigArguments_of_bigValues`); the world gives
+/-- **A contract claim of a module holds from the initial memory and the empty source heap at
+every entry precondition that the initial world gives.** From a world of no statics at the initial
+memory of the program, `Closing.Input.ContractModuleCallRefinesOnPrims` at a precondition `pre`
+gives `CountedDropsModuleInitialRunsAtPrims` when `pre` holds at the name of the declaration, every
+typed argument list and the empty source state of every such world (`entryPre`): the claim at the
+entry world `allocation` and the empty heap of the world; the world gives
 `AllocationStateRelation` at the projection identifiers
 (`GroundValueInitialWorld.allocationStateRelation_ids`) and the validity of the (no) pointer
 blocks; its empty source heap is `CountsReady` (`GroundValueInitialWorld.countsReady`) and every
 ghost is tied to it (`GroundValueInitialWorld.heap_eq_none`), and the entry world extends itself.
 With `Closing.Input.emptyInitialWorld` the world exists for the program of every closing input. -/
+theorem Closing.Input.ContractModuleCallRefinesOnPrims.initialRuns
+    {primitives : CertiLean.Runtime.Primitives}
+    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    {base : MpzGhost → Runtime.Interface}
+    {ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost}
+    {program : CheckedProgram} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
+    {code : Code .impure}
+    (entryPre :
+      ∀ memory address allocation objects arguments,
+        GroundValueInitialWorld program [] [] [] memory address allocation objects →
+          ParametersTyped declaration.params.toList arguments →
+            pre declaration.name arguments
+              (GroundStatics.initialSourceOf allocation.sourceNext objects))
+    (found : ∃ memory, Global.initialMemory program.input = some memory ∧
+      ∃ address allocation objects,
+        GroundValueInitialWorld program [] [] [] memory address allocation objects)
+    (refines : Closing.Input.ContractModuleCallRefinesOnPrims primitives pre base ghostOf program
+      projectionIds P function declaration code) :
+    CountedDropsModuleInitialRunsAtPrims primitives base ghostOf program projectionIds P function
+      declaration code := by
+  obtain ⟨memory, initialized, address, allocation, objects, world⟩ := found
+  refine ⟨memory, initialized, address, allocation, objects, world, ?_⟩
+  intro arguments entryState result bodyState typed bound execution argumentValues caller
+    callerLocals callerTemps continuation temporary related casted
+  have tied : MpzGhost.Ties
+      (ghostOf allocation (GroundStatics.initialSourceOf allocation.sourceNext objects).heap).headed
+      allocation (GroundStatics.initialSourceOf allocation.sourceNext objects).heap memory := by
+    intro source object _ _ lookup
+    rw [world.heap_eq_none source] at lookup
+    exact nomatch lookup
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final, -,
+      valueRelated, resultTyped⟩ :=
+    refines allocation (GroundStatics.initialSourceOf allocation.sourceNext objects).heap
+      arguments (GroundStatics.initialSourceOf allocation.sourceNext objects) entryState result
+      bodyState typed (entryPre memory address allocation objects arguments world typed) bound
+      execution _ allocation memory argumentValues caller callerLocals
+      callerTemps continuation temporary (world.allocationStateRelation_ids projectionIds)
+      ⟨world.countsReady 0, BlockAllocation.Extends.refl allocation, tied⟩ world.2.1 related
+      casted
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
+    valueRelated, resultTyped⟩
+
+/-- **A claim of a module with checked drops holds from the initial memory and the empty source
+heap at an entry with scalar parameters.** From a world of no statics at the initial memory of the
+program, `CountedDropsModuleCallRefinesAtPrims` gives `CountedDropsModuleInitialRunsAtPrims` when
+every parameter of the declaration has a scalar type: it is
+`Closing.Input.ContractModuleCallRefinesOnPrims.initialRuns` at `pre := countedBigArguments P`,
+since the arguments are scalars (`ParametersTyped.scalar_of_scalarParameters`), so they are
+`State.BigValues` and `countedBigArguments` at every name (`countedBigArguments_of_bigValues`). -/
 theorem CountedDropsModuleCallRefinesAtPrims.initialRuns
     {primitives : CertiLean.Runtime.Primitives} {base : MpzGhost → Runtime.Interface}
     {ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost}
@@ -151,33 +202,12 @@ theorem CountedDropsModuleCallRefinesAtPrims.initialRuns
     (refines : CountedDropsModuleCallRefinesAtPrims primitives base ghostOf program projectionIds
       P function declaration code) :
     CountedDropsModuleInitialRunsAtPrims primitives base ghostOf program projectionIds P function
-      declaration code := by
-  obtain ⟨memory, initialized, address, allocation, objects, world⟩ := found
-  refine ⟨memory, initialized, address, allocation, objects, world, ?_⟩
-  intro arguments entryState result bodyState typed bound execution argumentValues caller
-    callerLocals callerTemps continuation temporary related casted
-  have big : countedBigArguments P declaration.name arguments
-      (GroundStatics.initialSourceOf allocation.sourceNext objects) := by
-    apply countedBigArguments_of_bigValues
-    intro value member address heap
-    obtain ⟨_, rfl⟩ := typed.scalar_of_scalarParameters scalars value member
-    cases heap
-  have tied : MpzGhost.Ties
-      (ghostOf allocation (GroundStatics.initialSourceOf allocation.sourceNext objects).heap).headed
-      allocation (GroundStatics.initialSourceOf allocation.sourceNext objects).heap memory := by
-    intro source object _ _ lookup
-    rw [world.heap_eq_none source] at lookup
-    exact nomatch lookup
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final, -,
-      valueRelated, resultTyped⟩ :=
-    refines allocation (GroundStatics.initialSourceOf allocation.sourceNext objects).heap
-      arguments (GroundStatics.initialSourceOf allocation.sourceNext objects) entryState result
-      bodyState typed big bound execution _ allocation memory argumentValues caller callerLocals
-      callerTemps continuation temporary (world.allocationStateRelation_ids projectionIds)
-      ⟨world.countsReady 0, BlockAllocation.Extends.refl allocation, tied⟩ world.2.1 related
-      casted
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
-    valueRelated, resultTyped⟩
+      declaration code :=
+  Closing.Input.ContractModuleCallRefinesOnPrims.initialRuns
+    (fun _ _ _ _ _ _ typed => countedBigArguments_of_bigValues fun value member _ heap => by
+      obtain ⟨_, rfl⟩ := typed.scalar_of_scalarParameters scalars value member
+      cases heap)
+    found refines
 
 /-- `CountedDropsModuleCallRefines` from the initial memory and the empty source heap:
 `CountedDropsModuleInitialRunsAtPrims` at its arguments, the source model `Source.Model.prims`,

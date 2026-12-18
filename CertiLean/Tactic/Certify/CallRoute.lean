@@ -302,8 +302,17 @@ The runtime scope of these theorems is one of two:
   theorem at every runtime interface, which the callers at the dispatcher do not take), and
   `f.certified.total` is level (3) at Clight at the dispatcher of the program
   (`Calls.dispatcherTotal`, over the functions that the Clight function of `f` reaches and the
-  big-number externals they call).
-In both, the arguments and the result are scalars (the scope of the total, the third component
+  big-number externals they call);
+* with `contracts`, when a lowered body calls `lean_nat_to_int` (`Calls.natToIntContractNode?`,
+  in place of the nodes of `Calls.dispatcherNodes` under the inline-closure header): at every
+  runtime interface `runtime` with a ghost `ghost`, the contracts of the registry at it and the
+  adapted `lean_is_scalar` (`Calls.contractRuntimePremises`, hypotheses of every `Computes`
+  theorem of the route, which the theorem of `lean_nat_to_int` on a small natural takes,
+  `Tactic.Header.NatToInt.computes_natToInt_small_of` at the LP64 header's external `lean_unbox`,
+  `computes_natToInt_small` at the internal `lean_unbox` of the inline-closure header). A callee whose derivation fails or that jumps back to its start rejects,
+  and the route rejects after the `Computes` theorems, with no total theorem; a caller such as the
+  initializer of a once cell takes `f.certified.computes`.
+In all three, the arguments and the result are scalars (the scope of the total, the third component
 of the result). A function of the order that has no node (no scalar signature) rejects when the
 route reaches it. The root has the signature `root?` when it is given (`callsTotal`: a root with
 erased parameters, which its theorems quantify). With `returnsName?`, the route also adds the
@@ -318,7 +327,7 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
     (evaluation : Evaluation) (index : Nat) (recordE evaluationE validE checksE : Expr)
     (fail : {α : Type} → String → DecisionM α)
     (closeResidual? : Option (MVarId → TermElabM Bool)) (root? : Option Calls.RootSignature)
-    (returnsName? : Option Name := none) :
+    (returnsName? : Option Name := none) (contracts : Bool := false) :
     DecisionM (Array Name × Array (String × Nat) × TotalScope × Option String) := do
   let push (cost : StepCost) : DecisionM Unit :=
     spent.modify fun (nodes, costs) => (nodes, costs.push cost)
@@ -336,11 +345,20 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
     (← Calls.instructionNodes evaluation inputE)
   -- At the inline-closure header, the nodes of `lean_nat_to_int`, of the `Int` comparisons and of
   -- `lean_dec` (`Calls.dispatcherNodes`), whose theorems are at the dispatcher of the program.
-  let (dispatcherHeaders, externals) ← if inline then
+  let (dispatcherHeaders, externals) ← if inline && !contracts then
       inPhase "S (selection)" (Calls.dispatcherNodes evaluation inputE programE namesNodupE headers)
     else pure ([], [])
   let dispatcher := !dispatcherHeaders.isEmpty
-  let headers := headers ++ dispatcherHeaders
+  -- With `contracts`, the node of `lean_nat_to_int` whose theorem holds at
+  -- every runtime interface with the contracts of the registry and the adapted `lean_is_scalar`
+  -- (`Calls.natToIntContractNode?`), which the theorems of the route then take as hypotheses.
+  let contractHeaders ← if contracts then
+      inPhase "S (selection)" do
+        return (← Calls.natToIntContractNode? evaluation inputE namesNodupE inline).toList
+    else pure []
+  let contracted := !contractHeaders.isEmpty
+  let runtimePremises := if contracted then Calls.contractRuntimePremises else []
+  let headers := headers ++ dispatcherHeaders ++ contractHeaders
   let runtime? := if dispatcher then some (mkApp (mkConst ``EndToEnd.dispatcher) programE)
     else none
   let (graph, missing?) ← inPhase "S (selection)" do
@@ -371,6 +389,11 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
         (`EndToEnd.dispatcher {programName}`, the one runtime interface of this theorem, which \
         includes the adapted `lean_is_scalar` of the theorems of `lean_nat_to_int` and of the \
         `Int` comparisons, `Calls.dispatcherNodes`), for every argument `a` of `{declName}`"
+      else if contracted then s!"For every runtime interface `runtime` that includes the \
+        contracts of the registry at a ghost `ghost` (`ContractLayer.Includes runtime ghost`) \
+        and the adapted `lean_is_scalar` (`IsScalarRuntimeLayer.Includes runtime`), the \
+        hypotheses of the theorem of `lean_nat_to_int` under the LP64 header \
+        (`Calls.natToIntContractNode?`), and every argument `a` of `{declName}`"
       else s!"For every runtime interface `runtime` and every argument `a` of `{declName}`"
     -- The proof the docstring names: well-founded induction for a body that jumps back to its
     -- start (`Calls.computesLoopTheoremAt`), else the derivation of the whole body.
@@ -393,12 +416,16 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
         -- A body that jumps back to its start, the tail calls of a recursion
         -- (`Calls.computesLoopTheoremAt`).
         let (type, value) ← if node.loopLabel?.isSome then
+            if contracted then
+              throwError "a body that jumps back to its start, at a runtime interface with the \
+                contracts"
             Calls.computesLoopTheoremAt programE namesNodupE node callees headers externals
               runtime?
-          else if externals.isEmpty && runtime?.isNone then
+          else if externals.isEmpty && runtime?.isNone && !contracted then
             Calls.computesTheorem programE namesNodupE node callees headers
           else
             Calls.computesTheoremAt programE namesNodupE node callees headers externals runtime?
+              runtimePremises
         return .ok (← addCallsTheorem computesName type value doc)
       catch error => return .error (← error.toMessageData.toString)
     match ← attempt with
@@ -411,7 +438,7 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
       if isTarget then fail s!"the body of {f}: {reason}"
       -- A residual is a theorem at every runtime interface, which the callers at the dispatcher
       -- do not take.
-      if dispatcher then fail s!"the callee {declName} of {f}: {reason}"
+      if dispatcher || contracted then fail s!"the callee {declName} of {f}: {reason}"
       let residualName := ns ++ `residual
       if (← getEnv).contains residualName then
         fail s!"the callee {declName} is not certified either: {reason}"
@@ -449,6 +476,11 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
     computesNames := computesNames.push computesName
   if let some reason := missing? then fail reason
   push (← StepCost.since mark "computes" computesNames.toList kernel)
+  -- The `Computes` theorems under the hypotheses of the contracts give no total theorem here (the
+  -- runtime interface with no external call has no contract); a caller takes `computes`.
+  if contracted then
+    fail s!"the Computes theorems of {f} hold at the runtime interfaces with the contracts of the \
+      registry and the adapted lean_is_scalar, and no total theorem is built from them"
   mark ← Mark.now
   let some target := nodes.back? | fail "the call graph is empty"
   let totalName := ns ++ `total
@@ -652,6 +684,18 @@ def natRouteHole : Code .impure → Bool
     | _ => false
   | _ => false
 
+/-- `hole` is a `let` of an application of a read of a byte array (`Source.Model.ByteArrayOp`:
+`ByteArray.size`, `ByteArray.get`, `ByteArray.validateUTF8`, `ByteArray.decEq` or
+`ByteArray.decidableLT`), whose callees are runtime
+functions (`Tactic.Certify.ByteArrayCall.callee`): the holes that the array route takes with `nat`
+at the reads of a byte array (`Verdict.arrayAttempt`). -/
+def byteArrayRouteHole : Code .impure → Bool
+  | .let declaration _ => match declaration.value with
+    | .fap name _ =>
+        Source.Model.ByteArrayOp.all.any fun op => name == op.name
+    | _ => false
+  | _ => false
+
 /--
 The reason of the rejection in G of the callee route body `selection` of `f`, before K, when the
 witness search of the validator without node checks (`Body.search` with the call targets
@@ -689,7 +733,8 @@ the bodies of a module of several declarations (`module` with member bodies) tha
 without node checks, reading the ground statics of the body and those of the member bodies
 (`moduleStaticNames`), leaves only such holes in them (`ArrayModule.certify`).
 Holes that all call the exported `Nat` runtime functions (`natRouteHole`), in a body that passes
-`ContractLine.check []`, are left to the array route with `nat` (`Verdict.arrayAttempt`).
+`ContractLine.check []`, are left to the array route with `nat` (`Verdict.arrayAttempt`); so are
+holes that all read a byte array (`byteArrayRouteHole`) in such a body.
 The search reads the `let`s of the ground statics `staticNames` of the body's unit as `read` nodes
 (`Statics.staticReads`), which the ground route of the validator takes.
 With `reasonOnly`, the result is only the reason why the holes are left (the part after the hole
@@ -752,7 +797,8 @@ def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
     return none
   -- The array route with `nat`: holes that all call the exported `Nat` runtime functions
   -- (`natRouteHole`), in a body that passes `ContractLine.check []`, are left to it.
-  if contract && holes.all natRouteHole &&
+  -- So are holes that all read a byte array (`byteArrayRouteHole`) in such a body.
+  if contract && (holes.all natRouteHole || holes.all byteArrayRouteHole) &&
       CompCert.V318.Concrete.Runtime.ContractLine.check [] [] selection.code then
     return none
   let readsConstant (hole : Code .impure) : Bool := match hole with

@@ -387,7 +387,7 @@ theorem CoveredLeafReady.returnsAt
   induction ready generalizing state with
   | covered ready =>
       exact ready.returnsAt (closures := false) (bigs := true) (fun _ _ _ => .inl ⟨_, _, _, rfl⟩)
-        (fun _ payload => payload.elim .inl fun big => .inr (.inr ⟨rfl, big⟩)) contract
+        (fun _ payload => payload.elim .inl fun big => .inr (.inr (.inl ⟨rfl, big⟩))) contract
         fact boxed fits bounded execution
   | @primLet owned declaration _ _ call _ _ _ _ prim grows resultBoxed positive _ _ fresh _ ih =>
       obtain ⟨evaluatedState, value, evaluation, nextExecution⟩ :=

@@ -44,6 +44,39 @@ def FieldsAllocated (source : CertiLean.Runtime.State) : Prop :=
     (.heap child : SourceValue) ∈ objectFields →
     ∃ childObject, source.heap child = some childObject
 
+/-- The `m_tag` read at the block of a source object of a related state whose objects are
+constructors is the source tag, at most 243: it is no tag `tag` above 243 (below `2 ^ 32`). -/
+private theorem not_tag_above
+    {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop} {allocation : BlockAllocation}
+    {source : CertiLean.Runtime.State} {memory : Memory.State}
+    (relation : AllocationStateRelation ids reserved allocation source memory)
+    (constructors : ∀ address object, source.heap address = some object →
+      ∃ objectFields usizeFields scalarBytes,
+        object.payload = .constructor objectFields usizeFields scalarBytes)
+    {address : CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject}
+    (lookup : source.heap address = some object) {tag : Nat}
+    (tagRead : Memory.dereference ProjectionHeaderClight.signedIntType memory
+      (allocation.embedding address) Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+      (.int (UInt32.ofNat tag)))
+    (above : 243 < tag) (small : tag < 4294967296) : False := by
+    obtain ⟨fields, usizeFields, scalarBytes, payload⟩ := constructors address object lookup
+    have blockRelation :=
+      relation.constructors address object fields usizeFields scalarBytes lookup payload
+    have valid := relation.sourceWellFormed.validObjects address object lookup
+    unfold CertiLean.Runtime.HeapObject.Valid at valid
+    rw [payload] at valid
+    obtain ⟨_, tagLe, _⟩ := valid
+    have tagSmall : object.header.tag ≤ 243 := tagLe
+    have constructorTag := blockRelation.layout.tagRead
+    unfold Memory.dereference at tagRead constructorTag
+    rw [tagRead] at constructorTag
+    injection constructorTag with constructorTag
+    injection constructorTag with constructorTag
+    have same := congrArg UInt32.toNat constructorTag
+    simp only [UInt32.toNat_ofNat', Nat.reducePow] at same
+    exfalso
+    omega
+
 /--
 `LinkReady` over the blocks of the source objects holds in every memory related to a source
 state whose objects are constructors and whose heap fields name source objects, whose count words
@@ -53,8 +86,8 @@ writable `m_rc` word lie in its freeable `constructorBlockBytes …` bytes
 (`ConstructorStorage.freeable_of_countWritable`), the word at its byte `-8` is the size word
 `constructorBlockBytes …` that `malloc` stored (`ConstructorStorage.sizeWord_of_countWritable`),
 which covers the 8 header bytes, and its first `m_other` 8-byte words after the header are its
-related object fields, whose pointers name source objects. No related block is a closure: the
-`m_tag` of a constructor block is the source tag, at most 243, not 245.
+related object fields, whose pointers name source objects. No related block is a closure or an
+array: the `m_tag` of a constructor block is the source tag, at most 243, not 245 or 246.
 -/
 theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation.linkReady
     {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop} {allocation : BlockAllocation}
@@ -150,23 +183,10 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation.
         exact ⟨child, childObject, childLookup, rfl⟩
   closedFixed := by
     rintro _ fixed index target ⟨address, object, lookup, rfl⟩ _ tagRead _ _ _ _ _ _
-    obtain ⟨fields, usizeFields, scalarBytes, payload⟩ := constructors address object lookup
-    have blockRelation :=
-      relation.constructors address object fields usizeFields scalarBytes lookup payload
-    have valid := relation.sourceWellFormed.validObjects address object lookup
-    unfold CertiLean.Runtime.HeapObject.Valid at valid
-    rw [payload] at valid
-    obtain ⟨_, tagLe, _⟩ := valid
-    have tagSmall : object.header.tag ≤ 243 := tagLe
-    have constructorTag := blockRelation.layout.tagRead
-    unfold Memory.dereference at tagRead constructorTag
-    rw [tagRead] at constructorTag
-    injection constructorTag with constructorTag
-    injection constructorTag with constructorTag
-    have same := congrArg UInt32.toNat constructorTag
-    simp only [UInt32.toNat_ofNat', Nat.reducePow, CertiLean.Runtime.SpecialTag.encode] at same
-    exfalso
-    omega
+    exact (not_tag_above relation constructors lookup tagRead (by decide) (by decide)).elim
+  closedElements := by
+    rintro _ size index target ⟨address, object, lookup, rfl⟩ _ tagRead _ _ _ _ _
+    exact (not_tag_above relation constructors lookup tagRead (by decide) (by decide)).elim
 
 namespace HeapBoundary
 

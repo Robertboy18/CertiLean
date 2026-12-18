@@ -23,7 +23,7 @@ application in the owned head, the application also keeps the room of the counts
   meet it (`applicationsKeepCounts_tagged`);
 * `CountsFit.eraseObject`: erasing an object keeps the room of the counts;
 * `ArgumentsReady.eraseExclusiveClosure`: erasing an exclusive closure that a worklist names
-  moves its fixed arguments into the worklist (through `Reaches.of_eraseClosure`);
+  moves its fixed arguments into the worklist (through `ReachesWith.of_eraseClosure`);
 * `CallsKeepReady`: calls that keep a worklist ready, also with the applied exclusive closure
   erased; `CallsKeepReadyOn kept`: the same where the arguments may also hold values that meet
   `kept`, such as big numbers, beside the worklist (`CallsKeepReady.on` with no such value). The
@@ -86,7 +86,7 @@ namespace CertiLean.Runtime
 
 /-- What the fixed arguments of an erased exclusive closure and the rest of a worklist reach in
 the erased state, the closure and the rest reached before. -/
-theorem Reaches.of_eraseClosure {state : State} {address : Address} {object : HeapObject}
+theorem ReachesWith.of_eraseClosure {state : State} {address : Address} {object : HeapObject}
     {function : Lean.Name} {arity : Nat} {fixedArgs rest : List Value}
     (lookup : state.heap address = some object)
     (single : object.header.references = .singleThreaded 1)
@@ -102,6 +102,7 @@ theorem Reaches.of_eraseClosure {state : State} {address : Address} {object : He
     exact .field reached (State.eraseObject_heap_some found).2 single' payload' member
   | closureField _ found single' payload' member reached =>
     exact .closureField reached (State.eraseObject_heap_some found).2 single' payload' member
+  | arrayElement flag => cases flag
 
 /-- Erasing an exclusive closure that a worklist names moves its fixed arguments into the
 worklist. -/
@@ -117,7 +118,7 @@ theorem ArgumentsReady.eraseExclusiveClosure {state : State} {address : Address}
   have erasedRefs : ∀ target, (state.eraseObject address).heapRefs target +
       fixedArgs.count (.heap target) = state.heapRefs target := by
     intro target
-    have counted := State.heapRefs_eraseObject (address := target) lookup below
+    have counted := State.heapRefs_eraseObject (arrays := false) (address := target) lookup below
     rw [payload] at counted
     exact counted
   have once : (Value.heap address :: rest).count (.heap address) + state.heapRefs address ≤ 1 := by
@@ -144,22 +145,25 @@ theorem ArgumentsReady.eraseExclusiveClosure {state : State} {address : Address}
       · have pos := List.count_pos_iff.mpr inRest; omega
     | field _ found _ payload' member =>
       rw [same] at member
-      have refs := State.refsTo_le_heapRefs (address := address) found (erasedBelow _ _ found)
+      have refs := State.refsTo_le_heapRefs (arrays := false) (address := address) found
+        (erasedBelow _ _ found)
       rw [payload'] at refs
       simp only [Payload.refsTo] at refs
       have pos := List.count_pos_iff.mpr member; omega
     | closureField _ found _ payload' member =>
       rw [same] at member
-      have refs := State.refsTo_le_heapRefs (address := address) found (erasedBelow _ _ found)
+      have refs := State.refsTo_le_heapRefs (arrays := false) (address := address) found
+        (erasedBelow _ _ found)
       rw [payload'] at refs
       simp only [Payload.refsTo] at refs
       have pos := List.count_pos_iff.mpr member; omega
+    | arrayElement flag => cases flag
   refine ⟨?_, erasedBelow, fun _ _ found => singleHeap _ _ (State.eraseObject_heap_some found).2,
     fun found pos => fieldsBelow (State.eraseObject_heap_some found).2 pos⟩
   intro target reaches
   have targetNe := ne reaches
   obtain ⟨found, found_lookup, counted⟩ :=
-    release target (Reaches.of_eraseClosure lookup single payload reaches)
+    release target (ReachesWith.of_eraseClosure lookup single payload reaches)
   refine ⟨found, by simpa [State.eraseObject, Heap.erase, targetNe] using found_lookup, ?_⟩
   rcases counted with uncounted | ⟨references, refs, cascades, bound⟩
   · exact .inl uncounted

@@ -36,6 +36,9 @@ structure Context where
   fileName : String
   fileMap : FileMap
   options : Options
+  /-- The limit of heartbeats of each action that `Context.run` runs, as `Core.Context.maxHeartbeats`
+  (in heartbeats, not thousands); 0 is no limit. -/
+  maxHeartbeats : Nat := 0
 
 /-- The first words of the error by which `Context.run` passes on a runtime exception of its action
 (the limit `maxRecDepth` or `maxHeartbeats` reached, `Exception.isRuntime`), which `try`/`catch` in
@@ -50,7 +53,8 @@ def runtimeException? (error : IO.Error) : Option String :=
   | .userError text => (text.dropPrefix? runtimeExceptionMark).map (·.toString)
   | _ => none
 
-/-- Run `action` on `env` in a fresh elaboration context; the result and the new environment. A
+/-- Run `action` on `env` in a fresh elaboration context, under the limit of heartbeats
+`context.maxHeartbeats`; the result and the new environment. A
 runtime exception of `action` (`Exception.isRuntime`) is the error `runtimeExceptionMark` followed
 by its message (`runtimeException?`), every other exception the error of its message. -/
 def Context.run {α : Type} (context : Context) (env : Environment)
@@ -60,7 +64,7 @@ def Context.run {α : Type} (context : Context) (env : Environment)
       if error.isRuntime then return .error (← error.toMessageData.toString) else throw error
   let (value, state) ← (guarded.run' {} {} |>.run' {} {}).toIO
     { fileName := context.fileName, fileMap := context.fileMap, options := context.options,
-      maxHeartbeats := 0 } { env }
+      maxHeartbeats := context.maxHeartbeats } { env }
   match value with
   | .ok value => return (value, state.env)
   | .error message => throw <| IO.userError (runtimeExceptionMark ++ message)

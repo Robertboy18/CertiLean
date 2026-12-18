@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosureContractsReached
+import CertiLean.EndToEnd.Closing.ClosureContractsLayout
 import CertiLean.EndToEnd.Closing.ClosureOwnedInitial
 import CertiLean.EndToEnd.Closing.ClosureRootsReached
 import CertiLean.Simulation.Concrete.Closure.OwnedPapCasesAt
@@ -287,9 +287,10 @@ owned and spine forms whose selector `keep` keeps no parameter (`keepsNone?`), t
 `ModuleEntryClosureSpinesUnkeptRefines`), and for the others the claim that adds the run at kept
 arguments held as roots by emitted allocations (`….rootsRefines`:
 `ModuleEntryClosureOwnedRootsRefines`, `ModuleEntryClosureSpinesRootsRefines`); the claim with
-contract calls at reached memories (`ModuleEntryClosureContractsReachedRefines`) of a claim with
-contract calls and its proof by `ModuleEntryClosureContractsRefines.reachedRefines` with the bound
-of the room; any other claim, or an owned, spine or contract claim whose room is not a numeral
+contract calls at reached memories of a claim with contract calls, by
+`ModuleEntryClosureContractsRefines.reachedRefines` with the bound of the room, with the run at
+kept arguments laid out from the initial memory (`ModuleEntryClosureContractsLayoutRefines`, by
+`ModuleEntryClosureContractsReachedRefines.layoutRefines`); any other claim, or an owned, spine or contract claim whose room is not a numeral
 below `2 ^ 31 - 1`, and its proof unchanged. -/
 def reachedClaim (claim : Expr) (proof : Expr → Expr) : Expr × (Expr → Expr) :=
   let arguments := claim.getAppArgs
@@ -328,8 +329,11 @@ def reachedClaim (claim : Expr) (proof : Expr → Expr) : Expr × (Expr → Expr
   | some ``ModuleEntryClosureContractsRefines =>
     match roomFits? arguments[13]? with
     | some fits =>
-      wrap ``ModuleEntryClosureContractsReachedRefines
+      let reached := wrap ``ModuleEntryClosureContractsReachedRefines
         ``ModuleEntryClosureContractsRefines.reachedRefines #[fits]
+      (mkAppN (mkConst ``ModuleEntryClosureContractsLayoutRefines) arguments, fun p =>
+        mkAppN (mkConst ``ModuleEntryClosureContractsReachedRefines.layoutRefines)
+          (arguments.push (reached.2 p)))
     | none => (claim, proof)
   | _ => (claim, proof)
 

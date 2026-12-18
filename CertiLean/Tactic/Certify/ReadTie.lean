@@ -32,6 +32,12 @@ drops: increments, non-final decrements and releases.
   refine under the counts and every tie beside the read tie (`TableCallsRefineAt.of_kept`); with
   `ReadTie.dropsKeeps` and `DropsKeeps.and` these are the premises of `DropsKeeps.dropsCallRun` at
   a tie beside the read tie.
+* `ReadTie.ugetOwnedExternal_callRunAt` and `ReadTie.getOwnedExternal_callRunAt`: the owned reads
+  `Array.uget` and `Array.getInternal` under the counts, every tie `other` kept by increments and
+  the read tie (`countedGetOwnedExternal_callRunAt`); `readOp`: the reads and these owned reads;
+  `definesOps_readOp_of_keptOp`: a program that defines only the reads defines only `readOp`;
+  `ReadTie.readCallee_callRunAt` and `ReadTie.tableCallsRefineAt_of_reads`: the calls of the table
+  refine there in a program that defines no operation outside `readOp`.
 * `ReadTie.moduleCallRunOn`: the members of a module with checked drops and `Array` calls refine
   under the counts, the tie of the headed ghost of a framed ghost and the read tie, when the calls
   of the modeled externs refine under that tie: the bodies of `DropsKeeps.dropsBodiesRefineOn`
@@ -388,6 +394,181 @@ theorem ReadTie.natArithKeeps (strings : Prop) :
 
 end CertiLean.Tactic.Certify.ArrayCall
 
+namespace CertiLean.Tactic.Certify.ArrayCall
+
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean.CompCert.V318.Concrete.Laws
+open CertiLean.EmitC
+open CertiLean.EmitC.Simulation
+open CertiLean.Source.Claim (ArrayFields)
+open CertiLean.Source.Model (ArrayOp)
+open Lean.Compiler.LCNF (Decl)
+
+/-- **The external call step of `Array.uget` under the counts and the read tie.** For every tie
+`other` kept by increments, `lean_array_uget` on the array and the `USize` index `w`,
+`w.toNat < n`, has an `ExternalCallRunAt` under the counts, `other` and the read tie
+(`countedGetOwnedExternal_callRunAt`, `ReadTie.keepsIncrementZero`). -/
+theorem ReadTie.ugetOwnedExternal_callRunAt
+    {other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (otherKeeps : KeepsIncrementZero other) (strings : Prop)
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    (includes : ContractLayer.IncludesOf [Contract.arrayUgetEntry] runtime ghost)
+    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
+    {n c : Nat} {elements : List CertiLean.Runtime.Value} (found : state.heap a = some o)
+    (payload : o.payload = .array n c elements) {w : UInt64} (below : w.toNat < n)
+    (got : elements[w.toNat]? = some result)
+    (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
+    (typed : resultTyped result) :
+    ExternalCallRunAt
+      (WithCounts 0 fun allocation state memory =>
+        other allocation state memory ∧ ReadTie strings allocation state memory)
+      program runtime projectionIds Contract.arrayUgetEntry.external parameterTypes resultTyped
+      [.heap a, .scalar (.usize w)] state finalState result :=
+  countedGetOwnedExternal_callRunAt (fun tied => tied.2.1)
+    (fun relation small step effect tied =>
+      ⟨otherKeeps relation small step effect tied.1,
+        ReadTie.keepsIncrementZero strings relation small step effect tied.2⟩)
+    includes found payload below got increment (.scalar (.usize w))
+    (.long (UInt64.ofNat w.toNat))
+    (fun _ _ related => by
+      obtain ⟨representation, -⟩ := related
+      cases representation
+      simp)
+    (fun _ _ _ _ fields loaded incremented =>
+      ⟨_, n, c, w.toNat, rfl, fields, below, loaded, incremented⟩) typed
+
+/-- **The external call step of `Array.getInternal` under the counts and the read tie.** The same
+for `lean_array_fget` on the array and the boxed index (`countedGetOwnedExternal_callRunAt`). -/
+theorem ReadTie.getOwnedExternal_callRunAt
+    {other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (otherKeeps : KeepsIncrementZero other) (strings : Prop)
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    (includes : ContractLayer.IncludesOf [Contract.arrayFgetEntry] runtime ghost)
+    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
+    {n c : Nat} {elements : List CertiLean.Runtime.Value} (found : state.heap a = some o)
+    (payload : o.payload = .array n c elements) {i : Nat} (below : i < n)
+    (got : elements[i]? = some result)
+    (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
+    (typed : resultTyped result) :
+    ExternalCallRunAt
+      (WithCounts 0 fun allocation state memory =>
+        other allocation state memory ∧ ReadTie strings allocation state memory)
+      program runtime projectionIds Contract.arrayFgetEntry.external parameterTypes resultTyped
+      [.heap a, .tagged i] state finalState result :=
+  countedGetOwnedExternal_callRunAt (fun tied => tied.2.1)
+    (fun relation small step effect tied =>
+      ⟨otherKeeps relation small step effect tied.1,
+        ReadTie.keepsIncrementZero strings relation small step effect tied.2⟩)
+    includes found payload below got increment (.tagged i)
+    (.long (taggedWord i))
+    (fun _ _ related => by obtain ⟨representation, -⟩ := related; cases representation; rfl)
+    (fun _ _ _ _ fields loaded incremented =>
+      ⟨_, n, c, i, rfl, fields, below, loaded, incremented⟩) typed
+
+/-- The reads of the table under the counts: the reads that keep the state (`keptOp`) and the
+owned reads `getInternal` and `uget`. -/
+def readOp (op : ArrayOp) : Bool := keptOp op || op matches .getInternal | .uget
+
+/-- **A program that defines only the reads of the table defines only the reads under the
+counts.** `definesOps` finds no operation outside `keptOp` only if it finds none outside
+`readOp`, since `readOp` holds wherever `keptOp` holds. -/
+theorem definesOps_readOp_of_keptOp {program : CheckedProgram}
+    (changes : definesOps (fun op => !keptOp op) program = false) :
+    definesOps (fun op => !readOp op) program = false := by
+  cases h : definesOps (fun op => !readOp op) program
+  · rfl
+  · obtain ⟨op, notRead, identifier, fundef, named, member⟩ :=
+      (definesOps_iff (ops := fun op => !readOp op)).mpr h
+    have notKept : keptOp op = false := by
+      revert notRead
+      cases k : keptOp op <;> simp [readOp, k]
+    exact absurd (changes.symm.trans ((definesOps_iff (ops := fun op => !keptOp op)).mp
+      ⟨op, by simp [notKept], identifier, fundef, named, member⟩)) Bool.false_ne_true
+
+/-- **The call step of every read of the table under the counts and the read tie.** The reads that
+keep the state (`keptOp`, `keptCallee_callRunAt` at `ReadTie.route`) and the owned reads
+`getInternal` and `uget` (`ReadTie.getOwnedExternal_callRunAt`,
+`ReadTie.ugetOwnedExternal_callRunAt`) have a `FundefCallRunAt` of their callee under the counts,
+every tie `other` kept by increments and the read tie. -/
+theorem ReadTie.readCallee_callRunAt
+    {other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (otherKeeps : KeepsIncrementZero other) {strings : Prop}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    (includes : ContractLayer.IncludesOf arrayEntries runtime ghost) (op : ArrayOp)
+    (read : readOp op = true)
+    (used : stringOp op = true → strings)
+    {resultTyped : CertiLean.Runtime.Value → Prop} {values : List CertiLean.Runtime.Value}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (step : ArrayOp.Step op values state finalState result)
+    (typed : resultTyped result) :
+    FundefCallRunAt
+      (WithCounts 0 fun allocation state memory =>
+        other allocation state memory ∧ ReadTie strings allocation state memory)
+      program runtime projectionIds (callee op) (calleeParameters op) resultTyped
+      (presentBy op.dropped values) state finalState result := by
+  by_cases kept : keptOp op = true
+  · exact keptCallee_callRunAt includes op kept (fun tied => (tied.2.2.route tied.1).1)
+      (fun string => fun tied => (tied.2.2.2 (used string)).1) step typed
+  have fget := includes.one Contract.arrayFgetEntry (by simp [arrayEntries])
+  have uget := includes.one Contract.arrayUgetEntry (by simp [arrayEntries])
+  cases op <;> first | exact absurd rfl kept | exact absurd read (by decide) | skip
+  case getInternal =>
+    obtain ⟨_, _, _, _, _, _, _, _, rfl, found, payload, below, got, -, increment⟩ := step
+    exact (ReadTie.getOwnedExternal_callRunAt otherKeeps strings fget found payload below got
+      increment typed).fundefCallRunAt _ _
+  case uget =>
+    obtain ⟨_, _, _, _, _, _, _, _, rfl, found, payload, below, got, -, increment⟩ := step
+    exact (ReadTie.ugetOwnedExternal_callRunAt otherKeeps strings uget found payload below got
+      increment typed).fundefCallRunAt _ _
+
+/-- **The reads of the `Array` table refine under the counts and the read tie, owned reads
+included.** In every program that defines no operation of the table other than the reads and the
+owned reads `getInternal` and `uget` (`changes`), the calls of the table refine under the counts,
+every tie `other` kept by increments and the read tie (`TableCallsRefineAt.of_runs` at
+`ReadTie.readCallee_callRunAt`). -/
+theorem ReadTie.tableCallsRefineAt_of_reads
+    {other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (otherKeeps : KeepsIncrementZero other)
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    {directContext : Direct.Context} {caller : Clight.Function} {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives} {R : Source.CallRel (Runtime.model primitives)}
+    (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
+    (defines :
+      ∀ (op : CertiLean.Source.Model.ArrayOp) (identifier : Clight.Ident)
+        (fundef : Clight.Fundef),
+        LP64ClightContext.context.identifier op.symbol = some identifier →
+          (identifier, .function fundef) ∈ program.input.definitions → fundef = callee op)
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := Runtime.model primitives) P primitives.withArrayCalls.call
+          Source.Model.enter Source.Model.leave name arguments state finalState result)
+    (changes :
+      definesOps (fun op => !readOp op) program = false) :
+    TableCallsRefineAt Source.Model.ArrayOp.table
+      (WithCounts 0 fun allocation state memory =>
+        other allocation state memory ∧ ReadTie (StringsDefined program) allocation state memory)
+      program runtime projectionIds P primitives directContext caller R :=
+  TableCallsRefineAt.of_runs (q := primitives) callee calleeParameters callee_typed
+    (fun _ _ _ _ _ step => Source.Model.ArrayOp.Step.reads step) (fun _ _ _ _ _ => id) defines
+    closed fun op identifier fundef named member =>
+      ReadTie.readCallee_callRunAt otherKeeps includes op (by
+          cases same : readOp op
+          · exact absurd (changes.symm.trans ((definesOps_iff
+              (ops := fun op => !readOp op)).mp
+              ⟨op, by simp [same], identifier, fundef, named, member⟩)) Bool.false_ne_true
+          · rfl)
+        (fun string => ⟨op, string, identifier, fundef, named, member⟩)
+
+end CertiLean.Tactic.Certify.ArrayCall
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean
@@ -439,23 +620,24 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.arrayCallsRefineAt
 For a framed ghost `ghost` (`framed`) and an entry world `entry`, a checked program assembled from
 `certified` (`checkedProgramInput`) whose definitions at the identifiers of the C names of the
 operations of the table are their callees (`defines`) and that defines no operation of the table
-other than the reads (`changes`), a runtime that includes the contracts of `arrayEntries` at a
-ghost `tables` (`includes`), a module `P` each of whose declarations has a generated callee emitted
-in the context of `resolved`, whose lowered function `functions` maps its name to, with a body
-certified at `counted = true` and at `drops` over the source primitives with the partial
-applications at the arities of `P` (`callees`), that passes
+other than the reads and the owned reads `getInternal` and `uget` (`changes`, `readOp`), a runtime
+that includes the contracts of `arrayEntries` at a ghost `tables` (`includes`), a module `P` each of
+whose declarations has a generated callee emitted in the context of `resolved`, whose lowered
+function `functions` maps its name to, with a body certified at `counted = true` and at `drops` over
+the source primitives with the partial applications at the arities of `P` (`callees`), that passes
 `ContractLine.checkCountedWith drops excluded checked` (`lines`) and whose `let`s evaluate to big
 numbers at the destinations that they drop or that `ids code` names there (`bigLets`, `BigLet`;
 `BigLet.of_bigLetValueArray`), a precondition `pre` with `DropsPre P ids pre` (`dropsPre`), a module
-without `del` (`free`) that declares no name of a modeled extern (`notExtern`), calls of the
-modeled externs that refine under the joint tie (`primitiveRuns`) and a function map that maps no
-name of an operation of the table (`notArray`): every declaration of `P` with the body `code`
-whose name `functions` maps to `function` refines its body at the source model with the `Array`
-calls from the calls of `pre`, under the counts, the tie of the headed ghost of `ghost` and the
-read tie at `StringsDefined program`. The laws of the drops are `DropsKeeps.and` of
-`MpzGhost.Framed.dropsKeeps` and `ReadTie.dropsKeeps`, the bodies are
-`DropsKeeps.dropsBodiesRefineOn` with the calls of the table of `ReadTie.arrayCallsRefineAt`, and
-the knot is `arrayModuleKnotRunOn`. It holds for every program.
+without `del` (`free`) that declares no name of a modeled extern (`notExtern`), calls of the modeled
+externs that refine under the joint tie (`primitiveRuns`) and a function map that maps no name of an
+operation of the table (`notArray`): every declaration of `P` with the body `code` whose name
+`functions` maps to `function` refines its body at the source model with the `Array` calls from the
+calls of `pre`, under the counts, the tie of the headed ghost of `ghost` and the read tie at
+`StringsDefined program`. The laws of the drops are `DropsKeeps.and` of `MpzGhost.Framed.dropsKeeps`
+and `ReadTie.dropsKeeps`, the bodies are `DropsKeeps.dropsBodiesRefineOn` with the calls of the
+table of `ReadTie.tableCallsRefineAt_of_reads` (the headed ghost is kept by increments,
+`MpzGhost.Framed.keepsIncrementZero`), and the knot is `arrayModuleKnotRunOn`. It holds for every
+program.
 -/
 theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -487,7 +669,7 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn
         (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier op.symbol = some identifier →
           (identifier, .function fundef) ∈ program.input.definitions → fundef = callee op)
-    (changes : definesOps (fun op => !keptOp op) program = false)
+    (changes : definesOps (fun op => !readOp op) program = false)
     {ids : Code .impure → List FVarId}
     {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
     (bigLets :
@@ -536,7 +718,8 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn
         (ReadTie.dropsKeeps _ projectionIds)).dropsBodiesRefineOn (ghost := ghost)
       (primitives := Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))
       (fun tied => tied.1.2) checkedProgramInput callees lines
-      (fun _ closed _ _ => ReadTie.arrayCallsRefineAt includes defines closed changes)
+      (fun _ closed _ _ => ReadTie.tableCallsRefineAt_of_reads
+        (framed.headed.keepsIncrementZero entry) includes defines closed changes)
       bigLets dropsPre (Source.Model.prims_keepsBig.withPartialApply _) free)
     (fun d member _ mapped => by
       obtain ⟨callee, rfl, _, functionLookup, _⟩ := callees d member

@@ -53,7 +53,8 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 `CoveredCallAbove above` with the top-level counted call of the generated function from every
 reached memory in which `above` holds (`CountedClightCallReturnReached`, with no premise on the
 counts, the relation or the validity of the caller's memory) in place of the one from the caller
-worlds with `CountsReady` at the entry headroom and valid reserved blocks. -/
+worlds with `CountsReady` at the entry headroom and valid reserved blocks, from the arguments of
+the non-void parameters (`nonvoidEntries`) as in `CoveredCallAbove`. -/
 def CoveredCallReached (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
     (projectionIds : ProjectionHeaderClight.Identifiers)
     (signature : CountedSignature certified program runtime)
@@ -72,7 +73,8 @@ def CoveredCallReached (above : (Block → Prop) → BlockAllocation → Memory.
         ∀ headroom, 1 + (headroom + signature.cost) < 2 ^ 31 →
           CountedClightCallReturnReached above program runtime projectionIds
             signature.callee.lowered.function
-            (GeneratedValueType · signature.callee.declaration.type) headroom values state
+            (GeneratedValueType · signature.callee.declaration.type) headroom
+            (nonvoidEntries signature.callee.declaration.params.toList values) state
             finalState result) ∧
       ∀ headroom, CountsFit (headroom + signature.cost) state →
         CertiLean.Runtime.ObjectArgumentsBoxed

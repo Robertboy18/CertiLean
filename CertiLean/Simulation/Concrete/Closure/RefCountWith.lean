@@ -24,8 +24,9 @@ member of `extra` into that one premise and gives the reference-count steps at `
   simulation under `CountsReady headroom`, the fact and `ClosureHeapAnd code extra`, and
   conversely.
 * `ClosureCountedRecursiveWith.decCall`: the nonpersistent single decrement
-  `dec x 1 check false none` (`lean_dec(x)` or `lean_dec_ref(x)`), at every `closures` and held-out
-  cells, from `LocatedEntryRelation.countedDecCallRecursiveWith`.
+  `dec x 1 check false none` (`lean_dec(x)` or `lean_dec_ref(x)`), at every held-out cells and
+  every value of the flags `closures`, `bigs` and `scalars`, from
+  `LocatedEntryRelation.countedDecCallAtRecursiveWith`.
 * `ClosureCountedRecursiveWith.decKnownCall`: the decrement `dec x 1 check false (some objects)` of
   an object with `objects` object fields (`lean_dec_ref_known`), from
   `LocatedEntryRelation.countedDecKnownCallRecursiveWith`.
@@ -230,12 +231,15 @@ decrement `dec x 1 check false none`, emitted as `lean_dec(x)` (`check = true`) 
 runtime header, extends a closure simulation of its continuation `next` at `code`, `headroom`,
 `nextFact` and the further entry premises `extra` to one of `dec x 1 check false none; next` at
 `fact` and the same premises, under any runtime that includes the reference-count layer
-(`includes`), and at every list `cells` of held-out reuse cells and every `closures`, when every
-state with `fact` is `DecrementReady x closures cells` (`live`), every source decrement of the value
-of `x` from a state with `fact` reaches a state with `nextFact` (`transport`), and every member of
-`extra` survives the count write (`decrements`), the release cascade (`releases`) and target-only
-activity that preserves every existing block (`preserves`). The other premises are those of
-`LocatedEntryRelation.countedDecCallRecursiveWith`.
+(`includes`), and at every list `cells` of held-out reuse cells and every value of the flags
+`closures`, `bigs` and `scalars`, when every state with `fact` is
+`DecrementReady x closures cells bigs scalars` (`live`), every source decrement of the value of `x`
+from a state with `fact` reaches a state with `nextFact` (`transport`), and every member of `extra`
+survives the count write (`decrements`), the release cascade (`releases`) and target-only activity
+that preserves every existing block (`preserves`). With `bigs = true` the members of `extra` give
+the headers of the big numbers (`bigHeaders`), and with `scalars = true` those of the counted
+strings and scalar arrays (`scalarHeaders`); both are closed by `nofun` at the default `false`. The
+other premises are those of `LocatedEntryRelation.countedDecCallAtRecursiveWith`.
 -/
 theorem ClosureCountedRecursiveWith.decCall
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
@@ -253,9 +257,11 @@ theorem ClosureCountedRecursiveWith.decCall
     {next : Code .impure}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
-    {closures : Bool}
+    {closures bigs scalars : Bool}
     {cells : List CertiLean.Runtime.Address}
-    (live : ∀ {source : Runtime.State}, fact source → DecrementReady objectId source closures cells)
+    (live :
+      ∀ {source : Runtime.State}, fact source →
+        DecrementReady objectId source closures cells bigs scalars)
     (transport :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
         fact source → source.read objectId = some value →
@@ -268,17 +274,29 @@ theorem ClosureCountedRecursiveWith.decCall
       ClosureCountedRecursiveWith program runtime primitives projectionIds directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
         sourceJoins sourceResult resultRelation code headroom nextFact extra
-        next) :
+        next)
+    (bigHeaders :
+      bigs = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
+        {memory : Memory.State}, (∀ premise ∈ extra, premise allocation source memory) →
+          MpzHeaders allocation source memory := by
+      nofun)
+    (scalarHeaders :
+      scalars = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
+        {memory : Memory.State}, (∀ premise ∈ extra, premise allocation source memory) →
+          PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory := by
+      nofun) :
     ClosureCountedRecursiveWith program runtime primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
       sourceJoins sourceResult resultRelation code headroom fact extra
       (.dec objectId 1 check false none next) :=
   ClosureCountedRecursiveWith.iff_bundled.mpr
-    (LocatedEntryRelation.countedDecCallRecursiveWith (certified := certified) includes
-      decrementRefinement checkedProgramInput header functionNames live transport
+    (LocatedEntryRelation.countedDecCallAtRecursiveWith (certified := certified)
+      (fun holds held => (@live _ holds).readyAt _ _ fun big => bigHeaders big held.2) includes
+      decrementRefinement checkedProgramInput header functionNames transport
       (ClosureHeapAnd.keepsDecrement code decrements) (ClosureHeapAnd.keepsRelease code releases)
       (ClosureHeapAnd.keepsPreserveTarget code preserves) (fun _ => fun held => ⟨code, held.1⟩)
-      (ClosureCountedRecursiveWith.iff_bundled.mp nextRecursive))
+      (ClosureCountedRecursiveWith.iff_bundled.mp nextRecursive)
+      fun scalar {_ _ _} held => scalarHeaders scalar held.2)
 
 /--
 **A known decrement in the closure simulations at further entry premises.** The decrement

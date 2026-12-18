@@ -36,10 +36,11 @@ checks in the interpreter that
   renaming of variables (`codeDifference?`; the build's IR is the one Lean loads from the `.olean`
   of `M`, or from its `.ir` for a file of the module system), and at the emitter's environment
   answers (`answerDifferences`): every name-keyed table of the recording (export names, symbol
-  stems, extern data, initializer attributes, closed terms, simple ground values, `meta` marks, the
-  packages of the imports of `M`) against the importing environment, and the imports, the
-  module-system flag and the package of `M` against what the header of the importing environment
-  stores for `M`.
+  stems, extern data, initializer attributes, `meta` marks, the packages of the imports of `M`)
+  against the importing environment, the imports, the module-system flag and the package of `M`
+  against what the header of the importing environment stores for `M`, and the closed terms and
+  simple ground values of the recording as declarations of `M` whose kernel declaration and
+  compiled code are compared above (`compilationOnly`).
 
 Not checked:
 * the details of the impure LCNF that the lowering to IR forgets: the recording holds the final
@@ -50,7 +51,13 @@ Not checked:
 * the two answers about the main module itself (`usesModuleFrom` of `Lean` and the type of
   `main`), which enter only the C of `main` and of the module initializer: they depend on the
   import closure of `M` with the phases its main module gives each import and on the `main` of
-  that closure, which the importing environment answers for its own main module, not for `M`.
+  that closure, which the importing environment answers for its own main module, not for `M`;
+* which recorded declarations are closed terms (`isClosedTermName`) and simple ground values
+  (`isSimpleGroundDecl`, `simpleGroundExpr?`) beyond their compiled code: Lean's compiler keeps
+  these tables in environment extensions that are not persistent, so no build file of `M` stores
+  them and the importing environment answers `false` and `none` at every name of `M`. The
+  recording takes them from the compilation of the elaborated source, and only for declarations
+  whose kernel declaration and compiled code agree with the build of `M`.
 
 The source of `M` (`source?`) is `M.lean` under the source search path (`LEAN_SRC_PATH`, then the
 toolchain's sources, where `Init`, `Std` and `Lean` live). Otherwise, when the first entry of the
@@ -132,16 +139,38 @@ def importedView (env : Environment) (idx : ModuleIdx) : Resolve.EmitEnvironment
     imports := data.imports, isModule := data.isModule,
     package? := env.getModulePackageByIdx? idx }
 
+/-- The answers of `r` that Lean keeps only while a module compiles, the closed terms
+(`isClosedTermName`) and the simple ground values (`isSimpleGroundDecl`, `simpleGroundExpr?`),
+read against the declarations `compared`: the keys at which `r` answers other than the default of
+its table at a name not of `compared`, and `r` with these three tables emptied. Their environment
+extensions are not persistent, so an importing environment answers the default at every name of
+an imported module; a recorded answer is taken only at a declaration whose kernel declaration and
+compiled code the caller compares with the build. -/
+def compilationOnly (compared : Array Name) (r : EnvironmentRecord) :
+    List String × EnvironmentRecord :=
+  let outside {α : Type} [BEq α] (label : String) (table : Table Name α) : List String :=
+    table.entries.filterMap fun (key, value) =>
+      if value == table.default || compared.contains key then none else some s!"{label} {key}"
+  (outside "isSimpleGroundDecl" r.isSimpleGroundDecl ++
+      outside "isClosedTermName" r.isClosedTermName ++
+      outside "simpleGroundExpr?" r.simpleGroundExpr?,
+    { r with isSimpleGroundDecl := { r.isSimpleGroundDecl with entries := [] }
+             isClosedTermName := { r.isClosedTermName with entries := [] }
+             simpleGroundExpr? := { r.simpleGroundExpr? with entries := [] } })
+
 /-- The keys at which the recorded answers `r` differ from `importedView env idx`
 (`EnvironmentRecord.mismatches`), at every table of `r` except the two answers about the main
 module itself, `usesModuleFrom` and `constantType?` (of `main`): the importing environment gives
 them for its own main module, not for the module `idx`, and they enter only the C of `main` and
-of the module initializer. -/
-def answerDifferences (env : Environment) (idx : ModuleIdx) (r : EnvironmentRecord) :
-    List String :=
-  EnvironmentRecord.mismatches (importedView env idx)
-    { r with usesModuleFrom := { r.usesModuleFrom with entries := [] }
-             constantType? := { r.constantType? with entries := [] } }
+of the module initializer. The closed terms and simple ground values of `r` are read against the
+declarations `compared` instead (`compilationOnly`): the importing environment does not keep them
+for the module `idx`. -/
+def answerDifferences (env : Environment) (idx : ModuleIdx) (compared : Array Name)
+    (r : EnvironmentRecord) : List String :=
+  let (outside, rest) := compilationOnly compared r
+  outside ++ EnvironmentRecord.mismatches (importedView env idx)
+    { rest with usesModuleFrom := { rest.usesModuleFrom with entries := [] }
+                constantType? := { rest.constantType? with entries := [] } }
 
 /-- The index of the imported module of the declarations `requested`. Fails with a message
 naming the cause when there is no name, a name is of the current module, the names are of two
@@ -168,7 +197,8 @@ refusal `refusal` computed in that environment. Fails with a message naming the 
 of the recording fails in the elaborated environment (main module `M`), or at a declaration of
 the recording (requested or local) the elaborated source and the build of `M` differ in the
 kernel type or value (`kernelDeclaration?`), in the compiled code (`codeDifference?`) or in the
-emitter's environment answers (`answerDifferences`). -/
+emitter's environment answers (`answerDifferences`, with the closed terms and simple ground values
+read against the recorded declarations). -/
 def recordImportedFrom (requested : Array Name) (path : System.FilePath) (input : String)
     (refusal : CoreM (Option String) := pure none) : CoreM Recording := do
   let env ← getEnv
@@ -194,7 +224,7 @@ def recordImportedFrom (requested : Array Name) (path : System.FilePath) (input 
     throwError "record_imported: {n} of {path} is not the {n} of {m}"
   if let some n := codeDifference? names (IR.findEnvDecl inner) (IR.findEnvDecl env) then
     throwError "record_imported: the compiled code of {n} in {path} differs from the one in {m}"
-  let keys := answerDifferences env idx recording.environment
+  let keys := answerDifferences env idx names recording.environment
   unless keys.isEmpty do
     throwError "record_imported: the emitter's environment answers of {path} differ from those \
       of {m} at {", ".intercalate keys}"

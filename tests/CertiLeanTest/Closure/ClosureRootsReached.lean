@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosureRootsReached
+import CertiLean.EndToEnd.Closing.InitialLayoutReached
 
 /-!
 # Two owned objects held as roots from the initial memory
@@ -16,6 +16,13 @@ and the two objects are ready arguments of a call there (`ClosureRootsReached.ar
 with closures in the release cascade). So a closure claim at roots (`ClosureRootsRun`) applies at
 kept arguments that name heap objects. The example is for every closing input, code map and
 function.
+
+The same two objects are the layout of the argument trees `[.ctor scalarPair [], .closure function
+1 []]` from the initial memory (`InitialLayout`): their values are ready arguments
+(`InitialLayout.argumentsReady`, with closures in the release cascade) and a memory is reached
+with the source state of that layout (`InitialLayout.exists_reached`, as the two trees build), so
+the last part of a closure claim at roots (`ModuleEntryClosureOwnedRootsRefines`) applies at those
+kept arguments. The example is for every closing input, code map and function.
 -/
 
 namespace CertiLeanTest.Closure.ClosureRootsReached
@@ -59,5 +66,33 @@ example (input : Closing.Input) (code : Name → Value) (function : Name) (block
     (targets := []) rfl (by decide) (by decide) codePointer rfl
     (fun _ _ _ none => by simp at none) (by simp [CertiLean.Runtime.allObjectValues])
   exact ⟨allocation, objects, memory, placed, placed.argumentsReady⟩
+
+/-- The layout of a constructor tree and a closure tree from the initial memory: its values are
+ready arguments, and a memory is reached with its source state. -/
+example (input : Closing.Input) (code : Name → Value) (function : Name) (block : Block)
+    (offset : Offset) (codePointer : code function = .pointer block offset) :
+    ∃ state values, InitialLayout input.program
+        [.ctor scalarPair [], .closure function 1 []] state values ∧
+      CertiLean.Runtime.ArgumentsReady values state true ∧
+      ∃ allocation memory, ClosureEntryReached input.program code allocation state memory := by
+  obtain ⟨initialMemory, initialized, address, allocation, objects, world⟩ :=
+    input.emptyInitialWorld
+  have layout : InitialLayout input.program [.ctor scalarPair [], .closure function 1 []] _ _ :=
+    ⟨initialMemory, address, allocation, objects, initialized, world, rfl⟩
+  refine ⟨_, _, layout, layout.argumentsReady ?_, ?_⟩
+  · intro tree member
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl
+    · exact .ctor _ _ fun _ none => nomatch none
+    · exact .closure _ _ _ rfl (by decide) fun _ none => nomatch none
+  have builds : ∀ tree ∈ [.ctor scalarPair [], .closure function 1 []],
+      CertiLean.Runtime.ArgumentTree.Builds code true tree := by
+    intro tree member
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl
+    · exact .ctor _ _ (by unfold CertiLean.CtorReady; decide) rfl fun _ none => nomatch none
+    · exact .closure _ _ _ rfl (by decide) (by decide) _ _ codePointer fun _ none => nomatch none
+  obtain ⟨allocation, memory, reached⟩ := layout.exists_reached builds
+  exact ⟨allocation, memory, reached.entry⟩
 
 end CertiLeanTest.Closure.ClosureRootsReached

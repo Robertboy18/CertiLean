@@ -98,6 +98,7 @@ theorem ClosureEntryReached.argumentsReady_of_scalars {program : CheckedProgram}
   | root member => exact scalars _ member _ rfl
   | field _ _ _ _ _ ih => exact ih
   | closureField _ _ _ _ _ ih => exact ih
+  | arrayElement flag => cases flag
 
 /-- **Runs at reached memories from scalar arguments.** A run from every reached memory under
 `ArgumentsReady kept state closures` is a run from every reached memory (`ClosureReachedRun`) when

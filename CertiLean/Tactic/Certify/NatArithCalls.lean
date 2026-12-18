@@ -41,12 +41,18 @@ def natArithNames (kind : NatArithClight.Kind) : List Name :=
   Source.externNames.filter (Source.canonical · == (NatArithRun.kindOp kind).source)
 
 /-- The kind and the callee of `hole` when `hole` is a `let` of a full application of a name of
-`natArithNames kind`. -/
+`natArithNames kind`. A name of `natArithNames kind` is a name of `Source.externNames` whose canonical
+name is the source name of the operation of `kind`, so the callee is looked up in `Source.externNames`
+once and its canonical name is computed only for such a name, not every name of `natArithNames kind`
+for every kind. -/
 def natArithCall? : Code .impure → Option (NatArithClight.Kind × Name)
   | .let declaration _ => match declaration.value with
     | .fap name _ =>
-        (NatArithClight.Kind.all.find? fun kind => (natArithNames kind).contains name).map
-          (·, name)
+        if Source.externNames.contains name then
+          let target := Source.canonical name
+          (NatArithClight.Kind.all.find? fun kind => target == (NatArithRun.kindOp kind).source).map
+            (·, name)
+        else none
     | _ => none
   | _ => none
 

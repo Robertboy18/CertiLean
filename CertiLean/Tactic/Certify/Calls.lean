@@ -232,6 +232,16 @@ structure HeaderNode where
   uint64 : Bool := false
   premises : List (Name × (Expr → MetaM Expr)) := []
 
+/-- The proof of `domain` by a hypothesis of the local context whose type is `domain` up to
+definitional equality: the premise of a header node that the `Computes` theorem of the route
+takes as a hypothesis on its runtime interface (`computesTheoremAt` with `runtimePremises`). -/
+def assumptionProof (domain : Expr) : MetaM Expr := do
+  let domain ← instantiateMVars domain
+  for declaration in ← getLCtx do
+    unless declaration.isImplementationDetail do
+      if ← isDefEq declaration.type domain then return declaration.toExpr
+  throwError "no hypothesis of the runtime interface proves {← ppExpr domain}"
+
 /-- The positions in `evaluation` of the bodies that the routes of its definition `index` take:
 `index` and the definitions it reaches by the full applications of their impure bodies
 (`Module.members?`). A body of the recording that `index` does not reach, such as the initializer
@@ -616,6 +626,9 @@ structure Context where
   /-- Whether the `Computes` theorems of the callees quantify the runtime interface (`false` at a
   fixed runtime interface). -/
   boundRuntime : Bool := true
+  /-- The hypotheses on the bound runtime interface that the `Computes` theorems of the callees
+  take after it (`computesTheoremAt` with `runtimePremises`), in order. -/
+  runtimeArgs : Array Expr := #[]
   /-- The rules of the truth values in `hypotheses` (`Truths.assume`, `Context.assume`; `none`
   before the first split), whose `excluded?` closes a branch that the truth values exclude
   (`Context.excluded?`). -/
@@ -1642,7 +1655,8 @@ partial def callsReturnFromWith (loop? : Option LoopJump) (context : Context)
         let levels := (← getConstInfo callee.computes).levelParams.map Level.param
         pure (callee.function, callee.functionE, member,
           mkAppN (mkConst callee.computes levels)
-            (callee.erased ++ (if context.boundRuntime then #[context.runtime, a] else #[a])),
+            (callee.erased ++ (if context.boundRuntime then
+              #[context.runtime] ++ context.runtimeArgs ++ #[a] else #[a])),
           some (callee.signature.result, (mkApp callee.signature.fn a).headBeta))
       | none => do
         let some header := context.headers.find? (·.identifier == identifier)
@@ -1991,21 +2005,39 @@ def Node.parameterEntries (node : Node) (parts : List Expr) :
       (x, type, Entry.mk value (some (scalar, lean)) none none)
     | none => (x, type, Entry.mk erasedArgument none none none)
 
+/-- `k` under the hypotheses `premises` on the runtime interface `runtime`, each a local
+hypothesis of its name and of the type its builder gives from `runtime` and the hypotheses
+`bound` before it (`computesTheoremAt`). -/
+def withRuntimePremises (runtime : Expr) :
+    List (Name × (Expr → Array Expr → MetaM Expr)) → Array Expr →
+      (Array Expr → MetaM (Expr × Expr)) → MetaM (Expr × Expr)
+  | [], bound, k => k bound
+  | (name, typeOf) :: rest, bound, k => do
+    withLocalDeclD name (← typeOf runtime bound) fun h =>
+      withRuntimePremises runtime rest (bound.push h) k
+
 /-- The statement and proof of the `Computes` theorem of `node`, `∀ runtime a,
 computesStatement program runtime node [a.1, ...]`, from `callsReturn` on its body at each
 constructor of its `Bool` and enumeration parameters, with the callees `callees` built before, the
 header functions `headers` and the proof `namesNodup` that the definition names of the program
 are distinct; with `runtime? := some runtime`, `∀ a, computesStatement program runtime node
 [a.1, ...]` at that runtime interface, whose callees' theorems are at it too, and whose body may
-call the external functions `externals` for their effects (`CallsReturn.external`). -/
+call the external functions `externals` for their effects (`CallsReturn.external`). With
+`runtime? := none`, the hypotheses `runtimePremises` (each a name and its type from the runtime
+interface and the hypotheses before it) follow the runtime interface: `∀ runtime h₁ …, ∀ a, …`,
+the callees' theorems take them after it, and the premises of the header nodes may be found
+among them (`assumptionProof`). -/
 def computesTheoremAt (program namesNodup : Expr) (node : Node)
     (callees : List (Clight.Ident × Node)) (headers : List HeaderNode)
-    (externals : List ExternalNode := []) (runtime? : Option Expr := none) :
+    (externals : List ExternalNode := []) (runtime? : Option Expr := none)
+    (runtimePremises : List (Name × (Expr → Array Expr → MetaM Expr)) := []) :
     MetaM (Expr × Expr) := do
   let scalars := node.signature.scalars.toList
   withLocalDeclD `runtime (mkConst ``Concrete.Runtime.Interface) fun runtimeVar => do
   let runtime := runtime?.getD runtimeVar
-  let bound := if runtime?.isSome then #[] else #[runtimeVar]
+  withRuntimePremises runtimeVar (if runtime?.isSome then [] else runtimePremises) #[]
+    fun runtimeArgs => do
+  let bound := if runtime?.isSome then #[] else #[runtimeVar] ++ runtimeArgs
   let model := mkApp2 (mkConst ``Concrete.clightModel) program runtime
   let functionE := node.functionE
   let binders := (List.range scalars.length).zip scalars |>.map fun (i, scalar) =>
@@ -2031,7 +2063,7 @@ def computesTheoremAt (program namesNodup : Expr) (node : Node)
         let context : Context :=
           { program, runtime, model, function := node.function, functionE, returned, memory,
             namesNodup, callees, headers, result := node.signature.result, conditions, externals
-            boundRuntime := runtime?.isNone }
+            boundRuntime := runtime?.isNone, runtimeArgs }
         let variables := node.parameterEntries parts
         -- A small `Int` parameter has an object type, which `parameterValue?` does not read:
         -- then the reader is `declaredParameterValue?` (`computes_of_callsReturn_reader`).

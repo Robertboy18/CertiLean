@@ -19,11 +19,15 @@ run_cmd Elab.Command.liftTermElabM do
   | .error rejection => throwError "{rejection.phase}: {rejection.reason}"
   | .ok certified =>
     let ns := ``Color.ctorIdx ++ `certified
-    unless certified.kind == .total && certified.refines == ns ++ `total &&
+    unless certified.kind == .refines && certified.refines == ns ++ `refines &&
         certified.total? == some (ns ++ `total) && certified.returnsValue? == some (ns ++ `returnsValue) &&
         certified.returns?.isNone do throwError "incorrect constructor-index certificate roles"
     let some ⟨.every, [.scalar], .taggedNat⟩ := certified.totalScope?
       | throwError "incorrect constructor-index total scope"
+    let some claim := (← getEnv).find? (ns ++ `refines) | throwError "no refinement claim"
+    unless claim.type.getAppFn.isConstOf ``Refines &&
+        claim.type.appArg!.isConstOf ``CertiLean.Source.Model.ByteTagSound do
+      throwError "the refinement claim is not under the byte laws"
 
 private noncomputable abbrev prepared := Color.ctorIdx.certified.byteIndex
 
@@ -39,6 +43,12 @@ theorem safe_total (runtime : Concrete.Runtime.Interface) :
         [scalarValue (.uint8 value.ctorIdx.toUInt8)])
       (clightValueOutputs Color.ctorIdx.certified.program runtime (MemRep.nat.holds Memory.empty)
         (MemRep.nat.functional Memory.empty)) Color.ctorIdx := Color.ctorIdx.certified.total runtime
+
+-- The refinement claim at the source primitives, whose byte laws `prims_byteTagSound` proves.
+example (runtime : Concrete.Runtime.Interface)
+    (partialApply : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) :=
+  Color.ctorIdx.certified.refines runtime _ (CertiLean.Source.Model.prims_byteTagSound partialApply)
 
 theorem same_program : prepared.certificate.program = prepared.linked.program.input := rfl
 

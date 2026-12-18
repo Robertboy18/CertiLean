@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLeanCertify.Claim
 import CertiLeanCertify.Extern
 import CertiLeanTest.Certify.ArrayCall
+import CertiLeanTest.Certify.ByteArrayRoute
 import CertiLeanTest.Certify.ConstantRead
 import CertiLeanTest.Certify.ContractCounted
 import CertiLeanTest.Certify.ContractTail
@@ -34,7 +35,8 @@ that head too (`claimInitial`), not by the absence of premises. These checks run
 the report on the theorems of the test modules `Certify.ConstantRead`, `Certify.Ground`,
 `Certify.ArrayCall`, `Certify.OnceRead`, `Certify.ScalarReads`, `Certify.ContractCounted`,
 `Certify.IntArith`, `Certify.NatArith`, `Certify.OnceCounted`, `Certify.ContractTail`, `Certify.JoinContract`,
-`Certify.OwnedBigDrops`, `Certify.MemberArguments`, `Heap.CoveredGroundRead` and
+`Certify.OwnedBigDrops`, `Certify.MemberArguments`, `Certify.ByteArrayRoute`,
+`Heap.CoveredGroundRead` and
 `Heap.CoveredResetScalar`:
 * `bigWordAgain` and `windowsAgain`, reads of the scalar constants `bigWord` (`UInt64`) and
   `System.Platform.isWindows` (`Bool`, IR type `UInt8`), are claimed at `StaticCallRefinesAt`:
@@ -75,12 +77,13 @@ the report on the theorems of the test modules `Certify.ConstantRead`, `Certify.
 * `ContractCounted.least`, `dropLeft` and `clampInt`, claimed at `CountedContractCallRefines`, state
   `CountsReady entry` and the scope of the assumed big-number contracts;
 * `ContractTail.allLt5`, a body with a self call in tail position after a comparison of the
-  contract registry, claimed at `HeaderContractShapedCallRefines`, states `ParametersShaped entry`,
-  `CountsReady caller` and `MpzTied caller` and the scope of the assumed
-  big-number contracts at the generated-main data runtime; its typed claim
+  contract registry, claimed at `HeaderContractShapedCallRefines`, states `ParametersShaped entry`
+  and the scope of the assumed big-number contracts at the generated-main data runtime, from every
+  memory reached from the initial memory (its reached claim has no premise on the counts or the tie
+  of the caller), and `CountsReady entry` from any other memory; its typed claim
   `allLt5.certified.typed` (`HeaderContractTypedCallRefines`), at the type table whose one type has
   the layouts of all the constructors of `List` with the theorem that they cover its tags,
-  states `ParametersOfTypes entry`, `CountsReady caller` and `MpzTied caller`: no theorem shows
+  states `ParametersOfTypes entry` in the same scope: no theorem shows
   that a type table gives exactly the values of the parameters' types, so the report keeps the
   premise at every table; so do `allLt5AtNil`, the typed claim at a type table whose one type has
   the layout of `List.nil` alone, and `allLt5AtEmpty`, the typed claim at the empty type table,
@@ -92,13 +95,20 @@ the report on the theorems of the test modules `Certify.ConstantRead`, `Certify.
 * `JoinContractTests.pickW` and `satW`, wrappers over a join body of the Nat arithmetic and of the
   contract registry, claimed at `HeaderNatArithShapedModuleCallRefines` and
   `HeaderContractShapedModuleCallRefines`, state the premises and the scopes of the claims of `bump`
-  and `allLt5`;
+  and `allLt5`: the report reads their claims from every reached memory (`refines_reached`), with
+  the counts at any other memory; beside the one of `pickW`, whose parameters are scalars, it lists
+  the corollary from the initial memory of the program and the empty source heap
+  (`refines_reached_initial`, `claimReachedInitial?`), never in its place;
 * `IntArith.addOf` (`IntArithCallRefines`), `IntArith.width` (`HeaderIntArithCallRefines`) and
   `OnceRead.onceKeysThenMul` (`IntArithOnceCallRefines`) have the scopes of the `Int` arithmetic
   contracts, the last with `OnceStatics.Warm caller`;
 * `NatArith.shlOf` and `NatArith.powOf` (`NatCallRefines`), calls of the exported `Nat` runtime
   functions of `Nat.shiftLeft` and `Nat.pow`, have no premise and the scope of the contracts of
   the exported `Nat` runtime functions under the MPZ tie;
+* `ByteArrayRoute.byteAt` and `ByteArrayRoute.byteCount` (`ByteArrayCallRefines`), calls of
+  `ByteArray.get` and `ByteArray.size`, have no premise and the scope of the contracts of
+  `lean_byte_array_size`, `lean_byte_array_fget`, `lean_string_validate_utf8`, `lean_sarray_dec_eq`
+  and `lean_byte_array_dec_lt` under the MPZ tie and the byte array tie;
 * `CoveredGroundRead.nameIf`, a read of the ground static `names` on the covered read route, is
   claimed, for every map `value` of values of the statics, at an existential over a counted
   signature that ends in `CoveredEntryRefinesWarmFrom` under `Closing.TablesWarm`: it states its
@@ -186,6 +196,16 @@ def claimText (refines : Name) : CoreM String := do
     | some premises => toString premises
     | none => "unclassified"
   return s!"{premises} | {claimScope env refines} | initial {claimInitial env refines}"
+
+/-- The theorem the report classifies for the claim `refines` (`claimTheorem`) and, beside it, the
+claim from the initial memory of the program (`claimReachedInitial?`) with its premises and its
+scope, as the report states them. -/
+def selectedText (refines : Name) : CoreM String := do
+  let env ← getEnv
+  let initial := match claimReachedInitial? env refines with
+    | some (initial, premises, scope) => s!"{initial}: {premises} | {scope}"
+    | none => "none"
+  return s!"{claimTheorem env refines} | initial-memory claim {initial}"
 
 /--
 info: "#[StaticValues.PlacedAt caller] | EndToEnd.dispatcher | initial false"
@@ -460,10 +480,22 @@ info: "#[ParametersShaped entry] | generated-main data runtime with the assumed 
 #eval claimText ``CertiLean.Tactic.JoinContractTests.bump.certified.refines
 
 /--
-info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from the initial memory and the empty source heap | initial false"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.JoinContractTests.pickW.certified.refines
+
+/--
+info: "CertiLean.Tactic.JoinContractTests.pickW.certified.refines_reached | initial-memory claim CertiLean.Tactic.JoinContractTests.pickW.certified.refines_reached_initial: #[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from the initial memory and the empty source heap"
+-/
+#guard_msgs in
+#eval selectedText ``CertiLean.Tactic.JoinContractTests.pickW.certified.refines
+
+/--
+info: "CertiLean.Tactic.JoinContractTests.bump.certified.refines_reached | initial-memory claim none"
+-/
+#guard_msgs in
+#eval selectedText ``CertiLean.Tactic.JoinContractTests.bump.certified.refines
 
 /--
 info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
@@ -631,6 +663,12 @@ info: "#[] | EndToEnd.natCallRuntime with the assumed big-number contracts and t
 #eval claimText ``CertiLeanTest.Certify.NatArith.powOf.certified.refines
 
 /--
+info: "#[] | EndToEnd.byteArrayCallRuntime with the assumed big-number contracts and the contracts of lean_byte_array_size, lean_byte_array_fget, lean_string_validate_utf8, lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at every ghost of the route and the byte array tie | initial false"
+-/
+#guard_msgs in
+#eval claimText ``CertiLeanTest.Certify.ByteArrayRoute.byteAt.certified.refines
+
+/--
 info: "#[OnceStatics.Warm caller] | EndToEnd.dispatcher with the assumed big-number contracts and the Int arithmetic contracts | initial false"
 -/
 #guard_msgs in
@@ -678,7 +716,8 @@ info: (#["  claim: unclassified (certify does not read the premises of this stat
 #eval reportOf ``Nat.add_comm
 
 /-- The principal theorems `f.certified.refines`, `f.certified.refines_initial_closed`,
-`f.certified.refines_initial_nested` and `f.certified.refines_static_closed` of the environment, and
+`f.certified.refines_initial_nested`, `f.certified.refines_static_closed` and
+`f.certified.refines_initial_cells` of the environment, and
 the typed claims `f.certified.typed` of
 the shaped route (the principal theorems of their functions), whose claim certify does not
 classify (`claimForm?`), sorted. -/
@@ -688,7 +727,8 @@ def unclassifiedClaims : CoreM (Array Name) := do
     match name with
     | .str (.str _ "certified") "refines" | .str (.str _ "certified") "refines_initial_closed"
     | .str (.str _ "certified") "refines_initial_nested" | .str (.str _ "certified") "typed"
-    | .str (.str _ "certified") "refines_static_closed" =>
+    | .str (.str _ "certified") "refines_static_closed"
+    | .str (.str _ "certified") "refines_initial_cells" =>
         if (claimForm? env info.type).isSome then names else names.push name
     | _ => names
   return names.qsort Name.lt

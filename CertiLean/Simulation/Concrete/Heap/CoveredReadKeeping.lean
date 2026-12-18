@@ -265,7 +265,8 @@ persistent (`runs`), and every generated callee whose body is `PersistentReadRea
 tables from `headroom` to `finalHeadroom`: a call whose parameters bind to typed `arguments` at
 the covered fact, from a caller state in whose heap the value of every entry of `pointers` and
 `cells` is persistent (`persistent`), and whose body runs to `result`, has the counted call from
-every caller world with `above` and valid reserved blocks. The binding of the parameters keeps
+the Clight values of the arguments of its non-void parameters (`nonvoidEntries`) from every caller
+world with `above` and valid reserved blocks. The binding of the parameters keeps
 the heap (`State.heap_next_of_bindParams`), so the values stay persistent at the entry of the
 body. -/
 theorem PersistentReadReady.countedClightCallReturnAboveWith
@@ -323,7 +324,8 @@ theorem PersistentReadReady.countedClightCallReturnAboveWith
       (fun reserved allocation memory =>
         above reserved allocation memory ∧ ∀ block, reserved block → memory.validBlock block)
       program runtime projectionIds callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom arguments state
+      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom
+      (nonvoidEntries callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result := by
   have directContext_eq :
       callee.directContext = {
@@ -337,12 +339,13 @@ theorem PersistentReadReady.countedClightCallReturnAboveWith
       entryState.Persistent read := fun persistent =>
     persistent.of_keeps fun _ object lookup uncounted =>
       ⟨object, by rw [heap_eq]; exact lookup, uncounted⟩
-  exact CountedClightCallReturnAt.of_countedReturnRecursive callee
+  exact CountedClightCallReturnAt.entries_of_countedReturnRecursive callee
+    (extra := fun _ _ _ => True)
     (fun _ _ _ holds _ _ _ extension =>
       let moved :=
         transport _ _ _ _ _ holds.1 extension (Memory.State.PreservesReservedBlocks.refl _ _)
       let placed := tables _ _ _ moved
-      ready.countedReturnRecursiveAboveWith calls runs checkedProgramInput
+      (ready.countedReturnRecursiveAboveWith calls runs checkedProgramInput
         (by
           rw [directContext_eq]
           exact certified.clight.source.envelope.functionSection.directTarget_eq)
@@ -355,8 +358,8 @@ theorem PersistentReadReady.countedClightCallReturnAboveWith
           RootFrame.OnceFilled.of_warm placed.2
             (List.mem_map_of_mem (f := fun entry => (entry.1, entry.2.2)) member) holds.2
             initSymbol)
-        onceReads bounded)
-    bound
+        onceReads bounded).append_entryPremises [fun _ _ _ => True])
+    (fun _ _ _ _ _ _ _ _ _ => trivial) bound
     (SourceStateTyped.of_bindParams callee.parameterTypes typed
       (SourceStateTyped.enter callee.directContext state) bound)
     ⟨entryFact, fun entry member => keepsEntry (persistent.1 entry member),
@@ -366,7 +369,8 @@ theorem PersistentReadReady.countedClightCallReturnAboveWith
 /-- The calls by `primitives.call` of the names of `signatures` are
 `CoveredCallRunsAboveWith keeps above` when every call of a name that `signatures` maps to
 `signature` from a state where `keeps` holds has the outcome `CoveredCallAbove above` of
-`signature` (`CountedClightCallReturnAt.callRunAbove`), and the calls keep the call contract. -/
+`signature` (`CoveredCallAbove.allArguments`, `CountedClightCallReturnAt.callRunAbove`), and the
+calls keep the call contract. -/
 theorem CoveredCallRunsAboveWith.of_calls {keeps : CertiLean.Runtime.State → Prop}
     {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
     {signatures : Name → Option (CountedSignature certified program runtime)}
@@ -382,7 +386,7 @@ theorem CoveredCallRunsAboveWith.of_calls {keeps : CertiLean.Runtime.State → P
         (signatureObjects signatures) primitives.call) :
     CoveredCallRunsAboveWith keeps above program runtime projectionIds primitives signatures where
   run := fun signature_eq typed entry scope kept allocated call =>
-    let ⟨reads, covered⟩ := calls signature_eq kept call
+    let ⟨reads, covered⟩ := (calls signature_eq kept call).allArguments
     ⟨reads, fun headroom bounded =>
       ((covered _ entry scope allocated).1 typed headroom bounded).callRunAbove
         fun _ _ _ holds valid => ⟨holds, valid⟩⟩

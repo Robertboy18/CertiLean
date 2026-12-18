@@ -50,8 +50,11 @@ program and every state:
   `Heap/CoveredLeaf.lean`).
 * `ReleaseReady.of_leafCascade` and `DecrementReadyAt.of_leafCascade`: in a heap of
   `State.LeafCascade` with present children, the worklist of an owned local of
-  `OwnedLocalsCovered` is `ReleaseReady` with big numbers, and at a world and memory that a headed
-  ghost ties to the heap the local is `DecrementReadyAt` with big numbers.
+  `OwnedLocalsCovered` is `ReleaseReady` with big numbers (`Payload.Leaf.cascades`), and at a
+  world and memory that a headed ghost ties to the heap the local is `DecrementReadyAt` with big
+  numbers: the instances at `Payload.Leaf` of `DecrementReadyAt.of_kindHeap`, the last reference
+  of an owned local in a heap of any payload kind that the cascade frees at the flags `closures`,
+  `bigs` and `scalars` (strings and scalar arrays at `scalars = true`).
 
 Not proved here: the target side of the steps of `Prim`.
 -/
@@ -72,6 +75,12 @@ def HeapObject.LeafKind (object : HeapObject) : Prop :=
 object. -/
 def Payload.Leaf (payload : Payload) : Prop :=
   payload.Constructor ∨ ∃ value, payload = .mpz value
+
+/-- The release cascade frees a constructor or big-number payload when it frees big numbers
+(`bigs = true`), at every value of the other flags. -/
+theorem Payload.Leaf.cascades {payload : Payload} {closures scalars arrays : Bool}
+    (leaf : payload.Leaf) : payload.Cascades closures true scalars arrays :=
+  leaf.elim .inl fun big => .inr (.inr (.inl ⟨rfl, big⟩))
 
 /-- Every object of the heap is `HeapObject.LeafKind`: `State.KindHeap` at `Payload.Leaf`, by
 definition. -/
@@ -313,16 +322,44 @@ theorem _root_.CertiLean.Runtime.ReleaseReady.of_leafCascade
     (cascade : source.LeafCascade) :
     CertiLean.Runtime.ReleaseReady source [.heap address] false true :=
   CertiLean.Runtime.ReleaseReady.of_kindHeap (kind := CertiLean.Runtime.Payload.Leaf) ready
-    member read children cascade fun _ payload =>
-      payload.elim .inl fun big => .inr (.inr ⟨rfl, big⟩)
+    member read children cascade fun _ => CertiLean.Runtime.Payload.Leaf.cascades
+
+/-- **The last reference at a kind heap.** An owned local of `OwnedLocalsCovered` is
+`DecrementReadyAt` at the flags `closures`, `bigs` and `scalars`, at a world `allocation` and a
+target memory `memory`, in a heap whose objects have present synchronous children and satisfy
+`State.KindHeap kind`, at every payload kind `kind` whose payloads the release cascade frees at
+these flags (`cascades`), when the big numbers have their headers at `bigs = true` (`headers`):
+an object at a final count is single-threaded with count `1` and its worklist is
+`ReleaseReady.of_kindHeap`. At `scalars = true` the kind may hold strings and scalar arrays
+(`Payload.ScalarOf`), so the last reference of a string or a scalar array is ready. It holds for
+every frame, list of owned locals, state, world and memory. -/
+theorem DecrementReadyAt.of_kindHeap {frame : List CertiLean.Runtime.Value}
+    {owned : List FVarId} {objectId : FVarId} {source : CertiLean.Runtime.State}
+    {kind : CertiLean.Runtime.Payload → Prop} {closures bigs scalars : Bool}
+    {allocation : BlockAllocation} {memory : Memory.State}
+    (ready : CertiLean.Runtime.OwnedLocalsCovered frame owned source)
+    (member : objectId ∈ owned)
+    (children : CertiLean.Source.Ownership.Invariant.ChildrenPresent source)
+    (heap : source.KindHeap kind)
+    (cascades : ∀ payload, kind payload → payload.Cascades closures bigs scalars)
+    (headers : bigs = true → MpzHeaders allocation source memory) :
+    DecrementReadyAt objectId allocation source memory closures [] bigs scalars := by
+  intro address object read lookup final
+  rcases heap address object lookup with uncounted | ⟨references, single, _⟩
+  · rw [uncounted] at final
+    cases final
+  · rw [single] at final
+    cases final
+    exact .inr (.inl ⟨single, CertiLean.Runtime.ReleaseReadyExcept.nil_iff.mpr
+      (CertiLean.Runtime.ReleaseReady.of_kindHeap ready member read children heap cascades),
+      headers⟩)
 
 /-- An owned local of `OwnedLocalsCovered` is `DecrementReadyAt` with big numbers (`bigs = true`)
 at a world `allocation` and a target memory `memory` that a headed ghost ties to the heap
 (`MpzGhost.Ties`), in a heap whose objects have present synchronous children and are
-`HeapObject.LeafKind` (`State.LeafCascade`): an object at a final count is single-threaded with
-count `1`, its worklist is `ReleaseReady.of_leafCascade`, and the tie gives the headers of the big
-numbers (`MpzGhost.Ties.mpzHeaders`). It holds for every frame, list of owned locals, state, world
-and memory. -/
+`HeapObject.LeafKind` (`State.LeafCascade`): `DecrementReadyAt.of_kindHeap` at `Payload.Leaf`,
+where the tie gives the headers of the big numbers (`MpzGhost.Ties.mpzHeaders`). It holds for
+every frame, list of owned locals, state, world and memory. -/
 theorem DecrementReadyAt.of_leafCascade {frame : List CertiLean.Runtime.Value}
     {owned : List FVarId} {objectId : FVarId} {source : CertiLean.Runtime.State}
     {ghost : MpzGhost} {allocation : BlockAllocation} {memory : Memory.State}
@@ -330,16 +367,9 @@ theorem DecrementReadyAt.of_leafCascade {frame : List CertiLean.Runtime.Value}
     (member : objectId ∈ owned)
     (children : CertiLean.Source.Ownership.Invariant.ChildrenPresent source)
     (cascade : source.LeafCascade) (ties : ghost.headed.Ties allocation source.heap memory) :
-    DecrementReadyAt objectId allocation source memory false [] true := by
-  intro address object read lookup final
-  rcases cascade address object lookup with uncounted | ⟨references, single, _⟩
-  · rw [uncounted] at final
-    cases final
-  · rw [single] at final
-    cases final
-    exact .inr (.inl ⟨single, CertiLean.Runtime.ReleaseReadyExcept.nil_iff.mpr
-      (CertiLean.Runtime.ReleaseReady.of_leafCascade ready member read children cascade),
-      fun _ => ties.mpzHeaders⟩)
+    DecrementReadyAt objectId allocation source memory false [] true :=
+  DecrementReadyAt.of_kindHeap (kind := CertiLean.Runtime.Payload.Leaf) ready member children
+    cascade (fun _ => CertiLean.Runtime.Payload.Leaf.cascades) fun _ => ties.mpzHeaders
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 

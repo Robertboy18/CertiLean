@@ -144,14 +144,18 @@ def refinesDoc (header : Bool) (ns f declaration : Name) (natArith : Bool := fal
       (if header then "Header" else "") ++ "CountedMarkedIntArithTablesModuleCallRefines"
     else if tables && drops && intArith then
       (if header then "Header" else "") ++ "CountedDropsIntArithTablesModuleCallRefines"
+    else if tables && drops && marked then "CountedMarkedTablesModuleCallRefines"
     else if tables && drops then "CountedDropsTablesModuleCallRefines"
     else if tables then "ContractTablesModuleCallRefines"
+    else if natCalls && intArith then "Closing.Input.CountedDropsNatCallIntArithModuleCallRefines"
     else if natCalls then "Closing.Input.CountedDropsNatCallModuleCallRefines"
     else if fields then
       (if header then "Header" else "") ++ "DeepSets" ++
         (if natArith then "NatArith" else "") ++ "ModuleCallRefines"
     else if drops then
-      (if natArith then
+      (if natArith && intArith && !header then
+          "Closing.Input.CountedDropsNatIntArithModuleCallRefines"
+        else if natArith then
           (if header then "HeaderCountedDropsNatArithModuleCallRefines"
             else "Closing.Input.CountedDropsNatArithModuleCallRefines")
         else if intArith then "Closing.Input.CountedDropsIntArithModuleCallRefines"
@@ -310,6 +314,7 @@ def arrayRefinesDoc (header : Bool) (ns f declaration : Name) : String :=
     big-number header (`MpzGhost.withMalloc`). The definitions of the program at the C names of \
     the operations are the externals of the table (`ArrayCallees.Externals`, by kernel \
     reduction), and the program defines the C function of no operation of the table other than \
-    the reads (`ArrayCall.keptOp`, by kernel reduction of `ArrayCall.definesOps`)."
+    the reads and the owned reads `getInternal` and `uget` (`ArrayCall.readOp`, by kernel \
+    reduction of `ArrayCall.definesOps`)."
 
 end CertiLean.Tactic.Certify.ContractModule

@@ -92,7 +92,7 @@ the read tie, from callees.** The analog of `ReadTie.moduleCallRunOn` for bodies
 (StringsDefined program)` of a framed ghost. The laws of the drops are `DropsKeeps.and` of
 `MpzGhost.Framed.dropsKeeps` and `ReadTie.dropsKeeps`, the jumps `KeepsJump.and` of
 `MpzGhost.Framed.keepsJump` and `ReadTie.keepsJump`, the calls of the `Array` table
-`ReadTie.arrayCallsRefineAt`, and the `Nat` table is not called
+`ReadTie.tableCallsRefineAt_of_reads` (owned reads included), and the `Nat` table is not called
 (`NatCallOp.call_of_withArrayCalls`). The calls of the module that are not its own refine by
 `primitiveRuns`, and a call of the `Array` table has no function (`notArray`). It holds for every
 program and every such module. -/
@@ -122,7 +122,7 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleTailsCallRunOn
         LP64ClightContext.context.identifier op.symbol = some identifier →
           (identifier, .function fundef) ∈ program.input.definitions →
             fundef = CertiLean.Tactic.Certify.ArrayCall.callee op)
-    (changes : definesOps (fun op => !keptOp op) program = false)
+    (changes : definesOps (fun op => !readOp op) program = false)
     (bigLets :
       ∀ R : Source.CallRel (CertiLean.Runtime.model
           (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))),
@@ -212,7 +212,8 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleTailsCallRunOn
             exact nomatch (lookup.symm.trans (notArray op) : some _ = none)))
         (fun ⟨d, found, named, _⟩ => absurd named (typed.2.2 d found)))
     (fun _ closedR _ _ =>
-      ⟨ReadTie.arrayCallsRefineAt includes defines closedR changes,
+      ⟨ReadTie.tableCallsRefineAt_of_reads (framed.headed.keepsIncrementZero entry) includes
+        defines closedR changes,
         TableCallsRefineAt.of_closedCall (T := Source.Model.NatCallOp.table)
           (fun op _ _ _ _ call => Source.Model.NatCallOp.call_of_withArrayCalls op call) closedR⟩)
     (fun _ _ _ _ _ _ _ _ _ _ call => call)
@@ -308,7 +309,8 @@ For every base runtime `base` with the adapted `lean_is_scalar` (`isScalar`), ev
 contracts and list `natSelected` of kinds of the Nat arithmetic (`Nat.mod` included) whose slices
 are in `input.program` (`sliced`, `natSliced`), links that name no operation of the table
 (`unlinked`), a program whose definitions at the operations are the externals of the table
-(`externals`) and that defines no operation of the table other than the reads (`changes`), and
+(`externals`) and that defines no operation of the table other than the reads and the owned
+reads `getInternal` and `uget` (`changes`, `ArrayCall.readOp`), and
 every module `members` that declares no modeled extern and no operation of the table
 (`notExtern`, `notArray`, `membersNotArray`): if at the headed ghost of
 `MpzGhost.withMalloc entry entryHeap` of every entry world and entry heap every declaration of the
@@ -341,7 +343,7 @@ theorem CalleeEntryReady.countedContractArrayModuleCallRefinesOverWith_linked
     {nodup : (input.program.input.definitions.map Prod.fst).Nodup}
     (externals : (ArrayCallees.ofNodup input.program nodup).Externals)
     (changes :
-      Tactic.Certify.ArrayCall.definesOps (fun op => !Tactic.Certify.ArrayCall.keptOp op)
+      Tactic.Certify.ArrayCall.definesOps (fun op => !Tactic.Certify.ArrayCall.readOp op)
         input.program = false)
     (notArray : input.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
@@ -474,7 +476,7 @@ theorem CalleeEntryReady.countedContractArrayModuleCallRefinesOver_linked
     {nodup : (input.program.input.definitions.map Prod.fst).Nodup}
     (externals : (ArrayCallees.ofNodup input.program nodup).Externals)
     (changes :
-      Tactic.Certify.ArrayCall.definesOps (fun op => !Tactic.Certify.ArrayCall.keptOp op)
+      Tactic.Certify.ArrayCall.definesOps (fun op => !Tactic.Certify.ArrayCall.readOp op)
         input.program = false)
     (notArray : input.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)

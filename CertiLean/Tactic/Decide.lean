@@ -203,6 +203,39 @@ def compiledOf (env : Environment) (g : Name) : Name :=
     if (Compiler.LCNF.getDeclCore? env Compiler.LCNF.monoExt g).isSome then g else f
   | _ => g
 
+/-- The constants that the pure LCNF code `code` applies (`LetValue.const`) and the types whose
+fields it projects (`LetValue.proj`) or whose values it takes apart (`Cases`), in order, with
+repetitions: the names that `Lean.Compiler.LCNF.toImpure` looks up when it lowers `code`. -/
+partial def codeReferences : Compiler.LCNF.Code .pure → Array Name
+  | .let declaration next =>
+      (match declaration.value with
+        | .const name .. => #[name]
+        | .proj typeName .. => #[typeName]
+        | _ => #[]) ++ codeReferences next
+  | .fun declaration next _ | .jp declaration next =>
+      codeReferences declaration.value ++ codeReferences next
+  | .cases cases =>
+      cases.alts.foldl (init := #[cases.typeName]) fun names alternative =>
+        names ++ codeReferences alternative.getCode
+  | _ => #[]
+
+/-- The names that the mono-phase declaration `decl` refers to (`codeReferences`) which the
+environment `env` has neither as a constant, nor as a mono-phase declaration, nor with an impure
+signature, other than `decl` itself (which `linkCallee` saves before it compiles it), without
+repetition: `Lean.Compiler.LCNF.toImpure` panics on
+such a reference ("reference to unbound name") and lowers it to no code. A function of another
+module that calls a private or auxiliary declaration of its module has such references in an
+environment that imports that module at the exported level. -/
+def unresolvedReferences (env : Environment) (decl : Compiler.LCNF.Decl .pure) : Array Name :=
+  match decl.value with
+  | .code code =>
+      (codeReferences code).foldl (init := #[]) fun names name =>
+        if name == decl.name || names.contains name || (env.find? name).isSome ||
+            (Compiler.LCNF.getDeclCore? env Compiler.LCNF.monoExt name).isSome ||
+            (Compiler.LCNF.getSigCore? env Compiler.LCNF.impureSigExt name).isSome then names
+        else names.push name
+  | .extern _ => #[]
+
 /-- Compiles the function `g` of another module, a constant or an auxiliary declaration of the
 compiler (as a `_redArg` or a `_at_….spec_<n>` specialization, which is not a constant), from the
 mono-phase declaration that its module stores, so that its impure LCNF declaration is a local
@@ -219,35 +252,50 @@ stores. `g` is linked only when
 
 * the module stores the mono-phase declaration with its body, or an external signature
   when only its generated boxing wrapper is requested and the function has a header row,
+* the current environment resolves every reference of that body (`unresolvedReferences` is
+  empty), so that Lean's lowering to the impure phase does not panic on one,
 * every mono-phase declaration that the compilation adds is equal to the one that its own module
   stores (so the compilation adds no declaration that the module of `g` does not have), and
 * the compilation adds the impure LCNF declaration of `g`, whose signature is equal to the impure
   signature that the module of `g` stores (`Lean.Compiler.LCNF.impureSigExt`).
 
-So the linked body of `g` is the one that the passes after `saveMono` in the current compiler
-environment compute from the stored mono-phase declaration of `g`. No check compares it with the
+With `source?`, the stored declarations and signatures are read in that environment instead of
+the current one: a module of the module system exports the mono-phase declaration of a function
+without its body unless the function is transparent (`Lean.Compiler.LCNF.isDeclTransparent`), and
+an environment that imports the modules at the private level (with their `.ir` data) has the
+bodies. So the linked body of `g` is the one that the passes after `saveMono` in the current
+compiler environment compute from the stored mono-phase declaration of `g`. No check compares it with the
 impure body or the C code that the module of `g` compiled: an `.olean` stores no impure body
 (`Lean.Compiler.LCNF.impureExt` is not persistent), and the passes after `saveMono` of the current
 environment may differ from those of that module. -/
-def linkCallee (g : Name) : CoreM (Except String Linked) := do
+def linkCallee (g : Name) (source? : Option Environment := none) :
+    CoreM (Except String Linked) := do
   let env0 ← getEnv
-  let f := compiledOf env0 g
+  let source := source?.getD env0
+  let f := compiledOf source g
   -- The reason why `g` is not linked, from the reason why its compilation `f` is not.
   let why (reason : String) : String :=
     if f == g then reason else s!"the IR wrapper {g} of {f} is not linked: {reason}"
-  let some stored := Compiler.LCNF.getDeclCore? env0 Compiler.LCNF.monoExt f
+  let some stored := Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt f
     | return .error (why s!"its module stores no mono-phase declaration of {f}")
   -- The boxing pass can generate a wrapper from a signature. Require a registered
   -- header proof for the wrapped external. Its actual call is still checked below.
   if (stored.value matches .extern ..) &&
       (f == g || !(← Header.headerRows).any (·.function == f)) then
     return .error (why s!"its module stores the mono-phase declaration of {f} without its body")
+  if let some name := (unresolvedReferences env0 stored)[0]? then
+    return .error (why s!"its stored mono-phase declaration of {f} refers to {name}, which the \
+      environment of the compilation has neither as a constant nor as a compiled function")
   let passes ← match passesAfterMono (← Compiler.LCNF.getPassManager) with
     | .ok passes => pure passes
     | .error reason => return .error (why reason)
   let failure (reason : String) : CoreM (Except String Linked) := do
     setEnv env0
     return .error (why reason)
+  -- The compilation of a recursive `f` refers to `f`: like `saveMono`, the stored declaration
+  -- is saved first when the environment has no mono-phase declaration of `f`.
+  if (Compiler.LCNF.getDeclCore? env0 Compiler.LCNF.monoExt f).isNone then
+    modifyEnv (Compiler.LCNF.saveMonoDeclCore · stored)
   try
     withOptions (Compiler.LCNF.compiler.extract_closed.set · false) do
     Compiler.LCNF.CompilerM.run (phase := .mono) do
@@ -259,7 +307,7 @@ def linkCallee (g : Name) : CoreM (Except String Linked) := do
   let env ← getEnv
   let mono := newKeys (Compiler.LCNF.monoExt.getState env0) (Compiler.LCNF.monoExt.getState env)
   for name in mono do
-    unless Compiler.LCNF.getDeclCore? env0 Compiler.LCNF.monoExt name ==
+    unless Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt name ==
         (Compiler.LCNF.monoExt.getState env).find? name do
       return ← failure s!"compiled from the stored declaration of {f}, the mono-phase \
         declaration of {name} is not the one that its module stores"
@@ -269,7 +317,7 @@ def linkCallee (g : Name) : CoreM (Except String Linked) := do
     unless impure.contains name do
       return ← failure s!"compiled from its stored declaration, {name} has no impure LCNF \
         declaration"
-    unless Compiler.LCNF.getSigCore? env0 Compiler.LCNF.impureSigExt name ==
+    unless Compiler.LCNF.getSigCore? source Compiler.LCNF.impureSigExt name ==
         (Compiler.LCNF.impureSigExt.getState env).find? name do
       return ← failure s!"compiled from its stored declaration, the impure signature of {name} \
         is not the one that its module stores"
@@ -281,16 +329,31 @@ def linkCallee (g : Name) : CoreM (Except String Linked) := do
 
 /-- Links (`linkCallee`) every compiled function of another module that the root `root` calls,
 directly or through the functions linked before it (`otherModuleCallees`), trying at most `limit`
-functions: the functions linked, in the order of linking, and the functions not linked, each with
-the reason. -/
-def linkCallees (root : Name) (limit : Nat := 64) :
+functions, with the stored declarations of `source?` (`linkCallee`): the functions linked, in the
+order of linking, and the functions not linked, each with the reason. Before a function, the
+functions that its stored declaration refers to and that the environment does not resolve
+(`unresolvedReferences`) are linked, when `source?` stores them. -/
+def linkCallees (root : Name) (limit : Nat := 64) (source? : Option Environment := none) :
     CoreM (Array Linked × Array (Name × String)) := do
   let mut linked : Array Linked := #[]
   let mut unlinked : Array (Name × String) := #[]
   for _ in [0:limit] do
-    let some g := (← otherModuleCallees #[root]).find? fun g => !unlinked.any (·.1 == g)
+    let some callee := (← otherModuleCallees #[root]).find? fun g => !unlinked.any (·.1 == g)
       | break
-    match ← linkCallee g with
+    -- A function of another module that the stored declaration of `callee` refers to and that the
+    -- environment does not resolve is linked first, following such references (at most `limit`).
+    let mut g := callee
+    for _ in [0:limit] do
+      let env ← getEnv
+      let source := source?.getD env
+      let some stored := Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt
+          (compiledOf source g) | break
+      let some next := (unresolvedReferences env stored).find? fun name =>
+          !unlinked.any (·.1 == name) &&
+            (Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt name).isSome
+        | break
+      g := next
+    match ← linkCallee g source? with
     | .ok link => linked := linked.push link
     | .error reason => unlinked := unlinked.push (g, reason)
   for g in ← otherModuleCallees #[root] do

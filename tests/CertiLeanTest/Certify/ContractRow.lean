@@ -27,9 +27,11 @@ import CertiLean.Runtime.Contract.ByteArrayPush
   give its entry alone; with the rows of
   `lean_array_fget` and `lean_array_uget` (the owned reads, which `arrayEntries` does not read),
   the row of `lean_string_eq_cold` (a row
-  of no Lean function), the rows of `lean_byte_array_size`, `lean_byte_array_fget` and
-  `lean_byte_array_push` (those of `ByteArray.size`, `ByteArray.get` and `ByteArray.push`, which
-  no call step reads), and those of
+  of no Lean function), the rows of `lean_byte_array_size`, `lean_byte_array_fget`,
+  `lean_string_validate_utf8`, `lean_sarray_dec_eq`, `lean_byte_array_dec_lt` and
+  `lean_byte_array_push` (those of `ByteArray.size`, `ByteArray.get`, `ByteArray.validateUTF8`,
+  `ByteArray.decEq`, `ByteArray.decidableLT` and `ByteArray.push`, which no call step reads), and
+  those of
   Runtime/Contract.lean (the comparison family, `lean_unbox` and `lean_big_size_t_to_int`) and
   of the three `Contract.Family` constants of the arithmetic (`IntArith.family`, `NatArith.family`,
   `NatCall.family`), `contract_rows%` lists the entries in the order of their names, the comparison family as
@@ -129,6 +131,12 @@ example : contract_rows% [ByteArray.size] = [Contract.byteArraySizeEntry] := rfl
 
 example : contract_rows% [ByteArray.get] = [Contract.byteArrayFgetEntry] := rfl
 
+example : contract_rows% [ByteArray.validateUTF8] = [Contract.byteArrayValidateEntry] := rfl
+
+example : contract_rows% [ByteArray.decEq] = [Contract.byteArrayDecEqEntry] := rfl
+
+example : contract_rows% [ByteArray.decidableLT] = [Contract.byteArrayDecLtEntry] := rfl
+
 example : contract_rows% [ByteArray.push] = [Contract.byteArrayPushEntry] := rfl
 
 example : contract_rows% = Contract.IntArith.family.entries ++
@@ -139,8 +147,10 @@ example : contract_rows% = Contract.IntArith.family.entries ++
           Contract.arrayReplicateEntry, Contract.arraySetEntry, Contract.arraySizeEntry,
           Contract.arraySwapEntry, Contract.arraySwapIfInBoundsEntry,
           Contract.arrayUgetBorrowedEntry, Contract.arrayUgetEntry, Contract.arrayUsetEntry,
-          Contract.arrayUsizeEntry, Contract.bigSizeToIntEntry, Contract.byteArrayFgetEntry,
-          Contract.byteArrayPushEntry, Contract.byteArraySizeEntry, Contract.stringAtEndEntry,
+          Contract.arrayUsizeEntry, Contract.bigSizeToIntEntry, Contract.byteArrayDecEqEntry,
+          Contract.byteArrayDecLtEntry, Contract.byteArrayFgetEntry, Contract.byteArrayPushEntry,
+          Contract.byteArraySizeEntry,
+          Contract.byteArrayValidateEntry, Contract.stringAtEndEntry,
           Contract.stringDecEqEntry, Contract.stringDecodeCharEntry, Contract.stringEqColdEntry,
           Contract.stringExtractFastEntry,
           Contract.stringExtractRawEntry, Contract.stringGetByteEntry, Contract.stringLengthEntry,
@@ -307,6 +317,15 @@ byteArrayRead_model [ByteArray.size] []
 ---
 info: lean_byte_array_fget
 byteArrayRead_model [ByteArray.get] []
+---
+info: lean_string_validate_utf8
+byteArrayRead_model [ByteArray.validateUTF8] []
+---
+info: lean_sarray_dec_eq
+byteArrayPairRead_model [ByteArray.decEq] []
+---
+info: lean_byte_array_dec_lt
+byteArrayPairRead_model [ByteArray.decidableLT] []
 ---
 info: lean_byte_array_push
 byteArrayPush_model [ByteArray.push] []

@@ -28,7 +28,12 @@ the claim is `EndToEnd.IntArithOnceModuleCallRefines` at every value of the cell
 * `addTwo` (`n + 2`) reads the closed term of the literal `2` (`addTwo._closed_0`) through its
   once cell: `callsAddTwo`, which calls it, is certified with it as one module, with the table
   `callsAddTwo.certified.cells` of the cell, and `callsAddTwo.certified.refines` is
-  `EndToEnd.IntArithOnceModuleCallRefines` at every value of the cell.
+  `EndToEnd.IntArithOnceModuleCallRefines` at every value of the cell. The initializer of the
+  cell converts the literal with `lean_nat_to_int`, whose `lean_unbox` has a contract, so the call
+  route takes it at the runtime interfaces of the claim, not at the dispatcher:
+  `callsAddTwo.certified.refines_initial_closed` is `EndToEnd.ContractOnceClosedCellRunsAt`, the run
+  from the initial memory with the value that the initializer returns stored in the cell, with no
+  premise.
 * The negative: `callsBoth` calls `addTwoN` (`Nat.add`) and `addTwoI` (`Int.add`). The claim has the
   contracts of one family, so the route takes the module with the Nat arithmetic only, and the
   member `addTwoI` keeps a hole at its `Int.add` call: `callsBoth` stays not certified at
@@ -77,6 +82,16 @@ certilean callsAddTwo
 example := (callsAddTwo.certified.refines : ∀ value _typed,
   CertiLean.EndToEnd.IntArithOnceModuleCallRefines callsAddTwo.certified.program ⟨_, value⟩ _
     callsAddTwo.certified.function _ _)
+
+-- The principal claim of `callsAddTwo`: the run from the initial memory with the value that the
+-- initializer of its cell returns stored in the cell, paired with the run of the initializer at
+-- the runtime interfaces of the claim.
+example := (callsAddTwo.certified.refines_initial_closed :
+  CertiLean.EndToEnd.ContractOnceClosedCellRunsAt
+    (CertiLean.Tactic.Header.IntArithRun.extend
+      (CertiLean.EndToEnd.dispatcher callsAddTwo.certified.program))
+    callsAddTwo.certified.program callsAddTwo.certified.record.internalized.declarations.toList _ _ _
+    _ callsAddTwo.certified.function _ _)
 
 /-- A Nat sum with a small literal: a call of `Nat.add`. -/
 @[noinline] def addTwoN (n : Nat) : Nat := n + 2

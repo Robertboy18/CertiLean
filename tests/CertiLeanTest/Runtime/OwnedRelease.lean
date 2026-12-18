@@ -37,7 +37,7 @@ def start : State where
 
 /-- The array owns its element. -/
 theorem element : OwnedReach start.heap [.heap 0] 1 :=
-  .child (Reaches.root (state := start) (List.mem_singleton_self _)).ownedReach rfl rfl
+  .child (ReachesWith.ownedReach (state := start) (.root (List.mem_singleton_self _))) rfl rfl
     (List.mem_singleton_self _)
 
 /-- The array does not own address 2. -/

@@ -144,7 +144,7 @@ theorem CountedArgumentsReady.allocateConstructor {objectFields values : List Va
       exact .inr ⟨1, rfl⟩
     · rw [Heap.insert_other _ _ _ _ same] at lookup
       exact ready.2.2.1 address object lookup
-  · rcases Reaches.of_allocateConstructor reaches with same | reached
+  · rcases ReachesWith.of_allocateConstructor reaches with same | reached
     · subst same
       exact ⟨_, 1, State.allocateConstructor_lookup .., rfl⟩
     · obtain ⟨object, references, lookup, counted⟩ := ready.2.2.2.2 address reached

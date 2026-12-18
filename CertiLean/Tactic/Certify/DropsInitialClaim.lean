@@ -14,8 +14,9 @@ import CertiLean.Tactic.Header.DropsInitial
 The contract route of a module with count steps and drops (`Tactic.Certify.ContractModule`) proves
 one of the claims `EndToEnd.CountedDropsModuleCallRefines`,
 `HeaderCountedDropsModuleCallRefines`, `Closing.Input.CountedDropsNatArithModuleCallRefines`,
-`HeaderCountedDropsNatArithModuleCallRefines` and `Closing.Input.CountedDropsNatCallModuleCallRefines`,
-all forms of `CountedDropsModuleCallRefinesAtPrims`, from every caller whose memory is
+`HeaderCountedDropsNatArithModuleCallRefines`, `Closing.Input.CountedDropsNatCallModuleCallRefines`,
+`Closing.Input.CountedDropsNatIntArithModuleCallRefines` and
+`Closing.Input.CountedDropsNatCallIntArithModuleCallRefines`, all forms of `CountedDropsModuleCallRefinesAtPrims`, from every caller whose memory is
 `CountsReady` and tied to the ghost of the entry, on arguments that are big numbers where the
 body needs them. `add` adds, for a function of the route:
 
@@ -58,14 +59,19 @@ open CertiLean.CompCert.V318.Concrete.Runtime (bigArgumentsTyped bigArgumentsTyp
 
 /-- The claims of the contract route with count steps and drops, each with its form from the
 initial memory and the empty source heap (`CountedDropsModuleInitialRunsAtPrims` at the same
-arguments). -/
+arguments). The claims of the Nat and the `Int` arithmetic together are declared in a module this
+one does not import. -/
 def initialHeads : List (Name × Name) :=
   [(``CountedDropsModuleCallRefines, ``CountedDropsModuleInitialRuns),
     (``HeaderCountedDropsModuleCallRefines, ``HeaderCountedDropsModuleInitialRuns),
     (``Closing.Input.CountedDropsNatArithModuleCallRefines,
       ``CountedDropsNatArithModuleInitialRuns),
     (``HeaderCountedDropsNatArithModuleCallRefines, ``HeaderCountedDropsNatArithModuleInitialRuns),
-    (``Closing.Input.CountedDropsNatCallModuleCallRefines, ``CountedDropsNatCallModuleInitialRuns)]
+    (``Closing.Input.CountedDropsNatCallModuleCallRefines, ``CountedDropsNatCallModuleInitialRuns),
+    (`CertiLean.EndToEnd.Closing.Input.CountedDropsNatIntArithModuleCallRefines,
+      `CertiLean.EndToEnd.CountedDropsNatIntArithModuleInitialRuns),
+    (`CertiLean.EndToEnd.Closing.Input.CountedDropsNatCallIntArithModuleCallRefines,
+      `CertiLean.EndToEnd.CountedDropsNatCallIntArithModuleInitialRuns)]
 
 /-- The counted contract claims, each a `ClightCallRunAt` under
 `WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)` for every entry world and entry
@@ -80,14 +86,16 @@ def reachedHeads : List Name :=
 
 /-- The claims of the contract route with count steps and drops whose statements unfold to
 `CountedDropsModuleCallRefinesAtPrims` (through `CountedDropsContractModuleCallRefinesOver`), so
-that `CountedReachedRuns.of_drops` takes their proofs. The claim of the Int arithmetic is declared
-in a module this one does not import. -/
+that `CountedReachedRuns.of_drops` takes their proofs. The claims of the Int arithmetic (alone and
+with the Nat arithmetic) are declared in modules this one does not import. -/
 def dropsHeads : List Name :=
   [``CountedDropsContractModuleCallRefinesOver, ``CountedDropsModuleCallRefines,
     ``HeaderCountedDropsModuleCallRefines, ``Closing.Input.CountedDropsNatArithModuleCallRefines,
     ``HeaderCountedDropsNatArithModuleCallRefines,
     ``Closing.Input.CountedDropsNatCallModuleCallRefines,
-    `CertiLean.EndToEnd.Closing.Input.CountedDropsIntArithModuleCallRefines]
+    `CertiLean.EndToEnd.Closing.Input.CountedDropsIntArithModuleCallRefines,
+    `CertiLean.EndToEnd.Closing.Input.CountedDropsNatIntArithModuleCallRefines,
+    `CertiLean.EndToEnd.Closing.Input.CountedDropsNatCallIntArithModuleCallRefines]
 
 /-- The claims of the contract route with drops and projected parameter fields whose statements
 unfold to `ContractModuleCallRefinesOn` (through `DeepSetsContractModuleCallRefinesOver`), so that

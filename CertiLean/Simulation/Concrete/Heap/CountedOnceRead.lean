@@ -20,7 +20,7 @@ This module states it on the counted route:
   `CountsReady.preserveTarget`; the store writes only the block of `x`,
   `CountsReady.assignLocation`), at a fact that the write of the read value keeps;
 * `LocatedEntryRelation.countedScalarGroundReadLetRecursive`: a scalar ground read
-  (`LocatedRecursiveWith.scalarGroundReadLet_entryPremise`) of an entry of a table of statics
+  (`LocatedRecursiveWith.scalarGroundReadLetStep_entryPremise`) of an entry of a table of statics
   placed at the root of the counted frame extends a counted simulation of its continuation to the
   `let`, keeping the counts (`CountsReady.assignLocation`), at a fact that the write of the read
   value keeps.
@@ -145,8 +145,8 @@ theorem countedOnceReadLetRecursive
 /--
 **A scalar ground read on the counted route.** A scalar ground read `let x := g` (`fap g #[]`, at
 an IR type that emits as `surface` and lowers to `valueType`, under the premises on `g` of
-`LocatedRecursiveWith.scalarGroundReadLet_entryPremise`) of the entry `(g, identifier)` of a table
-`statics` placed at the root of the counted frame (`StaticValues.PlacedAt`), when every call of
+`LocatedRecursiveWith.scalarGroundReadLetStep_entryPremise`) of the entry `(g, identifier)` of a
+table `statics` placed at the root of the counted frame (`StaticValues.PlacedAt`), when every call of
 `g` in `primitives` leaves the state unchanged and returns its value in `statics` (`reads`),
 extends a counted simulation `CountedLocatedRecursiveWith` of its continuation at `nextFact` to
 the `let` at `fact`, when writing that value to `x` turns `fact` into `nextFact` (`keeps`). The store of the read
@@ -195,10 +195,12 @@ theorem countedScalarGroundReadLetRecursive
       sourceJoins sourceResult resultRelation headroom fact (.let declaration next) root
       clightTail :=
   CountedLocatedRecursiveWith.iff_entryPremise.mpr
-    (LocatedRecursiveWith.scalarGroundReadLet_entryPremise
-      (frame := some ⟨reserved, rootMemory, default⟩) (invariant := none) valueShape
+    (LocatedRecursiveWith.scalarGroundReadLetStep_entryPremise
+      (frame := some ⟨reserved, rootMemory, default⟩) (invariant := none)
+      (nextInvariant := none) valueShape
       surfaceEmission slotLowering notCurrent infoRequired callMode referenceMode parameters
-      signature identifierResolution notLocal member placed reads trivial
+      signature identifierResolution notLocal member placed reads
+      (fun _ _ _ _ _ => trivial)
       (fun _ _ _ _ _ _ _ execution relation premise =>
         ⟨premise.1.assignLocation (CertiLean.Runtime.State.write_heap _ _ _) relation.runtime
             execution.destinationLookup execution.assignment,

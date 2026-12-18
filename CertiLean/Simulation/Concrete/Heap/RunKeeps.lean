@@ -149,7 +149,7 @@ theorem _root_.CertiLean.Runtime.OwnedPersistentReady.writeUnowned
   rw [CertiLean.Runtime.State.read_write] at borrowedRead
   split at borrowedRead
   · next same => exact absurd same (freshBorrowed borrowedId member)
-  · exact CertiLean.Runtime.Reaches.of_heap_eq (state' := state) rfl
+  · exact CertiLean.Runtime.ReachesWith.of_heap_eq (state' := state) rfl
       (ready.2.2.2.2.1 borrowedId member address borrowedRead)
 
 /-- **Runs on owned locals keep their caller's frame.** Every execution of a body `code` with a

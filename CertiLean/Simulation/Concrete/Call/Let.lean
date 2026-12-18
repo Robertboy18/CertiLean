@@ -1679,14 +1679,45 @@ variable
           ModuleResultTyped P target.name result → GeneratedValueType result declaration.type)
     (preserves : LetPreservesWith invariant primitives declaration)
 
-include setupKeeps storeAcross target calls notTail parameterTypes argumentsSetup callLowering
-  resultTyped preserves in
-/-- Simulate a call whose assignment establishes a different continuation fact, using the
-source let evaluation and the callee's postcondition at the assignment. -/
-theorem presentCallLetAcross_of_lowering
+include setupKeeps target calls notTail parameterTypes argumentsSetup callLowering resultTyped in
+/--
+**A call `let` of a function definition from one source fact to another.** At the premises of
+`presentCallLetAcross_of_lowering`, with the fact `invariant` at the `let` and the fact
+`nextInvariant` at its continuation `next`: when every evaluation of the `let`'s value from a
+source state of `invariant`, followed by the write of the destination, ends in a source state of
+`nextInvariant` (`letSteps`), and the store of the call's result gives `afterStore` from `post`
+at the states of `nextInvariant` (`storeStep`), every recursive simulation of `next` at
+`nextInvariant` and the entry premise `afterStore` extends to the `let` at `invariant` and the
+entry premise `pre`. `presentCallLetAcross_of_lowering` is its instance
+`nextInvariant := invariant`, with `letSteps` from `LetPreservesWith.holds`.
+-/
+theorem presentCallLetStep_of_lowering
+    {nextInvariant : Option (Runtime.State → Prop)}
+    (storeStep :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState evaluatedState : CertiLean.Runtime.State⦄
+        ⦃memory : Memory.State⦄ ⦃loweringState : ToClight.State⦄
+        ⦃destination : LetLocal directContext LP64ClightContext.context loweringState declaration⦄
+        ⦃result : CertiLean.Runtime.Value⦄
+        (outcome :
+          LetCallOutcome program runtime projectionIds targetLocals allocation sourceState
+            evaluatedState memory destination result),
+        EvalLet (Runtime.model primitives) sourceState declaration.type declaration.value
+            evaluatedState result →
+          rootAllocation.Extends outcome.laterAllocation →
+          InvariantHolds nextInvariant (evaluatedState.write declaration.fvarId result) →
+          post outcome.laterAllocation evaluatedState outcome.callMemory →
+          afterStore outcome.laterAllocation (evaluatedState.write declaration.fvarId result)
+            outcome.finalMemory)
+    (letSteps :
+      ∀ ⦃state evaluatedState : CertiLean.Runtime.State⦄ ⦃value : CertiLean.Runtime.Value⦄,
+        InvariantHolds invariant state →
+          EvalLet (Runtime.model primitives) state declaration.type declaration.value
+              evaluatedState value →
+            InvariantHolds nextInvariant
+              ((Runtime.model primitives).write evaluatedState declaration.fvarId value))
     (nextRecursive :
-      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
-        lowered functionContinuation executionContinuation targetLocals rootAllocation
+      LocatedRecursiveWith frame nextInvariant program runtime primitives projectionIds
+        directContext lowered functionContinuation executionContinuation targetLocals rootAllocation
         sourceJoins sourceResult resultRelation next clightTail root [afterStore]) :
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation
@@ -1729,7 +1760,7 @@ theorem presentCallLetAcross_of_lowering
     evaluatedTyped.writeEmitted destination.localEmission destination.typeEmission valueTyped
   have childExtension : rootAllocation.Extends outcome.laterAllocation :=
     (rootExtension.trans setup.allocationExtension).trans outcome.allocationExtension
-  have childHolds := preserves.holds holds valueStep
+  have childHolds := letSteps holds valueStep
   obtain ⟨child⟩ :=
     nextRecursive.elim_entryPremise premises
       (located.afterSetupLetCall (targetTemps := setup.finalTemps) notTail prefixEmission
@@ -1738,7 +1769,7 @@ theorem presentCallLetAcross_of_lowering
           simp [Clight.StatementList.declaredLabels, Clight.Statement.declaredLabels,
             Clight.Statement.declaredLabels_makeSeq, setup.labelsEmpty])
         setup.variables_eq setup.allocationExtension setup.preservation outcome)
-      (storeAcross outcome valueStep childExtension childHolds callGood)
+      (storeStep outcome valueStep childExtension childHolds callGood)
       childTyped childHolds childExtension childFrame nextExecution
   have childClight_eq : child.simulation.clightStatements = childClight := by
     have surface_eq : child.simulation.surfaceStatements = childStatements :=
@@ -1752,6 +1783,23 @@ theorem presentCallLetAcross_of_lowering
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail prefixEmission child.simulation.emission)
       statementLowering steps (by simp)⟩
+
+include setupKeeps storeAcross target calls notTail parameterTypes argumentsSetup callLowering
+  resultTyped preserves in
+/-- Simulate a call whose assignment establishes a different continuation fact, using the
+source let evaluation and the callee's postcondition at the assignment:
+`presentCallLetStep_of_lowering` at `nextInvariant := invariant`. -/
+theorem presentCallLetAcross_of_lowering
+    (nextRecursive :
+      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation
+        sourceJoins sourceResult resultRelation next clightTail root [afterStore]) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation
+      sourceJoins sourceResult resultRelation (.let declaration next) clightTail root [pre] :=
+  presentCallLetStep_of_lowering setupKeeps target calls notTail parameterTypes argumentsSetup
+    callLowering resultTyped storeAcross (fun _ _ _ holds step => preserves.holds holds step)
+    nextRecursive
 
 include setupKeeps storeKeeps target calls notTail parameterTypes argumentsSetup callLowering
   resultTyped preserves in
@@ -1903,6 +1951,133 @@ theorem fundefCallLetAt_of_lowering
     preserves nextRecursive
 
 /--
+**A call `let` from one source fact to another, for every lowering of the call, at every root
+frame, result relation and call invariant `good`, at the entry premise `good`.** At the premises of
+`callLetAt_of_lowering`, with the fact `invariant` at the `let` and the fact `nextInvariant` at its
+continuation `next`: when every evaluation of the `let`'s value from a source state of `invariant`,
+followed by the write of the destination, ends in a source state of `nextInvariant` (`letSteps`),
+and the store of the call's result keeps `good` at the states of `nextInvariant` (`storeKeeps`),
+every recursive simulation of `next` at `nextInvariant` and the entry premise `good` extends to the
+`let` at `invariant` and the entry premise `good`. This is `presentCallLetStep_of_lowering` at
+`target.toFundef.toPresent`, the call precondition `good` and the fact `invariant`, and the
+postcondition `good`, through `intro_entryPremise` and `elim_entryPremise`;
+`callLetAt_of_lowering` is its instance `nextInvariant := invariant`.
+-/
+theorem callLetStepAt_of_lowering
+    {nextInvariant : Option (Runtime.State → Prop)}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
+    {P : List (Decl .impure)}
+    {functions : Name → Option Clight.Function}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (setupKeeps :
+      ∀ ⦃allocation laterAllocation : BlockAllocation⦄ ⦃sourceState : CertiLean.Runtime.State⦄
+        ⦃memory laterMemory : Memory.State⦄,
+        GeneratedFunctionStateRelation projectionIds program.composites targetLocals allocation
+            sourceState memory →
+          rootAllocation.Extends allocation → InvariantHolds invariant sourceState →
+          allocation.Extends laterAllocation →
+          laterAllocation.sourceNext = allocation.sourceNext →
+          memory.PreservesExistingBlocks laterMemory →
+          good allocation sourceState memory → good laterAllocation sourceState laterMemory)
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+    (storeKeeps :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState evaluatedState : CertiLean.Runtime.State⦄
+        ⦃memory : Memory.State⦄ ⦃loweringState : ToClight.State⦄
+        ⦃destination : LetLocal directContext LP64ClightContext.context loweringState declaration⦄
+        ⦃result : CertiLean.Runtime.Value⦄
+        (outcome :
+          LetCallOutcome program runtime projectionIds targetLocals allocation sourceState
+            evaluatedState memory destination result),
+        rootAllocation.Extends outcome.laterAllocation →
+          InvariantHolds nextInvariant (evaluatedState.write declaration.fvarId result) →
+          good outcome.laterAllocation evaluatedState outcome.callMemory →
+          good outcome.laterAllocation (evaluatedState.write declaration.fvarId result)
+            outcome.finalMemory)
+    (target : CallLetTarget program directContext lowered.function functions declaration)
+    (calls : target.RefinesAt good runtime projectionIds P invariant primitives)
+    (notTail : Direct.isTailCall directContext (.let declaration next) = false)
+    (parameterTypes :
+      ∀ d ∈ P, d.name = target.name →
+        CallParameterTypes directContext target.arguments.toList d.params.toList)
+    (argumentsSetup :
+      CallArgumentsSetups primitives program runtime projectionIds directContext targetLocals
+        target.arguments.toList (target.function.parameters.map Prod.snd))
+    (callLowering :
+      ∀ {loweringState argumentState : ToClight.State}
+        (destination :
+          LetLocal directContext LP64ClightContext.context loweringState declaration)
+        {surfaceArguments : List Surface.Expr} {setup : List Clight.Statement}
+        {clightArguments : List Clight.Expr},
+        target.arguments.toList.mapM (Direct.emitArg directContext) = .ok surfaceArguments →
+        surfaceArguments.length = target.function.parameters.length →
+        (ToClight.lowerExprList LP64ClightContext.context surfaceArguments).run loweringState =
+          .ok ((setup, clightArguments), argumentState) →
+        ∀ fresh :
+          ToClight.FreshTemporaryCertificate LP64ClightContext.context argumentState
+            target.function.returnType,
+          ∃ surfaceFunction surfaceResult,
+            Direct.emitLet directContext declaration =
+                .ok [projectionSurfaceStatement destination surfaceFunction
+                  surfaceArguments surfaceResult] ∧
+              (ToClight.lowerStatement LP64ClightContext.context
+                  (projectionSurfaceStatement destination surfaceFunction
+                    surfaceArguments surfaceResult)).run loweringState =
+                .ok
+                  (.sequence
+                    (.sequence (Clight.Statement.makeSeq setup)
+                      (.call (some fresh.identifier)
+                        (.variable target.identifier
+                          (ClightSemantics.functionType target.function))
+                        clightArguments))
+                    (.assign (ToClight.localExpr destination.generatedLocal.binding)
+                      (.tempVariable fresh.identifier target.function.returnType)),
+                    fresh.finalState))
+    (resultTyped :
+      ∀ arguments state finalState result,
+        primitives.call target.name arguments state finalState result →
+          ModuleResultTyped P target.name result → GeneratedValueType result declaration.type)
+    (letSteps :
+      ∀ ⦃state evaluatedState : CertiLean.Runtime.State⦄ ⦃value : CertiLean.Runtime.Value⦄,
+        InvariantHolds invariant state →
+          EvalLet (Runtime.model primitives) state declaration.type declaration.value
+              evaluatedState value →
+            InvariantHolds nextInvariant
+              ((Runtime.model primitives).write evaluatedState declaration.fvarId value))
+    (nextRecursive :
+      LocatedRecursiveWith frame nextInvariant program runtime primitives projectionIds
+        directContext lowered functionContinuation executionContinuation targetLocals rootAllocation
+        sourceJoins sourceResult resultRelation next clightTail root [good]) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation
+      sourceJoins sourceResult resultRelation (.let declaration next) clightTail root [good] :=
+  intro_entryPremise fun premises located entry typed holds extension preserved execution =>
+    (presentCallLetStep_of_lowering
+        (pre := fun allocation sourceState memory =>
+          good allocation sourceState memory ∧ InvariantHolds invariant sourceState)
+        (post := good) (afterStore := good)
+        (fun _ _ _ _ _ relation rootExtension holdsNow laterExtension frontier preservation
+            both =>
+          ⟨setupKeeps relation rootExtension holdsNow laterExtension frontier preservation both.1,
+            both.2⟩)
+        target.toFundef.toPresent
+        (fun values state finalState result evaluated called =>
+          let run := calls values state finalState result evaluated called
+          ⟨run.1, fun reserved allocation memory argumentValues caller callerLocals callerTemps
+              continuation temporary relation both =>
+            run.2 both.2 reserved allocation memory argumentValues caller callerLocals callerTemps
+              continuation temporary relation both.1⟩)
+        notTail parameterTypes argumentsSetup
+        (fun {_ _} destination {_ _ _} argumentsEmission argumentsLength argumentsLowering fresh =>
+          callLowering destination argumentsEmission
+            (by simpa [CallLetTarget.toFundef, FundefLetTarget.toPresent] using argumentsLength)
+            argumentsLowering fresh)
+        resultTyped (fun {_ _ _ _ _ _ _} outcome _ => storeKeeps outcome) letSteps
+        nextRecursive).elim_entryPremise
+      premises located ⟨entry, holds⟩ typed holds extension preserved execution
+
+/--
 **A call `let`, for every lowering of the call, at every root frame, invariant, result relation
 and call invariant `good` of the world, the source state and the memory, at the entry premise
 `good`.**
@@ -1934,9 +2109,8 @@ world, the source state of the `let` and the memory after the setup, with the ca
 the reserved blocks, which the world after the setup avoids, so the call keeps them and ends in
 `good`; the result is then stored in the destination local, whose block is not reserved
 (`GeneratedFunctionStateRelation.moduleCallAssignment_after_of_rootFrame`), and `storeKeeps`
-gives `good` at the entry of the continuation. This is `presentCallLetAt_of_lowering` at
-`target.toFundef.toPresent`, the call precondition `good` and the invariant, and the postcondition
-`good`, through `intro_entryPremise` and `elim_entryPremise`.
+gives `good` at the entry of the continuation. This is `callLetStepAt_of_lowering` at
+`nextInvariant := invariant`, with `letSteps` from `LetPreservesWith.holds`.
 -/
 theorem callLetAt_of_lowering
     {clightTail : List Clight.Statement}
@@ -2020,29 +2194,8 @@ theorem callLetAt_of_lowering
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation
       sourceJoins sourceResult resultRelation (.let declaration next) clightTail root [good] :=
-  intro_entryPremise fun premises located entry typed holds extension preserved execution =>
-    (presentCallLetAt_of_lowering
-        (pre := fun allocation sourceState memory =>
-          good allocation sourceState memory ∧ InvariantHolds invariant sourceState)
-        (post := good)
-        (fun _ _ _ _ _ relation rootExtension holdsNow laterExtension frontier preservation
-            both =>
-          ⟨setupKeeps relation rootExtension holdsNow laterExtension frontier preservation both.1,
-            both.2⟩)
-        storeKeeps target.toFundef.toPresent
-        (fun values state finalState result evaluated called =>
-          let run := calls values state finalState result evaluated called
-          ⟨run.1, fun reserved allocation memory argumentValues caller callerLocals callerTemps
-              continuation temporary relation both =>
-            run.2 both.2 reserved allocation memory argumentValues caller callerLocals callerTemps
-              continuation temporary relation both.1⟩)
-        notTail parameterTypes argumentsSetup
-        (fun {_ _} destination {_ _ _} argumentsEmission argumentsLength argumentsLowering fresh =>
-          callLowering destination argumentsEmission
-            (by simpa [CallLetTarget.toFundef, FundefLetTarget.toPresent] using argumentsLength)
-            argumentsLowering fresh)
-        resultTyped preserves nextRecursive).elim_entryPremise
-      premises located ⟨entry, holds⟩ typed holds extension preserved execution
+  callLetStepAt_of_lowering setupKeeps storeKeeps target calls notTail parameterTypes argumentsSetup
+    callLowering resultTyped (fun _ _ _ holds step => preserves.holds holds step) nextRecursive
 
 /--
 **A call `let` of a function definition, internal or external, for every lowering of the call, at

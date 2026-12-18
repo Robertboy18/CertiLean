@@ -21,10 +21,11 @@ counts and the closure heap relation by `ClosureEntryReached.ready`, the tie by
 `MpzGhost.withWord_mpzTied` (every world is tied to the ghost of its own heap), and
 `CountsFit room` by `ClosureEntryReached.countsFit` when `1 + room < 2 ^ 31`.
 
-* `ModuleEntryClosureContractsReachedRefines`: the claim, and the run at the actual arguments and
-  source state from every reached memory, at the runtime of the caller's world and heap, with no
-  further premise on that memory, back to a memory related to the final source state with the
-  counts at headroom 0;
+* `ClosureContractsReachedRun`: the run from every reached memory, at the runtime of the caller's
+  world and heap, with no further premise on that memory, back to a memory related to the final
+  source state with the counts at headroom 0;
+* `ModuleEntryClosureContractsReachedRefines`: the claim, and that run at the actual arguments and
+  source state;
 * `ModuleEntryClosureContractsRefines.reachedRefines`: the claim gives the stronger claim at every
   room with `1 + room < 2 ^ 31`, for every program, runtime map, function and body.
 
@@ -44,6 +45,50 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
+
+/--
+`ClosureContractsReachedRun program runtime projectionIds code function resultTyped arguments state
+finalState result`: the Clight call of `function` from every world and memory reached with the
+source state `state` from the initial memory by emitted closure placements and constructor objects
+(`ClosureEntryReached` at `code`), at the runtime `runtime allocation state.heap` of that world and
+source heap, with the arguments `arguments` related in that world and cast to the parameter types,
+from every caller frame back to the caller, in an extended world whose final memory is related to
+`finalState` with the counts at headroom 0, with the result `result` related and `resultTyped`.
+-/
+def ClosureContractsReachedRun (program : CheckedProgram)
+    (runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (code : Name → Value)
+    (function : Clight.Function) (resultTyped : CertiLean.Runtime.Value → Prop)
+    (arguments : List CertiLean.Runtime.Value) (state finalState : CertiLean.Runtime.State)
+    (result : CertiLean.Runtime.Value) : Prop :=
+  ∀ (allocation : BlockAllocation) (memory : Memory.State) (argumentValues : List Value),
+    ClosureEntryReached program code allocation state memory →
+    allocation.ArgumentsRelation arguments
+      argumentValues →
+    ArgumentsCasted program (runtime allocation state.heap) memory
+      (function.parameters.map Prod.snd) argumentValues →
+    ∀ (caller : Clight.Function)
+      (callerLocals : ClightSemantics.LocalEnvironment
+        (clightModel program (runtime allocation state.heap)))
+      (callerTemps : ClightSemantics.TempEnvironment
+        (clightModel program (runtime allocation state.heap)))
+      (continuation : ClightSemantics.Continuation
+        (clightModel program (runtime allocation state.heap)))
+      (temporary : Clight.Ident),
+      ∃ resultValue finalMemory finalAllocation traces,
+        ClightSemantics.Steps (clightModel program (runtime allocation state.heap))
+          (Clight1FunctionEntry program (runtime allocation state.heap))
+          (.calling (.internal function) argumentValues
+            (.call (some temporary) caller callerLocals callerTemps continuation) memory)
+          traces
+          (.executing caller .skip continuation callerLocals
+            (callerTemps.set temporary resultValue) finalMemory) ∧
+        allocation.Extends finalAllocation ∧
+        AllocationStateRelation projectionIds (fun _ => False) finalAllocation
+          finalState finalMemory ∧
+        CountsReady 0 finalAllocation finalState finalMemory ∧
+        finalAllocation.ValueRelation result resultValue ∧
+        resultTyped result
 
 /--
 `ModuleEntryClosureContractsReachedRefines program runtime projectionIds globals P function
@@ -86,34 +131,9 @@ def ModuleEntryClosureContractsReachedRefines (program : CheckedProgram)
           (CertiLean.Runtime.model
             ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
           .empty entryState body (.returned result bodyState) →
-      ∀ (allocation : BlockAllocation) (memory : Memory.State) (argumentValues : List Value),
-        ClosureEntryReached program code allocation state memory →
-        allocation.ArgumentsRelation (nonvoidEntries declaration.params.toList arguments)
-          argumentValues →
-        ArgumentsCasted program (runtime allocation state.heap) memory
-          (function.parameters.map Prod.snd) argumentValues →
-        ∀ (caller : Clight.Function)
-          (callerLocals : ClightSemantics.LocalEnvironment
-            (clightModel program (runtime allocation state.heap)))
-          (callerTemps : ClightSemantics.TempEnvironment
-            (clightModel program (runtime allocation state.heap)))
-          (continuation : ClightSemantics.Continuation
-            (clightModel program (runtime allocation state.heap)))
-          (temporary : Clight.Ident),
-          ∃ resultValue finalMemory finalAllocation traces,
-            ClightSemantics.Steps (clightModel program (runtime allocation state.heap))
-              (Clight1FunctionEntry program (runtime allocation state.heap))
-              (.calling (.internal function) argumentValues
-                (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-              traces
-              (.executing caller .skip continuation callerLocals
-                (callerTemps.set temporary resultValue) finalMemory) ∧
-            allocation.Extends finalAllocation ∧
-            AllocationStateRelation projectionIds (fun _ => False) finalAllocation
-              (Source.Model.leave state bodyState) finalMemory ∧
-            CountsReady 0 finalAllocation (Source.Model.leave state bodyState) finalMemory ∧
-            finalAllocation.ValueRelation result resultValue ∧
-            GeneratedValueType result declaration.type
+      ClosureContractsReachedRun program runtime projectionIds code function
+        (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
+        state (Source.Model.leave state bodyState) result
 
 /-- **The closure claim with contract calls at reached memories.**
 `ModuleEntryClosureContractsRefines` gives `ModuleEntryClosureContractsReachedRefines` at every

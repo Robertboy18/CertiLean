@@ -76,8 +76,10 @@ namespace Contract
 /--
 The `Nat` arithmetic externs whose C functions return a `lean_object *`, one family over the
 operation: `Nat.add`, `Nat.sub`, `Nat.mul`, `Nat.div`, `Nat.mod`, `Nat.land`, `Nat.lor`,
-`Nat.xor` and `Nat.shiftRight`. `Nat.shiftLeft`, whose C function `lean_nat_shiftl` is an
-exported runtime function on every pair, is a member of `Contract.NatCall.family`.
+`Nat.xor` and `Nat.shiftRight`. `Nat.shiftLeft`, whose C function `lean_nat_shiftl` (a
+`static inline` wrapper of `lean.h` over the exported runtime function `lean_nat_big_shiftl`, not
+a header row) the checked program calls as an external on every pair, is a member of
+`Contract.NatCall.family`.
 -/
 inductive NatArith
   | add

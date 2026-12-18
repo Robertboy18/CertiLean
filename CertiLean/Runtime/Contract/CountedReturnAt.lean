@@ -442,6 +442,9 @@ theorem CalleeBodyReadyWith.countedReturnRecursiveAtGuarded
   | exactCall _ call _ _ _ outside stuck =>
       exact LocatedRecursiveWith.of_stuckCall call.value_eq fun _ _ _ _ called =>
         stuck _ _ _ _ (Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ called))
+  | byteArrayCall _ call _ _ _ outside stuck =>
+      exact LocatedRecursiveWith.of_stuckCall call.value_eq fun _ _ _ _ called =>
+        stuck _ _ _ _ (Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ called))
   | @persistentInc objectId count check next _ nextRecursive =>
       intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
         allocation targetMemory sourceState located counts holds extraHolds sourceTyped
@@ -685,10 +688,12 @@ theorem CalleeBodyReadyWith.countedReturnRecursiveAtGuarded
       parameters signatureObject identifierResolution notLocal _ nextRecursive =>
       exact
         LocatedRecursiveWith.of_entryPremises_imp pairOfThree
-          (LocatedRecursiveWith.groundReadLet_entryPremise
-            (frame := some ⟨reserved, rootMemory, default⟩) (invariant := none) valueShape
+          (LocatedRecursiveWith.groundReadLetStep_entryPremise
+            (frame := some ⟨reserved, rootMemory, default⟩) (invariant := none)
+            (nextInvariant := none) valueShape
             objectType notCurrent infoRequired callMode referenceMode parameters signatureObject
-            identifierResolution notLocal member placed (staticReads _ member) trivial
+            identifierResolution notLocal member placed (staticReads _ member)
+            (fun _ _ _ _ _ => trivial)
             (fun _ _ _ _ _ _ _ execution relation premise =>
               ⟨premise.1.assignLocation (CertiLean.Runtime.State.write_heap _ _ _)
                   relation.runtime execution.destinationLookup execution.assignment,
@@ -703,10 +708,12 @@ theorem CalleeBodyReadyWith.countedReturnRecursiveAtGuarded
       nextRecursive =>
       exact
         LocatedRecursiveWith.of_entryPremises_imp pairOfThree
-          (LocatedRecursiveWith.scalarGroundReadLet_entryPremise
-            (frame := some ⟨reserved, rootMemory, default⟩) (invariant := none) valueShape
+          (LocatedRecursiveWith.scalarGroundReadLetStep_entryPremise
+            (frame := some ⟨reserved, rootMemory, default⟩) (invariant := none)
+            (nextInvariant := none) valueShape
             surfaceEmission slotLowering notCurrent infoRequired callMode referenceMode parameters
-            signature identifierResolution notLocal member placed (staticReads _ member) trivial
+            signature identifierResolution notLocal member placed (staticReads _ member)
+            (fun _ _ _ _ _ => trivial)
             (fun _ _ _ _ _ _ _ execution relation premise =>
               ⟨premise.1.assignLocation (CertiLean.Runtime.State.write_heap _ _ _)
                   relation.runtime execution.destinationLookup execution.assignment,

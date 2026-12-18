@@ -783,14 +783,16 @@ theorem DecrementReady.of_coversExceptKind {kind : CertiLean.Runtime.Payload →
         · exact counted _ cell _ cellLookup uncountedCell
         have own := bound cellReferences (by rw [cellSingle] <;> rfl)
         have cover := covers _ _ cellReferences cellLookup (by rw [cellSingle] <;> rfl)
-        have refs := CertiLean.Runtime.State.refsTo_le_heapRefsExcept (address := reached)
-          holderLookup (below _ _ holderLookup) holderOutside
+        have refs :=
+          CertiLean.Runtime.State.refsTo_le_heapRefsExcept (arrays := false) (address := reached)
+            holderLookup (below _ _ holderLookup) holderOutside
         rw [holderPayload] at refs
         have named : 0 < fields.count (.heap reached) := List.count_pos_iff.mpr member
         have edges := source.heapRefsExcept_le_heapOwnedCountExcept cells reached
         simp only [CertiLean.Runtime.Payload.refsTo] at refs
         rw [CertiLean.Runtime.ownedAddressCount_cons] at cover
         omega
+    | arrayElement flag => cases flag
   intro reached reaches
   obtain ⟨outside, allocated⟩ := scope reached reaches
   obtain ⟨reachedObject, reachedLookup⟩ := Option.isSome_iff_exists.mp allocated

@@ -165,19 +165,19 @@ theorem ClightCallRunBetween.of_locatedRecursiveOn
 from `WithCounts 0 good` and `ScalarHeapReady` to `WithCounts 0 good`.**
 
 `DropsKeeps.callRunNats` at the projection identifiers of the generated-main inline header for a
-body `callee.code` whose field reads of `ScalarPrefix.readCheck` in front keep `invariant`
-(`reads`) and whose rest `ContractLine.readPrefixRest callee.code` is certified at `counted = true`
+body `callee.code` whose field reads of `ScalarPrefix.readCheck` in front keep `invariant` (`reads`)
+and whose rest `ContractLine.readPrefixRest callee.code` is certified at `counted = true`
 (`bodyReady`) with the checked drops of `ContractLine.checkCountedWith` (`line`). The rest is
-`CalleeBodyReadyWith.countedFramedLocatedRecursiveOnExacts` under the entry premise
-`WithCounts 0 good`, the field reads are `ScalarPrefix.recursive` over
-`ContractLine.readPrefix_spine` under the entry premises `WithCounts 0 good` and `ScalarHeapReady`
-(`LocatedRecursiveWith.append_entryPremises`); both survive the `let` assignments when `good` does
-(`letKeeps`, `KeepsLetAssign.withCounts`, `ScalarHeapReady.keepsLetAssign`). The call then runs
-from every caller world of `WithCounts 0 good` and `ScalarHeapReady` to one of
-`WithCounts 0 good` (`ClightCallRunBetween.of_locatedRecursiveOn`); `ScalarHeapReady` is needed at
-the entry only, since the steps after the reads need not keep it. `certificate`, `composites_eq`,
-`getters`, `functionNames`, `compatibility` and `littleEndian` are the premises of the field reads
-in `ScalarPrefix.recursive`. For every program, callee and body.
+`CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops` at drops of big numbers
+(`CountedDropReady.of_mpz`) under the entry premise `WithCounts 0 good`, the field reads are
+`ScalarPrefix.recursive` over `ContractLine.readPrefix_spine` under the entry premises
+`WithCounts 0 good` and `ScalarHeapReady` (`LocatedRecursiveWith.append_entryPremises`); both
+survive the `let` assignments when `good` does (`letKeeps`, `KeepsLetAssign.withCounts`,
+`ScalarHeapReady.keepsLetAssign`). The call then runs from every caller world of `WithCounts 0 good`
+and `ScalarHeapReady` to one of `WithCounts 0 good` (`ClightCallRunBetween.of_locatedRecursiveOn`);
+`ScalarHeapReady` is needed at the entry only, since the steps after the reads need not keep it.
+`certificate`, `composites_eq`, `getters`, `functionNames`, `compatibility` and `littleEndian` are
+the premises of the field reads in `ScalarPrefix.recursive`. For every program, callee and body.
 -/
 theorem DropsKeeps.readsCallRunNats
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -322,10 +322,10 @@ theorem DropsKeeps.readsCallRunNats
           littleEndian (List.mem_cons_of_mem _ (List.mem_singleton_self _)) premiseKeeps
           (ContractLine.readPrefix_spine (joinReady := fun _ _ => True) reads callee.code)
           (LocatedRecursiveWith.append_entryPremises [ScalarHeapReady]
-            (CalleeBodyReadyWith.countedFramedLocatedRecursiveOnExacts checkedProgramInput
+            (CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops checkedProgramInput
               baseContext_eq (invariant := some invariant)
               (fun _ _ _ _ _ called =>
-                Source.closedCall_of_le (fun _ _ _ _ _ withNats => Or.inl withNats)
+                Source.closedCall_of_le (fun _ _ _ _ _ withNats => Or.inl (Or.inl withNats))
                   (closed _ _ _ _ _ called))
               keeps.keeps keeps.increment keeps.replaceStore keeps.preserveTarget incKeeps
               scalarKeeps usizeKeeps (within := fun _ _ _ => True) refined.and_true arrays nats
@@ -333,13 +333,17 @@ theorem DropsKeeps.readsCallRunNats
                 (fun op _ _ _ _ withNats =>
                   Source.Model.ExactOp.call_of_withNatCalls (op := op) rfl withNats)
                 closed)
+              (TableCallsRefineAt.of_closedCall
+                (fun op _ _ _ _ withNats =>
+                  Source.Model.ByteArrayOp.call_of_withExacts (op := op) rfl (Or.inl withNats))
+                closed)
               rows bodyReady line
               (entries.imp fun _ _ _ _ _ _ _ ran held =>
                 (ran held.1).imp fun _ run => run.of_good (fun _ _ _ holds => holds.1)
                   fun _ _ _ holds => ⟨holds, trivial⟩)
               lets callsPre
               (fun _ _ member =>
-                ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
+                CountedDropReady.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
                   fun holds read lookup => (dropsBig holds member read).2 lookup,
                   fun holds _ decrement => decKeeps holds decrement⟩)
               (ContractLine.readPrefixRest_returnsReady callee.returnTypesReady)

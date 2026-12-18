@@ -32,6 +32,7 @@ import CertiLean.Tactic.Certify.ArrayHeader
 import CertiLean.EndToEnd.Closing.ArrayGroundInitial
 import CertiLean.Tactic.Certify.ContractArray
 import CertiLean.Tactic.Certify.NatClosing
+import CertiLean.Tactic.Certify.ByteArrayClosing
 import CertiLean.Tactic.Certify.OnceInitCalls
 
 /-!
@@ -157,7 +158,10 @@ once reads; else the names of the closed terms read, the kernel costs of `body_r
 the outcome of the cold claim, the statics with whether they are scalar, and whether the body is
 counted. After the cold claim and `refines_initial`, `closed` of the closed terms read adds the
 claim with no premise (`Once.addNoPremiseClaim`), whose cost the outcome adds; after the cold claim
-of an object once read, `closed` of its closed term adds the cold claim at its initializer.
+of an object once read, `closed` of its closed term adds the cold claim at its initializer. At a
+body that is a tree of `cases` with no once read at its head, or whose object once read at its head
+is followed by other once reads, `cases` adds the claim with no premise at the object once reads of
+its leaves.
 -/
 def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.impure)
     (statics : Array (Name × String)) (ns : Name) (f : Name) (onceHeader : Bool) (inputE : Expr)
@@ -165,7 +169,8 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
     (profileE : Expr) (calleeE : Expr) (declarations : Expr) (primitivesE : Expr) (codeE : Expr)
     (headerCalls? : Option Statics.HeaderCalls) (addResidual : Array Expr → String → TermElabM Expr)
     (bodyReadyName : Name) (filtered : Bool) (functionE : Expr) (paramsE : Expr)
-    (refinesName : Name) (closed : List Name → TermElabM KernelCost := fun _ => pure {}) :
+    (refinesName : Name) (closed : List Name → TermElabM KernelCost := fun _ => pure {})
+    (cases : TermElabM KernelCost := pure {}) :
     TermElabM
     (Option (List Name × KernelCost × KernelCost × Once.ColdOutcome × Option (Name × Bool) × Bool)) :=
     withOptions (maxRecDepth.set · recordingRecDepth) do
@@ -230,6 +235,14 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
       let (rest, nextE) := match object? with
         | some (_, _, objectRest, objectNextE) => (objectRest, objectNextE)
         | none => (rest, nextE)
+      -- A body that is a tree of `cases` with no once read at its head, or whose object once
+      -- read at its head is followed by other once reads: the claim with no premise at the
+      -- object once reads of its leaves (`cases`, `Once.addObjectCasesClaim`), whose theorems
+      -- stay, and no cold claim.
+      if chain.isEmpty && ((object?.isNone && (code matches .cases _)) ||
+          (object?.isSome && !(Once.codeReads evaluation.functions rest).isEmpty)) then
+        discard cases
+        return none
       if (chain.isEmpty && object?.isNone) ||
           !(Once.codeReads evaluation.functions rest).isEmpty then
         return none
@@ -515,9 +528,12 @@ any node (the projections the search under the profile of the dispatcher leaves 
 `nat`, the route of the exported `Nat` runtime functions: every hole is a `let` of a call of an
 operation of that table (`natRouteHole`), the body passes `ContractLine.check`, the runtime is
 `EndToEnd.natCallRuntime`, the profile `BodyProfile.natCall`, the route is never counted, and the
-proof is that of `NatExternal.Externals` (`natExternals`). At header rows (`headers`) the body is
-searched over the function map linked with them (`functionsE`, `Closing.Input.linkedFunctions`),
-and a body that the route does not take keeps the residual of the body validator (`none`).
+proof is that of `NatExternal.Externals` (`natExternals`); when every hole reads a byte array
+instead (`byteArrayRouteHole`), the runtime is `EndToEnd.byteArrayCallRuntime`, the profile
+`BodyProfile.byteArrayCall` and the proof that of `ByteArrayCall.Externals`. At header rows
+(`headers`) the body is searched over the function map linked with them (`functionsE`,
+`Closing.Input.linkedFunctions`), and a body that the route does not take keeps the residual of the
+body validator (`none`).
 -/
 def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedHoles : Array Expr)
     (headers : List Calls.HeaderNode) (evaluation : Evaluation) (recording : Recording)
@@ -531,12 +547,13 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
     (f : Name) (filtered : Bool) (header : Bool := false) (nat : Bool := false) :
     TermElabM (Option (Except String (KernelCost × Expr × Bool))) := do
   let statics := closedReads evaluation recording code
+  let bytes := nat && !holes.isEmpty && holes.all byteArrayRouteHole
   unless closeResidual?.isNone && !checkedHoles.isEmpty &&
       (headers.isEmpty || !nat && !header && statics.isEmpty) &&
       (statics.isEmpty || !nat && !header && !countedLine && ArrayHeader.callsArray code) &&
       cellReads.isEmpty && !contractHeader &&
-      holes.all (fun hole => if nat then natRouteHole hole else header || arrayRouteHole hole ||
-        arrayStaticHole statics hole ||
+      holes.all (fun hole => if nat then natRouteHole hole || bytes else
+        header || arrayRouteHole hole || arrayStaticHole statics hole ||
         countedLine && ContractHeader.countStep hole) &&
       (CompCert.V318.Concrete.Runtime.ContractLine.check [] [declaration] code ||
         !nat && countedLine) do
@@ -567,12 +584,15 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
     let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) inputE
     let sameE ← Module.sameInputE inputE programE
     let ghostType := mkConst ``CompCert.V318.Concrete.Runtime.MpzGhost
-    let runtimeName := if nat then ``EndToEnd.natCallRuntime
+    let runtimeName := if bytes then ``EndToEnd.byteArrayCallRuntime
+      else if nat then ``EndToEnd.natCallRuntime
       else if header then ``EndToEnd.headerArrayRuntime else ``EndToEnd.arrayRuntime
-    let profileName := if nat then ``CompCert.V318.Concrete.Runtime.BodyProfile.natCall
+    let profileName := if bytes then ``CompCert.V318.Concrete.Runtime.BodyProfile.byteArrayCall
+      else if nat then ``CompCert.V318.Concrete.Runtime.BodyProfile.natCall
       else if header then ``CompCert.V318.Concrete.Runtime.BodyProfile.headerArray
       else ``CompCert.V318.Concrete.Runtime.BodyProfile.array
-    let profileText := if nat then "BodyProfile.natCall"
+    let profileText := if bytes then "BodyProfile.byteArrayCall"
+      else if nat then "BodyProfile.natCall"
       else if header then "BodyProfile.headerArray" else "BodyProfile.array"
     let idsE ← if header then
         mkProjection
@@ -630,20 +650,23 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
       let value ← instantiateMVars goal
       return (← mkForallFVars #[ghost] type, ← mkLambdaFVars #[ghost] value,
         toString (Body.witnessFormat arrayWitness))
-    let externalsE ← if nat then natExternals programE else arrayExternals programE namesNodupE
+    let externalsE ← if bytes then
+        tableExternals ``Tactic.Certify.ByteArrayCall.Externals ``Source.Model.ByteArrayOp programE
+      else if nat then natExternals programE else arrayExternals programE namesNodupE
     discard <| addResidual #[] witnessText
     let kernel ← addTheorem bodyReadyName type value
       (s!"The body `{ns ++ `code}` of `{f}` is certified over the generated callee of \
         its declaration ({if counted then "`CalleeBodyReadyAt` at `counted = true`"
           else if staticsE?.isSome then s!"`CalleeBodyReadyAt` at the ground statics \
             `{ns ++ `statics}`" else "`CalleeBodyReady`"}), at every ghost `ghost`, for the \
-        runtime `EndToEnd.{if nat then "natCallRuntime" else if header then "headerArrayRuntime"
-          else "arrayRuntime"} \
+        runtime `EndToEnd.{if bytes then "byteArrayCallRuntime" else if nat then "natCallRuntime"
+          else if header then "headerArrayRuntime" else "arrayRuntime"} \
         {ns ++ `program} ghost` of the {if header then "data runtime layers at the \
         generated-main projection identifiers" else "closed theorems"} with \
-        the calls of the contracts of {if nat then "the table of the exported `Nat` runtime \
-          functions" else "the `Array` table"} and the top-half primitives \
-        with the partial applications at the arities of the declaration: one kernel \
+        the calls of the contracts of {if bytes then "the reads of a byte array" else if nat then
+          "the table of the exported `Nat` runtime functions" else "the `Array` table"} and the \
+        top-half primitives with the partial applications at the arities of the declaration: one \
+        kernel \
         evaluation of {if counted then "`BodyModule.validateAt` at `counted = true`"
           else "`BodyModule.validate`"} under the profile `{profileText}` on \
         the witness `{witnessText}` ({if counted then "`BodyModule.validateAt_sound`"

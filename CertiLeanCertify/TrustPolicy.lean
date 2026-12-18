@@ -62,7 +62,7 @@ def json (policy : TrustPolicy) : Json :=
 
 /--
 The line of the plain report that says what `json` says, the names printed by `text`
-(`nameText` in `CertiLeanCertify.Main`).
+(`nameText` in `CertiLeanCertify.Report`).
 -/
 def line (policy : TrustPolicy) (text : Name → String) : String :=
   if policy.standardOnly then

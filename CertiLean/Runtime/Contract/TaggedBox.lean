@@ -34,6 +34,135 @@ open CertiLean.EmitC.SemanticBridge
 namespace LocatedRecursiveWith
 
 /--
+`taggedBoxLet_at` from one source fact to another: at its premises other than `preserves`, with the
+fact `invariant` at the `let` and the fact `nextInvariant` at its continuation, when every
+evaluation of the value of the `let` from a source state of `invariant`, followed by the write of
+the destination, ends in a source state of `nextInvariant` (`letSteps`), a recursive simulation of
+the continuation at `nextInvariant` extends to the `let` at `invariant`. `taggedBoxLet_at` is its
+instance `nextInvariant := invariant`, with `letSteps` from `LetPreservesWith.holds`.
+-/
+theorem taggedBoxLetStep_at
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : CertiLean.Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {resultRelation :
+      ExecResult (CertiLean.Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {returnType : Expr}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {invariant nextInvariant : Option (CertiLean.Runtime.State → Prop)}
+    (preserve :
+      ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+        ⦃state : CertiLean.Runtime.State⦄ ⦃memory laterMemory : Memory.State⦄,
+        good allocation state memory →
+          AllocationStateRelation projectionIds reserved allocation state memory →
+          allocation.Extends laterAllocation → memory.PreservesExistingBlocks laterMemory →
+          good laterAllocation state laterMemory)
+    (write :
+      ∀ ⦃composites assignedComposites : CompositeEnvironment⦄
+        ⦃locals : ClightSemantics.LocalEnvironmentData Block⦄ ⦃allocation : BlockAllocation⦄
+        ⦃state : CertiLean.Runtime.State⦄ ⦃memory laterMemory : Memory.State⦄
+        ⦃fvarId : FVarId⦄ ⦃value : CertiLean.Runtime.Value⦄ ⦃identifier : Clight.Ident⦄
+        ⦃block : Block⦄ ⦃localType assignedType : Clight.CType⦄ ⦃offset : Offset⦄
+        ⦃bitfield : Bitfield⦄ ⦃assigned : Value⦄,
+        good allocation state memory →
+          GeneratedFunctionStateRelation projectionIds composites locals allocation
+            (state.write fvarId value) laterMemory →
+          locals identifier = some (block, localType) →
+          Memory.assignLocation assignedComposites assignedType memory block offset bitfield
+              assigned = some laterMemory →
+          good allocation (state.write fvarId value) laterMemory)
+    (includes : ScalarBoxingRuntimeLayer.Includes runtime)
+    (scalarBoxHeader :
+      ∀ type : Correspondence.ScalarBoxingType,
+        Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate
+          LP64ClightContext.context runtimeHeader type)
+    (checkedProgramInput : program.input = certified.program)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    (boxingRefinement : CertiLean.Runtime.BoxingRefinement primitives)
+    (littleEndian : primitives.byteOrder = .little)
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+    {sourceType : Expr}
+    {valueId : FVarId}
+    (valueShape : declaration.value = .box sourceType valueId)
+    (tagged : taggedBoxType? sourceType = true)
+    (letSteps :
+      ∀ ⦃state evaluatedState : CertiLean.Runtime.State⦄ ⦃value : CertiLean.Runtime.Value⦄,
+        InvariantHolds invariant state →
+          EvalLet (CertiLean.Runtime.model primitives) state declaration.type declaration.value
+              evaluatedState value →
+            InvariantHolds nextInvariant
+              ((CertiLean.Runtime.model primitives).write evaluatedState declaration.fvarId
+                value))
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) nextInvariant program runtime
+        primitives projectionIds directContext lowered functionContinuation executionContinuation
+        targetLocals rootAllocation sourceJoins sourceResult resultRelation next [] none
+        [good]) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) invariant program runtime
+      primitives projectionIds directContext lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
+      [] none [good] := by
+  have runtime_eq := ScalarBoxingRuntimeLayer.extend_eq_of_includes includes
+  revert functionContinuation executionContinuation targetLocals resultRelation functionNames
+    nextRecursive
+  rw [← runtime_eq]
+  intro functionContinuation executionContinuation targetLocals resultRelation functionNames
+    nextRecursive
+  exact LocatedRecursiveWith.intro_entryPremise
+    fun premises located tied typed holds rootExtension preserved execution =>
+      LocatedEntryRelation.boxLetSimulation (certified := certified) scalarBoxHeader
+        checkedProgramInput functionNames boxingRefinement littleEndian valueShape located typed
+        execution fun boxExecution type_eq childLocated childTyped nextExecution => by
+          have childHolds := letSteps holds boxExecution.sourceEvaluation
+          have unchanged :=
+            state_eq_of_taggedBoxType (by rw [type_eq]; exact tagged)
+              boxExecution.concreteEvaluation
+          subst unchanged
+          exact nextRecursive.elim_entryPremise premises childLocated
+            (write
+              (preserve tied located.entry.invariant.state.runtime
+                boxExecution.targetExecution.runtimeOutcome.allocationExtension
+                boxExecution.targetExecution.runtimeOutcome.preservation)
+              boxExecution.targetExecution.finalRelation
+              boxExecution.targetExecution.destinationLookup
+              boxExecution.targetExecution.assignment)
+            childTyped childHolds
+            (rootExtension.trans boxExecution.targetExecution.runtimeOutcome.allocationExtension)
+            ((preserved.existing premises
+                boxExecution.targetExecution.runtimeOutcome.preservation).assignLocation
+              premises boxExecution.targetExecution.destinationLookup
+              boxExecution.targetExecution.assignment)
+            nextExecution
+
+/--
 **A tagged box `let` at an entry premise kept by the steps that keep the source state.** A `let x :=
 box y` of a scalar type whose box is the tagged word of the value (`taggedBoxType?`: `UInt8`,
 `UInt16`, `UInt32`) extends a recursive simulation of its continuation `next` at the root frame
@@ -44,6 +173,7 @@ the source state is unchanged (`state_eq_of_taggedBoxType`), the call of the `le
 keeps every existing block (`preserve`, the law `TieKeeps.preserve`) and the store of the result
 assigns a local block (`write`, the law `TieKeeps.write`). The laws are premises, so that the
 instance at the counts (`TieKeeps.preserveCounts`, `TieKeeps.writeCounts`) is the same lemma.
+It is `taggedBoxLetStep_at` at `nextInvariant := invariant`.
 -/
 theorem taggedBoxLet_at
     {moduleName : Name}
@@ -126,38 +256,10 @@ theorem taggedBoxLet_at
     LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) invariant program runtime
       primitives projectionIds directContext lowered functionContinuation executionContinuation
       targetLocals rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
-      [] none [good] := by
-  have runtime_eq := ScalarBoxingRuntimeLayer.extend_eq_of_includes includes
-  revert functionContinuation executionContinuation targetLocals resultRelation functionNames
-    nextRecursive
-  rw [← runtime_eq]
-  intro functionContinuation executionContinuation targetLocals resultRelation functionNames
-    nextRecursive
-  exact LocatedRecursiveWith.intro_entryPremise
-    fun premises located tied typed holds rootExtension preserved execution =>
-      LocatedEntryRelation.boxLetSimulation (certified := certified) scalarBoxHeader
-        checkedProgramInput functionNames boxingRefinement littleEndian valueShape located typed
-        execution fun boxExecution type_eq childLocated childTyped nextExecution => by
-          have childHolds := preserves.holds holds boxExecution.sourceEvaluation
-          have unchanged :=
-            state_eq_of_taggedBoxType (by rw [type_eq]; exact tagged)
-              boxExecution.concreteEvaluation
-          subst unchanged
-          exact nextRecursive.elim_entryPremise premises childLocated
-            (write
-              (preserve tied located.entry.invariant.state.runtime
-                boxExecution.targetExecution.runtimeOutcome.allocationExtension
-                boxExecution.targetExecution.runtimeOutcome.preservation)
-              boxExecution.targetExecution.finalRelation
-              boxExecution.targetExecution.destinationLookup
-              boxExecution.targetExecution.assignment)
-            childTyped childHolds
-            (rootExtension.trans boxExecution.targetExecution.runtimeOutcome.allocationExtension)
-            ((preserved.existing premises
-                boxExecution.targetExecution.runtimeOutcome.preservation).assignLocation
-              premises boxExecution.targetExecution.destinationLookup
-              boxExecution.targetExecution.assignment)
-            nextExecution
+      [] none [good] :=
+  taggedBoxLetStep_at preserve write includes scalarBoxHeader checkedProgramInput functionNames
+    boxingRefinement littleEndian valueShape tagged
+    (fun _ _ _ holds step => preserves.holds holds step) nextRecursive
 
 end LocatedRecursiveWith
 

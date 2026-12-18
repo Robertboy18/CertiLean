@@ -19,9 +19,12 @@ of such modules, for every program, module, premise and pair of tables:
   read names keep the state.
 * `CoveredCallAbove above projectionIds signature values state finalState result`: the outcome
   `CoveredCall` of a call, with the top-level counted call from the caller worlds with `above` and
-  valid reserved blocks (`CountedClightCallReturnAt`) in place of every caller world.
+  valid reserved blocks (`CountedClightCallReturnAt`) in place of every caller world, from the
+  arguments of the non-void parameters (`nonvoidEntries`).
+* `CoveredCallAbove.allArguments`: the same outcome with the counted call from all the arguments.
 * `CoveredCallRunsAbove.of_calls`: calls of the signatures with the outcome `CoveredCallAbove` are
-  `CoveredCallRunsAbove above` (`CountedClightCallReturnAt.callRunAbove`).
+  `CoveredCallRunsAbove above` (`CoveredCallAbove.allArguments`,
+  `CountedClightCallReturnAt.callRunAbove`).
 * `CoveredReadModule above projectionIds primitives P signatures pointers cells value`: the
   premises of `CoveredModule` with `CoveredReadReady` bodies at the tables, `above` passing to
   later worlds and larger reserved sets and placing the tables at every callee, the calls of the
@@ -131,12 +134,54 @@ theorem CoveredReadReady.returns
 
 /-- The outcome of a covered call from the caller worlds of `above`: `CoveredCall` with the
 top-level counted call of the generated function from the caller worlds with `above` and valid
-reserved blocks (`CountedClightCallReturnAt`). -/
+reserved blocks (`CountedClightCallReturnAt`), from the Clight values of the arguments of the
+non-void parameters (`nonvoidEntries`), so that it says something also when a parameter is void. -/
 def CoveredCallAbove (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
     (projectionIds : ProjectionHeaderClight.Identifiers)
     (signature : CountedSignature certified program runtime)
     (values : List CertiLean.Runtime.Value) (state finalState : CertiLean.Runtime.State)
     (result : CertiLean.Runtime.Value) : Prop :=
+  (∀ fvarId, finalState.read fvarId = state.read fvarId) ∧
+    ∀ frame : List CertiLean.Runtime.Value,
+      CertiLean.Source.Ownership.Invariant.Entry
+          (CertiLean.Runtime.ownedArguments
+            (signature.callee.declaration.params.toList.map (·.borrow)) values ++ frame)
+          state state →
+      CertiLean.Source.Ownership.Invariant.ChildrenPresent state ∧ state.CascadeHeap →
+      (∀ address, CertiLean.Runtime.Value.heap address ∈ values →
+        (state.heap address).isSome) →
+      (ParametersTyped signature.callee.declaration.params.toList values →
+        ∀ headroom, 1 + (headroom + signature.cost) < 2 ^ 31 →
+          CountedClightCallReturnAt
+            (fun reserved allocation memory =>
+              above reserved allocation memory ∧
+                ∀ block, reserved block → memory.validBlock block)
+            program runtime projectionIds signature.callee.lowered.function
+            (GeneratedValueType · signature.callee.declaration.type) (headroom + signature.cost)
+            headroom (nonvoidEntries signature.callee.declaration.params.toList values) state
+            finalState result) ∧
+      ∀ headroom, CountsFit (headroom + signature.cost) state →
+        CertiLean.Runtime.ObjectArgumentsBoxed
+          (signature.callee.declaration.params.toList.map fun parameter =>
+            Direct.isObjectType parameter.type) values →
+        1 + (headroom + signature.cost) < 2 ^ 31 →
+        CertiLean.Source.Ownership.Invariant.Entry (result :: frame) finalState finalState ∧
+          CertiLean.Source.Ownership.Invariant.ChildrenPresent finalState ∧
+          finalState.CascadeHeap ∧ CountsFit headroom finalState ∧
+          (Direct.isObjectType signature.callee.declaration.type = true →
+            ∀ scalar, result ≠ .scalar scalar)
+
+/-- **The outcome of a covered call from all the arguments.** `CoveredCallAbove above` with the
+counted call from the Clight values of all the arguments (`CountedClightCallReturnAt.allArguments`):
+typed arguments are one per parameter, and the lowered function has one parameter per non-void
+parameter (`GeneratedCallee.parameters_length`). This is the outcome of the covered calls before it
+named the arguments of the non-void parameters; at a void parameter it holds of every function. -/
+theorem CoveredCallAbove.allArguments
+    {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {signature : CountedSignature certified program runtime}
+    {values : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value}
+    (covered : CoveredCallAbove above projectionIds signature values state finalState result) :
   (∀ fvarId, finalState.read fvarId = state.read fvarId) ∧
     ∀ frame : List CertiLean.Runtime.Value,
       CertiLean.Source.Ownership.Invariant.Entry
@@ -164,11 +209,21 @@ def CoveredCallAbove (above : (Block → Prop) → BlockAllocation → Memory.St
           CertiLean.Source.Ownership.Invariant.ChildrenPresent finalState ∧
           finalState.CascadeHeap ∧ CountsFit headroom finalState ∧
           (Direct.isObjectType signature.callee.declaration.type = true →
-            ∀ scalar, result ≠ .scalar scalar)
+            ∀ scalar, result ≠ .scalar scalar) :=
+  ⟨covered.1, fun frame entry scope allocated =>
+    let call := covered.2 frame entry scope allocated
+    ⟨fun typed headroom bounded =>
+      (call.1 typed headroom bounded).allArguments
+        (ParametersTyped.rec (motive := fun parameters arguments _ =>
+            parameters.length = arguments.length) rfl
+          (fun _ _ length => congrArg (· + 1) length) typed)
+        signature.callee.parameters_length,
+      call.2⟩⟩
 
 /-- The calls by `primitives.call` of the names of `signatures` are `CoveredCallRunsAbove above`
 when every call of a name that `signatures` maps to `signature` has the outcome
-`CoveredCallAbove above` of `signature` (`CountedClightCallReturnAt.callRunAbove`). -/
+`CoveredCallAbove above` of `signature` (`CoveredCallAbove.allArguments`,
+`CountedClightCallReturnAt.callRunAbove`). -/
 theorem CoveredCallRunsAbove.of_calls
     {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
     {signatures : Name → Option (CountedSignature certified program runtime)}
@@ -181,7 +236,7 @@ theorem CoveredCallRunsAbove.of_calls
         CoveredCallAbove above projectionIds signature values state finalState result) :
     CoveredCallRunsAbove above program runtime projectionIds primitives signatures where
   run := fun signature_eq typed entry scope allocated call =>
-    let ⟨reads, covered⟩ := calls signature_eq call
+    let ⟨reads, covered⟩ := (calls signature_eq call).allArguments
     ⟨reads, fun headroom bounded =>
       ((covered _ entry scope allocated).1 typed headroom bounded).callRunAbove
         fun _ _ _ holds valid => ⟨holds, valid⟩⟩

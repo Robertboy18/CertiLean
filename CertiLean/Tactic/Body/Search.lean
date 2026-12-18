@@ -25,8 +25,8 @@ The tactic has two parts:
   `let` of the name of the once target `i` of `module` (`onceNames`), `read` for a
   `let` of another name that `BodyModule.checkGroundRead` takes from the ground statics of `module`
   (without a call table, a name of `staticNames`), `arrayCall` for a `let` of a call of an
-  operation of the `Array` table or of the table of the exported `Nat` runtime functions that
-  passes `BodyProfile.checkArrayCall` (with node checks only),
+  operation of the `Array` table, of the table of the exported `Nat` runtime functions or of the
+  reads of a byte array that passes `BodyProfile.checkArrayCall` (with node checks only),
   `rc` for an `inc` or a `dec`, `cases` with one
   witness per alternative, and `hole` for every other node. Names and positions are read from the
   reduced terms, not searched as strings.
@@ -236,7 +236,8 @@ partial def search (context : SearchContext) (code : Expr) :
             unless context.checkNodes &&
                 (Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name ++
                   Source.Model.NatCallOp.all.map Source.Model.NatCallOp.name ++
-                  [``getObjTagNat]).contains name do
+                  ``getObjTagNat :: Source.Model.ByteArrayOp.all.map
+                    Source.Model.ByteArrayOp.name).contains name do
               return ← groundRead
             let checked ← mkAppM ``BodyProfile.checkArrayCallWithPresented
               #[context.profile, toExpr context.counted, toExpr context.drops,

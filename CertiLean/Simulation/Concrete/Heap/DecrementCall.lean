@@ -30,8 +30,10 @@ reference-count layer (`RefCountRuntimeLayer.Includes`), whose rules are `Call.t
   constructor or of single-threaded count `1` with a `ReleaseReadyExcept cells` worklist, so that
   its release may free fields whose count reaches zero; the held-out `cells` are reuse cells whose
   references to the objects the release reaches are not counted, and at the default `cells := []`
-  the worklist is `ReleaseReady`. `DecrementKept x` gives it (`DecrementKept.decrementReady`), and
-  so do owned locals `OwnedLocalsReady` of which `x` is one (`DecrementReady.of_ownedLocalsReady`).
+  the worklist is `ReleaseReady`; with the flags `closures`, `bigs` and `scalars` (default `false`)
+  the release may also reach closures, big numbers, strings and scalar arrays. `DecrementKept x`
+  gives it (`DecrementKept.decrementReady`), and so do owned locals `OwnedLocalsReady` of which `x`
+  is one (`DecrementReady.of_ownedLocalsReady`).
 * `LocatedEntryRelation.countedDecCallRecursive`: the step at `CountedLocatedRecursiveWith`, at
   every result relation, headroom, frame and pair of facts, when every state of the fact is
   `DecrementReady x cells` (`live`), for every list `cells`; the object at the address of `x` is
@@ -196,22 +198,25 @@ theorem DecrementKept.of_pairCell {objectId fieldId : FVarId} {fieldCount : Nat}
   exact ⟨objectFields, usizeFields, scalarBytes, payload, kept⟩
 
 /--
-`DecrementReady objectId source closures cells`: when `source` binds `objectId` to a heap object
-at a final count (single-threaded or thread-shared `1`), either the object is a constructor whose
-object fields the source release keeps alive (`KeptFields`), or its count is single-threaded `1`
-and its worklist `[.heap address]` is `ReleaseReadyExcept cells ... closures` (every object that
-the release reaches is outside `cells` and is uncounted or a single-threaded constructor, or when
-`closures = true` a closure, whose count covers the references to it from the worklist and from
-the objects outside `cells`), so that the release may free the fields whose count reaches zero.
+`DecrementReady objectId source closures cells bigs scalars`: when `source` binds `objectId` to
+a heap object at a final count (single-threaded or thread-shared `1`), either the object is a
+constructor whose object fields the source release keeps alive (`KeptFields`), or its count is
+single-threaded `1` and its worklist `[.heap address]` is `ReleaseReadyExcept cells ... closures`
+(every object that the release reaches is outside `cells` and is uncounted or a single-threaded
+constructor, or when `closures = true` a closure, whose count covers the references to it from the
+worklist and from the objects outside `cells`), so that the release may free the fields whose
+count reaches zero.
 The held-out `cells` are reuse cells, which still name their fields until they are freed.
-`closures` defaults to `false`; at the default `cells := []` the worklist is `ReleaseReady`
-(`ReleaseReadyExcept.nil_iff`). These are the states at which the final `dec` of `objectId` has a
-counted step (`LocatedEntryRelation.countedDecCallRecursive`). `DecrementKept objectId` gives it
+With the flags `bigs` and `scalars` the release may also reach big numbers, strings and scalar
+arrays (`ReleaseReadyExcept cells ... closures bigs scalars`). The three flags default to `false`;
+at the default `cells := []` the worklist is `ReleaseReady` (`ReleaseReadyExcept.nil_iff`).
+These are the states at which the final `dec` of `objectId` has a counted step
+(`LocatedEntryRelation.countedDecCallRecursive`). `DecrementKept objectId` gives it
 (`DecrementKept.decrementReady`), and so does `OwnedLocalsReady` with `objectId` owned
 (`DecrementReady.of_ownedLocalsReady`).
 -/
 def DecrementReady (objectId : FVarId) (source : Runtime.State) (closures : Bool := false)
-    (cells : List CertiLean.Runtime.Address := []) : Prop :=
+    (cells : List CertiLean.Runtime.Address := []) (bigs scalars : Bool := false) : Prop :=
   ∀ {address : CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject},
     source.read objectId = some (.heap address) → source.heap address = some object →
       object.header.references.Final →
@@ -219,20 +224,21 @@ def DecrementReady (objectId : FVarId) (source : Runtime.State) (closures : Bool
           object.payload = .constructor objectFields usizeFields scalarBytes ∧
             CertiLean.Runtime.KeptFields source objectFields) ∨
           (object.header.references = .singleThreaded 1 ∧
-            CertiLean.Runtime.ReleaseReadyExcept cells source [.heap address] closures)
+            CertiLean.Runtime.ReleaseReadyExcept cells source [.heap address] closures bigs
+              scalars)
 
 /-- A state that is `DecrementKept objectId` is `DecrementReady objectId`. -/
 theorem DecrementKept.decrementReady {objectId : FVarId} {source : Runtime.State}
     (kept : DecrementKept objectId source) : DecrementReady objectId source :=
   fun read lookup final => .inl (kept read lookup final)
 
-/-- Owned locals that are `OwnedLocalsReady` are `DecrementReady`: the object of an owned local
-is single-threaded, so at a final count it has count `1`, and its worklist is `ReleaseReady`
-(`LocalsReady.releaseReady`). -/
-theorem DecrementReady.of_ownedLocalsReady {closures : Bool} {owned borrowed : List FVarId}
-    {objectId : FVarId} {source : Runtime.State}
-    (ready : CertiLean.Runtime.OwnedLocalsReady owned borrowed source closures)
-    (member : objectId ∈ owned) : DecrementReady objectId source closures := by
+/-- Owned locals that are `OwnedLocalsReady` are `DecrementReady`, at every value of the flags
+`closures`, `bigs` and `scalars`: the object of an owned local is single-threaded, so at a final
+count it has count `1`, and its worklist is `ReleaseReady` (`LocalsReady.releaseReady`). -/
+theorem DecrementReady.of_ownedLocalsReady {closures bigs scalars : Bool}
+    {owned borrowed : List FVarId} {objectId : FVarId} {source : Runtime.State}
+    (ready : CertiLean.Runtime.OwnedLocalsReady owned borrowed source closures bigs scalars)
+    (member : objectId ∈ owned) : DecrementReady objectId source closures [] bigs scalars := by
   intro address object read lookup final
   obtain ⟨found, references, foundLookup, single⟩ := ready.single member read
   obtain rfl := Option.some.inj (foundLookup.symm.trans lookup)
@@ -255,13 +261,16 @@ block, when its address is below `allocation.sourceNext`, has the header of a bi
 (`MpzHeader`), which the deletion loop of `lean_dec_ref_cold` frees with `lean_del_core`. With the
 flag `bigs` (default `false`) the release of an object of count 1 may also reach big numbers
 (`ReleaseReadyExcept cells source [.heap address] closures bigs`), and then every big number of the
-heap has its header (`MpzHeaders`). These are the states at which the final `dec` of `objectId` has
-a counted step through `lean_dec` or `lean_dec_ref`
+heap has its header (`MpzHeaders`); with the flag `scalars` (default `false`) it may also reach
+strings and scalar arrays (`ReleaseReadyExcept ... closures bigs scalars`), whose headers the
+counted step asks of its entry premise. These are the states at which the final `dec` of
+`objectId` has a counted step through `lean_dec` or `lean_dec_ref`
 (`LocatedEntryRelation.countedDecCallAtRecursiveWith`).
 -/
 def DecrementReadyAt (objectId : FVarId) (allocation : BlockAllocation) (source : Runtime.State)
     (memory : Memory.State) (closures : Bool := false)
-    (cells : List CertiLean.Runtime.Address := []) (bigs : Bool := false) : Prop :=
+    (cells : List CertiLean.Runtime.Address := []) (bigs : Bool := false)
+    (scalars : Bool := false) : Prop :=
   ∀ {address : CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject},
     source.read objectId = some (.heap address) → source.heap address = some object →
       object.header.references.Final →
@@ -269,20 +278,23 @@ def DecrementReadyAt (objectId : FVarId) (allocation : BlockAllocation) (source 
           object.payload = .constructor objectFields usizeFields scalarBytes ∧
             CertiLean.Runtime.KeptFields source objectFields) ∨
           (object.header.references = .singleThreaded 1 ∧
-            CertiLean.Runtime.ReleaseReadyExcept cells source [.heap address] closures bigs ∧
+            CertiLean.Runtime.ReleaseReadyExcept cells source [.heap address] closures bigs
+                scalars ∧
               (bigs = true → MpzHeaders allocation source memory)) ∨
           ((∃ value, object.payload = .mpz value) ∧
             (address < allocation.sourceNext → MpzHeader memory (allocation.embedding address)))
 
 /-- A state that is `DecrementReady objectId` is `DecrementReadyAt objectId` at every world and
-target memory. -/
-theorem DecrementReady.readyAt {objectId : FVarId} {source : Runtime.State} {closures : Bool}
-    {cells : List CertiLean.Runtime.Address}
-    (ready : DecrementReady objectId source closures cells) (allocation : BlockAllocation)
-    (memory : Memory.State) :
-    DecrementReadyAt objectId allocation source memory closures cells :=
+target memory, at the same flags, when with `bigs = true` every big number of the heap has its
+header (`headers`, which at the default `bigs := false` is `nofun`). -/
+theorem DecrementReady.readyAt {objectId : FVarId} {source : Runtime.State}
+    {closures bigs scalars : Bool} {cells : List CertiLean.Runtime.Address}
+    (ready : DecrementReady objectId source closures cells bigs scalars)
+    (allocation : BlockAllocation) (memory : Memory.State)
+    (headers : bigs = true → MpzHeaders allocation source memory := by nofun) :
+    DecrementReadyAt objectId allocation source memory closures cells bigs scalars :=
   fun read lookup final =>
-    (ready read lookup final).imp_right fun released => .inl ⟨released.1, released.2, nofun⟩
+    (ready read lookup final).imp_right fun released => .inl ⟨released.1, released.2, headers⟩
 
 namespace LocatedEntryRelation
 
@@ -331,7 +343,9 @@ every list `cells` of held-out reuse cells: besides the cases of `DecrementReady
 object of `x` at a final count may be a big number whose block has the header of a big number; its
 target call is `Call.heapDec` with the cold release, whose
 deletion loop frees the block with `lean_del_core` (`exists_finalReleaseStep_of_mpz`); with
-`bigs = true` the release of an object of count 1 may free big numbers too (`exists_coldRelease`).
+`bigs = true` the release of an object of count 1 may free big numbers too (`exists_coldRelease`),
+and with `scalars = true` strings and scalar arrays, when `extra` gives the headers of their kinds
+at the blocks of the counted ones (`scalarHeaders`, closed by `nofun` at `scalars = false`).
 `closureHeap` is the premise of `countedDecCallRecursiveWith`, and so are the others. It holds for
 every program, function, continuation, result relation and following Clight code
 (`clightTail`).
@@ -344,12 +358,12 @@ theorem countedDecCallAtRecursiveWith
     {root : Option LexicalRoot} {clightTail : List Clight.Statement}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
-    {closures bigs : Bool}
+    {closures bigs scalars : Bool}
     {cells : List CertiLean.Runtime.Address}
     (live :
       ∀ {allocation : BlockAllocation} {source : Runtime.State} {memory : Memory.State},
         fact source → extra allocation source memory →
-          DecrementReadyAt objectId allocation source memory closures cells bigs)
+          DecrementReadyAt objectId allocation source memory closures cells bigs scalars)
     (includes : RefCountRuntimeLayer.Includes runtime)
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
@@ -379,7 +393,12 @@ theorem countedDecCallAtRecursiveWith
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
         next clightTail root
         (entryPremises :=
-          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra]))
+    (scalarHeaders :
+      scalars = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
+        {memory : Memory.State}, extra allocation source memory →
+          PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory := by
+      nofun) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation sourceJoins sourceResult resultRelation
@@ -528,6 +547,7 @@ theorem countedDecCallAtRecursiveWith
               _, _⟩ :=
             relation.exists_coldRelease counts lookup single releaseReady release
               (fun freed => closureHeap freed extraHolds) headers
+              (fun scalar => scalarHeaders scalar extraHolds)
           have preservation := Memory.State.PreservesExistingBlocks.refl cascadeMemory
           obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
             cascadeRelation.preserveTarget preservation

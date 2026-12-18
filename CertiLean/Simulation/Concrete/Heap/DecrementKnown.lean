@@ -23,9 +23,9 @@ reference-count layer (`RefCountRuntimeLayer.Includes`), whose rules are
 * `OwnershipDecrementExecution.selectedExternal_known_eq`: the external payload that the header
   declaration resolves to is `RefCountRuntimeLayer.knownExternal`;
 * `ReleaseReady.of_ownedLocalsCoveredWith`: the worklist of the object of an owned local of
-  `OwnedLocalsCovered` is `ReleaseReady` at the flags `closures` and `bigs`, at every count, when
-  the objects that the owned locals reach are uncounted or single-threaded with a payload of
-  `Payload.Cascades closures bigs`;
+  `OwnedLocalsCovered` is `ReleaseReady` at the flags `closures`, `bigs` and `scalars`, at every
+  count, when the objects that the owned locals reach are uncounted or single-threaded with a
+  payload of `Payload.Cascades closures bigs scalars`;
 * `ReleaseReady.of_kindHeap`: its case of a heap with present synchronous children
   (`ChildrenPresent`) whose objects satisfy `State.KindHeap kind`, at every payload kind that the
   cascade frees at the flags; `ReleaseReady.of_cascadeHeap` is its case of the heap scope
@@ -141,11 +141,13 @@ theorem _root_.CertiLean.EmitC.OwnershipDecrementExecution.selectedExternal_know
       RefCountRuntimeLayer.knownExternal LP64ClightContext.context := rfl
 
 /-- The worklist of the object of an owned local of `OwnedLocalsCovered` is `ReleaseReady` at the
-flags `closures` and `bigs`, at every count, when every object that the owned locals reach is
-uncounted or single-threaded with a payload of `Payload.Cascades closures bigs`: the counts cover
-the owned values and the synchronous heap edges, among which are the references from constructor
-fields and closure arguments (`State.heapRefs_le_heapOwnedCount`). -/
-theorem _root_.CertiLean.Runtime.ReleaseReady.of_ownedLocalsCoveredWith {closures bigs : Bool}
+flags `closures`, `bigs` and `scalars`, at every count, when every object that the owned locals
+reach is uncounted or single-threaded with a payload of `Payload.Cascades closures bigs scalars`:
+the counts cover the owned values and the synchronous heap edges, among which are the references
+from constructor fields and closure arguments (`State.heapRefs_le_heapOwnedCount`); a string or a
+scalar array names nothing. -/
+theorem _root_.CertiLean.Runtime.ReleaseReady.of_ownedLocalsCoveredWith
+    {closures bigs scalars : Bool}
     {frame : List CertiLean.Runtime.Value} {owned : List FVarId} {objectId : FVarId}
     {source : CertiLean.Runtime.State} {address : CertiLean.Runtime.Address}
     (ready : CertiLean.Runtime.OwnedLocalsCovered frame owned source)
@@ -155,8 +157,8 @@ theorem _root_.CertiLean.Runtime.ReleaseReady.of_ownedLocalsCoveredWith {closure
         ∃ object, source.heap address = some object ∧
           (object.header.references = .uncounted ∨
             ∃ references, object.header.references = .singleThreaded references ∧
-              object.payload.Cascades closures bigs)) :
-    CertiLean.Runtime.ReleaseReady source [.heap address] closures bigs := by
+              object.payload.Cascades closures bigs scalars)) :
+    CertiLean.Runtime.ReleaseReady source [.heap address] closures bigs scalars := by
   have root : CertiLean.Runtime.Value.heap address ∈ owned.filterMap source.read :=
     List.mem_filterMap.mpr ⟨objectId, member, read⟩
   intro reached reaches
@@ -183,7 +185,7 @@ theorem _root_.CertiLean.Runtime.ReleaseReady.of_ownedLocalsCoveredWith {closure
     omega
 
 /-- The worklist of the object of an owned local of `OwnedLocalsCovered` is `ReleaseReady` at the
-flags `closures` and `bigs` in a heap whose objects have present synchronous children
+flags `closures`, `bigs` and `scalars` in a heap whose objects have present synchronous children
 (`Source.Ownership.Invariant.ChildrenPresent`) and satisfy `State.KindHeap kind`, at every payload
 kind `kind` whose payloads the release cascade frees at these flags (`cascades`,
 `Payload.Cascades`): every object that the owned locals reach is allocated, so
@@ -191,13 +193,13 @@ kind `kind` whose payloads the release cascade frees at these flags (`cascades`,
 theorem _root_.CertiLean.Runtime.ReleaseReady.of_kindHeap
     {frame : List CertiLean.Runtime.Value} {owned : List FVarId} {objectId : FVarId}
     {source : CertiLean.Runtime.State} {address : CertiLean.Runtime.Address}
-    {kind : CertiLean.Runtime.Payload → Prop} {closures bigs : Bool}
+    {kind : CertiLean.Runtime.Payload → Prop} {closures bigs scalars : Bool}
     (ready : CertiLean.Runtime.OwnedLocalsCovered frame owned source)
     (member : objectId ∈ owned) (read : source.read objectId = some (.heap address))
     (children : CertiLean.Source.Ownership.Invariant.ChildrenPresent source)
     (heap : source.KindHeap kind)
-    (cascades : ∀ payload, kind payload → payload.Cascades closures bigs) :
-    CertiLean.Runtime.ReleaseReady source [.heap address] closures bigs :=
+    (cascades : ∀ payload, kind payload → payload.Cascades closures bigs scalars) :
+    CertiLean.Runtime.ReleaseReady source [.heap address] closures bigs scalars :=
   CertiLean.Runtime.ReleaseReady.of_ownedLocalsCoveredWith ready member read
     fun reached reaches => by
       have present : (source.heap reached).isSome :=

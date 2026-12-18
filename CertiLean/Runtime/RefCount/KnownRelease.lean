@@ -51,7 +51,8 @@ theorem State.unnamed_of_heapRefs {state : State} {address : Address}
     (bounded : state.HeapBelowNext) (zero : state.heapRefs address = 0) :
     state.Unnamed address := by
   intro holder object lookup
-  have bound := State.refsTo_le_heapRefs (address := address) lookup (bounded _ _ lookup)
+  have bound := State.refsTo_le_heapRefs (arrays := false) (address := address) lookup
+    (bounded _ _ lookup)
   rw [zero] at bound
   omega
 

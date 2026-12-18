@@ -832,17 +832,18 @@ include valueShape valueTyped surfaceEmission slotLowering readName notCurrent i
     referenceMode parameters onceResolution cellIdentifiers slotResolution cellResolution
     initResolution notLocal namesNodup onceMember separated stateOffset filled reads preserves
 
+omit preserves in
 /--
-`onceReadLet` at the entry premises `premise` and `nextPremise`: from the premises of
-`onceReadLet`, a recursive simulation `LocatedRecursiveWith` of the continuation `next` at the
-entry premise `nextPremise` extends to the `let` at `premise`, when the warm path of the call keeps
-`premise` (`callKeeps`: from a related world, source state and memory to every world that extends
-it, at the same source state, and every memory that keeps its existing blocks) and the store of the
-read value takes `premise` to `nextPremise` (`storeKeeps`: from the world, the source state and the
-memory after the call of a `LetCallOutcome` to its final memory and the source state with the value
-written).
+`onceReadLet_entryPremise` from one source fact to another: at its premises other than
+`preserves`, with the fact `invariant` at the `let` and the fact `nextInvariant` at its
+continuation, when every evaluation of the value of the `let` from a source state of `invariant`,
+followed by the write of the destination, ends in a source state of `nextInvariant` (`letSteps`), a
+recursive simulation of the continuation at `nextInvariant` and the entry premise `nextPremise`
+extends to the `let` at `invariant` and the entry premise `premise`. `onceReadLet_entryPremise` is
+its instance `nextInvariant := invariant`, with `letSteps` from `LetPreservesWith.holds`.
 -/
-theorem onceReadLet_entryPremise
+theorem onceReadLetStep_entryPremise
+    {nextInvariant : Option (Runtime.State → Prop)}
     {premise nextPremise : BlockAllocation → Runtime.State → Memory.State → Prop}
     (callKeeps :
       ∀ ⦃allocation laterAllocation : BlockAllocation⦄ ⦃sourceState : Runtime.State⦄
@@ -861,9 +862,16 @@ theorem onceReadLet_entryPremise
         premise outcome.laterAllocation sourceState outcome.callMemory →
           nextPremise outcome.laterAllocation (sourceState.write declaration.fvarId value)
             outcome.finalMemory)
+    (letSteps :
+      ∀ ⦃state evaluatedState : Runtime.State⦄ ⦃value : Runtime.Value⦄,
+        InvariantHolds invariant state →
+          EvalLet (Runtime.model primitives) state declaration.type declaration.value
+              evaluatedState value →
+            InvariantHolds nextInvariant
+              ((Runtime.model primitives).write evaluatedState declaration.fvarId value))
     (nextRecursive :
-      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
-        lowered functionContinuation executionContinuation targetLocals rootAllocation
+      LocatedRecursiveWith frame nextInvariant program runtime primitives projectionIds
+        directContext lowered functionContinuation executionContinuation targetLocals rootAllocation
         sourceJoins sourceResult resultRelation next clightTail root [nextPremise]) :
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation
@@ -991,7 +999,7 @@ theorem onceReadLet_entryPremise
     obtain ⟨child⟩ :=
       nextRecursive.elim_entryPremise premises childLocated
         (storeKeeps outcome (callKeeps relation extension callPreservation entryHolds))
-        childTyped (preserves.holds holds valueStep)
+        childTyped (letSteps holds valueStep)
         (rootExtension.trans extension)
         ((preserved.existing premises callPreservation).assignLocation
           (assignedMemory := finalMemory) premises destinationLookup concreteAssignment)
@@ -1021,6 +1029,50 @@ theorem onceReadLet_entryPremise
         (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
         (emitBasicBlock_let_singleton notTail emission child.simulation.emission) lowering run
         (by simp)⟩
+
+/--
+`onceReadLet` at the entry premises `premise` and `nextPremise`: from the premises of
+`onceReadLet`, a recursive simulation `LocatedRecursiveWith` of the continuation `next` at the
+entry premise `nextPremise` extends to the `let` at `premise`, when the warm path of the call keeps
+`premise` (`callKeeps`: from a related world, source state and memory to every world that extends
+it, at the same source state, and every memory that keeps its existing blocks) and the store of the
+read value takes `premise` to `nextPremise` (`storeKeeps`: from the world, the source state and the
+memory after the call of a `LetCallOutcome` to its final memory and the source state with the value
+written).
+It is `onceReadLetStep_entryPremise` at `nextInvariant := invariant`.
+-/
+theorem onceReadLet_entryPremise
+    {premise nextPremise : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (callKeeps :
+      ∀ ⦃allocation laterAllocation : BlockAllocation⦄ ⦃sourceState : Runtime.State⦄
+        ⦃memory laterMemory : Memory.State⦄,
+        GeneratedFunctionStateRelation projectionIds program.composites targetLocals allocation
+            sourceState memory →
+          allocation.Extends laterAllocation → memory.PreservesExistingBlocks laterMemory →
+          premise allocation sourceState memory → premise laterAllocation sourceState laterMemory)
+    (storeKeeps :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState : Runtime.State⦄ ⦃memory : Memory.State⦄
+        ⦃loweringState : ToClight.State⦄
+        ⦃destination : LetLocal directContext LP64ClightContext.context loweringState declaration⦄
+        (outcome :
+          LetCallOutcome program runtime projectionIds targetLocals allocation sourceState
+            sourceState memory destination value),
+        premise outcome.laterAllocation sourceState outcome.callMemory →
+          nextPremise outcome.laterAllocation (sourceState.write declaration.fvarId value)
+            outcome.finalMemory)
+    (nextRecursive :
+      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation
+        sourceJoins sourceResult resultRelation next clightTail root [nextPremise]) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation
+      sourceJoins sourceResult resultRelation (.let declaration next) clightTail root
+      [premise] :=
+  onceReadLetStep_entryPremise valueShape valueTyped surfaceEmission slotLowering readName
+    notCurrent infoRequired callMode referenceMode parameters onceResolution cellIdentifiers
+    slotResolution cellResolution initResolution notLocal namesNodup onceMember separated
+    stateOffset filled reads callKeeps storeKeeps (fun _ _ _ holds step => preserves.holds holds
+    step) nextRecursive
 
 /--
 A once read `let x := c` (`fap c #[]`, `c` not the current function) at an IR type whose
@@ -1065,21 +1117,23 @@ end OnceReadLet
 /--
 A scalar ground read `let x := g` (`fap g #[]`, at an IR type that emits as `surface` and lowers
 to `valueType`, `g` not the current function) extends a recursive simulation
-`LocatedRecursiveWith` of its continuation `next` at the entry premise `nextPremise` to the `let`
-at `premise`, at every root frame, invariant, result relation and Clight tail, when: the emitter's
-entry `info` of `g` is an ordinary declaration without parameters in the ordinary call and
-reference modes, whose signature is at the IR type of the `let` (`signature`) and whose C name
-resolves to the Clight identifier `identifier`; `identifier` is no parameter or variable of the
-lowered function; `(g, identifier)` is an entry of the table `statics`, placed at the root of the
-frame at the signatures of the context (`RootFrame.StaticsPlaced`), so the value of `g` in
-`statics` has the IR type of the `let` and its global holds it at the chunk of that value; every
-call of `g` in `primitives` leaves the state unchanged and returns that value (`reads`); the `let`
-preserves the invariant (`preserves`); and the store of the read value into the block of `x` turns
-`premise` into `nextPremise` (`storeKeeps`). The step is the assignment `x = g;`
-of the C scalar that the block of `identifier` holds; it writes only the block of `x`, which is not
-reserved.
+`LocatedRecursiveWith` of its continuation `next` at the fact `nextInvariant` and the entry
+premise `nextPremise` to the `let` at the fact `invariant` and the entry premise `premise`, at
+every root frame, result relation and Clight tail, when: the emitter's entry `info` of `g` is an
+ordinary declaration without parameters in the ordinary call and reference modes, whose signature
+is at the IR type of the `let` (`signature`) and whose C name resolves to the Clight identifier
+`identifier`; `identifier` is no parameter or variable of the lowered function; `(g, identifier)`
+is an entry of the table `statics`, placed at the root of the frame at the signatures of the
+context (`RootFrame.StaticsPlaced`), so the value of `g` in `statics` has the IR type of the `let`
+and its global holds it at the chunk of that value; every call of `g` in `primitives` leaves the
+state unchanged and returns that value (`reads`); every evaluation of the value of the `let` from
+a source state of `invariant`, followed by the write of the destination, ends in a source state
+of `nextInvariant` (`letSteps`); and the store of the read value into the block of `x` turns
+`premise` into `nextPremise` (`storeKeeps`). The step is the assignment `x = g;` of the C scalar
+that the block of `identifier` holds; it writes only the block of `x`, which is not reserved.
 -/
-theorem scalarGroundReadLet_entryPremise
+theorem scalarGroundReadLetStep_entryPremise
+    {nextInvariant : Option (Runtime.State → Prop)}
     {statics : StaticValues}
     {declaration : LetDecl .impure}
     {next : Code .impure}
@@ -1105,7 +1159,13 @@ theorem scalarGroundReadLet_entryPremise
     (reads :
       ∀ {arguments state state' result}, primitives.call name arguments state state' result →
         state' = state ∧ result = statics.value name)
-    (preserves : LetPreservesWith invariant primitives declaration)
+    (letSteps :
+      ∀ ⦃state evaluatedState : Runtime.State⦄ ⦃value : Runtime.Value⦄,
+        InvariantHolds invariant state →
+          EvalLet (Runtime.model primitives) state declaration.type declaration.value
+              evaluatedState value →
+            InvariantHolds nextInvariant
+              ((Runtime.model primitives).write evaluatedState declaration.fvarId value))
     {premise nextPremise : BlockAllocation → Runtime.State → Memory.State → Prop}
     (storeKeeps :
       ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState : Runtime.State⦄ ⦃memory : Memory.State⦄
@@ -1122,8 +1182,8 @@ theorem scalarGroundReadLet_entryPremise
             nextPremise allocation (sourceState.write declaration.fvarId (statics.value name))
               execution.finalMemory)
     (nextRecursive :
-      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
-        lowered functionContinuation executionContinuation targetLocals rootAllocation
+      LocatedRecursiveWith frame nextInvariant program runtime primitives projectionIds
+        directContext lowered functionContinuation executionContinuation targetLocals rootAllocation
         sourceJoins sourceResult resultRelation next clightTail root [nextPremise]) :
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation
@@ -1131,7 +1191,7 @@ theorem scalarGroundReadLet_entryPremise
       [premise] :=
   have valueTyped : GeneratedValueType (statics.value name) declaration.type :=
     signature ▸ placed.typed member info infoRequired
-  staticReadLet_entryPremise valueShape notCurrent
+  staticReadLetStep_entryPremise valueShape notCurrent
     (fun _ destination =>
       scalarGroundReadLowering destination valueShape surfaceEmission slotLowering
         (valueTyped.accessMode_slotChunk surfaceEmission slotLowering) infoRequired callMode
@@ -1141,13 +1201,15 @@ theorem scalarGroundReadLet_entryPremise
         related =>
       LetAssignmentExecution.scalarGroundRead (targetTemps := targetTemps) relation destination
         valueTyped surfaceEmission slotLowering destinationLookup absent symbol load related)
-    notLocal member placed reads preserves storeKeeps nextRecursive
+    notLocal member placed reads letSteps storeKeeps nextRecursive
 
 /--
 A scalar ground read `let x := g` extends a recursive simulation `LocatedRecursiveWith` of its
 continuation `next` at every root frame, invariant, result relation and Clight tail to the `let`,
-under the premises of `scalarGroundReadLet_entryPremise` without `storeKeeps`: it is
-`scalarGroundReadLet_entryPremise` at the entry premise `fun _ _ _ => True`, added to
+under the premises of `scalarGroundReadLetStep_entryPremise` at the one fact `invariant`, without
+`storeKeeps` and with the `let` preserving `invariant` (`preserves`) in place of `letSteps`: it is
+`scalarGroundReadLetStep_entryPremise` at the entry premise `fun _ _ _ => True` and `letSteps`
+from `LetPreservesWith.holds`, added to
 `nextRecursive` (`append_entryPremises`) and dropped (`drop_entryPremise`).
 -/
 theorem scalarGroundReadLet
@@ -1185,9 +1247,10 @@ theorem scalarGroundReadLet
       lowered functionContinuation executionContinuation targetLocals rootAllocation
       sourceJoins sourceResult resultRelation (.let declaration next) clightTail root :=
   drop_entryPremise (fun _ _ _ _ _ => trivial)
-    (scalarGroundReadLet_entryPremise (premise := fun _ _ _ => True) valueShape surfaceEmission
-      slotLowering notCurrent infoRequired callMode referenceMode parameters signature
-      identifierResolution notLocal member placed reads preserves
+    (scalarGroundReadLetStep_entryPremise (premise := fun _ _ _ => True) valueShape
+      surfaceEmission slotLowering notCurrent infoRequired callMode referenceMode parameters
+      signature identifierResolution notLocal member placed reads
+      (fun _ _ _ holds step => preserves.holds holds step)
       (fun _ _ _ _ _ _ _ _ _ _ => trivial)
       (nextRecursive.append_entryPremises [fun _ _ _ => True]))
 

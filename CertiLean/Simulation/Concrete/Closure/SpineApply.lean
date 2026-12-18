@@ -14,7 +14,7 @@ applications `MatchedApplyClosure call`, from a premise on the calls of `call`, 
 relation:
 
 * `Increments.keepsPayloads`: increments keep every object, with its payload.
-* `Reaches.of_payloads`: a path survives into a single-threaded state that keeps the payload of
+* `ReachesWith.of_payloads`: a path survives into a single-threaded state that keeps the payload of
   every object on it.
 * `SynchronousRelease.keepsPayloads`: the release of the front of a ready worklist keeps the
   payload of every object that the rest reaches.
@@ -57,7 +57,7 @@ theorem Increments.keepsPayloads {values : List Value} {state final : State}
 /-- A path survives into a single-threaded state that keeps, at its address, the payload of every
 object that the worklist reaches there: by induction on the path, each holder is reached in the
 later state, so it stays a single-threaded object with the same fields. -/
-theorem Reaches.of_payloads {state later : State} {worklist : List Value} {address : Address}
+theorem ReachesWith.of_payloads {state later : State} {worklist : List Value} {address : Address}
     (single : later.SingleThreadedHeap)
     (kept : ∀ holder object, Reaches later worklist holder → state.heap holder = some object →
       ∃ object', later.heap holder = some object' ∧ object'.payload = object.payload)
@@ -72,6 +72,7 @@ theorem Reaches.of_payloads {state later : State} {worklist : List Value} {addre
     obtain ⟨object', lookup', payload'⟩ := kept _ _ path lookup
     obtain ⟨_, counted⟩ := single _ _ lookup'
     exact .closureField path lookup' counted (payload'.trans payload) member
+  | arrayElement flag => cases flag
 
 /-- **A release keeps the payloads of what the rest of a ready worklist reaches.** A synchronous
 release from an `ArgumentsReady` worklist down to `rest` leaves `rest` ready, so every object that
@@ -90,7 +91,7 @@ theorem SynchronousRelease.keepsPayloads {closures : Bool} {worklist rest : List
     rw [holderLookup] at beforeLookup
     cases beforeLookup
     exact ⟨object', lookup', payload⟩
-  exact kept _ _ (Reaches.of_payloads after.2.2.1 kept reaches) lookup
+  exact kept _ _ (ReachesWith.of_payloads after.2.2.1 kept reaches) lookup
 
 end CertiLean.Runtime
 
@@ -148,7 +149,7 @@ theorem MatchedApplyClosure.keepsFrameShapes
       rw [holderLookup] at before
       cases before
       exact ⟨_, erasedLookup, rfl⟩
-    have path := CertiLean.Runtime.Reaches.of_payloads erasedReady.2.2.1 kept reaches
+    have path := CertiLean.Runtime.ReachesWith.of_payloads erasedReady.2.2.1 kept reaches
     obtain ⟨_, erasedLookup, -⟩ := erasedReady.1 target (path.mono inFrame)
     have different := (CertiLean.Runtime.State.eraseObject_heap_some erasedLookup).1
     obtain ⟨object', returned, samePayload⟩ := calls called (some address)
@@ -172,7 +173,7 @@ theorem MatchedApplyClosure.keepsFrameShapes
     obtain ⟨middleObject, middleLookup, middlePayload⟩ := increments.keepsPayloads lookup
     obtain ⟨object', returned, samePayload⟩ := calls called none (fun _ none => nomatch none)
       (.heap address :: rest) frame target middleObject
-      ((CertiLean.Runtime.Reaches.of_payloads incrementedReady.2.2.1
+      ((CertiLean.Runtime.ReachesWith.of_payloads incrementedReady.2.2.1
         (fun _ _ _ holderLookup => increments.keepsPayloads holderLookup) reaches).mono
         fun _ member => List.mem_cons_of_mem _ member) middleLookup
     by_cases same : target = address

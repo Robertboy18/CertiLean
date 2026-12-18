@@ -230,16 +230,18 @@ inductive Leaf (m : Memory.State) (b : Block) : Memory.State → Prop
       (tag : headerField? m b 24 8 = some (CertiLean.Runtime.SpecialTag.encode .string))
       (freed : m.mallocFree b = some m') : Leaf m b m'
 
-private theorem noString {m m' : Memory.State} {b : Block}
+/-- An ordinary transition at an exclusive string frees its block: the string case of the
+release cascade (`Cascade.scalar`) is the only one that reads the string tag. -/
+private theorem stringFree {m m' : Memory.State} {b : Block}
     (count : DecRef.CountAt m b Offset.zero 1)
     (tag : headerField? m b 24 8 = some (CertiLean.Runtime.SpecialTag.encode .string))
-    (old : DecRefRuntimeLayer.Release m b m') : False := by
+    (old : DecRefRuntimeLayer.Release m b m') : m.mallocFree b = some m' := by
   have read := headerField?_sound tag
   unfold Memory.dereference at read
   cases old with
   | decrement hc above _ =>
     cases DecRef.CountAt.unique hc count
-    exact above (by decide)
+    exact (above (by decide)).elim
   | persistent hc => exact absurd (DecRef.CountAt.unique hc count) (by decide)
   | cold _ _ _ h =>
     cases h with
@@ -257,21 +259,27 @@ private theorem noString {m m' : Memory.State} {b : Block}
             (by decide) (Value.int.inj (Option.some.inj (got.symm.trans read)))
           rw [same] at fit
           exact absurd fit (by decide)
-      | mpz release _ | closure release _ =>
+      | mpz release _ | closure release _ | array release _ =>
         cases release with
         | intro got =>
           unfold Memory.dereference at got
           exact absurd (Value.int.inj (Option.some.inj (got.symm.trans read))) (by decide)
+      | scalar release rest =>
+        cases release with
+        | intro _ _ freed =>
+          cases rest
+          exact freed
 
 theorem Leaf.unique {m b m' m''} (h : Leaf m b m') (h' : Leaf m b m'') : m' = m'' := by
   cases h with
   | ordinary old =>
     cases h' with
     | ordinary old' => exact old.functional old'
-    | string count tag _ => exact (noString count tag old).elim
+    | string count tag freed' =>
+      exact Option.some.inj ((stringFree count tag old).symm.trans freed')
   | string count tag freed =>
     cases h' with
-    | ordinary old => exact (noString count tag old).elim
+    | ordinary old => exact Option.some.inj (freed.symm.trans (stringFree count tag old))
     | string _ _ freed' => exact Option.some.inj (freed.symm.trans freed')
 
 private def leaf (fuel : Nat) (m : Memory.State) (b : Block) :

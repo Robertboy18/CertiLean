@@ -7,9 +7,18 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Inline.CallSite
 import CertiLean.Runtime.Contract.IntOfNat
 import CertiLean.Tactic.Header.Unbox
+import CertiLean.Tactic.Header.UnboxCall
 
 /-!
-# `lean_nat_to_int` returns a small tagged word, at a runtime with only the `lean_is_scalar` layer
+# `lean_nat_to_int` returns a small tagged word, at a runtime with the `lean_is_scalar` layer
+
+`computes_natToInt_small_of` states that the Clight1 `lean_nat_to_int` over every pointer type
+`.pointer element attr`, run on the tagged word `taggedWord n` of `n < 2 ^ 31`, returns that word
+at every runtime that includes the adapted `lean_is_scalar`, in every program whose `lean_unbox`
+is either header's (`Unbox.UnboxCall`): the inline header's internal body, or the external of
+the contract header at a runtime that includes the contracts of the registry. The second is the
+`lean_nat_to_int` of `ToClight.natToIntDefinitions` under the LP64 header, whose `lean_unbox` is
+external. `computes_natToInt_small` is its instance at the inline header's body.
 
 `computes_natToInt_small` states that the Clight1 `lean_nat_to_int`
 (`NatToIntClight.clight1NatToIntFunction`, lean.h:1879-1889, behind the extern `Int.ofNat`), run by
@@ -44,38 +53,36 @@ open CertiLean.EmitC
 open CertiLean.EmitC.GeneratedMain
 open CertiLean.EmitC.NatToIntClight (clight1NatToIntFunction Identifiers)
 
-/-- **`lean_nat_to_int` on a small tagged word.** In every program whose `lean_is_scalar` at
-`ids.isScalar` is the adapted external (`ExternalTarget`) and whose `lean_unbox` at `ids.unbox` is
-the inline header's body `Clight1Header.unboxFunction headerIds` (`CallTarget`), at every runtime
-that includes the adapted `lean_is_scalar`, the Clight1 `lean_nat_to_int` over the `lean_object *`
-of `headerIds` returns its argument `taggedWord n` for every `n < 2 ^ 31`, when its parameter `a`
-and its local `v` differ. -/
-theorem computes_natToInt_small {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
-    {ids : Identifiers} {headerIds : InlineHeaderClight.Identifiers}
+/-- **`lean_nat_to_int` on a small tagged word, at either `lean_unbox`.** In every program whose
+`lean_is_scalar` at `ids.isScalar` is the adapted external (`ExternalTarget`) and whose
+`lean_unbox` at `ids.unbox` is either header's (`Unbox.UnboxCall`: the inline header's body, or
+the external `Contract.unboxEntry.external` at a runtime that includes the contracts of the
+registry), at every runtime that includes the adapted `lean_is_scalar`, the Clight1
+`lean_nat_to_int` over the pointer type `.pointer element attr` returns its argument
+`taggedWord n` for every `n < 2 ^ 31`, when its parameter `a` and its local `v` differ and the
+pointer type matches itself (`Program.declarationTypeBEq`). -/
+theorem computes_natToInt_small_of {program : CheckedProgram}
+    {runtime : Concrete.Runtime.Interface} {ids : Identifiers} {element : Clight.CType}
+    {attr : Clight.Attr}
+    (sameType : Program.declarationTypeBEq (.pointer element attr) (.pointer element attr) = true)
     (argument_ne_value : ids.argument ≠ ids.value)
     (isScalarTarget : ExternalTarget program
-      (clight1NatToIntFunction (InlineHeaderClight.objectPointerType headerIds) ids) ids.isScalar
-      AdaptedHeader.isScalar [InlineHeaderClight.objectPointerType headerIds]
+      (clight1NatToIntFunction (.pointer element attr) ids) ids.isScalar
+      AdaptedHeader.isScalar [.pointer element attr]
       AdaptedHeader.uint8Type Clight.defaultCallingConvention)
-    (unboxTarget : CallTarget program
-      (clight1NatToIntFunction (InlineHeaderClight.objectPointerType headerIds) ids) ids.unbox
-      (Clight1Header.unboxFunction headerIds))
+    (unbox : Unbox.UnboxCall program runtime
+      (clight1NatToIntFunction (.pointer element attr) ids) ids.unbox (.pointer element attr))
     (isScalar : IsScalarRuntimeLayer.Includes runtime) {n : Nat} (small : n < 2 ^ 31) :
-    Computes program runtime
-      (clight1NatToIntFunction (InlineHeaderClight.objectPointerType headerIds) ids)
+    Computes program runtime (clight1NatToIntFunction (.pointer element attr) ids)
       [.long (taggedWord n)] (.long (taggedWord n)) := by
   have unboxed : taggedWord n >>> 1 = UInt64.ofNat n :=
     Contract.OfNat.taggedWord_shiftRight (by omega)
-  have sameType : Program.declarationTypeBEq (InlineHeaderClight.objectPointerType headerIds)
-      (InlineHeaderClight.objectPointerType headerIds) = true := by
-    simp [Program.declarationTypeBEq, InlineHeaderClight.objectPointerType,
-      ObjectHeaderIdentifiers.objectPointerType, ObjectHeaderIdentifiers.objectType]
   have argumentRead : declaredParameterValue? (V := (clightModel program runtime).Value)
-      [(ids.argument, InlineHeaderClight.objectPointerType headerIds)] [.long (taggedWord n)]
-      ids.argument (InlineHeaderClight.objectPointerType headerIds) = some (.long (taggedWord n)) :=
+      [(ids.argument, .pointer element attr)] [.long (taggedWord n)]
+      ids.argument (.pointer element attr) = some (.long (taggedWord n)) :=
     declaredParameterValue?_cons_self [] [] sameType
   refine computes_of_callsReturn_reader
-    (var := declaredParameterValue? [(ids.argument, InlineHeaderClight.objectPointerType headerIds)]
+    (var := declaredParameterValue? [(ids.argument, .pointer element attr)]
       [.long (taggedWord n)])
     (by simpa [clight1NatToIntFunction] using argument_ne_value)
     (fun _ member => by cases List.mem_singleton.mp member; exact .pointer _ _) rfl
@@ -86,13 +93,13 @@ theorem computes_natToInt_small {program : CheckedProgram} {runtime : Concrete.R
       isScalar.call (.tagged (IsScalarRuntimeLayer.taggedWord_odd n))⟩) (.next ?_))))
   refine .ifThenElse (u := .int (UInt32.ofNat 1)) (decision := true)
     (fun _ => by simp [evalExpr?, setOptionalTemp, TempEnvironment.set]) (fun _ => rfl) ?_
-  refine .sequence (.sequence (.sequence (.next (.call unboxTarget
+  refine .sequence (.sequence (.sequence (.next (unbox.callsReturn
     (fun memory => by
       show evalArgs? _ _ _ _
-        [.variable ids.argument (InlineHeaderClight.objectPointerType headerIds)]
-        [InlineHeaderClight.objectPointerType headerIds] = _
+        [.variable ids.argument (.pointer element attr)]
+        [.pointer element attr] = _
       simp only [evalArgs?, evalExpr?, argumentRead]; rfl)
-    (Unbox.computes_unbox headerIds (taggedWord n)) (.next ?_)))))
+    (.next ?_)))))
   refine .assign (u := .long (taggedWord n >>> 1)) (v := .long (taggedWord n >>> 1))
     (by simp [clight1NatToIntFunction]) rfl
     (fun _ => by simp [evalExpr?, TempEnvironment.set]) (fun _ => rfl) (.next ?_)
@@ -128,5 +135,29 @@ theorem computes_natToInt_small {program : CheckedProgram} {runtime : Concrete.R
     unboxed, compare, testValue, argument_ne_value, argumentRead, clight1NatToIntFunction,
     ↓reduceIte, Option.bind_some, Option.map_some]
   rfl
+
+/-- **`lean_nat_to_int` on a small tagged word.** In every program whose `lean_is_scalar` at
+`ids.isScalar` is the adapted external (`ExternalTarget`) and whose `lean_unbox` at `ids.unbox` is
+the inline header's body `Clight1Header.unboxFunction headerIds` (`CallTarget`), at every runtime
+that includes the adapted `lean_is_scalar`, the Clight1 `lean_nat_to_int` over the `lean_object *`
+of `headerIds` returns its argument `taggedWord n` for every `n < 2 ^ 31`, when its parameter `a`
+and its local `v` differ: `computes_natToInt_small_of` at `Unbox.UnboxCall.internal`. -/
+theorem computes_natToInt_small {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {ids : Identifiers} {headerIds : InlineHeaderClight.Identifiers}
+    (argument_ne_value : ids.argument ≠ ids.value)
+    (isScalarTarget : ExternalTarget program
+      (clight1NatToIntFunction (InlineHeaderClight.objectPointerType headerIds) ids) ids.isScalar
+      AdaptedHeader.isScalar [InlineHeaderClight.objectPointerType headerIds]
+      AdaptedHeader.uint8Type Clight.defaultCallingConvention)
+    (unboxTarget : CallTarget program
+      (clight1NatToIntFunction (InlineHeaderClight.objectPointerType headerIds) ids) ids.unbox
+      (Clight1Header.unboxFunction headerIds))
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) {n : Nat} (small : n < 2 ^ 31) :
+    Computes program runtime
+      (clight1NatToIntFunction (InlineHeaderClight.objectPointerType headerIds) ids)
+      [.long (taggedWord n)] (.long (taggedWord n)) :=
+  computes_natToInt_small_of
+    (by simp [Program.declarationTypeBEq, ObjectHeaderIdentifiers.objectType])
+    argument_ne_value isScalarTarget (.internal rfl unboxTarget) isScalar small
 
 end CertiLean.Tactic.Header.NatToInt

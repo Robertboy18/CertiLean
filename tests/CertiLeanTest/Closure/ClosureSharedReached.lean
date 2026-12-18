@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.ClosureSharedReached
+import CertiLean.EndToEnd.Closing.RunCost
 import CertiLean.Runtime.RefCount.KeptRelease
 
 /-!
@@ -40,15 +41,15 @@ at the larger, the thirteenth; a local write and a sharing test keep it, the fou
 reset of an object held twice is the shared reset, which drops one name
 (`ClosureSharedReached.exists_reset`, the fifteenth example),
 and a source reuse of a scalar token allocates a fresh object (`ClosureSharedReached.exists_reuse`,
-the sixteenth example). Every body run of the closed source model of every program, with closure
-applications that have budgets, has a count budget, which gives the count bound premise of
-`ClosureSharedReached.exists_returnRun` (`HeapBudget.ofCall`, `Primitives.Budgeted.closeCallsAt`,
-`Source.Model.prims_budgeted`, `HeapBudget.bounded`, the seventeenth example); the matched
-applications of the closed calls have budgets (`MatchedApplyClosure.heapBudget`, the eighteenth);
-a string literal and a partial application keep the count bound 1 (the nineteenth and the
-twentieth). With released closures, the body runs of a declaration whose body returns its one
-parameter keep worklists ready in the model of every primitives (the last example): the premise
-`calls` of `ClosureSharedReached.exists_returnReady` at that body. The first example is for every closing
+the sixteenth example). Every body run of every declaration in the source model of the modeled
+externs has a cost derivation at the fixed costs `Source.Model.letCost`, and its cost bounds the
+counts after the call, a bound of the form of the premise `bounded` of
+`ClosureSharedReached.exists_returnRun` (`Exec.costBudget`, `Source.Model.prims_costBudgeted`,
+`HeapBudget.call`, `HeapBudget.bounded`, the seventeenth example); a string literal and a partial
+application keep the count bound 1 (the eighteenth and the nineteenth). With released closures,
+the body runs of a declaration whose body returns its one parameter keep worklists ready in the
+model of every primitives (the last example): the premise `calls` of
+`ClosureSharedReached.exists_returnReady` at that body. The first example is for every closing
 input whose runtime header meets the premises of the cascade, and every code map, function and
 projection identifiers. The initial memory of the program of every closing input is itself a
 memory of the class with no roots (`ClosureSharedInitial.of_found`).
@@ -502,45 +503,31 @@ example (input : Closing.Input) (code : Name → Value)
   rw [same] at reused
   exact ⟨_, _, _, _, reused, reused.argumentsReady (by decide)⟩
 
-/-- The count bound premise `bounded` of `ClosureSharedReached.exists_returnRun`, in its model (the
-closed source model of `program` with the closure applications `applyClosure`), after every number
-of increments with room for the budget `extra` of the body run (`HeapBudget.ofCall` at
-`Primitives.Budgeted.closeCallsAt` of `Source.Model.prims_budgeted.withApplyClosure`,
-`HeapBudget.bounded`). For every closure application relation with budgets, arities, program,
-declaration, body and run. -/
-example {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
-      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (applied : ∀ {closure arguments state later result},
-      applyClosure closure arguments state later result → ∃ spent, HeapBudget spent state later)
-    (globals : CertiLean.GlobalInfo) (program : List (Lean.Compiler.LCNF.Decl .impure))
-    {declaration : Lean.Compiler.LCNF.Decl .impure} {body : Lean.Compiler.LCNF.Code .impure}
+/-- A count bound of the form of the premise `bounded` of `ClosureSharedReached.exists_returnRun`,
+in the source model of the modeled externs (`Source.Model.prims`): every body run has a cost
+derivation at the fixed costs `Source.Model.letCost` (`Exec.costBudget` at
+`Source.Model.prims_costBudgeted`), and after every number of increments with room for its cost
+`extra`, the counts after the call are at most `1 + (increments + extra)` (`HeapBudget.call`,
+`HeapBudget.bounded`). The amount `extra` is the cost of the derivation, not a chosen one. For
+every declaration, body, arguments and run. -/
+example {declaration : Lean.Compiler.LCNF.Decl .impure} {body : Lean.Compiler.LCNF.Code .impure}
     {arguments : List CertiLean.Runtime.Value}
     {state entryState bodyState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
-    (bound : CertiLean.bindParams (CertiLean.Runtime.model
-        ((CertiLean.Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals program))
+    (bound : CertiLean.bindParams (CertiLean.Runtime.model CertiLean.Source.Model.prims)
       declaration.params.toList arguments (CertiLean.Source.Model.enter state) = some entryState)
-    (execution : CertiLean.Exec (CertiLean.Runtime.model
-        ((CertiLean.Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals program))
+    (execution : CertiLean.Exec (CertiLean.Runtime.model CertiLean.Source.Model.prims)
       .empty entryState body (.returned result bodyState)) :
-    ∃ extra, ∀ increments, 1 + (increments + extra) < 2 ^ 31 →
-      HeapCountsAtMost (1 + increments) state →
-        HeapCountsAtMost (1 + (increments + extra)) (CertiLean.Source.Model.leave state bodyState) :=
-  have ⟨extra, budget⟩ := HeapBudget.ofCall
-    ((CertiLean.Source.Model.prims_budgeted.withApplyClosure applied).closeCallsAt globals program)
-    bound execution
-  ⟨extra, fun _ room => budget.bounded room⟩
-
-/-- The premise `applied` of the previous example at the matched applications of the calls of the
-closed source model (`MatchedApplyClosure.heapBudget`, through
-`saturatingApplyClosure.heapBudget`). For every arities and program. -/
-example (globals : CertiLean.GlobalInfo) (program : List (Lean.Compiler.LCNF.Decl .impure))
-    {closure : CertiLean.Runtime.Value} {arguments : List CertiLean.Runtime.Value}
-    {state later : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
-    (step : MatchedApplyClosure (CertiLean.Source.Model.prims.closeCallsAt globals program).call
-      closure arguments state later result) :
-    ∃ spent, HeapBudget spent state later :=
-  MatchedApplyClosure.heapBudget
-    (CertiLean.Source.Model.prims_budgeted.closeCallsAt globals program).call step
+    ∃ extra, RunCost (CertiLean.Runtime.model CertiLean.Source.Model.prims)
+        (FixedLetCost (CertiLean.Runtime.model CertiLean.Source.Model.prims)
+          CertiLean.Source.Model.letCost)
+        .empty entryState body (.returned result bodyState) extra ∧
+      ∀ increments, 1 + (increments + extra) < 2 ^ 31 →
+        HeapCountsAtMost (1 + increments) state →
+          HeapCountsAtMost (1 + (increments + extra))
+            (CertiLean.Source.Model.leave state bodyState) :=
+  have ⟨extra, run, budget⟩ :=
+    CertiLean.Exec.costBudget CertiLean.Source.Model.prims_costBudgeted execution
+  ⟨extra, run, fun _ room => (HeapBudget.call bound budget).bounded room⟩
 
 /-- A string literal allocates an object of count 1 and keeps the count bound 1
 (`LiteralEvaluation.heapBudget`, budget 0). For every state with that bound. -/

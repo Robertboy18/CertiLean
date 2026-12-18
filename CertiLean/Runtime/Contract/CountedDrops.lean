@@ -440,8 +440,9 @@ under `WithCounts 0 good` from the arguments of the parameters that are not void
 (`nonvoidEntries`). Without calls of the tables, `closed`, `nats` and `rows` come from the closed
 calls of `P` over `primitives` (`Source.closedCall_of_le`, `TableCallsRefineAt.of_closedCall`,
 `Source.prim_of_closedCall_outside`). The body simulation is
-`CalleeBodyReadyWith.countedFramedLocatedRecursiveOnExacts` at `invariant` and `pre`, with no call
-of an exact quotient (`TableCallsRefineAt.of_closedCall`) and, per checked drop, the tie of the headed ghost (`ties`); the call is
+`CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops` at `invariant` and `pre`, with no call
+of an exact quotient or of a read of a byte array (`TableCallsRefineAt.of_closedCall`) and, per
+checked drop, the tie of the headed ghost (`ties`, `CountedDropReady.of_mpz`); the call is
 `ClightCallRunAt.of_locatedRecursiveOn_warm`, and `good` reaches the entry of the callee
 (`TieKeeps.preserve`, `TieKeeps.heap`). It holds for every program.
 -/
@@ -559,10 +560,10 @@ theorem DropsKeeps.callRunNats
       (warm := fun _ _ _ => True)
       (invariant := some invariant)
       (fun _ _ _ _ _ _ _ _ _ =>
-        CalleeBodyReadyWith.countedFramedLocatedRecursiveOnExacts checkedProgramInput
+        CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops checkedProgramInput
           baseContext_eq (invariant := some invariant)
           (fun _ _ _ _ _ called =>
-            Source.closedCall_of_le (fun _ _ _ _ _ withNats => Or.inl withNats)
+            Source.closedCall_of_le (fun _ _ _ _ _ withNats => Or.inl (Or.inl withNats))
               (closed _ _ _ _ _ called))
           keeps.keeps keeps.increment keeps.replaceStore keeps.preserveTarget incKeeps scalarKeeps
           usizeKeeps (within := fun _ _ _ => True) refined.and_true arrays nats
@@ -570,13 +571,17 @@ theorem DropsKeeps.callRunNats
             (fun op _ _ _ _ withNats =>
               Source.Model.ExactOp.call_of_withNatCalls (op := op) rfl withNats)
             closed)
+          (TableCallsRefineAt.of_closedCall
+            (fun op _ _ _ _ withNats =>
+              Source.Model.ByteArrayOp.call_of_withExacts (op := op) rfl (Or.inl withNats))
+            closed)
           rows bodyReady line
           (entries.imp fun _ _ _ _ _ _ _ ran held =>
             (ran held.1).imp fun _ run => run.of_good (fun _ _ _ holds => holds.1)
               fun _ _ _ holds => ⟨holds, trivial⟩)
           lets callsPre
           (fun _ _ member =>
-            ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
+            CountedDropReady.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
               fun holds read lookup => (dropsBig holds member read).2 lookup,
               fun holds _ decrement => decKeeps holds decrement⟩)
           callee.returnTypesReady
@@ -1394,6 +1399,8 @@ theorem liftDrops
   | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
   | exactCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 _ next =>
       exact .exactCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 next
+  | byteArrayCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 _ next =>
+      exact .byteArrayCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 next
 
 end CalleeBodyReadyWith
 

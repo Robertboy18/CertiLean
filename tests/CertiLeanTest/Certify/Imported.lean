@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import Init.Data.Float.Model.Unpacked.Sign
 import CertiLean.Tactic.Certify.Certify
+import Std.Data.DTreeMap
 
 /-!
 # Tests for the recordings and certificates of imported declarations
@@ -15,7 +16,8 @@ current module and at a theorem without compiled code; `certilean_record` at a d
 imported module (`recordImported`, with the refusals of a theorem, an unknown name and a name of
 another module) and of the current module; the source lookup `source?` in a fresh Lake
 package; the comparison of compiled code `codeDifference?`; and `recordImportedFrom` on the source
-of `Lean.Data.Name`, unchanged and with one edit that each comparison with the build refuses.
+of `Lean.Data.Name`, unchanged and with one edit that each comparison with the build refuses;
+and the closed terms and simple ground values of a recording (`compilationOnly`).
 -/
 
 namespace CertiLean.Tactic.ImportedTests
@@ -190,5 +192,24 @@ those of Lean.Data.Name at exportName? Lean.Name.hashEx -/
 Lean.Data.Name -/
 #guard_msgs in
 #eval hashExWith "UInt64 :=\n  Name.hash\n" "UInt64 :=\n  fun n => n.hash + 1\n"
+
+/-! ## Closed terms and simple ground values
+
+The compiled code of `Std.DTreeMap.Internal.Impl.maxKey!` reads its panic message from a closed
+term. No build file stores which declarations are closed terms or simple ground values, so the
+recording takes these answers at the declarations whose kernel declaration and compiled code it
+compares with the build, and an answer at any other name is a difference. -/
+
+-- The recording of `Std.DTreeMap.Internal.Impl.maxKey!` succeeds; its closed-term answers are
+-- all at compared declarations, and with no compared declaration `compilationOnly` lists them.
+#guard_msgs in
+#eval show CoreM Unit from do
+  let r ← recordImported #[``Std.DTreeMap.Internal.Impl.maxKey!]
+  let compared := r.declarationNames ++ r.localDeclarations.map (·.name)
+  unless (compilationOnly compared r.environment).1.isEmpty do
+    throwError "an answer outside the compared declarations"
+  let outside := (compilationOnly #[] r.environment).1
+  unless outside.any (·.startsWith "isClosedTermName ") do
+    throwError "no closed term recorded: {outside}"
 
 end CertiLean.Tactic.ImportedTests

@@ -115,7 +115,7 @@ theorem ArgumentsReady.increment {closures : Bool} {worklist : List Value} {valu
     | heap lookup => exact State.replaceObject_heapBelowNext _ _ _ _ ready.2.1 lookup
 
 /-- A path survives an increment with room. -/
-theorem Reaches.increment {worklist : List Value} {value : Value} {count : Nat} {check : Bool}
+theorem ReachesWith.increment {worklist : List Value} {value : Value} {count : Nat} {check : Bool}
     {state later : State} {target : Address} (reaches : Reaches state worklist target)
     (room : ∀ address object references, value = .heap address →
       state.heap address = some object →
@@ -468,6 +468,7 @@ theorem Increment.reaches_of {value : Value} {count : Nat} {check : Bool} {state
       · obtain ⟨_, single'⟩ := before single
         exact .closureField reached lookup single' payload member
       · exact .closureField reached unchanged single payload member
+    | arrayElement flag => cases flag
 
 /-- What a worklist reaches after increments it reached before. -/
 theorem Increments.reaches_of {values worklist : List Value} {state final : State}
@@ -823,7 +824,7 @@ theorem MatchedApplyClosure.keepsUnreached
       fun reaches => by
         change CertiLean.Runtime.Reaches (state.eraseObject address) _ target at reaches
         rw [List.append_assoc] at reaches
-        exact unreached (CertiLean.Runtime.Reaches.of_eraseClosure lookup one payload reaches)
+        exact unreached (CertiLean.Runtime.ReachesWith.of_eraseClosure lookup one payload reaches)
     exact ⟨(CertiLean.Runtime.Heap.erase_other returnState.heap address target different).trans
       returned, far⟩
   · have different : target ≠ address := fun same =>
@@ -952,7 +953,7 @@ theorem ApplicationsKeepUnreached.applyClosure_erased
     rw [List.filterMap_cons_some (CertiLean.Runtime.State.read_write_self _ _ _),
       CertiLean.Runtime.State.filterMap_read_write fresh, locals]
   rw [written]
-  exact ⟨same, fun reaches => far (CertiLean.Runtime.Reaches.of_heap_eq
+  exact ⟨same, fun reaches => far (CertiLean.Runtime.ReachesWith.of_heap_eq
     (CertiLean.Runtime.State.write_heap _ _ _) reaches)⟩
 
 /-- `ApplicationsKeepUnreached.applyClosure_erased` without erased values: an application of an
@@ -1020,7 +1021,7 @@ theorem TaggedApart.of_shapesOf {owned owned' tagged : List Lean.FVarId}
   rw [reads x member] at read
   obtain ⟨tag, far⟩ := apart x member value read
   refine ⟨?_, fun address eq reaches =>
-    far address eq ((CertiLean.Runtime.Reaches.of_shapesOf shapes reaches).mono names)⟩
+    far address eq ((CertiLean.Runtime.ReachesWith.of_shapesOf shapes reaches).mono names)⟩
   cases tag with
   | tagged payload fits => exact .tagged payload fits
   | heap address object lookup objectFields usizeFields scalarBytes constructor =>
@@ -1176,6 +1177,6 @@ theorem TaggedApart.of_bindParams {primitives : CertiLean.Runtime.Primitives}
   rw [ownedReads]
   exact TaggedApart.of_kept tag apart fun address unreached =>
     ⟨congrFun heap address, fun reaches =>
-      unreached (CertiLean.Runtime.Reaches.of_heap_eq heap reaches)⟩
+      unreached (CertiLean.Runtime.ReachesWith.of_heap_eq heap reaches)⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime

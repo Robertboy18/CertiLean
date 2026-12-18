@@ -210,7 +210,7 @@ theorem
       fun allowed => TaggedApart.of_bindParams keep tagged nodup bound fun value member =>
         ⟨ObjectTagDiscriminant.of_heap_eq (state := state) rfl (tags value member),
           fun address eq reaches => apart allowed value member address eq
-            (CertiLean.Runtime.Reaches.of_heap_eq (state' := Source.Model.enter state) rfl
+            (CertiLean.Runtime.ReachesWith.of_heap_eq (state' := Source.Model.enter state) rfl
               reaches)⟩,
       fun _ member value read =>
         kinds value (kindedReads ▸ List.mem_filterMap.mpr ⟨_, member, read⟩),

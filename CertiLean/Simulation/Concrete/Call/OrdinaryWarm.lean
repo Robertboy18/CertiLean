@@ -182,6 +182,97 @@ variable
 
 include setupKeeps storeKeeps
 
+omit storeKeeps in
+/--
+**The ordinary call of a module member from one source fact to another.** At the premises of
+`ordinaryCallLetOn`, with the fact `invariant` at the `let` and the fact `nextInvariant` at its
+continuation `next`: when every evaluation of the `let`'s value from a source state of
+`invariant`, followed by the write of the destination, ends in a source state of `nextInvariant`
+(`letSteps`), and the store of the call's result keeps `good` at the states of `nextInvariant`
+(`storeNext`), every recursive simulation of `next` at `nextInvariant` and the entry premise
+`good` extends to the `let` at `invariant`: `presentCallLetStep_of_lowering` at
+`pre := good ∧ invariant`, `post := good` and `afterStore := good`, through `intro_entryPremise`
+and `elim_entryPremise`. `ordinaryCallLetOn` is its instance `nextInvariant := invariant`.
+-/
+theorem ordinaryCallLetStepOn
+    {nextInvariant : Option (CertiLean.Runtime.State → Prop)}
+    (storeNext :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃sourceState evaluatedState : CertiLean.Runtime.State⦄
+        ⦃memory : Memory.State⦄ ⦃loweringState : ToClight.State⦄
+        ⦃destination : LetLocal directContext LP64ClightContext.context loweringState declaration⦄
+        ⦃result : CertiLean.Runtime.Value⦄
+        (outcome :
+          LetCallOutcome program runtime projectionIds targetLocals allocation sourceState
+            evaluatedState memory destination result),
+        rootAllocation.Extends outcome.laterAllocation →
+          InvariantHolds nextInvariant (evaluatedState.write declaration.fvarId result) →
+          good outcome.laterAllocation evaluatedState outcome.callMemory →
+          good outcome.laterAllocation (evaluatedState.write declaration.fvarId result)
+            outcome.finalMemory)
+    {precondition : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    (refined :
+      CallsRefineWith
+        (fun name function resultTyped arguments state finalState result =>
+          precondition name arguments state →
+            EntriesRun (ClightCallRunAt good program runtime projectionIds) P name function
+              resultTyped arguments state finalState result) P functions primitives.call)
+    (call : OrdinaryCallLet program directContext lowered.function declaration)
+    {function : Clight.Function} (found : functions call.name = some function)
+    (internal : call.fundef = .internal function)
+    (notTail : Direct.isTailCall directContext (.let declaration next) = false)
+    (parameterTypes :
+      CallParameterTypes.checkModule directContext P call.name call.arguments.toList = true)
+    (variables :
+      ∀ argument ∈ nonvoidEntries call.parameters call.arguments.toList, argument ≠ .erased)
+    (declared : ∃ d ∈ P, d.name = call.name)
+    (mask :
+      ∀ d ∈ P, d.name = call.name →
+        d.params.toList.map (fun parameter => parameter.type.isVoid) =
+          call.parameters.map fun parameter => parameter.type.isVoid)
+    (resultType : CallResultType.checkModule P call.name declaration.type = true)
+    (callPre :
+      ∀ ⦃state : CertiLean.Runtime.State⦄ ⦃values : List CertiLean.Runtime.Value⦄,
+        InvariantHolds invariant state →
+          EvalArgs (CertiLean.Runtime.model primitives) state call.arguments.toList values →
+            precondition call.name values state)
+    (letSteps :
+      ∀ ⦃state evaluatedState : CertiLean.Runtime.State⦄ ⦃value : CertiLean.Runtime.Value⦄,
+        InvariantHolds invariant state →
+          EvalLet (CertiLean.Runtime.model primitives) state declaration.type declaration.value
+              evaluatedState value →
+            InvariantHolds nextInvariant
+              ((CertiLean.Runtime.model primitives).write evaluatedState declaration.fvarId
+                value))
+    (nextRecursive :
+      LocatedRecursiveWith frame nextInvariant program runtime primitives projectionIds
+        directContext lowered functionContinuation executionContinuation targetLocals
+        rootAllocation sourceJoins sourceResult resultRelation next clightTail root [good]) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation
+      sourceJoins sourceResult resultRelation (.let declaration next) clightTail root [good] :=
+  intro_entryPremise fun premises located entry typed holds extension preserved execution =>
+    (presentCallLetStep_of_lowering
+        (pre := fun allocation sourceState memory =>
+          good allocation sourceState memory ∧ InvariantHolds invariant sourceState)
+        (post := good) (afterStore := good)
+        (fun _ _ _ _ _ relation rootExtension holdsNow laterExtension frontier preservation
+            both =>
+          ⟨setupKeeps relation rootExtension holdsNow laterExtension frontier preservation both.1,
+            both.2⟩)
+        call.toPresentLetTarget
+        (CallsRefineWith.presentCallsOn refined call.toPresentLetTarget found internal declared
+          mask callPre)
+        notTail (CallParameterTypes.of_checkModule parameterTypes)
+        (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
+          variables)
+        (by
+          intro _ _ destination _ _ _ emission _ lowering fresh
+          exact ⟨_, _, call.lowering_setup destination emission lowering fresh⟩)
+        (fun _ _ _ result _ => CallResultType.of_checkModule resultType result)
+        (fun {_ _ _ _ _ _ _} outcome _ => storeNext outcome) letSteps
+        nextRecursive).elim_entryPremise
+      premises located ⟨entry, holds⟩ typed holds extension preserved execution
+
 /--
 **The ordinary call of a module member at its void parameters, from the calls of a
 precondition.** At an entry premise `good` that the argument setup keeps (`setupKeeps`) and that
@@ -196,7 +287,8 @@ name that a declaration of `P` has (`declared`) and whose declarations have the 
 at the parameters that are not void, steps to its continuation `next`:
 `presentCallLetAt_of_lowering` at `pre := good ∧ invariant` and `post := good`, from the calls of
 `CallsRefineWith.presentCallsOn`, with the invariant added to the entry premise and dropped again
-(`intro_entryPremise`, `elim_entryPremise`), as `callLetAt_of_lowering` does.
+(`intro_entryPremise`, `elim_entryPremise`), as `callLetAt_of_lowering` does:
+`ordinaryCallLetStepOn` at `nextInvariant := invariant`.
 -/
 theorem ordinaryCallLetOn
     {precondition : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
@@ -233,27 +325,9 @@ theorem ordinaryCallLetOn
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation
       sourceJoins sourceResult resultRelation (.let declaration next) clightTail root [good] :=
-  intro_entryPremise fun premises located entry typed holds extension preserved execution =>
-    (presentCallLetAt_of_lowering
-        (pre := fun allocation sourceState memory =>
-          good allocation sourceState memory ∧ InvariantHolds invariant sourceState)
-        (post := good)
-        (fun _ _ _ _ _ relation rootExtension holdsNow laterExtension frontier preservation
-            both =>
-          ⟨setupKeeps relation rootExtension holdsNow laterExtension frontier preservation both.1,
-            both.2⟩)
-        storeKeeps call.toPresentLetTarget
-        (CallsRefineWith.presentCallsOn refined call.toPresentLetTarget found internal declared
-          mask callPre)
-        notTail (CallParameterTypes.of_checkModule parameterTypes)
-        (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
-          variables)
-        (by
-          intro _ _ destination _ _ _ emission _ lowering fresh
-          exact ⟨_, _, call.lowering_setup destination emission lowering fresh⟩)
-        (fun _ _ _ result _ => CallResultType.of_checkModule resultType result) preserves
-        nextRecursive).elim_entryPremise
-      premises located ⟨entry, holds⟩ typed holds extension preserved execution
+  ordinaryCallLetStepOn setupKeeps storeKeeps refined call found internal notTail parameterTypes
+    variables declared mask resultType callPre (fun _ _ _ holds step => preserves.holds holds step)
+    nextRecursive
 
 /--
 **The ordinary call of a module member at its void parameters.** At an entry premise `good` that

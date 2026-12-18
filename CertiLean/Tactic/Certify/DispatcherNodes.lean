@@ -93,17 +93,22 @@ def dispatcherMember? (evaluation : Evaluation) (input : Expr) (identifier : Cli
 /-- The proof of the premise `domain`, a `CallTarget program caller identifier callee` or an
 `ExternalTarget program caller identifier …` of the call of `identifier` in `caller`: the
 distinct definition names `namesNodup` of the program, the membership of `dispatcherMember?` and
-the absence of `identifier` among the parameters and locals of `caller` by `decide`. -/
+the absence of `identifier` among the parameters and locals of `caller` by `decide`; with
+`member?`, that membership proof instead of the one of `dispatcherMember?`. -/
 def targetProof (evaluation : Evaluation) (input namesNodup : Expr) (identifier : Clight.Ident)
-    (domain : Expr) : MetaM Expr := do
+    (domain : Expr) (member? : Option Expr := none) : MetaM Expr := do
   let domain ← instantiateMVars domain
   let constructor ← if domain.isAppOfArity ``CertiLean.Runtime.Header.Inline.CallTarget 4 then
       pure ``CertiLean.Runtime.Header.Inline.CallTarget.mk
     else if domain.isAppOfArity ``CertiLean.Runtime.Header.Inline.ExternalTarget 7 then
       pure ``CertiLean.Runtime.Header.Inline.ExternalTarget.mk
     else throwError "the premise {← ppExpr domain} is not a call target"
-  let some (_, member) ← dispatcherMember? evaluation input identifier
-    | throwError "the program defines no function at {repr identifier}"
+  let member ← match member? with
+    | some member => pure member
+    | none => do
+      let some (_, member) ← dispatcherMember? evaluation input identifier
+        | throwError "the program defines no function at {repr identifier}"
+      pure member
   let caller := domain.getArg! 1
   let absent ← mkDecideProof (mkNot (← mkAppM ``Membership.mem
     #[← mkAppM ``List.map #[← mkAppOptM ``Prod.fst #[mkConst ``Clight.Ident,
@@ -174,6 +179,87 @@ def natToIntDispatcherNode? (evaluation : Evaluation) (input program namesNodup 
       (`isScalarTarget, targetProof evaluation input namesNodup ids.isScalar),
       (`unboxTarget, targetProof evaluation input namesNodup ids.unbox),
       (`isScalar, fun _ => dispatcherIsScalar program)] }
+
+/-- The hypotheses on the runtime interface `runtime` of the `Computes` theorems of a call route
+with a node of `natToIntContractNode?`: a ghost `ghost`, the contracts of the registry at it
+(`ContractLayer.Includes runtime ghost`) and the adapted `lean_is_scalar`
+(`IsScalarRuntimeLayer.Includes runtime`), for `computesTheoremAt`. -/
+def contractRuntimePremises : List (Name × (Expr → Array Expr → MetaM Expr)) :=
+  [(`ghost, fun _ _ => pure (mkConst ``CompCert.V318.Concrete.Runtime.MpzGhost)),
+   (`contracts, fun runtime bound => pure (mkApp2
+      (mkConst ``CompCert.V318.Concrete.Runtime.ContractLayer.Includes) runtime bound[0]!)),
+   (`isScalar, fun runtime _ => pure (mkApp
+      (mkConst ``CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes) runtime))]
+
+/-- The proof of the premise `domain`, `Unbox.UnboxCall program runtime caller identifier pointer`
+of a call of the header's external `lean_unbox` under the LP64 header: `UnboxCall.external` at
+the ghost of the hypothesis `ContractLayer.Includes runtime ghost` of the local context
+(`assumptionProof`), with the call target of `targetProof` at the membership of the header's
+external (`unboxHeaderMember`). -/
+def externalUnboxProof (evaluation : Evaluation) (input namesNodup : Expr)
+    (identifier : Clight.Ident) (domain : Expr) : MetaM Expr := do
+  let domain ← whnfR (← instantiateMVars domain)
+  unless domain.isAppOfArity ``Tactic.Header.Unbox.UnboxCall 5 do
+    throwError "the premise {← ppExpr domain} is not a call of lean_unbox"
+  let arguments := domain.getAppArgs
+  let ghost ← mkFreshExprMVar (mkConst ``CompCert.V318.Concrete.Runtime.MpzGhost)
+  let contracts ← assumptionProof
+    (mkApp2 (mkConst ``CompCert.V318.Concrete.Runtime.ContractLayer.Includes) arguments[1]! ghost)
+  let ghost ← instantiateMVars ghost
+  let constructor := mkAppN (mkConst ``Tactic.Header.Unbox.UnboxCall.external) (arguments.push ghost)
+  let .forallE _ targetType _ _ ← whnfR (← inferType constructor)
+    | throwError "unexpected statement of UnboxCall.external"
+  let target ← targetProof evaluation input namesNodup identifier targetType
+    (some (← unboxHeaderMember input identifier))
+  return mkApp2 constructor target contracts
+
+/-- The node of `lean_nat_to_int` under the LP64 header when a lowered body of `evaluation` calls
+it (`bodiesCall`) and the lowered file defines it as an internal function: its row names
+`Int.ofNat` and `Tactic.Header.NatToInt.computes_natToInt_small_of` at the identifiers
+`Contract.IntOfNat.lp64Identifiers` and the pointer type `NatComparison.objectPointer`, whose call
+targets are the adapted `lean_is_scalar` of the lowered file (`targetProof`) and the header's
+external `lean_unbox` (`externalUnboxProof`), at a runtime interface with the hypotheses of
+`contractRuntimePremises` (the contracts and `lean_is_scalar` by `assumptionProof`), over
+`input`, whose program has the distinct definition names `namesNodup`. With `inline`, under the
+inline-closure header: `Tactic.Header.NatToInt.computes_natToInt_small` at the internal `lean_unbox`
+of the header (`targetProof`), as `natToIntDispatcherNode?`, with the adapted `lean_is_scalar` of
+the runtime interface by `assumptionProof` in place of the dispatcher's. -/
+def natToIntContractNode? (evaluation : Evaluation) (input namesNodup : Expr)
+    (inline : Bool := false) : MetaM (Option HeaderNode) := do
+  let identifier := LP64ClightContext.sourceIdentifier NatToIntClight.symbol
+  unless bodiesCall evaluation identifier do return none
+  let some (.function (.internal function)) := evaluation.lowered.definitions.lookup identifier
+    | return none
+  let ids := CompCert.V318.Concrete.Runtime.Contract.IntOfNat.lp64Identifiers
+  if inline then
+    return some {
+      identifier, function
+      row := { function := ``Int.ofNat, symbol := NatToIntClight.symbol
+               computes := ``Tactic.Header.NatToInt.computes_natToInt_small }
+      identifiers := []
+      member := ← loweredMember input identifier (.function (.internal function))
+      premises := [
+        (`ids, fun _ => pure natToIntIdsE),
+        (`headerIds, fun _ => pure inlineHeaderIdsE),
+        (`isScalarTarget, targetProof evaluation input namesNodup ids.isScalar),
+        (`unboxTarget, targetProof evaluation input namesNodup ids.unbox),
+        (`isScalar, assumptionProof)] }
+  let pointer ← whnf (mkConst ``CompCert.V318.Concrete.Runtime.Contract.NatComparison.objectPointer)
+  unless pointer.isAppOfArity ``Clight.CType.pointer 2 do
+    throwError "NatComparison.objectPointer is no pointer type"
+  return some {
+    identifier, function
+    row := { function := ``Int.ofNat, symbol := NatToIntClight.symbol
+             computes := ``Tactic.Header.NatToInt.computes_natToInt_small_of }
+    identifiers := []
+    member := ← loweredMember input identifier (.function (.internal function))
+    premises := [
+      (`ids, fun _ => pure natToIntIdsE),
+      (`element, fun _ => pure (pointer.getArg! 0)),
+      (`attr, fun _ => pure (pointer.getArg! 1)),
+      (`isScalarTarget, targetProof evaluation input namesNodup ids.isScalar),
+      (`unbox, externalUnboxProof evaluation input namesNodup ids.unbox),
+      (`isScalar, assumptionProof)] }
 
 /-- The Lean decision of an `Int` comparison of the registry: `Int.decEq`, `Int.decLt` or
 `Int.decLe`. -/

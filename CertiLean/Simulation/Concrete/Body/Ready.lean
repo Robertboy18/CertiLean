@@ -15,6 +15,7 @@ import CertiLean.Simulation.Concrete.SelfTail.BufferedCallee
 import CertiLean.Source.Claim.ArrayCall
 import CertiLean.Source.Claim.NatCall
 import CertiLean.Source.Claim.ExactCall
+import CertiLean.Source.Claim.ByteArrayRead
 
 /-!
 # The bodies the framed steps cover
@@ -923,7 +924,6 @@ inductive CalleeBodyReadyWith
           counted pointers cells tails drops next) :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells tails drops (.let declaration next)
-
   /-- A defined primitive at its actual erased-extern presentation, in counted bodies with
   drops. The semantic witness proves the call and its frame; this is not a stuck-call case. -/
   | presentedPrimitiveCall
@@ -936,6 +936,38 @@ inductive CalleeBodyReadyWith
         presentEntries DroppedParameter call.parameters call.arguments.toList,
         argument ≠ .erased)
       (semantic : PresentedPrimitiveCall (runtime := runtime) projectionIds P primitives call)
+      (nextReady :
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops next) :
+      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops (.let declaration next)
+  /-- `let y := f xs; next`, a `let` of the full application of a standard extern
+  (`ErasedExternCallLet`) whose name is that of a read of a byte array `op`
+  (`Source.Model.ByteArrayOp`) and whose C name is `op.symbol`, that is not a self tail call, whose
+  name no declaration of `P` has and has no call in `primitives` (the calls of the table are added
+  by `Primitives.withTable Source.Model.ByteArrayOp.table`), whose callee drops exactly the
+  parameters that `op.dropped` marks, with variable arguments at the present parameters, and every
+  step of `op` returns a value of the `let`'s type. -/
+  | byteArrayCall
+      {declaration : LetDecl .impure}
+      {next : Code .impure}
+      (op : Source.Model.ByteArrayOp)
+      (call : ErasedExternCallLet program callee.directContext callee.lowered.function declaration)
+      (named : call.name = op.name)
+      (symbol : call.cName = op.symbol)
+      (notTail : Direct.isTailCall callee.directContext (.let declaration next) = false)
+      (outside : ∀ d ∈ P, d.name ≠ call.name)
+      (stuck :
+        ∀ arguments state finalState result,
+          ¬ primitives.call call.name arguments state finalState result)
+      (dropped : call.parameters.map DroppedParameter = op.dropped)
+      (variables :
+        ∀ argument ∈ presentEntries DroppedParameter call.parameters call.arguments.toList,
+          argument ≠ .erased)
+      (resultTyped :
+        ∀ arguments state finalState result,
+          op.Step arguments state finalState result →
+            GeneratedValueType result declaration.type)
       (nextReady :
         CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
           counted pointers cells tails drops next) :
@@ -1108,6 +1140,8 @@ theorem emitJoinPoints_eq
       simpa only [Direct.emitJoinPoints] using nextJoins
   | presentedPrimitiveCall _ _ _ _ _ _ _ _ nextJoins =>
       simpa only [Direct.emitJoinPoints] using nextJoins
+  | byteArrayCall _ _ _ _ _ _ _ _ _ _ _ nextJoins =>
+      simpa only [Direct.emitJoinPoints] using nextJoins
 
 end CalleeBodyReadyWith
 
@@ -1191,6 +1225,7 @@ theorem counted
   | natCall a b c d e f g h i j _ next => exact .natCall a b c d e f g h i j next
   | exactCall a b c d e f g h i j _ next => exact .exactCall a b c d e f g h i j next
   | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
+  | byteArrayCall a b c d e f g h i j _ next => exact .byteArrayCall a b c d e f g h i j next
 
 end EmitJoinPointsEq
 

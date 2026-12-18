@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.KeptMembers
 import CertiLean.Tactic.Certify.OnceInitNested
+import CertiLean.Tactic.Certify.CasesInitial
 import CertiLean.Tactic.Certify.ShapedTable
 import CertiLean.Tactic.Certify.ShapedReached
 import CertiLean.Tactic.Certify.WarmReached
@@ -971,9 +972,9 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
     if let some reason := joinedRejection? then reject "G (residual)" reason
   -- The self tail module route (`SelfTail.certify`), for a body of the line route whose module
   -- (`Module.members?` with `alone`) has a self call in tail position (`SelfTail.moduleTailCalls`).
-  -- Another body with a self call in tail position (`SelfTail.tailCalls`) gets the route's error
-  -- (`SelfTail.rejection`) but on the shaped, contract or contract module route (`tailAlone`, or
-  -- `tailModule` in a module of several definitions).
+  -- Another body with a self call in tail position (`SelfTail.tailCalls`) is for the shaped,
+  -- contract or contract module route (`tailAlone`, or `tailModule` in a module of several
+  -- definitions or a body calling the `Array` table), `Counted.tails?`, or `SelfTail.rejection`.
   let selfTailMembers := (Module.members? evaluation index true).getD [index]
   let selfTail := callee && line && SelfTail.tailCalls evaluation index
   let selfTailAttempt? ← if memberRoots.isEmpty && moduleCosts?.isNone && callee && line &&
@@ -983,10 +984,27 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
         DecisionM _)
     else pure none
   let moduleCosts? := moduleCosts? <|> selfTailAttempt?.bind Except.toOption
-  if moduleCosts?.isNone && selfTail && !(shapedCandidate?.any fun candidate =>
+  let countedContext : Counted.Context :=
+    { f, line, papLine, inputE, programE, functionE, paramsE, codeE, readyName,
+      bodyReadyName := ns ++ `body_ready, refinesName, headerNames, headerTargets, links?,
+      header := countedHeader, scalar := EndToEnd.scalarParameters parameters,
+      module? := if line && (!inline || countedHeader) then
+          (Module.members? evaluation index countedHeader).map fun members => moduleContext members
+        else none
+      papTargetsE? := Counted.papTargetsE? evaluation evaluationE index,
+      comparisons? := if line && inline && countedHeader then
+          some fun names namesNodup => do
+            let nodes ← JoinShaped.comparisonNodes evaluation inputE names
+            let (selection, sliced) ← JoinShaped.comparisonSelection nodes
+              (mkApp (mkConst ``Closing.Input.program) inputE) namesNodup
+            return (nodes, selection, sliced)
+        else none }
+  let tailsRun := moduleCosts?.isNone && selfTail && !(shapedCandidate?.any fun candidate =>
       candidate.tailCode?.isSome || candidate.selfModule) && !coveredContract &&
       !(contractModule?.isSome && (ContractModule.tailAlone evaluation index ||
-        ContractModule.tailModule evaluation index)) then
+        ContractModule.tailModule evaluation index))
+  let tails? ← (Counted.tails? hooks countedContext tailsRun : DecisionM _)
+  if tailsRun && tails?.isNone then
     reject "G (residual)" ((warmRejection? <|> taggedRejection?).getD
       s!"callee: {SelfTail.rejection f selfTailAttempt?}")
   -- The warm module route, then the counted read route (`CountedRead.certifyWarm`), for the
@@ -1058,27 +1076,10 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
       the route does not take the bodies of the module at the inline-closure header")
   -- The counted route (`Counted.certify?`), for a body with nonpersistent increments, on the
   -- module route for a body of the line route with calls of other functions of the C file.
-  let counted? : Option Counted.Outcome ←
+  let counted? : Option Counted.Outcome ← if tails?.isSome then pure tails? else
     if callee && moduleCosts?.isNone && contractModuleCosts?.isNone && closeResidual?.isNone &&
         !filtered && !runHeader && !coveredHeader then
-      (Counted.certify?
-        hooks
-        { f, line, papLine, inputE, programE, functionE, paramsE, codeE, readyName,
-          bodyReadyName := ns ++ `body_ready, refinesName, headerNames, headerTargets, links?,
-          header := countedHeader, scalar := EndToEnd.scalarParameters parameters,
-          module? := if line && (!inline || countedHeader) then
-              (Module.members? evaluation index countedHeader).map fun members =>
-                moduleContext members
-            else none
-          papTargetsE? := Counted.papTargetsE? evaluation evaluationE index,
-          comparisons? := if line && inline && countedHeader then
-              some fun names namesNodup => do
-                let nodes ← JoinShaped.comparisonNodes evaluation inputE names
-                let (selection, sliced) ← JoinShaped.comparisonSelection nodes
-                  (mkApp (mkConst ``Closing.Input.program) inputE) namesNodup
-                return (nodes, selection, sliced)
-            else none } :
-          DecisionM _)
+      (Counted.certify? hooks countedContext : DecisionM _)
     else pure none
   -- A body of the line route after partial applications is the closure or counted read route's.
   if papLine && moduleCosts?.isNone && counted?.isNone then
@@ -1478,6 +1479,8 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
               primitivesE codeE headerCalls? addResidual bodyReadyName filtered functionE paramsE
               refinesName (Once.addNoPremiseClaim spent configName evaluation recordE
                 evaluationE (mkConst validName) (mkConst checksName) ns f)
+              (Once.addObjectCasesClaim configName evaluation recordE evaluationE
+                (mkConst validName) (mkConst checksName) ns f)
           let once? ← if ground?.isNone && closeResidual?.isNone then once else pure none
           let holes := checkedWitness.holes code
           -- The contract route at once reads (`Tactic.Certify.ContractOnce`): the once reads of a
@@ -2439,10 +2442,12 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- `refines_initial_closed` or `refines_initial_nested` when certify states it
   -- (`Once.addNoPremiseClaim`), else, at an object once read whose initializer reads ground
   -- statics, the claim `refines_static_closed` from the caller worlds that place them with the
-  -- cell cold or warm (`Once.addObjectStaticClaim`); else `f.certified.refines`.
+  -- cell cold or warm (`Once.addObjectStaticClaim`); on the contract module route with checked
+  -- drops and table reads, the claim at a reached memory with the cells stored
+  -- `refines_initial_cells` (`ContractCells.addCounted`); else `f.certified.refines`.
   let env ← getEnv
   let onceClaim? := [ns ++ `refines_initial_closed, ns ++ `refines_initial_nested,
-    ns ++ `refines_static_closed].find? env.contains
+    ns ++ `refines_static_closed, ns ++ `refines_initial_cells].find? env.contains
   let principal := (((shaped?.bind (·.typed?)).map (·.1)) <|> routeTyped?).getD
     (onceClaim?.getD refinesName)
   -- Each claim also from the memories reached from an initial memory, named after its source

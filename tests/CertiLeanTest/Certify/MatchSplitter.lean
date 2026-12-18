@@ -28,8 +28,9 @@ type parameters and the motive are erased parameters of the body.
   subtracts nothing: the closure route certifies its literal and its comparison in front of the
   `cases` block on the comparison (`ClosureCasesReadyOn.natural`,
   `ClosureCasesReadyOn.contractLet_of_check`), with the claim
-  `ModuleEntryClosureContractsReachedRefines`: the claim for every entry world and entry heap, and
-  the run from every memory reached by emitted closure placements and constructor objects.
+  `ModuleEntryClosureContractsLayoutRefines`: the claim for every entry world and entry heap, the
+  run from every memory reached by emitted closure placements and constructor objects, and the
+  run at kept arguments laid out from the initial memory.
 * The splitter of `natLike` (`0` and `k + 1`) compares with `Nat.decEq` and subtracts before it
   applies an alternative: the closure route certifies the comparison in front of the `cases`
   block and, in the arm, the `Nat.sub` let whose result the application of the alternative

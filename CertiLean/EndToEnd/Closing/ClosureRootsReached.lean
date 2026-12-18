@@ -27,11 +27,20 @@ emitted allocations that consume the references they store:
   code map;
 * `ClosureRootsReached.exists_construct`, `ClosureRootsReached.exists_place`: each step can be
   taken from every such memory;
+* `ArgumentTree`, `ArgumentTree.layout`, `ArgumentTree.layoutAll`: argument values as trees of
+  boxed scalars, constructor objects and closures, and their layout by those allocations, fields
+  first, from left to right; `ArgumentTree.layoutAll_argumentsReady`: the layout of trees that fit
+  (`ArgumentTree.Fits`) keeps `ArgumentsReady`, with the laid-out values in front, for every state;
+* `InitialLayout program trees state values`: the layout starts at the source state of the initial
+  world of the program's initial memory; `InitialLayout.argumentsReady`: its values are
+  `ArgumentsReady` at its state, for every program and list of trees that fit;
 * `ModuleEntryClosureOwnedRootsRefines`, `ModuleEntryClosureSpinesRootsRefines`: the claims at
   reached memories and, at every source run that meets the tag, sharing (and spine) and typing
   premises, the call from every reached memory when the kept arguments are roots
-  (`ClosureRootsRun`), with no premise `ArgumentsReady` there; `….rootsRefines` derive them from
-  the claims at reached memories, for every program, function and body.
+  (`ClosureRootsRun`), and the call from every memory reached with the source state of an initial
+  layout when the kept arguments are its values (`ClosureReachedRun`), with no premise
+  `ArgumentsReady` in either; `….rootsRefines` derive them from the claims at reached memories,
+  for every program, function and body.
 
 Increments are not steps: an argument that the caller passes while it still holds another name of
 it is outside these roots. Like `ClosureEntryReached`, `ClosureRootsReached` is a restricted class
@@ -96,6 +105,7 @@ theorem ReleaseReady.allocateClosure {state : State} {worklist fixedArgs : List 
         rcases reaches with equal | reached
         · exact absurd equal same
         · exact .inr (.closureField reached lookup holderSingle holderPayload member)
+    | arrayElement flag => cases flag
   have refs : ∀ target,
       (state.allocateClosure function arity fixedArgs).1.heapRefs target =
         state.heapRefs target + fixedArgs.count (.heap target) :=
@@ -122,6 +132,172 @@ theorem ReleaseReady.allocateClosure {state : State} {worklist fixedArgs : List 
     rw [List.count_append] at bound
     rw [refs, once]
     omega
+
+/-- `ArgumentsReady` after the allocation of a constructor whose object fields leave the values:
+the fresh object, of count 1, takes their place, and the heap stays single-threaded, below its
+frontier, with fields below it. -/
+theorem ArgumentsReady.allocateConstructor {closures : Bool} {state : State}
+    {rest objectFields : List Value} {info : Lean.Compiler.LCNF.CtorInfo}
+    (ready : ArgumentsReady (objectFields ++ rest) state closures) :
+    ArgumentsReady (.heap state.next :: rest) (state.allocateConstructor info objectFields).1
+      closures := by
+  obtain ⟨release, below, single, fields⟩ := ready
+  refine ⟨release.allocateConstructor below fields, fun address object lookup => ?_,
+    fun address object lookup => ?_, fields.allocateConstructor fun address member => ?_⟩
+  · show address < state.next + 1
+    by_cases fresh : address = state.next
+    · exact fresh ▸ Nat.lt_succ_self _
+    · simp only [State.allocateConstructor, State.allocate, Heap.insert_other _ _ _ _ fresh]
+        at lookup
+      exact Nat.lt_succ_of_lt (below _ _ lookup)
+  · by_cases fresh : address = state.next
+    · subst fresh
+      simp only [State.allocateConstructor_lookup, Option.some.injEq] at lookup
+      subst lookup
+      exact ⟨1, rfl⟩
+    · simp only [State.allocateConstructor, State.allocate, Heap.insert_other _ _ _ _ fresh]
+        at lookup
+      exact single _ _ lookup
+  · obtain ⟨object, lookup, _⟩ := release address (.root (List.mem_append_left _ member))
+    exact below _ _ lookup
+
+/-- `ArgumentsReady` after the allocation of a closure, with closures in the release cascade,
+whose fewer than `2 ^ 16` fixed arguments leave the values: the fresh closure, of count 1, takes
+their place, and the heap stays single-threaded, below its frontier, with fields below it. -/
+theorem ArgumentsReady.allocateClosure {state : State} {rest fixedArgs : List Value}
+    {function : Lean.Name} {arity : Nat} (ready : ArgumentsReady (fixedArgs ++ rest) state true)
+    (fit : fixedArgs.length < 2 ^ 16) :
+    ArgumentsReady (.heap state.next :: rest) (state.allocateClosure function arity fixedArgs).1
+      true := by
+  obtain ⟨release, below, single, fields⟩ := ready
+  refine ⟨release.allocateClosure below fields fit, fun address object lookup => ?_,
+    fun address object lookup => ?_,
+    fields.allocate (object := HeapObject.initialClosure function arity fixedArgs)
+      fun address named => ?_⟩
+  · show address < state.next + 1
+    by_cases fresh : address = state.next
+    · exact fresh ▸ Nat.lt_succ_self _
+    · simp only [State.allocateClosure, State.allocate, Heap.insert_other _ _ _ _ fresh]
+        at lookup
+      exact Nat.lt_succ_of_lt (below _ _ lookup)
+  · by_cases fresh : address = state.next
+    · subst fresh
+      simp only [State.allocateClosure_lookup, Option.some.injEq] at lookup
+      subst lookup
+      exact ⟨1, rfl⟩
+    · simp only [State.allocateClosure, State.allocate, Heap.insert_other _ _ _ _ fresh]
+        at lookup
+      exact single _ _ lookup
+  · obtain ⟨object, lookup, _⟩ :=
+      release address (.root (List.mem_append_left _ (List.count_pos_iff.mp named)))
+    exact below _ _ lookup
+
+/--
+`ArgumentTree`: an argument value as the caller builds it from emitted allocations alone, as a
+tree: a boxed scalar (`tagged`), a constructor object of `info` whose object fields are trees
+(`ctor`), or a closure of `function` at `arity` whose fixed arguments are trees (`closure`). A value
+with a shared part, or with an object of another kind (a string, an array, a big number), is not
+the value of a tree.
+-/
+inductive ArgumentTree where
+  | tagged (value : Nat)
+  | ctor (info : Lean.Compiler.LCNF.CtorInfo) (fields : List ArgumentTree)
+  | closure (function : Lean.Name) (arity : Nat) (fixed : List ArgumentTree)
+
+mutual
+
+/-- `tree.layout state`: the source state after the allocations of the objects of `tree` from
+`state`, fields and fixed arguments first, from left to right, and the value of `tree` there. -/
+def ArgumentTree.layout (state : State) : ArgumentTree → State × Value
+  | .tagged value => (state, .tagged value)
+  | .ctor info fields =>
+      (ArgumentTree.layoutAll state fields).1.allocateConstructor info
+        (ArgumentTree.layoutAll state fields).2
+  | .closure function arity fixed =>
+      (ArgumentTree.layoutAll state fixed).1.allocateClosure function arity
+        (ArgumentTree.layoutAll state fixed).2
+
+/-- `ArgumentTree.layoutAll state trees`: the source state after the layout of `trees` from
+`state`, from left to right, and their values there, in order. -/
+def ArgumentTree.layoutAll (state : State) : List ArgumentTree → State × List Value
+  | [] => (state, [])
+  | tree :: trees =>
+      ((ArgumentTree.layoutAll (tree.layout state).1 trees).1,
+        (tree.layout state).2 :: (ArgumentTree.layoutAll (tree.layout state).1 trees).2)
+
+end
+
+/-- `tree.Fits closures`: every closure of `tree` has fewer than `2 ^ 16` fixed arguments and is
+allowed only with closures in the release cascade (`closures = true`). -/
+inductive ArgumentTree.Fits (closures : Bool) : ArgumentTree → Prop
+  | tagged (value : Nat) : ArgumentTree.Fits closures (.tagged value)
+  | ctor (info : Lean.Compiler.LCNF.CtorInfo) (fields : List ArgumentTree)
+      (each : ∀ tree ∈ fields, ArgumentTree.Fits closures tree) :
+      ArgumentTree.Fits closures (.ctor info fields)
+  | closure (function : Lean.Name) (arity : Nat) (fixed : List ArgumentTree)
+      (withClosures : closures = true) (fit : fixed.length < 2 ^ 16)
+      (each : ∀ tree ∈ fixed, ArgumentTree.Fits closures tree) :
+      ArgumentTree.Fits closures (.closure function arity fixed)
+
+/-- The layout of trees gives one value per tree. -/
+theorem ArgumentTree.layoutAll_length (state : State) (trees : List ArgumentTree) :
+    (ArgumentTree.layoutAll state trees).2.length = trees.length := by
+  induction trees generalizing state with
+  | nil => rfl
+  | cons tree trees ih =>
+      simp only [ArgumentTree.layoutAll, List.length_cons, ih]
+
+/-- The layout of trees keeps `ArgumentsReady`, with their values in front, when the layout of each
+tree does. -/
+theorem ArgumentTree.layoutAll_ready {closures : Bool} (trees : List ArgumentTree)
+    (each : ∀ tree ∈ trees, ∀ (state : State) (rest : List Value),
+      ArgumentsReady rest state closures →
+        ArgumentsReady ((tree.layout state).2 :: rest) (tree.layout state).1 closures)
+    (state : State) (rest : List Value) (ready : ArgumentsReady rest state closures) :
+    ArgumentsReady ((ArgumentTree.layoutAll state trees).2 ++ rest)
+      (ArgumentTree.layoutAll state trees).1 closures := by
+  induction trees generalizing state rest with
+  | nil => exact ready
+  | cons tree trees ih =>
+      have first := each tree List.mem_cons_self state rest ready
+      have later := ih (fun tree member => each tree (List.mem_cons_of_mem _ member))
+        (tree.layout state).1 _ first
+      simp only [ArgumentTree.layoutAll]
+      exact ⟨later.1.sub fun value => Nat.le_of_eq (List.perm_middle.count_eq value).symm, later.2⟩
+
+/-- **Laid-out arguments are ready.** For every tree that fits and every values `rest` that are
+`ArgumentsReady` at `state`, the value of the layout of the tree, in front of `rest`, is
+`ArgumentsReady` at the state after the layout: each object it allocates has the count 1 and is
+named once, by its holder or as the value. For every tree and state. -/
+theorem ArgumentTree.layout_ready {closures : Bool} {tree : ArgumentTree}
+    (fits : tree.Fits closures) (state : State) (rest : List Value)
+    (ready : ArgumentsReady rest state closures) :
+    ArgumentsReady ((tree.layout state).2 :: rest) (tree.layout state).1 closures := by
+  induction fits generalizing state rest with
+  | tagged value =>
+      obtain ⟨release, below, single, fields⟩ := ready
+      exact ⟨release.append_unnamed (extra := [.tagged value]) fun _ member => by simp at member,
+        below, single, fields⟩
+  | ctor info fields _ each =>
+      simp only [ArgumentTree.layout]
+      exact (ArgumentTree.layoutAll_ready fields each state rest ready).allocateConstructor
+  | closure function arity fixed withClosures fit _ each =>
+      subst withClosures
+      simp only [ArgumentTree.layout]
+      exact (ArgumentTree.layoutAll_ready fixed each state rest ready).allocateClosure
+        (by rw [ArgumentTree.layoutAll_length]; exact fit)
+
+/-- **Laid-out arguments are ready, all of them.** The values of the layout of trees that fit,
+from a state where no value is `ArgumentsReady` (the empty list), are `ArgumentsReady` at the
+state after the layout. For every list of trees and state. -/
+theorem ArgumentTree.layoutAll_argumentsReady {closures : Bool} {trees : List ArgumentTree}
+    (fits : ∀ tree ∈ trees, tree.Fits closures) {state : State}
+    (ready : ArgumentsReady [] state closures) :
+    ArgumentsReady (ArgumentTree.layoutAll state trees).2 (ArgumentTree.layoutAll state trees).1
+      closures := by
+  have all := ArgumentTree.layoutAll_ready trees
+    (fun tree member => ArgumentTree.layout_ready (fits tree member)) state [] ready
+  rwa [List.append_nil] at all
 
 end CertiLean.Runtime
 
@@ -306,6 +482,41 @@ theorem ClosureRootsReached.exists_place {function : Name} {arity : Nat}
   exact ⟨finalMemory, .place reached withClosures arityFit numFixedFit codePointer lengths related
     objects allocated set⟩
 
+/--
+`InitialLayout program trees state values`: `state` and `values` are the layout of the argument
+trees `trees` (`CertiLean.Runtime.ArgumentTree.layoutAll`) from the source state of the initial
+world of no statics at the initial memory of `program` (`Global.initialMemory`): the arguments as
+the caller builds them by emitted allocations from the program's initial memory.
+-/
+def InitialLayout (program : CheckedProgram) (trees : List CertiLean.Runtime.ArgumentTree)
+    (state : CertiLean.Runtime.State) (values : List CertiLean.Runtime.Value) : Prop :=
+  ∃ (memory : Memory.State) (address : Name → SourceAddress) (allocation : BlockAllocation)
+    (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+    Global.initialMemory program.input = some memory ∧
+      GroundValueInitialWorld program [] [] [] memory address allocation objects ∧
+      CertiLean.Runtime.ArgumentTree.layoutAll
+          (GroundStatics.initialSourceOf allocation.sourceNext objects) trees = (state, values)
+
+/-- **Arguments laid out from the initial memory are ready.** The values of the layout of argument
+trees that fit, from the initial memory of `program` (`InitialLayout`), are `ArgumentsReady` at the
+state after the layout: the initial source state has no object
+(`ClosureEntryReached.argumentsReady_of_scalars` of `ClosureEntryReached.initial`) and each
+allocation of the layout keeps the values ready (`ArgumentTree.layoutAll_argumentsReady`). For
+every program, list of trees and code map. -/
+theorem InitialLayout.argumentsReady {program : CheckedProgram}
+    {trees : List CertiLean.Runtime.ArgumentTree} {state : CertiLean.Runtime.State}
+    {values : List CertiLean.Runtime.Value} {closures : Bool}
+    (layout : InitialLayout program trees state values)
+    (fits : ∀ tree ∈ trees, tree.Fits closures) :
+    CertiLean.Runtime.ArgumentsReady values state closures := by
+  obtain ⟨memory, address, allocation, objects, initialized, world, laid⟩ := layout
+  have ready := CertiLean.Runtime.ArgumentTree.layoutAll_argumentsReady fits
+    ((ClosureEntryReached.initial (code := fun _ => .undefined) initialized world)
+      |>.argumentsReady_of_scalars (arguments := []) (closures := closures)
+        fun _ member => nomatch member)
+  rw [laid] at ready
+  exact ready
+
 end Roots
 
 /--
@@ -347,7 +558,10 @@ body code keep tagged shared room closures applyClosure`: `ModuleEntryClosureOwn
 tag, sharing and typing premises on its arguments, the Clight call of `function` from every memory
 reached from the initial memory by emitted closure placements and constructor objects whenever the
 source state and the kept arguments are reached as roots by emitted allocations (`ClosureRootsRun`),
-with no further premise on the heap of the source state.
+with no further premise on the heap of the source state; and, at every such run whose kept
+arguments are the values of a layout of argument trees that fit from the program's initial memory
+(`InitialLayout`), the call from every memory reached with the source state of that layout
+(`ClosureReachedRun`), with no premise on the kept arguments.
 -/
 def ModuleEntryClosureOwnedRootsRefines (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -359,7 +573,7 @@ def ModuleEntryClosureOwnedRootsRefines (program : CheckedProgram)
         CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) : Prop :=
   ModuleEntryClosureOwnedReachedRefines program runtime projectionIds globals P function
       declaration body code keep tagged shared room closures applyClosure ∧
-    ∀ arguments state entryState result bodyState,
+    (∀ arguments state entryState result bodyState,
       (∀ value ∈ keptArguments tagged declaration.params.toList arguments,
         ObjectTagDiscriminant state value) →
       CertiLean.Runtime.SharedValues (keptArguments shared declaration.params.toList arguments)
@@ -376,7 +590,27 @@ def ModuleEntryClosureOwnedRootsRefines (program : CheckedProgram)
       ClosureRootsRun program runtime projectionIds code closures function
         (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
         (keptArguments keep declaration.params.toList arguments) state
-        (Source.Model.leave state bodyState) result
+        (Source.Model.leave state bodyState) result) ∧
+    ∀ (trees : List CertiLean.Runtime.ArgumentTree), (∀ tree ∈ trees, tree.Fits closures) →
+    ∀ state values, InitialLayout program trees state values →
+    ∀ arguments entryState result bodyState,
+      keptArguments keep declaration.params.toList arguments = values →
+      (∀ value ∈ keptArguments tagged declaration.params.toList arguments,
+        ObjectTagDiscriminant state value) →
+      CertiLean.Runtime.SharedValues (keptArguments shared declaration.params.toList arguments)
+          state →
+      ParametersTyped declaration.params.toList arguments →
+      bindParams
+          (CertiLean.Runtime.model
+            ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+          declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+      Exec
+          (CertiLean.Runtime.model
+            ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+          .empty entryState body (.returned result bodyState) →
+      ClosureReachedRun program runtime projectionIds code function
+        (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
+        state (Source.Model.leave state bodyState) result
 
 /--
 `ModuleEntryClosureSpinesRootsRefines program runtime projectionIds globals P function declaration
@@ -386,7 +620,9 @@ every source run of `body` that meets the tag, sharing, spine and typing premise
 the Clight call of `function` from every memory reached from the initial memory by emitted closure
 placements and constructor objects whenever the source state and the kept arguments are reached as
 roots by emitted allocations (`ClosureRootsRun`), with no further premise on the heap of the source
-state.
+state; and, at every such run whose kept arguments are the values of a layout of argument trees
+that fit from the program's initial memory (`InitialLayout`), the call from every memory reached
+with the source state of that layout (`ClosureReachedRun`), with no premise on the kept arguments.
 -/
 def ModuleEntryClosureSpinesRootsRefines (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -399,7 +635,7 @@ def ModuleEntryClosureSpinesRootsRefines (program : CheckedProgram)
         CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) : Prop :=
   ModuleEntryClosureSpinesReachedRefines program runtime projectionIds globals P function
       declaration body code keep tagged shared spines room closures applyClosure ∧
-    ∀ arguments state entryState result bodyState,
+    (∀ arguments state entryState result bodyState,
       (∀ value ∈ keptArguments tagged declaration.params.toList arguments,
         ObjectTagDiscriminant state value) →
       CertiLean.Runtime.SharedValues (keptArguments shared declaration.params.toList arguments)
@@ -417,7 +653,28 @@ def ModuleEntryClosureSpinesRootsRefines (program : CheckedProgram)
       ClosureRootsRun program runtime projectionIds code closures function
         (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
         (keptArguments keep declaration.params.toList arguments) state
-        (Source.Model.leave state bodyState) result
+        (Source.Model.leave state bodyState) result) ∧
+    ∀ (trees : List CertiLean.Runtime.ArgumentTree), (∀ tree ∈ trees, tree.Fits closures) →
+    ∀ state values, InitialLayout program trees state values →
+    ∀ arguments entryState result bodyState,
+      keptArguments keep declaration.params.toList arguments = values →
+      (∀ value ∈ keptArguments tagged declaration.params.toList arguments,
+        ObjectTagDiscriminant state value) →
+      CertiLean.Runtime.SharedValues (keptArguments shared declaration.params.toList arguments)
+          state →
+      ParametersSpines spines state declaration.params.toList arguments →
+      ParametersTyped declaration.params.toList arguments →
+      bindParams
+          (CertiLean.Runtime.model
+            ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+          declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+      Exec
+          (CertiLean.Runtime.model
+            ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+          .empty entryState body (.returned result bodyState) →
+      ClosureReachedRun program runtime projectionIds code function
+        (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
+        state (Source.Model.leave state bodyState) result
 
 section Claims
 
@@ -432,18 +689,23 @@ variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
 
 /-- **The closure-owned claim at roots.** Every closure-owned claim at reached memories gives the
 claim at kept arguments held as roots, with no `ArgumentsReady` premise there, by
-`ClosureRootsRun.of_ready`. For every program, function and body. -/
+`ClosureRootsRun.of_ready`, and at kept arguments laid out from the initial memory, by
+`InitialLayout.argumentsReady`. For every program, function and body. -/
 theorem ModuleEntryClosureOwnedReachedRefines.rootsRefines
     (refines : ModuleEntryClosureOwnedReachedRefines program runtime projectionIds globals P
       function declaration body code keep tagged shared room closures applyClosure) :
     ModuleEntryClosureOwnedRootsRefines program runtime projectionIds globals P function
       declaration body code keep tagged shared room closures applyClosure :=
   ⟨refines, fun _ _ _ _ _ tags sharedValues typed bound execution =>
-    .of_ready fun ready => refines.2 _ _ _ _ _ ready tags sharedValues typed bound execution⟩
+    .of_ready fun ready => refines.2 _ _ _ _ _ ready tags sharedValues typed bound execution,
+    fun _ fits _ _ layout _ _ _ _ kept tags sharedValues typed bound execution =>
+      refines.2 _ _ _ _ _ (kept ▸ layout.argumentsReady fits) tags sharedValues typed bound
+        execution⟩
 
 /-- **The spine closure claim at roots.** Every spine closure claim at reached memories gives the
 claim at kept arguments held as roots, with no `ArgumentsReady` premise there, by
-`ClosureRootsRun.of_ready`. For every program, function and body. -/
+`ClosureRootsRun.of_ready`, and at kept arguments laid out from the initial memory, by
+`InitialLayout.argumentsReady`. For every program, function and body. -/
 theorem ModuleEntryClosureSpinesReachedRefines.rootsRefines
     (refines : ModuleEntryClosureSpinesReachedRefines program runtime projectionIds globals P
       function declaration body code keep tagged shared spines room closures applyClosure) :
@@ -451,7 +713,10 @@ theorem ModuleEntryClosureSpinesReachedRefines.rootsRefines
       declaration body code keep tagged shared spines room closures applyClosure :=
   ⟨refines, fun _ _ _ _ _ tags sharedValues spined typed bound execution =>
     .of_ready fun ready =>
-      refines.2 _ _ _ _ _ ready tags sharedValues spined typed bound execution⟩
+      refines.2 _ _ _ _ _ ready tags sharedValues spined typed bound execution,
+    fun _ fits _ _ layout _ _ _ _ kept tags sharedValues spined typed bound execution =>
+      refines.2 _ _ _ _ _ (kept ▸ layout.argumentsReady fits) tags sharedValues spined typed
+        bound execution⟩
 
 end Claims
 

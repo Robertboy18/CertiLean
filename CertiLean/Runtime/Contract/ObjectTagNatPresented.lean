@@ -77,8 +77,12 @@ theorem presentedPrimitiveCall
     notArray := ?_
     notNat := ?_
     notExact := ?_
+    notByte := ?_
     resultTyped := ?_
     runs := ?_ }
+  · intro op
+    rw [named]
+    cases op <;> decide +kernel
   · intro op
     rw [named]
     cases op <;> decide +kernel

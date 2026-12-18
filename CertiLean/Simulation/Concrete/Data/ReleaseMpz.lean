@@ -57,14 +57,14 @@ depend on the block only and not on its count word. -/
 theorem Framed.headed {ghost : MpzGhost} (framed : ghost.Framed) : ghost.headed.Framed where
   agrees := by
     intro memory later block agreement
-    have same := MpzHeader.iff_of_agreesAt agreement
+    have same := SpecialHeader.iff_of_agreesAt (kind := .mpz) agreement
     by_cases header : MpzHeader memory block
     · simp only [MpzGhost.headed, header, same.mpr header, ↓reduceIte,
         framed.agrees agreement]
     · simp only [MpzGhost.headed, header, mt same.mp header, ↓reduceIte]
   count := by
     intro memory later block word stored
-    have same := MpzHeader.iff_of_storeCount stored
+    have same := SpecialHeader.iff_of_storeCount (kind := .mpz) stored
     by_cases header : MpzHeader memory block
     · simp only [MpzGhost.headed, header, same.mpr header, ↓reduceIte,
         framed.count stored]

@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.WarmTables
 import CertiLean.EndToEnd.Closing.WarmInitial
 import CertiLean.EndToEnd.Closing.WarmCellInitial
+import CertiLean.EndToEnd.Closing.CountedCellInitial
 import CertiLean.Tactic.Certify.Module
 import CertiLean.Tactic.Certify.Once
 import CertiLean.Tactic.Certify.OnceInitCalls
@@ -133,8 +134,93 @@ structure ClosedCells where
   targetsE : Expr
   /-- The proof that every value is of the type of its cell (`GeneratedValueType`). -/
   typedE : Expr
-  /-- The proof of `Closing.CellsInitialized` at the program, the cells, `initsE` and `valueE`. -/
+  /-- The proof of `Closing.CellsInitialized` at the program, the cells, `initsE` and `valueE`,
+  or of `CellsInitializedAt` at the runtime map of a counted claim (`closedCells`). -/
   initializedE : Expr
+
+/-- The proof of `IsScalarRuntimeLayer.Includes runtime` at a runtime interface `runtime` that adds
+rules to the dispatcher of a program or to a `DataRuntime` by `externalUnion`
+(`ContractLayer.extend` and the other layer extensions unfold to it): the `lean_is_scalar` layer
+of the dispatcher (`Calls.dispatcherIsScalar`) or of the data layers
+(`DataRuntimeIncludes.dataRuntime`) lifted through each union
+(`IsScalarRuntimeLayer.Includes.lift`). -/
+partial def isScalarIncludes (runtime : Expr) : MetaM Expr := do
+  let runtime := runtime.headBeta
+  if runtime.isAppOfArity ``EndToEnd.dispatcher 1 then
+    return ← Calls.dispatcherIsScalar runtime.appArg!
+  if runtime.isAppOfArity ``CompCert.V318.Concrete.Runtime.DataRuntime 3 then
+    return mkApp4 (mkConst ``CompCert.V318.Concrete.Runtime.DataRuntimeIncludes.isScalar)
+      runtime (runtime.getArg! 1) (runtime.getArg! 2)
+      (mkAppN (mkConst ``CompCert.V318.Concrete.Runtime.DataRuntimeIncludes.dataRuntime)
+        runtime.getAppArgs)
+  let some unfolded ← unfoldDefinition? runtime
+    | throwError "no lean_is_scalar layer in the runtime interface {← ppExpr runtime}"
+  let unfolded := unfolded.headBeta
+  unless unfolded.isAppOfArity ``CompCert.V318.Concrete.Runtime.externalUnion 2 do
+    return ← isScalarIncludes unfolded
+  let base := unfolded.getArg! 0
+  let proof := mkApp3 (mkConst ``CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes.lift)
+    base (← isScalarIncludes base) (unfolded.getArg! 1)
+  mkExpectedTypeHint proof
+    (mkApp (mkConst ``CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes) runtime)
+
+/-- The stored value and the proof of `OnceInitRefinesAt program runtime function value` at the
+runtime map `runtime` of a counted claim (`fun entry entryHeap => ContractLayer.extend inner
+ghost`) from the theorem `computes` of `Once.initializerComputes`: at each `entry` and
+`entryHeap`, `computes` at `runtime entry entryHeap`, with, when it takes the hypotheses of the
+contracts (`Calls.contractRuntimePremises`), the ghost of the outer contract layer, its contracts
+(`ContractLayer.includes_extend`) and the adapted `lean_is_scalar` (`isScalarIncludes`); then
+`OnceInitRefinesAt.of_computes_tagged` at the tagged word of `lean_box(p)` with `p` below the
+small-number bound of the 64-bit runtime (by `decide`), with the stored value `.tagged p`, or
+`OnceInitRefinesAt.of_computes_scalar` at the Clight value of a scalar `s`, with `.scalar s`. The
+proof is checked (`Meta.check`). -/
+def initRefinesAtProof (program function runtimeMap : Expr) (computes : Name) :
+    MetaM (Expr × Expr) := do
+  withLocalDeclD `entry (mkConst ``BlockAllocation) fun entry => do
+  withLocalDeclD `entryHeap (mkConst ``CertiLean.Runtime.Heap) fun entryHeap => do
+  let runtime := runtimeMap.beta #[entry, entryHeap]
+  let unitE := mkConst ``Unit.unit
+  let mut applied := mkConst computes
+  let mut statement ← inferType applied
+  if let .forallE _ domain body _ := statement then
+    if domain.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.Interface then
+      applied := mkApp applied runtime
+      statement := body.instantiate1 runtime
+  if let .forallE _ domain _ _ := statement then
+    if domain.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost then
+      unless runtime.isAppOfArity ``CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend 2 do
+        throwError "the runtime interface {← ppExpr runtime} is no contract layer"
+      let (inner, ghost) := (runtime.getArg! 0, runtime.getArg! 1)
+      let premises := #[ghost,
+        mkApp2 (mkConst ``CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.includes_extend)
+          inner ghost, ← isScalarIncludes runtime]
+      applied := mkAppN applied premises
+      statement ← Meta.instantiateForall statement premises
+  if let .forallE _ unit body _ := statement then
+    if unit.isConstOf ``Unit then
+      applied := mkApp applied unitE
+      statement := body.instantiate1 unitE
+  unless statement.isAppOf ``CertiLean.Runtime.Header.Inline.Computes do
+    throwError "{computes} does not state Computes:{indentExpr statement}"
+  let returned := statement.getAppArgs.back?.getD unitE
+  let computesAt ← mkLambdaFVars #[entry, entryHeap] applied
+  let parameters ← mkEqRefl
+    (mkApp (mkConst ``CertiLean.CompCert.V318.Clight.Function.parameters) function)
+  if let some payload := Calls.taggedNat? returned then
+    let fits ← mkDecideProof (← mkAppM ``LT.lt #[payload,
+      mkApp (mkConst ``CertiLean.Runtime.smallNatBound)
+        (mkConst ``CertiLean.RuntimeLimits.lean64)])
+    let proof := mkAppN (mkConst ``OnceInitRefinesAt.of_computes_tagged)
+      #[program, runtimeMap, function, payload, fits, parameters, computesAt]
+    check proof
+    return (mkApp (mkConst ``CertiLean.Runtime.Value.tagged) payload, proof)
+  unless returned.isAppOfArity ``scalarValue 1 do
+    throwError "{computes} does not compute the Clight value of a scalar:{indentExpr statement}"
+  let scalar := returned.appArg!
+  let proof := mkAppN (mkConst ``OnceInitRefinesAt.of_computes_scalar)
+    #[program, runtimeMap, function, scalar, parameters, computesAt]
+  check proof
+  return (mkApp (mkConst ``CertiLean.Runtime.Value.scalar) scalar, proof)
 
 /--
 The values of the once cells of the reads `reads` of the declaration of `ns` (the list literal
@@ -153,10 +239,17 @@ value needs the `computes` theorem of the initializer only: where the total theo
 `computes` theorem stands, as for the initializer of a small `Int` literal, which calls
 `lean_nat_to_int`, the value is taken from `computes` (as `Once.intInitRefines` does). Throws
 when a closed term has no meaning or no definition or the call route rejects its initializer
-before its `computes` theorem.
+before its `computes` theorem. With the runtime map `runtime?` of a counted claim, the call route
+takes the contract node of `lean_nat_to_int` (`Once.initializerComputes` with `contracts`) under
+`ns.initAt.<c>.certified.*` at the whole name `<c>` of the closed term (the dispatcher theorems
+of `ns.init.<c>` may stand already, and closed terms of two declarations may share their last
+component), the
+proofs are those of `OnceInitRefinesAt` (`initRefinesAtProof`) and the last one that of
+`CellsInitializedAt` at that map.
 -/
 def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
-    (firstInput programE cellsValue : Expr) : TermElabM ClosedCells := do
+    (firstInput programE cellsValue : Expr) (runtime? : Option Expr := none) :
+    TermElabM ClosedCells := do
   let configName :=
     if ← Once.inputInline firstInput then ``Config.lp64InlineClosure else ``Config.lp64
   let spent ← IO.mkRef ((0 : Nat), (#[] : Array StepCost))
@@ -167,6 +260,8 @@ def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
     reads.filter fun read => (Once.scalarKind? read.once).isSome
   for read in objectsFirst do
     let c := read.name
+    -- A cell read twice has one initializer.
+    if proved.any (·.1 == c) then continue
     let lean ← match ← Once.closedMeaning? context.evaluation c with
       | .ok lean => pure lean
       | .error reason => throwError "no Lean meaning of {c}: {reason}"
@@ -174,20 +269,26 @@ def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
       | throwError "no C definition of {c}"
     let fail {α : Type} (reason : String) : DecisionM α :=
       throwThe Rejection { phase := "once", reason }
-    let scope := ns ++ `init ++ .mkSimple (c.componentsRev.head?.map toString |>.getD "")
+    let scope := if runtime?.isSome then ns ++ `initAt ++ c
+      else ns ++ `init ++ .mkSimple (c.componentsRev.head?.map toString |>.getD "")
     let computes := scope ++ `certified ++ `computes
+    if runtime?.isSome && (← getEnv).contains (scope ++ `certified ++ `input) then
+      throwError "the initializer of {c} is declared already under {scope} (cells \
+        {reads.map (·.name)})"
     -- The total theorem of the initializer may fail where its `computes` theorem stands; the
     -- value needs `computes` only.
     let names ← match ← ExceptT.run (Once.initializerComputes spent c scope configName
         context.evaluation index context.recordE context.evaluationE context.validE
-        context.checksE lean fail) with
+        context.checksE lean fail (contracts := runtime?.isSome)) with
       | .ok names => pure names
       | .error rejection =>
         if (← getEnv).contains computes then pure #[computes]
         else throwError "the call route rejects {c}: {rejection.reason}"
     unless names.contains computes do throwError "no {computes}"
     let functionE := mkConst (scope ++ `certified ++ `function)
-    let (value, proof) ← Once.initRefinesProof programE functionE computes
+    let (value, proof) ← match runtime? with
+      | some runtimeMap => initRefinesAtProof programE functionE runtimeMap computes
+      | none => Once.initRefinesProof programE functionE computes
     proved := proved.push (c, (c, value), Once.identifierE read.initName, functionE, proof)
   -- The values and initializers in the order of the cells.
   let ordered ← reads.toArray.mapM fun read => match proved.find? (·.1 == read.name) with
@@ -253,8 +354,11 @@ def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
   -- The initializer of each cell, defined in the program, refines the value of the cell.
   let initsE ← mkListLit entryType (← (reads.zip initializers.toList).mapM
     fun (read, (initE, _)) => mkAppM ``Prod.mk #[toExpr read.name, initE])
-  let initialized := ((← getConstInfo ``Closing.CellsInitialized).instantiateValueLevelParams!
-    []).beta #[programE, cellsValue, initsE, valueE]
+  let initialized ← match runtime? with
+    | some runtimeMap => pure (((← getConstInfo ``CellsInitializedAt).instantiateValueLevelParams!
+        []).beta #[programE, runtimeMap, cellsValue, initsE, valueE])
+    | none => pure (((← getConstInfo ``Closing.CellsInitialized).instantiateValueLevelParams!
+        []).beta #[programE, cellsValue, initsE, valueE])
   let initOf ← Module.memPredicate initialized
   let globalType := mkConst ``Clight.GlobDef
   let initProofs ← (elements.zip initializers.toList).mapM fun (element, (initE, functionE, proof)) => do

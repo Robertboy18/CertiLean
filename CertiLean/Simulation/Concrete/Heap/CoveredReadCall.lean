@@ -129,7 +129,8 @@ calls of the signatures that are `CoveredCallRunsAbove above`, when every call o
 tables returns its value in `value` and keeps the state (`reads`, `onceReads`) and each cell's value
 has the IR type of its entry (`valueTyped`), and the count 1 has room for `headroom` (`bounded`): a
 call whose parameters bind to typed `arguments` at the covered fact, and whose body runs to
-`result`, has the counted call from every caller world with `above` and valid reserved blocks. -/
+`result`, has the counted call from the Clight values of the arguments of its non-void parameters
+(`nonvoidEntries`) from every caller world with `above` and valid reserved blocks. -/
 theorem CoveredReadReady.countedClightCallReturnAbove
     {signatures : Name → Option (CountedSignature certified program runtime)}
     (checkedProgramInput : program.input = certified.program)
@@ -175,7 +176,8 @@ theorem CoveredReadReady.countedClightCallReturnAbove
       (fun reserved allocation memory =>
         above reserved allocation memory ∧ ∀ block, reserved block → memory.validBlock block)
       program runtime projectionIds callee.lowered.function
-      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom arguments state
+      (GeneratedValueType · callee.declaration.type) headroom finalHeadroom
+      (nonvoidEntries callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result := by
   have directTarget : callee.directContext.target = Surface.TargetModel.lp64 := by
     rw [callee.context_eq, baseContext_eq]
@@ -191,12 +193,13 @@ theorem CoveredReadReady.countedClightCallReturnAbove
       RuntimeRefinement.NatLiteralTargetCompatibility callee.directContext
         LP64ClightContext.context :=
     programNatLiteralTargetCompatibilityAtDeclaration certified directContext_eq rfl
-  exact CountedClightCallReturnAt.of_countedReturnRecursive callee
+  exact CountedClightCallReturnAt.entries_of_countedReturnRecursive callee
+    (extra := fun _ _ _ => True)
     (fun _ _ _ holds _ _ _ extension =>
       let moved :=
         transport _ _ _ _ _ holds.1 extension (Memory.State.PreservesReservedBlocks.refl _ _)
       let placed := tables _ _ _ moved
-      ready.countedReturnRecursiveAbove checkedProgramInput directTarget callee.functionNames
+      (ready.countedReturnRecursiveAbove checkedProgramInput directTarget callee.functionNames
         compatibility runs
         (fun extends_ preserves =>
           WarmRoot.aboveAt ⟨transport, mono, moved⟩ extends_ preserves)
@@ -205,8 +208,8 @@ theorem CoveredReadReady.countedClightCallReturnAbove
           RootFrame.OnceFilled.of_warm placed.2
             (List.mem_map_of_mem (f := fun entry => (entry.1, entry.2.2)) member) holds.2
             initSymbol)
-        onceReads bounded)
-    bound
+        onceReads bounded).append_entryPremises [fun _ _ _ => True])
+    (fun _ _ _ _ _ _ _ _ _ => trivial) bound
     (SourceStateTyped.of_bindParams callee.parameterTypes typed
       (SourceStateTyped.enter callee.directContext state) bound)
     entryFact execution
@@ -219,7 +222,8 @@ the state (`reads`, `onceReads`), each cell's value has the IR type of its entry
 the count 1 has room for `headroom` (`bounded`): a call whose parameters bind to typed `arguments`
 at the covered fact, and whose body runs to
 `result`, has the counted call from every caller world with `CoveredTablesWarm`. It is
-`CoveredReadReady.countedClightCallReturnAbove` at the placed and warm tables. -/
+`CoveredReadReady.countedClightCallReturnAbove` at the placed and warm tables, from all the
+arguments (`CountedClightCallReturnAt.allArguments`). -/
 theorem CoveredReadReady.countedClightCallReturnAt
     {signatures : Name → Option (CountedSignature certified program runtime)}
     (checkedProgramInput : program.input = certified.program)
@@ -267,6 +271,7 @@ theorem CoveredReadReady.countedClightCallReturnAt
     ((StaticValues.PlacedAt.warmTransport _ _ _).and (OnceStatics.Warm.warmTransport _ _))
     ((StaticValues.PlacedAt.warmMono _ _ _).and (OnceStatics.Warm.warmMono _ _)) runs.above
     (fun _ _ _ holds => holds) reads valueTyped onceReads ready bounded typed bound entryFact
-    execution).of_imp fun _ _ _ warm => ⟨⟨warm.1, warm.2.1⟩, warm.2.2⟩
+    execution |>.allArguments (bindParams_length_eq_of_some bound) callee.parameters_length).of_imp
+    fun _ _ _ warm => ⟨⟨warm.1, warm.2.1⟩, warm.2.2⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime

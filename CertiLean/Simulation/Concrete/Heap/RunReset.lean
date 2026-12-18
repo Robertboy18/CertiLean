@@ -346,7 +346,8 @@ theorem OwnedPersistentReady.constructor_of_owned {owned borrowed persistent : L
   rcases counted with uncounted | ⟨_, _, cascades, _⟩
   · rw [same, singleCount] at uncounted
     cases uncounted
-  · rcases cascades with ⟨objectFields, usizeFields, scalarBytes, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩
+  · rcases cascades with ⟨objectFields, usizeFields, scalarBytes, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ |
+      ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩
     exact ⟨objectFields, usizeFields, scalarBytes, object_eq ▸ payload⟩
 
 /-- **The `isShared` result keeps the owned locals ready.** Writing the result of `isShared` to a

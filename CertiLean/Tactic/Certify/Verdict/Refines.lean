@@ -502,17 +502,64 @@ def arrayRefines (paramsE : Expr) (arrayCounted arrayHeader : Bool)
     {← Verdict.swapNote externalsE}{← Verdict.thunkGetNote externalsE}")
 
 /--
+The branch of the array route with `nat` of `certifyRecordedCostingWith` at the reads of a byte
+array: adds `refines` (`refinesName`) of the declaration `paramsE` of `f` at the externals
+`externalsE` of the reads in the program `programE` (`ByteArrayCall.Externals`), whose definition
+names are distinct (`namesNodupE`), by `Closing.Input.CalleeEntryReady.byteArrayCallRefines`, with
+the name of the declaration outside the reads by `decide`, and returns its kernel cost and the
+reason why the route states no total.
+-/
+def byteArrayRefines (paramsE : Expr)
+    (inputE entryReadyE calleeBodyE programE namesNodupE externalsE : Expr)
+    (bodyReadyName refinesName : Name) (functionE codeE : Expr) (ns f : Name) :
+    DecisionM (KernelCost × String) := do
+  let lineE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let kernel ← inPhase "I (instantiation)" do
+    let names ← mkAppM ``List.map
+      #[mkConst ``Source.Model.ByteArrayOp.name, mkConst ``Source.Model.ByteArrayOp.all]
+    let notByteArray ← mkDecideProof (mkNot (← mkAppM ``Membership.mem
+      #[names, ← mkProjection paramsE `name]))
+    let excludedE := mkApp (mkConst ``List.nil [0]) (mkConst ``Lean.Name)
+    addTheorem refinesName
+      (mkAppN (mkConst ``EndToEnd.ByteArrayCallRefines) #[programE, functionE, paramsE, codeE])
+      (mkAppN (mkConst ``Closing.Input.CalleeEntryReady.byteArrayCallRefines)
+        #[inputE, entryReadyE, calleeBodyE, namesNodupE, externalsE, notByteArray,
+          mkConst bodyReadyName, excludedE, lineE])
+      s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines \
+        the impure LCNF body `{ns ++ `code}` of the declaration `{paramsE.constName!}` of \
+        `{f}` at the source model with the reads of a byte array (`ByteArrayCallRefines`): at \
+        every ghost of the route and every entry world, in the model of the top-half primitives \
+        with the calls of `ByteArray.size`, `ByteArray.get`, `ByteArray.validateUTF8`, \
+        `ByteArray.decEq` and `ByteArray.decidableLT` whose calls of the declaration \
+        run its body, every terminating run of the body entered with arguments of the \
+        parameter types is a `ClightCallRunAt` of the function under the MPZ tie and the byte \
+        array tie in `clightModel {ns ++ `program} (EndToEnd.byteArrayCallRuntime \
+        {ns ++ `program} ghost)` whose result has the generated type of the declaration's \
+        result type. The definitions of the program at `lean_byte_array_size`, \
+        `lean_byte_array_fget`, `lean_string_validate_utf8`, `lean_sarray_dec_eq` and \
+        `lean_byte_array_dec_lt` are none or their external functions \
+        (`ByteArrayCall.Externals`, by kernel reduction)."
+  return (kernel, s!"the array route with the reads of a byte array states no total; \
+    {refinesName} holds at the source model with the reads under the MPZ tie and the byte array \
+    tie (`ByteArrayCallRefines`)")
+
+/--
 The branch of the array route with `nat` of `certifyRecordedCostingWith`: adds `refines`
 (`refinesName`) of the declaration `paramsE` of `f` at the externals `externalsE` of the table of
 the exported `Nat` runtime functions in the program `programE` (`NatExternal.Externals`,
 `natExternals`), whose definition names are distinct (`namesNodupE`), by
 `Closing.Input.CalleeEntryReady.natCallRefines`, and returns its kernel cost and the reason why the
-route states no total.
+route states no total. At the externals of the reads of a byte array (`ByteArrayCall.Externals`,
+a case split on `Source.Model.ByteArrayOp`), `refines` is `ByteArrayCallRefines` by
+`Closing.Input.CalleeEntryReady.byteArrayCallRefines` (`byteArrayRefines`).
 -/
 def natRefines (paramsE : Expr)
     (inputE entryReadyE calleeBodyE programE namesNodupE externalsE : Expr)
     (bodyReadyName refinesName : Name) (functionE codeE : Expr) (ns f : Name) :
     DecisionM (KernelCost × String) := do
+  if externalsE.isLambda && externalsE.bindingDomain!.isConstOf ``Source.Model.ByteArrayOp then
+    return ← byteArrayRefines paramsE inputE entryReadyE calleeBodyE programE namesNodupE
+      externalsE bodyReadyName refinesName functionE codeE ns f
   let lineE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
   let kernel ← inPhase "I (instantiation)" do
     let names ← mkAppM ``List.map

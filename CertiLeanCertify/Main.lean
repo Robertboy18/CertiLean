@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Tactic.Decide
 import CertiLean.Tactic.Header.Domain
 import CertiLeanCertify.Blockers
 import CertiLeanCertify.Claim
@@ -12,12 +13,13 @@ import CertiLeanCertify.Extern
 import CertiLeanCertify.Residual
 import CertiLeanCertify.Statement
 import CertiLeanCertify.TrustPolicy
+import CertiLeanCertify.Report
 
 /-!
 # `lake exe certify`
 
 `lake exe certify [--json] [--statements] [--strict] [--timings] [--ground] [--ground-batch <n>] [--blockers]
-[--auxiliaries] [--package <Package>] <Module>`
+[--auxiliaries] [--linked-heartbeats <n>] [--package <Package>] <Module>`
 elaborates
 the source of the module `<Module>` (found under the working directory, then `tests/`, then the
 toolchain's `src/lean/`) with the module's own imports, as a module of the Lake package
@@ -43,6 +45,26 @@ certified in the phase `X (runtime exception)` with the exception's message in i
 `withRuntimeException`); the other functions of the module keep their verdicts
 (at `deepPlus`; `inf` (the once route at a filtered input), which reached the limit in an
 earlier version, is now certified).
+
+**Functions of other modules.** A rejected function whose code calls compiled functions of other
+modules that are not external (`Entry.others`) is decided again, from the environment before its
+first decision, with those functions linked into its C file: `generateVerdict` links them
+(`Decide.linkCallees`, which compiles each one from the mono-phase declaration that its module
+stores, read in the module's imports at the private level, where it has its body also when the
+module of the callee is a module of the module system, by the passes after `saveMono`, with
+closed-term extraction off) into certify's own compilation of the module and into the module's
+environment, and rejects when the two link different functions; the provenance checks of the record
+phase (`Provenance.rejection?`, `moduleDifference?`) then range over the declarations of the module
+alone. Each step of the second decision runs under a limit of heartbeats (`--linked-heartbeats <n>`,
+in thousands, default 200000, 0 for no limit): a step that reaches it ends the second decision. The
+second verdict is kept only when it certifies (under `--timings`, the standard error gets
+`certify: <f> with the linked functions of other modules: <phase>: <reason>` when it rejects), and
+the JSON object of the function then lists the linked functions in the field `linkedCallees`: its
+certificates are about the C file of the function with the bodies of the linked functions, which
+certify certifies as functions of that file, as it does the functions of the module that the
+function calls. No check compares those bodies with the C code that the modules of the callees
+compiled (an `.olean` stores no impure body), so such a certificate says nothing about the object
+code of those modules.
 
 The record phase runs in the environment after certify's own compilation of the module
 (`recordDeclaration`, `compileControlled`, below), the bridge phase in the module's environment
@@ -232,14 +254,17 @@ phase S rejects the function, `exists` when the environment where certify decide
 `f.certified.ground`, `failed` when the route fails, each with the sentence of the reason that says
 so, and `notRun` for a function on which the route does not run.
 
-With `--ground-batch <n>`, before it decides the functions, certify runs the ground route on
-batches of the simple ground declarations of the module, each batch at most `n` declarations with
-the local declarations they use (`batchGround`): the kernel then evaluates the pipeline once per batch instead of once
-per declaration, and each declaration of a batch that the route certifies is certified from the
-`f.certified.groundRefines` of the batch (`groundVerdict?`), whose statement is about the program of
-the batch's recording. A batch that fails leaves the environment as before, and its declarations
-are decided alone. With `--timings` the standard error gets a line
-`certify: ground batch of <k> (<d> declarations): <c> certified in <ms> ms` for each batch.
+Before it decides the functions, certify runs the ground route on batches of the simple ground
+declarations of the module, each batch at most `n` declarations with the local declarations they
+use (`--ground-batch <n>`, 256 by default; `--ground-batch 0` runs the route on each declaration
+alone) (`batchGround`): the kernel then evaluates the pipeline once per batch instead of once
+per declaration, a batch that fails is tried again as its two halves, and each declaration of a
+batch that the route certifies is certified from the `f.certified.groundRefines` of the batch
+(`groundVerdict?`), whose statement is about the program of the batch's recording. A batch that
+fails leaves the environment as before, and the declarations that no batch certifies are decided
+alone. With `--timings` the standard error gets a line
+`certify: ground batch of <k> (<d> declarations): <c> certified in <ms> ms` for each batch, with
+`; split` after it when the failed batch is tried again as its halves.
 
 The report states its trust policy after the trusted base (`TrustPolicy`): the names of the
 trusted base beyond `propext`, `Classical.choice` and `Quot.sound`, the other trusted axioms and
@@ -299,8 +324,16 @@ structure Arguments where
   auxiliaries : Bool := false
   /-- The largest number of declarations, with the local declarations they use, on which the ground
   route runs for several simple ground declarations at once (`--ground-batch <n>`, `batchGround`);
-  0, the default, runs it on each declaration alone. -/
-  groundBatch : Nat := 0
+  0 runs it on each declaration alone. The kernel's work on a batch grows about linearly with its
+  declarations, and each batch evaluates again the declarations that its constants share with
+  those of other batches, so the default takes a batch to a few hundred declarations. -/
+  groundBatch : Nat := 256
+  /-- The limit of heartbeats, in thousands as the option `maxHeartbeats`, of each step of the
+  second decision of a rejected function with the functions of other modules linked
+  (`--linked-heartbeats <n>`; 0 is no limit): a step that reaches it ends that decision, and the
+  function keeps its first verdict. Without a limit one such decision took 1,074 s
+  (`Std.ExtTreeSet.erase`) and was rejected. -/
+  linkedHeartbeats : Nat := 200000
 
 /-- Read the command line. -/
 def parseArguments : List String → Arguments → Option Arguments
@@ -314,6 +347,8 @@ def parseArguments : List String → Arguments → Option Arguments
   | "--auxiliaries" :: rest, parsed => parseArguments rest { parsed with auxiliaries := true }
   | "--ground-batch" :: size :: rest, parsed =>
       size.toNat?.bind fun size => parseArguments rest { parsed with groundBatch := size }
+  | "--linked-heartbeats" :: limit :: rest, parsed =>
+      limit.toNat?.bind fun limit => parseArguments rest { parsed with linkedHeartbeats := limit }
   | "--package" :: package :: rest, parsed =>
       parseArguments rest { parsed with package? := some package }
   | "--allow-axiom" :: name :: rest, parsed =>
@@ -322,453 +357,6 @@ def parseArguments : List String → Arguments → Option Arguments
       if parsed.module.isAnonymous && !name.startsWith "-" then
         parseArguments rest { parsed with module := name.toName }
       else none
-
-/-- A splitter realized for an imported matcher is not a function of this module. A splitter
-that Lean compiles as a separate alias of a local matcher is: its recording has its own C
-symbol, whether the matcher is public or private. -/
-private def reportSplitter (env : Environment) (name : Name) (info : ConstantInfo) : Bool :=
-  match name with
-  | .str parent "splitter" => Id.run do
-    let publicParent := privateToUserName parent
-    unless Meta.isMatcherCore env parent || Meta.isMatcherCore env publicParent do return true
-    let .defnInfo definition := info | return false
-    let .const matcher _ := definition.value | return false
-    return (matcher == parent || matcher == publicParent) && Meta.isMatcherCore env matcher &&
-      env.constants.map₂.contains matcher && env.constants.map₂.contains name &&
-      (Compiler.LCNF.impureExt.getState env).contains name
-  | _ => true
-
-/--
-Whether `name` is a function of the module that the report lists, unless it is a constant that
-the certification of a function generates (see `run`): a definition or an opaque constant that
-is not a matcher, a splitter excluded by `reportSplitter`, an
-auxiliary recursor or a `noConfusion` construction, and either has a name that is not
-internal once its private prefix and macro scopes are erased, or has an impure LCNF
-declaration in the module, so that its C code is in the module's C file, or has declaration
-ranges, which Lean records for the declarations of the source and not for the constants that
-elaboration generates: a private function
-(a noncomputable one too), a function whose name starts with an underscore (one with
-`@[implemented_by]` or a noncomputable one too), a function a macro
-defines under a hygienic name and an initialization function, named or not, are listed, but not
-the internal constants that elaboration adds without code, such as `f._sunfold` or the splitter
-of a matcher of another module. A recognized constructor index is listed once, under its safe
-name, with the recording root of the implementation. The origin decides, not the spelling.
--/
-def isReported (env : Environment) (name : Name) (info : ConstantInfo) : Bool :=
-    specName env name == name &&
-    (!(privateToUserName name).eraseMacroScopes.isInternal ||
-      ((Compiler.LCNF.impureExt.getState env).find? name).isSome ||
-      (declRangeExt.find? env name).isSome || (ctorIdxImplementation? env name).isSome) &&
-    !(Meta.isMatcherCore env name) && !isAuxRecursor env name && !isNoConfusion env name &&
-    reportSplitter env name info &&
-    match info with
-    | .defnInfo _ | .opaqueInfo _ => true
-    | _ => false
-
-/--
-Whether the report prints the character `c` escaped: a control character (C0, delete and C1), a
-line or paragraph separator, a mark, embedding or isolate of the bidirectional algorithm, or the
-byte order mark, any of which could make a name or a text look like other lines of the report.
--/
-def isUnprintable (c : Char) : Bool :=
-  c.val < 0x20 || (0x7f ≤ c.val && c.val < 0xa0) || c.val == 0x2028 || c.val == 0x2029 ||
-    c.val == 0x200e || c.val == 0x200f || (0x202a ≤ c.val && c.val ≤ 0x202e) ||
-    (0x2066 ≤ c.val && c.val ≤ 0x2069) || c.val == 0xfeff
-
-/-- The character `c` as the report prints it: `\u{h}`, `h` its code point in hexadecimal, when
-`isUnprintable c`, and `c` otherwise. -/
-def charText (c : Char) : String :=
-  if isUnprintable c then "\\u{" ++ String.ofList (Nat.toDigits 16 c.toNat) ++ "}" else c.toString
-
-/-- The text `text` with each character escaped as `charText` does. -/
-def printable (text : String) : String :=
-  text.foldl (fun acc c => acc ++ charText c) ""
-
-/-- Whether the name component `s` is an identifier: an identifier start followed by identifier
-characters, none of which is `.`, `«`, `»` or a character that `isUnprintable` accepts. -/
-def isPlainComponent (s : String) : Bool :=
-  match s.toList with
-  | c :: rest => isIdFirst c && rest.all isIdRest
-  | [] => false
-
-/--
-The name `name` as the report prints it, different for different names: its components separated
-by `.`, a number in decimal, a string as it is when `isPlainComponent` accepts it and otherwise
-between `«` and `»`, with `\` and `»` preceded by `\` and the characters that `isUnprintable`
-accepts written as `charText` does; the anonymous name as `[anonymous]`. `Name.toString` prints
-the names with macro scopes, the inaccessible names and those whose first component starts with
-`#` or `?` without `«»`, so that `«#a».b` and `«#a.b»` both print as `#a.b`.
--/
-def nameText : Name → String
-  | .anonymous => "[anonymous]"
-  | name => ".".intercalate <| name.components.map fun
-      | .num _ n => toString n
-      | .str _ s =>
-          if isPlainComponent s then s else
-          "«" ++ s.foldl (fun acc c =>
-            acc ++ if c == '\\' || c == '»' then "\\" ++ c.toString else charText c) "" ++ "»"
-      | .anonymous => ""
-
-/-- The order of the report: by `Name.toString`, and by `nameText` between names that print the
-same. -/
-def nameLt (left right : Name) : Bool :=
-  left.toString < right.toString ||
-    (left.toString == right.toString && nameText left < nameText right)
-
-/-- What the ground route says of a function: its status and the sentence of the reason. -/
-structure GroundStatus where
-  /-- `checked`, `exists`, `failed` or `notRun`. -/
-  status : String
-  /-- The sentence of the reason that gives the status. -/
-  reason : String
-
-/--
-What the ground route (`groundRejection`, run with the option `certified.ground`) says of the
-function `name` with the verdict `verdict`, read off the sentence that it adds to the reason of
-phase S: `checked` from `the ground route checks ...`, `exists` from `name.certified.ground exists:
-...`, `failed` from `the ground route fails: ...`, each with that sentence up to the end of the
-reason (the first of them in the reason when there are several); `certified` when the ground
-route certifies the function (the fragment `groundConstantFragment`); and `notRun` when the reason
-has none of them or another route certifies the function.
--/
-def groundStatus (name : Name) (verdict : Verdict) : GroundStatus :=
-  let notRun : GroundStatus := { status := "notRun", reason := "the ground route does not run on \
-    the function: it runs in phase S on a simple ground declaration without [init] only" }
-  match verdict with
-  | .certified certified =>
-      if certified.fragment == groundConstantFragment then
-        { status := "certified", reason := s!"the ground route certifies {name} with \
-            {certified.refines}: in the initial memory of the program, its global points to a \
-            static object graph that represents the value that every run of its body in the \
-            closed source semantics of the recording returns" }
-      else notRun
-  | .rejected rejection =>
-      let sentences := [("exists", s!"{name ++ `certified ++ `ground} exists: "),
-        ("checked", "the ground route checks "), ("failed", "the ground route fails: ")]
-      let found := sentences.filterMap fun (status, start) =>
-        match rejection.reason.splitOn ("; " ++ start) with
-        | before :: rest@(_ :: _) =>
-            some (before.length, { status, reason := start ++ ("; " ++ start).intercalate rest })
-        | _ => none
-      match found.foldl (init := none) fun first? next =>
-          match first? with
-          | some first => if next.1 < first.1 then some next else first?
-          | none => some next with
-      | some (_, ground) => ground
-      | none => notRun
-
-/-- The verdict of one function, with its name and the functions its code calls. -/
-structure Entry where
-  name : Name
-  /-- The physical recording root when the compiler implements this safe definition separately. -/
-  implementation? : Option Name := none
-  verdict : Verdict
-  /-- The external C functions the code calls, as `symbol (declaration)`, except those of
-  `tableBodies`, `natCompareBodies` and `ofNatBodies`, then the external functions that the
-  bodies of `natCompareBodies` call (`natCompareExterns`) and those that the bodies of
-  `ofNatBodies` call (`ofNatExterns`), then the functions of `lean.h` the C of its
-  function section calls, as `symbol (lean.h)` (`headerCallsOf`), with the cold paths such as
-  `lean_obj_once_cold` in place of `onceBodies` (`HeaderCalls.onceDependencies`). -/
-  externs : Array String
-  /-- The functions of `lean.h` that only the module initializer for the function calls, as
-  `symbol (lean.h)`, those of `externs` left out (`headerCallsOf`). -/
-  initializerExterns : Array String := #[]
-  /-- The functions with `@[extern]` that the code calls whose symbols are functions of `lean.h`
-  that the lowered C file defines by their table body (`HeaderCalls.tableBodies`), as
-  `symbol (declaration)`, and for a function with `@[extern]`, its symbol when it is one of
-  `tableSymbols`, whose body each lowered unit that calls it defines; `externs` leaves them out. -/
-  tableBodies : Array String := #[]
-  /-- The functions with `@[extern]` that the code calls whose symbols are `dec` wrappers of the
-  `Nat` comparisons that the lowered C file defines by their bodies
-  (`HeaderCalls.natCompareBodies`), as `symbol (declaration)`; `externs` leaves them out and
-  lists the functions their bodies call (`natCompareExterns`). -/
-  natCompareBodies : Array String := #[]
-  /-- The functions with `@[extern]` that the code calls whose symbols are the `ofNat` and `ofInt`
-  conversions of `lean.h` (`lean_uint8_of_nat` to `lean_usize_of_nat`, `lean_int8_of_nat` to
-  `lean_isize_of_nat` and `lean_int8_of_int` to `lean_isize_of_int`), `lean_nat_to_int` or the
-  `Int` arithmetic (`lean_int_neg`, `lean_int_add`, `lean_int_sub`, `lean_int_mul`) that the
-  lowered C file defines by their bodies (`HeaderCalls.ofNatBodies`), as `symbol (declaration)`;
-  `externs` leaves them out and lists the functions their bodies call (`ofNatExterns`). -/
-  ofNatBodies : Array String := #[]
-  /-- The functions of `lean.h` that the C of the function calls and that the lowered C file
-  defines as internal helpers for the once cells of the unit (`HeaderCalls.onceBodies`,
-  `ToClight.onceDefinitions`), as `symbol (lean.h)`: `lean_obj_once`, `lean_uint8_once` to
-  `lean_usize_once`, `lean_float32_once` and `lean_float_once`; `externs` leaves them out and
-  lists the functions their bodies call on the cold path, such as `lean_obj_once_cold`
-  (`HeaderCalls.onceDependencies`). -/
-  onceBodies : Array String := #[]
-  /-- The functions of `externs` that only the cold paths of `onceBodies` call
-  (`HeaderCalls.onceDependencies`), such as `lean_obj_once_cold`, as `symbol (lean.h)`. -/
-  coldPathExterns : Array String := #[]
-  /-- Why the transparent emitter does not print the C of the function, when it does not: the
-  functions of `lean.h` it calls are not listed. -/
-  unlisted? : Option String := none
-  /-- The functions of other modules the code calls that are not external. -/
-  others : Array Name
-  /-- The `@[csimp]` theorems of the module whose entries certify's compilation applied where it
-  compiled the function (`ControlledCompilation.csimp`). -/
-  csimp : Array Name := #[]
-  /-- What the ground route says of the function, with `--ground` (`groundStatus`). -/
-  ground? : Option GroundStatus := none
-  /-- The premises of the claim of a certified function (`claimPremises`), none for a function
-  that is not certified; the JSON report has them only when there are any. -/
-  premises : Array String := #[]
-  /-- The domains of the source steps of the externs that the code of a certified function calls
-  (`Tactic.Header.stepDomains`), none for a function that is not certified: the source model has
-  no step of the extern outside its domain, so the claim says nothing about the runs that call it
-  there, such as the premise `n.toNat < smallNatBound lean64` of `USize.toNat`. They
-  are not premises of the claim's statement; the plain report prints each as a line
-  `  domain: ...` under the function, and the JSON report has them in the field `domains` when
-  there are any. -/
-  domains : Array String := #[]
-  /-- How the C text of a certified function was compared with Lean's emitter
-  (`BridgeComparison.ofVerdict?`), none for a function that is not certified: `exact` with
-  `emitCForDecls`; `adapted` when the bridge phase compared its recording with Lean's emitter on
-  its sections alone, with the declarations of the closed terms whose chains it leaves out adapted
-  (`Recording.isCut`, `declareCut (emitSection ...)`), so that its C text is that of an adapted
-  file, not of the module's C file; `header` for a function of the header route, which certifies
-  the lean.h body of its header row before the record and bridge phases (`headerVerdict?`). The
-  plain report prints the line `  bridge: adapted (...)` under an adapted function, and the JSON
-  report has the field `"bridge": "adapted"` or `"bridge": "header"`; a certified function without
-  the field was compared with `emitCForDecls` exactly. -/
-  bridge? : Option BridgeComparison := none
-  /-- Whether certify classifies the statement of the claim of a certified function
-  (`claimForm?`): when it does not, `premises` is empty although the statement may have premises,
-  and the report says that the claim is unclassified (`claimLines`, `claimFields`). -/
-  classified : Bool := true
-  /-- The runtime scope of the claim of a certified function (`claimScope`), empty for a function
-  that is not certified; the JSON report has it in the field `level1Scope`. -/
-  level1Scope : String := ""
-  /-- The reached memories of the claim of a certified function and its premises at any other
-  memory (`claimReached?`), none for a claim that is not from the reached memories: the plain
-  report prints them as the lines `  reached: ...` and `  other memories: ...` (`reachedLines`),
-  the JSON report as the fields `reachedScope` and `otherMemoryPremises` (`reachedFields`). -/
-  reachedMemories? : Option ReachedMemories := none
-  /-- The claim from the memories reached from the initial memory of a certified function, named
-  after its source claim `n` as `n_reached` (`claimTheorem`), when its certification generated one
-  (`generatedNames`); none otherwise.
-  The plain report names it after the source claim and the JSON report lists it in the field
-  `theorems`. -/
-  reached? : Option Name := none
-  /-- The cold claim of a certified function of the once route, `f.certified.refines_cold`, with the
-  last component of the name of its head and the premises of its statement (`claimCold?`), none
-  otherwise; the JSON report has the theorem and the premises in the field `coldClaim`. -/
-  coldClaim? : Option (Name × String × Array String) := none
-  /-- The claim from the initial memory of the program of a certified function of the once route,
-  `f.certified.refines_initial`, with the premises of its statement (`claimOnceInitial?`), none
-  otherwise; the JSON report has it in the field `initialClaim`. -/
-  initialClaim? : Option (Name × Array String) := none
-  /-- With `--blockers`, the JSON of the blockers of the module route (`Blockers.blockersJson`). -/
-  blockers? : Option Json := none
-  /-- The header row of a function certified by the header route (fragment `header`,
-  `headerRoute?`): its C function, its theorem, and whether its statement has the premise
-  `System.Platform.numBits = 64` (`hasPlatformPremise`), and whether it is a level-(3) row
-  (`@[header_total]`, `totalRowOf?`), whose theorem is the certificate total; none otherwise. -/
-  headerRow? : Option (String × Name × Bool × Bool) := none
-  statements? : Option (Array Json) := none
-  /-- The layouts of the claimed locals of the claim of a certified function of the covered route
-  with reset blocks (`claimLayouts`), empty otherwise; the plain report prints them under the
-  function (`layoutLines`) and the JSON report has them in the field `layouts`
-  (`layoutFields`). -/
-  layouts : Array (Name × List CertiLean.Simulation.Concrete.Heap.ConstructorLayout) := #[]
-  /-- The layouts of the parameters of a certified function whose claim places its arguments by a
-  heap image (`imageClaim`, `parameterLayouts`), empty otherwise; the plain report prints them
-  under the function (`parameterLines`) and the JSON report has them in the field
-  `parameterLayouts` (`parameterFields`). -/
-  parameterLayouts :
-    Array (Name × List CertiLean.Simulation.Concrete.Heap.ConstructorLayout) := #[]
-
-/-- The blockers `blockers` of the function `name` with the verdict `verdict`, and after them, when
-the claim of the ground route falls back to `EndToEnd.GroundCallRefines`,
-`EndToEnd.StaticCallRefines` or `EndToEnd.StaticCallRefinesAt`
-(`Certified.groundFallback?`), one more of the class `groundInitial` whose node is the error of the
-claim at the initial memory of the program, so that no fallback is silent. -/
-def withGroundFallback (name : Name) (verdict : Verdict) (blockers : Json) : Json :=
-  match verdict with
-  | .certified { groundFallback? := some reason, .. } =>
-      let fallback := Json.mkObj [("body", toString name), ("class", "groundInitial"),
-        ("node", reason)]
-      match blockers with
-      | .arr items => .arr (items.push fallback)
-      | _ => .arr #[fallback]
-  | _ => blockers
-
-/-- The phase of a function whose decision raised a runtime exception (`runtimeException?`). -/
-def runtimePhase : String := "X (runtime exception)"
-
-/-- The first words of the reason of `runtimeRejection name`. -/
-def runtimeReasonHead (name : Name) : String :=
-  s!"certify reached a limit of Lean while it decided {name}, a runtime exception, which it \
-    catches for each function, so that the module's other functions keep their verdicts: "
-
-/-- The rejection of the function `name` whose decision (`decideFunction`) raised the runtime
-exception `message` (a `maxRecDepth` exception would otherwise end the run and lose the report of
-the module): not certified in the phase `runtimePhase`, with `message` in its reason. -/
-def runtimeRejection (name : Name) (message : String) : Rejection :=
-  { phase := runtimePhase, reason := runtimeReasonHead name ++ message }
-
-/-- The blockers `blockers` of the function `name` with the verdict `verdict`, and after them, when
-its decision raised a runtime exception (`runtimeRejection`), one more of the class
-`runtimeException` whose node is the first line of the exception's message, so that the report
-of blockers names it. -/
-def withRuntimeException (name : Name) (verdict : Verdict) (blockers : Json) : Json :=
-  match verdict with
-  | .rejected { phase, reason, .. } =>
-      match (reason.dropPrefix? (runtimeReasonHead name)).map (·.toString) with
-      | some message =>
-          if phase != runtimePhase then blockers else
-          let item := Json.mkObj [("body", toString name), ("class", "runtimeException"),
-            ("node", (message.splitOn "\n").headD message)]
-          match blockers with
-          | .arr items => .arr (items.push item)
-          | _ => .arr #[item]
-      | none => blockers
-  | _ => blockers
-
-/-- Decorate the blockers of the emitted implementation with the safe entry's verdict. -/
-def Entry.reportBlockers (entry : Entry) (scope : Blockers.Scope) : Json :=
-  withRuntimeException entry.name entry.verdict (withGroundFallback entry.name entry.verdict
-    (Blockers.blockersJson (Blockers.blockers? scope (entry.implementation?.getD entry.name))))
-
-/-- A recognized implementation already has a report row under its safe name. -/
-def unreportedAuxiliaries (env : Environment) (scope : Blockers.Scope) (functions : Array Name) : Array Name :=
-  Blockers.auxiliaryNames scope.declarations (functions ++ functions.filterMap (ctorIdxImplementation? env))
-
-/--
-One line of the plain report: the names as `nameText` prints them (the total once when it is the
-principal certificate, kind `total`), the reason on one line with the
-characters that `isUnprintable` accepts escaped (`printable`), the first line of the error of a
-failed attempt at the return theorem (`Certified.returnsReason?`, so that no failure is silent),
-and, after the `@[csimp]` theorems of the module active while the function was compiled, when
-there are some.
--/
-def Entry.line (entry : Entry) : String :=
-  let headerText : Option (String × Name × Bool × Bool) → String
-    | some (symbol, row, platform, total) =>
-        let premise := if platform then
-          "; under System.Platform.numBits = 64, for 64-bit targets only" else ""
-        let certificate := if total then
-            "total by the level-(3) header row, arguments and result represented by relations,"
-          else "computes by the header row"
-        s!"; certificate {certificate} {nameText row}; \
-          trusted: {headerTrusted symbol}{premise}"
-    | none => ""
-  let csimp := if entry.csimp.isEmpty then "" else
-    s!" (compiled under @[csimp] {", ".intercalate (entry.csimp.toList.map nameText)})"
-  let name := nameText entry.name
-  match entry.verdict with
-  | .certified certified =>
-      let returnsAtCalls := match certified.returnsAtCalls? with
-        | some returnsAtCalls => s!", {nameText returnsAtCalls}"
-        | none => ""
-      -- a failed attempt at `f.certified.returns` (or `f.certified.returnsAtCalls`), its first line
-      let failure := match certified.returnsReason? with
-        | some reason =>
-          let first := ((reason.splitOn "\n").headD "").trimAscii.toString
-          s!" (return theorem failed: {printable first})"
-        | none => ""
-      s!"certified {name}: {nameText certified.refines}\
-        {match entry.reached? with | some reached => s!", {nameText reached}" | none => ""}\
-        {match certified.returns? with | some returns => s!", {nameText returns}" | none => ""}\
-        {match certified.total? with
-          | some total => if total == certified.refines then "" else s!", {nameText total}"
-          | none => ""}\
-        {match certified.totalScope? with | some scope => s!" [{scope.text}]" | none => ""}\
-        {returnsAtCalls} \
-        (fragment {certified.fragment}{headerText entry.headerRow?}){failure}{csimp}"
-  | .rejected rejection =>
-      match (rejection.reason.splitOn "\n").map (printable ·.trimAscii.toString) with
-      | [] => s!"not certified {name}: {rejection.phase}{csimp}"
-      | first :: rest =>
-          s!"not certified {name}: {rejection.phase}: {first}\
-            {if rest.isEmpty then "" else " " ++ "; ".intercalate rest}{csimp}"
-
-/-- The JSON of the cost of a step; heartbeats in thousands. -/
-def _root_.CertiLean.Tactic.Certify.StepCost.json (cost : StepCost) : Json :=
-  Json.mkObj [("step", cost.step), ("milliseconds", cost.milliseconds),
-    ("heartbeats", cost.heartbeats), ("kernelMilliseconds", cost.kernel.milliseconds),
-    ("kernelHeartbeats", cost.kernel.heartbeats), ("size", cost.size)]
-
-/-- The JSON of one function, with the costs of its steps when `timings`. -/
-def Entry.json (timings : Bool) (entry : Entry) : Json :=
-  let calls : List (String × Json) :=
-    (entry.statements?.toList.flatMap fun rows =>
-      [("statements", Json.arr rows)] ++
-      (entry.reached?.map fun reached => ("reachedTheorem", Json.mkObj
-        [("nameComponents", nameComponents reached), ("name", toJson reached.toString)])).toList) ++
-    [("externs", toJson entry.externs),
-    ("initializerExterns", toJson entry.initializerExterns),
-    ("tableBodies", toJson entry.tableBodies)] ++
-    (if entry.natCompareBodies.isEmpty then []
-      else [("natCompareBodies", toJson entry.natCompareBodies)]) ++
-    (if entry.ofNatBodies.isEmpty then []
-      else [("ofNatBodies", toJson entry.ofNatBodies)]) ++
-    (if entry.onceBodies.isEmpty then []
-      else [("onceBodies", toJson entry.onceBodies),
-        ("coldPathExterns", toJson entry.coldPathExterns)]) ++
-    [("otherModuleCalls", toJson (entry.others.map toString)),
-    ("csimp", toJson (entry.csimp.map toString))] ++
-    (entry.implementation?.map fun code => ("implementationNameComponents", nameComponents code)).toList ++
-    claimFields entry.premises entry.domains entry.bridge? entry.classified ++
-    layoutFields entry.layouts ++ parameterFields entry.parameterLayouts ++
-    (entry.coldClaim?.map fun (cold, _, premises) => ("coldClaim",
-      Json.mkObj [("theorem", toJson cold.toString), ("premises", toJson premises)])).toList ++
-    (entry.initialClaim?.map fun (initial, premises) => ("initialClaim",
-      Json.mkObj [("theorem", toJson initial.toString), ("premises", toJson premises)])).toList ++
-    (entry.unlisted?.map fun reason => ("headerCallsUnlisted", toJson reason)).toList ++
-    (entry.ground?.map fun ground => ("ground", Json.mkObj [("status", ground.status),
-      ("reason", ground.reason)])).toList ++
-    (entry.blockers?.map fun blockers => ("blockers", blockers)).toList
-  match entry.verdict with
-  | .certified certified =>
-      let costs : List (String × Json) := if timings then
-          [("nodes", certified.nodes),
-            ("costs", Json.arr ((#[StepCost.total certified.costs] ++ certified.costs).map
-              StepCost.json))]
-        else []
-      let fields : List (String × Json) := [("name", toString entry.name),
-        ("nameComponents", nameComponents entry.name), ("status", "certified"),
-        ("fragment", certified.fragment),
-        ("level1Scope", entry.level1Scope),
-        ("theorems", toJson ((#[certified.refines] ++ entry.reached?.toArray ++
-          certified.returns?.toArray ++ certified.returnsAtCalls?.toArray).map toString)),
-        ("total", toJson (certified.total?.map toString)),
-        ("level3Scope", (certified.totalScope?.map TotalScope.toJson).getD Json.null),
-        ("totalReason", toJson certified.totalReason?),
-        ("returnsValue", toJson (certified.returnsValue?.map toString))]
-      Json.mkObj <| fields ++
-        (certified.returnsReason?.map fun reason => ("returnsReason", toJson reason)).toList ++
-        reachedFields entry.reachedMemories? ++
-        [("axioms", toJson (certified.axioms.map toString))] ++
-        (if certified.kind == .refines then []
-          else [("certificate", toJson certified.kind.text)]) ++
-        (entry.headerRow?.map fun (symbol, row, platform, total) => ("headerRow", Json.mkObj
-          ([("symbol", toJson symbol), ("theorem", toJson row.toString),
-            ("platformPremise", toJson platform)] ++
-            (if total then [("total", toJson true)] else []) ++ [
-            ("trusted", toJson (headerTrusted symbol))]))).toList ++
-        costs ++ calls
-  | .rejected rejection =>
-      let costs : List (String × Json) := if timings && !rejection.costs.isEmpty then
-          [("nodes", rejection.nodes),
-            ("costs", Json.arr ((#[StepCost.total rejection.costs] ++ rejection.costs).map
-              StepCost.json))]
-        else []
-      let residual : List (String × Json) := match rejection.residual? with
-        | some residual =>
-            [("residual", Json.mkObj [("name", toString residual.name),
-              ("statement", residual.statement), ("witness", residual.witness),
-              ("holes", toJson residual.holes)])]
-        | none => []
-      Json.mkObj <| ([("name", toString entry.name), ("nameComponents", nameComponents entry.name),
-        ("status", "not certified"),
-        ("phase", rejection.phase), ("reason", rejection.reason)] : List (String × Json)) ++
-        residual ++ costs ++ calls
-
-/-- An external function as the report prints it: its C symbol and its declaration. -/
-def externText : Name × Option String → String
-  | (name, some symbol) => s!"{printable symbol} ({nameText name})"
-  | (name, none) => s!"inline C ({nameText name})"
 
 /-- The `@[csimp]` entries of `env`: the global ones, and the local and scoped ones in force. -/
 def csimpEntries (env : Environment) : List Compiler.CSimp.Entry :=
@@ -1289,14 +877,36 @@ the certifying environment with the declarations added.
 -/
 def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : Provenance)
     (certifying : Option Environment) (copied : IO.Ref NameSet) (adapted : IO.Ref NameSet)
-    (name : Name) :
+    (name : Name) (linking : Option (IO.Ref (Array Name) × Environment) := none) :
     IO (Verdict × Option Environment) := do
   if let some verdict ← headerVerdict? context moduleEnv certifying name then return verdict
   let start ← Mark.now
-  let controlledEnv := provenance.controlled.env
-  let code ← match matchingCodeName moduleEnv controlledEnv name with
+  let code ← match matchingCodeName moduleEnv provenance.controlled.env name with
     | .ok code => pure code
     | .error reason => return (.rejected { phase := "R (record)", reason }, certifying)
+  -- With `linking`, the compiled functions of other modules that `code` calls are linked into
+  -- the controlled compilation and into the module's environment (`Decide.linkCallees`); their
+  -- declarations are not the module's, so the provenance checks below leave them out.
+  let linkedEnvs : Environment × Environment × Array Name ← match linking with
+    | none => pure (provenance.controlled.env, moduleEnv, #[])
+    | some (linkedRef, source) =>
+        let ((linked, unlinked), controlledEnv) ← context.run provenance.controlled.env
+          (CertiLean.Tactic.Decide.linkCallees code (source? := source))
+        if linked.isEmpty then
+          let reason := if unlinked.isEmpty then
+              s!"{code} calls no function of another module that certify links"
+            else s!"certify links no function of another module that {code} calls: \
+              {"; ".intercalate (unlinked.toList.map fun (g, why) => s!"{g}: {why}")}"
+          return (.rejected { phase := "R (record)", reason }, certifying)
+        let ((linkedHere, _), moduleEnv) ←
+          context.run moduleEnv (CertiLean.Tactic.Decide.linkCallees code (source? := source))
+        unless linkedHere.map (·.callee) == linked.map (·.callee) do
+          let reason := s!"certify links other functions of other modules for {code} in the \
+            module's environment than in its controlled compilation"
+          return (.rejected { phase := "R (record)", reason }, certifying)
+        linkedRef.set (linked.map (·.callee))
+        pure (controlledEnv, moduleEnv, linked.foldl (init := #[]) (· ++ ·.declarations))
+  let (controlledEnv, moduleEnv, linkedNames) := linkedEnvs
   let recording ← match (← context.run controlledEnv (recordDeclaration code).run).1 with
     | .ok recording => pure recording
     | .error controlled =>
@@ -1305,9 +915,10 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
         | .ok _ =>
             let reason := provenance.controlled.failure code controlled.reason
             return (.rejected { phase := "R (record)", reason }, certifying)
-  if let some reason := provenance.rejection? code recording.localDeclarations then
+  let own := recording.localDeclarations.filter (!linkedNames.contains ·.name)
+  if let some reason := provenance.rejection? code own then
     return (.rejected { phase := "R (record)", reason }, certifying)
-  if let some reason := moduleDifference? moduleEnv code recording.localDeclarations then
+  if let some reason := moduleDifference? moduleEnv code own then
     return (.rejected { phase := "R (record)", reason }, certifying)
   let some env := certifying | throw <| IO.userError notPreloaded
   let (added, env) ← context.run env (addRecorded recording (name ++ `certified ++ `record)).run
@@ -1435,7 +1046,9 @@ constant the module imports or declares); that closure has none today.
 -/
 def decideFunction (context : Context) (moduleEnv : Environment) (provenance : Provenance)
     (certifying : Option Environment) (copied : IO.Ref NameSet) (adapted : IO.Ref NameSet)
-    (existing : Array Name) (name : Name) : IO (Verdict × Option Environment) := do
+    (existing : Array Name) (name : Name)
+    (linking : Option (IO.Ref (Array Name) × Environment) := none) :
+    IO (Verdict × Option Environment) := do
   let copiedNames ← copied.get
   if let some certificate := existing.find? copiedNames.contains then
     return (.rejected {
@@ -1444,7 +1057,7 @@ def decideFunction (context : Context) (moduleEnv : Environment) (provenance : P
         certify has copied it, a function of the module, into the environment where it proves \
         the certificates" }, certifying)
   let (verdict, env?) ← generateVerdict context moduleEnv provenance certifying copied adapted
-    name
+    name linking
   let verdict ← match verdict, env? with
     | .certified certified, some generated =>
         if certified.total?.isNone then pure verdict else
@@ -1642,9 +1255,10 @@ def groundBatches (cap : Nat) (candidates : Array (Name × Std.HashSet Name)) :
   return batches
 
 /--
-With `--ground-batch <cap>`: the ground route on batches of the simple ground declarations without
-`[init]` among `functions` (`groundBatches`, at most `cap` declarations each, the declarations
-without constants of the module named like their certificates), in `env`, the certifying
+With `--ground-batch <cap>` (256 by default, `Arguments.groundBatch`): the ground route on batches
+of the simple ground declarations without `[init]` among `functions` (`groundBatches`, at most
+`cap` declarations each, the declarations without constants of the module named like their
+certificates), in `env`, the certifying
 environment, before the functions are decided. For each batch, as `generateVerdict` does for one
 declaration: the recording of certify's compilation of the module (`groundBatchRecording`),
 rejected when one of its declarations comes from an import (`Provenance.rejection?`) or differs
@@ -1652,8 +1266,10 @@ from the module's (`moduleDifference?`); the copy of the batch's declarations an
 the module they use (`missingDependencies`, `addDependencies`); the recording constant
 (`groundBatchRecordName`) and the bridge check on its value in the module's environment
 (`bridgeRecorded`); then `groundBatch`. A batch that fails at any step leaves the environment and
-`copied` as before. The functions are then decided one by one as without batches, and
-`groundVerdict?` certifies a declaration of a certified batch from its `groundRefines`.
+`copied` as before, and a failed batch of four names or more is tried again as its two halves (a
+declaration that fails the route's checks then leaves the others of its batch in batches). The
+functions are then decided one by one as without batches, and `groundVerdict?` certifies a
+declaration of a certified batch from its `groundRefines`.
 -/
 def batchGround (context : Context) (moduleEnv : Environment) (provenance : Provenance)
     (certificates : Std.HashMap Name (Array Name)) (copied : IO.Ref NameSet) (cap : Nat)
@@ -1670,18 +1286,24 @@ def batchGround (context : Context) (moduleEnv : Environment) (provenance : Prov
     let closure := used.foldl (fun closure d => closure.insert d.name) ({name} : Std.HashSet Name)
     if closure.size ≤ cap then candidates := candidates.push (name, closure)
   let mut env := env
-  for targets in groundBatches cap candidates do
+  let mut work := (groundBatches cap candidates).toList
+  -- Each failed batch of `k ≥ 4` names gives two batches of fewer names, so the loop ends after at
+  -- most `2 * candidates.size` batches.
+  for _ in [0:2 * candidates.size + 1] do
+    let targets :: rest := work | break
+    work := rest
     let start ← IO.monoMsNow
-    let .ok (recording, _) ← (context.run controlledEnv (groundBatchRecording targets)).toBaseIO
-      | continue
-    if targets.any fun x => (provenance.rejection? x recording.localDeclarations).isSome ||
-        (moduleDifference? moduleEnv x recording.localDeclarations).isSome then continue
-    let .ok infos := missingDependencies moduleEnv env targets.toList | continue
-    if infos.any fun info => (certificateOwner? info.name).isSome ||
-        (privateHomonym? env info.name).isSome then continue
-    let copiedBefore ← copied.get
-    let recordName := groundBatchRecordName targets[0]!
+    let size ← IO.mkRef 0
     let attempt : IO (Option (Array Name × Environment)) := do
+      let .ok (recording, _) ← (context.run controlledEnv (groundBatchRecording targets)).toBaseIO
+        | return none
+      size.set recording.localDeclarations.size
+      if targets.any fun x => (provenance.rejection? x recording.localDeclarations).isSome ||
+          (moduleDifference? moduleEnv x recording.localDeclarations).isSome then return none
+      let .ok infos := missingDependencies moduleEnv env targets.toList | return none
+      if infos.any fun info => (certificateOwner? info.name).isSome ||
+          (privateHomonym? env info.name).isSome then return none
+      let recordName := groundBatchRecordName targets[0]!
       let copiedEnv := (← context.run env (addDependencies moduleEnv controlledEnv infos)).2
       copied.modify fun names => infos.foldl (fun names info => names.insert info.name) names
       let (evaluated, recordedEnv) ← context.run copiedEnv do
@@ -1694,13 +1316,20 @@ def batchGround (context : Context) (moduleEnv : Environment) (provenance : Prov
       | (.ok certified, batchEnv) =>
           return if certified.isEmpty then none else some (certified, batchEnv)
       | (.error _, _) => return none
+    let copiedBefore ← copied.get
     let result ← try attempt catch _ => pure none
     let certified ← match result with
       | some (certified, batchEnv) => env := batchEnv; pure certified.size
-      | none => copied.set copiedBefore; pure 0
+      | none =>
+          copied.set copiedBefore
+          if 4 ≤ targets.size then
+            work := targets.extract 0 (targets.size / 2) ::
+              targets.extract (targets.size / 2) targets.size :: work
+          pure 0
     if timings then
-      IO.eprintln s!"certify: ground batch of {targets.size} ({recording.localDeclarations.size} \
-        declarations): {certified} certified in {(← IO.monoMsNow) - start} ms"
+      IO.eprintln s!"certify: ground batch of {targets.size} ({← size.get} declarations): \
+        {certified} certified in \
+        {(← IO.monoMsNow) - start} ms{if certified == 0 && 4 ≤ targets.size then "; split" else ""}"
   return env
 
 /-- Certify the functions of the module and print the report; the exit code. -/
@@ -1786,6 +1415,11 @@ def run (arguments : Arguments) : IO UInt32 := do
     if let some env := certifying then
       certifying := some (← batchGround context moduleEnv provenance certificates copied
         arguments.groundBatch arguments.timings plain env)
+  -- The module's imports at the private level, with their `.ir` data, where the mono-phase
+  -- declarations of the functions of other modules have their bodies (`Decide.linkCallee`):
+  -- imported at the first decision with linked functions.
+  let linkSource ← IO.mkRef (none : Option Environment)
+  let moduleImports := header.imports
   let mut entries : Array Entry := #[]
   for name in plain ++ named do
     -- Lean gives the anonymous name to a definition declared under a name that ends in `_hyg`.
@@ -1833,6 +1467,48 @@ def run (arguments : Arguments) : IO UInt32 := do
         let some message := runtimeException? error | throw error
         copied.set copiedBefore
         pure (.rejected (runtimeRejection name message), certifying)
+    -- A rejected function that calls functions of other modules: decided again from the same
+    -- environment with those functions linked into its C file (`generateVerdict`), and that
+    -- verdict kept when it certifies.
+    let linkedRef ← IO.mkRef (#[] : Array Name)
+    let (verdict, env, linked) : Verdict × Option Environment × Array Name ← match verdict with
+      | .certified _ => pure (verdict, env, #[])
+      | .rejected _ => if others.isEmpty then pure (verdict, env, #[]) else do
+          let copiedAfter ← copied.get
+          let adaptedAfter ← adapted.get
+          copied.set copiedBefore
+          adapted.modify (·.erase name)
+          let source ← match ← linkSource.get with
+            | some source => pure source
+            | none =>
+                let source ← try
+                    enableInitializers
+                    importModules moduleImports options (loadExts := true) (level := .private)
+                  catch error =>
+                    if arguments.timings then
+                      IO.eprintln s!"certify: the imports of {arguments.module} at the private \
+                        level: {error}"
+                    pure moduleEnv
+                linkSource.set (some source)
+                pure source
+          let second ← try
+              some <$> decideFunction
+                { context with maxHeartbeats := arguments.linkedHeartbeats * 1000 } moduleEnv
+                provenance certifying copied adapted existing name (some (linkedRef, source))
+            catch error =>
+              if (runtimeException? error).isNone then throw error
+              pure none
+          match second with
+          | some (.certified certified, linkedEnv) =>
+              pure (.certified certified, linkedEnv, ← linkedRef.get)
+          | _ =>
+              if arguments.timings then
+                if let some (.rejected { phase, reason, .. }, _) := second then
+                  IO.eprintln s!"certify: {name} with the linked functions of other modules: \
+                    {phase}: {reason}"
+              copied.set copiedAfter
+              adapted.set adaptedAfter
+              pure (verdict, env, #[])
     certifying := env
     for certificate in existing do
       let suffix := certificateSuffix ns certificate
@@ -1930,16 +1606,18 @@ def run (arguments : Arguments) : IO UInt32 := do
       -- The array route: the restrictions of the source steps of its `Array` calls.
       if claimArray env certified.refines then
         domains := domains ++ (← context.run env (arrayDomains (externs.map (·.1)))).1
-    let (reached?, premises, classified, level1Scope, reachedMemories?, coldClaim?, initialClaim?) :=
+    let (reached?, premises, classified, level1Scope, reachedMemories?, coldClaim?, initialClaim?,
+        reachedInitial?) :=
       match verdict, certifying with
       | .certified certified, some env =>
-        let selected := claimTheorem env certified.refines
-          (some (generatedNames name certified.kernelHeartbeats))
+        let generated := generatedNames name certified.kernelHeartbeats
+        let selected := claimTheorem env certified.refines (some generated)
         let ((premises?, scope), memories) := claimReportWithReached env selected
         (if selected == certified.refines then none else some selected, premises?.getD #[],
           premises?.isSome, scope, memories, claimCold? env certified.refines,
-          claimOnceInitial? env certified.refines)
-      | _, _ => (none, #[], true, "", none, none, none)
+          claimOnceInitial? env certified.refines,
+          claimReachedInitial? env certified.refines (some generated))
+      | _, _ => (none, #[], true, "", none, none, none, none)
     let statements? ← if arguments.statements then do
       match verdict with
       | .rejected _ => pure none
@@ -1953,6 +1631,7 @@ def run (arguments : Arguments) : IO UInt32 := do
           certified.total?.toList.map ("total", ·) ++
           coldClaim?.toList.map (fun row => ("cold", row.1)) ++
           initialClaim?.toList.map (fun row => ("initial", row.1)) ++
+          reachedInitial?.toList.map (fun row => ("reachedInitial", row.1)) ++
           headerRow?.toList.map (fun row => ("headerRow", row.2.1))
         let (rows, _) ← context.run env <| roles.eraseDups.toArray.mapM fun (role, thm) =>
           liftM (Statement.observe role thm)
@@ -1967,8 +1646,8 @@ def run (arguments : Arguments) : IO UInt32 := do
         ofNatBodies := ofNatDefined.map externText, onceBodies := onceTexts,
         coldPathExterns := coldTexts, unlisted?,
         bridge? := BridgeComparison.ofVerdict? verdict ((← adapted.get).contains name),
-        others, csimp, domains, premises, classified, level1Scope, reachedMemories?, reached?, coldClaim?, initialClaim?
-        headerRow?, statements?
+        others, linked, csimp, domains, premises, classified, level1Scope, reachedMemories?, reached?, coldClaim?, initialClaim?,
+        reachedInitial?, headerRow?, statements?
         layouts := match verdict, certifying with
           | .certified certified, some env => claimLayouts env certified.refines
           | _, _ => #[]
@@ -2094,6 +1773,10 @@ def run (arguments : Arguments) : IO UInt32 := do
         IO.println s!"  initial claim: {nameText initial} (OnceInitialRefines)"
         for premise in premises do
           IO.println s!"    initial premise: {premise}"
+      if let some (initial, premises, scope) := entry.reachedInitial? then
+        IO.println s!"  initial-memory claim: {nameText initial} ({scope})"
+        for premise in premises do
+          IO.println s!"    initial-memory premise: {premise}"
       -- `f.certified.returnsValue` (`Certified.returnsValue?`): at every argument, the call returns the
       -- Lean definition applied, with or without `f.certified.returns` (whose result is that of the LCNF
       -- interpreter when it is not the Lean definition applied)
@@ -2522,5 +2205,5 @@ def main (args : List String) : IO UInt32 := do
   | none =>
       IO.eprintln "usage: lake exe certify [--json] [--statements] [--strict] [--allow-axiom <name>]... \
         [--timings] [--ground] [--ground-batch <n>] [--blockers] [--auxiliaries] \
-        [--package <Package>] <Module>"
+        [--linked-heartbeats <n>] [--package <Package>] <Module>"
       return 2

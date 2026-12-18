@@ -194,7 +194,7 @@ theorem closureCountedCallRunWith
       fun allowed => TaggedApart.of_bindParams keep tagged nodup bound fun value member =>
         ⟨ObjectTagDiscriminant.of_heap_eq (state := state) rfl (tags value member),
           fun address eq reaches => apart allowed value member address eq
-            (CertiLean.Runtime.Reaches.of_heap_eq (state' := Source.Model.enter state) rfl
+            (CertiLean.Runtime.ReachesWith.of_heap_eq (state' := Source.Model.enter state) rfl
               reaches)⟩,
       KindedBounded.nil,
       LiveSpines.of_enter nodup spined bound⟩

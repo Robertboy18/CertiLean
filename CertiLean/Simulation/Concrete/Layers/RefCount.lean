@@ -47,8 +47,10 @@ rule itself:
   which decrements a shared field, pushes a field whose count reaches zero,
   and skips scalars and never-freed fields, and then frees the block; on a
   closure (`ClosureRelease`) it runs the same `dec` on each fixed argument in
-  order and frees the block; on a big number (`MpzRelease`) it releases the
-  limbs, which lie outside the Clight memory, and frees the block.
+  order and frees the block; on an array (`ArrayRelease`) it runs the same `dec` on each
+  element in order and frees the block; on a big number (`MpzRelease`) it releases the
+  limbs, which lie outside the Clight memory, and frees the block; on a string or a scalar
+  array (`ScalarRelease`) it frees the block.
 
 The worklist links that `set_next` writes into header bytes 0..5 of a
 pushed block, and the count write of a thread-shared `-1` root, land in
@@ -239,9 +241,9 @@ block.  The field count `objectFields` is the value of the 8-bit `m_other` field
 value read, so that the rule is functional (`RefCountRuntimeLayer.ColdRelease.functional`).  The
 block is freed by CompCert's `free` (`Memory.State.mallocFree`, `extcall_free_sem`): it reads the
 size word at byte `-8` that `malloc` stored, below the header, which the `set_next` links do not
-write.  Big numbers are released by `MpzRelease` and closures by `ClosureRelease`; objects of
-the other kinds (arrays, strings, thunks, references, tasks, promises at tag 244, external
-objects) have no rule.
+write.  Big numbers are released by `MpzRelease`, closures by `ClosureRelease`, strings and
+scalar arrays by `ScalarRelease` and arrays by `ArrayRelease`; objects of the other kinds
+(thunks, references, tasks, promises at tag 244, external objects) have no rule.
 -/
 inductive ConstructorRelease (memory : Memory.State) (block : Block) (todo : List Block) :
     Memory.State → List Block → Prop
@@ -279,6 +281,26 @@ inductive MpzRelease (memory : Memory.State) (block : Block) : Memory.State → 
       MpzRelease memory block finalMemory
 
 /--
+`lean_del_core` of Lean 4.35 `object.cpp` on a string (`m_tag` is `LeanString`, 249,
+`SpecialTag.encode .string`) or a scalar array (`m_tag` is `LeanScalarArray`, 248,
+`SpecialTag.encode .scalarArray`): the machine code of the 4.35 `libleanrt.a` sends these tags to
+`lean_del_core_other`, whose jump table entries for them (`lean_del_core_other.s:a21c-a224` for a
+string, `a336-a346` for a scalar array) compute the size of the block from its capacity and call
+`mi_free_size` on the block (`a3b3`), and return the worklist unchanged (such an object names no
+object). The rule frees the block by CompCert's `free` (`Memory.State.mallocFree`) and reads no
+field, as `MpzRelease` does.
+-/
+inductive ScalarRelease (memory : Memory.State) (block : Block) : Memory.State → Prop
+  | intro {kind : SpecialTag} {finalMemory : Memory.State}
+      (scalarKind : kind = .string ∨ kind = .scalarArray)
+      (tagRead :
+        Memory.dereference ProjectionHeaderClight.signedIntType memory block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+          (.int (UInt32.ofNat (SpecialTag.encode kind))))
+      (freed : memory.mallocFree block = some finalMemory) :
+      ScalarRelease memory block finalMemory
+
+/--
 `lean_del_core` of Lean 4.35 `object.cpp` on a closure (`m_tag` is `LeanClosure`, 245,
 `SpecialTag.encode .closure`), with the worklist `todo`: the machine code of the 4.35
 `libleanrt.a` sends `m_tag` 245 to `lean_del_core_other`, whose jump table entry for it
@@ -301,6 +323,29 @@ inductive ClosureRelease (memory : Memory.State) (block : Block) (todo : List Bl
       (drops : FieldDrops block 2 fixed memory todo dropped laterTodo)
       (freed : dropped.mallocFree block = some finalMemory) :
       ClosureRelease memory block todo finalMemory laterTodo
+
+/--
+`lean_del_core` of Lean 4.35 `object.cpp` on an array (`m_tag` is `LeanArray`, 246,
+`SpecialTag.encode .array`), with the worklist `todo`: the machine code of the 4.35 `libleanrt.a`
+sends `m_tag` 246 to `lean_del_core_other`, whose jump table entry for it
+(`lean_del_core_other.s:a2a5-a311`) reads `m_size`, the 64-bit word at byte 8, runs `dec` on each
+of the `m_size` elements `m_data[i]` at byte `24 + 8 * i` in order (the `dec` of a constructor
+field, `FieldDrop`, with the same pushes: the 8-byte words from word 3 on, so `FieldDrops` from
+index 2), then (`a3b3`) calls `mi_free_size`, which releases the block as CompCert's `free` does
+(`Memory.State.mallocFree`), and returns the new worklist head. The capacity at byte 16 only
+gives the size argument of `mi_free_size`. The entry of the 4.37 `libleanrt.a` is the same code.
+-/
+inductive ArrayRelease (memory : Memory.State) (block : Block) (todo : List Block) :
+    Memory.State → List Block → Prop
+  | intro {size : UInt64} {dropped finalMemory : Memory.State} {laterTodo : List Block}
+      (tagRead :
+        Memory.dereference ProjectionHeaderClight.signedIntType memory block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+          (.int (UInt32.ofNat (SpecialTag.encode .array))))
+      (sizeRead : memory.load .int64 block 8 = some (.long size))
+      (drops : FieldDrops block 2 size.toNat memory todo dropped laterTodo)
+      (freed : dropped.mallocFree block = some finalMemory) :
+      ArrayRelease memory block todo finalMemory laterTodo
 
 /--
 The deletion loop of `lean_dec_ref_cold`: `lean_del_core` on the most recent block of the
@@ -327,6 +372,15 @@ inductive Cascade : Memory.State → List Block → Memory.State → Prop
       (release : ClosureRelease memory block todo middle laterTodo)
       (rest : Cascade middle laterTodo finalMemory) :
       Cascade memory (block :: todo) finalMemory
+  | scalar {memory middle finalMemory : Memory.State} {block : Block} {todo : List Block}
+      (release : ScalarRelease memory block middle)
+      (rest : Cascade middle todo finalMemory) :
+      Cascade memory (block :: todo) finalMemory
+  | array {memory middle finalMemory : Memory.State} {block : Block}
+      {todo laterTodo : List Block}
+      (release : ArrayRelease memory block todo middle laterTodo)
+      (rest : Cascade middle laterTodo finalMemory) :
+      Cascade memory (block :: todo) finalMemory
 
 /--
 The memory effect of `lean_dec_ref_cold(o)` of Lean 4.35 `object.cpp` on the object at
@@ -338,8 +392,9 @@ The memory effect of `lean_dec_ref_cold(o)` of Lean 4.35 `object.cpp` on the obj
   is kept;
 * `released`: `RcModel.decRefCold rc = none` (a count of 1, or a thread-shared count of
   `-1`), and the deletion loop runs from the worklist `[block]` (`Cascade`), freeing every
-  constructor, closure and big number whose count reaches zero.  Every field drop satisfies the
-  worklist condition `fieldFresh`, which fails on the undercounted heap of the module docstring.
+  constructor, closure, array, big number, scalar array and string whose count reaches zero.
+  Every field drop satisfies the worklist condition `fieldFresh`, which fails on the undercounted
+  heap of the module docstring.
 
 The count write of the `-1` case and the worklist links land in blocks that the loop frees and
 are not written. Every run of the C that writes them (`LinkedColdRelease`) is a run of this rule

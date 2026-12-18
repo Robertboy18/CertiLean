@@ -163,7 +163,7 @@ theorem CoveredReadModule.coveredEntryRefinesWarm
     HeapBoundary.of_imageArgumentsFresh projectionIds inputs initialMemory room
   refine ⟨allocation, boundary, fresh, fun reserved valid avoids holds _ _ call _ isCall => ?_⟩
   exact
-    (((module.coveredCalls call).1 signature signature_eq).2 []
+    (((module.coveredCalls call).1 signature signature_eq).allArguments.2 []
         (by rw [List.append_nil]; exact inputs.entry unshared)
         ⟨HeapImage.source_childrenPresent inputs.wellFormed, HeapImage.source_cascadeHeap _⟩
         inputs.allocated).1 typed headroom room |>.returning isCall
@@ -462,7 +462,7 @@ theorem CoveredReadModule.coveredEntryRefinesWarmFrom
           .cons (related value (argumentsFormed value (.head _)))
             (ih fun other member => argumentsFormed other (.tail _ member))
   exact
-    (((module.coveredCalls call).1 signature signature_eq).2 [] entry
+    (((module.coveredCalls call).1 signature signature_eq).allArguments.2 [] entry
         ⟨childrenPresent, cascadeHeap⟩ allocated).1 typed headroom room |>.returning isCall
       { laterBoundary.relation with avoidsReserved := avoids } laterBoundary.counts valid
       ⟨holds, valid⟩ (argumentsRelated values formed) casted

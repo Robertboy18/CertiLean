@@ -12,8 +12,10 @@ import CertiLean.Source.Claim.NatCall
 /-!
 # The calls of the exported `Nat` runtime functions refine
 
-The C file calls an exported `Nat` runtime function of the table `Source.Model.NatCallOp`
-(`lean_nat_shiftl`, `lean_nat_pow`, `lean_nat_gcd`, `lean_nat_log2`, `lean_nat_powmod`) as a
+The C file calls a C function of the table `Source.Model.NatCallOp` (`lean_nat_shiftl`, a
+`static inline` wrapper of `lean.h` over the exported runtime function `lean_nat_big_shiftl`, and
+the exported runtime functions `lean_nat_pow`, `lean_nat_gcd`, `lean_nat_log2`, `lean_nat_powmod`)
+as a
 standard extern, a `let` of an `ErasedExternCallLet`, whose definition in the program is an
 `EF_external` declaration.
 

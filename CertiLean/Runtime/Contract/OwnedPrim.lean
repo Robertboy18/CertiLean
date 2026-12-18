@@ -41,7 +41,8 @@ theorem OwnedLocalsReady.not_reaches_bigAt {closures : Bool} {owned borrowed : L
     obtain ⟨_, payload⟩ := big.2 lookup
     rw [payload]
     unfold Payload.Cascades
-    rintro (⟨_, _, _, same⟩ | ⟨_, _, _, _, same, _⟩ | ⟨⟨⟩, _⟩) <;> cases same
+    rintro (⟨_, _, _, same⟩ | ⟨_, _, _, _, same, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩) <;>
+      cases same
 
 /-- **The replacement of an unreached object keeps the owned locals.** Replacing an object that
 the owned locals do not reach by a single-threaded object with the same payload keeps

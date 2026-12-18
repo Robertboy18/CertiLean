@@ -23,6 +23,7 @@ import CertiLean.Tactic.Certify.StringCall
 import CertiLean.Tactic.Certify.ArrayTie
 import CertiLean.Tactic.Certify.ThunkCall
 import CertiLean.Simulation.Concrete.Layers.CountedIncrement
+import CertiLean.Runtime.Contract.Counted
 
 /-!
 # The call of an `Array` extern as a call run
@@ -96,11 +97,15 @@ them, one per operation of the table.
   `ArrayOp.swapIfInBounds` has an `ExternalCallRunAt GatedCountedTie` of it on the array and the two
   boxed indices: the in-place swap, or, at an index without an element, the array returned in the
   same memory and the same world.
-* `arrayGetOwnedExternal_callRunAt`: **the external call that reads one slot of an array with one
-  more reference**, under the counts (`GatedCountedTie True`): a tagged element keeps the memory; for a
-  heap element the counts give its count word and its write (`Contract.IncrementWord`), which keep
-  the relation, the tie of the array route at the live count of a valid state
-  (`RouteTie.increment`), the counts (`CountsReady.increment_zero`) and every reserved block.
+* `countedGetOwnedExternal_callRunAt`: **the external call that reads one slot of an array with one
+  more reference**, under the counts (`WithCounts 0`) and every invariant `good` that gives the
+  array tie at some count and is kept by an increment with its count write
+  (`KeepsIncrementZero`): a tagged element keeps the memory; for a heap element the counts give its
+  count word and its write (`Contract.IncrementWord`), which keep the relation, the counts
+  (`CountsReady.increment_zero`), `good` and every reserved block.
+* `GatedRouteTie.keepsIncrementZero`, `GatedCountedTie.eq_withCounts`: the gated tie of the array
+  route is kept by increments, and `GatedCountedTie True` is `WithCounts 0` of it;
+  `arrayGetOwnedExternal_callRunAt`: the read under `GatedCountedTie True`, a corollary.
 * `getOwnedExternal_callRunAt`, `ugetOwnedExternal_callRunAt`: the steps at the contracts of
   `lean_array_fget` and `lean_array_uget`, on the boxed and the `USize` index.
 * `arrayEntries`, `callee`, `calleeParameters`, `callee_callRunAt`: **the table.** The Clight
@@ -1403,20 +1408,27 @@ theorem swapIfInBoundsExternal_callRunAt {program : CheckedProgram}
     BlockAllocation.Extends.refl allocation, Memory.State.PreservesReservedBlocks.refl _ _,
     relation, tie, pointer, typed⟩
 
-/-- **The external call that reads one slot of an array with one more reference.** At every
-runtime that includes the contract `entry` (`ContractLayer.IncludesOf`), whose rule admits, on
-the pointer to every block with the array fields of size `n` and capacity `c` and the C value
-`word`, the word of the slot of `i` with the count write `Contract.IncrementWord` of that word,
-the source call on `.heap a` of such an array object and an index value `index` that is related
-only to `word`, from `state` to `finalState` by the increment by one of the element `i < n` of
-the array, with that element as its result, satisfying `resultTyped`, has an
-`ExternalCallRunAt (GatedCountedTie True strings thunks)` of `entry` at every list of parameter types: a
-tagged element keeps the memory and the state; for a heap element the counts give its count word
-and its write, which keeps the relation, the tie of the array route at the live count of a valid
-state, the counts and every reserved block, in the same world. -/
-theorem arrayGetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
-    {ghost : MpzGhost}
+/-- **The external call that reads one slot of an array with one more reference, under the
+counts.** For every invariant `good` that gives the array tie at some count `count` (`arrays`) and
+is kept by an increment with its count write (`keeps`), at every runtime that includes the contract
+`entry` (`ContractLayer.IncludesOf`), whose rule admits, on the pointer to every block with the
+array fields of size `n` and capacity `c` and the C value `word`, the word of the slot of `i` with
+the count write `Contract.IncrementWord` of that word, the source call on `.heap a` of such an
+array object and an index value `index` that is related only to `word`, from `state` to
+`finalState` by the increment by one of the element `i < n` of the array, with that element as its
+result, satisfying `resultTyped`, has an `ExternalCallRunAt (WithCounts 0 good)` of `entry` at
+every list of parameter types: a tagged element keeps the memory and the state; for a heap element
+the counts give its count word and its write, which keeps the relation, the counts
+(`CountsReady.increment_zero`), `good` and every reserved block, in the same world. It holds for
+every program and every array object of the source heap. -/
+theorem countedGetOwnedExternal_callRunAt
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
+    (arrays : ∀ {allocation state memory}, good allocation state memory →
+      ArrayTieAt count allocation state memory)
+    (keeps : KeepsIncrementZero good)
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {entry : Contract.Entry} (includes : ContractLayer.IncludesOf [entry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
@@ -1432,7 +1444,7 @@ theorem arrayGetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Ru
         Contract.IncrementWord memory slot finalMemory →
           entry.rule ghost [.pointer block Offset.zero, word] memory slot finalMemory)
     (typed : resultTyped result) :
-    ExternalCallRunAt (GatedCountedTie True strings thunks) program runtime projectionIds entry.external
+    ExternalCallRunAt (WithCounts 0 good) program runtime projectionIds entry.external
       parameterTypes resultTyped [.heap a, index] state finalState result := by
   intro reserved allocation memory argumentValues relation tie _reservedValid related _casted
   obtain ⟨target, target', rfl, pointer, indexed⟩ : ∃ target target',
@@ -1445,12 +1457,12 @@ theorem arrayGetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Ru
   obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
   obtain rfl := indexWord allocation _ indexed
   obtain ⟨slotValues, ⟨fields, length, slots, -, -⟩, elementsRelated⟩ :=
-    tie.1.1 a o n c elements found payload
+    arrays tie.2 a o n c elements found payload
   obtain ⟨he, element⟩ := List.getElem?_eq_some_iff.mp got
   have hv : i < slotValues.length := length ▸ below
   have slotRelated : allocation.ValueRelation result slotValues[i] :=
     element ▸ elementsRelated i he hv
-  have counts := tie.2 trivial
+  have counts := tie.1
   have small : (1 : USize) ≤ CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX := by
     rw [USize.le_iff_toNat_le, CertiLean.Runtime.RcModel.toNat_LEAN_RC_INC_MAX]
     simp
@@ -1475,9 +1487,6 @@ theorem arrayGetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Ru
             (object.withReferences (object.header.references.increment 1))) := by
         rw [one]
         exact .heap lookup
-      have routed := tie.1.increment relation lookup
-        (fun _ _ _ _ => (relation.sourceWellFormed.validObjects b object lookup).1) effect
-      rw [one] at routed
       exact ⟨_, _, finalMemory, allocation,
         includes.call (.entry (List.mem_singleton_self _) rfl rfl
           (rule memory _ _ finalMemory fields (slots i hv) (Or.inr ⟨_, slotWord, effect⟩))),
@@ -1485,8 +1494,68 @@ theorem arrayGetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Ru
         IncrementTarget.preservesReservedBlocks relation.avoidsReserved
           (fun _ same => by cases same; exact relation.heapAddressBelow lookup) target,
         relation.increment small step target,
-        ⟨routed, fun _ => counts.increment_zero relation small step target⟩,
+        ⟨counts.increment_zero relation small step target, keeps relation small step target tie.2⟩,
         slotRelated, typed⟩
+
+/-- The tie of the array route is kept by an increment and its count write
+(`KeepsIncrementZero`): a checked increment of a tagged value changes nothing, and the increment
+of a heap object is `GatedRouteTie.increment`, whose array count is live in every valid state. -/
+theorem GatedRouteTie.keepsIncrementZero (strings thunks : Prop) :
+    KeepsIncrementZero (GatedRouteTie strings thunks) := by
+  intro _ _ _ _ _ _ _ _ _ _ relation _ step effect tied
+  cases step with
+  | taggedChecked payload =>
+      have memory_eq : _ = _ := effect
+      subst memory_eq
+      exact tied
+  | heap lookup =>
+      exact tied.increment relation lookup
+        (fun _ _ _ _ => (relation.sourceWellFormed.validObjects _ _ lookup).1) effect
+
+/-- The tie of the array route under the counts is the tie of the array route beside the counts
+(`WithCounts 0`). -/
+theorem GatedCountedTie.eq_withCounts (strings thunks : Prop) :
+    GatedCountedTie True strings thunks = WithCounts 0 (GatedRouteTie strings thunks) := by
+  funext allocation state memory
+  simp [GatedCountedTie, WithCounts, and_comm]
+
+/-- **The external call that reads one slot of an array with one more reference.** At every
+runtime that includes the contract `entry` (`ContractLayer.IncludesOf`), whose rule admits, on
+the pointer to every block with the array fields of size `n` and capacity `c` and the C value
+`word`, the word of the slot of `i` with the count write `Contract.IncrementWord` of that word,
+the source call on `.heap a` of such an array object and an index value `index` that is related
+only to `word`, from `state` to `finalState` by the increment by one of the element `i < n` of
+the array, with that element as its result, satisfying `resultTyped`, has an
+`ExternalCallRunAt (GatedCountedTie True strings thunks)` of `entry` at every list of parameter types: a
+tagged element keeps the memory and the state; for a heap element the counts give its count word
+and its write, which keeps the relation, the tie of the array route at the live count of a valid
+state, the counts and every reserved block, in the same world. It is
+`countedGetOwnedExternal_callRunAt` at the tie of the array route
+(`GatedRouteTie.keepsIncrementZero`, `GatedCountedTie.eq_withCounts`). -/
+theorem arrayGetOwnedExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
+    {ghost : MpzGhost}
+    {entry : Contract.Entry} (includes : ContractLayer.IncludesOf [entry] runtime ghost)
+    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
+    {n c : Nat} {elements : List CertiLean.Runtime.Value} (found : state.heap a = some o)
+    (payload : o.payload = .array n c elements) {i : Nat} (below : i < n)
+    (got : elements[i]? = some result)
+    (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
+    (index : CertiLean.Runtime.Value) (word : Value)
+    (indexWord : ∀ (allocation : BlockAllocation) target,
+      allocation.ValueRelation index target → target = word)
+    (rule : ∀ memory block slot finalMemory, ArrayFields memory block n c →
+      memory.load .int64 block ((arrayDataOffset + 8 * i : Nat) : Int) = some slot →
+        Contract.IncrementWord memory slot finalMemory →
+          entry.rule ghost [.pointer block Offset.zero, word] memory slot finalMemory)
+    (typed : resultTyped result) :
+    ExternalCallRunAt (GatedCountedTie True strings thunks) program runtime projectionIds entry.external
+      parameterTypes resultTyped [.heap a, index] state finalState result := by
+  rw [GatedCountedTie.eq_withCounts]
+  exact countedGetOwnedExternal_callRunAt (fun tied => tied.1)
+    (GatedRouteTie.keepsIncrementZero strings thunks) includes found payload below got increment
+    index word indexWord rule typed
 
 /-- **The external call step of `Array.getInternal` under the counts.** At every runtime that
 includes the contract of `lean_array_fget`, the read of the element `i < n` of an array object

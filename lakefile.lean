@@ -28,7 +28,8 @@ lean_lib CertiLeanCertify where
     .one `CertiLeanCertify.Claim,
     .one `CertiLeanCertify.Context, .one `CertiLeanCertify.Extern,
     .one `CertiLeanCertify.CompilerData, .one `CertiLeanCertify.Controlled,
-    .one `CertiLeanCertify.Main, .one `CertiLeanCertify.Residual,
+    .one `CertiLeanCertify.Main, .one `CertiLeanCertify.Report,
+    .one `CertiLeanCertify.Residual,
     .one `CertiLeanCertify.Statement,
     .one `CertiLeanCertify.TrustPolicy]
 

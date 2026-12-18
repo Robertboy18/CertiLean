@@ -23,7 +23,7 @@ at every count and every object kind, with no readiness premise.
   release of the fields of a constructor and every reference decrement (`lean_dec`, its
   persistent and tagged forms, and the decrements of a known shared or exclusive constructor).
 * `OwnedReach.within` bounds the owned addresses by every set closed under the children, and
-  `Reaches.ownedReach`: every address that a `ReleaseReady` worklist reaches is owned.
+  `ReachesWith.ownedReach`: every address that a `ReleaseReady` worklist reaches is owned.
 -/
 
 namespace CertiLean.Runtime
@@ -84,7 +84,7 @@ theorem of_childrenWithin {heap heap' : Heap} {worklist worklist' : List Value}
 end OwnedReach
 
 /-- Every address that a worklist reaches (`Reaches`, the objects of `ReleaseReady`) is owned. -/
-theorem Reaches.ownedReach {state : State} {worklist : List Value} {address : Address}
+theorem ReachesWith.ownedReach {state : State} {worklist : List Value} {address : Address}
     (reaches : Reaches state worklist address) : OwnedReach state.heap worklist address := by
   induction reaches with
   | root member => exact .root member
@@ -92,6 +92,7 @@ theorem Reaches.ownedReach {state : State} {worklist : List Value} {address : Ad
       exact .child owned lookup (by rw [payload]; rfl) member
   | closureField _ lookup _ payload member owned =>
       exact .child owned lookup (by rw [payload]; rfl) member
+  | arrayElement flag => cases flag
 
 /-- **A step of the release cascade owns no new address, for every state and worklist.** -/
 theorem SynchronousReleaseStep.ownedReach {worklist worklist' : List Value}

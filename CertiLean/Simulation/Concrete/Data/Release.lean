@@ -33,11 +33,13 @@ number:
   release of the block (the deletion loop drops each field and frees the block,
   `GeneratedFunctionStateRelation.exists_fieldDrops`) to a memory past that release; the
   final memory keeps every valid block set that the world avoids.
-* `MpzHeader memory block`: the header of a big number that `lean_del_core` reads before it
-  frees the block, the `m_tag` byte `LeanMPZ` (250) and a size word whose range `free` may
-  release. `MpzHeader.iff_of_agreesAt` and `MpzHeader.iff_of_storeCount`: it depends on the block
-  only and not on its count word. `MpzHeader.mpzRelease`: on such a block `lean_del_core` frees
-  the block (`RefCountRuntimeLayer.MpzRelease`).
+* `SpecialHeader kind memory block`: the header of an object of the special kind `kind` that
+  `lean_del_core` reads before it frees the block, the `m_tag` byte of `kind` and a size word
+  whose range `free` may release; `MpzHeader` is its case at a big number (`LeanMPZ`, 250).
+  `SpecialHeader.iff_of_agreesAt` and `SpecialHeader.iff_of_storeCount`: it depends on the block
+  only and not on its count word. `SpecialHeader.mallocFree`: on such a block the `mi_free` of
+  `lean_del_core` succeeds. `MpzHeader.mpzRelease`: on the block of a big number with the header
+  `lean_del_core` frees the block (`RefCountRuntimeLayer.MpzRelease`).
 * `LocatedEntryRelation.exists_finalReleaseStep_of_mpz`: the step for a big number of count 1
   whose block has the header, for the same target calls (the cold release reads the count and
   frees the block, `RefCountRuntimeLayer.Cascade.mpz`). `Freeable`: an object that one of the two
@@ -800,24 +802,32 @@ theorem exists_decHeapColdExecution_of_coldRelease (program : CheckedProgram)
 end DecRef
 
 /--
-The header of a big number at the block `block` of `memory`, as `lean_del_core` of Lean 4.35
-`object.cpp` reads it before it frees the block:
+The header of an object of the special kind `kind` at the block `block` of `memory`, as
+`lean_del_core` of Lean 4.35 `object.cpp` reads it before it frees the block of a big number, a
+string or a scalar array:
 
-* `tagRead`: the `m_tag` byte (bits 24 to 31 of the 32-bit word at byte 4) is `LeanMPZ` (250,
-  `SpecialTag.encode .mpz`);
+* `tagRead`: the `m_tag` byte (bits 24 to 31 of the 32-bit word at byte 4) is the tag of `kind`
+  (`SpecialTag.encode kind`: `LeanMPZ` 250, `LeanString` 249, `LeanScalarArray` 248);
 * `sizeWord`: the 64-bit word at byte `-8` is a size `size` (the word `malloc` stores) and the
   bytes from `-8` to `size` are freeable, so CompCert's `free` of the block succeeds.
 -/
-structure MpzHeader (memory : Memory.State) (block : Block) : Prop where
+structure SpecialHeader (kind : CertiLean.Runtime.SpecialTag) (memory : Memory.State)
+    (block : Block) : Prop where
   tagRead :
     Memory.dereference ProjectionHeaderClight.signedIntType memory block
       Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
-      (.int (UInt32.ofNat (CertiLean.Runtime.SpecialTag.encode .mpz)))
+      (.int (UInt32.ofNat (CertiLean.Runtime.SpecialTag.encode kind)))
   sizeWord :
     ∃ size : UInt64, memory.load .int64 block (-8) = some (.long size) ∧
       memory.rangePermission .current block (-8) (Int.ofNat size.toNat) .freeable = true
 
-namespace MpzHeader
+/-- The header of a big number at the block `block` of `memory` (`m_tag` 250). -/
+abbrev MpzHeader (memory : Memory.State) (block : Block) : Prop :=
+  SpecialHeader .mpz memory block
+
+namespace SpecialHeader
+
+variable {kind : CertiLean.Runtime.SpecialTag}
 
 /-- The header depends on the `m_tag` byte, the size word and the permissions of the block
 only. -/
@@ -831,7 +841,7 @@ theorem iff_of_eq {memory later : Memory.State} {block : Block}
     (permissionEq : ∀ high : Int,
       later.rangePermission .current block (-8) high .freeable =
         memory.rangePermission .current block (-8) high .freeable) :
-    MpzHeader later block ↔ MpzHeader memory block := by
+    SpecialHeader kind later block ↔ SpecialHeader kind memory block := by
   constructor
   · intro header
     refine ⟨?_, ?_⟩
@@ -853,7 +863,7 @@ theorem iff_of_eq {memory later : Memory.State} {block : Block}
 /-- A change that keeps the contents and permissions of the block keeps the header. -/
 theorem iff_of_agreesAt {memory later : Memory.State} {block : Block}
     (agreement : memory.AgreesAt later block) :
-    MpzHeader later block ↔ MpzHeader memory block :=
+    SpecialHeader kind later block ↔ SpecialHeader kind memory block :=
   iff_of_eq (agreement.dereferenceLocation _ _ _).symm (agreement.load _ _).symm
     fun _ => (agreement.rangePermission _ _ _ _).symm
 
@@ -861,15 +871,16 @@ theorem iff_of_agreesAt {memory later : Memory.State} {block : Block}
 non-final `lean_dec`) keeps the header. -/
 theorem iff_of_storeCount {memory later : Memory.State} {block : Block} {word : Value}
     (stored : memory.store .int32 block 0 word = some later) :
-    MpzHeader later block ↔ MpzHeader memory block :=
+    SpecialHeader kind later block ↔ SpecialHeader kind memory block :=
   iff_of_eq (dereferenceLocation_store_int32_zero stored (.inr (by decide)) _ _)
     (Memory.State.load_store_other_same_block stored (.inr (by decide)))
     fun high => Memory.State.rangePermission_store stored .current block (-8) high .freeable
 
-/-- On a block with the header, `lean_del_core` frees the block, by CompCert's `free` of the
-range that the size word names. -/
-theorem mpzRelease {memory : Memory.State} {block : Block} (header : MpzHeader memory block) :
-    ∃ freed high, RefCountRuntimeLayer.MpzRelease memory block freed ∧
+/-- On a block with the header, the `mi_free` of `lean_del_core` succeeds: CompCert's `free` of
+the range that the size word names. -/
+theorem mallocFree {memory : Memory.State} {block : Block}
+    (header : SpecialHeader kind memory block) :
+    ∃ freed high, memory.mallocFree block = some freed ∧
       memory.free block (-8) high = some freed := by
   obtain ⟨size, word, freeable⟩ := header.sizeWord
   obtain ⟨freed, freeing⟩ :
@@ -877,12 +888,21 @@ theorem mpzRelease {memory : Memory.State} {block : Block} (header : MpzHeader m
     unfold Memory.State.free
     rw [ite_eq_left freeable]
     exact ⟨_, rfl⟩
-  refine ⟨freed, _, .intro header.tagRead ?_, freeing⟩
+  refine ⟨freed, _, ?_, freeing⟩
   unfold Memory.State.mallocFree
   rw [word]
   exact freeing
 
-end MpzHeader
+end SpecialHeader
+
+/-- On a block with the header of a big number, `lean_del_core` frees the block, by CompCert's
+`free` of the range that the size word names. -/
+theorem MpzHeader.mpzRelease {memory : Memory.State} {block : Block}
+    (header : MpzHeader memory block) :
+    ∃ freed high, RefCountRuntimeLayer.MpzRelease memory block freed ∧
+      memory.free block (-8) high = some freed := by
+  obtain ⟨freed, high, mallocFreed, freeing⟩ := header.mallocFree
+  exact ⟨freed, high, .intro header.tagRead mallocFreed, freeing⟩
 
 /--
 An object at `address` that the final `lean_dec` frees, at the world `allocation`, the source

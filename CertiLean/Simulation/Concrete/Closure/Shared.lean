@@ -115,7 +115,7 @@ theorem ReleaseReady.replaceUnreached {state : State} {worklist : List Value}
     · simp [State.replaceObject, Heap.insert, same]
   intro target reaches
   have back : Reaches state worklist target :=
-    Reaches.of_heap_eq restored
+    ReachesWith.of_heap_eq restored
       (reaches.replaceObject (by simp [State.replaceObject]) payload.symm single)
   obtain ⟨found, foundLookup, kind⟩ := ready target back
   have different : target ≠ address := fun same => unreached (same ▸ back)
@@ -126,7 +126,7 @@ theorem ReleaseReady.replaceUnreached {state : State} {worklist : List Value}
 /-- Replacing a single-threaded object that is not a constructor by one with the same payload and
 a single-threaded count keeps `OwnedLocalsReady`: the owned locals reach only uncounted objects
 and constructors (`ReleaseReady`), so not this one (`ReleaseReady.replaceUnreached`), and the
-paths to the borrowed objects survive (`Reaches.replaceObject`). -/
+paths to the borrowed objects survive (`ReachesWith.replaceObject`). -/
 theorem OwnedLocalsReady.replaceShared {owned borrowed : List Lean.FVarId} {state : State}
     {address : Address} {object replacement : HeapObject} {references references' : Nat}
     (ready : OwnedLocalsReady owned borrowed state) (lookup : state.heap address = some object)
@@ -141,7 +141,8 @@ theorem OwnedLocalsReady.replaceShared {owned borrowed : List Lean.FVarId} {stat
     obtain ⟨found, foundLookup, kind⟩ := ready.1 address reaches
     rw [lookup] at foundLookup
     cases foundLookup
-    rcases kind with uncounted | ⟨_, _, ⟨_, _, _, constructor⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩, _⟩
+    rcases kind with uncounted | ⟨_, _, ⟨_, _, _, constructor⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ |
+      ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩, _⟩
     · rw [counted] at uncounted
       cases uncounted
     · exact closure _ _ _ constructor

@@ -45,28 +45,38 @@ private def addByteIndexRecord (root recordName ns : Name) : TermElabM KernelCos
   return { heartbeats := initCost + evalCost + checked.heartbeats + runs.heartbeats
            milliseconds := checked.milliseconds + runs.milliseconds }
 
-/-- A refinement of the actual impure implementation, even if the safe enumeration cannot
-be copied. The three source operations are restricted; the target runtime is arbitrary. -/
-def addByteIndexRefines (root recordName ns : Name) : TermElabM KernelCost := do
-  let record ← addByteIndexRecord root recordName ns
+/-- Add `ns.refines`, the refinement of the recorded implementation `ns.byteIndex`: the lowered
+index refines its recorded LCNF at every target runtime under the premise that the source
+primitives satisfy the three byte laws (`Source.Model.ByteTagSound`: byte boxing, tag lookup and
+release; `ByteIndex.Prepared.refines_of_byteTagSound`). -/
+private def addByteIndexRefinesClaim (ns : Name) : TermElabM KernelCost := do
   let name := ns ++ `refines
   let prepared := mkCIdent (ns ++ `byteIndex)
   let body := mkCIdent (ns ++ `byteIndexBody)
   let proof ← elabClosed name (← `(($prepared).refines_of_byteTagSound $(mkCIdent (ns ++ `checks))
     $body ($body).value_eq))
-  let checked ← addTheorem name (← inferType proof) proof
+  addTheorem name (← inferType proof) proof
     "The lowered index refines its recorded LCNF under the byte box, tag and release laws."
+
+/-- A refinement of the actual impure implementation, even if the safe enumeration cannot
+be copied. The three source operations are restricted; the target runtime is arbitrary. -/
+def addByteIndexRefines (root recordName ns : Name) : TermElabM KernelCost := do
+  let record ← addByteIndexRecord root recordName ns
+  let checked ← addByteIndexRefinesClaim ns
   return { heartbeats := record.heartbeats + checked.heartbeats
            milliseconds := record.milliseconds + checked.milliseconds }
 
 /-- Prove a byte-enumeration index directly from the root-selected compiler recording.
-The safe return and the framed source/target runs use the same implementation row. -/
+The safe return and the framed source/target runs use the same implementation row; the
+refinement `ns.refines` under the byte laws (`addByteIndexRefinesClaim`) is proved for that
+row too. -/
 def addByteIndexReturns (spec root recordName ns : Name) : TermElabM KernelCost := do
   let env ← getEnv
   let domain := spec.getPrefix
   unless ctorIdxImplementation? env spec == some root && (byteEnumeration? env domain).isSome do
     throwError "not the generated constructor index of a byte enumeration: {spec}"
   let record ← addByteIndexRecord root recordName ns
+  let refined ← addByteIndexRefinesClaim ns
   let ident (suffix : Name) := mkCIdent (ns ++ suffix)
   let prepared := ident `byteIndex
   let checks := ident `checks
@@ -84,7 +94,8 @@ def addByteIndexReturns (spec root recordName ns : Name) : TermElabM KernelCost 
       (index := $specId) $(ident `byteIndexEncoding)))
     "At every runtime, the internal caller returns the tagged index of each source constructor."
   return {
-    heartbeats := record.heartbeats + encoded.heartbeats + returned.heartbeats
-    milliseconds := record.milliseconds + encoded.milliseconds + returned.milliseconds }
+    heartbeats := record.heartbeats + refined.heartbeats + encoded.heartbeats + returned.heartbeats
+    milliseconds := record.milliseconds + refined.milliseconds + encoded.milliseconds +
+      returned.milliseconds }
 
 end CertiLean.Tactic.Certify

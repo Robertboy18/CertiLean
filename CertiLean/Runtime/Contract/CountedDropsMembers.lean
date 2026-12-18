@@ -78,14 +78,15 @@ the arguments at the parameters that are not void (`nonvoidEntries`).
 
 The knot is `SelfTailCallee.startRunsAt_of_members` at the property `Q g` of the calls of `g`: from
 typed arguments, a `ClightCallRunAt` of the function of `g` from the non-void entries. Under `R`,
-the body of `g` is `CalleeBodyReadyWith.countedFramedLocatedRecursiveOnExacts` at `invariant g`: a
+the body of `g` is `CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops` at `invariant g`: a
 call of a member `h` is the C call of `Q h` from the induction (its `EntriesRun` from the non-void
 entries, and from all the arguments by `CallsRefineOn.ofEntries`, since the function of `h` has one
 parameter per non-void parameter, `GeneratedCallee.parameters_length`), a call of a name outside the
 module is `refined`, a call of the `Array` table or of the `Nat` table is `tables`, the exact
-quotients are not called (`TableCallsRefineAt.of_closedCall`: `calls` is within the primitives with
-both tables, whose names are no names of an exact quotient), and a self tail call restarts by
-`restartAt_of_callsPre` from the runs at `_start` of the induction. `Q g` under `R` is
+quotients and the reads of a byte array are not called (`TableCallsRefineAt.of_closedCall`: `calls`
+is within the primitives with both tables, whose names are no names of an exact quotient or of a
+read), the checked drops are drops of big numbers (`CountedDropReady.of_mpz`), and a self tail call
+restarts by `restartAt_of_callsPre` from the runs at `_start` of the induction. `Q g` under `R` is
 `ClightCallRunAt.of_locatedRecursiveOn_warm` at the same body, and a top call in the model of the
 closed calls over `calls` is a closed call over `calls` in the model of the primitives
 (`Source.exec_mono`, `Source.closedCall_body`). It holds for every program, every module of such
@@ -337,11 +338,11 @@ theorem SelfTailCallee.countedMembersArrayCallRefinesAtCalls
                   projectionIds continuation.callContinuation targetLocals rootAllocation))
               g.callee.code [] none [WithCounts 0 good] := by
       intro reserved rootMemory continuation targetLocals rootAllocation result bodyState _
-      exact CalleeBodyReadyWith.countedFramedLocatedRecursiveOnExacts checkedProgramInput
+      exact CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops checkedProgramInput
         (baseContext_eq g member) (invariant := some (invariant g))
         (fun _ _ _ _ _ called =>
           Source.closedCall_of_le
-            (fun _ _ _ _ _ call => Or.inl (within _ _ _ _ _ call))
+            (fun _ _ _ _ _ call => Or.inl (Or.inl (within _ _ _ _ _ call)))
             (closedR _ _ _ _ _ called))
         keeps.keeps keeps.increment keeps.replaceStore keeps.preserveTarget (incKeeps g member)
         (scalarKeeps g member) (usizeKeeps g member) (within := fun _ _ _ => True)
@@ -355,6 +356,11 @@ theorem SelfTailCallee.countedMembersArrayCallRefinesAtCalls
               (Source.Model.CallTable.call_of_withTable (T := Source.Model.NatCallOp.table)
                 (fun op' same => op.name_ne_natCallOp op' same.symm) (within _ _ _ _ _ call)))
           closedR)
+        (TableCallsRefineAt.of_closedCall (T := Source.Model.ByteArrayOp.table) (calls := calls)
+          (fun op _ _ _ _ call =>
+            Source.Model.ByteArrayOp.call_of_withExacts (op := op) rfl
+              (Or.inl (within _ _ _ _ _ call)))
+          closedR)
         (fun _ _ _ _ _ _ found outside called =>
           rows g member found outside
             (Source.prim_of_closedCall_outside outside (closedR _ _ _ _ _ called)))
@@ -366,7 +372,7 @@ theorem SelfTailCallee.countedMembersArrayCallRefinesAtCalls
         (fun declaration declarationMember name arguments value_eq _ _ holds evaluated =>
           callsPre g member declaration declarationMember name arguments value_eq holds evaluated)
         (fun _ _ declarationMember =>
-          ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
+          CountedDropReady.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
             fun holds read lookup => (dropsBig g member holds declarationMember read).2 lookup,
             fun holds _ decrement => decKeeps g member holds decrement⟩)
         g.callee.returnTypesReady

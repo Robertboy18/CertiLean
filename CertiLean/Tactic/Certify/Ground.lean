@@ -79,6 +79,13 @@ its initial-memory fact needs no input of `r`), and the agreement of the globals
 claims of every input of `r` with `F`, so that at those globals the refinement has that premise
 proved (`Closing.GroundClaim.at_input`), from `Closing.GroundClaim.of_refines`.
 
+When some targets have values with closures and others do not, a target whose value has none
+keeps the map `F = fun _ => none` that it has alone: its `x.certified.groundSource` and
+`x.certified.groundRefines` hold at every `globals`, with no `x.certified.groundClaim`, so certifying
+it beside other targets gives the same claim as certifying it alone. The shared declarations over
+that map are `groundPlainNames` and `groundPlainTable` (as `groundNames` and `groundTable`, at
+`fun _ => none`); the targets with closures use `F` as above.
+
 ## Claim level
 
 `x.certified.ground` is a claim about the initial memory of the RECONSTRUCTED program, not about a
@@ -357,14 +364,15 @@ def groundLayoutEquation? (x : Name) (value : GroundValue) : TermElabM (Option E
       `GroundLayout.layout {x} = {repr value}`: {error.toMessageData {}}"
 
 /--
-Whether `ToClight.groundTable declarations functions` gives `x` the value `value` (compared by
-`repr`): the premise of `ToClight.groundSource_of_check` that the kernel checks for
+Whether the ground table `table` gives `x` the value `value` (compared by `repr`). At
+`table = ToClight.groundTable declarations functions`, which `certifyGround` computes once for all
+its targets, this is the premise of `ToClight.groundSource_of_check` that the kernel checks for
 `x.certified.groundSource`.
 -/
-def groundSourceAgrees (declarations : List (Lean.Compiler.LCNF.Decl .impure)) (x : Name)
-    (value : GroundValue) (functions : Name → Option (String × Nat) := fun _ => none) : Bool :=
-  match (ToClight.groundTable declarations functions).lookup x with
-  | some table => reprStr table == reprStr value
+def groundSourceAgrees (table : List (Name × GroundValue)) (x : Name) (value : GroundValue) :
+    Bool :=
+  match table.lookup x with
+  | some found => reprStr found == reprStr value
   | none => false
 
 /--
@@ -463,7 +471,9 @@ the kernel checks `GroundLayout.layout x = V`), it adds no `x.certified.ground`
 (`x.certified.groundRefines` proves the same memory fact itself), and it returns the names of the
 `x.certified.groundRefines` it adds. It also fails before it adds a declaration when the values read
 have closures and `Closing.groundFunctionsCheck` fails on their functions, so that no closure
-claim lacks `groundFunctions`.
+claim lacks `groundFunctions`. A target whose value has no closures, beside targets whose
+values have some, is read at the map `fun _ => none` (`groundPlainNames`, `groundPlainTable`), as
+it is alone.
 -/
 def certifyGround (recordName : Name) (recording : Recording) (targets : Array Name)
     (verdict : Bool := false) : TermElabM (Array Name) := do
@@ -498,11 +508,23 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
     throwError "certify_ground: Closing.groundFunctionsCheck fails on the functions of the \
       closures of the values read: the route adds no groundFunctions, so the closure premise of \
       groundRefines would stay open"
+  -- Beside targets whose values have closures, a target whose own value has none (`plain`) keeps
+  -- the map `fun _ => none` it has alone, so its `groundRefines` holds at every `globals`: the
+  -- shared theorems over that map are then `groundPlainNames` and `groundPlainTable`.
+  let closing := values.toList.filterMap fun (x, _, value, _) =>
+    if (groundFunctionEntries evaluation [value]).isEmpty then none else some x
+  let mixed := !closing.isEmpty && closing.length < values.size
+  let plain (x : Name) := mixed && !closing.contains x
+  let noFunctions : Name → Option (String × Nat) := fun _ => none
   let namesRejection := if verdict then namesRejection? declarations functions else none
+  let plainRejection := if verdict && mixed then namesRejection? declarations noFunctions else none
+  -- The ground tables of the declarations, computed once: every target looks itself up in one.
+  let sourceTable := ToClight.groundTable declarations functions
+  let plainTable := if mixed then ToClight.groundTable declarations noFunctions else []
   let reads ← values.mapM fun (x, cName, value, indices, indexed) => do
-    if let some reason := namesRejection then
+    if let some reason := if plain x then plainRejection else namesRejection then
       throwError "certify_ground: {reason}: the route adds no {x}.certified.groundSource"
-    if verdict && !groundSourceAgrees declarations x value functions then
+    if verdict && !groundSourceAgrees (if plain x then plainTable else sourceTable) x value then
       throwError "certify_ground: ToClight.groundOf? reads from the body of {x} no value that \
         ToClight.groundTable gives it and agrees with the value read from the C: the route adds \
         no {x}.certified.groundSource"
@@ -600,46 +622,60 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
     let declarations ← elabTerm (← `(($recordI).localDeclarations.toList)) none
     synthesizeSyntheticMVarsNoPostponing
     instantiateMVars declarations
+  -- The shared theorems over the map `functions` for the targets `members`, which look themselves
+  -- up in `table`: `namesName`, and `tableName` when two of them or more have a source.
+  let sharedOver (functions : Name → Option (String × Nat)) (functionsE : Expr)
+      (table : List (Name × GroundValue)) (members : Name → Bool) (namesName tableName : Name) :
+      TermElabM (Bool × Option Expr) := do
+    let namesChecked ←
+      if ToClight.groundNamesCheck declarations functions &&
+          reads.any fun (x, _, value, _) => members x && groundSourceAgrees table x value then do
+        let checked ← addGroundTheoremIfChecked namesName
+          (mkApp3 (Lean.mkConst ``Eq [Level.one]) (Lean.mkConst ``Bool)
+            (mkApp2 (Lean.mkConst ``ToClight.groundNamesCheck) declarationsE functionsE)
+            (Lean.mkConst ``Bool.true))
+          (mkApp2 (Lean.mkConst ``Eq.refl [Level.one]) (Lean.mkConst ``Bool)
+            (Lean.mkConst ``Bool.true))
+        if checked then
+          addDocStringCore namesName s!"The names of the declarations of `{recordName}` are \
+            distinct, no name of their ground table is a modeled extern, no declaration with a \
+            body is named after an `Array` extern of the source steps, and every body named \
+            after a function that builds a `Name` is stuck in the source steps or builds the name \
+            of its strings (`ToClight.groundNamesCheck`), checked by the kernel."
+        pure checked
+      else pure false
+    -- With two targets or more, the kernel computes `ToClight.groundTable` once, in the shared
+    -- theorem `tableName`, and each `x.certified.groundSource` looks `x` up in its literal value.
+    let sourcedCount := reads.foldl (init := 0) fun count (x, _, value, _) =>
+      if members x && groundSourceAgrees table x value then count + 1 else count
+    let table? ← if namesChecked && 2 ≤ sourcedCount then do
+        let pairT := mkApp2 (Lean.mkConst ``Prod [Level.zero, Level.zero]) (Lean.mkConst ``Name)
+          (Lean.mkConst ``GroundValue)
+        let literal ← table.foldrM
+          (init := mkApp (Lean.mkConst ``List.nil [Level.zero]) pairT) fun (name, value) tail => do
+            pure (mkApp3 (Lean.mkConst ``List.cons [Level.zero]) pairT
+              (mkApp4 (Lean.mkConst ``Prod.mk [Level.zero, Level.zero]) (Lean.mkConst ``Name)
+                (Lean.mkConst ``GroundValue) (toExpr name) (← groundValueExpr value)) tail)
+        let tableE := mkApp2 (Lean.mkConst ``ToClight.groundTable) declarationsE functionsE
+        if ← addGroundTheoremIfChecked tableName (← mkEq tableE literal) (← mkEqRefl tableE) then
+          addDocStringCore tableName s!"The ground table of the declarations of `{recordName}` \
+            (`ToClight.groundTable`), computed by the kernel once for the \
+            `x.certified.groundSource` of the targets."
+          pure (some literal)
+        else pure none
+      else pure none
+    pure (namesChecked, table?)
   let functionsE ← groundFunctionsExpr entries
   let namesName := ns ++ `groundNames
-  let namesChecked ←
-    if ToClight.groundNamesCheck declarations functions &&
-        reads.any fun (x, _, value, _) => groundSourceAgrees declarations x value functions then do
-      let checked ← addGroundTheoremIfChecked namesName
-        (mkApp3 (Lean.mkConst ``Eq [Level.one]) (Lean.mkConst ``Bool)
-          (mkApp2 (Lean.mkConst ``ToClight.groundNamesCheck) declarationsE functionsE)
-          (Lean.mkConst ``Bool.true))
-        (mkApp2 (Lean.mkConst ``Eq.refl [Level.one]) (Lean.mkConst ``Bool)
-          (Lean.mkConst ``Bool.true))
-      if checked then
-        addDocStringCore namesName s!"The names of the declarations of `{recordName}` are \
-          distinct, no name of their ground table is a modeled extern, no declaration with a \
-          body is named after an `Array` extern of the source steps, and every body named after \
-          a function that builds a `Name` is stuck in the source steps or builds the name of its \
-          strings (`ToClight.groundNamesCheck`), checked by the kernel."
-      pure checked
-    else pure false
-  -- With two targets or more, the kernel computes `ToClight.groundTable` once, in the shared
-  -- theorem `groundTable`, and each `x.certified.groundSource` looks `x` up in its literal value.
   let tableName := ns ++ `groundTable
-  let sourcedCount := reads.foldl (init := 0) fun count (x, _, value, _) =>
-    if groundSourceAgrees declarations x value functions then count + 1 else count
-  let table? ← if namesChecked && 2 ≤ sourcedCount then do
-      let pairT := mkApp2 (Lean.mkConst ``Prod [Level.zero, Level.zero]) (Lean.mkConst ``Name)
-        (Lean.mkConst ``GroundValue)
-      let literal ← (ToClight.groundTable declarations functions).foldrM
-        (init := mkApp (Lean.mkConst ``List.nil [Level.zero]) pairT) fun (name, value) tail => do
-          pure (mkApp3 (Lean.mkConst ``List.cons [Level.zero]) pairT
-            (mkApp4 (Lean.mkConst ``Prod.mk [Level.zero, Level.zero]) (Lean.mkConst ``Name)
-              (Lean.mkConst ``GroundValue) (toExpr name) (← groundValueExpr value)) tail)
-      let tableE := mkApp2 (Lean.mkConst ``ToClight.groundTable) declarationsE functionsE
-      if ← addGroundTheoremIfChecked tableName (← mkEq tableE literal) (← mkEqRefl tableE) then
-        addDocStringCore tableName s!"The ground table of the declarations of `{recordName}` \
-          (`ToClight.groundTable`), computed by the kernel once for the \
-          `x.certified.groundSource` of the targets."
-        pure (some literal)
-      else pure none
-    else pure none
+  let (namesChecked, table?) ← sharedOver functions functionsE sourceTable (!plain ·) namesName
+    tableName
+  let plainE ← groundFunctionsExpr []
+  let plainNamesName := ns ++ `groundPlainNames
+  let plainTableName := ns ++ `groundPlainTable
+  let (plainChecked, plainTable?) ← if mixed then
+      sharedOver noFunctions plainE plainTable plain plainNamesName plainTableName
+    else pure (false, none)
   let functionsName := ns ++ `groundFunctions
   if functionsChecked then do
     let functionsT ← exprToSyntax functionsE
@@ -704,6 +740,12 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
       else pure none
     else pure none
   reads.filterMapM fun (x, cName, value, indices, indexed, equation?) => do
+    let (functionsE, namesChecked, namesName, table?, tableName, sourceTable, entries,
+        functionsChecked) :=
+      if plain x then (plainE, plainChecked, plainNamesName, plainTable?, plainTableName,
+        plainTable, [], false)
+      else (functionsE, namesChecked, namesName, table?, tableName, sourceTable, entries,
+        functionsChecked)
     let shaped := if indexed then shapes?.bind fun (unionT, unionE, literal, cNames) =>
         (cNames.idxOf? cName).map fun position => (unionT, unionE, literal, position) else none
     let (itemsT, subsetT, itemsDoc) ← if let some (unionT, _) := shaped then
@@ -798,7 +840,7 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
     let agreeDoc := if entries.isEmpty then "for every `globals`" else "for every `globals` \
       that gives each function of the map of the closure values read (`groundFunctionEntries`) \
       its arity, `ToClight.FunctionsAgree`; at other globals it says nothing"
-    let sourced ← if namesChecked && groundSourceAgrees declarations x value functions then do
+    let sourced ← if namesChecked && groundSourceAgrees sourceTable x value then do
         let valueE ← groundValueExpr value
         let groundT := Lean.mkConst ``GroundValue
         let globalsT := Lean.mkConst ``CertiLean.GlobalInfo

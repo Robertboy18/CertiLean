@@ -8,6 +8,7 @@ import CertiLean.EndToEnd.Closing.ColdMark
 import CertiLean.EndToEnd.Closing.OnceInitReadLet
 import CertiLean.EndToEnd.Closing.OnceObjectCold
 import CertiLean.Simulation.Concrete.Body.OnceColdRun
+import CertiLean.Simulation.Concrete.Cases.Tree
 
 /-!
 # Object initializers that read once cells
@@ -68,6 +69,17 @@ and initializer:
   `OnceCellsCallRefinesAt` at depth `depth + 1` of a body that starts with object once reads of
   distinct cells, the initializer of each read meeting `InitRunsWith` at depth `depth` on the
   cells `inner read`, over the table of the reads followed by the cells of their initializers.
+* `Closing.Input.CalleeEntryReady.ObjectReadsLeaf` and
+  `Closing.Input.CalleeEntryReady.onceObjectCasesCallRefines`: the same claim for a body that is a
+  tree of byte `cases` (`ByteCasesTree`) whose leaves start with object once reads of reads of the
+  table, the reads of one leaf of distinct cells, as in `let x := c; return x` in each arm.
+* `Closing.Input.CalleeEntryReady.onceObjectInitCasesCallRefinesAt` and
+  `Closing.Input.CalleeEntryReady.onceObjectInitCasesCallRefines`: at depth 0, with initializers
+  meeting `ObjectInitRefines`, the claim `OnceCellsCallRefinesAt` at depth 1 over the cells of the
+  reads, and from it the claim of certify `OnceCellsCallRefines`, at such a tree.
+* `Closing.Input.CalleeEntryReady.ScalarReadsLeaf` and
+  `Closing.Input.CalleeEntryReady.onceColdCasesCallRefines`: the scalar cold claim
+  `OnceColdCallRefines` at a tree of byte `cases` whose leaves start with scalar once reads.
 * `Closing.Input.CalleeEntryReady.onceObjectNestedCallRefines`: the same claim when each
   initializer is a body of constructors and reads of its own cells whose object claim holds at
   depth `depth`: the claims of the initializers at one depth give the claim one depth up.
@@ -1202,6 +1214,282 @@ namespace Closing.Input
 variable {input : Input}
 
 /--
+`ready.ObjectReadsLeaf body links depth reads inner code`: `code` is the `let`s of object once
+reads `leafReads`, all reads of `reads`, followed by a body `next` certified at the runtime of
+depth `depth + 1` under the closed calls of the declaration and the C functions `links`
+(`CalleeBodyReady`), where the cells of two reads of `leafReads` and of their initializers (the
+cells `inner` of a read) are apart. A leaf of the `cases` tree of
+`CalleeEntryReady.onceObjectCasesCallRefines`.
+-/
+def CalleeEntryReady.ObjectReadsLeaf (ready : input.CalleeEntryReady) (body : input.CalleeBody)
+    (links : List (Name × Clight.Function)) (depth : Nat) (reads : List (ObjectColdRead input))
+    (inner : ObjectColdRead input → List (Name × Clight.Ident × Clight.Ident))
+    (code : Code .impure) : Prop :=
+  ∃ (leafReads : List (ObjectColdRead input)) (next : Code .impure),
+    code = leafReads.foldr (fun read next => .let read.declaration next) next ∧
+    (∀ read ∈ leafReads, read ∈ reads) ∧
+    leafReads.Pairwise (fun first second =>
+      ScalarColdRead.EntriesApart (first.name, first.slot, first.cell)
+          (second.name, second.slot, second.cell) ∧
+        (∀ later ∈ inner second,
+          ScalarColdRead.EntriesApart (first.name, first.slot, first.cell) later) ∧
+        ∀ earlier ∈ inner first,
+          ScalarColdRead.EntriesApart earlier (second.name, second.slot, second.cell) ∧
+            ∀ later ∈ inner second, ScalarColdRead.EntriesApart earlier later) ∧
+    CalleeBodyReady input.programCertificate input.program
+      (onceColdDispatcherAt input.program (depth + 1))
+      dispatcherIds [input.declaration]
+      (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+      (fun name => links.lookup name)
+      (ready.callee body input.program (onceColdDispatcherAt input.program (depth + 1))) next
+
+/--
+**The body of a declaration whose `cases` arms start with object once reads refines under its
+closed calls (claim level 1 at the runtime of depth `depth + 1`).** Let the body `input.code` be a
+tree of `cases` on byte locals (`ByteCasesTree`) whose leaves are `let`s of object once reads of
+`reads` followed by a certified body (`CalleeEntryReady.ObjectReadsLeaf`), with the initializer of
+each read `read` meeting `InitRunsWith input.program depth ⟨inner read, value⟩ (fun _ _ _ => True)`
+at the source run `initRun read`, the cell of each read apart from the cells that its initializer
+reads (`ownApart`). Then the function refines the body over the table of the reads from every
+caller world in which the table of the reads followed by the cells of their initializers is cold
+or warm, keeping the blocks outside that table (`OnceCellsCallRefinesAt`). Each leaf is
+`ObjectColdRead.chainRunsWith` at its own reads, whose continuation runs at the root frame of the
+blocks outside the whole table (`LocatedRecursiveWith.widenFrame`); the `cases` are
+`ByteCasesTree.located`. The reads of different leaves may read the same cells. Every program,
+tree, chain of reads and initializer.
+-/
+theorem CalleeEntryReady.onceObjectCasesCallRefines (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {depth : Nat}
+    (reads : List (ObjectColdRead input))
+    (inner : ObjectColdRead input → List (Name × Clight.Ident × Clight.Ident))
+    (tree :
+      ByteCasesTree input.directContext (ready.ObjectReadsLeaf body links depth reads inner)
+        input.code)
+    (unlinked : ∀ read ∈ reads, links.lookup read.name = none)
+    (ownApart :
+      ∀ read ∈ reads, ∀ entry ∈ inner read,
+        ScalarColdRead.EntriesApart (read.name, read.slot, read.cell) entry)
+    (value : Name → SourceValue)
+    (valueFacts :
+      ∀ read ∈ reads, GeneratedValueType (value read.name) read.declaration.type ∧
+        CertiLean.Runtime.Value.IsObject (value read.name))
+    {inits :
+      Name → Option (CertiLean.Runtime.State → CertiLean.Runtime.State → SourceValue → Prop)}
+    (initRun :
+      ObjectColdRead input → CertiLean.Runtime.State → CertiLean.Runtime.State →
+        SourceValue → Prop)
+    (initFound : ∀ read ∈ reads, inits read.name = some (initRun read))
+    (initsAt : ∀ name, (inits name).isSome = true → ∃ read ∈ reads, read.name = name)
+    (initReads :
+      ∀ read ∈ reads,
+        InitRunsWith input.program depth ⟨inner read, value⟩ (fun _ _ _ => True)
+          read.initFunction (initRun read))
+    (initFacts :
+      ∀ read ∈ reads, ∀ {state initialized result}, initRun read state initialized result →
+        initialized.locals = state.locals ∧ GeneratedValueType result read.declaration.type ∧
+          CertiLean.Runtime.Value.IsObject result ∧ ConstructorReach initialized.heap result) :
+    OnceCellsCallRefinesAt input.program (depth + 1)
+      ⟨reads.map (fun read => (read.name, read.slot, read.cell)), value⟩
+      ⟨reads.map (fun read => (read.name, read.slot, read.cell)) ++ reads.flatMap inner, value⟩
+      inits input.function input.declaration input.code := by
+  intro cells cellsWithin arguments state entryState result bodyState typed bound execution
+    reserved allocation memory tableCells argumentValues caller callerLocals callerTemps
+    continuation temporary relation reservedValid globalsReserved coldOrWarm filled tableRelated
+    tableFilled related casted
+  have noInit : ∀ name, (inits name).isSome = false → cells name = none ∧ inits name = none :=
+    fun name unset => by
+      have initNone : inits name = none := Option.isNone_iff_eq_none.mp (by simpa using unset)
+      refine ⟨?_, initNone⟩
+      cases found : cells name with
+      | none => rfl
+      | some _ =>
+        have := cellsWithin name (by rw [found]; rfl)
+        rw [initNone] at this
+        cases this
+  have cellsReady := fun (next : Code .impure)
+      (bodyReady :
+        CalleeBodyReady input.programCertificate input.program
+          (onceColdDispatcherAt input.program (depth + 1))
+          dispatcherIds [input.declaration]
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+          (fun name => links.lookup name)
+          (ready.callee body input.program (onceColdDispatcherAt input.program (depth + 1)))
+          next) =>
+    CalleeBodyReadyWith.withCall
+      (call :=
+        ((Source.Model.prims.withPartialApply
+          (GlobalInfo.ofDecls [input.declaration])).withOnceCells cells inits).call)
+      (fun name => (inits name).isSome)
+      (fun name unset _ _ _ _ step => by
+        obtain ⟨empty, initNone⟩ := noInit name unset
+        rw [CertiLean.Runtime.Primitives.withOnceCells_call_other empty initNone] at step
+        exact step)
+      (fun other otherInfo cName set otherRequired => by
+        obtain ⟨read, -, named⟩ := initsAt other set
+        subst named
+        obtain ⟨info, required, callMode, -⟩ := (of_onceReadCheck read.checked).info
+        have : otherInfo = info := Except.ok.inj (otherRequired.symm.trans required)
+        subst this
+        rw [callMode]
+        exact fun mode => nomatch mode)
+      (fun other set => by
+        obtain ⟨read, member, named⟩ := initsAt other set
+        subst named
+        exact unlinked read member)
+      bodyReady
+  have returns :
+      ReturnTypeReadiness.CodeReady input.directContext input.declaration.type input.code :=
+    (ready.callee body input.program
+      (onceColdDispatcherAt input.program (depth + 1))).returnTypesReady
+  have nextReturns :
+      ∀ (reads : List (ObjectColdRead input)) {next : Code .impure},
+        ReturnTypeReadiness.CodeReady input.directContext input.declaration.type
+            (reads.foldr (fun read next => .let read.declaration next) next) →
+          ReturnTypeReadiness.CodeReady input.directContext input.declaration.type next := by
+    intro reads next
+    induction reads with
+    | nil => exact id
+    | cons _ reads restReturns => exact fun ready => restReturns ready.letDecl_next
+  have nextJoins :
+      ∀ (reads : List (ObjectColdRead input)) {next : Code .impure},
+        Direct.emitJoinPoints input.directContext next = .ok [] →
+          Direct.emitJoinPoints input.directContext
+            (reads.foldr (fun read next => .let read.declaration next) next) = .ok [] := by
+    intro reads next joins
+    induction reads with
+    | nil => exact joins
+    | cons _ reads restJoins =>
+      simp only [List.foldr, Direct.emitJoinPoints]
+      exact restJoins
+  have toKept :
+      ∀ (reads : List (ObjectColdRead input)) (reserved : Block → Prop) (block : Block),
+        (OnceStatics.mk (reads.map (fun read => (read.name, read.slot, read.cell)) ++
+            reads.flatMap inner) value).OutsideCells input.program.input reserved block →
+          reads.foldl (fun kept read block => (kept block ∧
+              (Global.ofProgram input.program.input).findSymbol read.slot ≠ some block ∧
+                (Global.ofProgram input.program.input).findSymbol read.cell ≠ some block) ∧
+              ∀ entry ∈ inner read,
+                (Global.ofProgram input.program.input).findSymbol entry.2.1 ≠ some block ∧
+                  (Global.ofProgram input.program.input).findSymbol entry.2.2 ≠ some block)
+            reserved block := by
+    intro reads
+    induction reads with
+    | nil => exact fun _ _ outside => outside.1
+    | cons read reads restKept =>
+      exact fun _ block outside =>
+        restKept _ block
+          ⟨⟨⟨outside.1, outside.2 _ (List.mem_append_left _ (List.mem_map_of_mem
+              List.mem_cons_self))⟩,
+            fun entry member => outside.2 entry (List.mem_append_right _
+              (List.mem_flatMap.mpr ⟨read, List.mem_cons_self, member⟩))⟩,
+          fun entry member => by
+            rcases List.mem_append.mp member with member | member
+            · obtain ⟨second, secondMember, rfl⟩ := List.mem_map.mp member
+              exact outside.2 _ (List.mem_append_left _
+                (List.mem_map_of_mem (List.mem_cons_of_mem _ secondMember)))
+            · obtain ⟨second, secondMember, laterMember⟩ := List.mem_flatMap.mp member
+              exact outside.2 _ (List.mem_append_right _
+                (List.mem_flatMap.mpr ⟨second, List.mem_cons_of_mem _ secondMember, laterMember⟩))⟩
+  have subTable :
+      ∀ leafReads : List (ObjectColdRead input), (∀ read ∈ leafReads, read ∈ reads) →
+        ∀ entry ∈ leafReads.map (fun read => (read.name, read.slot, read.cell)) ++
+            leafReads.flatMap inner,
+          entry ∈ reads.map (fun read => (read.name, read.slot, read.cell)) ++
+            reads.flatMap inner := by
+    intro leafReads sub entry member
+    rcases List.mem_append.mp member with member | member
+    · obtain ⟨read, readMember, rfl⟩ := List.mem_map.mp member
+      exact List.mem_append_left _ (List.mem_map_of_mem (sub read readMember))
+    · obtain ⟨read, readMember, innerMember⟩ := List.mem_flatMap.mp member
+      exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨read, sub read readMember, innerMember⟩)
+  have refined := ready.callsRefine_links linked (onceColdDispatcherAt input.program (depth + 1))
+    dispatcherIds
+    (primitives :=
+      (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration])).withOnceCells
+        cells inits)
+    fun name _ _ _ _ isLinked call => by
+      have unset : (inits name).isSome = false := by
+        cases found : inits name with
+        | none => rfl
+        | some _ =>
+          obtain ⟨read, member, named⟩ := initsAt name (by rw [found]; rfl)
+          subst named
+          rw [unlinked read member] at isLinked
+          cases isLinked
+      obtain ⟨empty, initNone⟩ := noInit name unset
+      rw [CertiLean.Runtime.Primitives.withOnceCells_call_other empty initNone] at call
+      exact call
+  have compatibility :
+      NatLiteralTargetCompatibility input.directContext LP64ClightContext.context :=
+    programNatLiteralTargetCompatibilityAtDeclaration (declaration := input.declaration)
+      input.programCertificate rfl rfl
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, kept,
+      finalRelation, resultRelated, resultTyped⟩ :=
+    (ready.callee body input.program (onceColdDispatcherAt input.program (depth + 1))).callRun_kept
+      (kept := (OnceStatics.mk (reads.map (fun read => (read.name, read.slot, read.cell)) ++
+        reads.flatMap inner) value).OutsideCells input.program.input reserved)
+      (invariant := fun _ => True) caller callerLocals callerTemps continuation temporary
+      (fun _ _ rootAllocation rootExtension => by
+        change LocatedRecursiveWith _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ input.code
+        refine ByteCasesTree.located compatibility
+          (fun _ leaf => by
+            obtain ⟨leafReads, next, rfl, -, -, leafReady⟩ := leaf
+            exact nextJoins leafReads leafReady.emitJoinPoints_eq)
+          (fun _ leaf leafReturns armContinuation same => by
+            obtain ⟨leafReads, next, rfl, sub, leafApart, leafReady⟩ := leaf
+            rw [← same]
+            exact LocatedRecursiveWith.intro
+              fun premises located sourceTyped _ frameExtension preserved sourceExecution =>
+              (ObjectColdRead.chainRunsWith inner initRun rfl filled tableFilled leafReads reserved
+                (fun read member => initFound read (sub read member))
+                (fun read member => initReads read (sub read member))
+                (fun read member => initFacts read (sub read member))
+                (fun read member => valueFacts read (sub read member))
+                (fun read member => ownApart read (sub read member)) leafApart
+                (fun entry member =>
+                  (coldOrWarm.transport rootExtension
+                    (Memory.State.PreservesReservedBlocks.refl _ _)) entry (by
+                      obtain ⟨read, readMember, rfl⟩ := List.mem_map.mp member
+                      exact List.mem_map_of_mem (sub read readMember)))
+                (fun entry member =>
+                  (tableRelated.transport rootExtension
+                    (Memory.State.PreservesReservedBlocks.refl _ _)) entry
+                    (subTable leafReads sub entry (List.mem_append_right _ member)))
+                (fun block isReserved => by
+                  have valid := reservedValid block isReserved
+                  change block.toNat < memory.nextBlock.toNat at valid
+                  rw [relation.targetNext_eq] at valid
+                  exact Nat.lt_of_lt_of_le valid (BlockEmbedding.Extends.targetBound rootExtension))
+                (relation.avoidsReserved_of_extends reservedValid rootExtension)
+                (fun identifier block symbol => .inl (globalsReserved identifier block symbol))
+                (LocatedRecursiveWith.widenFrame
+                  (fun block outside =>
+                    toKept leafReads reserved block
+                      ⟨outside.1, fun entry member => outside.2 entry (subTable leafReads sub entry
+                        member)⟩)
+                  (CalleeBodyReady.framedLocatedRecursive rfl rfl (fun _ _ _ _ _ call => call)
+                    refined
+                    (fun _ _ => CallsRefineWith.entries_of_unmapped
+                      (Header.lookup_eq_none_of_externLinks linked ready.undeclared) refined)
+                    (cellsReady next leafReady) (nextReturns leafReads leafReturns)))).elim
+                premises located sourceTyped trivial frameExtension preserved sourceExecution)
+          tree returns _ rfl)
+      bound
+      (SourceStateTyped.of_bindParams
+        (ready.callee body input.program
+          (onceColdDispatcherAt input.program (depth + 1))).parameterTypes
+        typed (SourceStateTyped.enter _ state) bound)
+      trivial execution relation reservedValid
+      (related.nonvoid (bindParams_length_eq_of_some bound)
+        (ready.callee body input.program
+          (onceColdDispatcherAt input.program (depth + 1))).parameters_length
+        casted)
+      casted
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, kept, finalRelation,
+    resultRelated, resultTyped⟩
+
+/--
 **The body of a declaration that starts with object once reads whose initializers read once cells
 refines under its closed calls (claim level 1 at the runtime of depth `depth + 1`).** The
 statement of `CalleeEntryReady.onceObjectCallRefines` at `onceColdDispatcherAt input.program
@@ -1212,7 +1500,8 @@ input.program`, when the cell of each read is apart from the cells that its init
 (`ownApart`) and the cells of two reads and of their initializers are apart (`apart`): the
 function refines the body over the table of the reads from every caller world in which the table
 of the reads followed by the cells of their initializers is cold or warm
-(`OnceCellsCallRefinesAt`). The reads are `ObjectColdRead.chainRunsWith`.
+(`OnceCellsCallRefinesAt`): `CalleeEntryReady.onceObjectCasesCallRefines` at the tree of one
+leaf, the reads `reads` followed by `next`.
 -/
 theorem CalleeEntryReady.onceObjectInitRunsCallRefines (ready : input.CalleeEntryReady)
     (body : input.CalleeBody) (links : List (Name × Clight.Function))
@@ -1262,156 +1551,237 @@ theorem CalleeEntryReady.onceObjectInitRunsCallRefines (ready : input.CalleeEntr
     OnceCellsCallRefinesAt input.program (depth + 1)
       ⟨reads.map (fun read => (read.name, read.slot, read.cell)), value⟩
       ⟨reads.map (fun read => (read.name, read.slot, read.cell)) ++ reads.flatMap inner, value⟩
+      inits input.function input.declaration input.code :=
+  ready.onceObjectCasesCallRefines body links linked reads inner
+    (.leaf ⟨reads, next, shape, fun _ member => member, apart, bodyReady⟩) unlinked ownApart value
+    valueFacts initRun initFound initsAt initReads initFacts
+
+/--
+**The object cold claim at byte cases trees of reads whose initializers refine their source runs,
+at depth 1.** `onceObjectCasesCallRefines` at depth 0 with no inner cells, where each initializer
+satisfies `ObjectInitRefines` (`InitRunsWith.of_objectInitRefines`): the claim
+`OnceCellsCallRefinesAt` at the runtime `onceColdDispatcherAt input.program 1` over the cells of
+the reads, as statics and as table. This holds for every program certify accepts.
+-/
+theorem CalleeEntryReady.onceObjectInitCasesCallRefinesAt (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    (reads : List (ObjectColdRead input))
+    (tree :
+      ByteCasesTree input.directContext (ready.ObjectReadsLeaf body links 0 reads (fun _ => []))
+        input.code)
+    (unlinked : ∀ read ∈ reads, links.lookup read.name = none)
+    (value : Name → SourceValue)
+    (valueFacts :
+      ∀ read ∈ reads, GeneratedValueType (value read.name) read.declaration.type ∧
+        CertiLean.Runtime.Value.IsObject (value read.name))
+    {inits :
+      Name → Option (CertiLean.Runtime.State → CertiLean.Runtime.State → SourceValue → Prop)}
+    (initRun :
+      ObjectColdRead input → CertiLean.Runtime.State → CertiLean.Runtime.State →
+        SourceValue → Prop)
+    (initFound : ∀ read ∈ reads, inits read.name = some (initRun read))
+    (initsAt : ∀ name, (inits name).isSome = true → ∃ read ∈ reads, read.name = name)
+    (init : ∀ read ∈ reads,
+      ObjectInitRefines input.program read.initFunction (initRun read) read.declaration.type) :
+    OnceCellsCallRefinesAt input.program 1
+      ⟨reads.map (fun read => (read.name, read.slot, read.cell)), value⟩
+      ⟨reads.map (fun read => (read.name, read.slot, read.cell)), value⟩
       inits input.function input.declaration input.code := by
-  intro cells cellsWithin arguments state entryState result bodyState typed bound execution
-    reserved allocation memory tableCells argumentValues caller callerLocals callerTemps
-    continuation temporary relation reservedValid globalsReserved coldOrWarm filled tableRelated
-    tableFilled related casted
-  have noInit : ∀ name, (inits name).isSome = false → cells name = none ∧ inits name = none :=
-    fun name unset => by
-      have initNone : inits name = none := Option.isNone_iff_eq_none.mp (by simpa using unset)
-      refine ⟨?_, initNone⟩
-      cases found : cells name with
-      | none => rfl
-      | some _ =>
-        have := cellsWithin name (by rw [found]; rfl)
-        rw [initNone] at this
-        cases this
-  have cellsReady := CalleeBodyReadyWith.withCall
-    (call :=
-      ((Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration])).withOnceCells
-        cells inits).call)
-    (fun name => (inits name).isSome)
-    (fun name unset _ _ _ _ step => by
-      obtain ⟨empty, initNone⟩ := noInit name unset
-      rw [CertiLean.Runtime.Primitives.withOnceCells_call_other empty initNone] at step
-      exact step)
-    (fun other otherInfo cName set otherRequired => by
-      obtain ⟨read, -, named⟩ := initsAt other set
-      subst named
-      obtain ⟨info, required, callMode, -⟩ := (of_onceReadCheck read.checked).info
-      have : otherInfo = info := Except.ok.inj (otherRequired.symm.trans required)
-      subst this
-      rw [callMode]
-      exact fun mode => nomatch mode)
-    (fun other set => by
-      obtain ⟨read, member, named⟩ := initsAt other set
-      subst named
-      exact unlinked read member)
-    bodyReady
+  have refines := ready.onceObjectCasesCallRefines body links linked reads (fun _ => []) tree
+    unlinked (fun _ _ _ absent => by simp at absent) value valueFacts initRun initFound initsAt
+    (fun read member => InitRunsWith.of_objectInitRefines (init read member))
+    (fun read member _ _ _ run => ((init read member).2 run).2)
+  have noInner : reads.flatMap (fun _ => ([] : List (Name × Clight.Ident × Clight.Ident))) = [] := by
+    simp
+  rw [noInner, List.append_nil] at refines
+  exact refines
+
+/--
+**The body of a declaration whose `cases` arms start with object once reads of initializers that
+read no once cell refines under its closed calls (claim level 1).** Let the body `input.code` be a
+tree of `cases` on byte locals (`ByteCasesTree`) whose leaves are `let`s of object once reads of
+`reads` followed by a certified body at the runtime of depth 1
+(`CalleeEntryReady.ObjectReadsLeaf` at depth 0, with no inner cells), with the initializer of
+each read `read` meeting `ObjectInitRefines` at the source run `initRun read`. Then the claim of
+certify `OnceCellsCallRefines` holds over the table of the reads: it is
+`CalleeEntryReady.onceObjectCasesCallRefines` at depth 0 (`InitRunsWith.of_objectInitRefines`)
+over the table of the reads alone (`OnceCellsCallRefinesAt.cells`). The reads of different leaves
+may read the same cells. Every program, tree, chain of reads and initializer.
+-/
+theorem CalleeEntryReady.onceObjectInitCasesCallRefines (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    (reads : List (ObjectColdRead input))
+    (tree :
+      ByteCasesTree input.directContext (ready.ObjectReadsLeaf body links 0 reads (fun _ => []))
+        input.code)
+    (unlinked : ∀ read ∈ reads, links.lookup read.name = none)
+    (value : Name → SourceValue)
+    (valueFacts :
+      ∀ read ∈ reads, GeneratedValueType (value read.name) read.declaration.type ∧
+        CertiLean.Runtime.Value.IsObject (value read.name))
+    {inits :
+      Name → Option (CertiLean.Runtime.State → CertiLean.Runtime.State → SourceValue → Prop)}
+    (initRun :
+      ObjectColdRead input → CertiLean.Runtime.State → CertiLean.Runtime.State →
+        SourceValue → Prop)
+    (initFound : ∀ read ∈ reads, inits read.name = some (initRun read))
+    (initsAt : ∀ name, (inits name).isSome = true → ∃ read ∈ reads, read.name = name)
+    (init :
+      ∀ read ∈ reads,
+        ObjectInitRefines input.program read.initFunction (initRun read) read.declaration.type) :
+    OnceCellsCallRefines input.program
+      ⟨reads.map (fun read => (read.name, read.slot, read.cell)), value⟩
+      inits input.function input.declaration input.code :=
+  OnceCellsCallRefinesAt.cells (ready.onceObjectInitCasesCallRefinesAt body links linked reads tree
+    unlinked value valueFacts initRun initFound initsAt init)
+
+/-- The leaves of the `cases` tree of `CalleeEntryReady.onceColdCasesCallRefines`: a chain of
+scalar once reads `leafReads` of `reads`, pairwise of distinct cells (`ScalarColdRead.Apart`),
+followed by a body `next` certified over the generated callee at the runtime with the cold paths
+`onceColdDispatcher input.program` (`CalleeBodyReady`). -/
+def CalleeEntryReady.ScalarReadsLeaf (ready : input.CalleeEntryReady) (body : input.CalleeBody)
+    (links : List (Name × Clight.Function)) (reads : List (ScalarColdRead input))
+    (code : Code .impure) : Prop :=
+  ∃ (leafReads : List (ScalarColdRead input)) (next : Code .impure),
+    code = ScalarColdRead.chain leafReads next ∧ (∀ read ∈ leafReads, read ∈ reads) ∧
+    leafReads.Pairwise ScalarColdRead.Apart ∧
+    CalleeBodyReady input.programCertificate input.program (onceColdDispatcher input.program)
+      dispatcherIds [input.declaration]
+      (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+      (fun name => links.lookup name)
+      (ready.callee body input.program (onceColdDispatcher input.program)) next
+
+/--
+**The body of a declaration whose `cases` arms start with scalar once reads refines under its
+closed calls from cold or warm cells (claim level 1 under the premises `OnceStatics.ColdOrWarm` of
+the caller world and `OnceInitRefines` of each initializer).** Let the body `input.code` be a tree
+of `cases` on byte locals (`ByteCasesTree`) whose leaves are chains of scalar once reads of
+`reads` followed by a certified body (`CalleeEntryReady.ScalarReadsLeaf`), none of whose names is
+a name of `links`. Then for all stored values `value` of the IR types of the reads whose
+initializers return words related to them (`OnceInitRefines`), the Clight function
+`input.function` refines the body over the table of the reads from every cold or warm caller
+world (`OnceColdCallRefines`). Each leaf is `ScalarColdRead.located` at its own reads, whose
+continuation runs at the root frame of the blocks outside the whole table
+(`LocatedRecursiveWith.widenFrame`); the `cases` are `ByteCasesTree.located`. The reads of
+different leaves may read the same cells. Every program, tree, chain of reads and initializer.
+-/
+theorem CalleeEntryReady.onceColdCasesCallRefines (ready : input.CalleeEntryReady)
+    (body : input.CalleeBody) (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    (reads : List (ScalarColdRead input))
+    (tree : ByteCasesTree input.directContext (ready.ScalarReadsLeaf body links reads) input.code)
+    (unlinked : (reads.all fun read => (links.lookup read.name).isNone) = true)
+    (value : Name → SourceValue)
+    (valueTyped : ∀ read ∈ reads, GeneratedValueType (value read.name) read.declaration.type)
+    (initRefines :
+      ∀ read ∈ reads, OnceInitRefines input.program read.initFunction (value read.name)) :
+    OnceColdCallRefines input.program ⟨reads.map ScalarColdRead.entry, value⟩ input.function
+      input.declaration input.code := by
+  have warmReady := fun (next : Code .impure)
+      (bodyReady :
+        CalleeBodyReady input.programCertificate input.program (onceColdDispatcher input.program)
+          dispatcherIds [input.declaration]
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
+          (fun name => links.lookup name)
+          (ready.callee body input.program (onceColdDispatcher input.program)) next) =>
+    CalleeBodyReadyWith.withWarmCells
+      (stored := (OnceStatics.mk (reads.map ScalarColdRead.entry) value).stored)
+      (fun other otherInfo cName stored otherRequired => by
+        obtain ⟨_, _, member⟩ := OnceStatics.exists_mem_of_stored stored
+        obtain ⟨read, -, same⟩ := List.mem_map.mp member
+        have named : read.name = other := congrArg Prod.fst same
+        subst named
+        obtain ⟨info, required, callMode, -⟩ := (of_onceReadCheck read.checked).info
+        have : otherInfo = info := Except.ok.inj (otherRequired.symm.trans required)
+        subst this
+        rw [callMode]
+        exact fun mode => nomatch mode)
+      (fun other stored => by
+        obtain ⟨_, _, member⟩ := OnceStatics.exists_mem_of_stored stored
+        obtain ⟨read, readMember, same⟩ := List.mem_map.mp member
+        have named : read.name = other := congrArg Prod.fst same
+        subst named
+        exact Option.isNone_iff_eq_none.mp (List.all_eq_true.mp unlinked read readMember))
+      bodyReady
   have returns :
-      ReturnTypeReadiness.CodeReady input.directContext input.declaration.type
-        (reads.foldr (fun read next => .let read.declaration next) next) := by
-    have returns :=
-      (ready.callee body input.program
-        (onceColdDispatcherAt input.program (depth + 1))).returnTypesReady
-    change ReturnTypeReadiness.CodeReady input.directContext input.declaration.type input.code
-      at returns
-    rw [shape] at returns
-    exact returns
-  have nextReturns :
-      ∀ reads : List (ObjectColdRead input),
-        ReturnTypeReadiness.CodeReady input.directContext input.declaration.type
-            (reads.foldr (fun read next => .let read.declaration next) next) →
-          ReturnTypeReadiness.CodeReady input.directContext input.declaration.type next := by
-    intro reads
-    induction reads with
-    | nil => exact id
-    | cons _ reads restReturns => exact fun ready => restReturns ready.letDecl_next
-  have toKept :
-      ∀ (reads : List (ObjectColdRead input)) (reserved : Block → Prop) (block : Block),
-        (OnceStatics.mk (reads.map (fun read => (read.name, read.slot, read.cell)) ++
-            reads.flatMap inner) value).OutsideCells input.program.input reserved block →
-          reads.foldl (fun kept read block => (kept block ∧
-              (Global.ofProgram input.program.input).findSymbol read.slot ≠ some block ∧
-                (Global.ofProgram input.program.input).findSymbol read.cell ≠ some block) ∧
-              ∀ entry ∈ inner read,
-                (Global.ofProgram input.program.input).findSymbol entry.2.1 ≠ some block ∧
-                  (Global.ofProgram input.program.input).findSymbol entry.2.2 ≠ some block)
-            reserved block := by
-    intro reads
-    induction reads with
-    | nil => exact fun _ _ outside => outside.1
-    | cons read reads restKept =>
-      exact fun _ block outside =>
-        restKept _ block
-          ⟨⟨⟨outside.1, outside.2 _ (List.mem_append_left _ (List.mem_map_of_mem
-              List.mem_cons_self))⟩,
-            fun entry member => outside.2 entry (List.mem_append_right _
-              (List.mem_flatMap.mpr ⟨read, List.mem_cons_self, member⟩))⟩,
-          fun entry member => by
-            rcases List.mem_append.mp member with member | member
-            · obtain ⟨second, secondMember, rfl⟩ := List.mem_map.mp member
-              exact outside.2 _ (List.mem_append_left _
-                (List.mem_map_of_mem (List.mem_cons_of_mem _ secondMember)))
-            · obtain ⟨second, secondMember, laterMember⟩ := List.mem_flatMap.mp member
-              exact outside.2 _ (List.mem_append_right _
-                (List.mem_flatMap.mpr ⟨second, List.mem_cons_of_mem _ secondMember, laterMember⟩))⟩
-  have refined := ready.callsRefine_links linked (onceColdDispatcherAt input.program (depth + 1))
-    dispatcherIds
-    (primitives :=
-      (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration])).withOnceCells
-        cells inits)
-    fun name _ _ _ _ isLinked call => by
-      have unset : (inits name).isSome = false := by
-        cases found : inits name with
-        | none => rfl
-        | some _ =>
-          obtain ⟨read, member, named⟩ := initsAt name (by rw [found]; rfl)
-          subst named
-          rw [unlinked read member] at isLinked
-          cases isLinked
-      obtain ⟨empty, initNone⟩ := noInit name unset
-      rw [CertiLean.Runtime.Primitives.withOnceCells_call_other empty initNone] at call
-      exact call
+      ReturnTypeReadiness.CodeReady input.directContext input.declaration.type input.code :=
+    (ready.callee body input.program (onceColdDispatcher input.program)).returnTypesReady
+  have nextJoins :
+      ∀ (leafReads : List (ScalarColdRead input)) {next : Code .impure},
+        Direct.emitJoinPoints input.directContext next = .ok [] →
+          Direct.emitJoinPoints input.directContext (ScalarColdRead.chain leafReads next) =
+            .ok [] := by
+    intro leafReads next joins
+    induction leafReads with
+    | nil => exact joins
+    | cons _ leafReads restJoins =>
+      simp only [ScalarColdRead.chain, Direct.emitJoinPoints]
+      exact restJoins
+  have refined := ready.callsRefine_warmLinks linked (onceColdDispatcher input.program)
+    dispatcherIds (cells := reads.map ScalarColdRead.entry) value
+    (by rw [List.all_map]; exact unlinked)
+  have compatibility :
+      NatLiteralTargetCompatibility input.directContext LP64ClightContext.context :=
+    programNatLiteralTargetCompatibilityAtDeclaration (declaration := input.declaration)
+      input.programCertificate rfl rfl
+  intro arguments state entryState result bodyState typed bound execution reserved allocation
+    memory cells argumentValues caller callerLocals callerTemps continuation temporary relation
+    reservedValid coldOrWarm filled related casted
   obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, kept,
       finalRelation, resultRelated, resultTyped⟩ :=
-    (ready.callee body input.program (onceColdDispatcherAt input.program (depth + 1))).callRun_kept
-      (kept := reads.foldl (fun kept read block => (kept block ∧
-          (Global.ofProgram input.program.input).findSymbol read.slot ≠ some block ∧
-            (Global.ofProgram input.program.input).findSymbol read.cell ≠ some block) ∧
-          ∀ entry ∈ inner read,
-            (Global.ofProgram input.program.input).findSymbol entry.2.1 ≠ some block ∧
-              (Global.ofProgram input.program.input).findSymbol entry.2.2 ≠ some block)
-        reserved)
+    (ready.callee body input.program (onceColdDispatcher input.program)).callRun_kept
+      (kept := (OnceStatics.mk (reads.map ScalarColdRead.entry) value).OutsideCells
+        input.program.input reserved)
       (invariant := fun _ => True) caller callerLocals callerTemps continuation temporary
       (fun _ _ rootAllocation rootExtension => by
         change LocatedRecursiveWith _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ input.code
-        rw [shape]
-        exact LocatedRecursiveWith.intro
-          fun premises located sourceTyped _ frameExtension preserved sourceExecution =>
-          (ObjectColdRead.chainRunsWith inner initRun rfl filled tableFilled reads reserved
-            initFound initReads initFacts valueFacts ownApart apart
-            (coldOrWarm.transport rootExtension (Memory.State.PreservesReservedBlocks.refl _ _))
-            (fun entry member =>
-              (tableRelated.transport rootExtension
-                (Memory.State.PreservesReservedBlocks.refl _ _)) entry
-                (List.mem_append_right _ member))
-            (fun block isReserved => by
-              have valid := reservedValid block isReserved
-              change block.toNat < memory.nextBlock.toNat at valid
-              rw [relation.targetNext_eq] at valid
-              exact Nat.lt_of_lt_of_le valid (BlockEmbedding.Extends.targetBound rootExtension))
-            (relation.avoidsReserved_of_extends reservedValid rootExtension)
-            (fun identifier block symbol => .inl (globalsReserved identifier block symbol))
-            (CalleeBodyReady.framedLocatedRecursive rfl rfl (fun _ _ _ _ _ call => call) refined
-              (fun _ _ => CallsRefineWith.entries_of_unmapped
-                (Header.lookup_eq_none_of_externLinks linked ready.undeclared) refined) cellsReady
-              (nextReturns reads returns))).elim
-            premises located sourceTyped trivial frameExtension preserved sourceExecution)
+        refine ByteCasesTree.located compatibility
+          (fun _ leaf => by
+            obtain ⟨leafReads, next, rfl, -, -, leafReady⟩ := leaf
+            exact nextJoins leafReads leafReady.emitJoinPoints_eq)
+          (fun _ leaf leafReturns armContinuation same => by
+            obtain ⟨leafReads, next, rfl, sub, leafApart, leafReady⟩ := leaf
+            rw [← same]
+            exact LocatedRecursiveWith.intro
+              fun premises located sourceTyped _ frameExtension preserved sourceExecution =>
+              (ScalarColdRead.located
+                (statics := OnceStatics.mk (reads.map ScalarColdRead.entry) value) rfl filled
+                leafReads reserved
+                (fun read member => List.mem_map_of_mem (sub read member))
+                (fun read member => valueTyped read (sub read member))
+                (fun read member => initRefines read (sub read member)) leafApart
+                (fun entry member =>
+                  (coldOrWarm.transport rootExtension
+                    (Memory.State.PreservesReservedBlocks.refl _ _)) entry (by
+                      obtain ⟨read, readMember, rfl⟩ := List.mem_map.mp member
+                      exact List.mem_map_of_mem (sub read readMember)))
+                (LocatedRecursiveWith.widenFrame
+                  (fun block
+                      (outside :
+                        (OnceStatics.mk (reads.map ScalarColdRead.entry) value).OutsideCells
+                          input.program.input reserved block) =>
+                    ScalarColdRead.keptBlocks_of_forall outside.1 fun read member =>
+                      outside.2 _ (List.mem_map_of_mem (sub read member)))
+                  (CalleeBodyReady.framedLocatedRecursive rfl rfl (fun _ _ _ _ _ call => call)
+                    refined
+                    (fun _ _ => CallsRefineWith.entries_of_unmapped
+                      (Header.lookup_eq_none_of_externLinks linked ready.undeclared) refined)
+                    (warmReady next leafReady) (ScalarColdRead.codeReady_chain leafReturns)))).elim
+                premises located sourceTyped trivial frameExtension preserved sourceExecution)
+          tree returns _ rfl)
       bound
       (SourceStateTyped.of_bindParams
-        (ready.callee body input.program
-          (onceColdDispatcherAt input.program (depth + 1))).parameterTypes
+        (ready.callee body input.program (onceColdDispatcher input.program)).parameterTypes
         typed (SourceStateTyped.enter _ state) bound)
       trivial execution relation reservedValid
       (related.nonvoid (bindParams_length_eq_of_some bound)
-        (ready.callee body input.program
-          (onceColdDispatcherAt input.program (depth + 1))).parameters_length
+        (ready.callee body input.program (onceColdDispatcher input.program)).parameters_length
         casted)
       casted
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension,
-    kept.mono (toKept reads reserved), finalRelation, resultRelated, resultTyped⟩
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, kept,
+    finalRelation, resultRelated, resultTyped⟩
 
 /--
 **The object claim one depth up from the object claims of the initializers.** The claim of

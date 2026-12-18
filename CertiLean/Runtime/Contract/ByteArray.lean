@@ -7,15 +7,22 @@ import CertiLean.Runtime.Contract
 import CertiLean.Source.Claim.ArrayRep
 
 /-!
-# The contracts of `lean_byte_array_size` and `lean_byte_array_fget`
+# The contracts of the byte array reads of `lean.h` and the runtime
 
 `ByteArray.size` is the extern `lean_byte_array_size` (lean.h:1290), `lean_box` of the size
 `m_size` of a scalar array, and `ByteArray.get` is the extern `lean_byte_array_fget`
 (lean.h:1306), the byte `lean_sarray_cptr(a)[lean_unbox(i)]` as a `uint8_t` (the proof that the
 index is below the size is erased). Both are static inline functions of `lean.h` whose bodies the
 LP64 header does not hold, so a program that calls them calls externals through their
-prototypes. This module states both as one family of contracts, in the style of
-`Contract.Entry`:
+prototypes. `ByteArray.validateUTF8` is the extern `lean_string_validate_utf8`, a function of the
+runtime library (not of `lean.h`) that returns whether the bytes are valid UTF-8 as a `uint8_t`;
+its contract is that it returns the Lean definition `ByteArray.validateUTF8` of the bytes (a
+trusted item of the runtime, like the other runtime contracts). `ByteArray.decEq` is the extern
+`lean_sarray_dec_eq` (lean.h:1303), `lean_sarray_eq` of two scalar arrays as a `uint8_t`, and
+`ByteArray.decidableLT` is the extern `lean_byte_array_dec_lt` (lean.h:1366), the runtime function
+`lean_byte_array_lt` as a `uint8_t`: static inline functions of `lean.h` that the LP64 header does
+not hold either. This module states the three reads of one array as one family of contracts and the
+two reads of two arrays as a second one, in the style of `Contract.Entry`:
 
 * `Source.Claim.byteArrayRep`: a list of bytes as a byte array object, the LP64 layout of
   `lean_sarray_object` with one-byte elements (lean.h:214-219): `m_size` at 8 and byte `i` of
@@ -32,6 +39,15 @@ prototypes. This module states both as one family of contracts, in the style of
   object of the size at no index, for a size below `2 ^ 63` (`byteArraySizeRead_of_lt`).
 * `byteArrayByteRead`, `byteArrayFgetEntry`: the member of `lean_byte_array_fget`, byte `n` as a
   `uint8_t` at an index `n` below the size, at every size of the array (`byteArrayByteRead_of_lt`).
+* `byteArrayValidRead`, `byteArrayValidateEntry`: the member of `lean_string_validate_utf8`, at no
+  index `ByteArray.validateUTF8` of the bytes as a `uint8_t`, at every size of the array.
+* `ByteArrayPairRead read`, `byteArrayPairEntry`: on two byte array objects of `bytes` and
+  `bytes'` where `read bytes bytes'` is defined, the call `resultType symbol(lean_object *,
+  lean_object *)` returns it and leaves the memory unchanged; `byteArrayPairReadModel read` and
+  `byteArrayPairRead_model` are its model implementation (`byteArrayRep_loaded` reads an object).
+* `byteArrayTestRead test`, `byteArrayDecEqEntry`, `byteArrayDecLtEntry`: the members of a Boolean
+  test of two byte arrays as a `uint8_t`, at `lean_sarray_dec_eq` the equality and at
+  `lean_byte_array_dec_lt` the order `<` of `ByteArray`, at every two arrays.
 
 ## Not covered
 
@@ -120,6 +136,13 @@ def byteArrayByteRead (bytes : List UInt8) : List Nat → Option Value
   | [n] => bytes[n]?.map fun byte => .int byte.toUInt32
   | _ => none
 
+/-- The reading of `lean_string_validate_utf8`: at no index, whether the bytes are valid UTF-8
+(`ByteArray.validateUTF8`, the Lean definition that the runtime function implements) as a `uint8_t`;
+nothing at other index lists. -/
+def byteArrayValidRead (bytes : List UInt8) : List Nat → Option Value
+  | [] => some (.int (ByteArray.mk bytes.toArray).validateUTF8.toUInt8.toUInt32)
+  | _ :: _ => none
+
 /-- The registry entry of `lean_byte_array_size`, the C function of `ByteArray.size`. -/
 def byteArraySizeEntry : Entry :=
   byteArrayReadEntry "lean_byte_array_size"
@@ -128,6 +151,11 @@ def byteArraySizeEntry : Entry :=
 /-- The registry entry of `lean_byte_array_fget`, the C function of `ByteArray.get`. -/
 def byteArrayFgetEntry : Entry :=
   byteArrayReadEntry "lean_byte_array_fget" ScalarClight.uint8Type 1 byteArrayByteRead
+
+/-- The registry entry of `lean_string_validate_utf8`, the C function of
+`ByteArray.validateUTF8`. -/
+def byteArrayValidateEntry : Entry :=
+  byteArrayReadEntry "lean_string_validate_utf8" ScalarClight.uint8Type 0 byteArrayValidRead
 
 /-- At a size below the bound of the scalar objects, the reading of `lean_byte_array_size` is the
 scalar object of the size. -/
@@ -146,6 +174,23 @@ def loadedByte (memory : Memory.State) (block : Block) (index : Nat) : UInt8 :=
   match memory.load .int8Unsigned block (Int.ofNat (arrayDataOffset + index)) with
   | some (.int byte) => byte.toUInt8
   | _ => 0
+
+/-- A byte array object of `bytes` is a pointer to offset 0 of a block whose size word `m_size`
+counts `bytes`, and whose loaded bytes (`loadedByte`) up to that count are `bytes`. -/
+theorem byteArrayRep_loaded {memory : Memory.State} {bytes : List UInt8} {x : Value}
+    (holds : byteArrayRep.holds memory bytes x) :
+    ∃ block, x = .pointer block Offset.zero ∧ ∃ size : UInt64,
+      memory.load .int64 block 8 = some (.long size) ∧
+        (List.range size.toNat).map (loadedByte memory block) = bytes := by
+  obtain ⟨block, rfl, fits, size, data⟩ := holds
+  refine ⟨block, rfl, _, size, ?_⟩
+  have count : (UInt64.ofNat bytes.length).toNat = bytes.length := by
+    unfold arrayDataOffset at fits
+    exact UInt64.toNat_ofNat_of_lt' (by omega)
+  rw [count]
+  refine List.ext_getElem (by simp) fun index h h' => ?_
+  simp only [List.getElem_map, List.getElem_range, loadedByte,
+    data index _ (List.getElem?_eq_getElem h'), UInt8.toUInt8_toUInt32]
 
 /-- The index that the word of a scalar object holds (`lean_unbox`, the word divided by 2), `0`
 for a value that is not a word. -/
@@ -170,7 +215,7 @@ def byteArrayReadModel (read : List UInt8 → List Nat → Option Value) (memory
 /-- **NON-VACUITY of `ByteArrayRead`.** On every byte array object and every list of scalar
 indices where `read` is defined, the model implementation `byteArrayReadModel read` returns a
 result, and the rule admits that result with the memory unchanged (instances:
-`byteArraySizeRead_of_lt`, `byteArrayByteRead_of_lt`). -/
+`byteArraySizeRead_of_lt`, `byteArrayByteRead_of_lt`, and `byteArrayValidRead` at every bytes). -/
 theorem byteArrayRead_model (read : List UInt8 → List Nat → Option Value)
     {memory : Memory.State} {x : Value} {bytes : List UInt8} {indices : List Nat} {result : Value}
     (holds : byteArrayRep.holds memory bytes x) (small : ∀ n ∈ indices, n < Source.Model.bound)
@@ -181,28 +226,100 @@ theorem byteArrayRead_model (read : List UInt8 → List Nat → Option Value)
         ByteArrayRead read (x :: indices.map fun n => .long (taggedWord n)) memory result
           memory := by
   refine ⟨result, ?_, x, bytes, indices, rfl, holds, small, reads, rfl⟩
-  obtain ⟨block, rfl, fits, size, data⟩ := holds
-  have count : (UInt64.ofNat bytes.length).toNat = bytes.length := by
-    unfold arrayDataOffset at fits
-    exact UInt64.toNat_ofNat_of_lt' (by omega)
-  have stored : (List.range bytes.length).map (loadedByte memory block) = bytes := by
-    refine List.ext_getElem (by simp) fun index h h' => ?_
-    simp only [List.getElem_map, List.getElem_range, loadedByte,
-      data index _ (List.getElem?_eq_getElem h'), UInt8.toUInt8_toUInt32]
+  obtain ⟨block, rfl, size, sized, stored⟩ := byteArrayRep_loaded holds
   have unboxed : (indices.map fun n => Value.long (taggedWord n)).map unboxedWord = indices := by
     refine List.ext_getElem (by simp) fun index h h' => ?_
     simp only [List.getElem_map, unboxedWord,
       MpzGhost.taggedWord_toNat (small _ (List.getElem_mem h'))]
     omega
-  simp only [byteArrayReadModel, size, count, stored, unboxed, reads]
+  simp only [byteArrayReadModel, sized, stored, unboxed, reads]
 
-/-! The contract rows of `lean_byte_array_size` and `lean_byte_array_fget`: the entries
-`byteArraySizeEntry` and `byteArrayFgetEntry`, met by `byteArrayReadModel`
-(`byteArrayRead_model`), for `ByteArray.size` and `ByteArray.get`. -/
+/--
+The calls of a C function `T f(b_lean_obj_arg a, b_lean_obj_arg b)` that reads two byte arrays
+with the reading `read`, that the contract admits: the arguments are byte array objects of `bytes`
+and `bytes'` (`byteArrayRep`), and `read bytes bytes'` is the result. The memory is unchanged.
+-/
+def ByteArrayPairRead (read : List UInt8 → List UInt8 → Option Value) (arguments : List Value)
+    (memory : Memory.State) (result : Value) (finalMemory : Memory.State) : Prop :=
+  ∃ (x y : Value) (bytes bytes' : List UInt8), arguments = [x, y] ∧
+    byteArrayRep.holds memory bytes x ∧ byteArrayRep.holds memory bytes' y ∧
+    read bytes bytes' = some result ∧ finalMemory = memory
+
+/-- The registry entry of `resultType symbol(lean_object *, lean_object *)`, with the rule
+`ByteArrayPairRead read` at every ghost. -/
+def byteArrayPairEntry (symbol : String) (resultType : Clight.CType)
+    (read : List UInt8 → List UInt8 → Option Value) : Entry where
+  spec :=
+    ⟨symbol, List.replicate 2 (RuntimeHeaderClight.objectPointerType LP64ClightContext.context),
+      resultType⟩
+  rule _ := ByteArrayPairRead read
+
+/-- The reading of a Boolean test `test` of two byte arrays: the test of the arrays of the two
+lists of bytes as a `uint8_t` (the `int` of its zero extension), at every two lists. -/
+def byteArrayTestRead (test : ByteArray → ByteArray → Bool) (bytes bytes' : List UInt8) :
+    Option Value :=
+  some (.int (test (ByteArray.mk bytes.toArray) (ByteArray.mk bytes'.toArray)).toUInt8.toUInt32)
+
+/-- The registry entry of `lean_sarray_dec_eq`, the C function of `ByteArray.decEq`. -/
+def byteArrayDecEqEntry : Entry :=
+  byteArrayPairEntry "lean_sarray_dec_eq" ScalarClight.uint8Type
+    (byteArrayTestRead fun a b => decide (a = b))
+
+/-- The registry entry of `lean_byte_array_dec_lt`, the C function of `ByteArray.decidableLT`. -/
+def byteArrayDecLtEntry : Entry :=
+  byteArrayPairEntry "lean_byte_array_dec_lt" ScalarClight.uint8Type
+    (byteArrayTestRead fun a b => decide (a < b))
+
+/--
+A model implementation of a reading `read` of two byte arrays. On two pointers it reads the size
+words `m_size` at offset 8 of the two blocks and that many bytes of each from `arrayDataOffset`
+(`loadedByte`), and returns `read` of the two lists of bytes.
+-/
+def byteArrayPairReadModel (read : List UInt8 → List UInt8 → Option Value)
+    (memory : Memory.State) : List Value → Option Value
+  | [.pointer block _, .pointer block' _] =>
+      match memory.load .int64 block 8, memory.load .int64 block' 8 with
+      | some (.long size), some (.long size') =>
+          read ((List.range size.toNat).map (loadedByte memory block))
+            ((List.range size'.toNat).map (loadedByte memory block'))
+      | _, _ => none
+  | _ => none
+
+/-- **NON-VACUITY of `ByteArrayPairRead`.** On every two byte array objects where `read` is
+defined, the model implementation `byteArrayPairReadModel read` returns a result, and the rule
+admits that result with the memory unchanged (instances: `byteArrayTestRead` at every two arrays,
+so `byteArrayDecEqEntry` and `byteArrayDecLtEntry` at every two byte array objects). -/
+theorem byteArrayPairRead_model (read : List UInt8 → List UInt8 → Option Value)
+    {memory : Memory.State} {x y : Value} {bytes bytes' : List UInt8} {result : Value}
+    (holds : byteArrayRep.holds memory bytes x) (holds' : byteArrayRep.holds memory bytes' y)
+    (reads : read bytes bytes' = some result) :
+    ∃ result, byteArrayPairReadModel read memory [x, y] = some result ∧
+      ByteArrayPairRead read [x, y] memory result memory := by
+  refine ⟨result, ?_, x, y, bytes, bytes', rfl, holds, holds', reads, rfl⟩
+  obtain ⟨block, rfl, size, sized, stored⟩ := byteArrayRep_loaded holds
+  obtain ⟨block', rfl, size', sized', stored'⟩ := byteArrayRep_loaded holds'
+  simp only [byteArrayPairReadModel, sized, sized', stored, stored', reads]
+
+/-! The contract rows of `lean_byte_array_size`, `lean_byte_array_fget` and
+`lean_string_validate_utf8`: the entries `byteArraySizeEntry`, `byteArrayFgetEntry` and
+`byteArrayValidateEntry`, met by `byteArrayReadModel` (`byteArrayRead_model`), for
+`ByteArray.size`, `ByteArray.get` and `ByteArray.validateUTF8`. -/
 attribute [contract_row "lean_byte_array_size" byteArrayRead_model ByteArray.size]
   byteArraySizeEntry
 
 attribute [contract_row "lean_byte_array_fget" byteArrayRead_model ByteArray.get]
   byteArrayFgetEntry
+
+attribute [contract_row "lean_string_validate_utf8" byteArrayRead_model ByteArray.validateUTF8]
+  byteArrayValidateEntry
+
+/-! The contract rows of `lean_sarray_dec_eq` and `lean_byte_array_dec_lt`: the entries
+`byteArrayDecEqEntry` and `byteArrayDecLtEntry`, met by `byteArrayPairReadModel`
+(`byteArrayPairRead_model`), for `ByteArray.decEq` and `ByteArray.decidableLT`. -/
+attribute [contract_row "lean_sarray_dec_eq" byteArrayPairRead_model ByteArray.decEq]
+  byteArrayDecEqEntry
+
+attribute [contract_row "lean_byte_array_dec_lt" byteArrayPairRead_model ByteArray.decidableLT]
+  byteArrayDecLtEntry
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

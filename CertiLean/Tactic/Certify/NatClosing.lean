@@ -10,7 +10,9 @@ import CertiLean.Tactic.Header.NatCallees
 # The claim of a body with calls of the exported `Nat` runtime functions
 
 The source model of the claims of the callee route, `Source.Model.prims.closeCalls`, has no call
-of `Nat.shiftLeft`, whose C function `lean_nat_shiftl` is an exported runtime function: a body that
+of `Nat.shiftLeft`, whose C function `lean_nat_shiftl` (a `static inline` wrapper of `lean.h` over
+the exported runtime function `lean_nat_big_shiftl`, not a header row) the checked program calls as
+an external: a body that
 calls it has no terminating run past the call, so a claim there says nothing of the code after it.
 The claim of this module is at the source model with the calls of the table of the exported `Nat`
 runtime functions, `Source.Model.prims.withNatCalls.closeCalls P`: there a call of the name of an

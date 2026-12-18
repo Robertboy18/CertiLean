@@ -26,9 +26,13 @@ links (`LinkedColdRelease`), for any injective assignment of nonzero addresses t
   does (`Memory.State.mallocFree`): from byte -8 to the size word that `malloc` stored there;
 * a big number (`m_tag` 250) goes to `lean_del_core_other` (`578-57e`), which releases its limbs
   outside the Clight memory, frees the block by `mi_free` and keeps the worklist
-  (`LinkedMpzRelease`);
+  (`LinkedSpecialRelease`, `LinkedMpzRelease`);
 * a closure (`m_tag` 245) goes to `lean_del_core_other`, which runs `dec` on its fixed arguments
-  with the same pushes and frees the block by `mi_free` (`LinkedClosureRelease`).
+  with the same pushes and frees the block by `mi_free` (`LinkedClosureRelease`);
+* an array (`m_tag` 246) goes to `lean_del_core_other`, which runs `dec` on its elements with the
+  same pushes and frees the block by `mi_free_size` (`LinkedArrayRelease`);
+* a string (`m_tag` 249) or a scalar array (`m_tag` 248) goes to `lean_del_core_other`, which
+  frees the block by `mi_free_size` and keeps the worklist (`LinkedSpecialRelease`).
 
 Every field drop carries the worklist condition `fieldFresh`.
 
@@ -39,15 +43,15 @@ worklist condition no link byte is read as a count or a header field: the field 
 counts only of blocks that are neither queued nor freed, and `lean_del_core` reads only
 `m_other` and `m_tag` (bytes 6 and 7), which a link store rewrites with their own value.
 
-`ColdRelease.linked` is the converse: from a memory with a set of Lean object blocks that
-contains the released block, where every object block whose count can be read has a writable
-8-byte header, a size word at byte -8 of at least 8 and an address below `2 ^ 48`, and every
-object field
-of an object block that points to a block whose count can be read points to an object block
-(`LinkReady`), every `ColdRelease` run is a run of the linked loop, with the same relation
-between the final memories, that leaves every block outside the set as it was. Other storage,
-such as a 4-byte local of a generated function, needs no object header. `LinkReady.ofReadable`
-gives `LinkReady` over all blocks whose count can be read from the three header conditions.
+`ColdRelease.linked` is the converse: from a memory with a set of Lean object blocks that contains
+the released block, where every object block whose count can be read has a writable 8-byte header, a
+size word at byte -8 of at least 8 and an address below `2 ^ 48`, and every object field of an
+object block (a constructor field, a fixed argument of a closure or an element of an array) that
+points to a block whose count can be read points to an object block (`LinkReady`), every
+`ColdRelease` run is a run of the linked loop, with the same relation between the final memories,
+that leaves every block outside the set as it was. Other storage, such as a 4-byte local of a
+generated function, needs no object header. `LinkReady.ofReadable` gives `LinkReady` over all blocks
+whose count can be read from the three header conditions.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
@@ -237,29 +241,37 @@ inductive LinkedConstructorRelease (encoding : LinkEncoding) (initial memory : M
       LinkedConstructorRelease encoding initial memory block todo finalMemory laterTodo
 
 /--
-`lean_del_core` on a big number in the loop: `lean_dec_ref_cold.s:4f0-4fb` reads the header word
-at byte 4 and sends `m_tag` 250 (`LeanMPZ`, `SpecialTag.encode .mpz`) to `lean_del_core_other`
-(`578-57e`, with the worklist head in `rdx`), whose jump table entry for 250
-(`lean_del_core_other.s:a289-a2a0`) runs `mpz::~mpz` on the value at byte 8, which releases the
-limbs outside the Clight memory, and calls `mi_free`, which releases the block as CompCert's
-`free` does (`Memory.State.mallocFree`): it reads the size word `size` at byte -8 that `malloc`
-stored, at least the 8 header bytes, and frees the bytes from -8 to `size`. It returns the
-worklist head unchanged (`a3e9`), so the loop pops the rest of the worklist (`583-589`). Bytes 4
-and 5 of the header word, which a link overwrites, held bytes in the memory `initial` where
+`lean_del_core` in the loop on a block of the special kind `kind` that names no object: a big
+number (`m_tag` 250, `LeanMPZ`, `SpecialTag.encode .mpz`), a string (249, `LeanString`) or a
+scalar array (248, `LeanScalarArray`). `lean_dec_ref_cold.s:4f0-4fb` reads the header word at
+byte 4 and sends `m_tag` to `lean_del_core_other` (`578-57e`, with the worklist head in `rdx`).
+Its jump table entry for 250 (`lean_del_core_other.s:a289-a2a0`) runs `mpz::~mpz` on the value
+at byte 8, which releases the limbs outside the Clight memory, and calls `mi_free`; its entries
+for a string (`a21c-a224`) and a scalar array (`a336-a346`) compute the size of the block from
+its capacity and call `mi_free_size` (`a3b3`). Both release the block as CompCert's `free` does
+(`Memory.State.mallocFree`): they read the size word `size` at byte -8 that `malloc` stored, at
+least the 8 header bytes, and free the bytes from -8 to `size`. The entry returns the worklist
+head unchanged (`a3e9`), so the loop pops the rest of the worklist (`583-589`). Bytes 4 and 5 of
+the header word, which a link overwrites, held bytes in the memory `initial` where
 `lean_dec_ref_cold` started.
 -/
-inductive LinkedMpzRelease (initial memory : Memory.State) (block : Block) : Memory.State → Prop
+inductive LinkedSpecialRelease (kind : SpecialTag) (initial memory : Memory.State) (block : Block) :
+    Memory.State → Prop
   | intro {size : UInt64} {finalMemory : Memory.State}
       (tagRead :
         Memory.dereference ProjectionHeaderClight.signedIntType memory block
           Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
-          (.int (UInt32.ofNat (SpecialTag.encode .mpz))))
+          (.int (UInt32.ofNat (SpecialTag.encode kind))))
       (headerBytes :
         (∃ a, initial.contents block 4 = .byte a) ∧ ∃ b, initial.contents block 5 = .byte b)
       (sizeWord : memory.load .int64 block (-8) = some (.long size))
       (header : 8 ≤ size.toNat)
       (freed : memory.mallocFree block = some finalMemory) :
-      LinkedMpzRelease initial memory block finalMemory
+      LinkedSpecialRelease kind initial memory block finalMemory
+
+/-- `lean_del_core` on a big number in the loop (`LinkedSpecialRelease` at `m_tag` 250). -/
+abbrev LinkedMpzRelease : Memory.State → Memory.State → Block → Memory.State → Prop :=
+  LinkedSpecialRelease .mpz
 
 /--
 `lean_del_core` on a closure in the loop: `lean_dec_ref_cold.s:4f0-4fb` reads the header word at
@@ -293,13 +305,42 @@ inductive LinkedClosureRelease (encoding : LinkEncoding) (initial memory : Memor
       LinkedClosureRelease encoding initial memory block todo finalMemory laterTodo
 
 /--
+`lean_del_core` on an array in the loop: `lean_dec_ref_cold.s:4f0-4fb` reads the header word at
+byte 4 and sends `m_tag` 246 (`LeanArray`, `SpecialTag.encode .array`) to `lean_del_core_other`
+(`578-57e`, with the worklist head in `rdx`), whose jump table entry for 246
+(`lean_del_core_other.s:a2a5-a311`) reads `m_size`, the 64-bit word at byte 8, and runs `dec` on
+the elements at bytes 24, 32, …, the 8-byte words with index 2 and on, in order, with the same
+pushes as the loop, and calls `mi_free_size` (`a3b3`), which releases the block as CompCert's
+`free` does (`Memory.State.mallocFree`): it reads the size word `size` at byte -8 that `malloc`
+stored, at least the 8 header bytes, and frees the bytes from -8 to `size`. It returns the new
+worklist head (`a3e9`), so the loop pops it (`583-589`). Bytes 4 and 5 of the header word, which
+a link overwrites, held bytes in the memory `initial` where `lean_dec_ref_cold` started.
+-/
+inductive LinkedArrayRelease (encoding : LinkEncoding) (initial memory : Memory.State)
+    (block : Block) (todo : List Block) : Memory.State → List Block → Prop
+  | intro {elements size : UInt64} {dropped finalMemory : Memory.State}
+      {laterTodo : List Block}
+      (tagRead :
+        Memory.dereference ProjectionHeaderClight.signedIntType memory block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+          (.int (UInt32.ofNat (SpecialTag.encode .array))))
+      (sizeRead : memory.load .int64 block 8 = some (.long elements))
+      (headerBytes :
+        (∃ a, initial.contents block 4 = .byte a) ∧ ∃ b, initial.contents block 5 = .byte b)
+      (drops : LinkedFieldDrops encoding block 2 elements.toNat memory todo dropped laterTodo)
+      (sizeWord : dropped.load .int64 block (-8) = some (.long size))
+      (header : 8 ≤ size.toNat)
+      (freed : dropped.mallocFree block = some finalMemory) :
+      LinkedArrayRelease encoding initial memory block todo finalMemory laterTodo
+
+/--
 The loop of `lean_dec_ref_cold.s:4f0-589`: `lean_del_core` on the worklist head (a constructor,
-`next`, a big number, `mpz`, or a closure, `closure`) until the worklist is empty. The list
-argument is the worklist: its head is the block in `rdi`, and each block after it is the one
-whose address the link of the block before it holds. After each `lean_del_core` the pop
-(`LinkPop`) loads the link of the new head from its header and masks it, and the block it gives
-is the next element of the list, so each block is the one the stored link decodes to
-(`LinkLoad.unique`).
+`next`, a big number, `mpz`, a closure, `closure`, a string or scalar array, `scalar`, or an array,
+`array`) until the worklist is empty. The list argument is the worklist: its head is the block in
+`rdi`, and each block after it is the one whose address the link of the block before it holds. After
+each `lean_del_core` the pop (`LinkPop`) loads the link of the new head from its header and masks
+it, and the block it gives is the next element of the list, so each block is the one the stored link
+decodes to (`LinkLoad.unique`).
 -/
 inductive LinkedCascade (encoding : LinkEncoding) (initial : Memory.State) :
     Memory.State → List Block → Memory.State → Prop
@@ -318,6 +359,18 @@ inductive LinkedCascade (encoding : LinkEncoding) (initial : Memory.State) :
   | closure {memory middle finalMemory : Memory.State} {block : Block}
       {todo laterTodo : List Block}
       (release : LinkedClosureRelease encoding initial memory block todo middle laterTodo)
+      (pop : LinkPop encoding middle laterTodo)
+      (rest : LinkedCascade encoding initial middle laterTodo finalMemory) :
+      LinkedCascade encoding initial memory (block :: todo) finalMemory
+  | scalar {memory middle finalMemory : Memory.State} {block : Block} {todo : List Block}
+      {kind : SpecialTag} (scalarKind : kind = .string ∨ kind = .scalarArray)
+      (release : LinkedSpecialRelease kind initial memory block middle)
+      (pop : LinkPop encoding middle todo)
+      (rest : LinkedCascade encoding initial middle todo finalMemory) :
+      LinkedCascade encoding initial memory (block :: todo) finalMemory
+  | array {memory middle finalMemory : Memory.State} {block : Block}
+      {todo laterTodo : List Block}
+      (release : LinkedArrayRelease encoding initial memory block todo middle laterTodo)
       (pop : LinkPop encoding middle laterTodo)
       (rest : LinkedCascade encoding initial middle laterTodo finalMemory) :
       LinkedCascade encoding initial memory (block :: todo) finalMemory
@@ -1003,6 +1056,42 @@ private theorem LinkInvariant.freeHead {initial model real real' : Memory.State}
     · exact .inl queued
   · exact .inr (headerFreed.free realFree)
 
+/-- Under `LinkInvariant` with `block` active, an `m_tag` read in `real`, whose header bytes 4 and 5
+held bytes in `initial`, is the same read in `model`. -/
+private theorem LinkInvariant.tagRead {initial model real : Memory.State} {linked todo : List Block}
+    {block : Block} {tag : UInt32}
+    (invariant : LinkInvariant initial linked (block :: todo) model real)
+    (headerBytes :
+      (∃ a, initial.contents block 4 = .byte a) ∧ ∃ b, initial.contents block 5 = .byte b)
+    (tagRead :
+      Memory.dereference ProjectionHeaderClight.signedIntType real block
+        Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int tag)) :
+    Memory.dereference ProjectionHeaderClight.signedIntType model block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int tag) := by
+  obtain ⟨⟨a, e4⟩, ⟨b, e5⟩⟩ := headerBytes
+  exact headerField_of_high invariant.agree.currentPermission
+    (invariant.agree.contents block 6 (fun ⟨_, _, below⟩ => by omega))
+    (invariant.agree.contents block 7 (fun ⟨_, _, below⟩ => by omega))
+    ⟨a, (invariant.kept block 4 (by decide) (by decide)).trans e4⟩
+    ⟨b, (invariant.kept block 5 (by decide) (by decide)).trans e5⟩ (.inr rfl) tagRead
+
+/-- Under `LinkInvariant` with active blocks `block :: todo`, linked drops of the fields of `block`
+from index `index` in `real`, then the release of `block` by `mi_free`, are simulated by the same
+drops and release in `model`, after which the invariant holds with active blocks `todo'`. -/
+private theorem LinkInvariant.dropsFree {encoding : LinkEncoding}
+    {initial model real dropped real' : Memory.State} {linked todo todo' : List Block}
+    {block : Block} {index count : Nat} {size : UInt64}
+    (invariant : LinkInvariant initial linked (block :: todo) model real)
+    (drops : LinkedFieldDrops encoding block index count real todo dropped todo')
+    (sizeWord : dropped.load .int64 block (-8) = some (.long size)) (header : 8 ≤ size.toNat)
+    (freed : dropped.mallocFree block = some real') :
+    ∃ droppedModel model' linked', FieldDrops block index count model todo droppedModel todo' ∧
+      droppedModel.mallocFree block = some model' ∧
+        LinkInvariant initial linked' todo' model' real' := by
+  obtain ⟨droppedModel, droppedLinked, drops', droppedInvariant⟩ :=
+    LinkedFieldDrops.simulate invariant drops
+  obtain ⟨finalModel, freed', finalInvariant⟩ := droppedInvariant.freeHead sizeWord header freed
+  exact ⟨droppedModel, finalModel, droppedLinked, drops', freed', finalInvariant⟩
 /-- Under `LinkInvariant` with active blocks `block :: todo`, a linked release of the constructor object `block` is
 simulated by a `ConstructorRelease` in `model`, after which the invariant holds with active blocks `todo'`. -/
 theorem LinkedConstructorRelease.simulate {encoding : LinkEncoding}
@@ -1025,11 +1114,26 @@ theorem LinkedConstructorRelease.simulate {encoding : LinkEncoding}
     (high 6 (by decide)) (high 7 (by decide)) byte4 byte5 (.inr rfl) tagRead
   have otherRead' := headerField_of_high invariant.agree.currentPermission
     (high 6 (by decide)) (high 7 (by decide)) byte4 byte5 (.inl rfl) otherRead
-  obtain ⟨droppedModel, droppedLinked, drops', droppedInvariant⟩ :=
-    LinkedFieldDrops.simulate invariant drops
-  obtain ⟨finalModel, freed', finalInvariant⟩ := droppedInvariant.freeHead sizeWord header freed
-  exact ⟨finalModel, droppedLinked, .intro tagRead' tagFit otherRead' otherFit drops' freed',
+  obtain ⟨_, finalModel, linked', drops', freed', finalInvariant⟩ :=
+    invariant.dropsFree drops sizeWord header freed
+  exact ⟨finalModel, linked', .intro tagRead' tagFit otherRead' otherFit drops' freed',
     finalInvariant⟩
+
+/-- Under `LinkInvariant` with active blocks `block :: todo`, a linked release of the block `block`
+of the special kind `kind` is simulated in `model` by the read of the same tag and CompCert's
+`free` of the block, after which the invariant holds with active blocks `todo`. -/
+theorem LinkedSpecialRelease.simulate {kind : SpecialTag} {initial model real real' : Memory.State}
+    {linked todo : List Block} {block : Block}
+    (invariant : LinkInvariant initial linked (block :: todo) model real)
+    (release : LinkedSpecialRelease kind initial real block real') :
+    ∃ model', Memory.dereference ProjectionHeaderClight.signedIntType model block
+        Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+        (.int (UInt32.ofNat (SpecialTag.encode kind))) ∧
+      model.mallocFree block = some model' ∧ LinkInvariant initial linked todo model' real' := by
+  cases release with
+  | intro tagRead headerBytes sizeWord header freed =>
+  obtain ⟨finalModel, freed', finalInvariant⟩ := invariant.freeHead sizeWord header freed
+  exact ⟨finalModel, invariant.tagRead headerBytes tagRead, freed', finalInvariant⟩
 
 /-- Under `LinkInvariant` with active blocks `block :: todo`, a linked release of the big number
 `block` is simulated by an `MpzRelease` in `model`, after which the invariant holds with active
@@ -1038,17 +1142,9 @@ theorem LinkedMpzRelease.simulate {initial model real real' : Memory.State}
     {linked todo : List Block} {block : Block}
     (invariant : LinkInvariant initial linked (block :: todo) model real)
     (release : LinkedMpzRelease initial real block real') :
-    ∃ model', MpzRelease model block model' ∧ LinkInvariant initial linked todo model' real' := by
-  cases release with
-  | intro tagRead headerBytes sizeWord header freed =>
-  obtain ⟨⟨a, e4⟩, ⟨b, e5⟩⟩ := headerBytes
-  have tagRead' := headerField_of_high invariant.agree.currentPermission
-    (invariant.agree.contents block 6 (fun ⟨_, _, below⟩ => by omega))
-    (invariant.agree.contents block 7 (fun ⟨_, _, below⟩ => by omega))
-    ⟨a, (invariant.kept block 4 (by decide) (by decide)).trans e4⟩
-    ⟨b, (invariant.kept block 5 (by decide) (by decide)).trans e5⟩ (.inr rfl) tagRead
-  obtain ⟨finalModel, freed', finalInvariant⟩ := invariant.freeHead sizeWord header freed
-  exact ⟨finalModel, .intro tagRead' freed', finalInvariant⟩
+    ∃ model', MpzRelease model block model' ∧ LinkInvariant initial linked todo model' real' :=
+  let ⟨model', tagRead, freed, invariant'⟩ := LinkedSpecialRelease.simulate invariant release
+  ⟨model', .intro tagRead freed, invariant'⟩
 
 /-- Under `LinkInvariant` with active blocks `block :: todo`, a linked release of the closure
 `block` is simulated by a `ClosureRelease` in `model`, after which the invariant holds with active
@@ -1062,19 +1158,30 @@ theorem LinkedClosureRelease.simulate {encoding : LinkEncoding}
   cases release with
   | @intro fixed size dropped _ _ tagRead fixedRead fixedFit headerBytes drops sizeWord header
       freed =>
-  obtain ⟨⟨a, e4⟩, ⟨b, e5⟩⟩ := headerBytes
-  have tagRead' := headerField_of_high invariant.agree.currentPermission
-    (invariant.agree.contents block 6 (fun ⟨_, _, below⟩ => by omega))
-    (invariant.agree.contents block 7 (fun ⟨_, _, below⟩ => by omega))
-    ⟨a, (invariant.kept block 4 (by decide) (by decide)).trans e4⟩
-    ⟨b, (invariant.kept block 5 (by decide) (by decide)).trans e5⟩ (.inr rfl) tagRead
   have fixedRead' := (invariant.agree.load (chunk := .int16Unsigned) (block := block)
     (offset := 18) (fun i below ⟨_, low, high⟩ => by omega)).trans fixedRead
-  obtain ⟨droppedModel, droppedLinked, drops', droppedInvariant⟩ :=
-    LinkedFieldDrops.simulate invariant drops
-  obtain ⟨finalModel, freed', finalInvariant⟩ := droppedInvariant.freeHead sizeWord header freed
-  exact ⟨finalModel, droppedLinked, .intro tagRead' fixedRead' fixedFit drops' freed',
-    finalInvariant⟩
+  obtain ⟨_, finalModel, linked', drops', freed', finalInvariant⟩ :=
+    invariant.dropsFree drops sizeWord header freed
+  exact ⟨finalModel, linked', .intro (invariant.tagRead headerBytes tagRead) fixedRead' fixedFit
+    drops' freed', finalInvariant⟩
+
+/-- Under `LinkInvariant` with active blocks `block :: todo`, a linked release of the array
+`block` is simulated by an `ArrayRelease` in `model`, after which the invariant holds with active
+blocks `todo'`. -/
+theorem LinkedArrayRelease.simulate {encoding : LinkEncoding}
+    {initial model real real' : Memory.State} {linked todo todo' : List Block} {block : Block}
+    (invariant : LinkInvariant initial linked (block :: todo) model real)
+    (release : LinkedArrayRelease encoding initial real block todo real' todo') :
+    ∃ model' linked', ArrayRelease model block todo model' todo' ∧
+      LinkInvariant initial linked' todo' model' real' := by
+  cases release with
+  | intro tagRead sizeRead headerBytes drops sizeWord header freed =>
+  have sizeRead' := (invariant.agree.load (chunk := .int64) (block := block)
+    (offset := 8) (fun i below ⟨_, low, high⟩ => by omega)).trans sizeRead
+  obtain ⟨_, finalModel, linked', drops', freed', finalInvariant⟩ :=
+    invariant.dropsFree drops sizeWord header freed
+  exact ⟨finalModel, linked', .intro (invariant.tagRead headerBytes tagRead) sizeRead' drops'
+    freed', finalInvariant⟩
 
 /-- A linked cascade from the worklist `todo` is simulated, from every `model` related by `LinkInvariant` with active
 blocks `todo`, by a `Cascade` in `model`, after which the invariant holds with no active block. -/
@@ -1102,6 +1209,18 @@ theorem LinkedCascade.simulate {encoding : LinkEncoding} {initial : Memory.State
       obtain ⟨final, finalLinked, rest', finalInvariant⟩ :=
         LinkedCascade.simulate rest middleInvariant
       exact ⟨final, finalLinked, .closure release' rest', finalInvariant⟩
+  | _, _, _, .scalar scalarKind release _ rest, _, _, invariant => by
+      obtain ⟨middle, tagRead, freed, middleInvariant⟩ :=
+        LinkedSpecialRelease.simulate invariant release
+      obtain ⟨final, finalLinked, rest', finalInvariant⟩ :=
+        LinkedCascade.simulate rest middleInvariant
+      exact ⟨final, finalLinked, .scalar (.intro scalarKind tagRead freed) rest', finalInvariant⟩
+  | _, _, _, .array release _ rest, _, _, invariant => by
+      obtain ⟨middle, middleLinked, release', middleInvariant⟩ :=
+        LinkedArrayRelease.simulate invariant release
+      obtain ⟨final, finalLinked, rest', finalInvariant⟩ :=
+        LinkedCascade.simulate rest middleInvariant
+      exact ⟨final, finalLinked, .array release' rest', finalInvariant⟩
 
 /--
 Every run of the loop with its worklist links (`LinkedColdRelease`) is a run of `ColdRelease`
@@ -1133,7 +1252,6 @@ theorem LinkedColdRelease.coldRelease {encoding : LinkEncoding} {memory final : 
       exact ⟨modelFinal, linked, .released count (by decide) cascade', invariant.agree,
         fun b member => (invariant.queued b member).resolve_left (fun empty => nomatch empty)⟩
 
-
 /-! ## A linked run for every `ColdRelease` run -/
 
 /--
@@ -1145,8 +1263,9 @@ bytes (`mi_free`, CompCert's `free`, releases the bytes from -8 to it), and an a
 `2 ^ 48` (x86-64 user-space addresses are
 below `2 ^ 47`); and the frame condition `closed`: an object field of an object block whose count
 can be read (one of its first `m_other` 8-byte words after the header) that points to a block
-whose count can be read points to an object block, and so does a fixed argument of a closure
-(`closedFixed`), so the release visits only object blocks.
+whose count can be read points to an object block, and so do a fixed argument of a closure
+(`closedFixed`) and an element of an array (`closedElements`), so the release visits only object
+blocks.
 Blocks outside `objects` are not constrained. With `objects` the blocks whose count can be read
 `closed` holds trivially (`LinkReady.ofReadable`).
 -/
@@ -1183,6 +1302,17 @@ structure LinkReady (encoding : LinkEncoding) (objects : Block → Prop) (memory
       (.int (UInt32.ofNat (SpecialTag.encode .closure))) →
     memory.load .int16Unsigned block 18 = some (.int (UInt32.ofNat fixed)) →
     fixed < UInt32.size → 2 ≤ index → index < 2 + fixed →
+    memory.load .int64 block (Int.ofNat (8 + 8 * index)) = some (.pointer target Offset.zero) →
+    memory.validAccess .int32 target 0 .readable = true → objects target
+  /-- An element (the 8-byte word with index `index`, from 2 to below 2 plus the `m_size` word at
+  byte 8) of an array block (`m_tag` 246) of `objects` whose count can be read that points to a
+  block whose count can be read points to an object block. -/
+  closedElements : ∀ block (size : UInt64) index target, objects block →
+    memory.validAccess .int32 block 0 .readable = true →
+    Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+      (.int (UInt32.ofNat (SpecialTag.encode .array))) →
+    memory.load .int64 block 8 = some (.long size) → 2 ≤ index → index < 2 + size.toNat →
     memory.load .int64 block (Int.ofNat (8 + 8 * index)) = some (.pointer target Offset.zero) →
     memory.validAccess .int32 target 0 .readable = true → objects target
 
@@ -1363,7 +1493,8 @@ private theorem header_store {memory memory' : Memory.State} {storedBlock : Bloc
 namespace LinkReady
 
 /-- `LinkReady` over the blocks whose count can be read, from the three block conditions on each
-of them: `closed` and `closedFixed` hold since their conclusion is their last premise. -/
+of them: `closed`, `closedFixed` and `closedElements` hold since their conclusion is their last
+premise. -/
 theorem ofReadable {encoding : LinkEncoding} {memory : Memory.State}
     (writable : ∀ block, memory.validAccess .int32 block 0 .readable = true →
       memory.rangePermission .current block 0 8 .writable = true)
@@ -1378,6 +1509,7 @@ theorem ofReadable {encoding : LinkEncoding} {memory : Memory.State}
   fits block readable _ := fits block readable
   closed _ _ _ _ _ _ _ _ _ _ readable := readable
   closedFixed _ _ _ _ _ _ _ _ _ _ _ _ readable := readable
+  closedElements _ _ _ _ _ _ _ _ _ _ _ readable := readable
 
 /-- A 4-byte store at offset 0 of a block keeps `LinkReady`. -/
 theorem store {encoding : LinkEncoding} {objects : Block → Prop} {memory memory' : Memory.State}
@@ -1392,6 +1524,8 @@ theorem store {encoding : LinkEncoding} {objects : Block → Prop} {memory memor
     fun query objectFields index target member readable other fit below field
       targetReadable => ?_,
     fun query fixed index target member readable tagRead fixedRead fixedFit low below field
+      targetReadable => ?_,
+    fun query size index target member readable tagRead sizeRead low below field
       targetReadable => ?_⟩
   · rw [validAccess_congr (same query)] at readable
     rw [rangePermission_congr (same query)]
@@ -1422,6 +1556,15 @@ theorem store {encoding : LinkEncoding} {objects : Block → Prop} {memory memor
         (fun offset high _ => (store_high stored query offset high).symm) (by decide) (by decide)
         tagRead)
       fixedRead fixedFit low below field targetReadable
+  · rw [validAccess_congr (same query)] at readable
+    rw [validAccess_congr (same target)] at targetReadable
+    rw [load_store_high stored query .int64 (by simp only [Int.ofNat_eq_natCast]; omega)] at field
+    rw [load_store_high stored query .int64 (by omega)] at sizeRead
+    exact ready.closedElements query size index target member readable
+      (header_transfer (fun offset => (same query offset).symm)
+        (fun offset high _ => (store_high stored query offset high).symm) (by decide) (by decide)
+        tagRead)
+      sizeRead low below field targetReadable
 
 /-- Freeing a block from an offset `low ≤ 0` to a positive bound keeps `LinkReady`. -/
 theorem free {encoding : LinkEncoding} {objects : Block → Prop} {memory memory' : Memory.State}
@@ -1437,6 +1580,8 @@ theorem free {encoding : LinkEncoding} {objects : Block → Prop} {memory memory
     fun query objectFields index target member readable otherRead fit below field
       targetReadable => ?_,
     fun query fixed index target member readable tagRead fixedRead fixedFit low below field
+      targetReadable => ?_,
+    fun query size index target member readable tagRead sizeRead low below field
       targetReadable => ?_⟩
   · have same := free_other freed (other query readable)
     rw [validAccess_congr same] at readable
@@ -1470,6 +1615,17 @@ theorem free {encoding : LinkEncoding} {objects : Block → Prop} {memory memory
       (header_transfer (fun offset => (same offset).symm)
         (fun offset _ _ => by rw [free_contents freed]) (by decide) (by decide) tagRead)
       fixedRead fixedFit low below field targetReadable
+  · have different := other query readable
+    have same := free_other freed different
+    have targetSame := free_other freed (other target targetReadable)
+    rw [validAccess_congr same] at readable
+    rw [validAccess_congr targetSame] at targetReadable
+    rw [← (Memory.State.free_agreesAt_of_ne different freed).load] at field
+    rw [← (Memory.State.free_agreesAt_of_ne different freed).load] at sizeRead
+    exact ready.closedElements query size index target member readable
+      (header_transfer (fun offset => (same offset).symm)
+        (fun offset _ _ => by rw [free_contents freed]) (by decide) (by decide) tagRead)
+      sizeRead low below field targetReadable
 
 end LinkReady
 
@@ -1888,6 +2044,49 @@ private theorem LinkTrack.freeHead {encoding : LinkEncoding} {objects : Block �
     rw [validAccess_congr (free_other modelFree different)]
     exact track.readable b (List.mem_cons_of_mem _ member)
 
+/-- Under `LinkTrack` with `block` active, an `m_tag` read in `model` is the same read in `real`
+when bytes 4 and 5 of `block` hold bytes in `real`. -/
+private theorem LinkTrack.tagRead {encoding : LinkEncoding} {objects : Block → Prop}
+    {initial model real : Memory.State} {linked todo : List Block} {block : Block} {tag : UInt32}
+    (track : LinkTrack encoding objects initial linked (block :: todo) model real)
+    (byte4 : ∃ a, real.contents block 4 = .byte a) (byte5 : ∃ b, real.contents block 5 = .byte b)
+    (tagRead :
+      Memory.dereference ProjectionHeaderClight.signedIntType model block
+        Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int tag)) :
+    Memory.dereference ProjectionHeaderClight.signedIntType real block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int tag) :=
+  headerField_of_high track.invariant.agree.currentPermission.symm
+    (track.invariant.agree.contents block 6 (fun ⟨_, _, below⟩ => by omega)).symm
+    (track.invariant.agree.contents block 7 (fun ⟨_, _, below⟩ => by omega)).symm
+    byte4 byte5 (.inr rfl) tagRead
+
+/-- Under `LinkTrack` with active blocks `block :: todo` and the links of `todo` in `real`, drops
+of the fields of `block` from index `index` in `model`, whose targets that can be read are
+objects, then the release of `block` by CompCert's `free`, are linked drops and a release in
+`real` with a size word of at least 8, after which the track holds with active blocks `todo'` and
+the links of `todo'` hold in the new `real`. -/
+private theorem LinkTrack.dropsFree {encoding : LinkEncoding} {objects : Block → Prop}
+    {initial model dropped model' real : Memory.State} {linked todo todo' : List Block}
+    {block : Block} {index count : Nat}
+    (track : LinkTrack encoding objects initial linked (block :: todo) model real)
+    (chain : LinkChain encoding real todo)
+    (closed : ∀ i target, index ≤ i → i < index + count →
+      model.load .int64 block (Int.ofNat (8 + 8 * i)) = some (.pointer target Offset.zero) →
+      model.validAccess .int32 target 0 .readable = true → objects target)
+    (drops : FieldDrops block index count model todo dropped todo')
+    (freed : dropped.mallocFree block = some model') :
+    ∃ (size : UInt64) (droppedReal real' : Memory.State) (linked' : List Block),
+      LinkedFieldDrops encoding block index count real todo droppedReal todo' ∧
+      droppedReal.load .int64 block (-8) = some (.long size) ∧ 8 ≤ size.toNat ∧
+      droppedReal.mallocFree block = some real' ∧
+      LinkTrack encoding objects initial linked' todo' model' real' ∧
+        LinkChain encoding real' todo' := by
+  obtain ⟨droppedReal, droppedLinked, drops', droppedTrack, droppedChain⟩ :=
+    FieldDrops.linked track chain closed drops
+  obtain ⟨size, finalReal, sizeWord, header, freed', finalTrack, finalChain⟩ :=
+    droppedTrack.freeHead droppedChain freed
+  exact ⟨size, droppedReal, finalReal, droppedLinked, drops', sizeWord, header, freed',
+    finalTrack, finalChain⟩
 /-- The links of a worklist give the pop of its head, the links of its tail and bytes 4 and 5 of
 its head. -/
 private theorem LinkChain.pop {encoding : LinkEncoding} {memory : Memory.State} :
@@ -1928,28 +2127,26 @@ private theorem ConstructorRelease.linked {encoding : LinkEncoding} {objects : B
       (track.invariant.initialBytes tagRead) drops' sizeWord header freed',
     finalTrack, finalChain⟩
 
-/-- Under `LinkTrack` with active blocks `block :: todo`, an `MpzRelease` of the big number `block`
-in `model` is a linked release in `real`, after which the track holds with active blocks `todo`
-and the links of `todo` hold in the new `real`. -/
-private theorem MpzRelease.linked {encoding : LinkEncoding} {objects : Block → Prop}
-    {initial model model' real : Memory.State} {linked todo : List Block} {block : Block}
+/-- Under `LinkTrack` with active blocks `block :: todo`, the read of the tag of the special kind
+`kind` and CompCert's `free` of `block` in `model` are a linked release in `real`, after which the
+track holds with active blocks `todo` and the links of `todo` hold in the new `real`. -/
+private theorem LinkedSpecialRelease.of_free {encoding : LinkEncoding} {objects : Block → Prop}
+    {kind : SpecialTag} {initial model model' real : Memory.State} {linked todo : List Block}
+    {block : Block}
     (track : LinkTrack encoding objects initial linked (block :: todo) model real)
     (chain : LinkChain encoding real todo)
     (byte4 : ∃ a, real.contents block 4 = .byte a) (byte5 : ∃ b, real.contents block 5 = .byte b)
-    (release : MpzRelease model block model') :
-    ∃ real', LinkedMpzRelease initial real block real' ∧
+    (tagRead : Memory.dereference ProjectionHeaderClight.signedIntType model block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+      (.int (UInt32.ofNat (SpecialTag.encode kind))))
+    (freed : model.mallocFree block = some model') :
+    ∃ real', LinkedSpecialRelease kind initial real block real' ∧
       LinkTrack encoding objects initial linked todo model' real' ∧
         LinkChain encoding real' todo := by
-  cases release with
-  | intro tagRead freed =>
-  have tagRead' := headerField_of_high track.invariant.agree.currentPermission.symm
-    (track.invariant.agree.contents block 6 (fun ⟨_, _, below⟩ => by omega)).symm
-    (track.invariant.agree.contents block 7 (fun ⟨_, _, below⟩ => by omega)).symm
-    byte4 byte5 (.inr rfl) tagRead
   obtain ⟨_, finalReal, sizeWord, header, freed', finalTrack, finalChain⟩ :=
     track.freeHead chain freed
-  exact ⟨finalReal, .intro tagRead' (track.invariant.initialBytes tagRead) sizeWord header freed',
-    finalTrack, finalChain⟩
+  exact ⟨finalReal, .intro (track.tagRead byte4 byte5 tagRead)
+    (track.invariant.initialBytes tagRead) sizeWord header freed', finalTrack, finalChain⟩
 
 /-- Under `LinkTrack` with active blocks `block :: todo`, a `ClosureRelease` of the closure `block`
 in `model` is a linked release in `real`, after which the track holds with active blocks `todo'`
@@ -1965,21 +2162,15 @@ private theorem ClosureRelease.linked {encoding : LinkEncoding} {objects : Block
         LinkChain encoding real' todo' := by
   cases release with
   | @intro fixed dropped _ _ tagRead fixedRead fixedFit drops freed =>
-  have tagRead' := headerField_of_high track.invariant.agree.currentPermission.symm
-    (track.invariant.agree.contents block 6 (fun ⟨_, _, below⟩ => by omega)).symm
-    (track.invariant.agree.contents block 7 (fun ⟨_, _, below⟩ => by omega)).symm
-    byte4 byte5 (.inr rfl) tagRead
   have fixedRead' := (track.invariant.agree.load (chunk := .int16Unsigned) (block := block)
     (offset := 18) (fun i below ⟨_, low, high⟩ => by omega)).symm.trans fixedRead
-  obtain ⟨droppedReal, droppedLinked, drops', droppedTrack, droppedChain⟩ :=
-    FieldDrops.linked track chain
+  obtain ⟨_, _, finalReal, linked', drops', sizeWord, header, freed', finalTrack, finalChain⟩ :=
+    track.dropsFree chain
       (fun i target low below field targetReadable => track.ready.closedFixed block fixed i target
         (track.visits block (List.mem_cons_self ..)) (track.readable block (List.mem_cons_self ..))
         tagRead fixedRead fixedFit low below field targetReadable)
-      drops
-  obtain ⟨_, finalReal, sizeWord, header, freed', finalTrack, finalChain⟩ :=
-    droppedTrack.freeHead droppedChain freed
-  exact ⟨finalReal, droppedLinked, .intro tagRead' fixedRead' fixedFit
+      drops freed
+  exact ⟨finalReal, linked', .intro (track.tagRead byte4 byte5 tagRead) fixedRead' fixedFit
       (track.invariant.initialBytes tagRead) drops' sizeWord header freed',
     finalTrack, finalChain⟩
 
@@ -2003,10 +2194,11 @@ private theorem Cascade.linked {encoding : LinkEncoding} {objects : Block → Pr
       obtain ⟨final, finalLinked, rest', finalTrack⟩ :=
         Cascade.linked rest middleTrack restChain restBytes
       exact ⟨final, finalLinked, .next release' pop rest', finalTrack⟩
-  | _, _, _, @Cascade.mpz _ _ _ block _ release rest, _, _, track, chain, bytes => by
+  | _, _, _, @Cascade.mpz _ _ _ block _ (.intro tagRead freed) rest, _, _, track, chain,
+      bytes => by
       obtain ⟨byte4, byte5⟩ := bytes block rfl
       obtain ⟨middle, release', middleTrack, middleChain⟩ :=
-        MpzRelease.linked track chain byte4 byte5 release
+        LinkedSpecialRelease.of_free track chain byte4 byte5 tagRead freed
       obtain ⟨pop, restChain, restBytes⟩ := middleChain.pop
       obtain ⟨final, finalLinked, rest', finalTrack⟩ :=
         Cascade.linked rest middleTrack restChain restBytes
@@ -2019,6 +2211,37 @@ private theorem Cascade.linked {encoding : LinkEncoding} {objects : Block → Pr
       obtain ⟨final, finalLinked, rest', finalTrack⟩ :=
         Cascade.linked rest middleTrack restChain restBytes
       exact ⟨final, finalLinked, .closure release' pop rest', finalTrack⟩
+  | _, _, _, @Cascade.scalar _ _ _ block _ (.intro scalarKind tagRead freed) rest, _, _, track,
+      chain, bytes => by
+      obtain ⟨byte4, byte5⟩ := bytes block rfl
+      obtain ⟨middle, release', middleTrack, middleChain⟩ :=
+        LinkedSpecialRelease.of_free track chain byte4 byte5 tagRead freed
+      obtain ⟨pop, restChain, restBytes⟩ := middleChain.pop
+      obtain ⟨final, finalLinked, rest', finalTrack⟩ :=
+        Cascade.linked rest middleTrack restChain restBytes
+      exact ⟨final, finalLinked, .scalar scalarKind release' pop rest', finalTrack⟩
+  | _, _, _, @Cascade.array _ _ _ block _ _ release rest, _, _, track, chain, bytes => by
+      obtain ⟨byte4, byte5⟩ := bytes block rfl
+      -- the array release in `real`: `track.dropsFree` over the elements, which name objects
+      cases release with
+      | @intro size dropped _ _ tagRead sizeRead drops freed =>
+      have sizeRead' := (track.invariant.agree.load (chunk := .int64) (block := block)
+        (offset := 8) (fun i below ⟨_, low, high⟩ => by omega)).symm.trans sizeRead
+      obtain ⟨_, _, middle, middleLinked, drops', sizeWord, header, freed', middleTrack,
+          middleChain⟩ :=
+        track.dropsFree chain
+          (fun i target low below field targetReadable => track.ready.closedElements block size i
+            target (track.visits block (List.mem_cons_self ..))
+            (track.readable block (List.mem_cons_self ..)) tagRead sizeRead low below field
+            targetReadable)
+          drops freed
+      have release' : LinkedArrayRelease encoding initial _ block _ middle _ :=
+        .intro (track.tagRead byte4 byte5 tagRead) sizeRead'
+          (track.invariant.initialBytes tagRead) drops' sizeWord header freed'
+      obtain ⟨pop, restChain, restBytes⟩ := middleChain.pop
+      obtain ⟨final, finalLinked, rest', finalTrack⟩ :=
+        Cascade.linked rest middleTrack restChain restBytes
+      exact ⟨final, finalLinked, .array release' pop rest', finalTrack⟩
 
 /-- The count of the block that `lean_dec_ref_cold` starts on can be read. -/
 theorem ColdRelease.count_readable {memory final : Memory.State} {block : Block}
@@ -2093,6 +2316,8 @@ theorem ColdRelease.linked {encoding : LinkEncoding} {objects : Block → Prop}
         | next release _ => cases release with | intro tagRead => exact tag_bytes tagRead
         | mpz release _ => cases release with | intro tagRead => exact tag_bytes tagRead
         | closure release _ => cases release with | intro tagRead => exact tag_bytes tagRead
+        | scalar release _ => cases release with | intro _ tagRead => exact tag_bytes tagRead
+        | array release _ => cases release with | intro tagRead => exact tag_bytes tagRead
       rw [RcModel.decRefCold_eq] at cold
       by_cases one : rc = 1
       · subst one

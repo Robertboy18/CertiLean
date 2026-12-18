@@ -121,6 +121,7 @@ def BodyProfile.headerFree {program : CheckedProgram} {runtime : Runtime.Interfa
   natCalls := profile.natCalls
   rowResults := profile.rowResults
   exactCalls := profile.exactCalls
+  byteArrayCalls := profile.byteArrayCalls
 
 /-- The facts of `profile` that state nothing of a header (`BodyProfile.headerFree`), at the header
 of the input `input` evaluated with the inline-closure header (`inline`), with the header
@@ -250,10 +251,14 @@ that the initializer computes the Clight value of the scalar of `lean` from no a
 theorems of its callees and `scope.certified.total`. When `lean` is a small non-negative `Int`
 `n` (`Once.taggedIntLiteral?`), the meaning is its tagged word `taggedWord n` instead, a `UInt64`:
 `computes` then says that the initializer returns the tagged scalar object `lean_box(n)`. Rejects
-(`fail`) when `lean` has no scalar signature or the call route does not take the initializer. -/
+(`fail`) when `lean` has no scalar signature or the call route does not take the initializer.
+With `contracts`, the call route takes the contract node of `lean_nat_to_int` under the LP64
+header and the inline-closure header (`callsTotalOf` with `contracts`): the theorems then hold at every runtime interface with
+the contracts and the adapted `lean_is_scalar`, and the route rejects after `computes`. -/
 def Once.initializerComputes (spent : IO.Ref (Nat × Array StepCost)) (c scope configName : Name)
     (evaluation : Evaluation) (index : Nat) (recordE evaluationE validE checksE lean : Expr)
-    (fail : {α : Type} → String → DecisionM α) : DecisionM (Array Name) := do
+    (fail : {α : Type} → String → DecisionM α) (contracts : Bool := false) :
+    DecisionM (Array Name) := do
   let lean ← match ← Once.taggedIntLiteral? lean with
     | some n => pure (mkApp (mkConst ``CompCert.V318.Concrete.Runtime.taggedWord) (mkNatLit n))
     | none => pure lean
@@ -279,6 +284,7 @@ def Once.initializerComputes (spent : IO.Ref (Nat × Array StepCost)) (c scope c
     s!"The Clight function of the initializer of the once cell of `{c}`."
   let (names, _, _, _) ← callsTotalOf spent scope configName evaluation index recordE evaluationE
     validE checksE fail none (some { signature, lean, erased := #[], slots := [] })
+    (contracts := contracts)
   return names
 
 /-- The stored value and the proof of `OnceInitRefines program function value` from the theorem

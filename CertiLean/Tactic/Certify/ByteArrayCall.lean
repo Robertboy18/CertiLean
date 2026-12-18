@@ -52,6 +52,11 @@ elements) of the heap with the bytes `bytes` is a byte array of `bytes` in memor
   related to `value`, refines; `byteArraySizeExternal_callRunAt` (`ByteArray.size`,
   `lean_byte_array_size`) and `byteArrayFgetExternal_callRunAt` (`ByteArray.get`,
   `lean_byte_array_fget`) are its instances.
+* `byteArrayPairExternal_callRunAt`: **the external call step of a read of two byte arrays**, at
+  every runtime that includes `Contract.byteArrayPairEntry symbol resultType read`, on two tied byte
+  array objects; `byteArrayTestExternal_callRunAt` is its instance at a Boolean test returned as a
+  `uint8_t` (`ByteArray.decEq`, `lean_sarray_dec_eq`; `ByteArray.decidableLT`,
+  `lean_byte_array_dec_lt`).
 
 ## Scope
 
@@ -661,6 +666,111 @@ theorem byteArrayFgetExternal_callRunAt {program : CheckedProgram} {runtime : Ru
   byteArrayReadExternal_callRunAt (indices := [n]) (value := .int byte.toUInt32) tied includes
     found payload (fun _ member => (List.mem_singleton.mp member) ▸ small)
     (fun _ => by simp only [Contract.byteArrayByteRead, got, Option.map_some])
+    (fun _ => ⟨.uint8 _, trivial⟩) typed
+
+/-- **The external call step of `ByteArray.validateUTF8`** (`lean_string_validate_utf8`): on a
+tied byte array object the call returns whether its bytes are valid UTF-8 as a `uint8_t`.
+`byteArrayReadExternal_callRunAt` at no index. -/
+theorem byteArrayValidateExternal_callRunAt {program : CheckedProgram}
+    {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {ghost : MpzGhost} {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (tied : ∀ {allocation state memory}, good allocation state memory →
+      PayloadTie ByteArrayHeld allocation state memory)
+    (includes : ContractLayer.IncludesOf [Contract.byteArrayValidateEntry] runtime ghost)
+    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
+    {state : CertiLean.Runtime.State} {a : CertiLean.Runtime.Address}
+    {o : CertiLean.Runtime.HeapObject} {size capacity : Nat} {bytes : List UInt8}
+    (found : state.heap a = some o) (payload : o.payload = .scalarArray 1 size capacity bytes)
+    (typed :
+      resultTyped (.scalar (.uint8 (ByteArray.mk bytes.toArray).validateUTF8.toUInt8))) :
+    ExternalCallRunAt good program runtime projectionIds Contract.byteArrayValidateEntry.external
+      parameterTypes resultTyped [.heap a] state state
+      (.scalar (.uint8 (ByteArray.mk bytes.toArray).validateUTF8.toUInt8)) :=
+  byteArrayReadExternal_callRunAt (indices := [])
+    (value := .int (ByteArray.mk bytes.toArray).validateUTF8.toUInt8.toUInt32) tied includes
+    found payload (fun _ member => absurd member List.not_mem_nil) (fun _ => rfl)
+    (fun _ => ⟨.uint8 _, trivial⟩) typed
+
+/-- **The external call step of a read of two byte arrays.** At every runtime that includes the
+contract `Contract.byteArrayPairEntry symbol resultType read` of a read `read` of two byte arrays
+(`ContractLayer.IncludesOf`), every source call on two byte array objects of the heap with the bytes
+`bytes` and `bytes'` at which `read bytes bytes'` is the C value `value` when the bytes are as many
+as the sizes (`reads`), which keeps the state and returns a result related to `value` at every
+allocation (with `resultTyped` of it), has an `ExternalCallRunAt good` of the contract on the two
+objects, at every list of parameter types and every invariant `good` of the world that gives the
+byte array tie (`tied`): the runtime call returns `value` in the same memory and the same world. -/
+theorem byteArrayPairExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (tied : ∀ {allocation state memory}, good allocation state memory →
+      PayloadTie ByteArrayHeld allocation state memory)
+    {symbol : String} {resultType : Clight.CType} {read : List UInt8 → List UInt8 → Option Value}
+    (includes :
+      ContractLayer.IncludesOf [Contract.byteArrayPairEntry symbol resultType read] runtime ghost)
+    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
+    {state : CertiLean.Runtime.State} {a b : CertiLean.Runtime.Address}
+    {o o' : CertiLean.Runtime.HeapObject} {size capacity size' capacity' : Nat}
+    {bytes bytes' : List UInt8} {value : Value} {result : CertiLean.Runtime.Value}
+    (found : state.heap a = some o) (payload : o.payload = .scalarArray 1 size capacity bytes)
+    (found' : state.heap b = some o')
+    (payload' : o'.payload = .scalarArray 1 size' capacity' bytes')
+    (reads : bytes.length = size → bytes'.length = size' → read bytes bytes' = some value)
+    (related : ∀ allocation : BlockAllocation, allocation.ValueRelation result value)
+    (typed : resultTyped result) :
+    ExternalCallRunAt good program runtime projectionIds
+      (Contract.byteArrayPairEntry symbol resultType read).external parameterTypes resultTyped
+      [.heap a, .heap b] state state result := by
+  intro reserved allocation memory argumentValues relation tie _reservedValid arguments _casted
+  cases arguments with
+  | cons pointer rest =>
+    cases rest with
+    | cons pointer' rest =>
+      cases rest
+      obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
+      obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer'
+      have objectValid := relation.sourceWellFormed.validObjects a o found
+      have objectValid' := relation.sourceWellFormed.validObjects b o' found'
+      rw [CertiLean.Runtime.HeapObject.Valid, payload] at objectValid
+      rw [CertiLean.Runtime.HeapObject.Valid, payload'] at objectValid'
+      exact ⟨_, value, memory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
+        ⟨_, _, bytes, bytes', rfl, tied tie a o found size capacity bytes payload,
+          tied tie b o' found' size' capacity' bytes' payload',
+          reads (objectValid.2.2.2.2.2.trans (Nat.one_mul size))
+            (objectValid'.2.2.2.2.2.trans (Nat.one_mul size')), rfl⟩),
+        BlockAllocation.Extends.refl allocation, Memory.State.PreservesReservedBlocks.refl _ _,
+        relation, tie, related allocation, typed⟩
+
+/-- **The external call step of a Boolean test of two byte arrays** (`ByteArray.decEq`,
+`lean_sarray_dec_eq`, at the equality; `ByteArray.decidableLT`, `lean_byte_array_dec_lt`, at `<`):
+on two tied byte array objects the call returns the test of their bytes as a `uint8_t`.
+`byteArrayPairExternal_callRunAt` at `Contract.byteArrayTestRead test`. -/
+theorem byteArrayTestExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (tied : ∀ {allocation state memory}, good allocation state memory →
+      PayloadTie ByteArrayHeld allocation state memory)
+    {symbol : String} {test : ByteArray → ByteArray → Bool}
+    (includes :
+      ContractLayer.IncludesOf
+        [Contract.byteArrayPairEntry symbol ScalarClight.uint8Type
+          (Contract.byteArrayTestRead test)]
+        runtime ghost)
+    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
+    {state : CertiLean.Runtime.State} {a b : CertiLean.Runtime.Address}
+    {o o' : CertiLean.Runtime.HeapObject} {size capacity size' capacity' : Nat}
+    {bytes bytes' : List UInt8}
+    (found : state.heap a = some o) (payload : o.payload = .scalarArray 1 size capacity bytes)
+    (found' : state.heap b = some o')
+    (payload' : o'.payload = .scalarArray 1 size' capacity' bytes')
+    (typed : resultTyped (.scalar (.uint8
+      (test (ByteArray.mk bytes.toArray) (ByteArray.mk bytes'.toArray)).toUInt8))) :
+    ExternalCallRunAt good program runtime projectionIds
+      (Contract.byteArrayPairEntry symbol ScalarClight.uint8Type
+        (Contract.byteArrayTestRead test)).external
+      parameterTypes resultTyped [.heap a, .heap b] state state
+      (.scalar (.uint8
+        (test (ByteArray.mk bytes.toArray) (ByteArray.mk bytes'.toArray)).toUInt8)) :=
+  byteArrayPairExternal_callRunAt tied includes found payload found' payload' (fun _ _ => rfl)
     (fun _ => ⟨.uint8 _, trivial⟩) typed
 
 end CertiLean.Tactic.Certify.ByteArrayCall
