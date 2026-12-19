@@ -298,6 +298,14 @@ def spineMember (element spines : Expr) : MetaM (Option (Expr × Expr)) := do
     list := tail
   return none
 
+/-- Extract the released code before forgetting tags. Both the final relation and
+the constructor-exit mode follow the code in a closure cases certificate. -/
+def releasedCode (proof : Expr) : MetaM Expr := do
+  let type ← instantiateMVars (← inferType proof)
+  unless type.isAppOfArity ``ClosureCasesReadyOn 29 do
+    throwError "counted: unexpected release certificate {type}"
+  return type.getAppArgs[26]!
+
 /-- The proof of `ClosureCasesReadyWith` at the parameters `parameters` (those of
 `ClosureOwnedBodyReady`) and `applies = false`, or with `spines? = some spines` of
 `ClosureCasesReadyOn` at `applies = false`, no kinded local, no self tail call and the spines
@@ -343,7 +351,7 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
       let noContracts := mkLambda `_ .default (mkConst ``Name)
         (mkApp (mkConst ``Option.none [0]) (mkConst ``Clight.Function))
       pure (parameters ++ #[mkConst ``Bool.false, nilE, mkConst ``Bool.false, spines,
-        noContracts, ← afterDefault ``ClosureCasesReadyOn], ``ClosureCasesReadyOn)
+        noContracts, mkConst ``Bool.false, ← afterDefault ``ClosureCasesReadyOn 1], ``ClosureCasesReadyOn)
     | none => pure (parameters.push (mkConst ``Bool.false), ``ClosureCasesReadyWith)
   let untailed := if spines?.isSome then
       #[mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.false)]
@@ -381,8 +389,7 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
         fun type => do Module.forallMem (mkConst ``FVarId) (← Module.memPredicate type) kept.toList,
         reflOfEquation] nextReady
     unless forgets do return released
-    let releasedArguments := (← instantiateMVars (← inferType released)).getAppArgs
-    let code := releasedArguments[releasedArguments.size - 2]!
+    let code ← releasedCode released
     letReady ``ClosureCasesReadyOn.forget casesParameters
       #[owned, borrowed, roomE, tagged, nilE, keptE, code]
       #[]

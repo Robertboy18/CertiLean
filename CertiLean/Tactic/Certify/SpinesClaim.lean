@@ -30,12 +30,12 @@ open Lean Meta
 open CertiLean.EndToEnd
 open CertiLean.CompCert.V318.Concrete.Runtime
 
-/-- The type `ClosureCasesReadyOn … paps applies kinded tails spines …` (28 arguments, the last
-the index `after`) as `ClosureCasesReadyWith … paps applies …` (its arguments without `kinded`,
+/-- The type `ClosureCasesReadyOn … paps applies kinded tails spines …` (29 arguments, the last
+the exit mode) as `ClosureCasesReadyWith … paps applies …` (its arguments without `kinded`,
 `tails`, `spines` and `contracts`), which is the same type at `kinded = []`, `tails = false`,
 `spines = []` and `contracts = false`; any other type unchanged. -/
 def casesReadyWith (type : Expr) : Expr :=
-  if type.isAppOfArity ``ClosureCasesReadyOn 28 then
+  if type.isAppOfArity ``ClosureCasesReadyOn 29 && type.getAppArgs[28]!.isConstOf ``Bool.false then
     mkAppN (mkConst ``ClosureCasesReadyWith)
       (type.getAppArgs.extract 0 17 ++ type.getAppArgs.extract 21 28)
   else type

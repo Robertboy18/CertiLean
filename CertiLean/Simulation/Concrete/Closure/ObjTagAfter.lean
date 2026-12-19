@@ -217,8 +217,11 @@ theorem ClosureCasesReadyOn.mono_after
         paps applies kinded tails spines contracts owned borrowed room tagged shared body after) :
     ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
       paps applies kinded tails spines contracts owned borrowed room tagged shared body weaker := by
+  generalize he : false = exits at ready ⊢
+  clear he
   revert weaken
   induction ready with
+  | retain path _ ih => exact fun weaken => .retain path (ih weaken)
   | owned ready untailed =>
       intro weaken
       exact .owned (ClosureOwnedBodyReady.mono_after weaken ready) untailed
@@ -282,6 +285,17 @@ theorem ClosureCasesReadyOn.mono_after
   | selfTail allowed site header passed moved =>
       intro weaken
       exact .selfTail allowed site header passed moved
+  | constructorOwned allowed includes setterHeader valueShape reference arguments_eq perm fresh
+      spinesFresh noKinds roomFits _ ih =>
+      intro weaken
+      exact .constructorOwned allowed includes setterHeader valueShape reference arguments_eq
+        perm fresh spinesFresh noKinds roomFits (ih weaken)
+  | returnConstructor allowed includes setterHeader valueShape reference =>
+      intro _
+      exact .returnConstructor allowed includes setterHeader valueShape reference
+  | returnScalar allowed boxHeader literalRefinement valueShape fit objectType =>
+      intro _
+      exact .returnScalar allowed boxHeader literalRefinement valueShape fit objectType
   | ret fvarId =>
       intro weaken
       exact .ret fvarId

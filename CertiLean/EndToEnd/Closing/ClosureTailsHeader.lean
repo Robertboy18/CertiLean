@@ -121,6 +121,71 @@ room)`): `input.function` refines `input.code` from the callers whose arguments 
 `spines` (`ModuleEntryClosureSpinesRefinesTo`). For every program, runtime, code map, function map,
 list `paps` and room.
 -/
+theorem Input.CalleeEntryReady.headerEntryClosureTailsRefinesToExits (exits : Bool) {input : Input}
+    (ready : input.CalleeEntryReady) (body : input.CalleeBody) (inline : input.inlineClosure = true)
+    {globals : GlobalInfo} (keep : Param .impure → Bool) (spines : List (FVarId × List Nat))
+    (room : Nat) (paps : List Name) (applies : Bool)
+    {call :
+      Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+        CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    {code : Name → Value} {functions : Name → Option Clight.Function}
+    (callees :
+      CalleesRun (input.headerProgram inline) (input.headerRuntime inline)
+        Program.GeneratedMainInlineHeader.identifiers.projection code call)
+    (reads :
+      ∀ name arguments state finalState result,
+        call name arguments state finalState result →
+          ∀ fvarId, finalState.read fvarId = state.read fvarId)
+    (results :
+      ∀ {name : Name} {arguments : List CertiLean.Runtime.Value}
+        {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
+        call name arguments state finalState result → result.IsObject)
+    (pointers :
+      ∀ {f : Name} {info : Direct.FunctionInfo}
+        (source :
+          CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
+            (ready.callee body (input.headerProgram inline)
+              (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
+                (input.headerRuntime inline))).directContext
+            LP64ClightContext.context f info)
+        block,
+        (clightModel (input.headerProgram inline)
+            (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
+              (input.headerRuntime inline))).findSymbol source.identifier = some block →
+          code f = .pointer block Offset.zero)
+    (restrict :
+      SelfTailCallsFrom (MatchedApplyClosure call) globals input.declaration input.code
+        (HeapCountsFit room))
+    (bodyReady :
+      ClosureCasesReadyOn input.programCertificate (input.headerProgram inline)
+        (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
+          (input.headerRuntime inline))
+        Program.GeneratedMainInlineHeader.identifiers.projection [input.declaration]
+        ((Source.Model.prims.withApplyClosure (MatchedApplyClosure call)).withPartialApply
+          globals)
+        functions
+        (ready.callee body (input.headerProgram inline)
+          (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
+            (input.headerRuntime inline)))
+        paps applies [] true spines (fun _ => none)
+        ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room [] []
+        input.code (fun _ _ _ _ => True) exits) :
+    ModuleEntryClosureSpinesRefinesTo (input.headerProgram inline)
+      (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
+        (input.headerRuntime inline))
+      Program.GeneratedMainInlineHeader.identifiers.projection globals [input.declaration]
+      input.function input.declaration input.code code keep (fun _ => false) (fun _ => false)
+      spines room true (MatchedApplyClosure call) :=
+  moduleEntryClosureSpinesRefinesTo_tailsExits exits rfl (countedApplicationsRefine callees reads)
+    (MatchedApplyClosure.isObject results) keep (fits := HeapCountsFit room)
+    (fun _ fits => fits)
+    (fun _ _ _ _ primitive => ready.notExtern (Source.Model.Prim.mem_primNames primitive))
+    restrict
+    ⟨⟨ready.callee body _ _, ready.parametersNodup, ready.notExtern⟩, rfl, rfl, rfl, bodyReady,
+      pointers⟩
+    ready.value
+
+/-- Specialize the loop simulation to the original return rules. -/
 theorem Input.CalleeEntryReady.headerEntryClosureTailsRefinesTo {input : Input}
     (ready : input.CalleeEntryReady) (body : input.CalleeBody) (inline : input.inlineClosure = true)
     {globals : GlobalInfo} (keep : Param .impure → Bool) (spines : List (FVarId × List Nat))
@@ -176,14 +241,8 @@ theorem Input.CalleeEntryReady.headerEntryClosureTailsRefinesTo {input : Input}
       Program.GeneratedMainInlineHeader.identifiers.projection globals [input.declaration]
       input.function input.declaration input.code code keep (fun _ => false) (fun _ => false)
       spines room true (MatchedApplyClosure call) :=
-  moduleEntryClosureSpinesRefinesTo_tails rfl (countedApplicationsRefine callees reads)
-    (MatchedApplyClosure.isObject results) keep (fits := HeapCountsFit room)
-    (fun _ fits => fits)
-    (fun _ _ _ _ primitive => ready.notExtern (Source.Model.Prim.mem_primNames primitive))
-    restrict
-    ⟨⟨ready.callee body _ _, ready.parametersNodup, ready.notExtern⟩, rfl, rfl, rfl, bodyReady,
-      pointers⟩
-    ready.value
+  Input.CalleeEntryReady.headerEntryClosureTailsRefinesToExits false ready body inline keep spines room paps
+    applies callees reads results pointers restrict bodyReady
 
 end Closing
 

@@ -134,7 +134,7 @@ def lastIndex (pointed : Bool) (programE runtimeE calleeE : Expr) : MetaM Expr :
 occurrence of the default index replaced. -/
 def reindex (after proof : Expr) : MetaM Expr := do
   let defaults := #[← ownedAfterDefault, ← afterDefault ``ClosureCasesReady,
-    ← afterDefault ``ClosureCasesReadyOn]
+    ← afterDefault ``ClosureCasesReadyOn 1]
   return proof.replace fun sub => if defaults.any (· == sub) then some after else none
 
 /-- The premise `bodyReady` of the owned-calls claim split into the closed calls as
@@ -221,7 +221,7 @@ def casesOwned (pointed cases : Bool) (parameters : Array Expr) (applies : Expr)
   if let some contracts := contracts? then
     return mkAppN (mkConst ``ClosureCasesReadyOn.owned) (parameters ++
       #[applies, ← mkListLit (mkConst ``FVarId) [], mkConst ``Bool.false, ← mkListLit spines [],
-        contracts, after] ++ indices ++
+        contracts, mkConst ``Bool.false, after] ++ indices ++
       #[← if atContracts then pure proof
           else mkAppM ``ClosureOwnedBodyReady.anyNats #[contracts, proof],
         ← mkEqRefl (mkConst ``Bool.false)])
@@ -231,7 +231,7 @@ def casesOwned (pointed cases : Bool) (parameters : Array Expr) (applies : Expr)
   return mkAppN (mkConst ``ClosureCasesReadyOn.owned) (parameters ++
     #[applies, ← mkListLit (mkConst ``FVarId) [], mkConst ``Bool.false, ← mkListLit spines [],
       mkLambda `_ .default (mkConst ``Name)
-        (mkApp (mkConst ``Option.none [0]) (mkConst ``Clight.Function)), after] ++ indices ++
+        (mkApp (mkConst ``Option.none [0]) (mkConst ``Clight.Function)), mkConst ``Bool.false, after] ++ indices ++
       #[← reindex after proof, ← mkEqRefl (mkConst ``Bool.false)])
 
 /-- Runs `k` with a local `refinesAt` of type `type` when it is some, with none otherwise. -/

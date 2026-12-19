@@ -1916,6 +1916,10 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         runtimeText runtime ++ closureUnkeptScope, none⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureOwnedRootsRefines =>
       arguments[1]?.map fun runtime => ⟨#[], runtimeText runtime ++ closureRootsScope, some .layout⟩
+  | `CertiLean.EndToEnd.ScalarWrapperRefines =>
+      arguments[2]?.map fun runtime => ⟨#["ClosureEntryPre on forwarded arguments"],
+        runtimeText runtime ++ " The wrapper initializes scalar constructors and forwards " ++
+          "to a recursive loop under its closure, ownership, spine and reference count conditions.", none⟩
   | `CertiLean.EndToEnd.ClosureWrapperRefines =>
       arguments[1]?.map fun runtime => ⟨#["ClosureEntryPre on forwarded arguments"],
         runtimeText runtime ++ " The wrapper forwards to a recursive loop under its closure, " ++

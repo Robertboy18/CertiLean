@@ -77,7 +77,7 @@ the run is restricted (`restrict`), whose returns are `ClosureCountedRecursiveWi
 whose self tail calls restart by `SelfTailCallee.restartAt_of_callsPre` with the runs of
 `ClosureCasesReadyOn.startRunsAt_of_fits`. For every program.
 -/
-theorem closureCountedCallRunTails
+theorem closureCountedCallRunTailsExits (exits : Bool)
     (checkedProgramInput : program.input = certified.program)
     (applications : CountedApplicationsRefine runtime projectionIds code primitives.applyClosure 0)
     (resultsObjects :
@@ -99,7 +99,7 @@ theorem closureCountedCallRunTails
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions f.callee
         paps applies [] true spines (fun _ => none)
         ((f.callee.declaration.params.toList.filter keep).map Param.fvarId) [] room [] []
-        f.callee.code)
+        f.callee.code (fun _ _ _ _ => True) exits)
     {fits : CertiLean.Runtime.Heap → Prop}
     (fitsRoom :
       ∀ {allocation : BlockAllocation} {source : Runtime.State} {memory : Memory.State},
@@ -151,7 +151,7 @@ theorem closureCountedCallRunTails
       (GeneratedValueType · f.callee.declaration.type) 0 0
       (nonvoidEntries f.callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result := by
-  have knot := startRunsAt_of_fits checkedProgramInput applications resultsObjects f
+  have knot := startRunsAt_of_fitsExits exits checkedProgramInput applications resultsObjects f
     baseContext_eq codePointers keep ready fitsRoom primitiveCalls restrict
   have restricted := restrict _ (fun _ _ _ _ _ closed => closed) arguments state entryState result
     bodyState
@@ -180,7 +180,7 @@ theorem closureCountedCallRunTails
               Source.Model.enter Source.Model.leave name arguments state finalState result ∧
             fits state.heap) })
     (fun entryLocals allocated rootAllocation reserved rootMemory =>
-      ClosureCasesReadyOn.closureCountedRecursiveAt
+      ClosureCasesReadyOn.closureCountedRecursiveExits
         (R := fun name arguments state finalState result =>
             Source.closedCall (rt := Runtime.model primitives) [f.callee.declaration] base
                 Source.Model.enter Source.Model.leave name arguments state finalState result ∧
@@ -256,6 +256,85 @@ theorem closureCountedCallRunTails
       (fun _ _ member => nomatch member), KindedBounded.nil,
       LiveSpines.of_enter f.parameterNamesNodup spined bound⟩
     restricted
+
+/-- Specialize the loop simulation to the original return rules. -/
+theorem closureCountedCallRunTails
+    (checkedProgramInput : program.input = certified.program)
+    (applications : CountedApplicationsRefine runtime projectionIds code primitives.applyClosure 0)
+    (resultsObjects :
+      ∀ {closureValue : Runtime.Value} {values : List Runtime.Value}
+        {state finalState : Runtime.State} {result : Runtime.Value},
+        primitives.applyClosure closureValue values state finalState result → result.IsObject)
+    (f : SelfTailCallee program runtime)
+    (baseContext_eq : f.callee.baseContext = resolved.context runtimeBoundary)
+    {paps : List Name}
+    (codePointers :
+      ∀ {g : Name}, g ∈ paps → ∀ {info : Direct.FunctionInfo}
+        (source :
+          PartialApplicationSourceFunction f.callee.directContext LP64ClightContext.context g info)
+        block, (clightModel program runtime).findSymbol source.identifier = some block →
+          code g = .pointer block Offset.zero)
+    (keep : Param .impure → Bool) {applies : Bool} {spines : List (FVarId × List Nat)}
+    {room : Nat}
+    (ready :
+      ClosureCasesReadyOn certified program runtime projectionIds P primitives functions f.callee
+        paps applies [] true spines (fun _ => none)
+        ((f.callee.declaration.params.toList.filter keep).map Param.fvarId) [] room [] []
+        f.callee.code)
+    {fits : CertiLean.Runtime.Heap → Prop}
+    (fitsRoom :
+      ∀ {allocation : BlockAllocation} {source : Runtime.State} {memory : Memory.State},
+        CountsReady 0 allocation source memory → fits source.heap → CountsFit room source)
+    {base : Source.CallRel (Runtime.model primitives)}
+    (primitiveCalls :
+      ∀ arguments state finalState result,
+        ¬ base f.callee.declaration.name arguments state finalState result)
+    (restrict :
+      ∀ R : Source.CallRel (Runtime.model primitives),
+        (∀ name arguments state finalState result, R name arguments state finalState result →
+          Source.closedCall (rt := Runtime.model primitives) [f.callee.declaration] base
+            Source.Model.enter Source.Model.leave name arguments state finalState result) →
+        ∀ arguments state entryState result bodyState,
+          Simulation.Concrete.Heap.ArgumentsShaped [f.callee.declaration]
+              ⟨fun _ _ => none, fun _ => none⟩ f.callee.declaration.name state.heap arguments →
+            state.HeapBelowNext →
+            bindParams (Runtime.model primitives) f.callee.declaration.params.toList arguments
+                (Source.Model.enter state) = some entryState →
+            Exec (Source.withCall (Runtime.model primitives) R) .empty entryState f.callee.code
+                (.returned result bodyState) →
+              Exec
+                (Source.withCall (Runtime.model primitives)
+                  fun name arguments state finalState result =>
+                    R name arguments state finalState result ∧ fits state.heap)
+                .empty entryState f.callee.code (.returned result bodyState))
+    (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
+    {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
+    {result : Runtime.Value}
+    (entry :
+      CertiLean.Runtime.ArgumentsReady
+        (keptArguments keep f.callee.declaration.params.toList arguments) state true)
+    (spined : ParametersSpines spines state f.callee.declaration.params.toList arguments)
+    (fitsEntry : CountsFit room state)
+    (typed : ParametersTyped f.callee.declaration.params.toList arguments)
+    (bound :
+      bindParams (Runtime.model primitives) f.callee.declaration.params.toList arguments
+        (Source.Model.enter state) = some entryState)
+    (execution :
+      Exec
+        (Source.withCall (Runtime.model primitives)
+          (Source.closedCall (rt := Runtime.model primitives) [f.callee.declaration] base
+            Source.Model.enter Source.Model.leave))
+        .empty entryState f.callee.code (.returned result bodyState)) :
+    CountedClightCallRunAbove above
+      (fun allocation sourceState memory =>
+        EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory)
+      program runtime projectionIds f.callee.lowered.function
+      (GeneratedValueType · f.callee.declaration.type) 0 0
+      (nonvoidEntries f.callee.declaration.params.toList arguments) state
+      (Source.Model.leave state bodyState) result :=
+  closureCountedCallRunTailsExits false checkedProgramInput applications resultsObjects f baseContext_eq
+    codePointers keep ready fitsRoom primitiveCalls restrict above entry spined fitsEntry typed
+    bound execution
 
 end ClosureCasesReadyOn
 

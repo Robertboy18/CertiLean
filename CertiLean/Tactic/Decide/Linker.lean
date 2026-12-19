@@ -68,24 +68,6 @@ def passesAfterMono (manager : Compiler.LCNF.PassManager) :
     | throw "the pass manager of the environment has no pass `saveMono`"
   return manager.monoPassesNoLambda.extract (index + 1) ++ manager.impurePasses
 
-/-- Runs `passes` in their order on the mono-phase declarations `decls`, each pass in its phase
-and followed by the checks that it always runs (`Pass.shouldAlwaysRunCheck`), as
-`Lean.Compiler.LCNF.main` runs the passes of its pass manager; the declarations at the end, which
-must be impure. -/
-def runPasses (passes : Array Compiler.LCNF.Pass) (decls : Array (Compiler.LCNF.Decl .pure)) :
-    Compiler.LCNF.CompilerM (Array (Compiler.LCNF.Decl .impure)) := do
-  let mut state : (pu : Compiler.LCNF.Purity) × Array (Compiler.LCNF.Decl pu) := ⟨.pure, decls⟩
-  for pass in passes do
-    let current := state
-    let decls ← Compiler.LCNF.withPhase pass.phase do
-      current.fst.withAssertPurity pass.phase.toPurity fun h => pass.run (h ▸ current.snd)
-    state := ⟨_, decls⟩
-    Compiler.LCNF.withPhase pass.phaseOut <|
-      Compiler.LCNF.checkpoint pass.name decls pass.shouldAlwaysRunCheck
-  match state with
-  | ⟨.impure, decls⟩ => return decls
-  | ⟨.pure, _⟩ => throwError "the passes after `saveMono` do not end in the impure phase"
-
 /-- The function whose compilation `linkCallee` runs to link `g`: `f` when `g` is the IR wrapper
 `f._boxed` (`Lean.Compiler.LCNF.mkBoxedName f`), of which no module stores a mono-phase
 declaration (the boxing pass of the impure phase adds it to the compilation of `f`,
@@ -129,6 +111,31 @@ def unresolvedReferences (env : Environment) (decl : Compiler.LCNF.Decl .pure) :
         else names.push name
   | .extern _ => #[]
 
+/-- Runs `passes` in their order on the mono-phase declarations `decls`, each pass in its phase
+and followed by the checks that it always runs (`Pass.shouldAlwaysRunCheck`), as
+`Lean.Compiler.LCNF.main` runs the passes of its pass manager; the declarations at the end, which
+must be impure. -/
+def runPasses (passes : Array Compiler.LCNF.Pass) (decls : Array (Compiler.LCNF.Decl .pure)) :
+    Compiler.LCNF.CompilerM (Array (Compiler.LCNF.Decl .impure)) := do
+  let mut state : (pu : Compiler.LCNF.Purity) × Array (Compiler.LCNF.Decl pu) := ⟨.pure, decls⟩
+  for pass in passes do
+    let current := state
+    -- Extraction can introduce new calls after the stored declaration was checked.
+    -- Check the actual input in the environment that will lower it.
+    if pass.phaseOut == .impure then
+      if let ⟨.pure, inputs⟩ := current then
+        for input in inputs do
+          if let some name := (unresolvedReferences (← getEnv) input)[0]? then
+            throwError "{input.name} refers to {name} before {pass.name}, but it is not available"
+    let decls ← Compiler.LCNF.withPhase pass.phase do
+      current.fst.withAssertPurity pass.phase.toPurity fun h => pass.run (h ▸ current.snd)
+    state := ⟨_, decls⟩
+    Compiler.LCNF.withPhase pass.phaseOut <|
+      Compiler.LCNF.checkpoint pass.name decls pass.shouldAlwaysRunCheck
+  match state with
+  | ⟨.impure, decls⟩ => return decls
+  | ⟨.pure, _⟩ => throwError "the passes after `saveMono` do not end in the impure phase"
+
 /-- The constants that the IR body `body` applies (`Lean.IR.Expr.fap`) or partially applies
 (`Lean.IR.Expr.pap`), in order, with repetitions. -/
 partial def irConstants : IR.FnBody → Array Name
@@ -150,11 +157,12 @@ def closedTermForm : Name → Bool
 
 /-- Adds to the closed-term cache of the environment (`Lean.cacheClosedTermName`) the closed terms
 that the compiled function `g` reads in the IR that `source` stores (`Lean.IR.findEnvDecl`),
-directly or through the closed terms they read, under the expressions of their stored mono-phase
+directly or through the closed terms they read, when the current environment can resolve them,
+under the expressions of their stored mono-phase
 declarations, at most `limit` of them. Closed-term extraction keys its cache by these
-expressions (`Lean.Compiler.LCNF.Code.toExpr`) and the cache is not stored with a module, so
-after this the extraction from the stored mono-phase declaration of `g` reads the same closed
-terms as the compilation of its module, and Lean's C emitter takes them for closed terms
+expressions (`Lean.Compiler.LCNF.Code.toExpr`) and the cache is not stored with a module. Lean
+can extract unavailable closed terms afresh and the usual declaration comparisons still apply.
+The C emitter recognizes the reused names as closed terms
 (`Lean.isClosedTermName`). -/
 def cacheClosedTerms (source : Environment) (g : Name) (limit : Nat := 256) : CoreM Unit := do
   let mut pending := ((IR.findEnvDecl source g).map fun
@@ -169,7 +177,12 @@ def cacheClosedTerms (source : Environment) (g : Name) (limit : Nat := 256) : Co
     let some stored := Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt c | continue
     let .code code := stored.value | continue
     unless stored.params.isEmpty do continue
-    modifyEnv fun env => cacheClosedTermName env code.toExpr c
+    -- A module can share a closed term with a private declaration of another
+    -- function. Reuse the name only when the lowering environment can call it.
+    let dest ← getEnv
+    if (Compiler.LCNF.getDeclCore? dest Compiler.LCNF.monoExt c).isSome ||
+        (Compiler.LCNF.getSigCore? dest Compiler.LCNF.impureSigExt c).isSome then
+      modifyEnv fun env => cacheClosedTermName env code.toExpr c
     if let some (.fdecl (body := body) ..) := IR.findEnvDecl source c then
       pending := pending ++ irConstants body
 

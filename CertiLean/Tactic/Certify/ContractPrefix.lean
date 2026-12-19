@@ -202,7 +202,7 @@ def prefixReady (parameters : Array Expr) (owned borrowed room tagged shared aft
   for step in steps.reverse, owned in (owneds.extract 0 steps.size).reverse do
     match step with
     | .natural declaration next literal =>
-      proof ← letReady ``ClosureCasesReadyOn.natural parameters
+      proof ← letReady ``ClosureCasesReadyOn.natural (parameters.push (mkConst ``Bool.false))
         #[after, owned, borrowed, room, tagged, shared, declaration, next, literal]
         #[] #[literalHeader, fun _ => pure (mkApp (mkConst ``prims_withPartialApply_literalRefinement) globals),
           reflOfEquation, mkDecideProof, reflOfEquation, mkDecideProof, mkDecideProof,

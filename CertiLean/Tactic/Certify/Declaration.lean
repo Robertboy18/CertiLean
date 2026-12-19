@@ -228,7 +228,7 @@ def nonvoidClaims : List Name :=
     ``ModuleEntryClosureSpinesReachedRefines, ``ModuleEntryClosureCountedReachedRefines,
     ``ModuleEntryClosureOwnedUnkeptRefines, ``ModuleEntryClosureSpinesUnkeptRefines,
     ``ModuleEntryClosureOwnedRootsRefines, ``ModuleEntryClosureSpinesRootsRefines,
-    ``ClosureWrapperRefines, ``ArrayCallRefines,
+    ``ClosureWrapperRefines, ``ScalarWrapperRefines, ``ArrayCallRefines,
     ``ArrayCallRefinesAt, ``ArrayModuleCallRefines, ``ArrayModuleCallRefinesAt,
     ``CountedArrayCallRefines, ``CountedArrayModuleCallRefines, ``ArrayGroundCallRefines,
     ``ArrayStaticCallRefines, ``ArrayGroundStringInitialRuns, ``ArrayGroundValueInitialRuns,

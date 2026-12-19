@@ -60,6 +60,37 @@ Compare the scope of each new theorem with the original before counting a gain.
    `cases + closureApplication + rc`. Across Init and Std the same combination occurs 154 times.
    Measure the inner operations and callers separately. The public pages omit precise call edges.
 
+## Targeted recheck on Lean 4.37.0
+
+The December 18 recheck covered every published red row with exactly one of the
+three label combinations below. It selected the reported refinement for each function
+and collected its axioms. The 417 proofs use only `propext`, `Classical.choice` and
+`Quot.sound`. These counts keep the published snapshot above unchanged.
+
+| Published labels | Mode | No listed premises | With premises | Rejected | Timed out | Total |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `cases + closureApplication + rc` | direct | 17 | 82 | 55 | 0 | 154 |
+| `closureApplication + rc` | direct | 3 | 8 | 8 | 0 | 19 |
+| `otherModuleCall` | `with_imports` | 20 | 287 | 486 | 1 | 794 |
+
+Direct checks use the recorded file. `with_imports` checks a file with imported
+callees recompiled into it. Of the 532 tree-map and tree-set rows in that group,
+260 produced conditional proofs. `Std.Http.Trailer.merge` hit the default heartbeat limit.
+
+“No listed premises” uses the [claim reporter](../CertiLeanCertify/Claim.lean).
+The theorem still has its stated runtime and input scope. For example, the 20 direct
+proofs in that column are about calls with owned roots. A refinement alone establishes
+neither termination nor a proof of an arbitrary Lean proposition.
+
+A separate direct check of the 874 rows labeled only `OnceStatics.Warm` looked for
+newly generated declarations in the elaboration environment. It found 89
+`refines_initial_closed` proofs (84 `ContractOnceClosedCellRuns`, three
+`ContractOnceClosedCellRunsAt` and two `OnceObjectInitialRefines`). Seven rows
+produced a nested claim and three a static claim. Another 686 produced other
+refinements, including 637 `OnceCallRefines`. The checker rejected 56 rows and
+33 timed out. These initialization claims keep the runtime and memory conditions
+in their statements.
+
 ## Reproduce the count
 
 From the repository root, with Python 3, run the following against a separate checkout of the site.

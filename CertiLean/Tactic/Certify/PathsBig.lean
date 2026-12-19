@@ -543,7 +543,7 @@ profile and call table of the context (the call and freshness checks by the kern
 `owned` of `leafReady`. -/
 partial def natReady (context : NatContext) (after owned borrowed : Expr) (room : Nat)
     (tagged : Expr) (tree : NatTree) : TermElabM Expr := do
-  let parameters := context.cases
+  let parameters := context.cases.push (mkConst ``Bool.false)
   let nilE ← mkListLit (mkConst ``FVarId) []
   let roomE := mkNatLit room
   let includes ← closureDataIncludes (← Term.exprToSyntax context.program) true context.owned[9]?
@@ -587,8 +587,7 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
           #[after, owned, borrowed, roomE, keptE, nilE, objectId, check, next] terms memberProofs
           nextReady
     unless forgets do return released
-    let releasedArguments := (← instantiateMVars (← inferType released)).getAppArgs
-    let code := releasedArguments[releasedArguments.size - 2]!
+    let code ← releasedCode released
     letReady ``ClosureCasesReadyOn.forget parameters
       #[after, owned, borrowed, roomE, tagged, nilE, keptE, code]
       #[]
@@ -619,7 +618,7 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
     let nextReady ← bigReady context (letFVarId declaration) after owned borrowed room tagged big
     let (profileHeader, base) ← context.profileBase
     let index ← natSubIndex context declaration next
-    letReady ``ClosureCasesReadyOn.natSub_of_check parameters
+    letReady ``ClosureCasesReadyOn.natSub_of_check context.cases
       #[after, owned, borrowed, roomE, tagged, nilE, declaration, next, values, profileHeader,
         base, context.profile, context.module, mkNatLit index] #[]
       #[reflOfEquation, reflOfEquation, reflOfEquation, reflOfEquation,
@@ -662,7 +661,7 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
   | .contractLet declaration next function rest =>
     let nextReady ← ready owned borrowed room tagged rest
     let (profileHeader, base) ← context.profileBase
-    letReady ``ClosureCasesReadyOn.contractLet_of_check parameters
+    letReady ``ClosureCasesReadyOn.contractLet_of_check context.cases
       #[owned, borrowed, roomE, tagged, nilE, declaration, next, after, profileHeader, base,
         context.profile, context.module] #[]
       #[reflOfEquation, reflOfEquation, kernelTrueEq s!"the call check of {function}",

@@ -17,7 +17,8 @@ open CertiLean.EndToEnd
 /-- Validate one forwarding call followed by a return. Only the target belongs to the
 closed module, so its call index is zero. The wrapper uses the same header and
 closure runtime as the target. The validator checks the emitted call and return. -/
-private def wrapperBodyReady (input ready member memberReady inlineProof applyClosure : Expr) (name : Name) :
+private def wrapperBodyReady (input ready member memberReady inlineProof applyClosure : Expr) (name : Name)
+    (writes : Nat) :
     MetaM (Expr × Expr × Expr) := do
   let certificate := mkApp (mkConst ``Closing.Input.programCertificate) input
   let program := mkApp2 (mkConst ``Closing.Input.headerProgram) member inlineProof
@@ -42,7 +43,7 @@ private def wrapperBodyReady (input ready member memberReady inlineProof applyCl
     (← mkListLit (mkApp2 (mkConst ``CallTarget) program functions) (targets program))
   let top ← Module.generatedCalleeE true input ready program runtime
   let code := mkApp (mkConst ``Closing.Input.code) input
-  let witness ← Body.witnessExpr (.call 0 .leaf)
+  let witness ← Body.witnessExpr (Nat.repeat .value writes (.call 0 .leaf))
   let valid ← mkAppM ``BodyModule.validate #[profile, table, declarations, top, witness, code]
   let type ← mkAppM ``CalleeBodyReady
     #[certificate, program, runtime, ids, declarations, prim, functions, top, code]
@@ -55,13 +56,40 @@ end CertiLean.Tactic.Certify
 namespace CertiLean.Tactic.Certify.Forward
 open Lean Meta Elab Compiler.LCNF CertiLean.EndToEnd
 
+/-- Skip only scalar constructor bindings. The emitted-body validator later checks
+each binding, including the tag bound and object type. -/
+private partial def forwardingTarget? : Code .impure → Option Name
+  | .let d rest => do
+    match d.value with
+    | .ctor info _ => guard info.isScalar; forwardingTarget? rest
+    | .fap target _ =>
+      let .return x := rest | none
+      guard (x == d.fvarId)
+      return target
+    | _ => none
+  | _ => none
+
+/-- Recover the exact bindings from the checked input. The result reconstructs
+the code for the kernel equality and determines the number of value witnesses. -/
+private partial def initializers (code : Expr) : MetaM (Expr × Nat × Expr × Expr) := do
+  let (``Code.let, #[_, d, next]) := (← Body.kernelWhnf code).getAppFnArgs
+    | throwError "expected let"
+  let v := mkApp2 (mkConst ``LetDecl.value) (mkConst ``Purity.impure) d
+  if let (``LetValue.ctor, #[_, info, args, _]) := (← Body.kernelWhnf v).getAppFnArgs then
+    let (rest, n, call, result) ← initializers next
+    let step := mkAppN (mkConst ``ForwardScalars.step)
+      #[d, info, args, ← mkEqRefl v, ← mkEqRefl (mkConst ``Bool.true), rest]
+    return (step, n + 1, call, result)
+  let (``Code.return, #[_, x]) := (← Body.kernelWhnf next).getAppFnArgs
+    | throwError "expected return"
+  return (mkConst ``ForwardScalars.done, 0, d, x)
+
 /-- Screen recordings before evaluating the inline header. Only a direct call
 returning the helper's result can use the singleton validation witness. -/
 def candidate? (f : Name) (recording : Recording) : Option (Name × Nat) := do
   let outer ← recording.localDeclarations.find? (·.name == f)
-  let .code code@(.let d (.return x)) := outer.value | none
-  guard (x == d.fvarId)
-  let .fap target _ := d.value | none
+  let .code code := outer.value | none
+  let target ← forwardingTarget? code
   guard (target != f)
   let inner ← recording.localDeclarations.find? (·.name == target)
   let .code body := inner.value | none
@@ -133,13 +161,10 @@ def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified
       let ready := mkConst (ns ++ `ready)
       let memberReady := mkConst loop.readyName
       let a := claimType.getAppArgs
-      let (functions, lookup, bodyReady) ← wrapperBodyReady input ready member memberReady
-        (mkConst (inner ++ `inline_closure)) a[15]! g
       let code := mkApp (mkConst ``Closing.Input.code) input
-      let (``Code.let, #[_, d, next]) := (← Body.kernelWhnf code).getAppFnArgs
-        | throwError "expected let"
-      let (``Code.return, #[_, x]) := (← Body.kernelWhnf next).getAppFnArgs
-        | throwError "expected return"
+      let (init, writes, d, x) ← initializers code
+      let (functions, lookup, bodyReady) ← wrapperBodyReady input ready member memberReady
+        (mkConst (inner ++ `inline_closure)) a[15]! g writes
       let v := mkApp2 (mkConst ``LetDecl.value) (mkConst ``Purity.impure) d
       let (``LetValue.fap, #[_, _, args, _]) := (← Body.kernelWhnf v).getAppFnArgs
         | throwError "expected full application"
@@ -148,7 +173,9 @@ def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified
       let sameBase ← mkEqRefl (← mkAppM ``CertiLean.CompCert.V318.Concrete.Runtime.GeneratedCallee.baseContext #[top])
       -- Reuse the checked runtime and ownership policy, replacing the four
       -- loop-specific declaration arguments by the two checked inputs.
-      let applied := mkAppN (mkConst ``Closing.Input.LineCalleeReady.closureWrapper)
+      let rule := if writes == 0 then mkConst ``Closing.Input.LineCalleeReady.closureWrapper
+        else mkApp (mkConst ``Closing.Input.LineCalleeReady.scalarWrapper) init
+      let applied := mkAppN rule
         (#[input, member, ready, memberReady] ++ a.extract 0 4 ++ a.extract 8 16 ++
           #[claim, checked, functions, lookup, bodyReady, d, args, x, ← mkEqRefl code,
             ← mkEqRefl v, sameBase, pointers])

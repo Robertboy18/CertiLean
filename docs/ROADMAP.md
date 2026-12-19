@@ -57,14 +57,21 @@ single class can cover several calls.
   `negOf` on integers under runtime contracts. Extend the coverage of external calls and prove the
   remaining runtime contracts. Check the scope reported for callers that combine arithmetic with once reads.
 - **Reference counting.** `LineModuleWord.lean` now certifies `pickSome` via `CoveredEntryRefines`.
-  [The wrapper route](../CertiLean/Tactic/Certify/ClosureForward.lean) certifies `List.any`,
-  `List.all`, `List.elem` and `List.contains` by reusing the recursive helper proof.
-  It checks the emitted call and return. Proving the closure, ownership, count and
-  shape conditions for the forwarded arguments remains open.
-  `List.find?` also needs support for the predicate call inside its loop.
-  [Retaining fields](../CertiLean/Runtime/RefCount/Retain.lean) accounts for aliases
-  when releasing a constructor. The remaining `Std.Time` cases need the member call
-  to establish the returned constructor's shape and the counts of its numeric fields.
+  [The wrapper route](../CertiLean/Tactic/Certify/ClosureForward.lean) checks the emitted
+  call and return using the recursive helper's proof. It handles scalar switches in tree
+  searches, [borrowed projections](../CertiLean/Simulation/Concrete/Closure/Borrow.lean)
+  in `List.isSublist` and constructor returns in `List.find?` and `List.lookup`.
+  A loop may transfer owned fields into a new constructor before a tail call.
+  A wrapper can initialize scalar arguments before calling that loop, as in
+  `Std.DTreeMap.Internal.Impl.getEntryGE?`. To check a caller that projects the
+  result, the loop proof still needs to describe the returned constructor and its fields.
+  The caller still has to establish the closure, ownership, count and shape conditions.
+  For `Std.Time`, the [member checker](../CertiLean/Runtime/Contract/NumericReturn.lean)
+  proves the shape of a fresh numeric constructor. The [release rule](../CertiLean/Simulation/Concrete/Heap/RetainedDec.lean)
+  handles aliased fields. The [caller proof](../CertiLean/Simulation/Concrete/Heap/RetainedFields.lean)
+  connects projections and increments to the release. The [suffix rule](../CertiLean/Simulation/Concrete/Heap/RetainedSuffix.lean)
+  passes the retained numeric locals to the counted checker. The tactic still needs to
+  establish ownership and counts at entry and construct the remaining site proofs.
 - **Join points and jumps on the validator routes.** The framed steps exist. *Done when* the `jp` and `jmp` exemptions
   of the coverage inventory (`tests/CertiLeanTest/Coverage/Inventory.lean`) are gone.
 - **Object fields.** The inline header certifies `fstOf` with zero increment headroom

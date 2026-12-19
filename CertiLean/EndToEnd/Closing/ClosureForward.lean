@@ -81,4 +81,71 @@ theorem Closing.Input.LineCalleeReady.closureWrapper
         (target := memberReady.callee program runtime) (callee := ready.callee program runtime)
         sameBase _)) block found) bodyReady shape target typed bound order pre execution
 
+/-- A wrapper that initializes scalar arguments before calling a closure loop. Check ownership
+and spine conditions on the arguments forwarded by the wrapper in call order.
+The Clight call preserves the counts and the closure heap relation. -/
+def ScalarWrapperRefines (init : ForwardScalars) (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
+    (ids : ProjectionHeaderClight.Identifiers) (globals : GlobalInfo)
+    (input member : Closing.Input) (args : Array (Arg .impure)) (code : Name → Value)
+    (keep tagged shared : Param .impure → Bool) (spines : List (FVarId × List Nat))
+    (room : Nat) (closures : Bool)
+    (applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
+      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) : Prop :=
+  let prim := (Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals
+    [member.declaration]
+  ∀ arguments state entryState result bodyState forwarded,
+    ParametersTyped input.declaration.params.toList arguments →
+    bindParams (CertiLean.Runtime.model prim) input.declaration.params.toList arguments
+      (Source.Model.enter state) = some entryState →
+    Source.Readback.evalArgs? (CertiLean.Runtime.model prim) (init.frame entryState) args.toList =
+      some forwarded →
+    ClosureEntryPre member.declaration.params.toList keep tagged shared spines room closures
+      forwarded state →
+    Exec (CertiLean.Runtime.model prim) .empty entryState input.code (.returned result bodyState) →
+    ClightCallRunAt (WithCounts 0 fun allocation source memory =>
+        EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
+      program runtime ids input.function (GeneratedValueType · input.declaration.type)
+      (nonvoidEntries input.declaration.params.toList arguments) state
+      (Source.Model.leave state bodyState) result
+
+/-- Check the initialized wrapper with the same callee certificate as direct forwarding.
+The line checks supply the generated wrapper, the callee's code and its C arity.
+The shared base context lets both bodies use the same code pointers. -/
+theorem Closing.Input.LineCalleeReady.scalarWrapper (init : ForwardScalars)
+    (input member : Closing.Input)
+    (ready : input.LineCalleeReady) (memberReady : member.LineCalleeReady)
+    {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {ids : ProjectionHeaderClight.Identifiers} {globals : GlobalInfo} {code : Name → Value}
+    {keep tagged shared : Param .impure → Bool} {spines : List (FVarId × List Nat)}
+    {room : Nat} {closures : Bool}
+    {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
+      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (claim : ModuleEntryClosureSpinesRefinesTo program runtime ids globals [member.declaration]
+      member.function member.declaration member.code code keep tagged shared spines room closures
+      applyClosure)
+    (checked : program.input = input.programCertificate.program)
+    {functions : Name → Option Clight.Function}
+    (lookup : functions member.declaration.name = some member.function)
+    (bodyReady : CalleeBodyReady input.programCertificate program runtime ids [member.declaration]
+      ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
+      functions (ready.callee program runtime) input.code)
+    {decl : LetDecl .impure} {args : Array (Arg .impure)} {x : FVarId}
+    (shape : input.code = init.wrap (.let decl (.return x)))
+    (target : decl.value = .fap member.declaration.name args)
+    (sameBase : (memberReady.callee program runtime).baseContext =
+      (ready.callee program runtime).baseContext)
+    (pointers : ∀ {f : Name} {info : Direct.FunctionInfo}
+      (source : PartialApplicationSourceFunction member.directContext LP64ClightContext.context f info)
+      block, (clightModel program runtime).findSymbol source.identifier = some block →
+        code f = .pointer block Offset.zero) :
+    ScalarWrapperRefines init program runtime ids globals input member args code keep tagged shared
+      spines room closures applyClosure := by
+  intro arguments state entryState result bodyState forwarded typed bound order pre execution
+  exact claim.wrapperScalars init (List.mem_singleton_self _) (by simp)
+    memberReady.value memberReady.notExtern lookup memberReady.parameters_length checked
+    (ready.callee program runtime) rfl (fun {_ _} source block found =>
+      pointers (source.transport (GeneratedCallee.requireFunction_directContext_eq
+        (target := memberReady.callee program runtime) (callee := ready.callee program runtime)
+        sameBase _)) block found) bodyReady shape target typed bound order pre execution
+
 end CertiLean.EndToEnd

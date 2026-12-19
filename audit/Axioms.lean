@@ -63,7 +63,7 @@ lake build CertiLean CertiLeanTest
 lake env lean audit/Axioms.lean
 ```
 
-The command checks 10472 declarations: each must exist
+The command checks 10508 declarations: each must exist
 and depend on no axiom other than `propext`, `Classical.choice` and
 `Quot.sound`. It fails with every deviation (through
 `CertiLean.Tactic.Axioms.assertAxioms`) and otherwise reports the number of
@@ -1487,6 +1487,38 @@ def targets : Array Name := #[
   `CertiLean.Runtime.heapCount_eq_zero_of_tagged,
   `CertiLean.Runtime.KeptFields.of_tagged,
   `CertiLean.Runtime.KeptFields.of_heap_eq,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyOn.closureCountedRecursiveExits,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyOn.startRunsAt_of_fitsExits,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyOn.closureCountedCallRunTailsExits,
+  `CertiLean.EndToEnd.Closing.moduleEntryClosureSpinesRefinesTo_tailsExits,
+  `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerEntryClosureTailsRefinesToExits,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BorrowedFrom.projection,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BorrowedFrom.increment,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BorrowedFrom.restore,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BorrowedFrom.release,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BorrowedFrom.applyClosure,
+  `CertiLean.CompCert.V318.Concrete.Runtime.RetainedDrops.dropsBig,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.retainedDec,
+  `CertiLean.Runtime.numericConstructor_of_allocation,
+  `CertiLean.Runtime.NumericReturn.last_sound,
+  `CertiLean.Runtime.NumericReturn.sound,
+  `CertiLean.Runtime.NumericReturn.closedCall,
+  `CertiLean.Runtime.State.NumericConstructor.start,
+  `CertiLean.Runtime.RetainedPrefix.step,
+  `CertiLean.Runtime.RetainedPrefix.cascade,
+  `CertiLean.Runtime.RetainedPrefix.dropNumeric,
+  `CertiLean.Runtime.RetainedPrefix.released,
+  `CertiLean.Runtime.RetainedPrefix.decrementKept,
+  `CertiLean.Runtime.RetainedPrefix.stepOfFit,
+  `CertiLean.CompCert.V318.Concrete.Runtime.Retaining.ofCovered,
+  `CertiLean.CompCert.V318.Concrete.Runtime.Retaining.afterNumeric,
+  `CertiLean.CompCert.V318.Concrete.Runtime.Retaining.finish,
+  `CertiLean.CompCert.V318.Concrete.Runtime.Retaining.step,
+  `CertiLean.CompCert.V318.Concrete.Runtime.Retaining.split_sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedProjectionInc,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedFields,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CountedSites.of_dropsBig,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedFieldsOnDrops,
   `CertiLean.Runtime.KeptFields.retain,
   `CertiLean.Runtime.ReleaseReady.keptFields,
   `CertiLean.Runtime.KeptFields.tail,
@@ -8840,6 +8872,10 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefinesTo.callsRefineAt,
   `CertiLean.EndToEnd.exec_closureEntryCalls_of_wrapper,
   `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefinesTo.wrapper,
+  `CertiLean.EndToEnd.ForwardScalars.heap_next,
+  `CertiLean.EndToEnd.ForwardScalars.restrict,
+  `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefinesTo.wrapperScalars,
+  `CertiLean.EndToEnd.Closing.Input.LineCalleeReady.scalarWrapper,
   `CertiLean.EndToEnd.Closing.Input.LineCalleeReady.closureWrapper,
   `CertiLean.EndToEnd.ClosureEntryPre.forwarded,
   `CertiLean.EndToEnd.ClosureHeapPlaced.of_world,
