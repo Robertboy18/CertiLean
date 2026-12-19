@@ -118,11 +118,15 @@ Every result is at one of three levels, and we count them separately (`CertiLean
 | --- | --- |
 | `certified_decide +fast` | Lean decision → rewriting and kernel reduction → proof of the proposition |
 | `certified_decide` | Lean decision → compiler → emitted C → Clight certificates → proof of the proposition |
+| [`certified_decide [complete=true]`](MetaAsm/README.md) | Clight decision → supplied Meta C entry and checked compilation → proposition and x86-64 exit status 1 |
 | [`CertiLean.computes`](Asm/README.md) | Supported Lean function → level 3 proof → Clight agreement → CompCert4Lean → x86-64 assembly behavior |
 
-The [assembly proof](#down-to-assembly) is separate. Neither tactic runs that step.
+The ordinary build skips both [assembly packages](#down-to-assembly). In `MetaAsm/`,
+import `CertiLeanMeta.Decision` to enable `[complete=true]`. The tactic requires a
+scalar return proof and a `MetaAsm.Entry` instance for the exact generated input.
+It fails if either is missing. Generating that entry automatically remains open.
 
-For a closed proposition `p`, both tactics start with `decide p`. In Lean 4.37.0,
+For a closed proposition `p`, the decision procedures start with `decide p`. In Lean 4.37.0,
 [`native_decide`](https://github.com/leanprover/lean4/blob/8ace68f13a4e75a6379035dc8cb6366221ca8c1d/src/Lean/Meta/Native.lean#L37-L87)
 runs compiled code. On success it adds an axiom stating that the expression evaluates to `true`.
 
