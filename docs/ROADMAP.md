@@ -57,11 +57,10 @@ single class can cover several calls.
   `negOf` on integers under runtime contracts. Extend the coverage of external calls and prove the
   remaining runtime contracts. Check the scope reported for callers that combine arithmetic with once reads.
 - **Reference counting.** `LineModuleWord.lean` now certifies `pickSome` via `CoveredEntryRefines`.
-  [The forwarding theorem](../CertiLean/EndToEnd/Closing/ClosureWrapper.lean) lets a wrapper
-  reuse a loop certificate when its evaluated arguments meet the callee's ownership,
-  count and shape conditions. For `List.any`, `List.all`, `List.elem` and `List.contains`,
-  the generated loops have conditional refinement proofs. The tactic still needs to
-  select the helper from the recording and establish the wrapper premises.
+  [The wrapper route](../CertiLean/Tactic/Certify/ClosureForward.lean) certifies `List.any`,
+  `List.all`, `List.elem` and `List.contains` by reusing the recursive helper proof.
+  It checks the emitted call and return. Proving the closure, ownership, count and
+  shape conditions for the forwarded arguments remains open.
   `List.find?` also needs support for the predicate call inside its loop.
   [Retaining fields](../CertiLean/Runtime/RefCount/Retain.lean) accounts for aliases
   when releasing a constructor. The remaining `Std.Time` cases need the member call

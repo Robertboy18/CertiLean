@@ -1916,6 +1916,10 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         runtimeText runtime ++ closureUnkeptScope, none⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureOwnedRootsRefines =>
       arguments[1]?.map fun runtime => ⟨#[], runtimeText runtime ++ closureRootsScope, some .layout⟩
+  | `CertiLean.EndToEnd.ClosureWrapperRefines =>
+      arguments[1]?.map fun runtime => ⟨#["ClosureEntryPre on forwarded arguments"],
+        runtimeText runtime ++ " The wrapper forwards to a recursive loop under its closure, " ++
+          "ownership, spine and reference count conditions.", none⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureSpinesRootsRefines =>
       arguments[1]?.map fun runtime => ⟨#["ParametersSpines entry"],
         runtimeText runtime ++ closureRootsScope, some .layout⟩
@@ -2249,6 +2253,11 @@ def namedRunPremises (type : Expr) : Array String := Id.run do
   while true do
     let .forallE _ domain body _ := rest | break
     let domain := domain.consumeMData
+    -- The counted closure route pairs readiness with count preservation only
+    -- when the application has a remaining increment budget.
+    if domain.isAppOfArity ``And 2 &&
+        domain.appArg!.isAppOf ``CertiLean.CompCert.V318.Concrete.Runtime.ApplicationsKeepCounts then
+      premises := premises.push "ApplicationsKeepCounts"
     if domain.isAppOf ``CertiLean.EndToEnd.Closing.SelfTailCallsFrom then
       let room := domain.getAppArgs.back?.bind fun fits =>
         if fits.consumeMData.isAppOfArity ``CertiLean.EndToEnd.Closing.HeapCountsFit 1 then

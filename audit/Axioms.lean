@@ -63,7 +63,7 @@ lake build CertiLean CertiLeanTest
 lake env lean audit/Axioms.lean
 ```
 
-The command checks 10471 declarations: each must exist
+The command checks 10472 declarations: each must exist
 and depend on no axiom other than `propext`, `Classical.choice` and
 `Quot.sound`. It fails with every deviation (through
 `CertiLean.Tactic.Axioms.assertAxioms`) and otherwise reports the number of
@@ -8840,6 +8840,7 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefinesTo.callsRefineAt,
   `CertiLean.EndToEnd.exec_closureEntryCalls_of_wrapper,
   `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefinesTo.wrapper,
+  `CertiLean.EndToEnd.Closing.Input.LineCalleeReady.closureWrapper,
   `CertiLean.EndToEnd.ClosureEntryPre.forwarded,
   `CertiLean.EndToEnd.ClosureHeapPlaced.of_world,
   `CertiLean.EndToEnd.ClosureCallerReady.of_world,

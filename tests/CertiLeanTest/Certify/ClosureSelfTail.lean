@@ -23,9 +23,8 @@ A body that applies a closure parameter and then calls itself in tail position i
 * `allTwice` applies its closure parameter again after its own call, which is not in tail
   position: the body is no loop, and the counted closure route certifies it, its own call being
   a call like any other. It marks the boundary of the self tail case.
-* `AL.containsR` is the loop of `elemLike` over an association list with erased type parameters:
-  its body is the auxiliary `AL.containsR._redArg`, which the public function calls, and the call
-  of a member of its module from such a wrapper is not certified yet.
+* `AL.containsR` forwards to the recursive loop `AL.containsR._redArg` after erasure.
+  Its certificate checks the public call under the loop entry conditions.
 * The premise `ApplicationsKeepFrameShapes` of the self tail claim has an instance: the matched
   applications of the call relation without calls (`MatchedApplyClosure.keepsFrameShapes`).
 -/
@@ -58,10 +57,6 @@ def AL.containsR (beq : α → α → Bool) (a : α) : AL α β → Bool
   | .nil => false
   | .cons k _ l => beq k a || l.containsR beq a
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of
-CertiLean.Tactic.ClosureSelfTailTests.AL.containsR
--/
 #guard_msgs (substring := true, whitespace := lax, drop warning, all) in
 certilean AL.containsR
 

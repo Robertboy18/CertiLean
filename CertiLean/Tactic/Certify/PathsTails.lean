@@ -53,8 +53,10 @@ def tailsNext (head : Expr) : MetaM (Array Expr) := do
   | _ => return #[]
 
 /-- The `let` declarations of every path of the body `code`, in order, and the largest sum of the
-counts of the increments `inc x n c false` of a path (`tailsRoom`). -/
-partial def tailsLets (code : Expr) : MetaM (Array Expr × Nat) := do
+counts of the increments `inc x n c false` of a path. Track the smallest number
+of increments spent before an application so we only require count preservation
+when a closure call has room left to preserve. -/
+partial def tailsBudget (code : Expr) (spent : Nat) : MetaM (Array Expr × Nat × Option Nat) := do
   let head ← Body.kernelWhnf code
   let declarations := match head.getAppFnArgs with
     | (``Code.let, #[_, declaration, _]) => #[declaration]
@@ -65,13 +67,23 @@ partial def tailsLets (code : Expr) : MetaM (Array Expr × Nat) := do
         | throwError "tails: an increment by a count that is not a literal"
       pure value
     | _ => pure 0
+  let mut first := none
+  for declaration in declarations do
+    let value := mkApp2 (mkConst ``LetDecl.value) (mkConst ``Purity.impure) declaration
+    if (← Body.kernelWhnf value).isAppOf ``LetValue.fvar then first := some spent
   let mut found := declarations
   let mut room := 0
   for next in ← tailsNext head do
-    let (lets, nextRoom) ← tailsLets next
+    let (lets, nextRoom, nextFirst) ← tailsBudget next (spent + count)
+    if let some used := nextFirst then first := some (min used (first.getD used))
     found := found ++ lets
     room := max room nextRoom
-  return (found, count + room)
+  return (found, count + room, first)
+
+/-- The declarations and maximum increment budget over all branches. -/
+def tailsLets (code : Expr) : MetaM (Array Expr × Nat) := do
+  let (lets, room, _) ← tailsBudget code 0
+  return (lets, room)
 
 /-- The name of the local `fvarId`. -/
 def tailsName (fvarId : Expr) : MetaM Name := do
@@ -301,10 +313,12 @@ partial def tailsReady (setup : TailsSetup) (owned borrowed : Expr) (room : Nat)
         | throwError "tails: unexpected statement of {block}"
       let live ← sourceProof discriminant owned borrowed liveType
       return ← tailsCasesReady (mkAppN block #[live, setup.layer]) 3 armProofs
-    if ← Body.kernelTrue
-        (mkApp (mkConst ``EmitC.SemanticBridge.caseAlternativesUseSwitch) alternatives) then
-      throwError "tails: a cases block on the C switch route"
-    tailsCasesReady (mkAppN (mkConst ``ClosureCasesReadyOn.scalarIf)
+    -- Select the constructor using the same branch test as the C emitter.
+    -- Both routes verify the discriminant, the emitted branch and every arm.
+    let switch ← Body.kernelTrue
+      (mkApp (mkConst ``EmitC.SemanticBridge.caseAlternativesUseSwitch) alternatives)
+    let ctor := if switch then ``ClosureCasesReadyOn.scalarSwitch else ``ClosureCasesReadyOn.scalarIf
+    tailsCasesReady (mkAppN (mkConst ctor)
       (parameters ++ lists ++ #[typeName, resultType, discriminant, alternatives])) 4 armProofs
   | (``Code.return, #[_, fvarId]) =>
     return mkAppN (mkConst ``ClosureCasesReadyOn.ret) (parameters ++ lists ++ #[fvarId])
@@ -361,10 +375,13 @@ the body is not one that `tailsReady` takes. -/
 def certifyTails (hooks : Module.Hooks) (context : Context) : TermElabM Outcome := do
   unless context.header && context.line && context.papTargetsE?.isNone do
     throwError "tails: {context.f} is not of the line route at the inline-closure header"
-  let ns := certileanNamespace (← getEnv) context.f
+  let ns := context.refinesName.getPrefix
   let params ← Body.listElements (← mkAppM ``Array.toList
     #[← mkAppM ``Signature.params #[← mkAppM ``Decl.toSignature #[context.paramsE]]])
-  let (lets, room) ← tailsLets context.codeE
+  let (lets, room, first) ← tailsBudget context.codeE 0
+  let counts := first.any (· < room)
+  let countScope := if counts then " Closure applications must preserve counts (ApplicationsKeepCounts)." else ""
+  let scope := tailsPremise room ++ countScope
   let spinesE ← tailsSpines context.f params lets
   -- The owned parameters: those of object type that are not borrowed.
   let mut keptNames := #[]
@@ -398,8 +415,8 @@ def certifyTails (hooks : Module.Hooks) (context : Context) : TermElabM Outcome 
   let #[callees, reads, results, pointers, restrict, bodyReadyPremise] := premises
     | throwError "tails: unexpected statement of {claim}"
   let applications := mkApp (mkConst ``MatchedApplyClosure) call
-  withLocalDeclD `keeps (mkApp3 (mkConst ``CertiLean.Runtime.ApplicationsKeepReady) applications
-      (mkConst ``Bool.false) (mkConst ``Bool.false)) fun keeps =>
+  withKeeps true counts call fun keeps? => do
+  let some keeps := keeps? | throwError "tails: missing closure premises"
   withLocalDeclD `keepsUnreached (mkApp (mkConst ``ApplicationsKeepUnreached) applications)
       fun keepsUnreached =>
   withLocalDeclD `keepsShapes (mkApp (mkConst ``ApplicationsKeepFrameShapes) applications)
@@ -423,7 +440,7 @@ def certifyTails (hooks : Module.Hooks) (context : Context) : TermElabM Outcome 
         its declaration on the line route at the inline-closure header, for every call relation \
         `call`, under the premises `ApplicationsKeepReady`, `ApplicationsKeepUnreached` and \
         `ApplicationsKeepFrameShapes` of `MatchedApplyClosure call`: one constructor per step, \
-        `selfTail` per self call, at the room {room} of its increments."
+        `selfTail` per self call, at the room {room} of its increments.{countScope}"
     let (conclusion, initial) := initialClaim true context.inputE (some (inlineName, ()))
       conclusion
     let outer := #[call, code, callees, reads, results, keeps, keepsUnreached, keepsShapes,
@@ -435,8 +452,8 @@ def certifyTails (hooks : Module.Hooks) (context : Context) : TermElabM Outcome 
       s!"The Clight function of the input `{ns ++ `input}` refines the impure LCNF body of the \
         declaration of `{context.f}`, whose paths end in returns or self calls in tail position, \
         from every caller whose memory has the counts and the closure blocks of the source heap \
-        (`headerEntryClosureTailsRefinesTo`, claim level 1 with the premises {tailsPremise room})."
-    return { increments := room, premise := tailsPremise room,
+        (`headerEntryClosureTailsRefinesTo`, claim level 1 with the premises {scope})."
+    return { increments := room, premise := scope,
              theorems := #[(inlineName, inlineHeartbeats), (context.bodyReadyName, bodyHeartbeats),
                (context.refinesName, refinesHeartbeats)] }
 

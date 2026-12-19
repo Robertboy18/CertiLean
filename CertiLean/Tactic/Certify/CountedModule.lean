@@ -214,7 +214,8 @@ def addMembers (hooks : Module.Hooks) (module : Module.Context) (inline : Bool)
 inline-closure header (`Closing.Input.inlineClosure … = true`, by `rfl`), and its cost; it throws
 when `f` is neither of the line route nor of the line route after partial applications. -/
 def addInlineClosure (hooks : Module.Hooks) (context : Context) : TermElabM (Name × Nat) := do
-  let ns := certileanNamespace (← getEnv) context.f
+  -- Several public wrappers can share the same recursive declaration.
+  let ns := context.refinesName.getPrefix
   unless context.line || context.papLine do
     throwError "counted: {context.f} is not of the line route"
   let inlineName := ns ++ `inline_closure

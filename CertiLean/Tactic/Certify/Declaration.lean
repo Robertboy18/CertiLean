@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.ByteIndexRoute
 import CertiLean.Tactic.Certify.ObjectIndexRoute
 import CertiLean.Tactic.Certify.GroundVerdict
-import CertiLean.Tactic.Certify.Verdict
+import CertiLean.Tactic.Certify.ClosureForward
 import CertiLean.Tactic.Certify.RetainedHelper
 
 /-!
@@ -228,7 +228,7 @@ def nonvoidClaims : List Name :=
     ``ModuleEntryClosureSpinesReachedRefines, ``ModuleEntryClosureCountedReachedRefines,
     ``ModuleEntryClosureOwnedUnkeptRefines, ``ModuleEntryClosureSpinesUnkeptRefines,
     ``ModuleEntryClosureOwnedRootsRefines, ``ModuleEntryClosureSpinesRootsRefines,
-    ``ArrayCallRefines,
+    ``ClosureWrapperRefines, ``ArrayCallRefines,
     ``ArrayCallRefinesAt, ``ArrayModuleCallRefines, ``ArrayModuleCallRefinesAt,
     ``CountedArrayCallRefines, ``CountedArrayModuleCallRefines, ``ArrayGroundCallRefines,
     ``ArrayStaticCallRefines, ``ArrayGroundStringInitialRuns, ``ArrayGroundValueInitialRuns,
@@ -341,6 +341,15 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
         throwThe Rejection { rejection with reason := s!"{rejection.reason}; {reason}" }
       throwThe Rejection rejection
   unless memberRoots.isEmpty do return ← previous
+  -- Keep stronger results when available. Only retry an unresolved call into
+  -- a recorded loop, and leave explicit residual tactics in control.
+  let previous := tryCatchThe Rejection previous fun rejection => do
+    unless closeResidual?.isNone && rejection.phase == "G (residual)" do
+      throwThe Rejection rejection
+    let some (target, nodes) := Forward.candidate? f recording | throwThe Rejection rejection
+    let .ok e := evaluate Config.lp64InlineClosure recording | throwThe Rejection rejection
+    setEnv original
+    voidParameterCheck f recording (← Forward.build f target e nodes)
   let spec := specName original f
   unless ctorIdxImplementation? original spec == some f do return ← previous
   let boxed := hasBoxedIndexBody recording f

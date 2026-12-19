@@ -275,6 +275,10 @@ theorem ClosureCasesReadyOn.mono_after
       intro weaken
       exact .scalarIf discriminantType route armsJoins
         (fun alternative member => armsReady_ih alternative member weaken)
+  | scalarSwitch discriminantType route armsJoins armsReady armsReady_ih =>
+      intro weaken
+      exact .scalarSwitch discriminantType route armsJoins
+        (fun alternative member => armsReady_ih alternative member weaken)
   | selfTail allowed site header passed moved =>
       intro weaken
       exact .selfTail allowed site header passed moved

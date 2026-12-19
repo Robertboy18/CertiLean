@@ -140,8 +140,9 @@ projection identifiers of the generated-main inline header, in front of a code c
 `let y := unbox x` at a scalar type (`scalar`), whose name `y` is none of `owned`, `tagged`,
 `kinded`, `shared` and the locals of `spines` (`fresh`, `outside`, `kindedOutside`, `sharedFresh`,
 `spinesOutside`), in front of a code certified at the same lists (`unbox`), or `code` is a `cases`
-on a local of type `uint8` that the `if` chain emits (`route`), whose arms emit no join point and
-are certified at the same lists (`scalarIf`), or, when `tails` is `true` (`allowed`), `code` is a
+on a local of type `uint8` emitted as an `if` or `switch` (`route`), whose arms emit no join points
+and are certified at the same lists (`scalarIf`, `scalarSwitch`), or, when `tails` is `true`
+(`allowed`), `code` is a
 self tail call of `callee` (`site`) whose arguments are spine values at the positions of their
 parameters in `spines` (`passed`, `spinesPassed`) and take every owned local into the call
 (`moved`, `movedArguments`) (`selfTail`), or `code` is the `return` of a local (`ret`), or
@@ -474,6 +475,25 @@ inductive ClosureCasesReadyOn
       (discriminantType :
         callee.directContext.localType discriminant = some ImpureType.uint8)
       (route : caseAlternativesUseSwitch alternatives = false)
+      (armsJoins :
+        ∀ alternative ∈ alternatives,
+          Direct.emitJoinPoints callee.directContext alternative.getCode = .ok [])
+      (armsReady :
+        ∀ alternative ∈ alternatives,
+          ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
+            callee paps applies kinded tails spines contracts owned borrowed room tagged shared
+            alternative.getCode after) :
+      ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
+        paps applies kinded tails spines contracts owned borrowed room tagged shared
+        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) after
+  | scalarSwitch
+      {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+      {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
+      {typeName : Name} {resultType : Expr} {discriminant : FVarId}
+      {alternatives : List (Alt .impure)}
+      (discriminantType :
+        callee.directContext.localType discriminant = some ImpureType.uint8)
+      (route : caseAlternativesUseSwitch alternatives = true)
       (armsJoins :
         ∀ alternative ∈ alternatives,
           Direct.emitJoinPoints callee.directContext alternative.getCode = .ok [])
@@ -1189,7 +1209,8 @@ keeps the fact (`ClosureCasesReadyOn.write_fact`); for a scalar literal
 the counts (`CountsReady.assignLocation`), the closure blocks
 (`EmbeddedClosureHeapRelation.transportAssign`) and the members of `extra` (`letAssigns`), and whose
 write keeps the fact (`ClosureCasesReadyOn.write_fact`); for a `cases` on a `uint8` local
-`LocatedEntryRelation.scalarIfSimulation` over the arms, on the same state; for a self tail call
+`LocatedEntryRelation.scalarIfSimulation` or `LocatedEntryRelation.scalarSwitchSimulation` over
+the arms on the same state; for a self tail call
 `GeneratedCallee.selfTailLetWith` at the restart of the call at `_start` at the entry premises of
 the conclusion (`restarts`, `SelfTailRestartWith`), which only `tails = true` asks for; for a
 contract call `let`, which only a function of `contracts` asks for,
@@ -1802,6 +1823,26 @@ theorem
             (armsRecursive alternative member (returnsReady.alternative member) sharedClosures leaf
               reservedValid rootAvoids rootBelow localsUnreserved armLocated)
             held sourceTyped rootExtension rootFrame armExecution
+  | scalarSwitch discriminantType route armsJoins _ armsRecursive =>
+      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
+        allocation targetMemory sourceState located
+      refine withEntryPremises_iff.mpr fun held sourceTyped rootExtension rootFrame execution => ?_
+      exact
+        LocatedEntryRelation.scalarSwitchSimulation located route discriminantType rfl sourceTyped
+          execution fun {_ armContinuation armTail _ _} selection armJoins armLocated armExecution
+            armReturn => by
+          obtain ⟨alternative, member, rfl⟩ := selectAlt?_mem selection
+          obtain ⟨surfaceJoins, initialState, _, emission, lowering⟩ := armJoins
+          cases Except.ok.inj (emission.symm.trans (armsJoins alternative member))
+          rw [ToClight.lowerStatements] at lowering
+          cases congrArg Prod.fst
+            (Except.ok.inj (show Except.ok ([], initialState) = _ from lowering))
+          rw [← armReturn]
+          exact
+            withEntryPremises_iff.mp
+              (armsRecursive alternative member (returnsReady.alternative member) sharedClosures
+                leaf reservedValid rootAvoids rootBelow localsUnreserved armLocated)
+              held sourceTyped rootExtension rootFrame armExecution
   | @selfTail _ owned borrowed room tagged shared declaration next allowed site header passed
       moved =>
       unfold ClosureCountedRecursiveWith

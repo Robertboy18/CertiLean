@@ -274,7 +274,7 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.ArrayGroundStringInitialRuns, `CertiLean.EndToEnd.ArrayGroundValueInitialRuns,
   `CertiLean.EndToEnd.ArrayModuleCallRefines, `CertiLean.EndToEnd.ArrayStaticCallRefines,
   `CertiLean.EndToEnd.ArrayStaticModuleCallRefines, `CertiLean.EndToEnd.ByteArrayCallRefines,
-  `CertiLean.EndToEnd.CallRefines, `CertiLean.EndToEnd.ContractCallRefines,
+  `CertiLean.EndToEnd.CallRefines, `CertiLean.EndToEnd.ClosureWrapperRefines, `CertiLean.EndToEnd.ContractCallRefines,
   `CertiLean.EndToEnd.ContractModuleCallRefines, `CertiLean.EndToEnd.ContractOnceCallRefines,
   `CertiLean.EndToEnd.ContractOnceClosedCellRuns, `CertiLean.EndToEnd.ContractOnceClosedCellRunsAt,
   `CertiLean.EndToEnd.ContractOnceModuleCallRefines, `CertiLean.EndToEnd.ContractTablesValueInitialRuns,
