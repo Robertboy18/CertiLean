@@ -99,7 +99,7 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <p>For the same Clight program, we prove that it computes the decision and that it returns true. That gives us the theorem and a certificate about the compiled decision.</p></li>
 <li><strong><a href="assembly.html#meta"><code>certified_decide [complete=true]</code></a></strong>
 <div>Clight decision → Meta C entry → checked compilation → x86-64 exit status 1</div>
-<p>With <code>CertiLeanMeta.Decision</code> imported, this checks the proposition and the assembly result together. You supply a matching <code>MetaAsm.Entry</code>. The tactic stops if that evidence is missing.</p></li>
+<p>With <code>CertiLeanMeta.Decision</code> imported, this checks the proposition and the assembly result together. It needs a scalar return proof and a matching <code>MetaAsm.Entry</code>. <a href="assembly.html#meta">See where two examples stop</a>.</p></li>
 <li><strong><a href="assembly.html#functions">Assembly for a Lean function</a></strong>
 <div>Lean function → level 3 proof → Clight agreement → verified compilation → x86-64 assembly</div>
 <p>This is a separate proof for supported programs. The <a href="https://github.com/Robertboy18/CertiLean/blob/438ace93fc0e6eea0d9c3ce8e777f7fe16a9a377/Asm/CertiLeanAsm/Witness/Computes.lean">identity example</a> connects the return value of the assembly to the Lean function. The proof needs a checked entry, agreement between the Clight models and a successful compilation. Assembling and linking the executable are outside the theorem.</p></li>
