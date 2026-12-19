@@ -180,7 +180,8 @@ import CertiLean.Simulation.Concrete.Heap.ResetHeldJoin
 import CertiLean.Simulation.Concrete.Heap.ResetCells
 import CertiLean.Simulation.Concrete.Heap.ResetCallsRun
 import CertiLean.Simulation.Concrete.Heap.DecrementCall
-import CertiLean.Simulation.Concrete.Heap.RetainedSuffix
+import CertiLean.Simulation.Concrete.Heap.IntBuilderPrelude
+import CertiLean.Simulation.Concrete.Heap.RetainedApplication
 import CertiLean.Simulation.Concrete.Heap.ApplyExclusive
 import CertiLean.Simulation.Concrete.Heap.DecrementKind
 import CertiLean.Simulation.Concrete.Heap.HeaderAlloc

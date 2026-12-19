@@ -63,7 +63,7 @@ lake build CertiLean CertiLeanTest
 lake env lean audit/Axioms.lean
 ```
 
-The command checks 10508 declarations: each must exist
+The command checks 10533 declarations: each must exist
 and depend on no axiom other than `propext`, `Classical.choice` and
 `Quot.sound`. It fails with every deviation (through
 `CertiLean.Tactic.Axioms.assertAxioms`) and otherwise reports the number of
@@ -1498,6 +1498,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.BorrowedFrom.release,
   `CertiLean.CompCert.V318.Concrete.Runtime.BorrowedFrom.applyClosure,
   `CertiLean.CompCert.V318.Concrete.Runtime.RetainedDrops.dropsBig,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.retainedDecWithBase,
   `CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.retainedDec,
   `CertiLean.Runtime.numericConstructor_of_allocation,
   `CertiLean.Runtime.NumericReturn.last_sound,
@@ -1515,10 +1516,33 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.Retaining.finish,
   `CertiLean.CompCert.V318.Concrete.Runtime.Retaining.step,
   `CertiLean.CompCert.V318.Concrete.Runtime.Retaining.split_sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedProjectionIncWithBase,
   `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedProjectionInc,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedFieldsWithBase,
   `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedFields,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedSites.of_dropsBig,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedFieldsOnDropsWithBase,
   `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedFieldsOnDrops,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.borrow,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.arith,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Pending.finish,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.sound,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.calls_closed,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.moveLocals,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.closedCall,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.write,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Built.afterTemporary,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.member,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.temporary,
+  `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.withCountsOfFit,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.countedMemberStep,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedApplication,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.borrow,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.projection,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.static,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.arith,
+  `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.countedProjectionStep,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.countedDropStep,
   `CertiLean.Runtime.KeptFields.retain,
   `CertiLean.Runtime.ReleaseReady.keptFields,
   `CertiLean.Runtime.KeptFields.tail,
@@ -4554,6 +4578,7 @@ def targets : Array Name := #[
   `CertiLean.Source.Claim.TotalCorrect.of_run_true,
   `CertiLean.Source.Claim.TotalCorrect.of_totalCorrect_true,
   -- Batched replay expands into the same single-step execution equation.
+  `CertiLean.EndToEnd.Replay.markWorklist,
   `CertiLean.EndToEnd.Replay.rounds_sound,
   `CertiLean.EndToEnd.Replay.rounds_complete,
   `CertiLean.EndToEnd.Replay.checkFrom_of_rounds,

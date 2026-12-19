@@ -119,11 +119,18 @@ uses the preceding layer for its callee. The checker proves the callee returns w
 result and memory, then checks the closure release. The depth limit is eight. Unsaturated
 calls and calls requiring the array convention are outside this route.
 
-The single-threaded cold path uses `OnceColdRuntimeLayer.Call` and checks the lock, the
-initializer call, the slot and state stores, and the final read. Persistence currently covers
-tagged scalars and objects already marked persistent. If ordinary replay fails, `localStart`
-can prepare a standalone call by executing direct object initializers in section order,
-skipping the root itself. This includes linked dependencies placed after the root.
+For single-threaded object initialization, replay checks `OnceColdRuntimeLayer.Call`.
+After locking, state zero requires the initializer call, slot store, persistence walk and
+publication. State one skips initialization. Both paths unlock before reading the result.
+An initializer may itself read an object cell, up to eight nested handler calls.
+The [persistence walk](../CertiLean/EndToEnd/ReplayMark.lean) skips tagged values and
+objects already marked persistent. For counted objects it requires a constructor header,
+a block beyond all globals, valid field reads and a successful store of zero to the count.
+The stored count prevents repeated visits from descending into the same object twice.
+
+If ordinary replay fails, `localStart` can prepare a standalone call by executing direct
+object initializers in section order, skipping the root itself. These direct stores still
+require tagged or already persistent values. This includes linked dependencies placed after the root.
 The resulting memory appears explicitly in both claims through `inputsAt` and `totalFrom`.
 Full module startup, import guards and concurrent publication remain open.
 

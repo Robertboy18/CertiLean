@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.ReplayLiteral
+import CertiLean.EndToEnd.ReplayMark
 import CertiLean.EndToEnd.Evaluation
 import CertiLean.Simulation.Concrete.Body.OnceCold
 
@@ -294,15 +295,15 @@ private def onceLayer (p : CheckedProgram) (base : Runtime.Interface) : Runtime.
 
 /-- The locked cell reads zero, ruling out a warm call. The initializer’s
 unique return fixes the value published before the cell is unlocked. -/
-private theorem coldEffect {slot cell init m locked initialized stored published final v result f}
+private theorem coldEffectAfterMark {slot cell init m locked initialized stored marked published final v result f}
     (unlocked : OnceCellUnlocked m cell)
     (lock : m.store .int32 cell 4 (.int 1) = some locked)
     (zero : locked.load .int32 cell 0 = some (.int 0))
     (lookup : (clightModel p base).findFunction init = some (.internal f))
     (run : Returned (p := p) (base := base) (.calling (.internal f) [] .stop locked) (v, initialized))
     (write : initialized.store .int64 slot 0 v = some stored)
-    (mark : MarkPersistentMemoryRun p.input [v] stored [] stored)
-    (publish : stored.store .int32 cell 0 (.int 1) = some published)
+    (mark : MarkPersistentMemoryRun p.input [v] stored [] marked)
+    (publish : marked.store .int32 cell 0 (.int 1) = some published)
     (unlock : published.store .int32 cell 4 (.int 0) = some final)
     (read : final.load .int64 slot 0 = some result) :
     Effect (onceLayer p base) onceExternal
@@ -328,6 +329,50 @@ private theorem coldEffect {slot cell init m locked initialized stored published
       cases write.symm.trans write'
       cases mark.deterministic mark'
       cases publish.symm.trans pub'
+      cases unlock.symm.trans unlock'
+      exact ⟨Option.some.inj (read'.symm.trans read), rfl⟩
+
+/-- The locked cell reads zero, ruling out a warm call. The initializer’s
+unique return fixes the value published before the cell is unlocked. -/
+private theorem coldEffect {slot cell init m locked initialized stored published final v result f}
+    (unlocked : OnceCellUnlocked m cell)
+    (lock : m.store .int32 cell 4 (.int 1) = some locked)
+    (zero : locked.load .int32 cell 0 = some (.int 0))
+    (lookup : (clightModel p base).findFunction init = some (.internal f))
+    (run : Returned (p := p) (base := base) (.calling (.internal f) [] .stop locked) (v, initialized))
+    (write : initialized.store .int64 slot 0 v = some stored)
+    (mark : MarkPersistentMemoryRun p.input [v] stored [] stored)
+    (publish : stored.store .int32 cell 0 (.int 1) = some published)
+    (unlock : published.store .int32 cell 4 (.int 0) = some final)
+    (read : final.load .int64 slot 0 = some result) :
+    Effect (onceLayer p base) onceExternal
+      [.pointer slot Offset.zero, .pointer cell Offset.zero, init] m (result, final) := by
+  exact coldEffectAfterMark unlocked lock zero lookup run write mark publish unlock read
+
+/-- A second reader can acquire the lock after another reader has published.
+State one rules out a second initialization. The slot is read after unlocking. -/
+private theorem warmEffect {slot cell init m locked final result}
+    (unlocked : OnceCellUnlocked m cell)
+    (lock : m.store .int32 cell 4 (.int 1) = some locked)
+    (one : locked.load .int32 cell 0 = some (.int 1))
+    (unlock : locked.store .int32 cell 4 (.int 0) = some final)
+    (read : final.load .int64 slot 0 = some result) :
+    Effect (onceLayer p base) onceExternal
+      [.pointer slot Offset.zero, .pointer cell Offset.zero, init] m (result, final) := by
+  refine ⟨⟨base.emptyTrace, ?_⟩, ?_⟩
+  · simp only [onceLayer, ite_true]
+    exact .warm ⟨_, rfl⟩ unlocked lock one unlock read
+  · intro t w out h
+    suffices ∀ {tr : base.Trace}, OnceColdRuntimeLayer.Call base p.input (initializeAt p base)
+        onceExternal [.pointer slot Offset.zero, .pointer cell Offset.zero, init] m tr w out →
+        w = result ∧ out = final from this (tr := t) (by simpa only [onceLayer, ite_true] using h)
+    clear h t
+    intro tr call
+    cases call with
+    | scalarCold path named | scalarWarm path named => exact (notScalar path named).elim
+    | cold _ _ lock' zero => cases lock.symm.trans lock'; cases one.symm.trans zero
+    | warm _ _ lock' _ unlock' read' =>
+      cases lock.symm.trans lock'
       cases unlock.symm.trans unlock'
       exact ⟨Option.some.inj (read'.symm.trans read), rfl⟩
 
@@ -358,13 +403,19 @@ private def onceHandler (p : CheckedProgram) (fuel : Nat) (handler : Handler bas
           let ⟨(v, initialized), run⟩ ← execute (p := p) handler fuel
             (.calling (.internal f) [] .stop locked)
           let ⟨stored, write⟩ ← (initialized.store .int64 slot 0 v).attach
-          let mark ← markLeaf p stored v
-          let ⟨published, pub⟩ ← (stored.store .int32 cell 0 (.int 1)).attach
+          let ⟨marked, mark⟩ ← markWorklist p.input fuel stored [v]
+          let ⟨published, pub⟩ ← (marked.store .int32 cell 0 (.int 1)).attach
           let ⟨final, unlock⟩ ← (published.store .int32 cell 4 (.int 0)).attach
           let ⟨result, read⟩ ← (final.load .int64 slot 0).attach
           return ⟨(result, final), by
             rw [ext, args, ok.1, ok.2.1]
-            exact coldEffect ok.2.2 lock zero found run write mark.down pub unlock read⟩
+            exact coldEffectAfterMark ok.2.2 lock zero found run write mark pub unlock read⟩
+        else if one : locked.load .int32 cell 0 = some (.int 1) then
+          let ⟨final, unlock⟩ ← (locked.store .int32 cell 4 (.int 0)).attach
+          let ⟨result, read⟩ ← (final.load .int64 slot 0).attach
+          return ⟨(result, final), by
+            rw [ext, args, ok.1, ok.2.1]
+            exact warmEffect ok.2.2 lock one unlock read⟩
         else none
       else none
     | _ => none
@@ -377,10 +428,40 @@ private def onceHandler (p : CheckedProgram) (fuel : Nat) (handler : Handler bas
       · intro t v m' h
         exact call.unique (t := t) (by simpa only [onceLayer, ext, ↓reduceIte] using h)⟩
 
-def applicationRuntime (p : CheckedProgram) := onceLayer p (tier p 8)
+/-- An initializer may read another cell. Each such call checks the initializer
+in the preceding runtime, with literal operations and closure calls at the base. -/
+private def onceTier (p : CheckedProgram) : Nat → Runtime.Interface
+  | 0 => tier p 8
+  | n + 1 => onceLayer p (onceTier p n)
+
+/-- Ordinary calls skip all the once layers. The proof lifts their effect without
+asking the kernel to dispatch the same request at each depth. -/
+private theorem notOnce {ef vs m out} (other : ef ≠ onceExternal)
+    (effect : Effect (tier p 8) ef vs m out) (n : Nat) :
+    Effect (onceTier p n) ef vs m out := by
+  induction n with
+  | zero => exact effect
+  | succ n ih =>
+    change Effect (onceLayer p (onceTier p n)) ef vs m out
+    refine ⟨?_, ?_⟩
+    · obtain ⟨t, h⟩ := ih.call
+      exact ⟨t, by simpa only [onceLayer, other, ↓reduceIte] using h⟩
+    · intro t v m' h
+      exact ih.unique (t := t) (by simpa only [onceLayer, other, ↓reduceIte] using h)
+
+private def onceHandlers (p : CheckedProgram) (fuel : Nat) : (n : Nat) → Handler (onceTier p n)
+  | 0 => handlers p fuel 8
+  | n + 1 => fun ef vs m => do
+    if other : ef = onceExternal then
+      onceHandler p fuel (onceHandlers p fuel n) ef vs m
+    else
+      let ⟨out, effect⟩ ← handlers p fuel 8 ef vs m
+      return ⟨out, notOnce other effect (n+1)⟩
+
+def applicationRuntime (p : CheckedProgram) := onceTier p 8
 
 def applications (p : CheckedProgram) (fuel : Nat) : Handler (applicationRuntime p) :=
-  onceHandler p fuel (handlers p fuel 8)
+  onceHandlers p fuel 8
 
 /-- Replay the direct object initializers other than the root. Linking adds imported
 dependencies after the root, so prepare their slots too before calling the root.

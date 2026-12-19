@@ -20,6 +20,8 @@ A body that is such a tree whose leaves start with scalar once reads of closed t
 initializers the call route certifies gets the claim `f.certified.refines_initial_closed`
 (`EndToEnd.OnceInitialRefines` with no premise): the claim of the body from the initial memory of
 the program at the stored value of each closed term, the scalar of its Lean meaning.
+Different branches may read the same cell. Each read has its own local binding and membership
+proof, while all occurrences of a cell share the proof of its initializer.
 
 * `Once.casesShape`: the tree of `cases` of a body, with the reads and the rest of each leaf.
 * `Once.casesTreeE`: the proof of `ByteCasesTree` of such a tree.
@@ -218,17 +220,17 @@ predicate `leafE` (`Closing.Input.CalleeEntryReady.ObjectReadsLeaf` or `ScalarRe
 an existential of the reads of the leaf and the body after them, then the equation of the body,
 the membership of the reads, their separation and the readiness of the body after them), at the
 body `codeE` whose once reads at its head are `reads` before the body `nextE`. The reads are the
-terms of `readTerms` (of type `readType`) at the positions of their names in `names`; the
+terms of `readTerms` (of type `readType`) at the positions of their bindings in `bindings`; the
 equation is checked by `Eq.refl`, the separation by `decide`, and the body after the reads
 certified at the runtime `runtimeE`, the callee `calleeE` and the profile `profileE`
 (`Once.bodyReady`, with no cell and the header calls of the route). -/
 def Once.casesLeafProof (route : Once.CasesRoute) (runtimeE calleeE profileE leafE readType : Expr)
-    (readTerms : List Expr) (names : List Name) (codeE : Expr) (reads : List (Once.Read × Expr))
+    (readTerms bindings : List Expr) (codeE : Expr) (reads : List (Once.Read × Expr))
     (nextE : Expr) : MetaM Expr := do
   let goal ← whnfD (mkApp leafE codeE)
   let #[α, p] := goal.getAppArgs | throwError "no existential{indentExpr goal}"
-  let terms ← reads.mapM fun (read, _) => do
-    let some i := names.findIdx? (· == read.name) | throwError "no read {read.name}"
+  let terms ← reads.mapM fun (read, binding) => do
+    let some i := bindings.findIdx? (· == binding) | throwError "no read {read.name}"
     return (i, readTerms[i]!)
   let leafReadsE ← mkListLit readType (terms.map (·.2))
   let inner ← whnfR (p.beta #[leafReadsE])
@@ -278,7 +280,7 @@ def Once.refinesObjectCasesDoc (ns f : Name) (cells : List Name) : String :=
 /-- The claim `ns.refines_initial_nested` of the function `f` of the evaluation `evaluation` at
 the facts `route` of the call route (under the names `scope.*`), whose body `code` is the tree
 `shape` of `cases` on byte locals whose leaves start with the object once reads `leafReads` of
-distinct closed terms `cᵢ` built from constructors or small `Int` literals, with no other once
+closed terms `cᵢ` built from constructors or small `Int` literals, with no other once
 read. Each `cᵢ` takes `Once.objectLeaf` under `scope.init.<cᵢ>`; the body after the reads of each
 leaf is certified at `EndToEnd.onceColdDispatcherAt` of depth 1 (`Once.casesLeafProof`), the tree
 by `Once.casesTreeE`, then `Closing.Input.CalleeEntryReady.onceObjectInitCasesNestedRefines`. The
@@ -290,10 +292,14 @@ def Once.objectCasesClaim (configName : Name) (evaluation : Evaluation)
   let mut kernel := route.kernel
   let inputE := route.inputE
   let programE := route.programE
-  let names := leafReads.map (·.1.name)
+  let names := (leafReads.map (·.1.name)).eraseDups
   -- The initializers of the closed terms.
+  -- Keep the per-read order required by the lookup theorem, even for a shared initializer.
   let mut leafData : Array Once.ObjectLeaf := #[]
   for (read, _) in leafReads do
+    if let some data := leafData.find? (·.name == read.name) then
+      leafData := leafData.push data
+      continue
     let some readIndex := evaluation.definitions.findIdx? (·.declaration.name == read.name)
       | throwError "no C definition of {read.name}"
     let (data, cost) ← Once.objectLeaf read.name
@@ -342,7 +348,8 @@ def Once.objectCasesClaim (configName : Name) (evaluation : Evaluation)
     #[inputE, route.entryReadyE, route.calleeBodyE, mkConst route.linksName, mkNatLit 0, readsE,
       innerE]
   let treeE ← Once.casesTreeE (mkApp (mkConst ``Closing.Input.directContext) inputE) leafE
-    (Once.casesLeafProof route runtimeE calleeE profileE leafE readType readTerms.toList names)
+    (Once.casesLeafProof route runtimeE calleeE profileE leafE readType readTerms.toList
+      (leafReads.map (·.2)))
     shape
   -- The claim.
   let runType ← Once.runType
@@ -406,7 +413,7 @@ def Once.refinesScalarCasesDoc (ns f : Name) (cells : List Name) : String :=
 
 /-- The claim `ns.refines_initial_closed` of the function `f` of the evaluation `evaluation` at
 the facts `route` of the call route (under the names `scope.*`), whose body is the tree `shape` of
-`cases` on byte locals whose leaves start with the scalar once reads `leafReads` of distinct
+`cases` on byte locals whose leaves start with the scalar once reads `leafReads` of
 closed terms `cᵢ`, with no other once read. Each `cᵢ` takes its stored value, the scalar `sᵢ` of
 its Lean meaning, and the premise `OnceInitRefines` of its initializer under `scope.init.<cᵢ>`
 (`Once.closedInitRefines`); the reads `Closing.Input.ScalarColdRead.mk` with the lookups of their
@@ -422,7 +429,7 @@ def Once.scalarCasesClaim (spent : IO.Ref (Nat × Array StepCost)) (configName :
     Elab.Term.TermElabM KernelCost := do
   let inputE := route.inputE
   let programE := route.programE
-  let names := leafReads.map (·.1.name)
+  let names := (leafReads.map (·.1.name)).eraseDups
   -- The reads `Closing.Input.ScalarColdRead.mk`, each with its stored value and the premise
   -- `OnceInitRefines` of its initializer.
   let mut readTerms : Array Expr := #[]
@@ -430,10 +437,16 @@ def Once.scalarCasesClaim (spent : IO.Ref (Nat × Array StepCost)) (configName :
   let mut values : Array (Name × Expr) := #[]
   let mut typed : Array Expr := #[]
   let mut initRefines : Array Expr := #[]
+  let mut cache : NameMap (Expr × Expr × Expr) := {}
   for (read, letE) in leafReads do
     let some kind := Once.scalarKind? read.once | throwError "no scalar once read {read.name}"
-    let (value, initFunctionE, initProof) ← Once.closedInitRefines spent configName evaluation
-      recordE evaluationE validE checksE (scope ++ `init) programE read.name
+    let data ← match cache.find? read.name with
+      | some data => pure data
+      | none =>
+          Once.closedInitRefines spent configName evaluation
+            recordE evaluationE validE checksE (scope ++ `init) programE read.name
+    cache := cache.insert read.name data
+    let (value, initFunctionE, initProof) := data
     unless value.isAppOfArity ``CertiLean.Runtime.Value.scalar 1 do
       throwError "the stored value of {read.name} is no scalar{indentExpr value}"
     let p ← Once.readProofs inputE letE read
@@ -462,7 +475,8 @@ def Once.scalarCasesClaim (spent : IO.Ref (Nat × Array StepCost)) (configName :
   let leafE := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.ScalarReadsLeaf)
     #[inputE, route.entryReadyE, route.calleeBodyE, mkConst route.linksName, readsE]
   let treeE ← Once.casesTreeE (mkApp (mkConst ``Closing.Input.directContext) inputE) leafE
-    (Once.casesLeafProof route runtimeE calleeE profileE leafE readType readTerms.toList names)
+    (Once.casesLeafProof route runtimeE calleeE profileE leafE readType readTerms.toList
+      (leafReads.map (·.2)))
     shape
   -- The cold claim of the tree, then the claim from the initial memory.
   let refl := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
@@ -489,7 +503,7 @@ def Once.scalarCasesClaim (spent : IO.Ref (Nat × Array StepCost)) (configName :
 /-- The claim with no premise of the function `f` of the evaluation `evaluation` (of the record
 `recordE` under the configuration `configName`, the evaluation `evaluationE`, its facts `validE`
 and checks `checksE`) whose body is a tree of `cases` on byte locals (`Once.casesShape`, a single
-leaf at a body with no `cases`) whose leaves start with once reads of distinct closed terms, with
+leaf at a body with no `cases`) whose leaves start with once reads of closed terms, with
 no other once read: at object once reads (`lean_obj_once`), `Once.objectCasesClaim`, the claim
 `ns.refines_initial_nested`; at scalar once reads, `Once.scalarCasesClaim`, the claim
 `ns.refines_initial_closed`; both at the facts of the call route under the names `ns.cases.*`
@@ -522,16 +536,14 @@ def Once.addCasesClaim (spent : IO.Ref (Nat × Array StepCost)) (configName : Na
     let scope := ns ++ `cases
     let route ← Once.casesRoute configName evaluation index recordE evaluationE validE checksE ns f
       scope
-    -- The tree and its reads, which read distinct closed terms.
+    -- Separation is checked inside each branch by casesLeafProof. Distinct branches
+    -- never execute together and may refer to the same cell.
     let codeE := mkApp (mkConst ``Closing.Input.code) route.inputE
     let shape ← Once.casesShape evaluation.functions
       (if object then Once.headObjectReads evaluation.functions
         else Once.headScalarReads evaluation.functions) code codeE
     let leafReads := shape.reads
-    let names := leafReads.map (·.1.name)
-    if names.isEmpty then throwError "the leaves of the cases of {f} read no once cell"
-    unless names.eraseDups.length == names.length do
-      throwError "two leaves of the cases of {f} read the once cell of one closed term"
+    if leafReads.isEmpty then throwError "the leaves of the cases of {f} read no once cell"
     if object then
       Once.objectCasesClaim configName evaluation recordE evaluationE validE checksE ns f scope
         route shape leafReads

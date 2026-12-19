@@ -1,0 +1,140 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.Simulation.Concrete.Heap.CountedMemberStep
+import CertiLean.Simulation.Concrete.Heap.IntBuilderCall
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime
+
+open Lean
+open Lean.Compiler.LCNF
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean
+open CertiLean.CompCert.V318.Concrete.Laws
+open CertiLean.EmitC
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.EmitC.Simulation
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {callee : GeneratedCallee program runtime}
+    {P : List (Decl .impure)} {functions : Name → Option Clight.Function}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+
+    {returnType : Expr} {next : Code .impure}
+
+/-- A checked temporary release is optional between a member call and projection. -/
+def IntBuilder.continuation (temp : Option FVarId) (body : Code .impure) : Code .impure :=
+  match temp with
+  | none => body
+  | some y => .dec y 1 true false none body
+
+/-- Compose a numeric member with its checked retention prefix and counted suffix.
+Each computed field costs one increment in the builder and one when retained. -/
+theorem BodyModule.retainedApplication
+    {index : Nat} {temp : Option FVarId} {declaration : LetDecl .impure}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {body : Code .impure} {fields : List (LetDecl .impure × Bool)} {tails : Bool}
+    {drops : List FVarId} {ghost : MpzGhost}
+    (checkedProgramInput : program.input = certified.program)
+    (compatibility : NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
+    (directTarget : callee.directContext.target = Surface.TargetModel.lp64)
+    {base : Runtime.Primitives}
+    {profile : BodyProfile program runtime projectionIds runtimeHeader base}
+    {module : BodyModule program functions} {witness : BodyWitness}
+
+    (sameDec : primitives.decrement = base.decrement)
+    (sameDel : primitives.delete = base.delete)
+    (member : module.checkMemberCall P callee index declaration
+      (IntBuilder.continuation temp body) = true)
+    (dropReady : ∀ y, temp = some y →
+      CalleeBodyReadyWith certified program runtime projectionIds P base functions callee
+        true module.statics module.cells tails true (.dec y 1 true false none body))
+    (ties : ∀ {allocation : BlockAllocation} {s : Runtime.State} {memory : Memory.State},
+      extra allocation s memory → ghost.headed.Ties allocation s.heap memory)
+    (tieKeeps : TieKeeps projectionIds extra)
+    (rootWarm : warm reserved rootAllocation rootMemory)
+    (entries : CallsRefineWith
+      (fun name function resultTyped arguments state finalState result =>
+        countedBigArguments P name arguments state →
+          EntriesRun (ClightCallRunAt (fun allocation state memory =>
+            WithCounts 0 extra allocation state memory ∧
+            RootFrame.WarmWithin warm reserved rootMemory returnType targetLocals rootAllocation
+              allocation state memory) program runtime projectionIds) P name function
+            resultTyped arguments state finalState result) P functions primitives.call)
+
+    (site : CountedLetCall primitives (countedBigArguments P)
+      (some (IntBuilder.Before temp drops (fields.length + fields.length)))
+      (some (IntBuilder.After temp declaration.fvarId drops fields.length fields.length)) declaration)
+    (parsed : Retaining.split? declaration.fvarId body = some (fields, next))
+    (ordered : Retaining.check declaration.fvarId 0 fields = true)
+    (checked : module.checkAtWith profile P callee true true (Retaining.witness witness fields)
+      body = true)
+    (holes : ∀ hole ∈ witness.holes next,
+      CalleeBodyReadyWith certified program runtime projectionIds P base functions callee
+        true module.statics module.cells tails true hole)
+    (keeps : DropsKeeps projectionIds extra)
+    (extraLet : KeepsLetAssign extra)
+    (nextRecursive : CalleeBodyReadyWith certified program runtime projectionIds P base
+      functions callee true module.statics module.cells tails true next →
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
+        (some fun s => s.HeapBelowNext ∧ s.DropsBig drops)
+        program runtime primitives projectionIds callee.directContext callee.lowered
+        functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation next [] none [WithCounts 0 extra])
+    :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
+      (some (IntBuilder.Before temp drops (fields.length + fields.length)))
+      program runtime primitives projectionIds callee.directContext callee.lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation (.let declaration (IntBuilder.continuation temp body))
+      [] none [WithCounts 0 extra] := by
+  have adapt : Runtime.DecrementRefinement base → Runtime.DecrementRefinement primitives := by
+    intro h
+    constructor
+    · rw [sameDec]
+      exact h.decrement
+    · rw [sameDel]
+      exact h.delete
+  have retained := BodyModule.retainedFieldsOnDropsWithBase (certified := certified)
+    checkedProgramInput callee.functionNames compatibility directTarget parsed
+    (Nat.zero_add _) ordered checked holes keeps extraLet nextRecursive adapt
+  rw [Nat.zero_add] at retained
+  have suffix := LocatedRecursiveWith.withCountsOfFit retained
+  refine BodyModule.countedMemberStep member tieKeeps rootWarm entries site ?_
+  cases temp with
+  | none => exact suffix
+  | some y =>
+    exact CalleeBodyReadyWith.countedDropStep sameDec sameDel (dropReady y rfl)
+      checkedProgramInput keeps.preserveTarget (IntBuilder.temporary keeps ties) suffix
+
+end CertiLean.CompCert.V318.Concrete.Runtime

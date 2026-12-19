@@ -155,7 +155,7 @@ variable
 The intermediate source fact records the projection witness until the
 increment gives the count bound. The continuation can either project again
 or use `Retaining.finish` to release the fully retained parent. -/
-theorem BodyModule.retainedProjectionInc
+theorem BodyModule.retainedProjectionIncWithBase
     (checkedProgramInput : program.input = certified.program)
     (functionNames :
       OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
@@ -164,7 +164,8 @@ theorem BodyModule.retainedProjectionInc
         callee.directContext callee.lowered.function)
     (compatibility : NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
     (directTarget : callee.directContext.target = Surface.TargetModel.lp64)
-    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
+    {base : Runtime.Primitives}
+    {profile : BodyProfile program runtime projectionIds runtimeHeader base}
     {module : BodyModule program functions} {witness : BodyWitness}
     {declaration : LetDecl .impure} {objectId : FVarId} {index arity : Nat}
     {next : Code .impure} {drops : List FVarId} {check : Bool}
@@ -215,6 +216,47 @@ theorem BodyModule.retainedProjectionInc
   rw [State.read_write, ite_eq_left rfl] at readValue
   cases Option.some.inj readValue
   exact transport (h.step fresh read projection inc fits)
+
+/-- Specialization to the primitives used for checking the body. -/
+theorem BodyModule.retainedProjectionInc
+    (checkedProgramInput : program.input = certified.program)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context)
+        callee.directContext callee.lowered.function)
+    (compatibility : NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
+    (directTarget : callee.directContext.target = Surface.TargetModel.lp64)
+    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
+    {module : BodyModule program functions} {witness : BodyWitness}
+    {declaration : LetDecl .impure} {objectId : FVarId} {index arity : Nat}
+    {next : Code .impure} {drops : List FVarId} {check : Bool}
+    {root : Option LexicalRoot} {clightTail : List Clight.Statement}
+    {headroom : Nat} {post : Runtime.State → Prop}
+    (valueShape : declaration.value = .oproj index objectId)
+    (fresh : objectId.name ≠ declaration.fvarId.name)
+    (checked : module.checkAtWith profile P callee true true (.value (.rc witness))
+      (.let declaration (.inc declaration.fvarId 1 check false next)) = true)
+    (transport : ∀ {s}, Retaining objectId arity (index+1) drops s → post s)
+    (extraKeeps : KeepsIncrementZero extra)
+    (extraLet : KeepsLetAssign extra)
+    (nextRecursive : module.checkAtWith profile P callee true true witness next = true →
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds callee.directContext callee.lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => post sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds callee.directContext callee.lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation
+      (.let declaration (.inc declaration.fvarId 1 check false next)) clightTail root
+      (entryPremises :=
+        [CountsReady (headroom + 1), fun _ sourceState _ =>
+          Retaining objectId arity index drops sourceState, extra]) :=
+  BodyModule.retainedProjectionIncWithBase (certified := certified)
+    checkedProgramInput functionNames compatibility directTarget
+    valueShape fresh checked transport extraKeeps extraLet nextRecursive
 
 namespace Retaining
 
@@ -288,6 +330,82 @@ end Retaining
 /-- A checked sequence of any number of projection and increment pairs
 followed by the parent's final release. Each increment consumes one unit of
 headroom. The suffix receives the validated body and the numeric locals. -/
+theorem BodyModule.retainedFieldsWithBase
+    (checkedProgramInput : program.input = certified.program)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context)
+        callee.directContext callee.lowered.function)
+    (compatibility : NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
+    (directTarget : callee.directContext.target = Surface.TargetModel.lp64)
+    {base : Runtime.Primitives}
+    {profile : BodyProfile program runtime projectionIds runtimeHeader base}
+    {module : BodyModule program functions} {witness : BodyWitness}
+    {objectId : FVarId} {index arity : Nat} {fields : List (LetDecl .impure × Bool)}
+    {next : Code .impure} {drops : List FVarId} {tails : Bool}
+    {root : Option LexicalRoot} {clightTail : List Clight.Statement}
+    {headroom : Nat}
+    (length : index + fields.length = arity)
+    (ordered : Retaining.check objectId index fields = true)
+    (checked : module.checkAtWith profile P callee true true (Retaining.witness witness fields)
+      (Retaining.code objectId next fields) = true)
+    (holes : ∀ hole ∈ witness.holes next,
+      CalleeBodyReadyWith certified program runtime projectionIds P base functions callee
+        true module.statics module.cells tails true hole)
+    (extraKeeps : KeepsIncrementZero extra)
+    (extraLet : KeepsLetAssign extra)
+    (extraDecrement : KeepsDecrement extra)
+    (extraRelease : KeepsRelease extra)
+    (extraPreserve : KeepsPreserveTarget extra)
+    (nextRecursive : CalleeBodyReadyWith certified program runtime projectionIds P base
+      functions callee true module.statics module.cells tails true next →
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds callee.directContext callee.lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => sourceState.DropsBig drops, extra]))
+    (adapt : Runtime.DecrementRefinement base → Runtime.DecrementRefinement primitives) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds callee.directContext callee.lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation
+      (Retaining.code objectId next fields) clightTail root
+      (entryPremises :=
+        [CountsReady (headroom + fields.length), fun _ sourceState _ =>
+          Retaining objectId arity index drops sourceState, extra]) := by
+  induction fields generalizing index with
+  | nil =>
+    simp only [List.length_nil, Nat.add_zero] at length
+    subst index
+    simp only [Retaining.code, Retaining.witness] at checked
+    have body := BodyModule.checkAtWith_sound (.rc witness) (.dec objectId 1 false false none next)
+      (tails := tails) (certified := certified)
+      (fun hole member => holes hole (by simpa [BodyWitness.holes] using member)) checked
+    have release := body.retainedDecWithBase checkedProgramInput functionNames
+      extraDecrement extraRelease extraPreserve nextRecursive adapt
+    intro valid avoids below unreserved _ _ _ _ _ located counts h
+    exact release valid avoids below unreserved located counts h.finish
+  | cons pair fields ih =>
+    obtain ⟨d, flag⟩ := pair
+    simp only [Retaining.check] at ordered
+    split at ordered
+    · rename_i i y shape
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at ordered
+      obtain ⟨⟨rfl, same, distinct⟩, more⟩ := ordered
+      have eq : y = objectId := by cases y; cases objectId; exact congrArg FVarId.mk same
+      subst objectId
+      simp only [Retaining.code, Retaining.witness] at checked
+      simp only [Retaining.code, List.length_cons, ← Nat.add_assoc]
+      apply BodyModule.retainedProjectionIncWithBase (certified := certified)
+        (post := Retaining y arity (i+1) drops) (headroom := headroom + fields.length)
+        checkedProgramInput functionNames compatibility directTarget shape distinct checked
+        (fun h => h) extraKeeps extraLet
+      intro rest
+      exact ih (index := i+1) (by simp only [List.length_cons] at length; omega) more rest
+    · contradiction
+
+/-- Specialization to the primitives used for checking the body. -/
 theorem BodyModule.retainedFields
     (checkedProgramInput : program.input = certified.program)
     (functionNames :
@@ -329,36 +447,10 @@ theorem BodyModule.retainedFields
       (Retaining.code objectId next fields) clightTail root
       (entryPremises :=
         [CountsReady (headroom + fields.length), fun _ sourceState _ =>
-          Retaining objectId arity index drops sourceState, extra]) := by
-  induction fields generalizing index with
-  | nil =>
-    simp only [List.length_nil, Nat.add_zero] at length
-    subst index
-    simp only [Retaining.code, Retaining.witness] at checked
-    have body := BodyModule.checkAtWith_sound (.rc witness) (.dec objectId 1 false false none next)
-      (tails := tails) (certified := certified)
-      (fun hole member => holes hole (by simpa [BodyWitness.holes] using member)) checked
-    have release := body.retainedDec checkedProgramInput functionNames
-      extraDecrement extraRelease extraPreserve nextRecursive
-    intro valid avoids below unreserved _ _ _ _ _ located counts h
-    exact release valid avoids below unreserved located counts h.finish
-  | cons pair fields ih =>
-    obtain ⟨d, flag⟩ := pair
-    simp only [Retaining.check] at ordered
-    split at ordered
-    · rename_i i y shape
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at ordered
-      obtain ⟨⟨rfl, same, distinct⟩, more⟩ := ordered
-      have eq : y = objectId := by cases y; cases objectId; exact congrArg FVarId.mk same
-      subst objectId
-      simp only [Retaining.code, Retaining.witness] at checked
-      simp only [Retaining.code, List.length_cons, ← Nat.add_assoc]
-      apply BodyModule.retainedProjectionInc (certified := certified)
-        (post := Retaining y arity (i+1) drops) (headroom := headroom + fields.length)
-        checkedProgramInput functionNames compatibility directTarget shape distinct checked
-        (fun h => h) extraKeeps extraLet
-      intro rest
-      exact ih (index := i+1) (by simp only [List.length_cons] at length; omega) more rest
-    · contradiction
+          Retaining objectId arity index drops sourceState, extra]) :=
+  BodyModule.retainedFieldsWithBase (certified := certified)
+    checkedProgramInput functionNames compatibility directTarget
+    length ordered checked holes extraKeeps extraLet extraDecrement extraRelease extraPreserve
+    nextRecursive (fun h => h)
 
 end CertiLean.CompCert.V318.Concrete.Runtime

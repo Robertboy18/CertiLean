@@ -139,6 +139,27 @@ in the pinned runtime. Evaluating `mixHash 1 1` gives `3904241366544532200`, whe
 `3`. That evaluation is a diagnostic only. The [current suite](../tests/CertiLeanTest/Decide)
 also checks which theorems the generated proofs use. This comparison contributes no rows to the Init and Std census.
 
+A separate check used 124 single-line examples of the form `example : … := by native_decide`
+from seven [Lean 4.37.0 test files](https://github.com/leanprover/lean4/tree/8ace68f13a4e75a6379035dc8cb6366221ca8c1d/tests/elab).
+Each proposition ran in isolation with ordinary `certified_decide`, a 500,000 heartbeat budget
+and a recursion depth limit of 4,000. A pass required successful elaboration and an axiom check
+allowing only `propext`, `Classical.choice` and `Quot.sound`.
+
+| Upstream file | Proved | Total |
+| --- | ---: | ---: |
+| `rangePolymorphic` | 70 | 75 |
+| `sint_conversions` | 20 | 20 |
+| `array_isEqvAux` | 10 | 11 |
+| `1985` | 0 | 8 |
+| `trivial_uint`, `string_slice`, `11773` | 10 | 10 |
+| **Total** | **110** | **124** |
+
+The same inputs yielded 101 proofs before the replay changes. All nine gains were in
+`rangePolymorphic`. Six JSON parsing goals exhausted the heartbeat budget, and two JSON
+printing goals hit the limit of 300 consecutive `let` bindings. Five range goals and one
+array goal still lacked a complete execution proof. The sample is weighted toward ranges
+and gives no estimate of success across all Lean libraries.
+
 The [tactic](../CertiLean/Tactic/Decide.lean) disables closed-term extraction for the Boolean root.
 It can recompile imported bodies from stored mono declarations. It checks signatures. The claim
 concerns the recompiled bodies in this file, with no comparison to another module's binary.
@@ -159,6 +180,9 @@ concerns the recompiled bodies in this file, with no comparison to another modul
 - [Closure replay](../CertiLean/EndToEnd/ReplayApply.lean) checks saturated calls with up to
   16 arguments including captures. It handles shared and exclusive closures, with up to eight
   nested runtime applications. The callee must be an internal function of the linked program.
+- [Object initialization](../CertiLean/EndToEnd/ReplayApply.lean) checks calls nested up
+  to eight layers deep. The checker can [mark](../CertiLean/EndToEnd/ReplayMark.lean)
+  freshly allocated constructors, including shared fields, before publishing the result.
 
 The default `certified.replayFuel` is 4,096. Each outer replay round checks one
 transition together with up to three steps for returning to the caller and entering

@@ -87,6 +87,81 @@ theorem RetainedDrops.dropsBig {x : FVarId} {drops : List FVarId} {s : Runtime.S
 /-- Eliminate a validated unchecked decrement. The body certificate gives
 the actual external header and runtime layer. The retained prefix supplies the
 release proof, and the suffix receives the numeric fact at unchanged headroom. -/
+theorem CalleeBodyReadyWith.retainedDecWithBase
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {callee : GeneratedCallee program runtime}
+    {P : List (Decl .impure)} {functions : Name → Option Clight.Function}
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {tails : Bool}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    (checkedProgramInput : program.input = certified.program)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context)
+        callee.directContext callee.lowered.function)
+    {objectId : FVarId}
+    {next : Code .impure} {drops : List FVarId}
+    {root : Option LexicalRoot} {clightTail : List Clight.Statement}
+    {headroom : Nat}
+    {base : Runtime.Primitives}
+    (body : CalleeBodyReadyWith certified program runtime projectionIds P base functions
+      callee true pointers cells tails true (.dec objectId 1 false false none next))
+    (extraDecrement : KeepsDecrement extra)
+    (extraRelease : KeepsRelease extra)
+    (extraPreserve : KeepsPreserveTarget extra)
+    (nextRecursive : CalleeBodyReadyWith certified program runtime projectionIds P base functions
+      callee true pointers cells tails true next →
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds callee.directContext callee.lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => sourceState.DropsBig drops, extra]))
+    (adapt : Runtime.DecrementRefinement base → Runtime.DecrementRefinement primitives) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation
+      (.dec objectId 1 false false none next) clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => RetainedDrops objectId drops sourceState, extra]) := by
+    cases body with
+    | externalDec _ _ includes header decrementRefinement nextReady =>
+      refine LocatedEntryRelation.countedDecCallRecursiveWith (certified := certified)
+        (closures := false) (cells := []) includes (adapt decrementRefinement) checkedProgramInput
+        header functionNames ?_ ?_ extraDecrement extraRelease extraPreserve
+        (fun h => nomatch h) (nextRecursive nextReady)
+      · rintro s ⟨_, _, _, read, pre, _⟩
+        exact DecrementKept.decrementReady (pre.decrementKept read)
+      · intro s t v holds _ dec
+        exact holds.dropsBig.decrement dec
+
+/-- Specialization to the primitives used for checking the body. -/
 theorem CalleeBodyReadyWith.retainedDec
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -147,16 +222,8 @@ theorem CalleeBodyReadyWith.retainedDec
       rootAllocation sourceJoins sourceResult resultRelation
       (.dec objectId 1 false false none next) clightTail root
       (entryPremises :=
-        [CountsReady headroom, fun _ sourceState _ => RetainedDrops objectId drops sourceState, extra]) := by
-    cases body with
-    | externalDec _ _ includes header decrementRefinement nextReady =>
-      refine LocatedEntryRelation.countedDecCallRecursiveWith (certified := certified)
-        (closures := false) (cells := []) includes decrementRefinement checkedProgramInput
-        header functionNames ?_ ?_ extraDecrement extraRelease extraPreserve
-        (fun h => nomatch h) (nextRecursive nextReady)
-      · rintro s ⟨_, _, _, read, pre, _⟩
-        exact DecrementKept.decrementReady (pre.decrementKept read)
-      · intro s t v holds _ dec
-        exact holds.dropsBig.decrement dec
+        [CountsReady headroom, fun _ sourceState _ => RetainedDrops objectId drops sourceState, extra]) :=
+  CalleeBodyReadyWith.retainedDecWithBase (certified := certified)
+    checkedProgramInput functionNames body extraDecrement extraRelease extraPreserve nextRecursive (fun h => h)
 
 end CertiLean.CompCert.V318.Concrete.Runtime

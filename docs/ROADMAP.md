@@ -70,8 +70,11 @@ single class can cover several calls.
   proves the shape of a fresh numeric constructor. The [release rule](../CertiLean/Simulation/Concrete/Heap/RetainedDec.lean)
   handles aliased fields. The [caller proof](../CertiLean/Simulation/Concrete/Heap/RetainedFields.lean)
   connects projections and increments to the release. The [suffix rule](../CertiLean/Simulation/Concrete/Heap/RetainedSuffix.lean)
-  passes the retained numeric locals to the counted checker. The tactic still needs to
-  establish ownership and counts at entry and construct the remaining site proofs.
+  passes the retained numeric locals to the counted checker. The [integer builder](../CertiLean/Simulation/Concrete/Heap/IntBuilder.lean)
+  proves ownership and count room across arithmetic and allocation, and the
+  [call rule](../CertiLean/Simulation/Concrete/Heap/IntBuilderCall.lean) transfers them
+  through the call and an optional temporary drop. The tactic still needs to construct
+  the entry and continuation proofs for a whole caller.
 - **Join points and jumps on the validator routes.** The framed steps exist. *Done when* the `jp` and `jmp` exemptions
   of the coverage inventory (`tests/CertiLeanTest/Coverage/Inventory.lean`) are gone.
 - **Object fields.** The inline header certifies `fstOf` with zero increment headroom

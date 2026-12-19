@@ -65,9 +65,10 @@ private theorem externalStep {ef : Clight.ExternalFunction} {args : List Value}
     obtain ⟨rfl, rfl⟩ := h.unique other
     rfl
 
-/-- Select an updated row using the injective natural key for its block. -/
+/-- Select an updated row with a direct Boolean elimination on the injective block key.
+This test runs at each skipped block for every byte accessed by the kernel. -/
 private def putRow {α : Type} (rows : Block → α) (b : Block) (row : α) (q : Block) : α :=
-  if q.toNat == b.toNat then row else rows q
+  Bool.casesOn (motive := fun _ => α) (q.toNat == b.toNat) (rows q) row
 
 /-- The natural keys identify exactly the same blocks as the memory model. -/
 private theorem putRow_eq {α : Type} (rows : Block → α) (b : Block) (row : α) :
@@ -76,7 +77,7 @@ private theorem putRow_eq {α : Type} (rows : Block → α) (b : Block) (row : �
   by_cases eq : q = b
   · simp [eq, putRow, Memory.updateBlock]
   · have ne : q.toNat ≠ b.toNat := fun h => eq (Clight.Positive.toNat_injective h)
-    simp [eq, ne, putRow, Memory.updateBlock]
+    simp [eq, beq_eq_false_iff_ne.mpr ne, putRow, Memory.updateBlock]
 
 /-- Unpack the incoming memory once per local. This keeps earlier permission
 and content maps out of chains of projections during kernel evaluation. -/
@@ -110,15 +111,52 @@ private def localBlock (l : LocalEnvironment M) (x : Clight.Ident) (t : Clight.C
     return ⟨b, by rw [← eq_of_typeBeq eq]; exact h⟩
   else none
 
+/-- Dispatch by block before decoding offsets. Unpack the input once so later
+reads of a parameter do not have to unfold projections of every earlier store. -/
+private def store (m : Memory.State) (chunk : Clight.MemoryChunk) (b : Block) (off : Int)
+    (v : Value) : Option Memory.State :=
+  match m with
+  | ⟨contents, current, maximum, nextBlock⟩ =>
+    if m.validAccess chunk b off .writable then
+      let row := Memory.setCells (Memory.encode chunk v) off (contents b)
+      some ⟨putRow contents b row, current, maximum, nextBlock⟩
+    else none
+
+/-- The row update changes neither the permission check nor the encoded bytes. -/
+private theorem store_eq (m : Memory.State) (chunk : Clight.MemoryChunk) (b : Block)
+    (off : Int) (v : Value) : store m chunk b off v = m.store chunk b off v := by
+  cases m
+  simp only [store, putRow_eq, Memory.State.store]
+
+/-- Use the row update for full by-value assignments, including parameter binding.
+Object copies and bitfields still use the general Clight operation. -/
+private def assign (ce : CompositeEnvironment) (t : Clight.CType) (m : Memory.State)
+    (b : Block) (o : Offset) (bf : Bitfield) (v : Value) : Option Memory.State :=
+  match bf, accessMode t with
+  | .full, .byValue chunk =>
+    if o.toNat + Memory.chunkSize chunk ≤ 2 ^ 64 then store m chunk b (.ofNat o.toNat) v
+    else none
+  | _, _ => Memory.assignLocation ce t m b o bf v
+
+/-- A by-value access uses exactly the address bound from CompCert's pointer store. -/
+private theorem assign_eq (ce : CompositeEnvironment) (t : Clight.CType) (m : Memory.State)
+    (b : Block) (o : Offset) (bf : Bitfield) (v : Value) :
+    assign ce t m b o bf v = Memory.assignLocation ce t m b o bf v := by
+  unfold assign
+  split
+  · rename_i chunk mode
+    simp only [Memory.assignLocation, mode, Memory.State.storePointer, store_eq]
+  · rfl
+
 private def bindArgs (l : LocalEnvironment M) (m : Memory.State) :
     (xs : List (Clight.Ident × Clight.CType)) → (vs : List Value) →
       Option { m' // BindParameters M l m xs vs m' }
   | [], [] => some ⟨m, .nil _⟩
   | (x,t) :: xs, v :: vs => do
     let ⟨b, hb⟩ ← localBlock l x t
-    let ⟨m', hm⟩ ← (Memory.assignLocation p.composites t m b Offset.zero .full v).attach
+    let ⟨m', hm⟩ ← (assign p.composites t m b Offset.zero .full v).attach
     let ⟨m'', tail⟩ ← bindArgs l m' xs vs
-    return ⟨m'', .cons _ _ _ _ _ _ _ _ _ hb hm tail⟩
+    return ⟨m'', .cons _ _ _ _ _ _ _ _ _ hb ((assign_eq _ _ _ _ _ _ _).symm.trans hm) tail⟩
   | _, _ => none
 
 /-- Keep locations until the parent expression determines whether a load is needed.
@@ -198,17 +236,21 @@ private def arguments (l : LocalEnvironment M) (env : TempEnvironment M) (m : Me
     let ⟨ws, hs⟩ ← arguments l env m es ts
     return ⟨w :: ws, .cons hv hw hs⟩
   | _, _ => none
-/-- Group a permission update by block before testing individual byte offsets. -/
+/-- Select a block before testing the byte interval. Keeping this selector directly in
+the row avoids unfolding both `clearLocal` and `putRow` for every byte of a skipped block. -/
 private def clearLocal (map : Block → Int → Option Memory.Permission)
     (block : Block) (low high : Int) :=
-  putRow map block fun i => if low ≤ i ∧ i < high then none else map block i
+  fun q => Bool.casesOn (motive := fun _ => Int → Option Memory.Permission)
+    (q.toNat == block.toNat) (map q)
+    (fun i => if low ≤ i ∧ i < high then none else map block i)
 
 /-- Reordering the block and interval tests preserves every permission. -/
 private theorem clearLocal_eq (map : Block → Int → Option Memory.Permission)
     (block : Block) (low high : Int) :
     clearLocal map block low high = Memory.clearRange map block low high := by
+  change putRow map block (fun i => if low ≤ i ∧ i < high then none else map block i) = _
   funext b i
-  by_cases h : b = block <;> simp [h, clearLocal, putRow_eq, Memory.updateBlock, Memory.clearRange]
+  by_cases h : b = block <;> simp [h, putRow_eq, Memory.updateBlock, Memory.clearRange]
 
 /-- Release local blocks with the same freeability test and interval updates
 as Clight, dispatching by block before inspecting individual bytes. -/
@@ -216,8 +258,9 @@ private def freeLocals (m : Memory.State) : List (Block × Int × Int) → Optio
   | [] => some m
   | (b, lo, hi) :: rest =>
     if m.rangePermission .current b lo hi .freeable then
-      let ⟨contents, current, maximum, nextBlock⟩ := m
-      freeLocals ⟨contents, clearLocal current b lo hi, clearLocal maximum b lo hi, nextBlock⟩ rest
+      match m with
+      | ⟨contents, current, maximum, nextBlock⟩ =>
+        freeLocals ⟨contents, clearLocal current b lo hi, clearLocal maximum b lo hi, nextBlock⟩ rest
     else none
 
 /-- Expanding the update at each release yields the specified free list,
@@ -270,8 +313,9 @@ def next (handler : Handler r) : (q : Q) → Option { s // Next q s }
     let t := left.typeOf
     let ⟨v, hv⟩ ← eval l env m e
     let ⟨w, hw⟩ ← ((clightModel p r).cast v e.typeOf t m).attach
-    let ⟨m', hm⟩ ← (Memory.assignLocation p.composites t m b o bf w).attach
-    return ⟨.executing f .skip k l env m', internalStep id (.assign hb hv hw hm)⟩
+    let ⟨m', hm⟩ ← (assign p.composites t m b o bf w).attach
+    return ⟨.executing f .skip k l env m',
+      internalStep id (.assign hb hv hw ((assign_eq _ _ _ _ _ _ _).symm.trans hm))⟩
   | .executing f (.setTemp x e) k l env m => do
     let ⟨v, hv⟩ ← eval l env m e
     return ⟨.executing f .skip k l (env.set x v) m, internalStep id (.setTemp hv)⟩
