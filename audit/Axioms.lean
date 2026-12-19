@@ -63,7 +63,7 @@ lake build CertiLean CertiLeanTest
 lake env lean audit/Axioms.lean
 ```
 
-The command checks 10533 declarations: each must exist
+The command checks 10540 declarations: each must exist
 and depend on no axiom other than `propext`, `Classical.choice` and
 `Quot.sound`. It fails with every deviation (through
 `CertiLean.Tactic.Axioms.assertAxioms`) and otherwise reports the number of
@@ -1537,6 +1537,13 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.withCountsOfFit,
   `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.countedMemberStep,
   `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedApplication,
+  `CertiLean.Tactic.Certify.ArrayCall.ArrayBlock.clearCount,
+  `CertiLean.Tactic.Certify.ArrayCall.clearFreshArray,
+  `CertiLean.CompCert.V318.Concrete.Runtime.noMarkOfArrayFields,
+  `CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayEmptyAllocates.noMark,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.ofBinding,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.ofFreshBinding,
+  `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.ofImageBinding,
   `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.borrow,
   `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.projection,
   `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.static,

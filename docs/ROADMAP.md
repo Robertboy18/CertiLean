@@ -73,8 +73,15 @@ single class can cover several calls.
   passes the retained numeric locals to the counted checker. The [integer builder](../CertiLean/Simulation/Concrete/Heap/IntBuilder.lean)
   proves ownership and count room across arithmetic and allocation, and the
   [call rule](../CertiLean/Simulation/Concrete/Heap/IntBuilderCall.lean) transfers them
-  through the call and an optional temporary drop. The tactic still needs to construct
-  the entry and continuation proofs for a whole caller.
+  through the call and an optional temporary drop. The [entry rule](../CertiLean/Simulation/Concrete/Heap/IntBuilderEntry.lean)
+  derives coverage and count bounds from a well-formed heap image without shared
+  counted children. The tactic still needs to connect the target prefix and continuation
+  proofs for a whole caller.
+- **Array initialization.** [Fresh arrays](../CertiLean/Simulation/Concrete/Body/OnceArray.lean)
+  have count one and tag 246. The current persistence walk accepts a zero count or
+  a constructor tag below 244. [Clearing the count](../CertiLean/Tactic/Certify/ArrayPersistent.lean)
+  preserves the array fields, slots and permissions. A cold call still needs a runtime
+  rule for that first store and a proof that the walk visits each occupied slot.
 - **Join points and jumps on the validator routes.** The framed steps exist. *Done when* the `jp` and `jmp` exemptions
   of the coverage inventory (`tests/CertiLeanTest/Coverage/Inventory.lean`) are gone.
 - **Object fields.** The inline header certifies `fstOf` with zero increment headroom

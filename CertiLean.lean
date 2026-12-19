@@ -180,6 +180,7 @@ import CertiLean.Simulation.Concrete.Heap.ResetHeldJoin
 import CertiLean.Simulation.Concrete.Heap.ResetCells
 import CertiLean.Simulation.Concrete.Heap.ResetCallsRun
 import CertiLean.Simulation.Concrete.Heap.DecrementCall
+import CertiLean.Simulation.Concrete.Heap.IntBuilderEntry
 import CertiLean.Simulation.Concrete.Heap.IntBuilderPrelude
 import CertiLean.Simulation.Concrete.Heap.RetainedApplication
 import CertiLean.Simulation.Concrete.Heap.ApplyExclusive
@@ -240,6 +241,7 @@ import CertiLean.Tactic.Body.Callee
 import CertiLean.Tactic.Body.ClosureProfile
 import CertiLean.Tactic.Certify.ArrayCall
 import CertiLean.Tactic.Certify.ArrayCallLet
+import CertiLean.Tactic.Certify.ArrayPersistent
 import CertiLean.Tactic.Certify.ArraySizeReady
 import CertiLean.Tactic.Certify.ByteArrayReads
 import CertiLean.Tactic.Certify.NatClosing
