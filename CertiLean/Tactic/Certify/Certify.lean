@@ -119,7 +119,7 @@ syntax (name := certifyCertiLean) "certilean " ident
   (" with_members " "[" ident,* "]")? (" by " tacticSeq)? : command
 
 /-- Elaborate and audit the command, returning the same certificate for reporting. -/
-def certifyCommand (stx : Syntax) : CommandElabM Certified := do
+def certifyCommand (stx : Syntax) (linkLimit? : Option Nat := none) : CommandElabM Certified := do
   match stx with
   | `(certilean $id $[with_members [$members,*]]? $[by $tactic?]?) =>
       let f ← liftCoreM <| resolveConst id
@@ -151,7 +151,7 @@ def certifyCommand (stx : Syntax) : CommandElabM Certified := do
         let physical := codeName env f
         if (env.getModuleIdxFor? physical).isSome && !isExtern env physical &&
             (Compiler.getImplementedBy? env physical).isNone then
-          return (← Imported.certifyImported f closeResidual?, true)
+          return (← Imported.certifyImported f closeResidual? linkLimit?, true)
         return (← certifyDeclaration f closeResidual?, false)
       match ← liftTermElabM decision.run with
       | .error rejection =>

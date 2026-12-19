@@ -63,7 +63,7 @@ lake build CertiLean CertiLeanTest
 lake env lean audit/Axioms.lean
 ```
 
-The command checks 10463 declarations: each must exist
+The command checks 10471 declarations: each must exist
 and depend on no axiom other than `propext`, `Classical.choice` and
 `Quot.sound`. It fails with every deviation (through
 `CertiLean.Tactic.Axioms.assertAxioms`) and otherwise reports the number of
@@ -1486,6 +1486,9 @@ def targets : Array Name := #[
   -- and the final `dec` of a constructor whose object fields stay alive
   `CertiLean.Runtime.heapCount_eq_zero_of_tagged,
   `CertiLean.Runtime.KeptFields.of_tagged,
+  `CertiLean.Runtime.KeptFields.of_heap_eq,
+  `CertiLean.Runtime.KeptFields.retain,
+  `CertiLean.Runtime.ReleaseReady.keptFields,
   `CertiLean.Runtime.KeptFields.tail,
   `CertiLean.Runtime.KeptFields.decrementNonfinal,
   `CertiLean.Runtime.State.eraseObject_heap_some,
@@ -8833,6 +8836,11 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerEntryClosureSpinesCallsRefinesTo,
   `CertiLean.EndToEnd.Closing.moduleEntryClosureSpinesRefinesTo_closedWith,
   `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefinesTo.owned,
+  `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefinesTo.closedCall,
+  `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefinesTo.callsRefineAt,
+  `CertiLean.EndToEnd.exec_closureEntryCalls_of_wrapper,
+  `CertiLean.EndToEnd.ModuleEntryClosureSpinesRefinesTo.wrapper,
+  `CertiLean.EndToEnd.ClosureEntryPre.forwarded,
   `CertiLean.EndToEnd.ClosureHeapPlaced.of_world,
   `CertiLean.EndToEnd.ClosureCallerReady.of_world,
   `CertiLean.EndToEnd.ClosureCallerReady.place,

@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.Tactic.Decide
+import CertiLean.Tactic.Decide.Link
 
 /-! # Certifying a caller with recompiled imports
 
@@ -20,17 +20,18 @@ open Lean Elab Command
 elab "certilean " id:ident " with_imports" : command => do
   let f ← liftCoreM <| resolveConst id
   let saved ← getEnv
-  if (saved.getModuleIdxFor? f).isSome || isExtern saved f then
-    throwErrorAt id "certilean: with_imports requires a declaration of the current module"
+  let root := codeName saved f
+  if isExtern saved f || isExtern saved root || (Compiler.getImplementedBy? saved root).isSome then
+    throwErrorAt id "certilean: with_imports requires a non-extern compiled declaration"
   try
-    let (linked, skipped) ← liftCoreM <| Decide.linkCallees (codeName saved f)
-      (Decide.certified.linkLimit.get (← getOptions)) (closedTerms := true)
-    if linked.isEmpty then
-      let why := skipped.toList.map fun (g, reason) => m!"{g}: {reason}"
-      throwErrorAt id "certilean: no imported body linked for {f}{indentD (MessageData.joinSep why Format.line)}"
+    let limit := Decide.certified.linkLimit.get (← getOptions)
+    if (saved.getModuleIdxFor? root).isSome then
+      discard <| certifyCommand (← `(certilean $id)) (some limit)
+      return
+    let linked ← liftCoreM <| Decide.linkRequired root limit
     discard <| certifyCommand (← `(certilean $id))
     liftCoreM <| Decide.unlinkCallees linked
-    logInfo m!"certilean: checked the C file with recompiled imports {linked.map (·.callee)}"
+    logInfo m!"certilean: checked the C file with recompiled imports {linked.map Decide.Linked.callee}"
   catch err =>
     setEnv saved
     throw err

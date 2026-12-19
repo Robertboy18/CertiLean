@@ -1,0 +1,44 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLean.Tactic.Decide.Linker
+import CertiLean.Tactic.Header.Row
+
+/-! # Shared linking policy for closed decisions and `certilean f with_imports` -/
+
+namespace CertiLean.Tactic.Decide
+
+open Lean
+
+register_option certified.linkLimit : Nat := {
+  defValue := 64
+  descr := "maximum imported functions to try linking for a certification root"
+}
+
+/-- A boxing wrapper for an external needs a registered proof about that external. -/
+private def hasHeader (f : Name) : CoreM Bool := do
+  return (← Header.headerRows).any (·.function == f)
+
+/-- Recompile one callee with the registered header proofs. -/
+def linkCallee (g : Name) (source? : Option Environment := none) (closedTerms : Bool := false) :
+    CoreM (Except String Linked) :=
+  linkCalleeWith hasHeader g source? closedTerms
+
+/-- Recompile reachable callees and report failures to the certification route. -/
+def linkCallees (root : Name) (limit : Nat := 64) (source? : Option Environment := none)
+    (closedTerms : Bool := false) : CoreM (Array Linked × Array (Name × String)) :=
+  linkCalleesWith hasHeader root limit source? closedTerms
+
+/-- An explicit request for imports must link at least one body. -/
+def linkRequired (root : Name) (limit : Nat) (source? : Option Environment := none) :
+    CoreM (Array Linked) := do
+  let (linked, skipped) ← linkCallees root limit source? (closedTerms := true)
+  if linked.isEmpty then
+    let why := skipped.toList.map fun (g, reason) => m!"{g}: {reason}"
+    throwError "no imported body linked for {root}{indentD (MessageData.joinSep why Format.line)}"
+  return linked
+
+end CertiLean.Tactic.Decide

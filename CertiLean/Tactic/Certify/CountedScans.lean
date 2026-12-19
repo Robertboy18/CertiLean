@@ -10,8 +10,9 @@ import CertiLean.Tactic.Certify.Module
 # The scans of bodies that the counted route reads
 
 The counted route of `certilean` (`Tactic/Certify/Counted.lean`) takes a body when it has a
-nonpersistent increment or a partial application, and, on the module route, when the bodies of
-the members have no nonpersistent decrement and calls that the search covers. This module holds
+nonpersistent increment or a partial application. At the inline-closure header a projection or
+unboxing also qualifies. On the module route all decrements must be persistent and the search
+must cover every call. This module holds
 those scans:
 
 * `countedIncs`: the number of nonpersistent increments of a body, as the kernel's head normal
@@ -74,19 +75,24 @@ partial def persistentDecs : Code .impure → Bool
   | .cases cases => cases.alts.all fun alternative => persistentDecs alternative.getCode
   | .jmp .. | .return _ | .unreach _ => true
 
+/-- Partial applications require the counted validator. Projections and unboxings
+need the generated header's helper facts even when the body has no increments. -/
+def needsProfile (header : Bool) (body : Code .impure) : Bool :=
+  !(Module.codePartialApplications body).isEmpty || (header && Module.projects body)
+
 /-- Whether the counted route may take the calls of the impure body `code` of the definition
 `index` of `evaluation` on the module route: `index` reaches another definition, or `alone`
 holds and the module is `index` alone (`Module.memberBodies?`), the bodies of the members have a
-nonpersistent increment (`codeCountedIncs`) or a partial application
-(`Module.codePartialApplications`; without either they are the module route's,
-`Module.takesCalls`) and no nonpersistent decrement (`persistentDecs`), and the search of
+nonpersistent increment (`codeCountedIncs`) or need the profile (`needsProfile`),
+there is no nonpersistent decrement (`persistentDecs`), and the search of
 `Module.holeFreeAt true` with one call target per member and the call targets `headerNames` after
 them leaves no hole in these bodies. -/
 def takesCalls (evaluation : Evaluation) (index : Nat) (code : Code .impure)
-    (headerNames : Array (Option Name) := #[]) (alone : Bool := false) : MetaM Bool := do
+    (headerNames : Array (Option Name) := #[]) (alone : Bool := false) (header : Bool := false) :
+    MetaM Bool := do
   let some (targetNames, bodies) := Module.memberBodies? evaluation index alone | return false
   if !(code :: bodies).any fun body =>
-      codeCountedIncs body != 0 || !(Module.codePartialApplications body).isEmpty then
+      codeCountedIncs body != 0 || needsProfile header body then
     return false
   if !(code :: bodies).all persistentDecs then return false
   Module.holeFreeAt true (targetNames ++ headerNames) (code :: bodies)

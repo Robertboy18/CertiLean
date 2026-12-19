@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Declaration
+import CertiLean.Tactic.Decide.Link
 import CertiLean.Tactic.Certify.ImportedIdentity
 import CertiLean.Tactic.Certify.Record
 
@@ -198,9 +199,11 @@ of the recording fails in the elaborated environment (main module `M`), or at a 
 the recording (requested or local) the elaborated source and the build of `M` differ in the
 kernel type or value (`kernelDeclaration?`), in the compiled code (`codeDifference?`) or in the
 emitter's environment answers (`answerDifferences`, with the closed terms and simple ground values
-read against the recorded declarations). -/
+read against the recorded declarations). With `linkLimit?`, validate the original
+module first, then return a separately checked recording with recompiled imports. -/
 def recordImportedFrom (requested : Array Name) (path : System.FilePath) (input : String)
-    (refusal : CoreM (Option String) := pure none) : CoreM Recording := do
+    (refusal : CoreM (Option String) := pure none) (linkLimit? : Option Nat := none) :
+    CoreM Recording := do
   let env ← getEnv
   let idx ← moduleOf requested
   let m := env.header.moduleNames[idx.toNat]!
@@ -228,6 +231,17 @@ def recordImportedFrom (requested : Array Name) (path : System.FilePath) (input 
   unless keys.isEmpty do
     throwError "record_imported: the emitter's environment answers of {path} differ from those \
       of {m} at {", ".intercalate keys}"
+  let some limit := linkLimit? | return recording
+  let #[root] := requested | throwError "with_imports needs one root"
+  -- The caller passed all source and build checks before linking. Only the isolated
+  -- environment gains bodies. The bridge must check the new C file independently.
+  let ((recording, callees), _) ← (withOptions (fun _ => Elab.async.set {} false) do
+      let linked ← Decide.linkRequired root limit (some env)
+      let recording ← recordingFor requested
+      if let .error message ← bridgeCheck recording then
+        throwError "record_imported: linked bridge check fails on {path}: {message}"
+      return (recording, linked.map Decide.Linked.callee)).run (← read) { env := inner }
+  logInfo m!"certilean: checking the C file with recompiled imports {callees}"
   return recording
 
 /-- `recordImportedFrom requested path input refusal` on the source file `path` of the module of
@@ -235,11 +249,12 @@ def recordImportedFrom (requested : Array Name) (path : System.FilePath) (input 
 or else in the Lake package whose build directory holds `M.olean`, at its root or in one of its
 subdirectories). Fails when `moduleOf requested` fails, when `source? M` finds no file or several
 files of its package, and when `recordImportedFrom` fails. -/
-def recordImported (requested : Array Name) (refusal : CoreM (Option String) := pure none) :
+def recordImported (requested : Array Name) (refusal : CoreM (Option String) := pure none)
+    (linkLimit? : Option Nat := none) :
     CoreM Recording := do
   let m := (← getEnv).header.moduleNames[(← moduleOf requested).toNat]!
   let some path ← source? m | throwError "record_imported: no source file of {m}"
-  recordImportedFrom requested path (← IO.FS.readFile path) refusal
+  recordImportedFrom requested path (← IO.FS.readFile path) refusal linkLimit?
 
 /-- `certilean_record f g ...` when `f` is a declaration of an imported module `M`: adds
 `f.certified.record : Recording`, the recording `recordImported #[f, g, ...]` of the declarations
@@ -263,7 +278,8 @@ and the reason for no `total` of `f`, as `certifyDeclaration` passes them) on th
 the phase `R (record)` when a constant `f.certified.s` of `certificateSuffixes` exists already, `f`
 is of the current module, or `recordImported` fails (its message), and when the recording is over
 the size limit (`Size.tooLarge?`). -/
-def certifyImported (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none) :
+def certifyImported (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
+    (linkLimit? : Option Nat := none) :
     DecisionM Certified := do
   let env ← getEnv
   let f := codeName env f
@@ -280,7 +296,7 @@ def certifyImported (f : Name) (closeResidual? : Option (MVarId → TermElabM Bo
     if let .error reason := matchingCodeName env rebuilt spec then
       return some s!"record_imported: {reason}"
     kindRejection f
-  let recording ← inPhase "R (record)" (recordImported #[f] refusal)
+  let recording ← inPhase "R (record)" (recordImported #[f] refusal linkLimit?)
   if let some reason := Size.tooLarge? recording then
     reject "R (record)" reason
   let (_, recording) ← addRecorded recording (ns ++ `record)

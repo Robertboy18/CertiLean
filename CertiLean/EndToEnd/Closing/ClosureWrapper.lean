@@ -1,0 +1,280 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.EndToEnd.Closing.ClosureOwnedCallsAt
+import CertiLean.Runtime.Contract.Knot
+import CertiLean.Source.Readback
+
+namespace CertiLean.EndToEnd
+
+open Lean
+open Lean.Compiler.LCNF
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean.EmitC
+open CertiLean.EmitC.Simulation
+
+/-- The source conditions on a call of an owned closure body. The caller checks
+these on the values before binding parameters, including the erased entries. -/
+def ClosureEntryPre (params : List (Param .impure)) (keep tagged shared : Param .impure → Bool)
+    (spines : List (FVarId × List Nat)) (room : Nat) (closures : Bool)
+    (arguments : List CertiLean.Runtime.Value) (state : CertiLean.Runtime.State) : Prop :=
+  CertiLean.Runtime.ArgumentsReady (keptArguments keep params arguments) state closures ∧
+  CountsFit room state ∧
+  (∀ value ∈ keptArguments tagged params arguments, ObjectTagDiscriminant state value) ∧
+  CertiLean.Runtime.SharedValues (keptArguments shared params arguments) state ∧
+  ParametersSpines spines state params arguments
+
+variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+  {projectionIds : ProjectionHeaderClight.Identifiers} {globals : GlobalInfo}
+  {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
+  {body : Code .impure} {code : Name → Value} {keep tagged shared : Param .impure → Bool}
+  {spines : List (FVarId × List Nat)} {room : Nat} {closures : Bool}
+  {applyClosure :
+    CertiLean.Runtime.Value → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+
+/-- Turn a body certificate into a call certificate, including recursive bodies.
+Invert the outer call only. The callee's proof already covers its recursive calls.
+The caller keeps all its locals, and the C call takes only non-void arguments. -/
+theorem ModuleEntryClosureSpinesRefinesTo.closedCall
+    (claim : ModuleEntryClosureSpinesRefinesTo program runtime projectionIds globals P function
+      declaration body code keep tagged shared spines room closures applyClosure)
+    (member : declaration ∈ P) (nodup : (P.map (·.name)).Nodup)
+    (value : declaration.value = .code body)
+    (notExtern : declaration.name ∉ Source.primNames)
+    {arguments : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value}
+    (call : ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P).call
+      declaration.name arguments state finalState result)
+    (typed : ParametersTyped declaration.params.toList arguments) :
+    (∀ id, finalState.read id = state.read id) ∧
+      (ClosureEntryPre declaration.params.toList keep tagged shared spines room closures
+        arguments state →
+      ClightCallRunAt (WithCounts 0 fun allocation source memory =>
+          EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
+        program runtime projectionIds function (GeneratedValueType · declaration.type)
+        (nonvoidEntries declaration.params.toList arguments) state finalState result) := by
+  rcases Source.closedCall_cases call with
+    primitive | ⟨d, mem, named, actual, hv, entryState, bodyState, binding, execution, rfl⟩
+  · exact (notExtern (Source.Model.Prim.mem_primNames primitive)).elim
+  obtain rfl := Source.eq_of_mem_of_name_eq nodup mem member named
+  cases value.symm.trans hv
+  refine ⟨fun _ => rfl, ?_⟩
+  rintro ⟨ready, fits, tags, sharedValues, spined⟩
+  exact claim arguments state entryState result bodyState ready fits tags sharedValues spined typed
+    ((Source.bindParams_withCall
+      (rt := CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals))
+      ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P).call _ _ _).trans
+      binding) execution
+
+/-- Restrict only the wrapper's direct call. Recursive calls inside the callee
+retain the complete closed-call semantics of the module. -/
+def ClosureEntryCalls (globals : GlobalInfo) (P : List (Decl .impure))
+    (declaration : Decl .impure) (keep tagged shared : Param .impure → Bool)
+    (spines : List (FVarId × List Nat)) (room : Nat) (closures : Bool)
+    (applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
+      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (name : Name) (arguments : List CertiLean.Runtime.Value)
+    (state finalState : CertiLean.Runtime.State) (result : CertiLean.Runtime.Value) : Prop :=
+  ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P).call
+    name arguments state finalState result ∧ name = declaration.name ∧
+  ClosureEntryPre declaration.params.toList keep tagged shared spines room closures arguments state
+
+/-- Supply both call interfaces needed by a wrapper. The declared parameter mask
+relates the full argument list to the C list, even when type parameters disappear. -/
+theorem ModuleEntryClosureSpinesRefinesTo.callsRefineAt
+    (claim : ModuleEntryClosureSpinesRefinesTo program runtime projectionIds globals P function
+      declaration body code keep tagged shared spines room closures applyClosure)
+    (member : declaration ∈ P) (nodup : (P.map (·.name)).Nodup)
+    (value : declaration.value = .code body)
+    (notExtern : declaration.name ∉ Source.primNames)
+    {functions : Name → Option Clight.Function}
+    (lookup : functions declaration.name = some function)
+    (arity : (declaration.params.toList.filter (!·.type.isVoid)).length =
+      function.parameters.length) :
+    let good := WithCounts 0 fun allocation source memory =>
+      EmbeddedClosureHeapRelation allocation.embedding code source.heap memory
+    let calls := ClosureEntryCalls globals P declaration keep tagged shared spines room closures
+      applyClosure
+    CallsRefineAt good program runtime projectionIds P functions calls ∧
+      CallsRefineWith (fun name =>
+        EntriesRun (ClightCallRunAt good program runtime projectionIds) P name)
+        P functions calls := by
+  have run : ∀ name arguments state finalState result,
+      typedCalls P (ClosureEntryCalls globals P declaration keep tagged shared spines room closures
+        applyClosure) name arguments state finalState result →
+      ∀ target, functions name = some target →
+        (∀ id, finalState.read id = state.read id) ∧
+        name = declaration.name ∧ target = function ∧
+        declaration.params.toList.length = arguments.length ∧
+        ClightCallRunAt (WithCounts 0 fun allocation source memory =>
+          EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
+          program runtime projectionIds target (ModuleResultTyped P name)
+          (nonvoidEntries declaration.params.toList arguments) state finalState result := by
+    rintro _ arguments state finalState result ⟨typed, call, rfl, pre⟩ target mapped
+    cases Option.some.inj (lookup.symm.trans mapped)
+    have types := typed _ member rfl
+    obtain ⟨reads, ran⟩ := claim.closedCall member nodup value notExtern call types
+    exact ⟨reads, rfl, rfl, types.length_eq, ClightCallRunAt.mono
+      (fun t _ => ⟨_, member, rfl, t⟩) (ran pre)⟩
+  constructor
+  · intro name args s s' v called target mapped
+    obtain ⟨reads, _, rfl, len, ran⟩ := run name args s s' v called target mapped
+    exact ⟨reads, ClightCallRunAt.allArguments len arity ran⟩
+  · intro name args s s' v called target mapped
+    obtain ⟨reads, eq, _, _, ran⟩ := run name args s s' v called target mapped
+    exact ⟨reads, .inl ⟨_, member, eq.symm, ran⟩⟩
+
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.CompCert.V318.Concrete.Laws
+open CertiLean.Simulation.Concrete.Heap
+
+/-- Compute the forwarded values in call order, including repeated and erased
+arguments. Only the wrapper's parameter bindings are visible in the fresh frame. -/
+def forwardedArguments (primitives : CertiLean.Runtime.Primitives)
+    (params : List (Param .impure)) (arguments : List CertiLean.Runtime.Value)
+    (state : CertiLean.Runtime.State) (args : List (Arg .impure)) :
+    Option (List CertiLean.Runtime.Value) := do
+  let rt := CertiLean.Runtime.model primitives
+  let entry ← bindParams rt params arguments (Source.Model.enter state)
+  Source.Readback.evalArgs? rt entry args
+
+/-- Discharge the wrapper's evaluation premise by checking the argument order
+and the callee conditions once in the caller's heap. Binding changes only locals. -/
+theorem ClosureEntryPre.forwarded {primitives : CertiLean.Runtime.Primitives}
+    {params callee : List (Param .impure)} {arguments forwarded : List CertiLean.Runtime.Value}
+    {state entry : CertiLean.Runtime.State} {args : List (Arg .impure)}
+    {keep tagged shared : Param .impure → Bool} {spines : List (FVarId × List Nat)}
+    {room : Nat} {closures : Bool}
+    (pre : ClosureEntryPre callee keep tagged shared spines room closures forwarded state)
+    (bound : bindParams (CertiLean.Runtime.model primitives) params arguments
+      (Source.Model.enter state) = some entry)
+    (order : forwardedArguments primitives params arguments state args = some forwarded) :
+    ∀ values, EvalArgs (CertiLean.Runtime.model primitives) entry args values →
+      ClosureEntryPre callee keep tagged shared spines room closures values entry := by
+  intro values evaluated
+  have read := Source.Readback.evalArgs?_of_evalArgs evaluated
+  unfold forwardedArguments at order
+  dsimp only at order
+  rw [bound] at order
+  cases Option.some.inj (read.symm.trans order)
+  obtain ⟨owned, fits, tags, sharing, shapes⟩ := pre
+  have frame : entry.heap = state.heap ∧ entry.next = state.next :=
+    CertiLean.Runtime.State.heap_next_of_bindParams (state := Source.Model.enter state) bound
+  exact ⟨owned.of_heap_eq frame.1 frame.2,
+    fun a o h => fits a o (frame.1 ▸ h),
+    fun v h => (tags v h).of_heap_eq frame.1, sharing.of_heap_eq frame.1,
+    fun p v h i hi => (shapes p v h i hi).of_heap_eq frame.1⟩
+
+/-- A forwarding function has just one direct call. Restrict that call to the
+callee's source conditions, leaving the returned local and all other steps intact. -/
+theorem exec_closureEntryCalls_of_wrapper
+    {decl : LetDecl .impure} {args : Array (Arg .impure)} {x : FVarId}
+    {state bodyState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (value : decl.value = .fap declaration.name args)
+    (pre : ∀ values, EvalArgs (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+        state args.toList values →
+      ClosureEntryPre declaration.params.toList keep tagged shared spines room closures values state)
+    (execution : Exec (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      .empty state (.let decl (.return x)) (.returned result bodyState)) :
+    Exec (Source.withCall (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals))
+      (ClosureEntryCalls globals P declaration keep tagged shared spines room closures applyClosure))
+      .empty state (.let decl (.return x)) (.returned result bodyState) := by
+  obtain ⟨state', called, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).1 execution
+  obtain ⟨_, read, returned⟩ := (Exec.return_iff _ _ _ _ _).1 next
+  obtain ⟨rfl, rfl⟩ := ExecResult.returned.inj returned
+  rw [value] at evaluation
+  obtain ⟨_, evaluated, call⟩ := Source.evalLet_fap_inv evaluation
+  refine (Exec.let_iff _ _ _ _ _ _).2 ⟨state', called, ?_, (Exec.return_iff _ _ _ _ _).2
+    ⟨_, read, rfl⟩⟩
+  rw [value]
+  exact .fullApply
+    (Source.evalArgs_withCall (rt := CertiLean.Runtime.model
+      ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P)) evaluated)
+    ⟨call, rfl, pre _ evaluated⟩
+
+/-- A certified forwarding body can call an owned closure loop. The call consumes
+exactly the evaluated argument list, so wrappers may omit or reorder parameters.
+The resulting wrapper call returns both the counts and the closure blocks. -/
+theorem ModuleEntryClosureSpinesRefinesTo.wrapper
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified : Program.Certificate moduleName declarationNames output resolved
+      runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    (claim : ModuleEntryClosureSpinesRefinesTo program runtime projectionIds globals P function
+      declaration body code keep tagged shared spines room closures applyClosure)
+    (member : declaration ∈ P) (nodup : (P.map (·.name)).Nodup)
+    (value : declaration.value = .code body)
+    (notExtern : declaration.name ∉ Source.primNames)
+    {functions : Name → Option Clight.Function}
+    (lookup : functions declaration.name = some function)
+    (arity : (declaration.params.toList.filter (!·.type.isVoid)).length =
+      function.parameters.length)
+    (checked : program.input = certified.program)
+    (top : GeneratedCallee program runtime)
+    (base : top.baseContext = resolved.context runtimeBoundary)
+    (pointers : ∀ {f : Name} {info : Direct.FunctionInfo}
+      (source : PartialApplicationSourceFunction top.directContext LP64ClightContext.context f info)
+      block, (clightModel program runtime).findSymbol source.identifier = some block →
+        code f = .pointer block Offset.zero)
+    (ready : CalleeBodyReady certified program runtime projectionIds P
+      ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
+      functions top top.code)
+    {decl : LetDecl .impure} {args : Array (Arg .impure)} {x : FVarId}
+    (shape : top.code = .let decl (.return x))
+    (target : decl.value = .fap declaration.name args)
+    {arguments : List CertiLean.Runtime.Value} {state entryState bodyState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value}
+    (typed : ParametersTyped top.declaration.params.toList arguments)
+    (bound : bindParams (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      top.declaration.params.toList arguments (Source.Model.enter state) = some entryState)
+    {forwarded : List CertiLean.Runtime.Value}
+    (order : forwardedArguments
+      ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P)
+      top.declaration.params.toList arguments state args.toList = some forwarded)
+    (pre : ClosureEntryPre declaration.params.toList keep tagged shared spines room closures
+      forwarded state)
+    (execution : Exec (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      .empty entryState top.code (.returned result bodyState)) :
+    ClightCallRunAt (WithCounts 0 fun allocation source memory =>
+        EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
+      program runtime projectionIds top.lowered.function
+      (GeneratedValueType · top.declaration.type)
+      (nonvoidEntries top.declaration.params.toList arguments) state
+      (Source.Model.leave state bodyState) result := by
+  let prim := (Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals
+  let R := ClosureEntryCalls globals P declaration keep tagged shared spines room closures applyClosure
+  have refined := claim.callsRefineAt member nodup value notExtern lookup arity
+  rw [shape] at execution
+  have restricted := exec_closureEntryCalls_of_wrapper target (pre.forwarded bound order) execution
+  rw [← shape] at restricted
+  have binding := (Source.bindParams_withCall (rt := CertiLean.Runtime.model prim) R _ _ _).trans
+    ((Source.bindParams_withCall (rt := CertiLean.Runtime.model prim)
+      ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P).call _ _ _).symm.trans
+      bound)
+  exact CountedClightCallRunAbove.clightCallRunAt
+    (CountedClightCallRunAboveTo.of_closureCountedRecursiveAt top (fun _ _ _ => True)
+      (primitives := { prim with call := R }) (fact := fun _ => True)
+      (fun _ _ _ _ _ => by
+        unfold ClosureCountedRecursive ClosureCountedRecursiveWith
+        exact CalleeBodyReadyWith.closureReturnAt (primitives := prim) (R := R)
+          checked base (fun _ _ _ _ _ called => called.1) refined.1 (fun _ _ => refined.2)
+          pointers (counted := false) ready (calls := false) nofun nofun top.returnTypesReady)
+      binding
+      (SourceStateTyped.of_bindParams top.parameterTypes typed
+        (SourceStateTyped.enter top.directContext state) bound)
+      trivial restricted)
+
+end CertiLean.EndToEnd

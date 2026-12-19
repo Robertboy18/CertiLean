@@ -57,9 +57,18 @@ Lean's compiler turns a definition into impure LCNF (its last intermediate form)
 
 `lake exe certify <Module>` does this for every function of a module and prints one verdict per function.
 
-If a local function calls an imported definition, try `certilean f with_imports`. Lean recompiles
-available imported bodies into the caller’s C file. The command lists the imports it used.
-The certificate covers that file. Separately compiled objects are outside its scope.
+If a function calls an imported definition, try `certilean f with_imports`. For an imported
+caller, CertiLean first checks its source against the imported build. It then recompiles
+available callees into the caller’s C file and checks that file. For example,
+
+```lean
+import CertiLean.Tactic.Certify.Linked
+import Std.Time.DateTime.Timestamp
+
+certilean Std.Time.Timestamp.addDays with_imports
+```
+
+The command lists the imports it used. Separately compiled objects are outside the claim.
 
 ## A small example
 
@@ -119,6 +128,12 @@ Use plain `certified_decide` to check what the compiler emitted. If you only nee
 proof of the Lean proposition, `certified_decide +fast` tries rewriting and kernel
 reduction directly. It audits the proof’s axioms, skips compilation and produces no
 Clight certificates. It can fail on goals the compiled route handles.
+
+**When do you pay for the proof?** Lean checks it while building the theorem.
+For example, checked replay can spend much longer verifying the steps of a
+loop than native code spends running it. Lean erases proof arguments when
+compiling a function that uses the theorem. Calling that function later
+doesn't run the checker again. The same holds for a proof about assembly.
 
 If certification fails, put `set_option certified.verbose true in` before the theorem
 to see the full compiler diagnostics and the functions that could not be linked.

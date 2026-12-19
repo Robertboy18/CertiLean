@@ -57,12 +57,20 @@ single class can cover several calls.
   `negOf` on integers under runtime contracts. Extend the coverage of external calls and prove the
   remaining runtime contracts. Check the scope reported for callers that combine arithmetic with once reads.
 - **Reference counting.** `LineModuleWord.lean` now certifies `pickSome` via `CoveredEntryRefines`.
-  Extend checked decrements to more combinations of branches and closure calls, including the tree queries
-  in [the census](COVERAGE.md).
+  [The forwarding theorem](../CertiLean/EndToEnd/Closing/ClosureWrapper.lean) lets a wrapper
+  reuse a loop certificate when its evaluated arguments meet the callee's ownership,
+  count and shape conditions. For `List.any`, `List.all`, `List.elem` and `List.contains`,
+  the generated loops have conditional refinement proofs. The tactic still needs to
+  select the helper from the recording and establish the wrapper premises.
+  `List.find?` also needs support for the predicate call inside its loop.
+  [Retaining fields](../CertiLean/Runtime/RefCount/Retain.lean) accounts for aliases
+  when releasing a constructor. The remaining `Std.Time` cases need the member call
+  to establish the returned constructor's shape and the counts of its numeric fields.
 - **Join points and jumps on the validator routes.** The framed steps exist. *Done when* the `jp` and `jmp` exemptions
   of the coverage inventory (`tests/CertiLeanTest/Coverage/Inventory.lean`) are gone.
-- **Object fields.** Field projections under the dispatcher profile and in the arms of object cases. *Done when*
-  `fstOf` (`tests/CertiLeanTest/Residual/Open.lean`) is certified without a tactic.
+- **Object fields.** The inline header certifies `fstOf` with zero increment headroom
+  (`tests/CertiLeanTest/Residual/Open.lean`). Extend this to owned results in branches
+  such as `getHd` and to the dispatcher profile.
 - **Scalar fields, `isShared`, `setTag` and in-place `oset`.** *Done when* these constructors meet the validator and
   framed requirements of the coverage inventory.
 - **Closures and partial applications.** `CountedPap.lean` now certifies `addBoxed` at the arity of

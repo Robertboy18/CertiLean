@@ -376,7 +376,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
       else
         let headerNames := ((← Calls.lineHeaders evaluation index (mkConst ``Unit.unit)).map
           fun header => some header.row.function).toArray
-        Counted.takesCalls evaluation index code headerNames alone
+        Counted.takesCalls evaluation index code headerNames alone (header := true)
     | _, _, _ => pure false
   -- The run-check route at the inline-closure header (`RunCheck.candidate`): a body that no route
   -- above takes, with a nonpersistent decrement, whose nodes the run check takes, beside the
@@ -1020,6 +1020,9 @@ def selectCompiled (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recordin
             flags.coveredHeader ||
             (← Module.takesCalls evaluation selection.index selection.code headerNames) ||
               (← Counted.takesCalls evaluation selection.index selection.code headerNames) ||
+              -- A single borrowed projection can pass the callee fragment first.
+              -- The inline header proof requires the line fragment's readiness.
+              (flags.countedHeader && Module.projects selection.code) ||
               (flags.countedHeader && Counted.takesClosure selection.code) ||
               (flags.countedHeader && Counted.natClosure selection.code)) then
           let lineAttempt : TermElabM (Except Rejection BodySelection) :=

@@ -1,0 +1,87 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLean.Runtime.RefCount.ReleaseReady
+
+namespace CertiLean.Runtime
+
+/-- A local write between projections leaves the retained multiplicities unchanged. -/
+theorem KeptFields.of_heap_eq {s t : State} {fields : List Value}
+    (kept : KeptFields s fields) (same : t.heap = s.heap) : KeptFields t fields := by
+  unfold KeptFields
+  rw [same]
+  exact kept
+
+/-- Each nonpersistent increment protects one more occurrence in the release list.
+The new field can alias any earlier field. A counted object must be live and
+have space for the increment, while uncounted objects require no headroom. -/
+theorem KeptFields.retain {s t : State} {fields : List Value} {v : Value} {check : Bool}
+    (kept : KeptFields s fields) (step : Increment v 1 check false s t)
+    (room : ∀ a obj, v = .heap a → s.heap a = some obj →
+      obj.header.references = .uncounted ∨
+        ∃ n, obj.header.references = .singleThreaded n ∧ 0 < n ∧ n + 1 < 2 ^ 31) :
+    KeptFields t (fields ++ [v]) := by
+  intro a mem
+  rw [List.mem_append, List.mem_singleton] at mem
+  by_cases hit : Value.heap a = v
+  · subst v
+    cases step with
+    | heap lookup =>
+      rename_i obj
+      refine ⟨obj.withReferences (obj.header.references.increment 1),
+        by simp [State.replaceObject, Heap.insert], ?_⟩
+      rcases room a obj rfl lookup with h | ⟨n, h, pos, fit⟩
+      · exact Or.inl (by simp [HeapObject.withReferences, h, RefCount.increment])
+      have below : fields.countP (fun x => decide (x = .heap a)) < n := by
+        by_cases member : Value.heap a ∈ fields
+        · obtain ⟨_, found, count⟩ := kept a member
+          cases Option.some.inj (found.symm.trans lookup)
+          simpa [h] using count
+        · have zero : fields.countP (fun x => decide (x = .heap a)) = 0 := by
+            apply List.countP_eq_zero.mpr
+            intro x hx
+            simp only [decide_eq_true_eq]
+            exact fun e => member (e ▸ hx)
+          simpa only [zero] using pos
+      exact Or.inr ⟨n+1, by simp [HeapObject.withReferences, h, RefCount.increment, fit],
+        by simpa [List.countP_append] using below⟩
+  · have same : t.heap a = s.heap a := by
+      cases step with
+      | taggedChecked => rfl
+      | heap =>
+        simp only [Value.heap.injEq] at hit
+        simp [State.replaceObject, Heap.insert, hit]
+    simpa [same, List.countP_append, Ne.symm hit] using kept a (mem.resolve_right hit)
+
+/-- The constructor already accounts for every occurrence of each child in
+the heap. One extra root per distinct child therefore suffices to keep them
+all alive when releasing the parent, even if several fields alias. -/
+theorem ReleaseReady.keptFields {s : State} {roots fields : List Value}
+    {closures bigs scalars arrays : Bool} {parent : Address} {obj : HeapObject}
+    {words : List UInt64} {bytes : List UInt8}
+    (ready : ReleaseReady s roots closures bigs scalars arrays)
+    (lookup : s.heap parent = some obj) (below : parent < s.next)
+    (payload : obj.payload = .constructor fields words bytes)
+    (held : ∀ a, Value.heap a ∈ fields → Value.heap a ∈ roots) :
+    KeptFields s fields := by
+  intro a member
+  have root := held a member
+  obtain ⟨child, found, count⟩ := ready a (.root root)
+  refine ⟨child, found, count.imp id ?_⟩
+  rintro ⟨n, single, _, bound⟩
+  refine ⟨n, single, ?_⟩
+  have parentRefs := State.refsTo_le_heapRefs (arrays := arrays) (address := a) lookup below
+  rw [payload] at parentRefs
+  change fields.count (.heap a) ≤ s.heapRefs a arrays at parentRefs
+  have extra := List.count_pos_iff.mpr root
+  have eq : (fun x : Value => decide (x = .heap a)) = (· == Value.heap a) := by
+    funext x
+    apply Bool.eq_iff_iff.mpr
+    simp
+  rw [eq, ← List.count_eq_countP]
+  omega
+
+end CertiLean.Runtime

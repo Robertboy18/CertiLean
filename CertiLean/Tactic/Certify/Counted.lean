@@ -38,7 +38,7 @@ keep the counts of the caller (`Header.countedCallsRefine_externLinks`).
 
 The premise of the claim is `premise`: the entry `CountsReady 0`, which asks no room beyond the
 encoding (`RefCount.Encodes.incrementFits_zero`) and accepts stuck counts. The route states no
-total. It returns `none`, with the environment restored, when the body has no nonpersistent
+total. Outside the module route it returns `none` when the body has no nonpersistent
 increment and partially applies no function of the C file (`countedIncs`, `papTargetsE?`: the
 validator route takes it, `CalleeBodyReadyWith.persistentInc`, with a claim without premise) or when the search leaves a hole or the check fails; the validator route
 then decides the body. Without `module?`, the search has no call target other than the header
@@ -2068,16 +2068,15 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
           | .code code => some (codeCountedIncs code)
           | .extern _ => none
         | none => none).sum
-      -- Persistent increments alone are the module route's (`Module.takesCalls`); a body with a
-      -- partial application is the counted route's (`BodyProfile.checkPap` holds at
-      -- `counted = true` only).
-      let partiallyApplies := module.members.any fun j =>
+      -- Use the same profile criterion as candidate selection. Zero increments still
+      -- require the header when a member reads or unboxes a field.
+      let profileNeeded := module.members.any fun j =>
         match module.evaluation.definitions[j]? with
         | some definition => match definition.declaration.value with
-          | .code code => !(Module.codePartialApplications code).isEmpty
+          | .code code => needsProfile context.header code
           | .extern _ => false
         | none => false
-      if increments + memberIncrements == 0 && !partiallyApplies then return none
+      if increments + memberIncrements == 0 && !profileNeeded then return none
       return some (← certifyModule hooks context module (increments + memberIncrements))
     -- Persistent increments alone are the validator route's (`CalleeBodyReadyWith.persistentInc`);
     -- a body with a partial application of another function of the C file is the counted route's

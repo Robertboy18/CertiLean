@@ -21,6 +21,13 @@ lake comparator --config comparator.json \
   --solution-from-export solution.ndjson --paranoid --json
 ```
 
+For a quick recheck of the solution alone, run
+`lake check --from-export solution.ndjson --json` in the export directory.
+This skips the build and checks the export with Lean's default kernel and standard
+axiom policy. Use Comparator above to match the challenge statements too.
+Both commands use an existing export, so regenerate it after changing the proofs.
+Adding `--paranoid` runs the bundled external checkers as well as Lean.
+
 Check for `"judgement": "accepted"` and `"sandboxed": true`. The statement comparison
 and axiom check must succeed. On Lean 4.37.0 all six entries in `kernel_reports`
 succeeded for these exports, covering Lean default, Lean paranoid, lean4lean,

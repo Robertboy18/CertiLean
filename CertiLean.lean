@@ -290,6 +290,8 @@ import CertiLean.Tactic.Readback.CertiLeanEq
 import CertiLean.Simulation.Concrete.Body.TaggedRunCases
 import CertiLean.Simulation.Concrete.Body.ImageEntryReady
 import CertiLean.EndToEnd.Closing.JoinReadPrefix
+import CertiLean.EndToEnd.Closing.ClosureWrapper
+import CertiLean.Runtime.RefCount.Retain
 
 /-!
 # CertiLean

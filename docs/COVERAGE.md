@@ -44,6 +44,15 @@ Compare the scope of each new theorem with the original before counting a gain.
    the target and proves how an imported call uses a certificate. `certilean callTag with_imports` now
    checks the file with a recompiled `tagByte`. Plain `certilean callTag` still requires support for
    the external call in the original file, including type and runtime mapping checks.
+
+   On Lean 4.37.0, `certilean f with_imports` produced audited refinement proofs for 26 of
+   34 imported callers in `Std.Time.Timestamp` and `Std.Time.WallTime`. Each namespace has
+   `add` and `sub` for days, duration, hours, milliseconds, minutes, nanoseconds, seconds
+   and weeks, plus one conversion (`ofMillisecondsSinceUnixEpoch` and `ofMilliseconds`,
+   respectively). The eight failures were the millisecond and nanosecond additions and
+   subtractions. Their code retains both fields of a returned pair and drops the pair.
+   The 26 certificates cover C with `Duration.ofNanoseconds` recompiled into the file.
+   They have runtime premises and do not change the published counts.
 3. **Tree queries.** 532 of the 794 import-only rows are in tree maps and sets. The nine `contains`
    wrappers illustrate the dependency. The [inner operation](https://github.com/leanprover/lean4/blob/v4.37.0/src/Std/Data/DTreeMap/Internal/Queries.lean#L46-L53)
    inspects the tree, calls a comparator and recurses. `Std.DTreeMap.Internal.Impl.contains`,
@@ -106,7 +115,7 @@ concerns the recompiled bodies in this file, with no comparison to another modul
 - The [closure route](../CertiLean/Tactic/Certify/ClosureRoute.lean) follows branches on a receiver's
   result and can derive a finite tree of self calls on concrete arguments. Its search bounds
   self-recursive nesting at 64 calls. A proof for every input still needs an argument such as induction.
-- [Closed replay](../CertiLean/EndToEnd/Replay.lean) by default checks up to 4,096 transitions from the linked
+- [Closed replay](../CertiLean/EndToEnd/Replay.lean) starts from the linked
   program's initialized globals. It checks every step on the executed path, including nested calls.
   The proof works for any call continuation. The same checked execution equation supplies both
   total-correctness theorems. An unsupported step or an exhausted budget gives no certificate.
