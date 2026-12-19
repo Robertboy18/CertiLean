@@ -20,28 +20,24 @@ flowchart TB
     M -->|Lower to Clight| P["Checked Clight program"]
     I -. Level 1 · refines LCNF .-> P
     F -. Level 3 · computes f .-> P
-    P -->|Level 3 for decide p| V["Same Clight system"]
-    P -->|Checked observation or replay| V
-    V -->|Returns true| D["certified_decide proves p"]
-    P -->|Translate checked entry| Q["CompCert4Lean Clight"]
-    M -->|Covered C reader| T["CompCert4Lean C"]
-    T -->|Check same RTL| B["RTL program"]
-    Q -->|Lower to RTL| B
-    B -->|CompCert4Lean backend| A["x86-64 assembly semantics"]
-    P -. Requires proof of C correspondence .-> MC["Meta CompCert C entry"]
-    MC -->|Requires checked compiler certificate| MA["Meta x86-64 semantics"]
+    P -->|Prove it computes decide p| V["Checked decision program"]
+    V -->|Prove it returns true| D["certified_decide proves p"]
+    P -. Prove entry agreement .-> E["Supported CompCert entry"]
+    E -->|Check compilation and runtime assumptions| A["x86-64 assembly behavior"]
     classDef result fill:#dcfce7,stroke:#15803d,color:#14532d
     class D,A result
 ```
 
-The dotted arrows show proof obligations for individual functions. **Level 1** relates Clight to the
-compiler's intermediate code. **Level 3** relates Clight to the Lean definition itself.
-[`certified_decide`](#what-does-certified_decide-prove) uses level 3 at Clight. The
-[assembly proof](#down-to-assembly) separately checks the entry and the compiled program.
-The experimental Meta branch still requires a caller-supplied C correspondence proof and certificate.
+**Level 1** relates Clight to impure LCNF. **Level 3** relates Clight to the Lean definition.
+For a closed decision, [`certified_decide`](#what-does-certified_decide-prove) checks two claims about
+the same Clight program. It computes `decide p` and it returns `true`.
+
+The [assembly step](#down-to-assembly) requires a matching entry and a checked compilation.
+The diagram groups the supported CompCert implementations under one label. Each needs its own proof
+that the entry agrees with the CertiLean call.
 
 - **The library:** `import CertiLean`. The library uses Lean 4.37.0 and nothing else (no Mathlib).
-- **The assembly package:** `Asm/`, `import CertiLeanAsm`, built on its own against CompCert4Lean.
+- **Optional assembly packages:** [`Asm/`](Asm/README.md) and [`MetaAsm/`](MetaAsm/README.md).
 - **The site:** [robertboy18.github.io/CertiLean](https://robertboy18.github.io/CertiLean/), with a progress page for
   every function of Init and Std.
 
@@ -118,8 +114,8 @@ Every result is at one of three levels, and we count them separately (`CertiLean
 | --- | --- |
 | `certified_decide +fast` | Lean decision → rewriting and kernel reduction → proof of the proposition |
 | `certified_decide` | Lean decision → compiler → emitted C → Clight certificates → proof of the proposition |
-| [`certified_decide [complete=true]`](MetaAsm/README.md) | Clight decision → supplied Meta C entry and checked compilation → proposition and x86-64 exit status 1 |
-| [`CertiLean.computes`](Asm/README.md) | Supported Lean function → level 3 proof → Clight agreement → CompCert4Lean → x86-64 assembly behavior |
+| [`certified_decide [complete=true]`](MetaAsm/README.md) | Clight decision → supplied C entry and checked compilation → proposition and x86-64 exit status 1 |
+| [`CertiLean.computes`](Asm/README.md) | Supported Lean function → level 3 proof → Clight agreement → CompCert → x86-64 assembly behavior |
 
 The ordinary build skips both [assembly packages](#down-to-assembly). In `MetaAsm/`,
 import `CertiLeanMeta.Decision` to enable `[complete=true]`. The tactic requires a
