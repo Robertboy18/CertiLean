@@ -63,7 +63,7 @@ lake build CertiLean CertiLeanTest
 lake env lean audit/Axioms.lean
 ```
 
-The command checks 10458 declarations: each must exist
+The command checks 10460 declarations: each must exist
 and depend on no axiom other than `propext`, `Classical.choice` and
 `Quot.sound`. It fails with every deviation (through
 `CertiLean.Tactic.Axioms.assertAxioms`) and otherwise reports the number of
@@ -8871,6 +8871,7 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerEntryClosureTailsRefinesTo,
   `CertiLean.EndToEnd.ClosureSharedReached.counts,
   `CertiLean.EndToEnd.ClosureSharedReached.countsFit,
+  `CertiLean.EndToEnd.ClosureSharedReached.countsReady,
   `CertiLean.EndToEnd.ClosureSharedReached.ready,
   `CertiLean.EndToEnd.ClosureSharedReached.argumentsReady,
   `CertiLean.EndToEnd.ClosureSharedReached.exists_share,
@@ -9010,6 +9011,7 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.ModuleEntryClosureOwnedReachedRefines.rootsRefines,
   `CertiLean.EndToEnd.ModuleEntryClosureSpinesReachedRefines.rootsRefines,
   `CertiLean.EndToEnd.ModuleEntryClosureContractsRefines.reachedRefines,
+  `CertiLean.EndToEnd.ModuleEntryClosureContractsRefines.sharedRun,
   `CertiLean.EndToEnd.ModuleEntryClosureContractsReachedRefines.layoutRefines,
   `CertiLean.EndToEnd.ModuleEntryClosureContractsLayoutRefines.nilRun,
   `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.headerEntryClosureSpinesPapRefinesTo,

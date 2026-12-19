@@ -167,9 +167,10 @@ structure Linked where
   /-- The names of the local IR declarations that the compilation added. -/
   ir : Array Name
 
-/-- The keys of `after` that are not keys of `before`. -/
+/-- New declarations in fold order. Lean skips unchanged subtrees shared by the
+two environments, so linking a callee need not scan four whole compiler tables. -/
 def newKeys {α : Type} (before after : PersistentHashMap Name α) : Array Name :=
-  after.foldl (init := #[]) fun keys key _ => if before.contains key then keys else keys.push key
+  PersistentHashMap.foldlNewEntries (fun keys key _ => keys.push key) after before #[]
 
 /-- The passes of `manager` that follow `saveMono`, the end of the mono phase, in their order: the
 rest of `monoPassesNoLambda` (closed-term extraction and `toImpure` among them) and
@@ -394,8 +395,11 @@ def linkCallees (root : Name) (limit : Nat := 64) (source? : Option Environment 
     CoreM (Array Linked × Array (Name × String)) := do
   let mut linked : Array Linked := #[]
   let mut unlinked : Array (Name × String) := #[]
+  -- A failed link restores the environment. Only a successful compilation can
+  -- change the reachable signatures or their order.
+  let mut callees ← otherModuleCallees #[root]
   for _ in [0:limit] do
-    let some callee := (← otherModuleCallees #[root]).find? fun g => !unlinked.any (·.1 == g)
+    let some callee := callees.find? fun g => !unlinked.any (·.1 == g)
       | break
     -- A function of another module that the stored declaration of `callee` refers to and that the
     -- environment does not resolve is linked first, following such references (at most `limit`).
@@ -411,9 +415,11 @@ def linkCallees (root : Name) (limit : Nat := 64) (source? : Option Environment 
         | break
       g := next
     match ← linkCallee g source? closedTerms with
-    | .ok link => linked := linked.push link
+    | .ok link =>
+      linked := linked.push link
+      callees ← otherModuleCallees #[root]
     | .error reason => unlinked := unlinked.push (g, reason)
-  for g in ← otherModuleCallees #[root] do
+  for g in callees do
     unless unlinked.any (·.1 == g) do
       unlinked := unlinked.push (g, s!"the root calls more than {limit} functions of other modules")
   return (linked, unlinked)

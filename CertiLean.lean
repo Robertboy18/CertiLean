@@ -12,6 +12,7 @@ Authors: Robert Joel
 
 import CertiLean.CompCert.V318.Concrete.LocalBody
 import CertiLean.EndToEnd.CallChain.IncludesFor
+import CertiLean.EndToEnd.Closing.ClosureContractsShared
 import CertiLean.EndToEnd.Closing.ClosureCounted
 import CertiLean.EndToEnd.Closing.ClosureKeepsReady
 import CertiLean.EndToEnd.Closing.ClosureReached
