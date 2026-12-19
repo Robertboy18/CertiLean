@@ -212,3 +212,4 @@ ul.fns .why { color: var(--muted); font-size: 12px; }
   nav.top a { padding: 4px 7px; font-size: 14px; }
   #lookup, #paths, #baseline { scroll-margin-top: 1rem; }
 }
+#meta, #functions { scroll-margin-top: 6rem; }
