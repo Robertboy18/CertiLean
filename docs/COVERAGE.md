@@ -120,6 +120,15 @@ concerns the recompiled bodies in this file, with no comparison to another modul
   16 arguments including captures. It handles shared and exclusive closures, with up to eight
   nested runtime applications. The callee must be an internal function of the linked program.
 
+The default `certified.replayFuel` is 4,096. Each outer replay round checks one
+transition together with up to three steps for returning to the caller and entering
+the next statement. [The expansion proof](../CertiLean/EndToEnd/Replay.lean)
+bounds the underlying run by four transitions per round. Conversely,
+`Replay.rounds_complete` proves that every successful run of the single-step
+checker succeeds with the same number of rounds and the same result.
+Nested runtime applications and worklists keep their original fuel value. Direct users of `Replay.check` count
+individual Clight transitions.
+
 For a longer execution, put `set_option certified.replayFuel 8192 in` before the theorem.
 For a larger call graph, `set_option certified.linkLimit 128 in` raises the default of 64
 import attempts. Increasing either limit still requires a proof of every executed step.

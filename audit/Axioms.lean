@@ -63,7 +63,7 @@ lake build CertiLean CertiLeanTest
 lake env lean audit/Axioms.lean
 ```
 
-The command checks 10460 declarations: each must exist
+The command checks 10463 declarations: each must exist
 and depend on no axiom other than `propext`, `Classical.choice` and
 `Quot.sound`. It fails with every deviation (through
 `CertiLean.Tactic.Axioms.assertAxioms`) and otherwise reports the number of
@@ -4518,6 +4518,10 @@ def targets : Array Name := #[
   `CertiLean.Source.Claim.PartialCorrect.eq_true_of_run,
   `CertiLean.Source.Claim.TotalCorrect.of_run_true,
   `CertiLean.Source.Claim.TotalCorrect.of_totalCorrect_true,
+  -- Batched replay expands into the same single-step execution equation.
+  `CertiLean.EndToEnd.Replay.rounds_sound,
+  `CertiLean.EndToEnd.Replay.rounds_complete,
+  `CertiLean.EndToEnd.Replay.checkFrom_of_rounds,
   -- `Holds` between the ownership checker's states and counted states, its
   -- preservation rule by rule, and the checker's acceptance at each construct
   -- (Source/Ownership/Holds.lean)

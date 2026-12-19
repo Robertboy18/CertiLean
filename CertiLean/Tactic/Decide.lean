@@ -962,9 +962,11 @@ private def replayProof (root : Name) (word literals locals : Bool) (fuel : Nat)
   let args := mkApp (mkConst ``List.nil [0]) (mkConst ``Concrete.Value)
   let observation := toExpr result
   let rhs ← mkAppM ``Option.some #[← mkAppM ``Prod.mk #[fn, mkApp out observation]]
-  let start := mkApp4 (mkConst ``Replay.localStart) program (mkConst (ns ++ `evaluation)) id (mkNatLit fuel)
-  let check := if locals then mkApp2 (mkConst ``Replay.checkFrom) runtime start
-    else mkApp (mkConst ``Replay.check) runtime
+  let start := if locals then
+      mkApp4 (mkConst ``Replay.localStart) program (mkConst (ns ++ `evaluation)) id (mkNatLit fuel)
+    else mkApp (mkConst ``Concrete.Global.initialMemory)
+      (mkApp (mkConst ``Concrete.CheckedProgram.input) program)
+  let check := mkApp2 (mkConst ``Replay.checkRounds) runtime start
   let totalProof := if locals then mkApp3 (mkConst ``Replay.totalFrom) runtime (mkConst ``Bool) start
     else mkApp2 (mkConst ``Replay.total) runtime (mkConst ``Bool)
   let lhs := mkAppN check #[program, handler, id, args, mkNatLit fuel]
@@ -985,11 +987,16 @@ private def replayProof (root : Name) (word literals locals : Bool) (fuel : Nat)
         "The checked Clight program with the file's word-conversion header."
       pure (mkAppN (mkConst ``wordRun_execution) args)
     else mkEqRefl rhs
-  let replayCost ← addCallsTheorem runName (← mkEq lhs rhs) proof
+  -- Expose the original checker equation to both consumers. Only the reduction
+  -- inside this proof uses rounds. The runtime handler keeps its own bound.
+  let proof := mkAppN (mkConst ``Replay.checkFrom_of_rounds)
+    #[runtime, start, program, handler, id, args, mkNatLit fuel, rhs.appArg!, proof]
+  let replayCost ← addCallsTheorem runName (← inferType proof) proof
     "Kernel replay of the initialized Clight call, including its runtime operations."
   let add (name : Name) (value run : Expr) := do
     let proof := mkAppN totalProof #[program, handler,
-      id, fn, args, mkNatLit fuel, out, mkConst ``Source.Claim.boolValue_injective, value, run]
+      id, fn, args, mkNatLit (Replay.stepBound fuel), out,
+      mkConst ``Source.Claim.boolValue_injective, value, run]
     addCallsTheorem name (← inferType proof) proof
       s!"Every execution of the closed call of `{root}` from the specified entry memory \
         at any call continuation terminates and returns the specified Boolean."
@@ -1016,7 +1023,7 @@ private def replayProof (root : Name) (word literals locals : Bool) (fuel : Nat)
 
 register_option certified.replayFuel : Nat := {
   defValue := 4096
-  descr := "maximum Clight steps and runtime worklist budget for closed certified_decide replay"
+  descr := "outer replay rounds (up to four Clight steps each) and runtime worklist budget"
 }
 
 register_option certified.linkLimit : Nat := {
@@ -1038,9 +1045,10 @@ private def replayRoot? (root recordName : Name) (recording : Recording) :
   let fuel := certified.replayFuel.get (← getOptions)
   let p := linked.program
   let id := EmitC.LP64ClightContext.sourceIdentifier d.definition.name
-  let plain := Replay.check p (Replay.heap p fuel) id [] fuel
-  let direct := plain <|> Replay.check p (Replay.applications p fuel) id [] fuel
-  let some (_, .int bit) := direct <|> Replay.checkFrom (Replay.localStart p e id fuel)
+  let initial := Concrete.Global.initialMemory p.input
+  let plain := Replay.checkRounds initial p (Replay.heap p fuel) id [] fuel
+  let direct := plain <|> Replay.checkRounds initial p (Replay.applications p fuel) id [] fuel
+  let some (_, .int bit) := direct <|> Replay.checkRounds (Replay.localStart p e id fuel)
       p (Replay.applications p fuel) id [] fuel | return none
   unless bit == 0 || bit == 1 do return none
   let ns := root ++ `certified
