@@ -18,12 +18,14 @@ to a separate checker running the same toolchain.
 ```sh
 lake comparator --config comparator.json \
   --challenge-from-export challenge.ndjson \
-  --solution-from-export solution.ndjson --json
+  --solution-from-export solution.ndjson --paranoid --json
 ```
 
-Check for `"judgement": "accepted"` and `"sandboxed": true`. The statement comparison,
-axiom check and Lean default kernel must all succeed. Removing `Classical.choice` from
-the config should make the axiom check fail.
+Check for `"judgement": "accepted"` and `"sandboxed": true`. The statement comparison
+and axiom check must succeed. On Lean 4.37.0 all six entries in `kernel_reports`
+succeeded for these exports, covering Lean default, Lean paranoid, lean4lean,
+nanoda, con-leche and con-ron. Removing `Classical.choice` from the config made
+the axiom check fail, as expected.
 
 This checks the supplied exports. The checker trusts the challenge and configuration.
 Build those independently when judging a third-party solution. Comparator skips both
