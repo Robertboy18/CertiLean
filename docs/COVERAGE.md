@@ -1,5 +1,33 @@
 # Init and Std coverage
 
+## December 19, 2026 · Lean 4.37.0
+
+We matched 11,321 of the 11,717 names in the December 17 list against a frozen
+development build. The [searchable results](https://robertboy18.github.io/CertiLean/progress.html) and
+[JSON download](https://robertboy18.github.io/CertiLean/assets/results.json) preserve both verdicts.
+The snapshot predates the final static byte and reference counting changes in this release.
+
+| December 17 | Green | Conditional | No certificate | Unmeasured |
+| --- | ---: | ---: | ---: | ---: |
+| Green | 2,859 | 2 | 1 | 68 |
+| Conditional | 1,072 | 1,061 | 4 | 81 |
+| No certificate | 137 | 626 | 5,559 | 247 |
+| **Total** | **4,068** | **1,689** | **5,564** | **396** |
+
+Run `lake exe certify --json --blockers <Module>` for the listed current module.
+Match by name and count each original entry once. We excluded 6,373 extra results.
+A certified entry with listed premises or an unclassified claim counts as conditional.
+Of the green entries, 1,459 separately list memory premises such as `CountsReady`.
+All certified rows passed the three-axiom filter. Labels can change when the reporter
+recognizes more premises. A change in color alone does not establish a change in theorem strength.
+
+Seven modules had no usable report (242 names), 114 names were absent from completed
+reports and 40 had no matching source module. These remain in the denominator.
+The JSON uses `unreported`, `missing` and `noSource` for those cases.
+For failures it records the phase and up to 200 characters of the first diagnostic line.
+
+## December 17 baseline
+
 The December 17, 2026 census for [CertiLean 60d4241](https://github.com/Robertboy18/CertiLean/tree/60d4241e5fcdb8ab00574cde8f842466854d98d9)
 uses Lean 4.37.0. The [published snapshot](https://github.com/Robertboy18/CertiLean/tree/1502cf2b97924a8ad511988f9486567bc41cc8af)
 has 109 group pages, 691 modules and 11,717 distinct function names. These are counts of published
@@ -147,16 +175,16 @@ allowing only `propext`, `Classical.choice` and `Quot.sound`.
 
 | Upstream file | Proved | Total |
 | --- | ---: | ---: |
-| `rangePolymorphic` | 70 | 75 |
+| `rangePolymorphic` | 72 | 75 |
 | `sint_conversions` | 20 | 20 |
 | `array_isEqvAux` | 10 | 11 |
 | `1985` | 0 | 8 |
 | `trivial_uint`, `string_slice`, `11773` | 10 | 10 |
-| **Total** | **110** | **124** |
+| **Total** | **112** | **124** |
 
-The same inputs yielded 101 proofs before the replay changes. All nine gains were in
+The same inputs yielded 101 proofs before the replay changes. All eleven gains were in
 `rangePolymorphic`. Six JSON parsing goals exhausted the heartbeat budget, and two JSON
-printing goals hit the limit of 300 consecutive `let` bindings. Five range goals and one
+printing goals hit the limit of 300 consecutive `let` bindings. Three range goals and one
 array goal still lacked a complete execution proof. The sample is weighted toward ranges
 and gives no estimate of success across all Lean libraries.
 

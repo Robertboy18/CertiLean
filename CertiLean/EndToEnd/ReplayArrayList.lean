@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.ReplayHeap
 import CertiLean.Source.Claim.ArrayToList
-import CertiLean.Runtime.Contract.ByteArray
+import CertiLean.EndToEnd.ReplayByteBuffer
 import CertiLean.Runtime.Contract.ArrayGet
 
 /-! # Checked conversions from boxed arrays
@@ -103,20 +103,13 @@ def arrayToList : Operation where
 
 open CertiLean.CompCert.V318.Concrete.Runtime.Contract
 
-private def byteHeader : UInt32 :=
-  setHeaderTagOther (sizeFieldCarrier 0) (CertiLean.Runtime.SpecialTag.encode .scalarArray) 1
+open ByteBuffer
 
 /-- Allocate a scalar array of one-byte elements, write the bytes in slot order
 and leave the original array intact for the final release in lean_byte_array_mk. -/
 private def packBytes (m : Memory.State) (ks : List Nat) : Option Memory.State := do
-  guard (arrayDataOffset + ks.length < UInt64.size && ks.all (· < 256))
-  let dst := m.nextBlock
-  let allocated ← m.malloc (Int.ofNat (arrayDataOffset + ks.length))
-  let counted ← allocated.store .int32 dst 0 (.int Word32.one)
-  let headed ← counted.store .int32 dst 4 (.int byteHeader)
-  let sized ← headed.store .int64 dst 8 (.long (UInt64.ofNat ks.length))
-  let body ← sized.store .int64 dst 16 (.long (UInt64.ofNat ks.length))
-  body.storeBytes dst arrayDataOffset (Memory.injectBytes (ks.map UInt8.ofNat))
+  guard (ks.all (· < 256))
+  ByteBuffer.build m ks.length (ks.map UInt8.ofNat)
 
 private def byteArrayMk : Operation where
   rule vs m v m' := ∃ b ks mid, vs = [.pointer b Offset.zero] ∧ BoxedArray m b ks ∧
@@ -139,38 +132,8 @@ private def byteArrayMk : Operation where
       else none
     | _, _ => none
 
-private def readByteSlots (m : Memory.State) (b : Block) (start : Nat) : (n : Nat) →
-    Option { xs : List UInt8 // xs.length = n ∧ ∀ i x, xs[i]? = some x →
-      m.load .int8Unsigned b (Int.ofNat (arrayDataOffset + (start+i))) = some (.int x.toUInt32) }
-  | 0 => some ⟨[], rfl, by simp⟩
-  | n+1 => do
-    let ⟨.int w, h⟩ ← (m.load .int8Unsigned b (Int.ofNat (arrayDataOffset + start))).attach | none
-    if ok : w = w.toUInt8.toUInt32 then
-      let ⟨xs, len, slots⟩ ← readByteSlots m b (start+1) n
-      return ⟨w.toUInt8 :: xs, by simp [len], by
-        intro i x read
-        cases i with
-        | zero =>
-          simp at read
-          rw [← read, ← ok]
-          exact h
-        | succ j =>
-          rw [show start + j.succ = start + 1 + j by omega]
-          exact slots j x read⟩
-    else none
-
-private def byteArrayAt (m : Memory.State) (b : Block) :
-    Option { xs // byteArrayRep.holds m xs (.pointer b Offset.zero) } := do
-  let .int hd ← m.load .int32 b 4 | none
-  guard (hd == byteHeader)
-  let ⟨.long n, size⟩ ← (m.load .int64 b 8).attach | none
-  if fit : arrayDataOffset + n.toNat < UInt64.size then
-    let ⟨xs, len, data⟩ ← readByteSlots m b 0 n.toNat
-    return ⟨xs, b, rfl, by rwa [len], by simpa only [len, UInt64.ofNat_toNat] using size,
-      by simpa only [Nat.zero_add] using data⟩
-  else none
-
-private def byteRead (read : List UInt8 → List Value → Option Value) : Operation where
+/-- Read a byte-array payload without mutating the buffer. -/
+def byteRead (read : List UInt8 → List Value → Option Value) : Operation where
   rule vs m v m' := ∃ a xs args, vs = a :: args ∧ byteArrayRep.holds m xs a ∧
     read xs args = some v ∧ m' = m
   unique := by
@@ -181,9 +144,32 @@ private def byteRead (read : List UInt8 → List Value → Option Value) : Opera
   check _
     | .pointer b o :: args, m => do
       if z : o = Offset.zero then
-        let ⟨xs, h⟩ ← byteArrayAt m b
+        let ⟨xs, h⟩ ← readOnlyBytesAt m b
         let ⟨v, t⟩ ← (read xs args).attach
         return ⟨(v,m), .pointer b Offset.zero, xs, args, by rw [z], h, t, rfl⟩
+      else none
+    | _, _ => none
+
+/-- Reconstruct both byte sequences before applying the registered comparison.
+Each representation is functional independently, even for two pointers into
+the same block. Neither read changes memory. -/
+private def bytePair (read : List UInt8 → List UInt8 → Option Value) : Operation where
+  rule := ByteArrayPairRead read
+  unique := by
+    rintro _ _ _ _ _ _ ⟨_, _, _, _, rfl, hx, hy, test, rfl⟩
+      ⟨_, _, _, _, args, hx', hy', test', rfl⟩
+    cases args
+    cases byteArrayRep.functional _ _ _ _ hx hx'
+    cases byteArrayRep.functional _ _ _ _ hy hy'
+    exact ⟨Option.some.inj (test.symm.trans test'), rfl⟩
+  check _
+    | [.pointer a p, .pointer b q], m => do
+      if zero : p = Offset.zero ∧ q = Offset.zero then
+        let ⟨xs, hx⟩ ← readOnlyBytesAt m a
+        let ⟨ys, hy⟩ ← readOnlyBytesAt m b
+        let ⟨v, test⟩ ← (read xs ys).attach
+        return ⟨(v, m), .pointer a Offset.zero, .pointer b Offset.zero, xs, ys,
+          by rw [zero.1, zero.2], hx, hy, test, rfl⟩
       else none
     | _, _ => none
 
@@ -196,15 +182,26 @@ def byteArrayOperation (ef : Clight.ExternalFunction) : Option Operation :=
   if ef = ext "lean_byte_array_mk" [obj] obj then some byteArrayMk
   else if ef = ext "lean_sarray_size" [obj] word then
     some (byteRead fun xs args => if args.isEmpty then some (.long (UInt64.ofNat xs.length)) else none)
+  else if ef = ext "lean_mk_empty_byte_array" [obj] obj then some byteArrayEmpty
+  else if ef = byteArrayPushEntry.external then some ByteBuffer.push
+  else if ef = ext "lean_byte_array_copy_slice" [obj, obj, obj, obj, obj, ScalarClight.uint8Type] obj then
+    some ByteBuffer.copySlice
   else if ef = byteArraySizeEntry.external then
     some (byteRead fun xs args => if args.isEmpty then byteArraySizeRead xs [] else none)
+  else if ef = byteArrayDecEqEntry.external then
+    some (bytePair (byteArrayTestRead fun a b => decide (a = b)))
+  else if ef = byteArrayDecLtEntry.external then
+    some (bytePair (byteArrayTestRead fun a b => decide (a < b)))
   else if ef = byteArrayValidateEntry.external then
     some (byteRead fun xs args => if args.isEmpty then byteArrayValidRead xs [] else none)
   else if ef = ext "lean_byte_array_uget" [obj, word] ScalarClight.uint8Type then
     some (byteRead fun xs args => do
       let [.long w] := args | none
       byteArrayByteRead xs [w.toNat])
-  else if ef = byteArrayFgetEntry.external then
+  -- The checked and proof-indexed operations read the same byte in bounds.
+  -- byteArrayByteRead rejects an index outside the reconstructed byte sequence.
+  else if ef = byteArrayFgetEntry.external ∨
+      ef = ext "lean_byte_array_get" [obj, obj] ScalarClight.uint8Type then
     some (byteRead fun xs args => do
       let [.long w] := args | none
       guard (w % 2 == 1)

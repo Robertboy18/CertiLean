@@ -29,16 +29,55 @@ inductive Config.LinkError where
   | assembly (reason : ToClight.Error)
   | layout (reason : Concrete.LayoutError)
 
+/-- Compare the injective numeric keys of long binary source identifiers. -/
+private def distinctKeys : List Nat → Bool
+  | [] => true
+  | k :: ks => !ks.contains k && distinctKeys ks
+
+/-- A successful numeric test proves the original no-duplicates obligation. -/
+private theorem distinctKeys_sound : ∀ keys, distinctKeys keys = true → keys.Nodup
+  | [] => by simp
+  | k :: ks => by
+    simp only [distinctKeys, Bool.and_eq_true, Bool.not_eq_true', List.nodup_cons]
+    exact fun h => ⟨fun hm => Bool.false_ne_true (h.1.symm.trans (List.contains_iff_mem.mpr hm)),
+      distinctKeys_sound ks h.2⟩
+
+/-- Retain the input equation on ordinary assembly and propagate the original error. -/
+private def verifiedInput (x : Except ToClight.Error Clight.ProgramInput) :
+    Except ToClight.Error {input : Clight.ProgramInput // x = .ok input} :=
+  match x with
+  | .ok input => .ok ⟨input, rfl⟩
+  | .error reason => .error reason
+
+/-- Check the assembled input on numeric names during link evaluation. A failed
+fast check falls back to ordinary assembly, preserving its diagnostics. -/
+private def Config.assemblyInput (cfg : Config) (header : Program.HeaderBoundary)
+    (unit : ToClight.LoweredTranslationUnit) (strings : Program.StringGlobalOrder unit.stringGlobals) :
+    Except ToClight.Error { input : Clight.ProgramInput //
+      Program.assemble cfg.context header unit strings cfg.main = .ok input } := do
+  let fallback := fun _ : Unit => verifiedInput (Program.assemble cfg.context header unit strings cfg.main)
+  match built : Program.helperDefinitions cfg.context with
+  | .error _ => fallback ()
+  | .ok helpers =>
+    let input := Program.assembled helpers header unit strings cfg.main
+    if nodup : distinctKeys ((input.definitions.map Prod.fst).map Clight.Positive.toNat) then
+      if resolved : Program.unresolvedHeaderCallees cfg.context unit.definitions
+          (helpers ++ strings.ordered ++ header.definitions ++ unit.definitions) = [] then
+        return ⟨input, Program.assemble_eq_ok built
+          (Clight.Positive.nodup_of_map_toNat (distinctKeys_sound _ nodup)) resolved⟩
+      else fallback ()
+    else fallback ()
+
 private def Config.assembleChecked (cfg : Config) (header : Program.HeaderBoundary)
     (unit : ToClight.LoweredTranslationUnit) (strings : Program.StringGlobalOrder unit.stringGlobals) :
     Except Config.LinkError { program : Concrete.CheckedProgram //
       Program.assemble cfg.context header unit strings cfg.main = .ok program.input } :=
-  match Program.assemble cfg.context header unit strings cfg.main with
+  match cfg.assemblyInput header unit strings with
   | .error reason => .error (.assembly reason)
-  | .ok input =>
+  | .ok ⟨input, assembled⟩ =>
     match checked : Concrete.checkProgram input with
     | .error reason => .error (.layout reason)
-    | .ok program => .ok ⟨program, congrArg Except.ok (Concrete.checkProgram_input checked).symm⟩
+    | .ok program => .ok ⟨program, assembled.trans (congrArg Except.ok (Concrete.checkProgram_input checked).symm)⟩
 
 /-- Construct the header, assemble the unit and check its composite environment. Unless a
 different order is given, string globals keep their order in the lowered file. -/

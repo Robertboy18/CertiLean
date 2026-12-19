@@ -111,6 +111,47 @@ def ScalarWrapperRefines (init : ForwardScalars) (program : CheckedProgram) (run
 /-- Check the initialized wrapper with the same callee certificate as direct forwarding.
 The line checks supply the generated wrapper, the callee's code and its C arity.
 The shared base context lets both bodies use the same code pointers. -/
+theorem Closing.Input.LineCalleeReady.wrapperThen (init : ForwardScalars)
+    (input member : Closing.Input)
+    (ready : input.LineCalleeReady) (memberReady : member.LineCalleeReady)
+    {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {ids : ProjectionHeaderClight.Identifiers} {globals : GlobalInfo} {code : Name → Value}
+    {keep tagged shared : Param .impure → Bool} {spines : List (FVarId × List Nat)}
+    {room : Nat} {closures : Bool}
+    {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
+      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (claim : ModuleEntryClosureSpinesRefinesTo program runtime ids globals [member.declaration]
+      member.function member.declaration member.code code keep tagged shared spines room closures
+      applyClosure)
+    (checked : program.input = input.programCertificate.program)
+    {functions : Name → Option Clight.Function}
+    (lookup : functions member.declaration.name = some member.function)
+    (bodyReady : CalleeBodyReady input.programCertificate program runtime ids [member.declaration]
+      ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
+      functions (ready.callee program runtime) input.code)
+    {decl : LetDecl .impure} {args : Array (Arg .impure)} {suffix : Code .impure}
+    (free : NoFurtherCalls suffix)
+    (shape : input.code = init.wrap (.let decl suffix))
+    (target : decl.value = .fap member.declaration.name args)
+    (sameBase : (memberReady.callee program runtime).baseContext =
+      (ready.callee program runtime).baseContext)
+    (pointers : ∀ {f : Name} {info : Direct.FunctionInfo}
+      (source : PartialApplicationSourceFunction member.directContext LP64ClightContext.context f info)
+      block, (clightModel program runtime).findSymbol source.identifier = some block →
+        code f = .pointer block Offset.zero) :
+    ScalarWrapperRefines init program runtime ids globals input member args code keep tagged shared
+      spines room closures applyClosure := by
+  intro arguments state entryState result bodyState forwarded typed bound order pre execution
+  exact claim.wrapperThen init (List.mem_singleton_self _) (by simp)
+    memberReady.value memberReady.notExtern lookup memberReady.parameters_length checked
+    (ready.callee program runtime) rfl (fun {_ _} source block found =>
+      pointers (source.transport (GeneratedCallee.requireFunction_directContext_eq
+        (target := memberReady.callee program runtime) (callee := ready.callee program runtime)
+        sameBase _)) block found) bodyReady free shape target typed bound order pre execution
+
+/-- Check the initialized wrapper with the same callee certificate as direct forwarding.
+The line checks supply the generated wrapper, the callee's code and its C arity.
+The shared base context lets both bodies use the same code pointers. -/
 theorem Closing.Input.LineCalleeReady.scalarWrapper (init : ForwardScalars)
     (input member : Closing.Input)
     (ready : input.LineCalleeReady) (memberReady : member.LineCalleeReady)
@@ -139,13 +180,8 @@ theorem Closing.Input.LineCalleeReady.scalarWrapper (init : ForwardScalars)
       block, (clightModel program runtime).findSymbol source.identifier = some block →
         code f = .pointer block Offset.zero) :
     ScalarWrapperRefines init program runtime ids globals input member args code keep tagged shared
-      spines room closures applyClosure := by
-  intro arguments state entryState result bodyState forwarded typed bound order pre execution
-  exact claim.wrapperScalars init (List.mem_singleton_self _) (by simp)
-    memberReady.value memberReady.notExtern lookup memberReady.parameters_length checked
-    (ready.callee program runtime) rfl (fun {_ _} source block found =>
-      pointers (source.transport (GeneratedCallee.requireFunction_directContext_eq
-        (target := memberReady.callee program runtime) (callee := ready.callee program runtime)
-        sameBase _)) block found) bodyReady shape target typed bound order pre execution
+      spines room closures applyClosure :=
+  wrapperThen init input member ready memberReady claim checked lookup bodyReady (.ret x)
+    shape target sameBase pointers
 
 end CertiLean.EndToEnd

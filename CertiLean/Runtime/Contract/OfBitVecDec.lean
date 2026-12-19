@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.OfBitVec
 import CertiLean.Simulation.Concrete.Main.Decrement
+import CertiLean.Simulation.Concrete.Data.DecExternal
 
 /-!
 # The object path of the Clight1 `lean_dec` through the external `lean_dec_ref`
@@ -35,119 +36,6 @@ the heap-backed decrement case. This module is about the Clight1 `lean_dec` alon
 heap object; it states nothing about `lean_uintN_of_nat_mk` on a heap-backed `Nat`. No `certify`
 route uses it.
 -/
-
-namespace CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount
-
-open CertiLean.CompCert.V318
-open CertiLean.EmitC
-open CertiLean.EmitC.Clight1.InternalExecution
-
-/-- The external declaration `void lean_dec_ref(lean_object *)` at the identifiers `ids`, with
-the external function `external`. -/
-def decRefExternalFundef (ids : CtorReleaseHeaderClight.Identifiers)
-    (external : Clight.ExternalFunction) : Clight.Fundef :=
-  .external external [ids.projection.objectPointerType] .void
-    Clight.defaultCallingConvention
-
-/--
-The Clight1 heap path through `lean_dec` with an external `lean_dec_ref`: its entry
-(`DecEntryExecution`: enter the function and call the external `lean_is_scalar` on `o`), the
-branch `!t` taken, and the call of the external
-`lean_dec_ref` (`decRefExternalFundef ids external`) on `o`, whose transition goes from
-`entryMemory` to `decrementedMemory` with the trace `decRefTrace`.
--/
-structure DecHeapExternalExecution
-    (model : ClightSemantics.Model)
-    (functionEntry : ClightSemantics.FunctionEntry model)
-    (ids : CtorReleaseHeaderClight.Identifiers)
-    (external : Clight.ExternalFunction)
-    (objectValue isScalarValue notScalarValue decRefResult : model.Value)
-    (decRefTrace : model.Trace)
-    (initialMemory entryMemory decrementedMemory finalMemory : model.Memory) :
-    Type
-    extends DecEntryExecution model functionEntry ids objectValue isScalarValue
-      notScalarValue initialMemory entryMemory where
-  condition :
-    model.boolValue notScalarValue CtorReleaseHeaderClight.signedIntType
-        entryMemory =
-      some true
-  classifyDecRef :
-    model.classifyFunction
-        (CtorReleaseHeaderClight.decRefFunctionExpression ids).typeOf =
-      some
-        ([ids.projection.objectPointerType], .void,
-          Clight.defaultCallingConvention)
-  decRefResolution :
-    LeanObjectTagClight.GlobalFundefResolution model locals entryMemory ids.decRef
-      (decRefExternalFundef ids external)
-  decRefExternal :
-    model.externalCall external [objectValue] entryMemory decRefTrace decRefResult
-      decrementedMemory
-  freeLocals :
-    model.freeLocals (model.blocksOfLocals locals) decrementedMemory finalMemory
-
-/--
-A Clight1 heap-path call of `lean_dec` with an external `lean_dec_ref` runs from the call state
-to the caller's `skip` with the traces `decHeapTraces` of the external call's trace, the caller's
-locals and temporaries and the call's final memory `finalMemory`.
--/
-theorem DecHeapExternalExecution.steps
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {ids : CtorReleaseHeaderClight.Identifiers}
-    {external : Clight.ExternalFunction}
-    {objectValue isScalarValue notScalarValue decRefResult : model.Value}
-    {decRefTrace : model.Trace}
-    {initialMemory entryMemory decrementedMemory finalMemory : model.Memory}
-    (execution :
-      DecHeapExternalExecution model functionEntry ids external objectValue isScalarValue
-        notScalarValue decRefResult decRefTrace initialMemory entryMemory decrementedMemory
-        finalMemory)
-    (caller : Clight.Function)
-    (callerLocals : ClightSemantics.LocalEnvironment model)
-    (callerTemps : ClightSemantics.TempEnvironment model)
-    (continuation : ClightSemantics.Continuation model) :
-    ClightSemantics.Steps model functionEntry
-      (.calling (.internal (DataRuntimeHeaderClight.decFunction ids)) [objectValue]
-        (.call none caller callerLocals callerTemps continuation)
-        initialMemory)
-      (decHeapTraces model (AdaptedHeader.isScalarTraces model)
-        [decRefTrace, model.emptyTrace])
-      (.executing caller .skip continuation callerLocals callerTemps
-        finalMemory) := by
-  have isScalarSteps :=
-    isScalarCall_steps (functionEntry := functionEntry) (temps := execution.temps)
-      execution.parameter execution.argumentCast execution.classifyIsScalar
-      execution.isScalarResolution execution.scalarTest
-  have conditionEvaluation :=
-    notScalarCondition_eval (locals := execution.locals) (temps := execution.temps)
-      (ids := ids) execution.logicalNot
-  have decRefSteps :
-      ∀ continuation : ClightSemantics.Continuation model,
-        ClightSemantics.Steps model functionEntry
-          (.executing (DataRuntimeHeaderClight.decFunction ids) (decRefCall ids)
-            continuation execution.locals
-            (execution.temps.set ids.projection.callTemporary isScalarValue)
-            entryMemory)
-          (model.emptyTrace :: [decRefTrace, model.emptyTrace])
-          (.executing (DataRuntimeHeaderClight.decFunction ids) .skip continuation
-            execution.locals
-            (execution.temps.set ids.projection.callTemporary isScalarValue)
-            decrementedMemory) := by
-    intro continuation
-    clight_steps [execution.classifyDecRef,
-      execution.decRefResolution.evaluation
-        (execution.temps.set ids.projection.callTemporary isScalarValue),
-      objectArgumentList
-        (temps := execution.temps.set ids.projection.callTemporary isScalarValue)
-        execution.parameter execution.argumentCast,
-      execution.decRefResolution.findFunction, execution.decRefExternal]
-  clight_steps [execution.entry,
-    decFunction_body ids execution.callTemporary_ne_objectParameter,
-    isScalarSteps, conditionEvaluation, execution.condition, decRefSteps,
-    execution.freeLocals]
-
-end CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -200,78 +88,19 @@ theorem exists_decHeapExternalExecution (program : CheckedProgram)
               memory entryMemory decrementedMemory finalMemory) ∧
         memory.PreservesReservedBlocks
           (fun other => memory.validBlock other ∧ ¬ decrement.footprint other) finalMemory := by
-  obtain ⟨entryLocals, temps, entryMemory, entry⟩ :=
-    Laws.GeneratedMain.Clight1Execution.Entry.unary_nonempty program runtime
-      (GeneratedMain.DataRuntimeHeaderClight.decFunction ids)
-      ids.projection.objectParameter ids.projection.objectPointerType (.pointer block Offset.zero)
-      memory rfl rfl (.pointer _ _)
-  have entryPreservation : memory.PreservesExistingBlocks entryMemory :=
-    Memory.functionEntry_preservesExistingBlocks program runtime entry
-  let parameter :=
-    Laws.GeneratedMain.Clight1Execution.Parameters.singleton entry rfl
-      ((Laws.pointerMemory program runtime).pointerAssignmentReadback _ _ block Offset.zero)
-  have absent :
-      ∀ identifier, identifier ≠ ids.projection.objectParameter →
-        entryLocals identifier = none := by
-    intro identifier distinct
-    apply entry.localAbsent
-    show identifier ∉ [ids.projection.objectParameter]
-    simpa using distinct
-  obtain ⟨decrementedMemory, release, frame⟩ :=
-    decrement.release entryMemory (decrement.owned_of_preservesExistingBlocks entryPreservation)
-  have decRefExternal :
-      runtime.externalCall (DecRefRuntimeLayer.external LP64ClightContext.context)
-        [.pointer block Offset.zero] entryMemory runtime.emptyTrace .undefined
-        decrementedMemory := by
-    rw [decrement.value_eq]
+  apply exists_decHeapExternalExecutionWith program runtime namesNodup isScalarMember
+    decRefMember callDistinct isScalarDistinct decRefDistinct isScalarHeap
+  intro inner kept
+  obtain ⟨dropped, release, frame⟩ :=
+    decrement.release inner (decrement.owned_of_preservesExistingBlocks kept)
+  refine ⟨dropped, ?_, frame.mono (fun b fresh member =>
+    fresh (decrement.footprint_valid b member)), ?_⟩
+  · rw [decrement.value_eq]
     exact decrement.includes.call release
-  have fresh := Memory.functionEntry_blocksOfLocalsFresh program runtime entry
-  have localsOutside :
-      ∀ {identifier localBlock type}, entryLocals identifier = some (localBlock, type) →
-        ¬ decrement.footprint localBlock := by
-    intro identifier localBlock type lookup member
-    exact
-      fresh _
-        (List.mem_map.mpr
-          ⟨(identifier, localBlock, type),
-            (entryLocals.elementsLookup identifier (localBlock, type)).mpr lookup, rfl⟩)
-        (decrement.footprint_valid localBlock member)
-  have decrementedInvariant :=
-    (Memory.functionEntry_localAllocationInvariant program runtime entry).ofPreservesReservedBlocks
-      frame localsOutside
-  obtain ⟨finalMemory, freed⟩ :=
-    decrementedInvariant.freeLocalsExists
-      (Memory.functionEntry_localBlocksInjective program runtime entry)
-  have preservation :
-      memory.PreservesReservedBlocks
-        (fun other => memory.validBlock other ∧ ¬ decrement.footprint other) finalMemory :=
-    ((entryPreservation.preservesReservedBlocks fun _ member => member.1).trans
-        (frame.mono fun _ member => member.2)).freeList
+  · intro ranges final fresh freed
+    exact ((kept.preservesReservedBlocks fun _ member => member.1).trans
+      (frame.mono fun _ member => member.2)).freeList
       (fun range member reserved => fresh range member reserved.1) freed
-  refine ⟨finalMemory, ⟨⟨entryMemory, decrementedMemory, ?_⟩⟩, preservation⟩
-  exact
-    { locals := entryLocals
-      temps := temps
-      entry := entry
-      parameter := parameter
-      callTemporary_ne_objectParameter := callDistinct
-      argumentCast := rfl
-      classifyIsScalar := rfl
-      isScalarResolution :=
-        ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
-            namesNodup).resolveFunction
-          entryLocals ids.isScalar (isScalarFundef ids) (absent _ isScalarDistinct)
-          isScalarMember
-      scalarTest := isScalarHeap entryMemory
-      logicalNot := rfl
-      condition := rfl
-      classifyDecRef := rfl
-      decRefResolution :=
-        ((Laws.globalEnvironment program runtime entryMemory).toProgramGlobalEnvironment
-            namesNodup).resolveFunction
-          entryLocals ids.decRef _ (absent _ decRefDistinct) decRefMember
-      decRefExternal := decRefExternal
-      freeLocals := freed }
 
 end DecRef
 

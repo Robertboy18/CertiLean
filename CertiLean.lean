@@ -14,6 +14,7 @@ import CertiLean.CompCert.V318.Concrete.LocalBody
 import CertiLean.EndToEnd.CallChain.IncludesFor
 import CertiLean.EndToEnd.Closing.ClosureContractsShared
 import CertiLean.EndToEnd.Closing.ClosureCounted
+import CertiLean.EndToEnd.Closing.WarmEntries
 import CertiLean.EndToEnd.Closing.ClosureKeepsReady
 import CertiLean.EndToEnd.Closing.ClosureReached
 import CertiLean.EndToEnd.Closing.ClosureSharedReached
@@ -21,6 +22,7 @@ import CertiLean.EndToEnd.Closing.ClosureSharedRelease
 import CertiLean.EndToEnd.Closing.ClosureStaticReached
 import CertiLean.EndToEnd.Closing.ClosureTailsCall
 import CertiLean.EndToEnd.Closing.ClosureTailsHeader
+import CertiLean.EndToEnd.Closing.ClosureWordCalls
 import CertiLean.EndToEnd.Closing.CoveredWarm
 import CertiLean.EndToEnd.Closing.ImportCall
 import CertiLean.EndToEnd.Closing.InitWorld
@@ -181,7 +183,8 @@ import CertiLean.Simulation.Concrete.Heap.ResetCells
 import CertiLean.Simulation.Concrete.Heap.ResetCallsRun
 import CertiLean.Simulation.Concrete.Heap.DecrementCall
 import CertiLean.Simulation.Concrete.Heap.IntBuilderEntry
-import CertiLean.Simulation.Concrete.Heap.IntBuilderPrelude
+import CertiLean.Simulation.Concrete.Heap.IntBuilderTarget
+import CertiLean.Simulation.Concrete.Heap.IntBuilderRun
 import CertiLean.Simulation.Concrete.Heap.RetainedApplication
 import CertiLean.Simulation.Concrete.Heap.ApplyExclusive
 import CertiLean.Simulation.Concrete.Heap.DecrementKind
@@ -241,7 +244,11 @@ import CertiLean.Tactic.Body.Callee
 import CertiLean.Tactic.Body.ClosureProfile
 import CertiLean.Tactic.Certify.ArrayCall
 import CertiLean.Tactic.Certify.ArrayCallLet
-import CertiLean.Tactic.Certify.ArrayPersistent
+import CertiLean.Tactic.Certify.ArrayPersistent.Atomic
+import CertiLean.Tactic.Certify.ArrayPersistent.EmptyImage
+import CertiLean.Tactic.Certify.ArrayPersistent.PushPublish
+import CertiLean.Tactic.Certify.PushPublication
+import CertiLean.EndToEnd.Closing.Pack.StaticImage
 import CertiLean.Tactic.Certify.ArraySizeReady
 import CertiLean.Tactic.Certify.ByteArrayReads
 import CertiLean.Tactic.Certify.NatClosing
@@ -295,6 +302,7 @@ import CertiLean.Simulation.Concrete.Body.TaggedRunCases
 import CertiLean.Simulation.Concrete.Body.ImageEntryReady
 import CertiLean.EndToEnd.Closing.JoinReadPrefix
 import CertiLean.EndToEnd.Closing.ClosureWrapper
+import CertiLean.EndToEnd.Closing.TaggedInputs
 import CertiLean.Runtime.RefCount.Retain
 
 /-!

@@ -1,0 +1,63 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+import CertiLean.EndToEnd.Closing.GroundPublished
+import CertiLean.Tactic.Certify.Decision
+
+namespace CertiLean.Tactic.Certify.Once
+open Lean Meta Elab CertiLean.EndToEnd
+
+/-- Discharge a prefix of equalities by kernel conversion. A failed check
+leaves the more general reader certificate available. -/
+private def specialize? (term : Expr) (count : Nat) : MetaM (Option Expr) := do
+  let mut proof := term
+  for _ in [:count] do
+    let .forallE _ premise _ _ ← inferType proof | return none
+    let some (_, lhs, rhs) := premise.eq? | return none
+    unless (Kernel.isDefEq (← getEnv) (← getLCtx) lhs rhs).toOption == some true do return none
+    proof := mkApp proof (← mkEqRefl rhs)
+  return some proof
+
+/-- Attach the post-publication claim only for a checked singleton object
+table. Extraction is a hint. Kernel conversion checks the actual singleton,
+object representation, global definitions and the original reader proof. -/
+def addPublished? (ns : Name) : TermElabM (Option (Name × KernelCost)) := do
+  let some (.defnInfo cells) := (← getEnv).find? (ns ++ `cells) | return none
+  let (``List.cons, #[_, entry, rest]) := cells.value.getAppFnArgs | return none
+  unless rest.isAppOf ``List.nil do return none
+  let (``Prod.mk, #[_, _, name, data]) := entry.getAppFnArgs | return none
+  let (``Prod.mk, #[_, _, ty, ids]) := data.getAppFnArgs | return none
+  let (``Prod.mk, #[_, _, slot, cell]) := ids.getAppFnArgs | return none
+  let lemma := mkAppN (mkConst ``OnceImageRuns.of_checked)
+    #[mkConst (ns ++ `input), name, ty, slot, cell]
+  let some base ← specialize? lemma 2 | return none
+  let run := mkApp base (mkConst (ns ++ `refines))
+  let getter := mkAppN (mkConst ``OnceImageRuns.getter) ((← inferType run).getAppArgs.push run)
+  let proof := (← specialize? getter 3).getD run
+  let result := ns ++ `refines_published
+  let cost ← addTheorem result (← inferType proof) proof
+    "After placing and publishing any well-formed constructor image, the reader uses the resulting memory. \
+     The image is an input. The cell initializer is outside this theorem."
+  return some (result, cost)
+
+/-- Only the pointer-valued fallback has a placement premise. Check the actual
+slot and body before specializing the published-image return theorem. -/
+def addGroundPublished? (ns : Name) : TermElabM (Option (Name × KernelCost)) := do
+  let refines := mkConst (ns ++ `refines)
+  let .forallE _ _ claim _ ← inferType refines | return none
+  unless claim.isAppOf ``GroundCallRefines do return none
+  let some (.defnInfo table) := (← getEnv).find? (ns ++ `statics) | return none
+  let (``List.cons, #[_, entry, rest]) := table.value.getAppFnArgs | return none
+  unless rest.isAppOf ``List.nil do return none
+  let (``Prod.mk, #[_, _, name, id]) := entry.getAppFnArgs | return none
+  let lemma := mkAppN (mkConst ``GroundImageReturns.of_checked)
+    #[mkConst (ns ++ `input), name, id]
+  let some base ← specialize? lemma 2 | return none
+  let proof := mkApp base refines
+  let result := ns ++ `refines_published
+  let cost ← addTheorem result (← inferType proof) proof
+    "After storing and marking any well-formed constructor graph, this reader returns its root. \
+     The graph is an input. The module initializer is outside this theorem."
+  return some (result, cost)
+
+end CertiLean.Tactic.Certify.Once

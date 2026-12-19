@@ -228,7 +228,7 @@ def nonvoidClaims : List Name :=
     ``ModuleEntryClosureSpinesReachedRefines, ``ModuleEntryClosureCountedReachedRefines,
     ``ModuleEntryClosureOwnedUnkeptRefines, ``ModuleEntryClosureSpinesUnkeptRefines,
     ``ModuleEntryClosureOwnedRootsRefines, ``ModuleEntryClosureSpinesRootsRefines,
-    ``ClosureWrapperRefines, ``ScalarWrapperRefines, ``ArrayCallRefines,
+    ``ClosureWrapperRefines, ``ScalarWrapperRefines, ``AccumulatorWrapperRefines, ``ArrayCallRefines,
     ``ArrayCallRefinesAt, ``ArrayModuleCallRefines, ``ArrayModuleCallRefinesAt,
     ``CountedArrayCallRefines, ``CountedArrayModuleCallRefines, ``ArrayGroundCallRefines,
     ``ArrayStaticCallRefines, ``ArrayGroundStringInitialRuns, ``ArrayGroundValueInitialRuns,
@@ -237,6 +237,7 @@ def nonvoidClaims : List Name :=
     ``ByteArrayModuleCallRefines, ``CountedDropsModuleCallRefines,
     ``HeaderCountedDropsModuleCallRefines, ``Closing.Input.CountedDropsNatArithModuleCallRefines,
     ``HeaderCountedDropsNatArithModuleCallRefines,
+    ``Closing.Input.CountedDropsNatAbsCallRefines,
     ``Closing.Input.CountedDropsNatCallModuleCallRefines,
     ``Closing.Input.CountedDropsIntArithModuleCallRefines,
     ``Closing.Input.CountedDropsNatIntArithModuleCallRefines,
@@ -247,6 +248,7 @@ def nonvoidClaims : List Name :=
     ``CountedDropsNatArithNatAbsTablesModuleCallRefines,
     ``CountedDropsIntArithTablesModuleCallRefines,
     ``HeaderCountedDropsIntArithTablesModuleCallRefines,
+    ``CountedMarkedNatAbsTables,
     ``CountedMarkedIntArithTablesModuleCallRefines,
     ``HeaderCountedMarkedIntArithTablesModuleCallRefines,
     ``CountedDropsNatIntArithTablesModuleCallRefines,
@@ -375,8 +377,9 @@ it adds them; `sections`, `sections_render`, `params`, `declaration`,
 `computes` and `total` only in some cases, and the claims from the reached memories, each named
 after its source claim `n` as `n_reached` (`refines_reached`, `typed_reached`,
 `refines_initial_closed_reached`, `refines_initial_nested_reached`), and those from the initial
-memory as `n_reached_initial` (`refines_reached_initial`, `typed_reached_initial`), only in some
-cases. Every name
+memory as `n_reached_initial` (`refines_reached_initial`, `typed_reached_initial`) and from
+argument trees as `refines_trees` or `typed_layout`, and the claim from application
+results as `refines_restart`, only in some cases. Every name
 of the list is reserved: certify rejects a function one of whose names exists already. The call
 route (`certifyCalls`) also adds `callee.g.input` and `callee.g.computes` for each callee `g` of
 `f`, and the
@@ -386,8 +389,11 @@ module route (`Module.certify`) `callee.g.input`, `callee.g.ready` and
 def certificateSuffixes : List Name :=
   [`record, `evaluation, `evaluation_eq, `valid, `sections, `sections_eq, `sections_render,
     `checks, `input, `ready, `program, `function, `params, `declaration, `code, `parameter,
-    `links, `statics, `holes, `residual, `body_ready, `refines, `returns, `computes, `total,
-    `refines_reached, `typed_reached, `refines_initial_closed_reached,
+    `links, `statics, `holes, `residual, `body_ready, `forward, `refines, `returns, `computes, `total,
+    `refines_reached, `refines_restart, `refines_trees, `refines_fresh, `refines_initial_cells,
+    `typed_reached, `typed_layout, `refines_initial_closed_reached,
+    `refines_initial_closures, `refines_published, `refines_published_static,
+    `refines_published_tagged, `refines_published_array, `refines_packed,
     `refines_initial_nested_reached, `refines_reached_initial, `typed_reached_initial,
     `initializers, `initializers_eq, `byteIndex, `byteIndexBody, `byteIndexRuns, `byteIndexEncoding,
     `objectIndex, `objectIndexLayout, `objectIndexClosure, `objectIndexCallRun, `runtime, `returnsValue]

@@ -798,7 +798,7 @@ theorem countedReturnRecursiveGuarded
   | selfTailBuffered allowed site =>
       exact callee.selfTailBufferedLetWith site (selfTailRestart_of_true (restarts allowed _ _ _))
   | checkedDec allowed => exact absurd allowed Bool.false_ne_true
-  | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | mixedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall call found internal notTail parameterTypes variables declared mask
       resultType caller other _ nextRecursive =>
       exact

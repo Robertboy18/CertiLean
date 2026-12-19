@@ -42,7 +42,7 @@ Building the package needs CompCert4Lean from its authors; [Asm/README.md](../As
 
 ## Track 2: more of what Lean's compiler emits
 
-The [Lean 4.37.0 census](COVERAGE.md) counts 2,930 green entries (564 at level 3), 2,218 amber and 6,569 red.
+The [December 19 check](COVERAGE.md) found 4,068 green entries (1,459 with additional memory premises), 1,689 amber, 5,564 red and 396 without a matching result.
 Start with the functions that share one premise or one set of blocker classes. Check the resulting verdicts
 with `lake exe certify --json --blockers <Module>`. A blocker is a diagnostic for the module route and a
 single class can cover several calls.
@@ -63,9 +63,13 @@ single class can cover several calls.
   in `List.isSublist` and constructor returns in `List.find?` and `List.lookup`.
   A loop may transfer owned fields into a new constructor before a tail call.
   A wrapper can initialize scalar arguments before calling that loop, as in
-  `Std.DTreeMap.Internal.Impl.getEntryGE?`. To check a caller that projects the
-  result, the loop proof still needs to describe the returned constructor and its fields.
-  The caller still has to establish the closure, ownership, count and shape conditions.
+  `Std.DTreeMap.Internal.Impl.getEntryGE?`. The [accumulator proof](../CertiLean/EndToEnd/Closing/ClosureAccumulator.lean)
+  keeps caller references across a recursive call and tracks the returned constructor.
+  The [continuation](../CertiLean/Simulation/Concrete/Closure/Continuation.lean)
+  can then branch on the tag and retain a projected field, as in
+  `Std.DTreeMap.Internal.Impl.getKeyGED`. The closure, spine and restart conditions
+  remain. A caller that recurses itself and calls a second loop before branching,
+  as in `Std.DTreeMap.Internal.Impl.getKeyGE`, still needs a rule for both calls.
   For `Std.Time`, the [member checker](../CertiLean/Runtime/Contract/NumericReturn.lean)
   proves the shape of a fresh numeric constructor. The [release rule](../CertiLean/Simulation/Concrete/Heap/RetainedDec.lean)
   handles aliased fields. The [caller proof](../CertiLean/Simulation/Concrete/Heap/RetainedFields.lean)
@@ -75,13 +79,19 @@ single class can cover several calls.
   [call rule](../CertiLean/Simulation/Concrete/Heap/IntBuilderCall.lean) transfers them
   through the call and an optional temporary drop. The [entry rule](../CertiLean/Simulation/Concrete/Heap/IntBuilderEntry.lean)
   derives coverage and count bounds from a well-formed heap image without shared
-  counted children. The tactic still needs to connect the target prefix and continuation
-  proofs for a whole caller.
+  counted children. The [prefix proof](../CertiLean/Simulation/Concrete/Heap/IntBuilderTarget.lean)
+  carries this invariant through borrowed projections, warm reads and an optional
+  arithmetic operation. The [linked caller rule](../CertiLean/Tactic/Header/IntBuilderLinked.lean)
+  connects the prefix, the checked member call and its continuation. It applies
+  automatically to the eight linked `Std.Time` callers. It requires warm cells,
+  ready counts and a well-formed heap image with unshared inputs.
 - **Array initialization.** [Fresh arrays](../CertiLean/Simulation/Concrete/Body/OnceArray.lean)
   have count one and tag 246. The current persistence walk accepts a zero count or
   a constructor tag below 244. [Clearing the count](../CertiLean/Tactic/Certify/ArrayPersistent.lean)
-  preserves the array fields, slots and permissions. A cold call still needs a runtime
-  rule for that first store and a proof that the walk visits each occupied slot.
+  preserves the array fields, slots and permissions. The same module proves that the
+  array traversal reads exactly the occupied slots and pushes related elements in
+  runtime order. Cold calls still need a runtime rule connecting these operations
+  to the persistence walk.
 - **Join points and jumps on the validator routes.** The framed steps exist. *Done when* the `jp` and `jmp` exemptions
   of the coverage inventory (`tests/CertiLeanTest/Coverage/Inventory.lean`) are gone.
 - **Object fields.** The inline header certifies `fstOf` with zero increment headroom
@@ -121,6 +131,18 @@ single class can cover several calls.
 - **The entry-state premises.** Discharge `CountsReady` (the `m_rc` premise; *done when* `natIdentity` in
   `tests/CertiLeanTest/Certify/Certify.lean` reports no premise), `OnceStatics.Warm` (filled once cells), and
   `ParametersShaped` with `GroundStatics.Placed`.
+  For [counted calls](../CertiLean/EndToEnd/Closing/CountedTrees.lean) with object parameters,
+  `refines_trees` builds the arguments and a caller memory from the program's initial memory.
+  For [typed calls](../CertiLean/EndToEnd/Closing/TypedLayout.lean), `typed_layout` builds the
+  outer constructors from the recorded layouts. Neither construction covers arbitrary shared
+  heaps. [Forwarding wrappers](../CertiLean/EndToEnd/Closing/ClosureForwardRoots.lean) derive
+  ownership and count bounds from the forwarded roots in a reached heap. The recursive
+  [spine](../CertiLean/EndToEnd/Closing/SpineLayout.lean) follows only the selected fields.
+  For loops with a callback before every recursive call, the
+  [restart check](../CertiLean/EndToEnd/Closing/ClosureRestartRoom.lean) can derive
+  the required count bounds from the callback's postcondition. The generated
+  `refines_restart` records the bound. Other loops still require a proof about
+  the counts at recursive calls.
 - **Residual holes by tactic.** When the validator search leaves holes, `certilean f by tac` can close them. A
   first test with a nonempty hole list closed this way would be nice.
 - **Mutual inductive types.** Copy whole mutual blocks into the certifying environment, so functions over mutual types

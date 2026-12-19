@@ -271,16 +271,10 @@ module it leaves the command to the elaborator of `Record` (`addRecording`). -/
       liftCoreM do discard <| addRecordingConstant (← recordImported names)
   | _ => throwUnsupportedSyntax
 
-/-- The certification of the declaration `f` of an imported module: `certifyRecorded` (with the
-constructor counts, the `Option` parameter test, the tactic `closeResidual?` for residual goals
-and the reason for no `total` of `f`, as `certifyDeclaration` passes them) on the recording
-`recordImported #[f] (kindRejection f)`, added as `f.certified.record` by `addRecorded`. Rejects in
-the phase `R (record)` when a constant `f.certified.s` of `certificateSuffixes` exists already, `f`
-is of the current module, or `recordImported` fails (its message), and when the recording is over
-the size limit (`Size.tooLarge?`). -/
-def certifyImported (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
-    (linkLimit? : Option Nat := none) :
-    DecisionM Certified := do
+/-- Apply the same provenance, size, namespace and bridge checks to both
+complete certification and an open forwarding theorem. -/
+private def checkedRecording (f : Name) (linkLimit? : Option Nat) :
+    DecisionM (Name × Name × Recording) := do
   let env ← getEnv
   let f := codeName env f
   let spec := specName env f
@@ -300,6 +294,27 @@ def certifyImported (f : Name) (closeResidual? : Option (MVarId → TermElabM Bo
   if let some reason := Size.tooLarge? recording then
     reject "R (record)" reason
   let (_, recording) ← addRecorded recording (ns ++ `record)
+  return (f, spec, recording)
+
+/-- Check a forwarding site independently of its helper body. The theorem
+`f.certified.forward` takes the helper refinement as an explicit premise.
+Returns the theorem name and audited axioms, never a certification verdict. -/
+def forwardingSite (f : Name) (linkLimit? : Option Nat := none) :
+    DecisionM (Name × Array Name) := do
+  let (f, spec, recording) ← checkedRecording f linkLimit?
+  Forward.buildSite f (spec ++ `certified) recording
+
+/-- The certification of the declaration `f` of an imported module: `certifyRecorded` (with the
+constructor counts, the `Option` parameter test, the tactic `closeResidual?` for residual goals
+and the reason for no `total` of `f`, as `certifyDeclaration` passes them) on the recording
+`recordImported #[f] (kindRejection f)`, added as `f.certified.record` by `addRecorded`. Rejects in
+the phase `R (record)` when a constant `f.certified.s` of `certificateSuffixes` exists already, `f`
+is of the current module, or `recordImported` fails (its message), and when the recording is over
+the size limit (`Size.tooLarge?`). -/
+def certifyImported (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
+    (linkLimit? : Option Nat := none) :
+    DecisionM Certified := do
+  let (f, spec, recording) ← checkedRecording f linkLimit?
   certifyRecorded f recording (← constructorCounts f) (← optionParameter f) closeResidual?
     (← noTotalReason? spec)
 

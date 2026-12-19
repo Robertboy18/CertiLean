@@ -55,14 +55,16 @@ private theorem advance {q q' : State M} {out} (step : Next q q') (rest : Return
   | refl => exact absurd h Step.not_returning_stop
   | cons other run => cases step.unique other; exact rest.unique run
 
+/-- Spend one round at a time, just as in rounds. Skipping administrative
+transitions preserves both existence and uniqueness of the completed path. -/
 private def execute (handler : Handler base) : Nat → (q : State M) →
     Option { out // Returned q out }
   | _, .returning v .stop m => some ⟨(v, m), finished v m⟩
   | 0, _ => none
   | n+1, q => do
-    let ⟨q', h⟩ ← next handler q
+    let ⟨q', h⟩ ← next handler (expose q)
     let ⟨out, rest⟩ ← execute handler n q'
-    return ⟨out, advance h rest⟩
+    return ⟨out, of_expose (P := fun s => Returned s out) advance (advance h rest)⟩
 
 private def retain (m : Memory.State) : (xs : List Value) →
     Option { m' // FixedIncrements m xs m' }

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.CountedInitial
-import CertiLean.EndToEnd.Closing.CountedReached
+import CertiLean.EndToEnd.Closing.CountedTrees
 import CertiLean.Tactic.Certify.Module
 
 /-!
@@ -33,7 +33,9 @@ route:
   so that claim is at level 1 under the premise that the source heap is empty at the entry. The
   reached memories have the counts and the state relation (`ClosureEntryReached.ready`), so
   `refines_reached` holds there with the memory invariant derived under that restriction of the
-  construction histories; from any other memory the claim is `refines`.
+  construction histories; from any other memory the claim is `refines`. At object signatures
+  (`treeParameters`), `refines_trees` constructs the caller memory and arguments for every
+  forest of buildable trees.
 -/
 
 namespace CertiLean.Tactic.Certify.Counted
@@ -55,6 +57,27 @@ def addScalarEntry (hooks : Module.Hooks) (refinesName : Name)
     (mkApp4 (mkConst ``And.intro) scalarsType initialType (← mkEqRefl (mkConst ``Bool.true))
       initialValue)
     doc
+
+/-- Add the tree claim when the kernel verifies the signature check of the corollary
+`lemmaName` at the reached claim and the initial world. -/
+def addTrees (hooks : Module.Hooks) (reachedName : Name) (foundE : Expr) (lemmaName : Name) :
+    TermElabM (Array (Name × Nat)) := do
+  let trees ← mkAppM lemmaName #[mkConst reachedName, foundE]
+  let .forallE _ signature _ _ ← inferType trees
+    | throwError "counted: expected the tree parameter check"
+  let some (_, check, _) := signature.eq?
+    | throwError "counted: expected an equality for the tree parameters"
+  let yes := mkConst ``Bool.true
+  unless (Kernel.isDefEq (← getEnv) (← getLCtx) check yes).toOption == some true do
+    return #[]
+  let treesName := reachedName.getPrefix ++ `refines_trees
+  let value := mkApp trees (← mkEqRefl yes)
+  let cost ← hooks.addTheorem treesName (← inferType value) value
+    s!"For every forest of buildable argument trees, one per source parameter, \
+      `EndToEnd.CountedTreeRuns` constructs the caller memory and both argument lists \
+      from the initial world and gives the Clight call for each terminating run \
+      (by `{lemmaName}` from `{reachedName}`)."
+  return #[(treesName, cost)]
 
 /-- The claims of the counted route for the function whose refinement theorem is `refinesName`
 (`f.certified.refines`), from the counted claim `countedType`, an application of
@@ -113,7 +136,8 @@ def addClaims (hooks : Module.Hooks) (refinesName : Name) (scalar : Bool) (input
       memory of the program is reached (`EndToEnd.ClosureEntryReached.initial` at \
       `Closing.Input.emptyInitialWorld`). From any other memory the claim is `{refinesName}`, \
       under `CountsReady 0` at the entry."
-  return #[(refinesName, counted), (initialName, initial), (reachedName, reached)]
+  let claims := #[(refinesName, counted), (initialName, initial), (reachedName, reached)]
+  return claims ++ (← addTrees hooks reachedName foundE ``CountedReachedRuns.treeRuns)
 
 /-- The name of the counted claim among the theorems `theorems` of the counted route for the
 function whose refinement theorem is `refinesName`: `counted` beside it when the route added that

@@ -674,7 +674,7 @@ theorem framedLocatedRecursive_withinBytes
             ⟨tied, withinEntry premises extension preserved⟩
   | selfTailBuffered allowed => exact absurd allowed Bool.false_ne_true
   | isShared counted_eq | setTag counted_eq | objectSet counted_eq => exact absurd counted_eq Bool.false_ne_true
-  | checkedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | checkedDec allowed | mixedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall call found internal notTail parameterTypes variables declared mask
       resultType caller other _ nextRecursive =>
       simp only [ContractLine.check, Bool.and_eq_true] at line

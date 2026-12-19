@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Closing.CountedModuleMembers
 import CertiLean.EndToEnd.Closing.ShapedSelf
+import CertiLean.EndToEnd.FilteredInput
 import CertiLean.Tactic.Certify.CodeName
 
 /-!
@@ -32,6 +33,36 @@ whose body has an object `cases` on a parameter (`ShapedMember`) is certified in
 evaluation of `BodyModule.validateShaped` at its shape context in the signature
 `f.certified.signature`, for `Closing.Input.shapedModuleCallRefines_of_members`.
 -/
+
+namespace CertiLean.Tactic.Certify
+
+open Lean Meta CertiLean.EndToEnd
+
+/-- The input of the definition `j` of the evaluation `evaluationE` of the recording `recordE`
+under `Config.lp64` (under `Config.lp64InlineClosure` when `inline`), with the facts `validE` and
+the checks `checksE`: `Closing.Input.ofChecks` when `checksE` proves `Evaluation.Checks …`,
+otherwise, for a filtered evaluation (a unit that defines the internal `lean_dec`, phase K of
+`certifyRecordedCostingWith`), whose `checksE` proves `Evaluation.DefinedChecks … ∧
+definable`, `Closing.Input.ofDefinedChecks` with its two parts, as phase K builds
+`f.certified.input`. -/
+def callsInputOf (recordE evaluationE validE checksE : Expr) (j : Nat) (inline : Bool := false) :
+    MetaM Expr := do
+  let definitions := mkApp (mkConst ``Evaluation.definitions) evaluationE
+  let indexLt ← mkDecideProof (← mkLt (mkRawNatLit j) (← mkAppM ``List.length #[definitions]))
+  let checksType ← instantiateMVars (← inferType checksE)
+  if checksType.isAppOf ``Evaluation.Checks then
+    return mkAppN (mkConst ``Closing.Input.ofChecks)
+      #[recordE, evaluationE, mkConst (if inline then ``Bool.true else ``Bool.false), validE,
+        checksE, mkRawNatLit j, indexLt]
+  let checksType ← whnfR checksType
+  unless checksType.isAppOfArity ``And 2 do
+    throwError "callsInputOf: unexpected type of the checks{indentExpr checksType}"
+  let (checksProp, definableProp) := (checksType.getArg! 0, checksType.getArg! 1)
+  return mkAppN (mkConst ``Closing.Input.ofDefinedChecks)
+    #[recordE, evaluationE, validE, mkApp3 (mkConst ``And.left) checksProp definableProp checksE,
+      mkApp3 (mkConst ``And.right) checksProp definableProp checksE, mkRawNatLit j, indexLt]
+
+end CertiLean.Tactic.Certify
 
 namespace CertiLean.Tactic.Certify.Module
 
@@ -351,7 +382,6 @@ recording of `f`, evaluated with the inline-closure header when `inline` holds: 
 namespace and the input. Explicit roots use their specification names for the namespace suffix. -/
 def addMemberInputWithRoots (memberRoots : List Name) (hooks : Hooks) (context : Context) (inline : Bool) (j : Nat) :
     TermElabM (Name × Name × Expr) := do
-  let definitions := mkApp (mkConst ``Evaluation.definitions) context.evaluationE
   let some definition := context.evaluation.definitions[j]?
     | throwError "no definition {j} in the evaluation"
   let name := definition.declaration.name
@@ -368,12 +398,10 @@ def addMemberInputWithRoots (memberRoots : List Name) (hooks : Hooks) (context :
   let calleeNs := certileanNamespace env context.f ++ `callee ++ publicName
   if !memberRoots.isEmpty && env.contains (calleeNs ++ `input) then
     throwError "the member certificate {calleeNs ++ `input} exists already"
-  let indexLt ← mkDecideProof (← mkLt (mkRawNatLit j) (← mkAppM ``List.length #[definitions]))
+  -- Members must use the same filtered header as the caller when a lowered
+  -- definition supplies a header function, such as the internal lean_dec.
   hooks.addDefinition (calleeNs ++ `input) (mkConst ``Closing.Input)
-    (mkAppN (mkConst ``Closing.Input.ofChecks)
-      #[context.recordE, context.evaluationE,
-        mkConst (if inline then ``Bool.true else ``Bool.false), context.validE, context.checksE,
-        mkRawNatLit j, indexLt])
+    (← callsInputOf context.recordE context.evaluationE context.validE context.checksE j inline)
     s!"The C definition of `{name}`, a member of the module of `{context.f}`, in the \
       evaluation of the recording of `{context.f}`."
   return (name, calleeNs, mkConst (calleeNs ++ `input))
@@ -421,11 +449,14 @@ def addMembers (hooks : Hooks) (context : Context) (inline : Bool) :
   addMembersWithRoots [] hooks context inline
 
 /-- `functions member.name = some member.function`, by `rfl`, for a function map of the module. -/
-def lookupOf (member : Member) : Expr :=
+def lookupInput (input : Expr) : Expr :=
   let functionType := mkConst ``Clight.Function
   mkApp2 (mkConst ``Eq.refl [1]) (mkApp (mkConst ``Option [0]) functionType)
     (mkApp2 (mkConst ``Option.some [0]) functionType
-      (mkApp (mkConst ``Closing.Input.function) member.input))
+      (mkApp (mkConst ``Closing.Input.function) input))
+
+/-- The lookup of an already checked module member. -/
+def lookupOf (member : Member) : Expr := lookupInput member.input
 
 /-- A proof of the premise `type` (`∃ callee, callee.declaration = … ∧ callee.baseContext = … ∧
 functions … = some callee.lowered.function ∧ …`) of a member: the generated callee of the body check
@@ -440,24 +471,30 @@ def existsCallee (type lookup ready : Expr) : TermElabM Expr := do
   Term.synthesizeSyntheticMVarsNoPostponing
   instantiateMVars proof
 
-/-- The call targets of the members over a program: one `CallTarget` per member, in order, over the
-function map `functionsE` and the proof `namesNodupE` that the definition names of the program are
-distinct. -/
-def memberTargets (members : Array Member) (functionsE namesNodupE : Expr) :
+/-- Construct the call table from the recorded inputs alone. A caller can be
+validated against these function signatures before checking the member bodies. -/
+def inputTargets (members : Array (Name × Expr)) (functionsE namesNodupE : Expr) :
     MetaM (Expr → List Expr) := do
   let memberProofs ← members.mapM fun member => do
-    let memberType ← inferType (mkApp (mkConst ``Closing.Input.function_mem) member.input)
+    let memberType ← inferType (mkApp (mkConst ``Closing.Input.function_mem) member.2)
     let .forallE _ lookupType _ _ ← whnfR memberType
       | throwError "unexpected statement {memberType}"
     let some (_, _, lookupRight) := lookupType.eq?
       | throwError "unexpected statement {memberType}"
-    return mkApp2 (mkConst ``Closing.Input.function_mem) member.input (← mkEqRefl lookupRight)
+    return mkApp2 (mkConst ``Closing.Input.function_mem) member.2 (← mkEqRefl lookupRight)
   return fun program => (members.zip memberProofs).toList.map fun (member, memberProof) =>
     mkAppN (mkConst ``CallTarget.mk)
-      #[program, functionsE, toExpr member.name,
-        mkApp (mkConst ``Closing.Input.identifier) member.input,
-        mkApp (mkConst ``Closing.Input.function) member.input, lookupOf member, memberProof,
+      #[program, functionsE, toExpr member.1,
+        mkApp (mkConst ``Closing.Input.identifier) member.2,
+        mkApp (mkConst ``Closing.Input.function) member.2, lookupInput member.2, memberProof,
         namesNodupE]
+
+/-- The call targets of the members over a program: one `CallTarget` per member, in order, over the
+function map `functionsE` and the proof `namesNodupE` that the definition names of the program are
+distinct. -/
+def memberTargets (members : Array Member) (functionsE namesNodupE : Expr) :
+    MetaM (Expr → List Expr) :=
+  inputTargets (members.map fun m => (m.name, m.input)) functionsE namesNodupE
 
 /-- The instance `Closing.Input.SameInput program input.program` of the generated callees of the
 input `inputE` over the program `programE`: the one that instance synthesis finds, else

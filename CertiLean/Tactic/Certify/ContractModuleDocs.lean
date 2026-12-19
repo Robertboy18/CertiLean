@@ -136,6 +136,7 @@ def refinesDoc (header : Bool) (ns f declaration : Name) (natArith : Bool := fal
     (natCalls : Bool := false) (natAbs : Bool := false) (marked : Bool := false) : String :=
   let claim := if tables && drops && natAbs && natArith then
       "CountedDropsNatArithNatAbsTablesModuleCallRefines"
+    else if tables && drops && natAbs && marked then "CountedMarkedNatAbsTables"
     else if tables && drops && natAbs then "CountedDropsNatAbsTablesModuleCallRefines"
     else if tables && drops && natArith && intArith then
       "CountedDropsNatIntArithTablesModuleCallRefines"
@@ -147,6 +148,7 @@ def refinesDoc (header : Bool) (ns f declaration : Name) (natArith : Bool := fal
     else if tables && drops && marked then "CountedMarkedTablesModuleCallRefines"
     else if tables && drops then "CountedDropsTablesModuleCallRefines"
     else if tables then "ContractTablesModuleCallRefines"
+    else if natCalls && natAbs then "Closing.Input.CountedDropsNatAbsCallRefines"
     else if natCalls && intArith then "Closing.Input.CountedDropsNatCallIntArithModuleCallRefines"
     else if natCalls then "Closing.Input.CountedDropsNatCallModuleCallRefines"
     else if fields then
@@ -185,7 +187,9 @@ def refinesDoc (header : Bool) (ns f declaration : Name) (natArith : Bool := fal
     else "MpzTied (MpzGhost.withWord entry entryHeap) entry"
   let counts := if counted then " with the counts of the caller's objects kept (`WithCounts 0`)"
     else ""
-  let nat := if natCalls then
+  let nat := if natCalls && natAbs then
+      " and the contracts of Nat and Int arithmetic, the Nat runtime table and `Int.natAbs`"
+    else if natCalls then
       " and the contracts of the Nat arithmetic of `lean.h` and of the table of the exported `Nat` \
         runtime functions"
     else if natArith && natAbs then
@@ -203,7 +207,7 @@ def refinesDoc (header : Bool) (ns f declaration : Name) (natArith : Bool := fal
   let layer := if natCalls then "NatExternal" else if natArith then "NatArithRun"
     else "IntArithRun"
   let runtime := if drops && natAbs && natArith then
-      s!"ContractLayer.extend (NatArithRun.extend (NatAbs.extend (IntArithRun.extend ({base}) \
+      s!"ContractLayer.extend ({layer}.extend (NatAbs.extend (IntArithRun.extend ({base}) \
         ({ghost} entry entryHeap).headed) ({ghost} entry entryHeap).headed) \
         ({ghost} entry entryHeap).headed) ({ghost} entry entryHeap).headed"
     else if drops && natAbs then

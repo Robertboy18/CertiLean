@@ -1391,7 +1391,7 @@ theorem liftDrops
   | setTag x1 x2 x3 _ next => exact .setTag x1 x2 x3 next
   | objectSet x1 x2 x3 _ next => exact .objectSet x1 x2 x3 next
   | unboxNarrow x1 x2 x3 x4 x5 _ next => exact .unboxNarrow x1 x2 x3 x4 x5 next
-  | checkedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | checkedDec allowed | mixedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 _ next =>
       exact .ordinaryMemberCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 next
   | natCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 _ next =>

@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.CountedRead
+import CertiLean.EndToEnd.Closing.CountedReadInitial
 import CertiLean.Tactic.Certify.Counted
 import CertiLean.Tactic.Certify.WarmModule
 
@@ -68,7 +68,8 @@ the names of the theorems with the kernel's heartbeats. It throws when the membe
 and no once cell, when `f` or a member is of none of these routes, when the search leaves a hole in
 a member's body or when the kernel rejects a check.
 -/
-def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recording) :
+def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
+    (entryName? : Option Name := none) :
     TermElabM (Array (Name × Nat)) := do
   let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
@@ -91,11 +92,14 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
     throwError "counted read: {context.f} is of neither the line route nor the line route after \
       partial applications"
   let mut members : Array Module.Member :=
-    #[{ name := context.f, input := mkConst (ns ++ `input), ready := mkConst (ns ++ `ready),
+    #[{ name := entryName?.getD context.f, input := mkConst (ns ++ `input), ready := mkConst (ns ++ `ready),
         bodyReady := ns ++ `body_ready }]
+  -- A forwarding initializer may need the inline header for its literal. All the helpers
+  -- must refer to that same checked program, including its header.
+  let inline ← Once.inputInline members[0]!.input
   let mut routes : Array Name := #[route]
   for j in context.members.tail do
-    let (member, route, heartbeats) ← Module.addMemberReady hooks context false true j
+    let (member, route, heartbeats) ← Module.addMemberReady hooks context inline true j
     costs := costs.push (member.ready.constName, heartbeats)
     members := members.push member
     routes := routes.push route
@@ -155,6 +159,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
     let memberCertificateE := mkApp (mkConst ``Closing.Input.programCertificate) member.input
     let profileE ← Module.profileAtInput member.input
       (mkApp2 (mkConst ``BodyProfile.dispatcher) programE globalsE)
+    let profileE ← if inline then Once.profileInline member.input profileE else pure profileE
     let targetType := mkApp2 (mkConst ``CallTarget) programE functionsE
     let onceTargetsE ← mkListLit (mkApp (mkConst ``OnceTarget) programE)
       (← liftMetaM (reads.mapM (Once.targetE member.input)))
@@ -189,7 +194,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
         once cells `{cellsName}` (`CalleeBodyReadyWith … true`) in the module of the members and \
         the function map `Closing.moduleLinkedFunctions`: one kernel evaluation of \
         `BodyModule.validateAt` at `counted = true` under the profile `BodyProfile.dispatcher` \
-        on the witness `{Body.witnessFormat witness}` (`BodyModule.validateAt_sound`)."
+        on the witness `{Body.witnessFormat witness}` (`BodyModule.validateAt_sound`).{Once.inlineDoc inline}"
     costs := costs.push (member.bodyReady, heartbeats)
     bodies := bodies.push (entryReadyE, bodyE, mkConst member.bodyReady)
   -- The claim: for every `value` of values of the IR types of the cells, at the statement of
@@ -276,6 +281,37 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
       (`Closing.WarmModuleCountedRefinesAt` from headroom 0 to headroom 0, claim level 1 under \
       the premise `Closing.TablesWarm` and {Counted.premise})."
   costs := costs.push (refinesName, heartbeats)
+  -- For a table of closure globals with boxed captures the initial heap supplies placement and counts.
+  -- Keep the open theorem and add its specialization only when the kernel checks the readback.
+  if reads.isEmpty && entryName?.isNone then
+    let items := (context.evaluation.fileUnit Config.lp64).items
+    let closures := statics.all fun (_, name) =>
+      match ToClight.pointerGroundValue? items 1 name with
+      | some (.closure _ arity fixed) => fixed.length < arity && Closing.boxedCaptures fixed
+      | _ => false
+    if closures then
+      let initialName := ns ++ `refines_initial_closures
+      let checked := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+      let initialArgs := #[declarationsE, mkConst (ns ++ `function),
+        mkConst (ns ++ `declaration), codeE]
+      let runtimeE := mkApp (mkConst ``EndToEnd.dispatcher) programE
+      let initialType := mkAppN (mkConst ``Closing.WarmModuleCountedInitialRuns)
+        (#[programE, runtimeE, globalsE, staticsE] ++ initialArgs)
+      let initialValue := mkAppN (mkConst ``Closing.WarmModuleCountedRefinesAt.initialRuns)
+        (#[first.input, runtimeE, globalsE, staticsE, toExpr statics.toList, ← mkEqRefl staticsE,
+           checked, checked, membersE, checked] ++ initialArgs ++ #[mkConst refinesName])
+      let env ← getEnv
+      let initial ← tryCatchRuntimeEx
+        (some <$> hooks.addTheorem initialName initialType initialValue
+          s!"The counted call of `{context.f}` from the initial memory with the checked \
+            closure objects of `{staticsName}` in the initial source heap, for every decoding \
+            of the stored code symbols (`Closing.WarmModuleCountedInitialRuns`).")
+        fun e => do
+          setEnv env
+          trace[CertiLean.kernel] "no initial closure claim of {context.f}: {e.toMessageData}"
+          pure none
+      if let some heartbeats := initial then
+        costs := costs.push (initialName, heartbeats)
   return costs
 
 /-- The warm module route for `f` (`WarmModule.certify`), and the counted read route (`certify`)

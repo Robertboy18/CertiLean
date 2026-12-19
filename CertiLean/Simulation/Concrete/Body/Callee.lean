@@ -452,7 +452,7 @@ theorem framedLocatedRecursive
   | setTag counted_eq => exact absurd counted_eq Bool.false_ne_true
   | objectSet counted_eq => exact absurd counted_eq Bool.false_ne_true
   | checkedDec allowed => exact absurd allowed Bool.false_ne_true
-  | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | mixedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall call found internal notTail parameterTypes variables declared mask
       resultType caller other _ nextRecursive =>
       obtain ⟨d, member, named⟩ := declared

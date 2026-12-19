@@ -1,0 +1,106 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+import CertiLean.EndToEnd.Closing.TaggedPublication
+import CertiLean.Source.Claim.ArrayCall
+
+/-!
+# Source executions that build a replicated array and a record containing it
+
+Each execution starts after the previous object has been marked persistent. Only the newly
+allocated object has a positive count. This supplies the source runs of the two checked
+initializer calls and the inputs to their marking walks.
+-/
+
+namespace CertiLean.EndToEnd.Closing.Replicated
+
+open Lean
+open Lean.Compiler.LCNF
+open CertiLean.CompCert.V318.Concrete.Runtime
+open TaggedPublication
+
+/-- Values used by the source literal and the publication walk. -/
+def elements (n tag : Nat) : List SourceValue := List.replicate n (.tagged tag)
+
+def allocated (n tag : Nat) :=
+  (source.allocate (Source.Model.arrayObject n (elements n tag))).1
+
+def marked (n tag : Nat) :=
+  (allocated n tag).replaceObject 0
+    ((Source.Model.arrayObject n (elements n tag)).withReferences .uncounted)
+
+private theorem skipTags (n tag : Nat) (state : CertiLean.Runtime.State) :
+    CertiLean.Runtime.MarkPersistentRun (elements n tag) state [] state := by
+  unfold elements
+  induction n with
+  | zero => exact .refl [] state
+  | succ n ih =>
+    rw [List.replicate_succ]
+    exact .tail (.tagged _ _ _) ih
+
+theorem markArray (n tag : Nat) :
+    CertiLean.Runtime.MarkPersistent (.heap 0) (allocated n tag) (marked n tag) := by
+  refine .tail (.mark (object := Source.Model.arrayObject n (elements n tag))
+    (children := elements n tag) rfl (by intro h; cases h) rfl) ?_
+  rw [List.append_nil, elements, List.reverse_replicate]
+  exact skipTags n tag _
+
+theorem arrayPersistent (n tag : Nat) : (marked n tag).Persistent (.heap 0) := by
+  intro a eq
+  cases eq
+  exact ⟨_, rfl, rfl⟩
+
+theorem arrayKinds (n tag : Nat) {a o} (lookup : (allocated n tag).heap a = some o) :
+    ∃ size cap fields, o.payload = .array size cap fields := by
+  simp [allocated, source, GroundStatics.initialSource, GroundStatics.initialSourceOf,
+    CertiLean.Runtime.State.allocate, CertiLean.Runtime.Heap.insert] at lookup
+  obtain ⟨_, rfl⟩ := lookup
+  exact ⟨_, _, _, rfl⟩
+
+/-- The source execution needed by the counted array module. -/
+def Literal (input : Input) (n tag : Nat) : Prop :=
+  ∃ final, Exec (CertiLean.Runtime.model
+      (Source.Model.prims.withArrayCalls.closeCalls [input.declaration]))
+    .empty (Source.Model.enter source) input.code (.returned (.heap 0) final) ∧
+    Source.Model.leave source final = allocated n tag
+
+theorem literal (input : Input) (first size result : LetDecl .impure) (info : CtorInfo) (n : Nat)
+    (code : input.code = .let first (.let size (.let result (.return result.fvarId))))
+    (value : first.value = .ctor info #[])
+    (length : size.value = .lit (.nat n))
+    (call : result.value = .fap ``Array.replicate
+      #[.erased, .fvar size.fvarId, .fvar first.fvarId])
+    (scalar : info.isScalar = true)
+    (apart : first.fvarId.name ≠ size.fvarId.name)
+    (fits : 24 + 8 * n < 2 ^ 64) : Literal input n info.cidx := by
+  let tag := CertiLean.Runtime.Value.tagged info.cidx
+  let start := Source.Model.enter source
+  let one := start.write first.fvarId tag
+  let two := one.write size.fvarId (.tagged n)
+  let array := Source.Model.arrayObject n (elements n info.cidx)
+  let later := (two.allocate array).1
+  unfold Literal
+  rw [code]
+  refine ⟨later.write result.fvarId (.heap 0), ?_, rfl⟩
+  refine (Exec.let_iff _ _ _ _ _ _).mpr ⟨start, tag, ?_, ?_⟩
+  · rw [value]
+    refine .constructor .nil ?_
+    change CertiLean.Runtime.ConstructorAllocation info [] start start tag
+    simp [CertiLean.Runtime.ConstructorAllocation, scalar, tag]
+  refine (Exec.let_iff _ _ _ _ _ _).mpr ⟨one, .tagged n, ?_, ?_⟩
+  · rw [length]
+    exact .literal (.natImmediate (by rw [CertiLean.Runtime.smallNatBound_lean64]; omega))
+  refine (Exec.let_iff _ _ _ _ _ _).mpr ⟨later, .heap 0, ?_, ?_⟩
+  · rw [call]
+    refine .fullApply (values := [CertiLean.Runtime.Value.erased,
+      CertiLean.Runtime.Value.tagged n, tag]) ?_ ?_
+    · refine .cons .erased (.cons (.fvar ?_) (.cons (.fvar ?_) .nil)) <;>
+        simp [CertiLean.Runtime.model, one, CertiLean.Runtime.State.read,
+          CertiLean.Runtime.State.write, apart]
+    · apply Source.closedCall_prim
+      apply (Source.Model.call_withArrayCalls_prims .replicate).mpr
+      exact ⟨.erased, n, tag, later, rfl, fits, trivial,
+        .inl ⟨_, rfl⟩, rfl, .taggedChecked _ _ _⟩
+  exact .return (read_write_of_name_eq rfl)
+
+end CertiLean.EndToEnd.Closing.Replicated

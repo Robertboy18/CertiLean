@@ -459,7 +459,7 @@ def check (p : CheckedProgram) (handler : Handler r) (id : Clight.Ident)
 
 /-- Enter the next statement directly when the caller is resuming a sequence.
 These forms only move the continuation and install the return value. -/
-private def expose : Q → Q
+def expose : Q → Q
   | .returning v (.call x f l env (.sequence (.sequence a b) k)) m =>
     .executing f a (.sequence b k) l (setOptionalTemp x v env) m
   | .returning v (.call x f l env (.sequence a k)) m =>
@@ -471,6 +471,21 @@ private def expose : Q → Q
   | .executing f (.sequence a b) k l env m =>
     .executing f a (.sequence b k) l env m
   | q => q
+
+/-- A property that propagates backwards through checked steps also propagates
+through a statement boundary. In particular a nested call can keep the final
+memory and its uniqueness proof while using the same rounds as the outer call. -/
+theorem of_expose {P : Q → Prop} (back : ∀ {q q' : Q}, Next q q' → P q' → P q)
+    {q : Q} (h : P (expose q)) : P q := by
+  unfold expose at h
+  split at h
+  · exact back (internalStep id .returnState)
+      (back (internalStep id .skipSequence) (back (internalStep id .sequence) h))
+  · exact back (internalStep id .returnState) (back (internalStep id .skipSequence) h)
+  · exact back (internalStep id .skipSequence) (back (internalStep id .sequence) h)
+  · exact back (internalStep id .skipSequence) h
+  · exact back (internalStep id .sequence) h
+  · exact h
 
 /-- Expand the bookkeeping at a statement boundary into zero to three ordinary
 Clight transitions. The single-step checker computes exactly the exposed state. -/

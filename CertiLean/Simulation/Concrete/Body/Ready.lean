@@ -9,6 +9,7 @@ import CertiLean.Simulation.Concrete.Call.Let
 import CertiLean.Simulation.Concrete.Call.PresentedPrimitive
 import CertiLean.Simulation.Concrete.Data.ScalarSetInternal
 import CertiLean.Simulation.Concrete.Data.Unbox
+import CertiLean.Simulation.Concrete.Data.DecExternalCalls
 import CertiLean.Simulation.Concrete.Closure.LetStep
 import CertiLean.Simulation.Concrete.SelfTail.Let
 import CertiLean.Simulation.Concrete.SelfTail.BufferedCallee
@@ -810,6 +811,26 @@ inductive CalleeBodyReadyWith
           counted pointers cells tails drops next) :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells tails drops (.dec objectId 1 true false none next)
+  /-- A checked decrement in a unit defining `lean_dec` but leaving the
+  heap helper external. The scalar body has its own identifiers. No
+  projection helper of the caller is used to read the count. -/
+  | mixedDec
+      {objectId : FVarId}
+      {next : Code .impure}
+      {base : Runtime.Interface}
+      {ids : CtorReleaseHeaderClight.Identifiers}
+      (allowed : drops = true)
+      (counted_eq : counted = true)
+      (runtime_eq : runtime = IsScalarRuntimeLayer.extend base)
+      (includes : RefCountRuntimeLayer.Includes runtime)
+      (site : DecRef.CheckedSite program ids)
+      (helper : DecRef.ExternalHeader program ids)
+      (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+      (nextReady :
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops next) :
+      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops (.dec objectId 1 true false none next)
   /-- `dec x; next` at `drops = true` and `counted = true`, the nonpersistent decrement of count
   `1` (`dec x 1 check false`, checked or not) by the call `lean_dec(x)` or `lean_dec_ref(x)` of the
   runtime header's decrement declarations, on a runtime with the reference-count layer, at
@@ -1130,6 +1151,8 @@ theorem emitJoinPoints_eq
       simpa only [Direct.emitJoinPoints] using nextJoins
   | checkedDec _ _ _ _ _ _ _ _ _ nextJoins =>
       simpa only [Direct.emitJoinPoints] using nextJoins
+  | mixedDec _ _ _ _ _ _ _ _ nextJoins =>
+      simpa only [Direct.emitJoinPoints] using nextJoins
   | externalDec _ _ _ _ _ _ nextJoins =>
       simpa only [Direct.emitJoinPoints] using nextJoins
   | ordinaryMemberCall _ _ _ _ _ _ _ _ _ _ _ _ nextJoins =>
@@ -1219,7 +1242,7 @@ theorem counted
   | objectSet counted_eq => exact absurd counted_eq Bool.false_ne_true
   | unboxNarrow a b c d e _ next => exact .unboxNarrow a b c d e next
   | checkedDec allowed => exact absurd allowed Bool.false_ne_true
-  | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | mixedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall a b c d e f g h i j k _ next =>
       exact .ordinaryMemberCall a b c d e f g h i j k next
   | natCall a b c d e f g h i j _ next => exact .natCall a b c d e f g h i j next

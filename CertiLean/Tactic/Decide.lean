@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Source.Decide
 import CertiLean.Tactic.Decide.Link
-import CertiLean.EndToEnd.ReplayApply
+import CertiLean.EndToEnd.ReplayStack
 import CertiLean.EndToEnd.Evaluation.Assembly
 import CertiLean.Tactic.Certify.Declaration
 
@@ -540,7 +540,7 @@ private theorem usizeFull (r : Std.Rii USize) : r.size = 2 ^ System.Platform.num
 
 /-- Build a source proof without materializing long ranges. For platform-dependent
 casts, prove the result at both supported word sizes. -/
-private def sourceProof (p : Expr) : TermElabM Expr := do
+private def sourceProof (p : Expr) (afterReplay := false) : TermElabM Expr := do
   let goal ← mkFreshExprSyntheticOpaqueMVar p
   let tac ← `(tactic| (
     first
@@ -583,6 +583,10 @@ private def sourceProof (p : Expr) : TermElabM Expr := do
       | inr h => rw [h]; decide +kernel
     | rfl
     | decide +kernel))
+  -- Replay has already checked the concrete result. For the source equality,
+  -- registered cbv lemmas can evaluate abstract operations whose implementation
+  -- gets stuck at a platform-dependent word size. Audit the proof as usual.
+  let tac ← if afterReplay then `(tactic| first | ($tac:tactic) | cbv) else pure tac
   let remaining ← Tactic.run goal.mvarId! (Tactic.evalTactic tac)
   unless remaining.isEmpty do throwError "certified_decide: incomplete source proof"
   let proof ← instantiateMVars goal
@@ -653,7 +657,9 @@ private def replayProof (root : Name) (word literals locals : Bool) (fuel : Nat)
   let check := mkApp2 (mkConst ``Replay.checkRounds) runtime start
   let totalProof := if locals then mkApp3 (mkConst ``Replay.totalFrom) runtime (mkConst ``Bool) start
     else mkApp2 (mkConst ``Replay.total) runtime (mkConst ``Bool)
-  let lhs := mkAppN check #[program, handler, id, args, mkNatLit fuel]
+  let lhs := if literals && !locals then
+      mkAppN (mkConst ``Replay.Stack.check) #[start, program, id, args, mkNatLit fuel]
+    else mkAppN check #[program, handler, id, args, mkNatLit fuel]
   let runName := ns ++ `execution
   let mark ← Mark.now
   let proof ← if word then do
@@ -672,9 +678,12 @@ private def replayProof (root : Name) (word literals locals : Bool) (fuel : Nat)
       pure (mkAppN (mkConst ``wordRun_execution) args)
     else mkEqRefl rhs
   -- Expose the original checker equation to both consumers. Only the reduction
-  -- inside this proof uses rounds. The runtime handler keeps its own bound.
-  let proof := mkAppN (mkConst ``Replay.checkFrom_of_rounds)
-    #[runtime, start, program, handler, id, args, mkNatLit fuel, rhs.appArg!, proof]
+  -- inside this proof batches steps. The runtime handler keeps its own bound.
+  let proof := if literals && !locals then
+      mkAppN (mkConst ``Replay.Stack.checked)
+        #[start, program, id, args, mkNatLit fuel, rhs.appArg!, proof]
+    else mkAppN (mkConst ``Replay.checkFrom_of_rounds)
+      #[runtime, start, program, handler, id, args, mkNatLit fuel, rhs.appArg!, proof]
   let replayCost ← addCallsTheorem runName (← inferType proof) proof
     "Kernel replay of the initialized Clight call, including its runtime operations."
   let add (name : Name) (value run : Expr) := do
@@ -695,7 +704,7 @@ private def replayProof (root : Name) (word literals locals : Bool) (fuel : Nat)
       let some body := (← getConstInfo root).value? | throw err
       unless body.isAppOfArity ``Decidable.decide 2 do throw err
       let p := body.appFn!.appArg!
-      let proof ← liftM (sourceProof p)
+      let proof ← liftM (sourceProof p (afterReplay := true))
       let eq ← mkEqSymm (mkApp3 (mkConst ``decide_eq_true) p body.appArg! proof)
       add total (mkConst root) (← transportRun fn out (mkConst runName) eq)
   let costs := (← spent.get).2
@@ -726,7 +735,9 @@ private def replayRoot? (root recordName : Name) (recording : Recording) :
   let id := EmitC.LP64ClightContext.sourceIdentifier d.definition.name
   let initial := Concrete.Global.initialMemory p.input
   let plain := Replay.checkRounds initial p (Replay.heap p fuel) id [] fuel
-  let direct := plain <|> Replay.checkRounds initial p (Replay.applications p fuel) id [] fuel
+  -- Nested calls can spend many steps before reaching an application-only
+  -- external. Reuse caller rows and charge each step to the single-step bound.
+  let direct := plain <|> Replay.Stack.check initial p id [] fuel
   let some (_, .int bit) := direct <|> Replay.checkRounds (Replay.localStart p e id fuel)
       p (Replay.applications p fuel) id [] fuel | return none
   unless bit == 0 || bit == 1 do return none
@@ -741,16 +752,33 @@ private def replayRoot? (root recordName : Name) (recording : Recording) :
   let (total, observed, cost) ← replayProof root word plain.isNone direct.isNone fuel (bit == 1) spent
   return some (total, observed, cost, bit == 1)
 
-/-- Symbolic search can expand a tree of nested closure applications before
-discovering a missing rule. Prefer replay when both the root and a separate callee
-allocate closures. Inspect the existing recording without lowering the file again.
-This hint only orders proof search. Both routes use the same checked recording. -/
+/-- The array constructors of the replay runtime. At a direct constructor call
+on a closed path the arguments are concrete, even if a subsequent read carries
+a fallback branch. Only inspect the straight-line prefix of the root. -/
+private def buildsArray : Compiler.LCNF.Code .impure → Bool
+  | .let d next =>
+    match d.value with
+    | .fap name _ =>
+      [``Array.mkEmpty, ``Array.emptyWithCapacity, ``Array.replicate,
+        ``ByteArray.mk, ``ByteArray.emptyWithCapacity].contains name || buildsArray next
+    | _ => buildsArray next
+  | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ => buildsArray next
+  | _ => false
+
+/-- Symbolic search can expand nested applications or the error branch of
+a checked array access. Prefer replay for closed array construction and for
+roots allocating closures together with a separate callee. This heuristic
+only orders search. Both routes use the same recording. -/
 private def preferReplay (root : Name) (recording : Recording) : Bool :=
+  let array := recording.localDeclarations.any fun d =>
+      d.name == root && match d.value with
+        | .code code => buildsArray code
+        | .extern _ => false
   let allocates := fun (decl : Compiler.LCNF.Decl .impure) =>
     match decl.value with
     | .code code => Closing.ProjectedLineReady.hasPartialApplication code
     | .extern _ => false
-  recording.localDeclarations.any (fun d => d.name == root && allocates d) &&
+  array || recording.localDeclarations.any (fun d => d.name == root && allocates d) &&
     recording.localDeclarations.any (fun d => !root.isPrefixOf d.name && allocates d)
 
 private def checkedTotals (root : Name) (unlinked : Array (Name × String)) :

@@ -1731,6 +1731,393 @@ include moduleName declarationNames output resolved runtimeBoundary runtimeHeade
     program base primitives ids directContext lowered functionContinuation executionContinuation
     targetLocals
 
+omit moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified in
+/-- Complete a final or cold decrement using the heap helper selected by
+the checked unit. The source, frame, and recursive simulation are common
+to internal and external helpers. -/
+theorem exists_finalDecStepWith
+    {sourceJoins : JoinEnv}
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (site : DecRef.CheckedSite program ids)
+    (zeroRun : ∀ {memory : Memory.State} {block : Block},
+      memory.validBlock block → DecRef.CountAt memory block Offset.zero 0 →
+      DecRef.PointerRun program (IsScalarRuntimeLayer.extend base) ids block memory memory)
+    (coldRun : ∀ (locals : ClightSemantics.LocalEnvironment
+          (clightModel program (IsScalarRuntimeLayer.extend base)))
+        (temps : ClightSemantics.TempEnvironment
+          (clightModel program (IsScalarRuntimeLayer.extend base)))
+        {memory cascadeMemory : Memory.State} {block : Block} {rc : Int32},
+      memory.validBlock block → DecRef.CountAt memory block Offset.zero rc →
+      ¬ 1 < rc → rc ≠ 0 → cascadeMemory.nextBlock = memory.nextBlock →
+      (∀ inner, memory.PreservesExistingBlocks inner →
+        ∃ dropped, RefCountRuntimeLayer.ColdRelease inner block dropped ∧
+          cascadeMemory.PreservesExistingBlocks dropped ∧ dropped.nextBlock = inner.nextBlock ∧
+          ∀ other, ¬ memory.validBlock other → inner.AgreesAt dropped other) →
+      ∃ final, Nonempty (CtorReleaseExecution.UnaryVoidInternalCalleeExecution
+        (clightModel program (IsScalarRuntimeLayer.extend base))
+        (Laws.Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base))
+        (GeneratedMain.DataRuntimeHeaderClight.decFunction ids) (.pointer block Offset.zero)
+        locals temps memory final) ∧ cascadeMemory.PreservesExistingBlocks final)
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program (IsScalarRuntimeLayer.extend base))
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    {objectId : FVarId}
+    {next : Code .impure}
+    {headroom : Nat}
+    {floor : FVarId → Nat}
+    {heapFields : Nat}
+    {loweringState : ToClight.State}
+    {targetTemps :
+      ClightSemantics.TempEnvironment (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {allocation : BlockAllocation}
+    {targetMemory : Memory.State}
+    {sourceState laterState : CertiLean.Runtime.State}
+    {value : SourceValue}
+    (located :
+      LocatedEntryRelation program (IsScalarRuntimeLayer.extend base)
+        projectionIds directContext lowered.function lowered.stringTable
+        functionContinuation loweringState targetLocals targetTemps allocation
+        targetMemory sourceJoins sourceState (.dec objectId 1 true false none next) [])
+    (counts : CountsReady headroom allocation sourceState targetMemory)
+    (countsAbove : CountsAbove floor sourceState)
+    (sourceTyped : SourceStateTyped directContext sourceState)
+    (valueRead : (Runtime.model primitives).read sourceState objectId = some value)
+    (decrementStep :
+      (Runtime.model primitives).decrement value 1 true false none sourceState laterState)
+    (cascade :
+      ∀ address, value = .heap address →
+        ∃ object,
+          sourceState.heap address = some object ∧
+            (((object.header.references = .uncounted ∨ object.header.references = .stuck) ∨
+                ∃ references, object.header.references = .multiThreaded (references + 2)) ∨
+              object.header.references.Final ∧
+                Freeable allocation sourceState targetMemory heapFields address object)) :
+    ∃ finalMemory laterAllocation,
+      allocation.Extends laterAllocation ∧
+        LocatedEntryRelation program (IsScalarRuntimeLayer.extend base) projectionIds
+          directContext lowered.function lowered.stringTable
+          functionContinuation loweringState targetLocals targetTemps laterAllocation
+          finalMemory sourceJoins laterState next [] ∧
+        CountsReady headroom laterAllocation laterState finalMemory ∧
+        CountsAbove (fun fvarId => floor fvarId - heapFields) laterState ∧
+        SourceStateTyped directContext laterState ∧
+        (∀ reserved : Block → Prop,
+          (∀ block, reserved block → targetMemory.validBlock block) →
+          allocation.embedding.Avoids reserved →
+          targetMemory.PreservesReservedBlocks reserved finalMemory) ∧
+        (∀ premise, KeepsDecrement premise → KeepsRelease premise → KeepsPreserveTarget premise →
+            premise allocation sourceState targetMemory →
+            premise laterAllocation laterState finalMemory) ∧
+        ∀ {resultRelation :
+            ExecResult (Runtime.model primitives) →
+              ClightSemantics.State (clightModel program (IsScalarRuntimeLayer.extend base)) → Prop}
+          {sourceResult : ExecResult (Runtime.model primitives)},
+          RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+              directContext LP64ClightContext.context loweringState
+              (Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base)) lowered.function
+              executionContinuation targetLocals targetTemps finalMemory
+              sourceJoins laterState next sourceResult [] →
+            Nonempty
+              (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+                directContext LP64ClightContext.context loweringState
+                (Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base)) lowered.function
+                executionContinuation targetLocals targetTemps targetMemory
+                sourceJoins sourceState (.dec objectId 1 true false none next)
+                sourceResult []) := by
+  have reads : ∀ fvarId, laterState.read fvarId = sourceState.read fvarId :=
+    decrementRefinement.decrement_preserves_read decrementStep
+  have shape :
+      (∃ payload, value = .tagged payload ∧ laterState = sourceState) ∨
+        ∃ address, value = .heap address ∧
+          CertiLean.Runtime.SynchronousRelease [.heap address] sourceState []
+            laterState := by
+    cases decrementRefinement.decrement decrementStep with
+    | taggedChecked payload => exact .inl ⟨payload, rfl, rfl⟩
+    | genericHeap _ synchronous => exact .inr ⟨_, rfl, synchronous⟩
+  have object : ∀ scalar, value ≠ .scalar scalar := by
+    rcases shape with ⟨_, rfl, _⟩ | ⟨_, rfl, _⟩ <;> (intro _ equality; cases equality)
+  rcases located.entry.lexicalEntry with ⟨lexicalEntry⟩
+  have inScope : lexicalEntry.scope.variables objectId := by
+    cases lexicalEntry.ready
+    assumption
+  obtain ⟨read⟩ : Nonempty _ := ⟨lexicalEntry.capturedReads.capture inScope valueRead⟩
+  obtain
+      ⟨decrementStatement, childStatements, decrementEmission, childEmission,
+        parentEmission⟩ :=
+    located.entry.emissionReady.nonpersistentDecrement
+  have objectType : read.sourceSurfaceType = .leanObjectPointer :=
+    sourceTyped.surfaceType_of_object valueRead object read.argumentEmission
+  obtain ⟨statement_eq, functionLowering⟩ :=
+    DecRef.decrementCall_loweringAt (check := true) site.pointer site.decIdentifier_eq
+      read.argumentEmission decrementEmission
+      loweringState
+  subst statement_eq
+  have argumentsLowering :=
+    ToClight.lower_single_local_expression_list LP64ClightContext.context loweringState
+      read.sourceBinding read.sourceName read.sourceSurfaceType read.sourceBindingLookup
+  obtain ⟨pointer, decName, decMember, isScalarMember, callDistinct, isScalarDistinct⟩ := site
+  obtain
+      ⟨finalMemory, laterAllocation, ⟨callee⟩, extension, childLocated, laterCounts,
+        laterAbove, frame, keeps⟩ :
+      ∃ finalMemory laterAllocation,
+        Nonempty
+            (CtorReleaseExecution.UnaryVoidInternalCalleeExecution
+              (clightModel program (IsScalarRuntimeLayer.extend base))
+              (Laws.Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base))
+              (GeneratedMain.DataRuntimeHeaderClight.decFunction ids) read.targetValue
+              targetLocals targetTemps targetMemory finalMemory) ∧
+          allocation.Extends laterAllocation ∧
+          LocatedEntryRelation program (IsScalarRuntimeLayer.extend base)
+            projectionIds
+            directContext lowered.function lowered.stringTable functionContinuation
+            loweringState targetLocals targetTemps laterAllocation finalMemory sourceJoins
+            laterState next [] ∧
+          CountsReady headroom laterAllocation laterState finalMemory ∧
+          CountsAbove (fun fvarId => floor fvarId - heapFields) laterState ∧
+          (∀ reserved : Block → Prop,
+            (∀ block, reserved block → targetMemory.validBlock block) →
+            allocation.embedding.Avoids reserved →
+            targetMemory.PreservesReservedBlocks reserved finalMemory) ∧
+          ∀ premise, KeepsDecrement premise → KeepsRelease premise → KeepsPreserveTarget premise →
+            premise allocation sourceState targetMemory →
+            premise laterAllocation laterState finalMemory := by
+    rcases shape with ⟨payload, rfl, rfl⟩ | ⟨address, rfl, synchronous⟩
+    · have tagged : read.targetValue = .long (taggedWord payload) := by
+        have representation := read.valueRelated.representation
+        revert representation
+        generalize read.targetValue = target
+        intro representation
+        cases representation
+        rfl
+      have relation := located.entry.invariant.state
+      obtain ⟨finalMemory, ⟨⟨_, execution⟩⟩, preservation⟩ :=
+        DecRef.exists_decScalarExecution program base namesNodup isScalarMember
+          callDistinct isScalarDistinct targetMemory payload
+      obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
+        relation.preserveTarget preservation
+      rw [tagged]
+      exact
+        ⟨finalMemory, laterAllocation, ⟨execution.callee targetLocals targetTemps⟩, extension,
+          located.afterDecrement reads (fun _ _ => .refl _ _) relation.callerLocals extension
+            preservation laterRelation parentEmission childEmission functionLowering
+            argumentsLowering,
+          counts.preserveTarget relation.runtime extension preservation,
+          countsAbove.mono (fun _ => by omega),
+          fun _ valid _ => preservation.preservesReservedBlocks valid,
+          fun _ _ _ keepsPreserve holds =>
+            keepsPreserve relation.runtime extension preservation holds⟩
+    · obtain ⟨object, lookup, (kept | ⟨references, multi⟩) | ⟨final, freeable⟩⟩ :=
+        cascade address rfl
+      · have unchanged : laterState = sourceState := by
+          rcases kept with persistent | stuck
+          · exact synchronous.eq_of_decrementNonfinal_self lookup (by rw [persistent]; rfl)
+              (fun final => by rw [persistent] at final; cases final)
+          · exact synchronous.eq_of_decrementNonfinal_self lookup (by rw [stuck]; rfl)
+              (fun final => by rw [stuck] at final; cases final)
+        subst unchanged
+        have relation := located.entry.invariant.state
+        obtain ⟨rc, countRead, encodes⟩ := (counts address object lookup).1
+        have valid := relation.runtime.heapBlockValid lookup
+        obtain ⟨finalMemory, execution, preservation⟩ :
+            ∃ finalMemory, Nonempty (CtorReleaseExecution.UnaryVoidInternalCalleeExecution
+              (clightModel program (IsScalarRuntimeLayer.extend base))
+              (Laws.Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base))
+              (GeneratedMain.DataRuntimeHeaderClight.decFunction ids)
+              (.pointer (allocation.embedding address) Offset.zero)
+              targetLocals targetTemps targetMemory finalMemory) ∧
+                targetMemory.PreservesExistingBlocks finalMemory := by
+          rcases kept with persistent | stuck
+          · rw [persistent] at encodes
+            have zero : rc = 0 := encodes
+            subst zero
+            exact zeroRun valid countRead targetLocals targetTemps
+          · rw [stuck] at encodes
+            have band : (-0x60000000 : Int) ≥ rc.toInt :=
+              (CertiLean.Runtime.RcModel.isDropStopped_iff rc).mp encodes
+            have notAbove : ¬ 1 < rc := by
+              rw [Int32.lt_iff_toInt_lt, Int32.toInt_one]
+              omega
+            have nonzero : rc ≠ 0 := by
+              intro equal
+              rw [CertiLean.Runtime.RcModel.toInt_eq_iff, Int32.toInt_zero] at equal
+              omega
+            have retained : CertiLean.Runtime.RcModel.decRefCold rc = some rc := by
+              have drop := CertiLean.Runtime.RcModel.decRef_of_isDropStopped encodes
+              have nonzeroWord : (rc != 0) = true := bne_iff_ne.mpr nonzero
+              simp only [CertiLean.Runtime.RcModel.decRef, GT.gt, notAbove, nonzeroWord,
+                ↓reduceIte] at drop
+              exact drop
+            exact coldRun targetLocals targetTemps valid countRead notAbove nonzero
+              rfl (fun inner preserved =>
+                ⟨inner,
+                  .retained (countRead.of_preservesExistingBlocks valid preserved) retained,
+                  preserved, rfl, fun _ _ => .refl _ _⟩)
+        obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
+          relation.preserveTarget preservation
+        rw [(EmbeddedValueRelation.heap_iff.mp read.valueRelated).2]
+        exact
+          ⟨finalMemory, laterAllocation, execution, extension,
+            located.afterDecrement reads (fun _ _ => .refl _ _) relation.callerLocals extension
+              preservation laterRelation parentEmission childEmission functionLowering
+              argumentsLowering,
+            counts.preserveTarget relation.runtime extension preservation,
+            countsAbove.mono (fun _ => by omega),
+            fun _ valid _ => preservation.preservesReservedBlocks valid,
+            fun _ _ _ keepsPreserve holds =>
+              keepsPreserve relation.runtime extension preservation holds⟩
+      · have step :
+            CertiLean.Runtime.DecrementNonfinal (.heap address) true false none sourceState
+              laterState :=
+          synchronous.decrementNonfinal_of_not_final lookup
+            (fun final => by
+              rw [multi] at final
+              generalize equal : references + 2 = count at final
+              cases final
+              omega)
+            true none
+        have laterAbove : CountsAbove floor laterState := by
+          cases step with
+          | heap found _ =>
+              rw [lookup] at found
+              cases found
+              refine countsAbove.replaceObject lookup (fun _ => Nat.le_refl _) ?_
+              intro _ _ _ single
+              rw [multi] at single
+              cases single
+        obtain ⟨rc, countRead, encodes⟩ := (counts address object lookup).1
+        rw [multi] at encodes
+        have bound : references + 2 < 0x60000000 := encodes.2.1
+        have encoded : rc.toInt = -((references + 2 : Nat) : Int) := encodes.2.2
+        have live : CertiLean.Runtime.RcModel.LEAN_RC_STICKY_DROP < rc := by
+          rw [Int32.lt_iff_toInt_lt, CertiLean.Runtime.RcModel.toInt_LEAN_RC_STICKY_DROP]
+          omega
+        have belowOne : rc < -1 := by
+          rw [Int32.lt_iff_toInt_lt, CertiLean.Runtime.RcModel.toInt_neg_one]
+          omega
+        have notAbove : ¬ 1 < rc := by
+          rw [Int32.lt_iff_toInt_lt, Int32.toInt_one]
+          omega
+        have nonzero : rc ≠ 0 := by
+          intro equal
+          rw [CertiLean.Runtime.RcModel.toInt_eq_iff, Int32.toInt_zero] at equal
+          omega
+        have dropped := CertiLean.Runtime.RcModel.decRef_of_live_mt live belowOne
+        have cold : CertiLean.Runtime.RcModel.decRefCold rc = some (rc + 1) := by
+          have nonzeroWord : (rc != 0) = true := bne_iff_ne.mpr nonzero
+          have drop := dropped
+          simp only [CertiLean.Runtime.RcModel.decRef, GT.gt, notAbove, nonzeroWord,
+            ↓reduceIte] at drop
+          exact drop
+        have changed : rc + 1 ≠ rc := by
+          intro equal
+          have values := congrArg Int32.toInt equal
+          rw [CertiLean.Runtime.RcModel.toInt_add_one belowOne] at values
+          omega
+        obtain
+            ⟨finalMemory, laterAllocation, execution, extension, childLocated,
+              laterCounts, frame, keeps⟩ :=
+          exists_nonfinalDecrementStep located counts step reads countRead nonzero dropped
+            (fun valid stored storedEquation =>
+              coldRun targetLocals targetTemps valid countRead notAbove
+                nonzero (Memory.State.nextBlock_store storedEquation)
+                (fun inner preserved => by
+                  obtain ⟨innerFinal, innerStore, innerPreservation⟩ :=
+                    preserved.storeExisting valid storedEquation
+                  exact
+                    ⟨innerFinal,
+                      .counted (countRead.of_preservesExistingBlocks valid preserved) cold
+                        changed innerStore,
+                      innerPreservation, Memory.State.nextBlock_store innerStore,
+                      fun other notValid =>
+                        Memory.State.store_agreesAt_of_ne
+                          (fun same => notValid (by rw [same]; exact valid)) innerStore⟩))
+            parentEmission childEmission functionLowering argumentsLowering
+        rw [(EmbeddedValueRelation.heap_iff.mp read.valueRelated).2]
+        exact
+          ⟨finalMemory, laterAllocation, execution, extension,
+            childLocated, laterCounts, laterAbove.mono (fun _ => by omega), frame,
+            fun premise keepsDecrement _ keepsPreserve holds =>
+              keeps premise keepsDecrement keepsPreserve holds⟩
+      rw [(EmbeddedValueRelation.heap_iff.mp read.valueRelated).2]
+      rcases freeable with
+        ⟨objectFields, usizeFields, scalarBytes, payload, kept, fieldsBound⟩ |
+          ⟨⟨mpzValue, payload⟩, header⟩
+      · obtain
+            ⟨finalMemory, laterAllocation, execution, extension, childLocated,
+              laterCounts, cascadeAbove, frame, keeps⟩ :=
+          exists_finalReleaseStep_of_keptFields located counts countsAbove lookup final payload
+            kept synchronous
+            (fun encodes valid count cascadeNext cold => by
+              rcases final.encodes_eq encodes with rfl | rfl <;>
+              exact coldRun targetLocals targetTemps valid count (by decide)
+                (by decide) cascadeNext cold)
+            parentEmission childEmission functionLowering argumentsLowering
+        exact
+          ⟨finalMemory, laterAllocation, execution, extension,
+            childLocated, laterCounts, cascadeAbove.mono (fun _ => by omega), frame, keeps⟩
+      · obtain
+            ⟨finalMemory, laterAllocation, execution, extension, childLocated,
+              laterCounts, cascadeAbove, frame, keeps⟩ :=
+          exists_finalReleaseStep_of_mpz located counts countsAbove lookup final payload header
+            synchronous
+            (fun encodes valid count cascadeNext cold => by
+              rcases final.encodes_eq encodes with rfl | rfl <;>
+              exact coldRun targetLocals targetTemps valid count (by decide)
+                (by decide) cascadeNext cold)
+            parentEmission childEmission functionLowering argumentsLowering
+        exact
+          ⟨finalMemory, laterAllocation, execution, extension,
+            childLocated, laterCounts, cascadeAbove.mono (fun _ => by omega), frame,
+            fun premise _ keepsRelease keepsPreserve => keeps premise keepsRelease keepsPreserve⟩
+  refine
+    ⟨finalMemory, laterAllocation, extension, childLocated, laterCounts, laterAbove,
+      sourceTyped.ofReads reads, frame, keeps, ?_⟩
+  intro resultRelation sourceResult child
+  have childStatements_eq : childStatements = child.simulation.surfaceStatements :=
+    Except.ok.inj (childEmission.symm.trans child.simulation.emission)
+  subst childStatements_eq
+  have arguments :
+      ClightSemantics.EvalExprList (clightModel program (IsScalarRuntimeLayer.extend base))
+        targetLocals targetTemps targetMemory
+        [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
+        [ids.projection.objectPointerType] [read.targetValue] := by
+    rw [← pointer]
+    exact
+      ClightSemantics.EvalExprList.cons read.evaluation
+        (read.toTargetRead.objectPointerCast
+          objectType)
+        (ClightSemantics.EvalExprList.nil
+          (model := clightModel program (IsScalarRuntimeLayer.extend base))
+          (locals := targetLocals) (temps := targetTemps) (memory := targetMemory))
+  have localAbsent : targetLocals ids.dec = none :=
+    located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+      (functionNames.runtimeIdentifierAbsent "lean_dec" ids.dec
+        (OwnershipDecrementFunctionNames.generatedNameSeparation true none)
+        decName))
+  have callSteps :=
+    DecRef.unaryVoidCall_steps_of_member program (IsScalarRuntimeLayer.extend base)
+      namesNodup decMember
+      (GeneratedMain.Clight1Execution.RefCount.decFunction_type ids)
+      (caller := lowered.function)
+      (continuation :=
+        .sequence
+          (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ []))
+          executionContinuation)
+      localAbsent arguments callee
+  have statementSteps :=
+    ClightSemantics.Steps.cons ClightSemantics.Step.sequence
+      (ClightSemantics.Steps.cons ClightSemantics.Step.skipSequence callSteps)
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.decrement valueRead decrementStep child.simulation.sourceExecution) parentEmission
+      (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
+        loweringState loweringState _ _ _ _ functionLowering argumentsLowering)
+      statementSteps (by intro equality; cases equality)⟩
+
 /--
 One step of a nonpersistent single decrement `dec x 1 true false none`, emitted as `lean_dec(x)`,
 other than the store of `rc - 1` at a single-threaded count above 1 (`exists_nonfinalDecStep`),
@@ -1849,36 +2236,6 @@ theorem exists_finalDecStep
                 executionContinuation targetLocals targetTemps targetMemory
                 sourceJoins sourceState (.dec objectId 1 true false none next)
                 sourceResult []) := by
-  have reads : ∀ fvarId, laterState.read fvarId = sourceState.read fvarId :=
-    decrementRefinement.decrement_preserves_read decrementStep
-  have shape :
-      (∃ payload, value = .tagged payload ∧ laterState = sourceState) ∨
-        ∃ address, value = .heap address ∧
-          CertiLean.Runtime.SynchronousRelease [.heap address] sourceState []
-            laterState := by
-    cases decrementRefinement.decrement decrementStep with
-    | taggedChecked payload => exact .inl ⟨payload, rfl, rfl⟩
-    | genericHeap _ synchronous => exact .inr ⟨_, rfl, synchronous⟩
-  have object : ∀ scalar, value ≠ .scalar scalar := by
-    rcases shape with ⟨_, rfl, _⟩ | ⟨_, rfl, _⟩ <;> (intro _ equality; cases equality)
-  rcases located.entry.lexicalEntry with ⟨lexicalEntry⟩
-  have inScope : lexicalEntry.scope.variables objectId := by
-    cases lexicalEntry.ready
-    assumption
-  obtain ⟨read⟩ : Nonempty _ := ⟨lexicalEntry.capturedReads.capture inScope valueRead⟩
-  obtain
-      ⟨decrementStatement, childStatements, decrementEmission, childEmission,
-        parentEmission⟩ :=
-    located.entry.emissionReady.nonpersistentDecrement
-  have objectType : read.sourceSurfaceType = .leanObjectPointer :=
-    sourceTyped.surfaceType_of_object valueRead object read.argumentEmission
-  obtain ⟨statement_eq, functionLowering⟩ :=
-    DecRef.decrementCall_lowering release read.argumentEmission decrementEmission
-      loweringState
-  subst statement_eq
-  have argumentsLowering :=
-    ToClight.lower_single_local_expression_list LP64ClightContext.context loweringState
-      read.sourceBinding read.sourceName read.sourceSurfaceType read.sourceBindingLookup
   have decMember :
       (ids.dec,
           .function (.internal (GeneratedMain.DataRuntimeHeaderClight.decFunction ids))) ∈
@@ -1926,285 +2283,26 @@ theorem exists_finalDecStep
   have isScalarDistinct : ids.isScalar ≠ ids.projection.objectParameter :=
     LP64ClightContext.sourceIdentifiersInjective.identifiers_ne (by decide)
       release.isScalarIdentifier_eq release.objectParameterIdentifier_eq
-  obtain
-      ⟨finalMemory, laterAllocation, ⟨callee⟩, extension, childLocated, laterCounts,
-        laterAbove, frame, keeps⟩ :
-      ∃ finalMemory laterAllocation,
-        Nonempty
-            (CtorReleaseExecution.UnaryVoidInternalCalleeExecution
-              (clightModel program (IsScalarRuntimeLayer.extend base))
-              (Laws.Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base))
-              (GeneratedMain.DataRuntimeHeaderClight.decFunction ids) read.targetValue
-              targetLocals targetTemps targetMemory finalMemory) ∧
-          allocation.Extends laterAllocation ∧
-          LocatedEntryRelation program (IsScalarRuntimeLayer.extend base)
-            ids.projection
-            directContext lowered.function lowered.stringTable functionContinuation
-            loweringState targetLocals targetTemps laterAllocation finalMemory sourceJoins
-            laterState next [] ∧
-          CountsReady headroom laterAllocation laterState finalMemory ∧
-          CountsAbove (fun fvarId => floor fvarId - heapFields) laterState ∧
-          (∀ reserved : Block → Prop,
-            (∀ block, reserved block → targetMemory.validBlock block) →
-            allocation.embedding.Avoids reserved →
-            targetMemory.PreservesReservedBlocks reserved finalMemory) ∧
-          ∀ premise, KeepsDecrement premise → KeepsRelease premise → KeepsPreserveTarget premise →
-            premise allocation sourceState targetMemory →
-            premise laterAllocation laterState finalMemory := by
-    rcases shape with ⟨payload, rfl, rfl⟩ | ⟨address, rfl, synchronous⟩
-    · have tagged : read.targetValue = .long (taggedWord payload) := by
-        have representation := read.valueRelated.representation
-        revert representation
-        generalize read.targetValue = target
-        intro representation
-        cases representation
-        rfl
-      have relation := located.entry.invariant.state
-      obtain ⟨finalMemory, ⟨⟨_, execution⟩⟩, preservation⟩ :=
-        DecRef.exists_decScalarExecution program base namesNodup isScalarMember
-          callDistinct isScalarDistinct targetMemory payload
-      obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
-        relation.preserveTarget preservation
-      rw [tagged]
-      exact
-        ⟨finalMemory, laterAllocation, ⟨execution.callee targetLocals targetTemps⟩, extension,
-          located.afterDecrement reads (fun _ _ => .refl _ _) relation.callerLocals extension
-            preservation laterRelation parentEmission childEmission functionLowering
-            argumentsLowering,
-          counts.preserveTarget relation.runtime extension preservation,
-          countsAbove.mono (fun _ => by omega),
-          fun _ valid _ => preservation.preservesReservedBlocks valid,
-          fun _ _ _ keepsPreserve holds =>
-            keepsPreserve relation.runtime extension preservation holds⟩
-    · obtain ⟨object, lookup, (kept | ⟨references, multi⟩) | ⟨final, freeable⟩⟩ :=
-        cascade address rfl
-      · have unchanged : laterState = sourceState := by
-          rcases kept with persistent | stuck
-          · exact synchronous.eq_of_decrementNonfinal_self lookup (by rw [persistent]; rfl)
-              (fun final => by rw [persistent] at final; cases final)
-          · exact synchronous.eq_of_decrementNonfinal_self lookup (by rw [stuck]; rfl)
-              (fun final => by rw [stuck] at final; cases final)
-        subst unchanged
-        have relation := located.entry.invariant.state
-        obtain ⟨rc, countRead, encodes⟩ := (counts address object lookup).1
-        have valid := relation.runtime.heapBlockValid lookup
-        obtain ⟨finalMemory, ⟨⟨_, _, execution⟩⟩, preservation⟩ :
-            ∃ finalMemory,
-              Nonempty
-                  (Σ entryMemory, Σ decrementedMemory,
-                    GeneratedMain.Clight1Execution.RefCount.DecHeapExecution
-                      (clightModel program (IsScalarRuntimeLayer.extend base))
-                      (Laws.Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base))
-                      ids (.pointer (allocation.embedding address) Offset.zero)
-                      (.int (UInt32.ofNat 0)) (.int (UInt32.ofNat 1)) targetMemory entryMemory
-                      decrementedMemory finalMemory) ∧
-                targetMemory.PreservesExistingBlocks finalMemory := by
-          rcases kept with persistent | stuck
-          · rw [persistent] at encodes
-            have zero : rc = 0 := encodes
-            subst zero
-            exact DecRef.exists_decHeapZeroExecution program _ objectLayout namesNodup
-              getRcMember decRefMember isScalarMember secondDistinct callDistinct getRcDistinct
-              decRefDistinct isScalarDistinct (fun _ => IsScalarRuntimeLayer.heap_external _)
-              valid countRead
-          · rw [stuck] at encodes
-            have band : (-0x60000000 : Int) ≥ rc.toInt :=
-              (CertiLean.Runtime.RcModel.isDropStopped_iff rc).mp encodes
-            have notAbove : ¬ 1 < rc := by
-              rw [Int32.lt_iff_toInt_lt, Int32.toInt_one]
-              omega
-            have nonzero : rc ≠ 0 := by
-              intro equal
-              rw [CertiLean.Runtime.RcModel.toInt_eq_iff, Int32.toInt_zero] at equal
-              omega
-            have retained : CertiLean.Runtime.RcModel.decRefCold rc = some rc := by
-              have drop := CertiLean.Runtime.RcModel.decRef_of_isDropStopped encodes
-              have nonzeroWord : (rc != 0) = true := bne_iff_ne.mpr nonzero
-              simp only [CertiLean.Runtime.RcModel.decRef, GT.gt, notAbove, nonzeroWord,
-                ↓reduceIte] at drop
-              exact drop
-            exact DecRef.exists_decHeapColdExecution_of_coldRelease program _ includes
-              (DecRef.objectPointerType_eq release) objectLayout namesNodup getRcMember
-              decRefColdMember decRefMember isScalarMember secondDistinct callDistinct
-              getRcDistinct decRefColdDistinct decRefDistinct isScalarDistinct
-              (fun _ => IsScalarRuntimeLayer.heap_external _) valid countRead notAbove nonzero
-              rfl (fun inner preserved =>
-                ⟨inner,
-                  .retained (countRead.of_preservesExistingBlocks valid preserved) retained,
-                  preserved, rfl, fun _ _ => .refl _ _⟩)
-        obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
-          relation.preserveTarget preservation
-        rw [(EmbeddedValueRelation.heap_iff.mp read.valueRelated).2]
-        exact
-          ⟨finalMemory, laterAllocation, ⟨execution.callee targetLocals targetTemps⟩, extension,
-            located.afterDecrement reads (fun _ _ => .refl _ _) relation.callerLocals extension
-              preservation laterRelation parentEmission childEmission functionLowering
-              argumentsLowering,
-            counts.preserveTarget relation.runtime extension preservation,
-            countsAbove.mono (fun _ => by omega),
-            fun _ valid _ => preservation.preservesReservedBlocks valid,
-            fun _ _ _ keepsPreserve holds =>
-              keepsPreserve relation.runtime extension preservation holds⟩
-      · have step :
-            CertiLean.Runtime.DecrementNonfinal (.heap address) true false none sourceState
-              laterState :=
-          synchronous.decrementNonfinal_of_not_final lookup
-            (fun final => by
-              rw [multi] at final
-              generalize equal : references + 2 = count at final
-              cases final
-              omega)
-            true none
-        have laterAbove : CountsAbove floor laterState := by
-          cases step with
-          | heap found _ =>
-              rw [lookup] at found
-              cases found
-              refine countsAbove.replaceObject lookup (fun _ => Nat.le_refl _) ?_
-              intro _ _ _ single
-              rw [multi] at single
-              cases single
-        obtain ⟨rc, countRead, encodes⟩ := (counts address object lookup).1
-        rw [multi] at encodes
-        have bound : references + 2 < 0x60000000 := encodes.2.1
-        have encoded : rc.toInt = -((references + 2 : Nat) : Int) := encodes.2.2
-        have live : CertiLean.Runtime.RcModel.LEAN_RC_STICKY_DROP < rc := by
-          rw [Int32.lt_iff_toInt_lt, CertiLean.Runtime.RcModel.toInt_LEAN_RC_STICKY_DROP]
-          omega
-        have belowOne : rc < -1 := by
-          rw [Int32.lt_iff_toInt_lt, CertiLean.Runtime.RcModel.toInt_neg_one]
-          omega
-        have notAbove : ¬ 1 < rc := by
-          rw [Int32.lt_iff_toInt_lt, Int32.toInt_one]
-          omega
-        have nonzero : rc ≠ 0 := by
-          intro equal
-          rw [CertiLean.Runtime.RcModel.toInt_eq_iff, Int32.toInt_zero] at equal
-          omega
-        have dropped := CertiLean.Runtime.RcModel.decRef_of_live_mt live belowOne
-        have cold : CertiLean.Runtime.RcModel.decRefCold rc = some (rc + 1) := by
-          have nonzeroWord : (rc != 0) = true := bne_iff_ne.mpr nonzero
-          have drop := dropped
-          simp only [CertiLean.Runtime.RcModel.decRef, GT.gt, notAbove, nonzeroWord,
-            ↓reduceIte] at drop
-          exact drop
-        have changed : rc + 1 ≠ rc := by
-          intro equal
-          have values := congrArg Int32.toInt equal
-          rw [CertiLean.Runtime.RcModel.toInt_add_one belowOne] at values
-          omega
-        obtain
-            ⟨finalMemory, laterAllocation, ⟨⟨_, _, execution⟩⟩, extension, childLocated,
-              laterCounts, frame, keeps⟩ :=
-          exists_nonfinalDecrementStep located counts step reads countRead nonzero dropped
-            (fun valid stored storedEquation =>
-              DecRef.exists_decHeapColdExecution_of_coldRelease program _ includes
-                (DecRef.objectPointerType_eq release) objectLayout namesNodup getRcMember
-                decRefColdMember decRefMember isScalarMember secondDistinct callDistinct
-                getRcDistinct decRefColdDistinct decRefDistinct isScalarDistinct
-                (fun _ => IsScalarRuntimeLayer.heap_external _) valid countRead notAbove
-                nonzero (Memory.State.nextBlock_store storedEquation)
-                (fun inner preserved => by
-                  obtain ⟨innerFinal, innerStore, innerPreservation⟩ :=
-                    preserved.storeExisting valid storedEquation
-                  exact
-                    ⟨innerFinal,
-                      .counted (countRead.of_preservesExistingBlocks valid preserved) cold
-                        changed innerStore,
-                      innerPreservation, Memory.State.nextBlock_store innerStore,
-                      fun other notValid =>
-                        Memory.State.store_agreesAt_of_ne
-                          (fun same => notValid (by rw [same]; exact valid)) innerStore⟩))
-            parentEmission childEmission functionLowering argumentsLowering
-        rw [(EmbeddedValueRelation.heap_iff.mp read.valueRelated).2]
-        exact
-          ⟨finalMemory, laterAllocation, ⟨execution.callee targetLocals targetTemps⟩, extension,
-            childLocated, laterCounts, laterAbove.mono (fun _ => by omega), frame,
-            fun premise keepsDecrement _ keepsPreserve holds =>
-              keeps premise keepsDecrement keepsPreserve holds⟩
-      rw [(EmbeddedValueRelation.heap_iff.mp read.valueRelated).2]
-      rcases freeable with
-        ⟨objectFields, usizeFields, scalarBytes, payload, kept, fieldsBound⟩ |
-          ⟨⟨mpzValue, payload⟩, header⟩
-      · obtain
-            ⟨finalMemory, laterAllocation, ⟨⟨_, _, execution⟩⟩, extension, childLocated,
-              laterCounts, cascadeAbove, frame, keeps⟩ :=
-          exists_finalReleaseStep_of_keptFields located counts countsAbove lookup final payload
-            kept synchronous
-            (fun encodes valid count cascadeNext cold => by
-              rcases final.encodes_eq encodes with rfl | rfl <;>
-              exact DecRef.exists_decHeapColdExecution_of_coldRelease program _ includes
-                (DecRef.objectPointerType_eq release) objectLayout namesNodup getRcMember
-                decRefColdMember decRefMember isScalarMember secondDistinct callDistinct
-                getRcDistinct decRefColdDistinct decRefDistinct isScalarDistinct
-                (fun _ => IsScalarRuntimeLayer.heap_external _) valid count (by decide)
-                (by decide) cascadeNext cold)
-            parentEmission childEmission functionLowering argumentsLowering
-        exact
-          ⟨finalMemory, laterAllocation, ⟨execution.callee targetLocals targetTemps⟩, extension,
-            childLocated, laterCounts, cascadeAbove.mono (fun _ => by omega), frame, keeps⟩
-      · obtain
-            ⟨finalMemory, laterAllocation, ⟨⟨_, _, execution⟩⟩, extension, childLocated,
-              laterCounts, cascadeAbove, frame, keeps⟩ :=
-          exists_finalReleaseStep_of_mpz located counts countsAbove lookup final payload header
-            synchronous
-            (fun encodes valid count cascadeNext cold => by
-              rcases final.encodes_eq encodes with rfl | rfl <;>
-              exact DecRef.exists_decHeapColdExecution_of_coldRelease program _ includes
-                (DecRef.objectPointerType_eq release) objectLayout namesNodup getRcMember
-                decRefColdMember decRefMember isScalarMember secondDistinct callDistinct
-                getRcDistinct decRefColdDistinct decRefDistinct isScalarDistinct
-                (fun _ => IsScalarRuntimeLayer.heap_external _) valid count (by decide)
-                (by decide) cascadeNext cold)
-            parentEmission childEmission functionLowering argumentsLowering
-        exact
-          ⟨finalMemory, laterAllocation, ⟨execution.callee targetLocals targetTemps⟩, extension,
-            childLocated, laterCounts, cascadeAbove.mono (fun _ => by omega), frame,
-            fun premise _ keepsRelease keepsPreserve => keeps premise keepsRelease keepsPreserve⟩
-  refine
-    ⟨finalMemory, laterAllocation, extension, childLocated, laterCounts, laterAbove,
-      sourceTyped.ofReads reads, frame, keeps, ?_⟩
-  intro resultRelation sourceResult child
-  have childStatements_eq : childStatements = child.simulation.surfaceStatements :=
-    Except.ok.inj (childEmission.symm.trans child.simulation.emission)
-  subst childStatements_eq
-  have arguments :
-      ClightSemantics.EvalExprList (clightModel program (IsScalarRuntimeLayer.extend base))
-        targetLocals targetTemps targetMemory
-        [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
-        [ids.projection.objectPointerType] [read.targetValue] := by
-    rw [← DecRef.objectPointerType_eq release]
-    exact
-      ClightSemantics.EvalExprList.cons read.evaluation
-        (read.toTargetRead.objectPointerCast
-          objectType)
-        (ClightSemantics.EvalExprList.nil
-          (model := clightModel program (IsScalarRuntimeLayer.extend base))
-          (locals := targetLocals) (temps := targetTemps) (memory := targetMemory))
-  have localAbsent : targetLocals ids.dec = none :=
-    located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
-      (functionNames.runtimeIdentifierAbsent "lean_dec" ids.dec
-        (OwnershipDecrementFunctionNames.generatedNameSeparation true none)
-        release.decIdentifier_eq))
-  have callSteps :=
-    DecRef.unaryVoidCall_steps_of_member program (IsScalarRuntimeLayer.extend base)
-      namesNodup decMember
-      (GeneratedMain.Clight1Execution.RefCount.decFunction_type ids)
-      (caller := lowered.function)
-      (continuation :=
-        .sequence
-          (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ []))
-          executionContinuation)
-      localAbsent arguments callee
-  have statementSteps :=
-    ClightSemantics.Steps.cons ClightSemantics.Step.sequence
-      (ClightSemantics.Steps.cons ClightSemantics.Step.skipSequence callSteps)
-  exact
-    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
-      (.decrement valueRead decrementStep child.simulation.sourceExecution) parentEmission
-      (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
-        loweringState loweringState _ _ _ _ functionLowering argumentsLowering)
-      statementSteps (by intro equality; cases equality)⟩
+  apply exists_finalDecStepWith (lowered := lowered)
+    (executionContinuation := executionContinuation) decrementRefinement
+    ⟨DecRef.objectPointerType_eq release, release.decIdentifier_eq, decMember,
+      isScalarMember, callDistinct, isScalarDistinct⟩ _ _ namesNodup functionNames
+    located counts countsAbove sourceTyped valueRead decrementStep cascade
+  · intro memory block valid countRead locals temps
+    obtain ⟨final, ⟨⟨_, _, execution⟩⟩, frame⟩ :=
+      DecRef.exists_decHeapZeroExecution program _ objectLayout namesNodup
+        getRcMember decRefMember isScalarMember secondDistinct callDistinct getRcDistinct
+        decRefDistinct isScalarDistinct (fun _ => IsScalarRuntimeLayer.heap_external _)
+        valid countRead
+    exact ⟨final, ⟨execution.callee locals temps⟩, frame⟩
+  · intro locals temps memory cascadeMemory block rc valid count notAbove nonzero frontier cold
+    obtain ⟨final, ⟨⟨_, _, execution⟩⟩, frame⟩ :=
+      DecRef.exists_decHeapColdExecution_of_coldRelease program _ includes
+        (DecRef.objectPointerType_eq release) objectLayout namesNodup getRcMember
+        decRefColdMember decRefMember isScalarMember secondDistinct callDistinct
+        getRcDistinct decRefColdDistinct decRefDistinct isScalarDistinct
+        (fun _ => IsScalarRuntimeLayer.heap_external _) valid count notAbove nonzero frontier cold
+    exact ⟨final, ⟨execution.callee locals temps⟩, frame⟩
 
 /--
 A nonpersistent single decrement `dec x 1 true false none`, emitted as `lean_dec(x)`, at an

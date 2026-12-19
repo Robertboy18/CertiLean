@@ -1493,6 +1493,21 @@ theorem countedFramedLocatedRecursiveOnSites
           release includes objectLayout namesNodup callee.functionNames freeable decKeeps
           keepsDecrement keepsRelease keepsPreserve closureHeap
           (LocatedRecursiveWith.counted_of_withCounts next))
+  | @mixedDec objectId next base ids allowed _ runtime_eq includes site helper decrementRefinement _ nextRecursive =>
+      subst allowed runtime_eq
+      obtain ⟨keepsDecrement, keepsRelease, freeable, _, decKeeps, closureHeap⟩ :=
+        sites.decs rfl .refl
+      have next := nextRecursive (by simpa [ContractLine.checkCountedWith] using line)
+        (sites.sub (.decNext .refl)) returnsReady.decrement_next
+        (executionContinuation := executionContinuation)
+      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+        (LocatedEntryRelation.countedCheckedDecFreeingRecursiveOver (certified := certified)
+          (primitives := { primitives with call := R }) (extra := good)
+          (fact := InvariantHolds (facts _)) (nextFact := InvariantHolds (facts _))
+          ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ checkedProgramInput
+          (.external site helper) includes namesNodup callee.functionNames freeable decKeeps
+          keepsDecrement keepsRelease keepsPreserve closureHeap
+          (LocatedRecursiveWith.counted_of_withCounts next))
   | @externalDec objectId check next allowed _ includes header decrementRefinement _
       nextRecursive =>
       subst allowed

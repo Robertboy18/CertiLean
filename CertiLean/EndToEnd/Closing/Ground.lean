@@ -341,6 +341,9 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
       decrement _ next =>
       exact .checkedDec allowed counted_eq runtime_eq includes release projectionIds_eq
         objectLayout ⟨decrement.decrement, decrement.delete⟩ next
+  | mixedDec allowed counted_eq runtime_eq includes site helper decrement _ next =>
+      exact .mixedDec allowed counted_eq runtime_eq includes site helper
+        ⟨decrement.decrement, decrement.delete⟩ next
   | externalDec allowed counted_eq includes header decrement _ next =>
       exact .externalDec allowed counted_eq includes header
         ⟨decrement.decrement, decrement.delete⟩ next

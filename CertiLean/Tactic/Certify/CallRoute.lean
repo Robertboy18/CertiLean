@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Tactic.Certify.Module
 import CertiLean.Tactic.Certify.Decision
 import CertiLean.Tactic.Certify.Returns
 import CertiLean.Tactic.Certify.DispatcherNodes
@@ -166,30 +167,6 @@ def calledText (rows : Array Header.Row) (configName : Name) (evaluation : Evalu
       {loweredTable evaluation identifier}{bodyRow}"
   | _ => s!"a call of {text}, which is not a function of the C file (a function of the header \
       of {configName}): the call route takes the calls of the functions of the C file{row}"
-
-/-- The input of the definition `j` of the evaluation `evaluationE` of the recording `recordE`
-under `Config.lp64` (under `Config.lp64InlineClosure` when `inline`), with the facts `validE` and
-the checks `checksE`: `Closing.Input.ofChecks` when `checksE` proves `Evaluation.Checks …`,
-otherwise, for a filtered evaluation (a unit that defines the internal `lean_dec`, phase K of
-`certifyRecordedCostingWith`), whose `checksE` proves `Evaluation.DefinedChecks … ∧
-definable`, `Closing.Input.ofDefinedChecks` with its two parts, as phase K builds
-`f.certified.input`. -/
-def callsInputOf (recordE evaluationE validE checksE : Expr) (j : Nat) (inline : Bool := false) :
-    MetaM Expr := do
-  let definitions := mkApp (mkConst ``Evaluation.definitions) evaluationE
-  let indexLt ← mkDecideProof (← mkLt (mkRawNatLit j) (← mkAppM ``List.length #[definitions]))
-  let checksType ← instantiateMVars (← inferType checksE)
-  if checksType.isAppOf ``Evaluation.Checks then
-    return mkAppN (mkConst ``Closing.Input.ofChecks)
-      #[recordE, evaluationE, mkConst (if inline then ``Bool.true else ``Bool.false), validE,
-        checksE, mkRawNatLit j, indexLt]
-  let checksType ← whnfR checksType
-  unless checksType.isAppOfArity ``And 2 do
-    throwError "callsInputOf: unexpected type of the checks{indentExpr checksType}"
-  let (checksProp, definableProp) := (checksType.getArg! 0, checksType.getArg! 1)
-  return mkAppN (mkConst ``Closing.Input.ofDefinedChecks)
-    #[recordE, evaluationE, validE, mkApp3 (mkConst ``And.left) checksProp definableProp checksE,
-      mkApp3 (mkConst ``And.right) checksProp definableProp checksE, mkRawNatLit j, indexLt]
 
 /-- `addTheorem` for a theorem of the call route (`certifyCalls`: a `Computes` theorem, the total
 theorem and the theorem at the calls; and `root.observed` of a root on the call route,

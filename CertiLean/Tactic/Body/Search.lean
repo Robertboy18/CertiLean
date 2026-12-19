@@ -182,6 +182,9 @@ structure SearchContext where
   /-- The value of `drops` of the node checks (`BodyModule.checkAtWith`): whether an `rc` node,
   with `counted`, takes a nonpersistent `dec` of count `1`. -/
   drops : Bool := false
+  /-- Predict operations only for profiles that supply the Nat table and retry
+  validation with per-node checks. Other profiles keep their original holes. -/
+  predictNat : Bool := false
   /-- The ground statics of the body's unit by name, which the search without a call table (the G
   check of `Tactic.Certify.uncheckedHoleRejection?`, whose `module` is no `BodyModule`) reads as
   `read` nodes. -/
@@ -233,6 +236,12 @@ partial def search (context : SearchContext) (code : Expr) :
               unless ← kernelTrue checked do return ← hole
             return .once index (← search context next)
           let arrayOrGround : StateRefT (Array Expr) MetaM BodyWitness := do
+            -- A complete witness still passes validation in the kernel. At counted
+            -- drops, predict a Nat external by name to avoid reducing every
+            -- preceding operation and call target during witness construction.
+            if context.predictNat && !context.checkNodes &&
+                Source.Model.NatCallOp.all.any (·.name == name) then
+              return .arrayCall (← search context next)
             unless context.checkNodes &&
                 (Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name ++
                   Source.Model.NatCallOp.all.map Source.Model.NatCallOp.name ++

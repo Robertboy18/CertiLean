@@ -1224,6 +1224,66 @@ def decrementIdentifier (ids : CtorReleaseHeaderClight.Identifiers) (check : Boo
     Clight.Ident :=
   if check then ids.dec else ids.decRef
 
+/-- Lower a single decrement using only the identifier and pointer facts of
+the selected designator, independent of the implementation of its callee. -/
+theorem decrementCall_loweringAt {ids : CtorReleaseHeaderClight.Identifiers}
+    {check : Bool}
+    (pointer : RuntimeHeaderClight.objectPointerType LP64ClightContext.context =
+      ids.projection.objectPointerType)
+    (resolved : LP64ClightContext.context.identifier (OwnershipDecrement.singleOperation check) =
+      some (decrementIdentifier ids check))
+    {directContext : Direct.Context} {objectId : FVarId} {name : String}
+    {surfaceType : Surface.CType} {statement : Surface.Statement}
+    (localEmission : directContext.local objectId = .ok (.local name surfaceType))
+    (emission : Direct.emitDecrement directContext objectId 1 check none = .ok statement)
+    (loweringState : ToClight.State) :
+    statement =
+        .expression
+          (.call
+            (Direct.runtimeFunctionWithPrototype (OwnershipDecrement.singleOperation check)
+              .void Direct.objectParameterTypes)
+            [.local name surfaceType] .void) ∧
+      (ToClight.lowerExpr LP64ClightContext.context
+          (Direct.runtimeFunctionWithPrototype (OwnershipDecrement.singleOperation check)
+            .void Direct.objectParameterTypes)).run loweringState =
+        .ok
+          ({ setup := [],
+             value :=
+              .variable (decrementIdentifier ids check)
+                (ids.projection.unaryFunctionType .void) },
+            loweringState) := by
+  simp only [Direct.emitDecrement, localEmission, bne_self_eq_false, Bool.false_eq_true,
+    ↓reduceIte, Bind.bind, Except.bind, Pure.pure, Except.pure] at emission
+  cases emission
+  refine ⟨by cases check <;> rfl, ?_⟩
+  have functionType :
+      ids.projection.unaryFunctionType .void =
+        .function (Delete.clightParameters LP64ClightContext.context)
+          .void Clight.defaultCallingConvention := by
+    simp only [ObjectHeaderIdentifiers.unaryFunctionType,
+      Delete.clightParameters, pointer]
+  have typeLowering :
+      ToClight.ofType LP64ClightContext.context
+          (.function .void Direct.objectParameterTypes) =
+        .ok (ids.projection.unaryFunctionType .void) := by
+    rw [functionType]
+    simp [Direct.objectParameterTypes, Delete.clightParameters,
+      ToClight.ofType, ToClight.ofTypes,
+      CertiLean.EmitC.RuntimeHeaderClight.ofType_leanObjectPointer, Bind.bind, Pure.pure,
+      Except.bind, Except.pure]
+  have identifierResolved :
+      LP64ClightContext.context.identifier (OwnershipDecrement.singleOperation check) =
+        some (decrementIdentifier ids check) := by
+    exact resolved
+  simpa [Direct.runtimeFunctionWithPrototype, ToClight.decayArray, functionType,
+    Clight.Expr.typeOf] using
+    ToClight.lower_global_expression LP64ClightContext.context loweringState
+      (OwnershipDecrement.singleOperation check)
+      (.function .void Direct.objectParameterTypes)
+      (decrementIdentifier ids check)
+      (ids.projection.unaryFunctionType .void) identifierResolved
+      typeLowering
+
 /--
 On the LP64 context, the statement emitted for `dec x 1 check false none`, when `x` is
 emitted as the Surface-C local `name` of type `surfaceType`, is the void call of the
@@ -1257,39 +1317,37 @@ theorem decrementCall_lowering {header : Program.HeaderBoundary}
               .variable (decrementIdentifier ids check)
                 (ids.projection.unaryFunctionType .void) },
             loweringState) := by
-  simp only [Direct.emitDecrement, localEmission, bne_self_eq_false, Bool.false_eq_true,
-    ↓reduceIte, Bind.bind, Except.bind, Pure.pure, Except.pure] at emission
-  cases emission
-  refine ⟨by cases check <;> rfl, ?_⟩
-  have functionType :
-      ids.projection.unaryFunctionType .void =
-        .function (Delete.clightParameters LP64ClightContext.context)
-          .void Clight.defaultCallingConvention := by
-    simp only [ObjectHeaderIdentifiers.unaryFunctionType,
-      Delete.clightParameters, objectPointerType_eq release]
-  have typeLowering :
-      ToClight.ofType LP64ClightContext.context
-          (.function .void Direct.objectParameterTypes) =
-        .ok (ids.projection.unaryFunctionType .void) := by
-    rw [functionType]
-    simp [Direct.objectParameterTypes, Delete.clightParameters,
-      ToClight.ofType, ToClight.ofTypes,
-      CertiLean.EmitC.RuntimeHeaderClight.ofType_leanObjectPointer, Bind.bind, Pure.pure,
-      Except.bind, Except.pure]
-  have identifierResolved :
-      LP64ClightContext.context.identifier (OwnershipDecrement.singleOperation check) =
-        some (decrementIdentifier ids check) := by
-    cases check
-    · exact release.decRefIdentifier_eq
-    · exact release.decIdentifier_eq
-  simpa [Direct.runtimeFunctionWithPrototype, ToClight.decayArray, functionType,
-    Clight.Expr.typeOf] using
-    ToClight.lower_global_expression LP64ClightContext.context loweringState
-      (OwnershipDecrement.singleOperation check)
-      (.function .void Direct.objectParameterTypes)
-      (decrementIdentifier ids check)
-      (ids.projection.unaryFunctionType .void) identifierResolved
-      typeLowering
+  apply decrementCall_loweringAt (objectPointerType_eq release) _ localEmission emission
+  cases check
+  · exact release.decRefIdentifier_eq
+  · exact release.decIdentifier_eq
+
+/-- The effect required at a pointer argument of the internal `lean_dec`.
+A callback supplies a complete call in the caller's own environment and a
+frame over the memory that the corresponding source step predicts. -/
+def PointerRun (program : CheckedProgram) (runtime : Runtime.Interface)
+    (ids : CtorReleaseHeaderClight.Identifiers) (block : Block)
+    (memory predicted : Memory.State) : Prop :=
+  ∀ (locals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+    (temps : ClightSemantics.TempEnvironment (clightModel program runtime)),
+    ∃ final, Nonempty (CtorReleaseExecution.UnaryVoidInternalCalleeExecution
+        (clightModel program runtime) (Laws.Clight1FunctionEntry program runtime)
+        (GeneratedMain.DataRuntimeHeaderClight.decFunction ids) (.pointer block Offset.zero)
+        locals temps memory final) ∧ predicted.PreservesExistingBlocks final
+
+/-- Minimal program facts shared by both implementations of the heap helper.
+The scalar path always uses the same adapted scalar test. -/
+structure CheckedSite (program : CheckedProgram) (ids : CtorReleaseHeaderClight.Identifiers) :
+    Prop where
+  pointer : RuntimeHeaderClight.objectPointerType LP64ClightContext.context =
+    ids.projection.objectPointerType
+  decIdentifier_eq : LP64ClightContext.context.identifier "lean_dec" = some ids.dec
+  decMember : (ids.dec, .function (.internal
+    (GeneratedMain.DataRuntimeHeaderClight.decFunction ids))) ∈ program.input.definitions
+  isScalarMember : (ids.isScalar, .function (CtorReleaseHeaderClight.isScalarFundef ids)) ∈
+    program.input.definitions
+  callDistinct : ids.projection.callTemporary ≠ ids.projection.objectParameter
+  isScalarDistinct : ids.isScalar ≠ ids.projection.objectParameter
 
 end DecRef
 
@@ -1577,6 +1635,252 @@ theorem exists_nonfinalDecRefStep
       statementSteps (by intro equality; cases equality)⟩
 
 
+/-- Nonfinal checked decrement with a parameterized reference-count call.
+Both the fully internal and the external-helper versions use this step. -/
+theorem exists_nonfinalDecStepWith
+    {program : CheckedProgram}
+    {base : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : CtorReleaseHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {sourceJoins : JoinEnv}
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (site : DecRef.CheckedSite program ids)
+    (shared : ∀ {memory stored : Memory.State} {block : Block} {rc : Int32},
+      memory.validBlock block → DecRef.CountAt memory block Offset.zero rc → 1 < rc →
+      memory.store .int32 block 0 (.int (rc - 1).toUInt32) = some stored →
+      DecRef.PointerRun program (IsScalarRuntimeLayer.extend base) ids block memory stored)
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program (IsScalarRuntimeLayer.extend base))
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    {objectId : FVarId}
+    {next : Code .impure}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    {headroom : Nat}
+    {floor : FVarId → Nat}
+    {loweringState : ToClight.State}
+    {targetTemps :
+      ClightSemantics.TempEnvironment (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {allocation : BlockAllocation}
+    {targetMemory : Memory.State}
+    {sourceState laterState : Runtime.State}
+    {value : Runtime.Value}
+    (positive : 0 < floor objectId)
+    (located :
+      LocatedEntryRelation program (IsScalarRuntimeLayer.extend base) projectionIds
+        directContext lowered.function lowered.stringTable
+        functionContinuation loweringState targetLocals targetTemps allocation
+        targetMemory sourceJoins sourceState (.dec objectId 1 true false none next) clightTail
+        root)
+    (counts : CountsReady headroom allocation sourceState targetMemory)
+    (countsAbove : CountsAbove floor sourceState)
+    (sourceTyped : SourceStateTyped directContext sourceState)
+    (valueRead : (Runtime.model primitives).read sourceState objectId = some value)
+    (decrementStep :
+      (Runtime.model primitives).decrement value 1 true false none sourceState
+        laterState) :
+    ∃ finalMemory laterAllocation,
+      allocation.Extends laterAllocation ∧
+        LocatedEntryRelation program (IsScalarRuntimeLayer.extend base) projectionIds
+          directContext lowered.function lowered.stringTable
+          functionContinuation loweringState targetLocals targetTemps laterAllocation
+          finalMemory sourceJoins laterState next clightTail root ∧
+        CountsReady headroom laterAllocation laterState finalMemory ∧
+        CountsAbove (fun fvarId => floor fvarId - 1) laterState ∧
+        SourceStateTyped directContext laterState ∧
+        (∀ reserved : Block → Prop,
+          (∀ block, reserved block → targetMemory.validBlock block) →
+          allocation.embedding.Avoids reserved →
+          targetMemory.PreservesReservedBlocks reserved finalMemory) ∧
+        (∀ premise, KeepsDecrement premise → KeepsPreserveTarget premise →
+            premise allocation sourceState targetMemory →
+            premise laterAllocation laterState finalMemory) ∧
+        ∀ {resultRelation :
+            ExecResult (Runtime.model primitives) →
+              ClightSemantics.State (clightModel program (IsScalarRuntimeLayer.extend base)) → Prop}
+          {sourceResult : ExecResult (Runtime.model primitives)},
+          RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+              directContext LP64ClightContext.context loweringState
+              (Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base)) lowered.function
+              executionContinuation targetLocals targetTemps finalMemory
+              sourceJoins laterState next sourceResult clightTail →
+            Nonempty
+              (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+                directContext LP64ClightContext.context loweringState
+                (Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base)) lowered.function
+                executionContinuation targetLocals targetTemps targetMemory
+                sourceJoins sourceState (.dec objectId 1 true false none next)
+                sourceResult clightTail) := by
+  have reads : ∀ fvarId, laterState.read fvarId = sourceState.read fvarId :=
+    decrementRefinement.decrement_preserves_read decrementStep
+  have shape :
+      (∃ payload, value = .tagged payload ∧ laterState = sourceState) ∨
+        ∃ address, value = .heap address ∧
+          CertiLean.Runtime.SynchronousRelease [.heap address] sourceState []
+            laterState := by
+    cases decrementRefinement.decrement decrementStep with
+    | taggedChecked payload => exact .inl ⟨payload, rfl, rfl⟩
+    | genericHeap _ synchronous => exact .inr ⟨_, rfl, synchronous⟩
+  have object : ∀ scalar, value ≠ .scalar scalar := by
+    rcases shape with ⟨_, rfl, _⟩ | ⟨_, rfl, _⟩ <;> (intro _ equality; cases equality)
+  rcases located.entry.lexicalEntry with ⟨lexicalEntry⟩
+  have inScope : lexicalEntry.scope.variables objectId := by
+    cases lexicalEntry.ready
+    assumption
+  obtain ⟨read⟩ : Nonempty _ := ⟨lexicalEntry.capturedReads.capture inScope valueRead⟩
+  obtain
+      ⟨decrementStatement, childStatements, decrementEmission, childEmission,
+        parentEmission⟩ :=
+    located.entry.emissionReady.nonpersistentDecrement
+  have objectType : read.sourceSurfaceType = .leanObjectPointer :=
+    sourceTyped.surfaceType_of_object valueRead object read.argumentEmission
+  obtain ⟨statement_eq, functionLowering⟩ :=
+    DecRef.decrementCall_loweringAt (check := true) site.pointer site.decIdentifier_eq
+      read.argumentEmission decrementEmission
+      loweringState
+  subst statement_eq
+  have argumentsLowering :=
+    ToClight.lower_single_local_expression_list LP64ClightContext.context loweringState
+      read.sourceBinding read.sourceName read.sourceSurfaceType read.sourceBindingLookup
+  obtain ⟨pointer, decName, decMember, isScalarMember, callDistinct, isScalarDistinct⟩ := site
+  obtain
+      ⟨finalMemory, laterAllocation, ⟨callee⟩, extension, childLocated, laterCounts,
+        laterAbove, frame, keeps⟩ :
+      ∃ finalMemory laterAllocation,
+        Nonempty
+            (CtorReleaseExecution.UnaryVoidInternalCalleeExecution
+              (clightModel program (IsScalarRuntimeLayer.extend base))
+              (Laws.Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base))
+              (GeneratedMain.DataRuntimeHeaderClight.decFunction ids) read.targetValue
+              targetLocals targetTemps targetMemory finalMemory) ∧
+          allocation.Extends laterAllocation ∧
+          LocatedEntryRelation program (IsScalarRuntimeLayer.extend base)
+            projectionIds
+            directContext lowered.function lowered.stringTable functionContinuation
+            loweringState targetLocals targetTemps laterAllocation finalMemory sourceJoins
+            laterState next clightTail root ∧
+          CountsReady headroom laterAllocation laterState finalMemory ∧
+          CountsAbove (fun fvarId => floor fvarId - 1) laterState ∧
+          (∀ reserved : Block → Prop,
+            (∀ block, reserved block → targetMemory.validBlock block) →
+            allocation.embedding.Avoids reserved →
+            targetMemory.PreservesReservedBlocks reserved finalMemory) ∧
+          ∀ premise, KeepsDecrement premise → KeepsPreserveTarget premise →
+            premise allocation sourceState targetMemory →
+            premise laterAllocation laterState finalMemory := by
+    rcases shape with ⟨payload, rfl, rfl⟩ | ⟨address, rfl, synchronous⟩
+    · have tagged : read.targetValue = .long (taggedWord payload) := by
+        have representation := read.valueRelated.representation
+        revert representation
+        generalize read.targetValue = target
+        intro representation
+        cases representation
+        rfl
+      have relation := located.entry.invariant.state
+      obtain ⟨finalMemory, ⟨⟨_, execution⟩⟩, preservation⟩ :=
+        DecRef.exists_decScalarExecution program base namesNodup isScalarMember
+          callDistinct isScalarDistinct targetMemory payload
+      obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
+        relation.preserveTarget preservation
+      rw [tagged]
+      exact
+        ⟨finalMemory, laterAllocation, ⟨execution.callee targetLocals targetTemps⟩, extension,
+          located.afterDecrement reads (fun _ _ => .refl _ _) relation.callerLocals extension
+            preservation laterRelation parentEmission childEmission functionLowering
+            argumentsLowering,
+          counts.preserveTarget relation.runtime extension preservation,
+          countsAbove.decrementNonfinal (.taggedChecked payload none _),
+          fun reserved reservedValid _ => preservation.preservesReservedBlocks reservedValid,
+          fun _ _ keepsPreserve holds =>
+            keepsPreserve relation.runtime extension preservation holds⟩
+    · obtain ⟨object, references, lookup, single, floorBelow⟩ :=
+        countsAbove objectId address positive valueRead
+      obtain ⟨rc, countRead, encodes⟩ := (counts address object lookup).1
+      have countAt : DecRef.CountAt targetMemory (allocation.embedding address) Offset.zero rc :=
+        countRead
+      have rcValue : rc.toInt = references := by
+        have singleEncodes := encodes
+        rw [single] at singleEncodes
+        exact singleEncodes.2
+      have rcAbove : 1 < rc := by
+        rw [Int32.lt_iff_toInt_lt]
+        have one : (1 : Int32).toInt = 1 := by decide
+        omega
+      have step :
+          CertiLean.Runtime.DecrementNonfinal (.heap address) true false none sourceState
+            laterState :=
+        synchronous.decrementNonfinal_of_not_final lookup
+          (fun final => by
+            rcases final.encodes_eq encodes with rfl | rfl <;> exact absurd rcAbove (by decide))
+          true none
+      obtain
+          ⟨finalMemory, laterAllocation, execution, extension, childLocated,
+            laterCounts, frame, keeps⟩ :=
+        exists_nonfinalDecrementStep located counts step reads countAt
+          (by rintro rfl; exact absurd rcAbove (by decide))
+          (CertiLean.Runtime.RcModel.decRef_of_one_lt rcAbove)
+          (fun valid stored storedEquation =>
+            shared valid countAt rcAbove storedEquation targetLocals targetTemps)
+          parentEmission childEmission functionLowering argumentsLowering
+      rw [(EmbeddedValueRelation.heap_iff.mp read.valueRelated).2]
+      exact
+        ⟨finalMemory, laterAllocation, execution, extension,
+          childLocated, laterCounts, countsAbove.decrementNonfinal step, frame, keeps⟩
+  refine
+    ⟨finalMemory, laterAllocation, extension, childLocated, laterCounts, laterAbove,
+      sourceTyped.ofReads reads, frame, keeps, ?_⟩
+  intro resultRelation sourceResult child
+  have childStatements_eq : childStatements = child.simulation.surfaceStatements :=
+    Except.ok.inj (childEmission.symm.trans child.simulation.emission)
+  subst childStatements_eq
+  have arguments :
+      ClightSemantics.EvalExprList (clightModel program (IsScalarRuntimeLayer.extend base))
+        targetLocals targetTemps targetMemory
+        [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
+        [ids.projection.objectPointerType] [read.targetValue] := by
+    rw [← pointer]
+    exact
+      ClightSemantics.EvalExprList.cons read.evaluation
+        (read.toTargetRead.objectPointerCast
+          objectType)
+        (ClightSemantics.EvalExprList.nil
+          (model := clightModel program (IsScalarRuntimeLayer.extend base)) (locals := targetLocals)
+          (temps := targetTemps) (memory := targetMemory))
+  have localAbsent : targetLocals ids.dec = none :=
+    located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
+      (functionNames.runtimeIdentifierAbsent "lean_dec" ids.dec
+        (OwnershipDecrementFunctionNames.generatedNameSeparation true none)
+        decName))
+  have callSteps :=
+    DecRef.unaryVoidCall_steps_of_member program (IsScalarRuntimeLayer.extend base) namesNodup
+      decMember
+      (GeneratedMain.Clight1Execution.RefCount.decFunction_type ids)
+      (caller := lowered.function)
+      (continuation :=
+        .sequence
+          (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ clightTail))
+          executionContinuation)
+      localAbsent arguments callee
+  have statementSteps :=
+    ClightSemantics.Steps.cons ClightSemantics.Step.sequence
+      (ClightSemantics.Steps.cons ClightSemantics.Step.skipSequence callSteps)
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.decrement valueRead decrementStep child.simulation.sourceExecution) parentEmission
+      (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
+        loweringState loweringState _ _ _ _ functionLowering argumentsLowering)
+      statementSteps (by intro equality; cases equality)⟩
+
 /--
 One non-final step of a nonpersistent single decrement `dec x 1 true false none`, emitted as
 `lean_dec(x)`, for every result relation, on the concrete model whose runtime includes the
@@ -1689,36 +1993,6 @@ theorem exists_nonfinalDecStep
                 executionContinuation targetLocals targetTemps targetMemory
                 sourceJoins sourceState (.dec objectId 1 true false none next)
                 sourceResult clightTail) := by
-  have reads : ∀ fvarId, laterState.read fvarId = sourceState.read fvarId :=
-    decrementRefinement.decrement_preserves_read decrementStep
-  have shape :
-      (∃ payload, value = .tagged payload ∧ laterState = sourceState) ∨
-        ∃ address, value = .heap address ∧
-          CertiLean.Runtime.SynchronousRelease [.heap address] sourceState []
-            laterState := by
-    cases decrementRefinement.decrement decrementStep with
-    | taggedChecked payload => exact .inl ⟨payload, rfl, rfl⟩
-    | genericHeap _ synchronous => exact .inr ⟨_, rfl, synchronous⟩
-  have object : ∀ scalar, value ≠ .scalar scalar := by
-    rcases shape with ⟨_, rfl, _⟩ | ⟨_, rfl, _⟩ <;> (intro _ equality; cases equality)
-  rcases located.entry.lexicalEntry with ⟨lexicalEntry⟩
-  have inScope : lexicalEntry.scope.variables objectId := by
-    cases lexicalEntry.ready
-    assumption
-  obtain ⟨read⟩ : Nonempty _ := ⟨lexicalEntry.capturedReads.capture inScope valueRead⟩
-  obtain
-      ⟨decrementStatement, childStatements, decrementEmission, childEmission,
-        parentEmission⟩ :=
-    located.entry.emissionReady.nonpersistentDecrement
-  have objectType : read.sourceSurfaceType = .leanObjectPointer :=
-    sourceTyped.surfaceType_of_object valueRead object read.argumentEmission
-  obtain ⟨statement_eq, functionLowering⟩ :=
-    DecRef.decrementCall_lowering release read.argumentEmission decrementEmission
-      loweringState
-  subst statement_eq
-  have argumentsLowering :=
-    ToClight.lower_single_local_expression_list LP64ClightContext.context loweringState
-      read.sourceBinding read.sourceName read.sourceSurfaceType read.sourceBindingLookup
   have decMember :
       (ids.dec,
           .function (.internal (GeneratedMain.DataRuntimeHeaderClight.decFunction ids))) ∈
@@ -1769,137 +2043,19 @@ theorem exists_nonfinalDecStep
   have isScalarDistinct : ids.isScalar ≠ ids.projection.objectParameter :=
     LP64ClightContext.sourceIdentifiersInjective.identifiers_ne (by decide)
       release.isScalarIdentifier_eq release.objectParameterIdentifier_eq
-  obtain
-      ⟨finalMemory, laterAllocation, ⟨callee⟩, extension, childLocated, laterCounts,
-        laterAbove, frame, keeps⟩ :
-      ∃ finalMemory laterAllocation,
-        Nonempty
-            (CtorReleaseExecution.UnaryVoidInternalCalleeExecution
-              (clightModel program (IsScalarRuntimeLayer.extend base))
-              (Laws.Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base))
-              (GeneratedMain.DataRuntimeHeaderClight.decFunction ids) read.targetValue
-              targetLocals targetTemps targetMemory finalMemory) ∧
-          allocation.Extends laterAllocation ∧
-          LocatedEntryRelation program (IsScalarRuntimeLayer.extend base)
-            ids.projection
-            directContext lowered.function lowered.stringTable functionContinuation
-            loweringState targetLocals targetTemps laterAllocation finalMemory sourceJoins
-            laterState next clightTail root ∧
-          CountsReady headroom laterAllocation laterState finalMemory ∧
-          CountsAbove (fun fvarId => floor fvarId - 1) laterState ∧
-          (∀ reserved : Block → Prop,
-            (∀ block, reserved block → targetMemory.validBlock block) →
-            allocation.embedding.Avoids reserved →
-            targetMemory.PreservesReservedBlocks reserved finalMemory) ∧
-          ∀ premise, KeepsDecrement premise → KeepsPreserveTarget premise →
-            premise allocation sourceState targetMemory →
-            premise laterAllocation laterState finalMemory := by
-    rcases shape with ⟨payload, rfl, rfl⟩ | ⟨address, rfl, synchronous⟩
-    · have tagged : read.targetValue = .long (taggedWord payload) := by
-        have representation := read.valueRelated.representation
-        revert representation
-        generalize read.targetValue = target
-        intro representation
-        cases representation
-        rfl
-      have relation := located.entry.invariant.state
-      obtain ⟨finalMemory, ⟨⟨_, execution⟩⟩, preservation⟩ :=
-        DecRef.exists_decScalarExecution program base namesNodup isScalarMember
-          callDistinct isScalarDistinct targetMemory payload
-      obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
-        relation.preserveTarget preservation
-      rw [tagged]
-      exact
-        ⟨finalMemory, laterAllocation, ⟨execution.callee targetLocals targetTemps⟩, extension,
-          located.afterDecrement reads (fun _ _ => .refl _ _) relation.callerLocals extension
-            preservation laterRelation parentEmission childEmission functionLowering
-            argumentsLowering,
-          counts.preserveTarget relation.runtime extension preservation,
-          countsAbove.decrementNonfinal (.taggedChecked payload none _),
-          fun reserved reservedValid _ => preservation.preservesReservedBlocks reservedValid,
-          fun _ _ keepsPreserve holds =>
-            keepsPreserve relation.runtime extension preservation holds⟩
-    · obtain ⟨object, references, lookup, single, floorBelow⟩ :=
-        countsAbove objectId address positive valueRead
-      obtain ⟨rc, countRead, encodes⟩ := (counts address object lookup).1
-      have countAt : DecRef.CountAt targetMemory (allocation.embedding address) Offset.zero rc :=
-        countRead
-      have rcValue : rc.toInt = references := by
-        have singleEncodes := encodes
-        rw [single] at singleEncodes
-        exact singleEncodes.2
-      have rcAbove : 1 < rc := by
-        rw [Int32.lt_iff_toInt_lt]
-        have one : (1 : Int32).toInt = 1 := by decide
-        omega
-      have step :
-          CertiLean.Runtime.DecrementNonfinal (.heap address) true false none sourceState
-            laterState :=
-        synchronous.decrementNonfinal_of_not_final lookup
-          (fun final => by
-            rcases final.encodes_eq encodes with rfl | rfl <;> exact absurd rcAbove (by decide))
-          true none
-      obtain
-          ⟨finalMemory, laterAllocation, ⟨⟨_, _, execution⟩⟩, extension, childLocated,
-            laterCounts, frame, keeps⟩ :=
-        exists_nonfinalDecrementStep located counts step reads countAt
-          (by rintro rfl; exact absurd rcAbove (by decide))
-          (CertiLean.Runtime.RcModel.decRef_of_one_lt rcAbove)
-          (fun valid stored storedEquation =>
+  apply exists_nonfinalDecStepWith (lowered := lowered)
+    (executionContinuation := executionContinuation) decrementRefinement
+    ⟨DecRef.objectPointerType_eq release, release.decIdentifier_eq, decMember,
+      isScalarMember, callDistinct, isScalarDistinct⟩ _ namesNodup functionNames
+    positive located counts countsAbove sourceTyped valueRead decrementStep
+  intro memory stored block rc valid countAt rcAbove storedEquation locals temps
+  obtain ⟨final, ⟨⟨_, _, execution⟩⟩, frame⟩ :=
             DecRef.exists_decHeapExecution program _ objectLayout namesNodup getRcMember
               subRcMember decRefMember isScalarMember secondDistinct callDistinct
               subDistinct getRcDistinct subRcDistinct decRefDistinct isScalarDistinct
               (fun _ => IsScalarRuntimeLayer.heap_external _) valid countAt rcAbove
-              storedEquation)
-          parentEmission childEmission functionLowering argumentsLowering
-      rw [(EmbeddedValueRelation.heap_iff.mp read.valueRelated).2]
-      exact
-        ⟨finalMemory, laterAllocation, ⟨execution.callee targetLocals targetTemps⟩, extension,
-          childLocated, laterCounts, countsAbove.decrementNonfinal step, frame, keeps⟩
-  refine
-    ⟨finalMemory, laterAllocation, extension, childLocated, laterCounts, laterAbove,
-      sourceTyped.ofReads reads, frame, keeps, ?_⟩
-  intro resultRelation sourceResult child
-  have childStatements_eq : childStatements = child.simulation.surfaceStatements :=
-    Except.ok.inj (childEmission.symm.trans child.simulation.emission)
-  subst childStatements_eq
-  have arguments :
-      ClightSemantics.EvalExprList (clightModel program (IsScalarRuntimeLayer.extend base))
-        targetLocals targetTemps targetMemory
-        [ToClight.decayArray (ToClight.localExpr read.sourceBinding)]
-        [ids.projection.objectPointerType] [read.targetValue] := by
-    rw [← DecRef.objectPointerType_eq release]
-    exact
-      ClightSemantics.EvalExprList.cons read.evaluation
-        (read.toTargetRead.objectPointerCast
-          objectType)
-        (ClightSemantics.EvalExprList.nil
-          (model := clightModel program (IsScalarRuntimeLayer.extend base)) (locals := targetLocals)
-          (temps := targetTemps) (memory := targetMemory))
-  have localAbsent : targetLocals ids.dec = none :=
-    located.entry.invariant.localEntry.functionAllocation.elim (·.localAbsent
-      (functionNames.runtimeIdentifierAbsent "lean_dec" ids.dec
-        (OwnershipDecrementFunctionNames.generatedNameSeparation true none)
-        release.decIdentifier_eq))
-  have callSteps :=
-    DecRef.unaryVoidCall_steps_of_member program (IsScalarRuntimeLayer.extend base) namesNodup
-      decMember
-      (GeneratedMain.Clight1Execution.RefCount.decFunction_type ids)
-      (caller := lowered.function)
-      (continuation :=
-        .sequence
-          (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ clightTail))
-          executionContinuation)
-      localAbsent arguments callee
-  have statementSteps :=
-    ClightSemantics.Steps.cons ClightSemantics.Step.sequence
-      (ClightSemantics.Steps.cons ClightSemantics.Step.skipSequence callSteps)
-  exact
-    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
-      (.decrement valueRead decrementStep child.simulation.sourceExecution) parentEmission
-      (SemanticBridge.lower_void_call LP64ClightContext.context loweringState
-        loweringState loweringState _ _ _ _ functionLowering argumentsLowering)
-      statementSteps (by intro equality; cases equality)⟩
+              storedEquation
+  exact ⟨final, ⟨execution.callee locals temps⟩, frame⟩
 
 end LocatedEntryRelation
 

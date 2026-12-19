@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.ClosureOwnedCallsAt
 import CertiLean.Runtime.Contract.Knot
 import CertiLean.Source.Readback
+import CertiLean.Source.Ownership.Enter
 
 namespace CertiLean.EndToEnd
 
@@ -172,6 +173,63 @@ theorem ClosureEntryPre.forwarded {primitives : CertiLean.Runtime.Primitives}
     fun v h => (tags v h).of_heap_eq frame.1, sharing.of_heap_eq frame.1,
     fun p v h i hi => (shapes p v h i hi).of_heap_eq frame.1⟩
 
+open Source.Ownership.Invariant
+
+/-- No direct call occurs after the forwarding call, including in nested branches. -/
+def NoFurtherCalls := LetsHold (fun d => ∀ f args, d.value = .fap f args → False)
+
+/-- Returning a local makes no calls. -/
+theorem NoFurtherCalls.ret (x : FVarId) : NoFurtherCalls (.return x) := by
+  simp only [NoFurtherCalls, LetsHold]
+
+/-- Constructing a result from the returned local and other fields needs no direct call. -/
+theorem NoFurtherCalls.pack (d : LetDecl .impure) (i : CtorInfo) (xs : Array (Arg .impure))
+    (h : d.value = .ctor i xs) {k : Code .impure} (tail : NoFurtherCalls k) :
+    NoFurtherCalls (.let d k) := by
+  unfold NoFurtherCalls
+  rw [LetsHold]
+  exact ⟨(fun _ _ eq => nomatch h.symm.trans eq), tail⟩
+
+/-- A continuation without direct calls runs unchanged under any replacement call relation.
+Restrict its calls to the empty relation, then use monotonicity. -/
+theorem NoFurtherCalls.run {rt : RuntimeModel} {s t : rt.State} {v : rt.Value}
+    {k : Code .impure} (free : NoFurtherCalls k) (c : Source.CallRel rt)
+    (run : Exec rt .empty s k (.returned v t)) :
+    Exec (Source.withCall rt c) .empty s k (.returned v t) :=
+  Source.exec_mono (rt := Source.withCall rt fun f vs s t v => rt.call f vs s t v ∧ False)
+    (c := c) (fun _ _ _ _ _ h => h.2.elim)
+    (exec_restrict (S := fun _ => False) run (fun _ _ h => nomatch h) free)
+
+/-- Restrict the forwarding call and transfer its call-free continuation intact. -/
+theorem exec_closureEntryCalls_of_continuation
+    {decl : LetDecl .impure} {args : Array (Arg .impure)} {suffix : Code .impure}
+    (free : NoFurtherCalls suffix)
+    {state bodyState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (value : decl.value = .fap declaration.name args)
+    (pre : ∀ values, EvalArgs (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+        state args.toList values →
+      ClosureEntryPre declaration.params.toList keep tagged shared spines room closures values state)
+    (execution : Exec (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      .empty state (.let decl suffix) (.returned result bodyState)) :
+    Exec (Source.withCall (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals))
+      (ClosureEntryCalls globals P declaration keep tagged shared spines room closures applyClosure))
+      .empty state (.let decl suffix) (.returned result bodyState) := by
+  obtain ⟨state', called, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).1 execution
+  rw [value] at evaluation
+  obtain ⟨_, evaluated, call⟩ := Source.evalLet_fap_inv evaluation
+  refine (Exec.let_iff _ _ _ _ _ _).2 ⟨state', called, ?_, free.run
+    (rt := CertiLean.Runtime.model
+      ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+    (ClosureEntryCalls globals P declaration keep tagged shared spines room closures applyClosure) next⟩
+  rw [value]
+  exact .fullApply
+    (Source.evalArgs_withCall (rt := CertiLean.Runtime.model
+      ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P)) evaluated)
+    ⟨call, rfl, pre _ evaluated⟩
+
 /-- A forwarding function has just one direct call. Restrict that call to the
 callee's source conditions, leaving the returned local and all other steps intact. -/
 theorem exec_closureEntryCalls_of_wrapper
@@ -188,19 +246,8 @@ theorem exec_closureEntryCalls_of_wrapper
     Exec (Source.withCall (CertiLean.Runtime.model
         ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals))
       (ClosureEntryCalls globals P declaration keep tagged shared spines room closures applyClosure))
-      .empty state (.let decl (.return x)) (.returned result bodyState) := by
-  obtain ⟨state', called, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).1 execution
-  obtain ⟨_, read, returned⟩ := (Exec.return_iff _ _ _ _ _).1 next
-  obtain ⟨rfl, rfl⟩ := ExecResult.returned.inj returned
-  rw [value] at evaluation
-  obtain ⟨_, evaluated, call⟩ := Source.evalLet_fap_inv evaluation
-  refine (Exec.let_iff _ _ _ _ _ _).2 ⟨state', called, ?_, (Exec.return_iff _ _ _ _ _).2
-    ⟨_, read, rfl⟩⟩
-  rw [value]
-  exact .fullApply
-    (Source.evalArgs_withCall (rt := CertiLean.Runtime.model
-      ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P)) evaluated)
-    ⟨call, rfl, pre _ evaluated⟩
+      .empty state (.let decl (.return x)) (.returned result bodyState) :=
+  exec_closureEntryCalls_of_continuation (.ret x) value pre execution
 
 /-- A sequence of scalar constructors which supply initial arguments for a loop.
 Each step writes the constructor index without allocating a heap object. -/
@@ -228,6 +275,39 @@ theorem ForwardScalars.heap_next (init : ForwardScalars) (state : CertiLean.Runt
 
 /-- Replay the scalar writes in the model with restricted calls. The only call occurs
 after those writes, so its arguments are evaluated in the resulting frame. -/
+theorem ForwardScalars.restrictThen (init : ForwardScalars)
+    {decl : LetDecl .impure} {args : Array (Arg .impure)} {suffix : Code .impure}
+    (free : NoFurtherCalls suffix)
+    {state bodyState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (value : decl.value = .fap declaration.name args)
+    (pre : ∀ values, EvalArgs (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+        (init.frame state) args.toList values →
+      ClosureEntryPre declaration.params.toList keep tagged shared spines room closures values (init.frame state))
+    (execution : Exec (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      .empty state (init.wrap (.let decl suffix)) (.returned result bodyState)) :
+    Exec (Source.withCall (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals))
+      (ClosureEntryCalls globals P declaration keep tagged shared spines room closures applyClosure))
+      .empty state (init.wrap (.let decl suffix)) (.returned result bodyState) := by
+  induction init generalizing state with
+  | done => exact exec_closureEntryCalls_of_continuation free value pre execution
+  | step d info fields shape scalar rest ih =>
+      obtain ⟨later, written, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).1 execution
+      rw [shape] at evaluation
+      obtain ⟨values, read, alloc⟩ := (EvalLet.constructor_iff _ _ _ _ _ _ _).mp evaluation
+      obtain ⟨same, boxed⟩ := (CertiLean.Runtime.ConstructorAllocation.scalar_iff scalar).mp alloc
+      subst later written
+      refine (Exec.let_iff _ _ _ _ _ _).2 ⟨state, .tagged info.cidx, ?_,
+        ih (state := state.write d.fvarId (.tagged info.cidx)) pre next⟩
+      rw [shape]
+      exact (EvalLet.constructor_iff _ _ _ _ _ _ _).mpr ⟨values,
+        Source.evalArgs_withCall (rt := CertiLean.Runtime.model
+          ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P)) read, alloc⟩
+
+/-- Replay the scalar writes in the model with restricted calls. The only call occurs
+after those writes, so its arguments are evaluated in the resulting frame. -/
 theorem ForwardScalars.restrict (init : ForwardScalars)
     {decl : LetDecl .impure} {args : Array (Arg .impure)} {x : FVarId}
     {state bodyState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
@@ -242,21 +322,95 @@ theorem ForwardScalars.restrict (init : ForwardScalars)
     Exec (Source.withCall (CertiLean.Runtime.model
         ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals))
       (ClosureEntryCalls globals P declaration keep tagged shared spines room closures applyClosure))
-      .empty state (init.wrap (.let decl (.return x))) (.returned result bodyState) := by
-  induction init generalizing state with
-  | done => exact exec_closureEntryCalls_of_wrapper value pre execution
-  | step d info fields shape scalar rest ih =>
-      obtain ⟨later, written, evaluation, next⟩ := (Exec.let_iff _ _ _ _ _ _).1 execution
-      rw [shape] at evaluation
-      obtain ⟨values, read, alloc⟩ := (EvalLet.constructor_iff _ _ _ _ _ _ _).mp evaluation
-      obtain ⟨same, boxed⟩ := (CertiLean.Runtime.ConstructorAllocation.scalar_iff scalar).mp alloc
-      subst later written
-      refine (Exec.let_iff _ _ _ _ _ _).2 ⟨state, .tagged info.cidx, ?_,
-        ih (state := state.write d.fvarId (.tagged info.cidx)) pre next⟩
-      rw [shape]
-      exact (EvalLet.constructor_iff _ _ _ _ _ _ _).mpr ⟨values,
-        Source.evalArgs_withCall (rt := CertiLean.Runtime.model
-          ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P)) read, alloc⟩
+      .empty state (init.wrap (.let decl (.return x))) (.returned result bodyState) :=
+  init.restrictThen (.ret x) value pre execution
+
+/-- A certified forwarding body can call an owned closure loop. The call consumes
+exactly the evaluated argument list, so wrappers may omit or reorder parameters.
+The resulting wrapper call returns both the counts and the closure blocks. -/
+theorem ModuleEntryClosureSpinesRefinesTo.wrapperThen (init : ForwardScalars)
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified : Program.Certificate moduleName declarationNames output resolved
+      runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    (claim : ModuleEntryClosureSpinesRefinesTo program runtime projectionIds globals P function
+      declaration body code keep tagged shared spines room closures applyClosure)
+    (member : declaration ∈ P) (nodup : (P.map (·.name)).Nodup)
+    (value : declaration.value = .code body)
+    (notExtern : declaration.name ∉ Source.primNames)
+    {functions : Name → Option Clight.Function}
+    (lookup : functions declaration.name = some function)
+    (arity : (declaration.params.toList.filter (!·.type.isVoid)).length =
+      function.parameters.length)
+    (checked : program.input = certified.program)
+    (top : GeneratedCallee program runtime)
+    (base : top.baseContext = resolved.context runtimeBoundary)
+    (pointers : ∀ {f : Name} {info : Direct.FunctionInfo}
+      (source : PartialApplicationSourceFunction top.directContext LP64ClightContext.context f info)
+      block, (clightModel program runtime).findSymbol source.identifier = some block →
+        code f = .pointer block Offset.zero)
+    (ready : CalleeBodyReady certified program runtime projectionIds P
+      ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
+      functions top top.code)
+    {decl : LetDecl .impure} {args : Array (Arg .impure)} {suffix : Code .impure}
+    (free : NoFurtherCalls suffix)
+    (shape : top.code = init.wrap (.let decl suffix))
+    (target : decl.value = .fap declaration.name args)
+    {arguments : List CertiLean.Runtime.Value} {state entryState bodyState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value}
+    (typed : ParametersTyped top.declaration.params.toList arguments)
+    (bound : bindParams (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      top.declaration.params.toList arguments (Source.Model.enter state) = some entryState)
+    {forwarded : List CertiLean.Runtime.Value}
+    (order : Source.Readback.evalArgs? (CertiLean.Runtime.model
+      ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      (init.frame entryState) args.toList = some forwarded)
+    (pre : ClosureEntryPre declaration.params.toList keep tagged shared spines room closures
+      forwarded state)
+    (execution : Exec (CertiLean.Runtime.model
+        ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+      .empty entryState top.code (.returned result bodyState)) :
+    ClightCallRunAt (WithCounts 0 fun allocation source memory =>
+        EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
+      program runtime projectionIds top.lowered.function
+      (GeneratedValueType · top.declaration.type)
+      (nonvoidEntries top.declaration.params.toList arguments) state
+      (Source.Model.leave state bodyState) result := by
+  let prim := (Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals
+  let R := ClosureEntryCalls globals P declaration keep tagged shared spines room closures applyClosure
+  have refined := claim.callsRefineAt member nodup value notExtern lookup arity
+  rw [shape] at execution
+  have restricted := init.restrictThen free target (by
+    intro values evaluated
+    cases Option.some.inj ((Source.Readback.evalArgs?_of_evalArgs evaluated).symm.trans order)
+    obtain ⟨owned, fits, tags, sharing, shapes⟩ := pre
+    have frame : entryState.heap = state.heap ∧ entryState.next = state.next :=
+      CertiLean.Runtime.State.heap_next_of_bindParams (state := Source.Model.enter state) bound
+    have heap := (init.heap_next entryState).1.trans frame.1
+    have cursor := (init.heap_next entryState).2.trans frame.2
+    exact ⟨owned.of_heap_eq heap cursor,
+      fun a o h => fits a o (heap ▸ h),
+      fun v h => (tags v h).of_heap_eq heap, sharing.of_heap_eq heap,
+      fun p v h i hi => (shapes p v h i hi).of_heap_eq heap⟩) execution
+  rw [← shape] at restricted
+  have binding := (Source.bindParams_withCall (rt := CertiLean.Runtime.model prim) R _ _ _).trans
+    ((Source.bindParams_withCall (rt := CertiLean.Runtime.model prim)
+      ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P).call _ _ _).symm.trans
+      bound)
+  exact CountedClightCallRunAbove.clightCallRunAt
+    (CountedClightCallRunAboveTo.of_closureCountedRecursiveAt top (fun _ _ _ => True)
+      (primitives := { prim with call := R }) (fact := fun _ => True)
+      (fun _ _ _ _ _ => by
+        unfold ClosureCountedRecursive ClosureCountedRecursiveWith
+        exact CalleeBodyReadyWith.closureReturnAt (primitives := prim) (R := R)
+          checked base (fun _ _ _ _ _ called => called.1) refined.1 (fun _ _ => refined.2)
+          pointers (counted := false) ready (calls := false) nofun nofun top.returnTypesReady)
+      binding
+      (SourceStateTyped.of_bindParams top.parameterTypes typed
+        (SourceStateTyped.enter top.directContext state) bound)
+      trivial restricted)
 
 /-- A certified forwarding body can call an owned closure loop. The call consumes
 exactly the evaluated argument list, so wrappers may omit or reorder parameters.
@@ -309,40 +463,9 @@ theorem ModuleEntryClosureSpinesRefinesTo.wrapperScalars (init : ForwardScalars)
       program runtime projectionIds top.lowered.function
       (GeneratedValueType · top.declaration.type)
       (nonvoidEntries top.declaration.params.toList arguments) state
-      (Source.Model.leave state bodyState) result := by
-  let prim := (Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals
-  let R := ClosureEntryCalls globals P declaration keep tagged shared spines room closures applyClosure
-  have refined := claim.callsRefineAt member nodup value notExtern lookup arity
-  rw [shape] at execution
-  have restricted := init.restrict target (by
-    intro values evaluated
-    cases Option.some.inj ((Source.Readback.evalArgs?_of_evalArgs evaluated).symm.trans order)
-    obtain ⟨owned, fits, tags, sharing, shapes⟩ := pre
-    have frame : entryState.heap = state.heap ∧ entryState.next = state.next :=
-      CertiLean.Runtime.State.heap_next_of_bindParams (state := Source.Model.enter state) bound
-    have heap := (init.heap_next entryState).1.trans frame.1
-    have cursor := (init.heap_next entryState).2.trans frame.2
-    exact ⟨owned.of_heap_eq heap cursor,
-      fun a o h => fits a o (heap ▸ h),
-      fun v h => (tags v h).of_heap_eq heap, sharing.of_heap_eq heap,
-      fun p v h i hi => (shapes p v h i hi).of_heap_eq heap⟩) execution
-  rw [← shape] at restricted
-  have binding := (Source.bindParams_withCall (rt := CertiLean.Runtime.model prim) R _ _ _).trans
-    ((Source.bindParams_withCall (rt := CertiLean.Runtime.model prim)
-      ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P).call _ _ _).symm.trans
-      bound)
-  exact CountedClightCallRunAbove.clightCallRunAt
-    (CountedClightCallRunAboveTo.of_closureCountedRecursiveAt top (fun _ _ _ => True)
-      (primitives := { prim with call := R }) (fact := fun _ => True)
-      (fun _ _ _ _ _ => by
-        unfold ClosureCountedRecursive ClosureCountedRecursiveWith
-        exact CalleeBodyReadyWith.closureReturnAt (primitives := prim) (R := R)
-          checked base (fun _ _ _ _ _ called => called.1) refined.1 (fun _ _ => refined.2)
-          pointers (counted := false) ready (calls := false) nofun nofun top.returnTypesReady)
-      binding
-      (SourceStateTyped.of_bindParams top.parameterTypes typed
-        (SourceStateTyped.enter top.directContext state) bound)
-      trivial restricted)
+      (Source.Model.leave state bodyState) result :=
+  claim.wrapperThen init member nodup value notExtern lookup arity checked top base pointers ready
+    (.ret x) shape target typed bound order pre execution
 
 /-- A certified forwarding body can call an owned closure loop. The call consumes
 exactly the evaluated argument list, so wrappers may omit or reorder parameters.

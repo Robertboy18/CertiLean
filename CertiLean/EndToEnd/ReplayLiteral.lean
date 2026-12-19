@@ -9,6 +9,7 @@ import CertiLean.EndToEnd.ReplayNat
 import CertiLean.Runtime.Contract.StringDecEq
 import CertiLean.Runtime.Contract.StringByte
 import CertiLean.Runtime.Contract.StringAppend
+import CertiLean.Runtime.Contract.StringPush
 import CertiLean.Runtime.Contract.StringByteSize
 
 /-!
@@ -171,6 +172,56 @@ private def stringAt (m : Memory.State) (b : Block) :
         hzero ▸ hz⟩⟩
   else none
 
+/-- Copy from a checked source object into fresh storage and drop one source
+reference. Check that the fresh object represents the expected payload in the
+memory *after* the drop, including when the source was shared. -/
+private def convert {A B : Type} [DecidableEq B] (src : MemRep A) (dst : MemRep B)
+    (read : (m : Memory.State) → (b : Block) → Option { x // src.holds m x (.pointer b Offset.zero) })
+    (inspect : (m : Memory.State) → (b : Block) → Option { y // dst.holds m y (.pointer b Offset.zero) })
+    (step : Memory.State → Block → A → Option (B × Memory.State)) : Operation where
+  rule vs m v m' := ∃ b x y mid, vs = [.pointer b Offset.zero] ∧
+    src.holds m x (.pointer b Offset.zero) ∧ step m b x = some (y, mid) ∧
+    DecRefRuntimeLayer.Release mid b m' ∧ v = .pointer m.nextBlock Offset.zero ∧ dst.holds m' y v
+  unique := by
+    rintro _ _ _ _ _ _ ⟨_,_,_,_,rfl,h,s,r,rfl,_⟩ ⟨_,_,_,_,args,h',s',r',rfl,_⟩
+    cases args
+    cases src.functional _ _ _ _ h h'
+    cases s.symm.trans s'
+    exact ⟨rfl, r.functional r'⟩
+  check fuel
+    | [.pointer b o], m => do
+      if zero : o = Offset.zero then
+        let ⟨x, hx⟩ ← read m b
+        let ⟨(y, mid), copied⟩ ← (step m b x).attach
+        let ⟨out, drop⟩ ← release fuel mid b
+        let ⟨z, hz⟩ ← inspect out m.nextBlock
+        if same : z = y then
+          return ⟨(.pointer m.nextBlock Offset.zero, out), b, x, y, mid, by rw [zero],
+            hx, copied, drop, rfl, same ▸ hz⟩
+        else none
+      else none
+    | _, _ => none
+
+/-- lean_string_to_utf8 copies exactly the payload, excluding the terminator. -/
+private def toUTF8 : Operation :=
+  convert stringRep byteArrayRep stringAt ByteBuffer.byteArrayAt fun m _ s => do
+    let bytes := s.toUTF8.data.toList
+    return (bytes, ← ByteBuffer.build m bytes.length bytes)
+
+/-- Only valid byte sequences are admitted to lean_string_from_utf8_unchecked.
+The string allocator copies bytes from the original block and adds the NUL. -/
+private def fromUTF8 : Operation :=
+  convert byteArrayRep stringRep ByteBuffer.readOnlyBytesAt stringAt fun m b bytes => do
+    let s ← String.fromUTF8? ⟨bytes.toArray⟩
+    guard (s.toUTF8.data.toList = bytes)
+    return (s, ← stringAllocationMemory m b arrayDataOffset bytes.length s.length)
+
+private def convertExternal (name : String) :=
+  let ctx := LP64ClightContext.context
+  let obj := RuntimeHeaderClight.objectPointerType ctx
+  ToClight.externalFunction ctx name
+    (ToClight.externalSignature [obj] obj Clight.defaultCallingConvention)
+
 private def stringEquality : Operation where
   rule := StringDecEq
   unique := by
@@ -259,6 +310,30 @@ private def appendString : StringStep := fun a b s t args m => do
     mem ← mem.mallocFree a
   let out ← stringAppendMemory mem dst b s.utf8ByteSize t.utf8ByteSize (s.length + t.length)
   return (.pointer dst Offset.zero, out)
+
+/-- Require a scalar that round-trips through Char, excluding surrogates and
+out-of-range words. The contract proves the resulting string for both the
+in-place and growth paths. -/
+def stringPush : Operation where
+  rule := StringPush
+  unique := StringPush.det
+  check _
+    | [.pointer b o, .int w], m => do
+      let c := Char.ofNat w.toNat
+      let ⟨.long cap, space⟩ ← (m.load .int64 b 16).attach | none
+      if ok : o = Offset.zero ∧ w = c.val ∧ m.load .int32 b 0 = some (.int Word32.one) ∧
+          stringDataOffset + cap.toNat < UInt64.size then
+        let ⟨s, hs⟩ ← stringAt m b
+        let ⟨(dst, out), h⟩ ← (stringPushMemory m b s c cap).attach
+        return ⟨(.pointer dst Offset.zero, out), b, s, c, cap, dst, by rw [ok.1, ok.2.1],
+          hs, ok.2.2.1, space, ok.2.2.2, h, rfl⟩
+      else none
+    | _, _ => none
+
+private def pushExternal :=
+  let ptr := RuntimeHeaderClight.objectPointerType LP64ClightContext.context
+  ToClight.externalFunction LP64ClightContext.context "lean_string_push"
+    (ToClight.externalSignature [ptr, ScalarClight.uint32Type] ptr Clight.defaultCallingConvention)
 
 private def stringComparisonExternal (name : String) (arity : Nat) :=
   ToClight.externalFunction LP64ClightContext.context name
@@ -400,6 +475,10 @@ private def operation (ef : Clight.ExternalFunction) : Option Operation :=
   else if ef = stringGetByteEntry.external then some (stringRead stringByteRead)
   else if ef = stringNextFastEntry.external then some (stringRead stringNextFastRead)
   else if ef = stringAtEndEntry.external then some (stringRead stringAtEndRead)
+  else if ef = convertExternal "lean_string_to_utf8" then some toUTF8
+  else if ef = convertExternal "lean_string_from_utf8_unchecked" then some fromUTF8
+  else if ef = hashExternal "lean_byte_array_hash" then
+    some (byteRead fun xs args => if args.isEmpty then some (.long (hashBytes xs)) else none)
   else if ef = hashExternal "lean_string_hash" then some (stringHash false)
   else if ef = hashExternal "lean_slice_hash" then some (stringHash true)
   else if ef = stringDecEqEntry.external then some stringEquality
@@ -415,6 +494,7 @@ private def operation (ef : Clight.ExternalFunction) : Option Operation :=
     some (stringPair (stringCmp (fun o => if o = .lt then 1 else 0) true))
   else if ef = stringComparisonExternal "lean_string_memcmp_compare" 5 then
     some (stringPair (stringCmp orderingCode true))
+  else if ef = pushExternal then some stringPush
   else if ef = platformBitsExternal then some platformBits
   else wideBoxOperation ef <|> arrayOperation ef <|> numericOperation ef
 

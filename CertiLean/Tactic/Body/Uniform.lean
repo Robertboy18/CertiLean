@@ -81,6 +81,8 @@ structure BodyProfile.Agree
   decrement : p₁.decrement.isSome = p₂.decrement.isSome
   /-- Both or neither have the release facts of the checked decrement. -/
   release : p₁.release.isSome = p₂.release.isSome
+  /-- The profiles also agree on the guard with an external release helper. -/
+  mixedDec : p₁.mixedDec.isSome = p₂.mixedDec.isSome
   /-- Both or neither have the scalar-setter runtime layer. -/
   setterLayer : p₁.setterLayer.isSome = p₂.setterLayer.isSome
   /-- Both or neither have the routes of the scalar setters. -/
@@ -369,7 +371,7 @@ theorem BodyModule.checkAtWith_congr (agree : p₁.Agree p₂) (module : BodyMod
         BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
   | .rc next, code => by
       cases code <;> simp only [BodyModule.checkAtWith, agree.counts, agree.decrement,
-        agree.release, agree.decrementHeader,
+        agree.release, agree.mixedDec, agree.decrementHeader,
         BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
   | .cases arms, code => by
       cases code <;> simp only [BodyModule.checkAtWith, checkCases_congr directContext,
@@ -465,8 +467,7 @@ theorem BodyProfile.agree_everyRuntime (program : CheckedProgram)
     (projectionIds₁ projectionIds₂ : ProjectionHeaderClight.Identifiers) (globals : GlobalInfo) :
     (BodyProfile.everyRuntime program runtime₁ projectionIds₁ globals).Agree
       (BodyProfile.everyRuntime program runtime₂ projectionIds₂ globals) :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  by constructor <;> rfl
 
 /-- **The body validator under `BodyProfile.everyRuntime` is the same at every runtime
 interface.** For every two runtime interfaces and projection identifiers, and callees over them

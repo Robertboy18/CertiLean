@@ -250,15 +250,13 @@ certilean orElseS
 
 /-- Of the shape of the derived `BEq (Option α)`: the arms of the callee's `cases` block on the
 first option hold `cases` blocks on the other one with a `default` alternative, so the callee does
-not inspect the other option on every path, and the wrapper stays rejected. -/
+not inspect the other option on every path. The helper proof checks these arms separately. -/
 def optBeq {α : Type u} [BEq α] : Option α → Option α → Bool
   | none, none => true
   | some a, some b => a == b
   | _, _ => false
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.PapHeadTests.optBeq (witness hole, without node checks): let _x.15 := CertiLean.Tactic.PapHeadTests.optBeq._redArg inst.12 x.13 x.14; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean optBeq
 

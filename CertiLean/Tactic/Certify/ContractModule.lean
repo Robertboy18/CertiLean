@@ -3,6 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Tactic.Header.IntArithForward
+import CertiLean.Tactic.Header.NatAbsCall
+import CertiLean.Tactic.Header.IntBuilderReached
 import CertiLean.Runtime.Contract.CountedModule
 import CertiLean.Runtime.Contract.DropsModule
 import CertiLean.Runtime.Contract.BoxDropsModule
@@ -23,6 +26,7 @@ import CertiLean.Tactic.Certify.NatAbsCalls
 import CertiLean.Tactic.Certify.NatArithCalls
 import CertiLean.Tactic.Certify.NatToIntCalls
 import CertiLean.Tactic.Certify.Once
+import CertiLean.Tactic.Certify.OfBitVecCalls
 import CertiLean.Tactic.Certify.OwnedBigClaim
 import CertiLean.Tactic.Certify.SelfTail
 import CertiLean.Tactic.Certify.WarmModule
@@ -38,6 +42,7 @@ import CertiLean.Tactic.Header.ObjectTagDrops
 import CertiLean.Tactic.Header.NatArithDropsModule
 import CertiLean.Tactic.Header.NatArithDropsReads
 import CertiLean.Tactic.Header.NatAbsDropsTables
+import CertiLean.Tactic.Header.NatAbsMarked
 import CertiLean.Tactic.Header.NatAbsNatArithTables
 import CertiLean.Tactic.Header.NatIntArithTables
 import CertiLean.Tactic.Header.NatIntArithDropsModule
@@ -47,6 +52,7 @@ import CertiLean.Tactic.Header.NatArithFieldsTail
 import CertiLean.Tactic.Header.NatArithFieldsModule
 import CertiLean.Tactic.Header.NatArithModule
 import CertiLean.Tactic.Header.NatCallDropsModule
+import CertiLean.Tactic.Certify.MixedDec
 
 /-!
 # The contract route of `certilean` for a module with members
@@ -252,11 +258,12 @@ open CertiLean.Tactic
 The proof of the statement `externals` (such as `NatExternal.Externals`) of the program
 `programE` about every operation of the enumeration `table` of C functions: the recursor of `table`
 with one case per operation, in constructor order, each by `Or.inl` or `Or.inr` of `Eq.refl` after
-one kernel reduction of the definition of the program at the C name of the operation
-(`functionAt`), which the kernel checks when the theorem that uses it is added. A program that
+a supplied prediction or kernel reduction at the C name of the operation. The kernel verifies
+the entire function lookup when the theorem that uses it is added. A program that
 defines an operation with another function fails that check.
 -/
-def tableExternals (externals tableName : Name) (programE : Expr) : TermElabM Expr := do
+private def tableExternalsUsing (externals tableName : Name) (programE : Expr)
+    (present : Name → Option Bool) : TermElabM Expr := do
   let opType := mkConst tableName
   let .forallE _ _ body _ ← unfoldDefinition (mkApp (mkConst externals) programE)
     | throwError "`{externals}` is no statement about every operation of the table"
@@ -270,7 +277,10 @@ def tableExternals (externals tableName : Name) (programE : Expr) : TermElabM Ex
       | throwError "the case of {op} is no equation{indentExpr isNone}"
     let_expr Eq _ _ someE := isSome
       | throwError "the case of {op} is no equation{indentExpr isSome}"
-    if (← Body.kernelWhnf fundefE).isAppOf ``Option.none then
+    let absent ← match present op with
+      | some found => pure (!found)
+      | none => pure ((← Body.kernelWhnf fundefE).isAppOf ``Option.none)
+    if absent then
       return mkApp3 (mkConst ``Or.inl) isNone isSome
         (← mkExpectedTypeHint (← mkEqRefl noneE) isNone)
     return mkApp3 (mkConst ``Or.inr) isNone isSome
@@ -280,6 +290,22 @@ def tableExternals (externals tableName : Name) (programE : Expr) : TermElabM Ex
   return .lam `op opType
     (mkAppN (mkConst (tableName ++ `rec) [Level.zero]) (#[motive] ++ cases ++ #[.bvar 0]))
     .default
+
+/-- Build the proof directly from kernel reduction if no lowered unit is available. -/
+def tableExternals (externals tableName : Name) (programE : Expr) : TermElabM Expr :=
+  tableExternalsUsing externals tableName programE (fun _ => none)
+
+/-- Use the evaluated translation unit to predict which disjunct to prove.
+Every result is still checked definitionally against the actual program. -/
+def natExternalsAt (programE : Expr) (evaluation : Evaluation) : TermElabM Expr := do
+  let tableName := ``Source.Model.NatCallOp
+  let some (.inductInfo table) := (← getEnv).find? tableName
+    | throwError "no table {tableName}"
+  let ops := table.ctors.zip Source.Model.NatCallOp.all
+  tableExternalsUsing ``Tactic.Header.NatExternal.Externals tableName programE fun name =>
+    (ops.lookup name).map fun op =>
+      evaluation.lowered.definitions.any fun definition =>
+        definition.1 == CertiLean.EmitC.LP64ClightContext.sourceIdentifier op.symbol
 
 /-- The proof of `NatExternal.Externals` of the program `programE`, at the table of the exported
 `Nat` runtime functions (`tableExternals`). -/
@@ -321,6 +347,12 @@ def callsIntOther (body : Code .impure) (allowed : List Name := []) : Bool :=
       !CallResultType.contractNames.contains (Source.canonical name) &&
       [`Int, `Int8, `Int16, `Int32, `Int64, `ISize].contains (Source.canonical name).getRoot &&
       !(EmitC.IntArithClight.Kind.all.any fun kind => (Calls.intArithNames kind).contains name)
+
+/-- A body that combines absolute values and Nat table calls needs counted
+validation even in the absence of arithmetic or comparison header functions. -/
+private def absCalls (calls : List Name) : Bool :=
+  calls.any Calls.natAbsNames.contains &&
+    Source.Model.NatCallOp.all.any fun op => calls.contains op.name
 
 /-- Whether a body calls a remainder of the `Int` arithmetic of `lean.h` (`Int.emod`, `Int.tmod`:
 a kind whose calls return the first argument itself on a zero divisor, `IntArithClight.Kind.builds`
@@ -424,7 +456,7 @@ def moduleAlone (evaluation : Evaluation) (index : Nat) : Bool :=
         let intCompares := calls.any [``Int.decEq, ``Int.decLt, ``Int.decLe].contains
         let converts := fun name =>
           Source.Model.ofNatNames.contains name || Source.Model.ofIntNames.contains name
-        (!ContractLine.checkCounted [] [] code && !callsIntOther code) ||
+        (noOnce && absCalls calls) || (!ContractLine.checkCounted [] [] code && !callsIntOther code) ||
           (Module.projects code && !ContractLine.check [] [] code && !callsInt code &&
             EmitC.NatArithClight.Kind.all.any (Calls.callsNatArith · code)) ||
           (countSteps [code] && ArrayHeader.callsArray code && !callsInt code) ||
@@ -542,6 +574,34 @@ def tailModule (evaluation : Evaluation) (index : Nat) : Bool :=
         | .extern _ => false
     | none => false
 
+/-- Recognize the arithmetic-helper route before constructing any proof
+terms. The kernel rechecks both halves at the real cell and function tables. -/
+def builderCandidate (declarations : List (Decl .impure)) (reads : List Name) : Bool :=
+  match declarations with
+  | [caller, helper] =>
+    match caller.value, helper.value with
+    | .code body, .code m =>
+      match IntBuilder.find? helper.name body with
+      | some s =>
+        s.sourceCheck [helper] reads caller.params.toList helper m &&
+        ContractLine.checkCountedWith true [] [] m &&
+        warmBigLetsModule [helper] reads &&
+        !warmBigLetsModule declarations reads
+      | none => false
+    | _, _ => false
+  | _ => false
+
+/-- Extract the argument vector from the already parsed binding. The kernel
+also checks the full application equation, including the helper name. -/
+def builderArgs (site : IntBuilder.Site) : Array (Arg .impure) :=
+  match site.call.value with
+  | .fap _ args => args
+  | _ => #[]
+
+/-- Lookup in the same order as the generated lists of targets. -/
+def builderIndex (rows : List (Name × Nat)) (name : Name) : Nat :=
+  (rows.lookup name).getD 0
+
 /-- Whether the body of `f` in the evaluation under `Config.lp64` (`lp64Compiled?`) is a candidate
 of the contract module route, and then whether its module is evaluated with the inline-closure
 header: `f` reaches other definitions with impure bodies (`Module.memberBodies?`), or is the
@@ -594,8 +654,9 @@ def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f :
           let declarations := members.filterMap fun i =>
             (evaluation.definitions[i]?).map (·.declaration)
           let ofNat := all.any fun body => (Module.codeCalls body).contains ``Int.ofNat
-          let calls := all.any ContractHeader.callsContract
-          let intCalls := all.any callsIntOther
+          let calls := all.any ContractHeader.callsContract ||
+            (alone && absCalls (Module.codeCalls code))
+          let intCalls := all.any (callsIntOther · (declarations.map (·.name)))
           let header := all.any Module.projects
           let withDrops := !header && !intCalls && all.any fun body =>
             (ContractHeader.callsContract body || callsIntRemainder body) &&
@@ -607,6 +668,9 @@ def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f :
               (Once.codeReads evaluation.functions code).isEmpty &&
               EndToEnd.countedReadsBody declarations code &&
               EmitC.NatArithClight.Kind.all.any (Calls.callsNatArith · code) then
+            some true
+          else if header && declarations.length == 2 && builderCandidate declarations
+              ((all.flatMap (Once.codeReads evaluation.functions)).map (·.name)) then
             some true
           else if all.length == members.length && (all.all (ContractLine.check [] []) ||
               all.all (ContractLine.checkCounted [] []) ||
@@ -643,8 +707,9 @@ def candidateWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluati
           let declarations := members.filterMap fun i =>
             (evaluation.definitions[i]?).map (·.declaration)
           let ofNat := all.any fun body => (Module.codeCalls body).contains ``Int.ofNat
-          let calls := all.any ContractHeader.callsContract
-          let intCalls := all.any callsIntOther
+          let calls := all.any ContractHeader.callsContract ||
+            (alone && absCalls (Module.codeCalls code))
+          let intCalls := all.any (callsIntOther · (declarations.map (·.name)))
           let objectTags := all.any fun body => (Module.codeCalls body).contains ``getObjTagNat
           let header := all.any Module.projects || objectTags
           let withDrops := !header && !intCalls && all.any fun body =>
@@ -670,6 +735,34 @@ def candidateWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluati
     | none => none
   | _ => none
 
+/-- Select contract targets and return the checked `ofBitVec` nodes alongside
+their slices. The conversion needs the internal `lean_dec` and its `ofNat` target. -/
+private def selectionWithWords (words : Bool) (evaluation : Evaluation) (inputE programE namesNodupE : Expr) (header : Bool)
+    (natArith : Bool := false) (natToInt? : Option Calls.NatToIntNode := none) :
+    MetaM (List Calls.OfBitVecNode × List Calls.ContractNode × List Calls.OfNatNode × List Calls.OfIntNode × Expr × Expr ×
+      Expr × Expr) := do
+  let (intSelectedE, intSlicedE) ← Calls.natToIntSelection programE natToInt?
+  let nodes ← Calls.contractNodes evaluation inputE header
+  let ofNatNodes ← Calls.ofNatNodes evaluation inputE header
+  let ofIntNodes ← Calls.ofIntNodes evaluation inputE header
+  let (selectedE, idsE, slicesE) ← Calls.contractSelection nodes programE namesNodupE
+    (ofNat := !ofNatNodes.isEmpty || !ofIntNodes.isEmpty || natArith || natToInt?.isSome)
+  let (ofNatSelectedE, ofNatIdsE, ofNatSlicesE) ←
+    Calls.ofNatSelection ofNatNodes programE namesNodupE
+  let (ofIntSelectedE, ofIntIdsE, scalarToInt64E, ofIntSlicesE) ←
+    Calls.ofIntSelection ofIntNodes programE namesNodupE
+  let words ← if words && !ofNatNodes.isEmpty then
+      Calls.ofBitVecNodes evaluation inputE header ofNatNodes
+    else pure []
+  let (ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE, ofBitVecSlicesE) ←
+    Calls.ofBitVecSelection words programE namesNodupE
+  let selectionE := mkAppN (mkConst ``Closing.ContractSelection.mk)
+    #[selectedE, idsE, ofNatSelectedE, ofNatIdsE, ofIntSelectedE, ofIntIdsE, scalarToInt64E,
+      ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE]
+  let slicedE := mkAppN (mkConst ``Closing.ContractSelection.Slices.mk)
+    #[selectionE, programE, slicesE, ofNatSlicesE, ofIntSlicesE, ofBitVecSlicesE]
+  return (words, nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE)
+
 /-- The selection of the contract route over the input `inputE` of the evaluation `evaluation`,
 with the inline-closure header if `header`: the comparison, `ofNat` and `ofInt` nodes of the
 lowered file (`Calls.contractNodes`, `Calls.ofNatNodes`, `Calls.ofIntNodes`), the selection
@@ -683,36 +776,8 @@ def selection (evaluation : Evaluation) (inputE programE namesNodupE : Expr) (he
     (natArith : Bool := false) (natToInt? : Option Calls.NatToIntNode := none) :
     MetaM (List Calls.ContractNode × List Calls.OfNatNode × List Calls.OfIntNode × Expr × Expr ×
       Expr × Expr) := do
-  let (intSelectedE, intSlicedE) ← Calls.natToIntSelection programE natToInt?
-  let nodes ← Calls.contractNodes evaluation inputE header
-  let ofNatNodes ← Calls.ofNatNodes evaluation inputE header
-  let ofIntNodes ← Calls.ofIntNodes evaluation inputE header
-  let (selectedE, idsE, slicesE) ← Calls.contractSelection nodes programE namesNodupE
-    (ofNat := !ofNatNodes.isEmpty || !ofIntNodes.isEmpty || natArith || natToInt?.isSome)
-  let (ofNatSelectedE, ofNatIdsE, ofNatSlicesE) ←
-    Calls.ofNatSelection ofNatNodes programE namesNodupE
-  let (ofIntSelectedE, ofIntIdsE, scalarToInt64E, ofIntSlicesE) ←
-    Calls.ofIntSelection ofIntNodes programE namesNodupE
-  let kindType := mkConst ``Source.ScalarKind
-  let ofBitVecSelectedE ← withLocalDeclD `kind kindType fun kind =>
-    mkLambdaFVars #[kind] (mkConst ``Bool.false)
-  let ofBitVecIdsE ← withLocalDeclD `kind kindType fun kind =>
-    mkLambdaFVars #[kind] (mkConst ``EmitC.OfNatClight.sliceIdentifiers)
-  let ofBitVecMkE := mkConst ``Contract.OfBitVec.mkIdentifiers
-  let decIdsE := mkConst ``Contract.OfBitVec.decIdentifiers
-  let ofBitVecSlicesE ← withLocalDeclD `kind kindType fun kind => do
-    withLocalDeclD `chosen (← mkEq (mkConst ``Bool.false) (mkConst ``Bool.true)) fun chosen => do
-      mkLambdaFVars #[kind, chosen] (← mkAppOptM ``absurd
-        #[none, mkAppN (mkConst ``Contract.OfBitVec.OfBitVecSlice)
-            #[programE, kind, mkConst ``EmitC.OfNatClight.sliceIdentifiers,
-              mkApp ofBitVecMkE kind, decIdsE],
-          chosen, mkConst ``Bool.false_ne_true])
-  let selectionE := mkAppN (mkConst ``Closing.ContractSelection.mk)
-    #[selectedE, idsE, ofNatSelectedE, ofNatIdsE, ofIntSelectedE, ofIntIdsE, scalarToInt64E,
-      ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE]
-  let slicedE := mkAppN (mkConst ``Closing.ContractSelection.Slices.mk)
-    #[selectionE, programE, slicesE, ofNatSlicesE, ofIntSlicesE, ofBitVecSlicesE]
-  return (nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE)
+  return (← selectionWithWords false evaluation inputE programE namesNodupE header
+    natArith natToInt?).2
 
 /-- The claim of the route and the theorem that states it: at the inline-closure header
 (`header`), `EndToEnd.HeaderContractModuleCallRefines` and
@@ -807,6 +872,8 @@ def claimNames (header : Bool) (natArith : Bool := false) (counted : Bool := fal
   else if tables && drops && natAbs && natArith then
     (``EndToEnd.CountedDropsNatArithNatAbsTablesModuleCallRefines,
       ``Closing.Input.CalleeEntryReady.countedDropsNatArithNatAbsTablesModuleCallRefines_linked)
+  else if tables && drops && natAbs && marked then
+    (``EndToEnd.CountedMarkedNatAbsTables, ``Closing.Input.CalleeEntryReady.countedMarkedNatAbsTables)
   else if tables && drops && natAbs then
     (``EndToEnd.CountedDropsNatAbsTablesModuleCallRefines,
       ``Closing.Input.CalleeEntryReady.countedDropsNatAbsTablesModuleCallRefines_linked)
@@ -1046,7 +1113,9 @@ def memberRuntimeProfile (drops header : Bool) (inputE programE globalsE entry e
   let dispatcherE := mkApp (mkConst ``EndToEnd.dispatcher) programE
   let natAbsE ← mkAppM ``CertiLean.Tactic.Header.NatAbs.extend
     #[← mkAppM ``CertiLean.Tactic.Header.IntArithRun.extend #[dispatcherE, ghostE], ghostE]
-  let baseE ← if natAbs && natArith then
+  let baseE ← if natAbs && natCalls then
+      mkAppM ``Closing.Input.natAbsCallBase #[programE, ghostE]
+    else if natAbs && natArith then
       mkAppM ``CertiLean.Tactic.Header.NatArithRun.extend #[natAbsE, ghostE]
     else if natAbs then pure natAbsE
     else if natCalls && intArith then
@@ -1064,7 +1133,8 @@ def memberRuntimeProfile (drops header : Bool) (inputE programE globalsE entry e
     else pure dispatcherE
   let runtimeE ← mkAppM ``ContractLayer.extend #[baseE, ghostE]
   let profileE ← if natCalls then
-      pure (mkApp4 (mkConst (if intArith then ``BodyProfile.natCallIntArithAt
+      pure (mkApp4 (mkConst (if natAbs then ``BodyProfile.natAbsCallAt
+          else if intArith then ``BodyProfile.natCallIntArithAt
           else ``BodyProfile.natCallAt)) programE globalsE ghostE
         (← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
           #[none, none, none, none, none, none, none, none,
@@ -1176,12 +1246,15 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   let inputType := mkConst ``Closing.Input
   let inputE := mkConst (ns ++ `input)
   let programE := mkConst (ns ++ `program)
-  let bodies := context.members.filterMap fun i =>
-    match context.evaluation.definitions[i]? with
-    | some definition => match definition.declaration.value with
-      | .code code => some code
-      | .extern _ => none
-    | none => none
+  let declarations := context.members.filterMap fun i =>
+    (context.evaluation.definitions[i]?).map (·.declaration)
+  let bodies := declarations.filterMap fun declaration =>
+    match declaration.value with
+    | .code code => some code
+    | .extern _ => none
+  -- A linked helper can itself live under Int. Its body is checked as a member,
+  -- so only calls outside the module need an integer runtime contract.
+  let memberNames := declarations.map (·.name)
   -- With count steps (`countSteps`).
   let counted := countSteps bodies
   -- With drops when a body fails `ContractLine.checkCounted [] []` (a decrement): the candidate
@@ -1223,7 +1296,7 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   let natAbs := !header && bodies.any fun body =>
     (Module.codeCalls body).any Calls.natAbsNames.contains
   let cellsCounted := (counted || natAbs) && !drops && !callsNatToInt &&
-    !bodies.any (callsIntOther · (if natAbs then Calls.natAbsNames else [])) &&
+    !bodies.any (callsIntOther · (if natAbs then Calls.natAbsNames ++ memberNames else memberNames)) &&
     (!(EmitC.IntArithClight.Kind.all.any fun kind => bodies.any (Calls.callsIntArith kind)) ||
       natAbs || counted && !header && !array && bodies.any callsComparison) &&
     !(EmitC.NatArithClight.Kind.all.any fun kind => bodies.any (Calls.callsNatArith kind)) &&
@@ -1235,7 +1308,7 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   -- (`remainderCells`): the route of both tables with drops and the `Int` arithmetic
   -- (`dropsTables`), whose theorem holds at every value of `drops` and of `counted`.
   let remainderCells := !counted && !drops && !callsNatToInt &&
-    !bodies.any (callsIntOther ·) && bodies.any callsIntRemainder &&
+    !bodies.any (callsIntOther · memberNames) && bodies.any callsIntRemainder &&
     !(EmitC.NatArithClight.Kind.all.any fun kind => bodies.any (Calls.callsNatArith kind)) &&
     bodies.any fun body => !(Once.codeReads context.evaluation.functions body).isEmpty
   let drops := drops || array || cellsCounted || remainderCells
@@ -1246,6 +1319,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     #[{ name := context.f, input := inputE, ready := mkConst (ns ++ `ready),
         bodyReady := ns ++ `body_ready }] ++ callees
   let first := members[0]!
+  -- The enclosing caller is proved separately. Only the helpers can be recursively invoked.
+  let builder := header && counted && drops && !array && !callsNatToInt && !callsTable &&
+    builderCandidate declarations (reads.map (·.name))
+  let members := if builder then callees else members
+  let declarations := if builder then declarations.drop 1 else declarations
   let membersE ← mkListLit inputType (members.toList.map (·.input))
   let declarationsE ← mkAppM ``List.map #[mkConst ``Closing.Input.declaration, membersE]
   let globalsE := mkApp (mkConst ``GlobalInfo.ofDecls) declarationsE
@@ -1271,8 +1349,6 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   -- the drops claim, and with the Nat arithmetic those of
   -- `deepSetsNatArithModuleCallRefinesOver_linked`, at the arguments of `baseArgs`; the claim
   -- and the theorem take `sets` as a literal.
-  let declarations := context.members.filterMap fun i =>
-    (context.evaluation.definitions[i]?).map (·.declaration)
   -- Whether every parameter of `f`, the first member, has a scalar type (`DropsInitialClaim.add`).
   let scalar := (context.members.head?.bind (context.evaluation.definitions[·]?)).any
     fun definition => scalarParameters definition.declaration.params.toList
@@ -1299,10 +1375,23 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   let warmReads := statics.toList.map (·.1) ++ reads.map (·.name)
   let markEntries := closingMarks declarations
   let markedNamesList := markedNames declarations warmReads (marksOf markEntries)
-  let markedAt := !array && drops && counted && !natArith && !natAbs && !callsNatToInt &&
-    !callsTable && !warmReads.isEmpty && !warmBigLetsModule declarations warmReads &&
+  let needsMarks := !array && drops && counted && !natArith && !callsNatToInt &&
+    !callsTable && !warmReads.isEmpty && !warmBigLetsModule declarations warmReads
+  let markedAt := needsMarks &&
     markedWarmModule declarations warmReads markedNamesList (marksOf markEntries)
-  let marked := markedAt && callsIntKinds && (header || !countedBigLetsModule declarations bigNames)
+  -- The least marking only tracks drops and calls. If a numeric result can
+  -- forward a parameter, retry the arithmetic route with all positions checked.
+  -- The kernel validates the marking, the named results and the cell reads.
+  let (markEntries, markedNamesList, forward) :=
+    if needsMarks && !markedAt && !natAbs && callsIntKinds &&
+        countedBigLetsModule declarations bigNames then
+      let entries := declarations.map fun d => (d.name, List.range d.params.size)
+      let names := bigNames.filter fun name => !warmReads.contains name
+      if forwardingWarm declarations warmReads names (marksOf entries) then (entries, names, true)
+      else (markEntries, markedNamesList, false)
+    else (markEntries, markedNamesList, false)
+  let marked := forward ||
+    markedAt && callsIntKinds && (header || !countedBigLetsModule declarations bigNames)
   -- The measured object-tag callers use the same counted claim, with typed tagged boxes.
   let objectTags := header && counted && drops && !array && !natArith && !callsIntKinds &&
     !callsTable && !callsNatToInt && !natAbs && !marked && warmReads.isEmpty &&
@@ -1421,7 +1510,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   -- (`BodyProfile.natCallIntArithAt`), the function map
   -- `Closing.Input.contractModuleTableFunctionsNatInt` at empty tables and the claim
   -- `CountedDropsNatIntArithModuleCallRefines` (`CountedDropsNatCallIntArithModuleCallRefines`).
-  let natIntDrops := drops && counted && !header && natArith && callsIntKinds && !natAbs &&
+  -- At empty static tables the Nat external profile can also carry both
+  -- arithmetic selections alongside the absolute-value contract.
+  let absExternal := natAbs && natCalls && !selfTails && warmReads.isEmpty
+  let natIntDrops := drops && counted && !header && natArith && callsIntKinds &&
+    (!natAbs || absExternal) &&
     !fields && !array && !selfTails && !marked && !dropsTables && !shapedOnce
   -- At the inline-closure header the `Int` arithmetic goes only with both tables
   -- (`HeaderCountedDropsIntArithTablesModuleCallRefines`); without them the module takes the
@@ -1508,8 +1601,10 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   let natToInt? ← if callsNatToInt then
       Calls.natToIntNode? context.evaluation inputE programE namesNodupE header
     else pure none
-  let (nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE) ←
-    selection context.evaluation inputE programE namesNodupE header (natArith || intArith) natToInt?
+  let (wordNodes, nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE) ←
+    selectionWithWords true context.evaluation inputE programE namesNodupE header (natArith || intArith) natToInt?
+  -- The conversion and every counted caller share one checked header.
+  let mixed? := if natCalls && natArith && !intArith && !natAbs then wordNodes.head? else none
   -- With the calls of `Int.natAbs` at `dropsTables` (`natAbsTables`):
   -- the lowered `lean_nat_abs` with its program facts (`Calls.natAbsNode?`, at the slices of the
   -- comparisons of the selection, the third argument of `Closing.ContractSelection.Slices.mk`),
@@ -1520,10 +1615,12 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   -- `Closing.Input.contractModuleTableFunctionsNatNatAbs` and the claim
   -- `CountedDropsNatArithNatAbsTablesModuleCallRefines`; both maps take the selection of
   -- `Int.ofNat` (`intSelectedE`).
-  let natAbsNode? ← if natAbs && dropsTables then
+  -- The Nat external table uses the same absolute-value targets, with neither
+  -- static reads nor a tail call in its counted bodies.
+  let natAbsNode? ← if natAbs && dropsTables || absExternal then
       Calls.natAbsNode? context.evaluation inputE namesNodupE header nodes slicedE.getAppArgs[2]!
     else pure none
-  if natAbs && dropsTables && natAbsNode?.isNone then
+  if (natAbs && dropsTables || absExternal) && natAbsNode?.isNone then
     throwError "natAbs: the lowered unit has no `lean_nat_abs` with the program facts of \
       `NatAbs.Targets` at the LP64 header (`Calls.natAbsNode?`)"
   let natAbsTables := natAbsNode?.isSome
@@ -1532,7 +1629,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
         #[inputE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE,
           mkApp (mkConst ``CertiLean.Tactic.Header.NatArithRun.selectedFunctions) natSelectedE,
           cellsE]
-    else if tables && natArith && natAbsTables then
+    else if absExternal && intArith then
+      mkAppN (mkConst ``Closing.Input.natAbsIntFunctions)
+        #[inputE, membersE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, natSelectedE,
+          arithSelectedE, mkConst ``Contract.NatAbs.lp64Identifiers]
+    else if (tables || absExternal) && natArith && natAbsTables then
       mkAppN (mkConst ``Closing.Input.contractModuleTableFunctionsNatNatAbs)
         #[inputE, membersE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, natSelectedE,
           mkConst ``Contract.NatAbs.lp64Identifiers, staticsE, cellsE]
@@ -1590,6 +1691,7 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       nodes.flatMap (·.targets program functions namesNodupE) ++
       ofNatNodes.flatMap (·.targets program functions namesNodupE) ++
       ofIntNodes.flatMap (·.targets program functions namesNodupE) ++
+      wordNodes.flatMap (·.targets program functions namesNodupE) ++
       natArithNodes.flatMap (·.targets program functions namesNodupE) ++
       intArithNodes.flatMap (·.targets program functions namesNodupE) ++
       natToInt?.toList.flatMap (·.targets program functions namesNodupE) ++
@@ -1601,6 +1703,7 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     (nodes.flatMap fun node => node.names.map some).toArray ++
     (ofNatNodes.flatMap fun node => node.names.map some).toArray ++
     (ofIntNodes.flatMap fun node => node.names.map some).toArray ++
+    (wordNodes.flatMap fun node => node.names.map some).toArray ++
     (natArithNodes.flatMap fun node => (Calls.natArithNames node.kind).map some).toArray ++
     (intArithNodes.flatMap fun node => (Calls.intArithNames node.kind).map some).toArray ++
     (natToInt?.toList.flatMap fun _ => Calls.natToIntNames.map some).toArray ++
@@ -1726,9 +1829,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       pure (Module.profileDoc (← Module.inputFiltered member.input)
         (if array then "BodyProfile.contractArray"
           else if drops then
-            (if natAbsTables && natArith then "BodyProfile.natArithNatAbsAt"
+            (if absExternal then "BodyProfile.natAbsCallAt"
+              else if natAbsTables && natArith then "BodyProfile.natArithNatAbsAt"
               else if natAbsTables then "BodyProfile.natAbsAt"
               else if natCalls && intArith then "BodyProfile.natCallIntArithAt"
+              else if mixed?.isSome then "BodyProfile.natCallMixedAt"
               else if natCalls then "BodyProfile.natCallAt"
               else if natArith && intArith then "BodyProfile.natIntArithAt"
               else if natArith then "BodyProfile.natArithAt"
@@ -1755,22 +1860,27 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     -- calls of the table only with them: the search yields their `arrayCall` nodes only then. With
     -- drops the node checks take the decrements of `BodyModule.validateAtWith` (`drops`).
     let mut heartbeats? : Option Nat := none
-    -- At the reads of the `Array` table only the witness with node checks: its `arrayCall` nodes
-    -- check the calls of the table (`BodyProfile.checkArrayCall`).
-    for checkNodes in (if array || natCalls || objectTags then [true] else [false, true]) do
+    -- At absolute values and Nat table calls, first try the whole witness using the
+    -- predicted Nat operations. A failed validation retries with per-node checks.
+    for checkNodes in (if array || (natCalls && !absExternal && mixed?.isNone) || objectTags then [true] else [false, true]) do
       let (type, value, witness) ←
         withLocalDeclD `entry blockAllocation fun entry =>
         withLocalDeclD `entryHeap heapType fun entryHeap => do
           -- At a filtered input, the profile at the header of its certificate
           -- (`ContractHeader.runtimeProfileOf`, `Module.profileAtInput`).
-          let (runtimeE, profileE) ← memberRuntimeProfileWithObjectTags drops header member.input programM globalsE
-            entry entryHeap natArith intArith natCalls
-            (← arrayNodup? member.input) natAbsTables objectTags
+          let (runtimeE, profileE) ← match mixed? with
+            | some node =>
+              node.mixedRuntimeProfile inputE member.input programM globalsE
+                entry entryHeap namesNodupE
+            | none =>
+              memberRuntimeProfileWithObjectTags drops header member.input programM
+                globalsE entry entryHeap natArith intArith natCalls
+                (← arrayNodup? member.input) natAbsTables objectTags
           let calleeE ← Module.generatedCalleeE (!calleeMembers.contains member.name) member.input
             member.ready programM runtimeE
           let searchContext : Body.SearchContext :=
             { profile := profileE, module := moduleE, P := declarationsE, callee := calleeE,
-              targetNames, checkNodes, onceNames, counted, drops }
+              targetNames, checkNodes, onceNames, counted, drops, predictNat := absExternal }
           let (witness, holes) ← (Body.search searchContext codeM).run #[]
           -- With self calls in tail position the holes are those self calls
           -- (`BodyProfile.checkSelfTails`); in a module of several definitions a hole that is not
@@ -1850,7 +1960,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       -- The kernel's rejection may be a runtime exception (deep recursion), which `catch` skips.
       let added? ← tryCatchRuntimeEx
         (some <$> hooks.addTheorem member.bodyReady type value
-          ((if tails then tailBodyReadyDoc context.f witness
+          ((if absExternal then
+              s!"The counted body of `{member.name}` at `BodyProfile.natAbsCallAt` over \
+                the selected arithmetic map and absolute-value header with empty tables, \
+                checked with drops on witness `{witness}`."
+            else if tails then tailBodyReadyDoc context.f witness
             else if tailMembers && !array then
               tailMemberBodyReadyDoc context.f member.name witness natCalls
             else bodyReadyDoc header context.f member.name witness natArith counted intArith drops
@@ -1866,7 +1980,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     let some heartbeats := heartbeats?
       | throwError "the body validator does not certify the body of the member {member.name}"
     costs := costs.push (member.bodyReady, heartbeats)
-  let (claim, claimTheorem) := if shapedOnce then
+  let (claim, claimTheorem) := if absExternal then
+      (``Closing.Input.CountedDropsNatAbsCallRefines,
+        if intArith then ``Closing.Input.CalleeEntryReady.countedDropsNatAbsIntCallRefines
+        else ``Closing.Input.CalleeEntryReady.countedDropsNatAbsCallRefines)
+    else if shapedOnce then
       (``EndToEnd.HeaderContractOnceShapedModuleCallRefines,
         ``Closing.Input.CalleeEntryReady.contractOnceShapedModuleCallRefinesTied_linked)
     else if readsDropsRoute then
@@ -1876,7 +1994,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       natAbsTables markedTables
   -- Several members with self calls in tail position: the same claim `claim`, from the module
   -- claim at `tails = true`.
-  let claimTheorem := if objectTags then
+  let claimTheorem := if builder then
+      ``Closing.Input.LineCalleeReady.intBuilderCallRefines
+    else if forward && markedTables && intArith then
+      ``Closing.Input.CalleeEntryReady.forwardingTables
+    else if objectTags then
       ``Closing.Input.CalleeEntryReady.countedDropsModuleCallRefinesOverWithBoxes_linked
     else if !tailMembers then claimTheorem
     else if array then
@@ -1886,7 +2008,7 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     else if natCalls then
       ``Closing.Input.CalleeEntryReady.countedDropsNatCallModuleTailsCallRefines_linked
     else ``Closing.Input.CalleeEntryReady.countedDropsNatArithModuleTailsCallRefines_linked
-  let entryReadyE := entryReadyOf first
+  let entryReadyE := if builder then first.ready else entryReadyOf first
   let excludedE := mkApp (mkConst ``List.nil [0]) (mkConst ``Lean.Name)
   let impureDecl :=
     mkApp (mkConst ``Lean.Compiler.LCNF.Decl) (mkConst ``Lean.Compiler.LCNF.Purity.impure)
@@ -2045,7 +2167,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
           entry entryHeap natArith intArith natCalls (← arrayNodup? member.input) natAbsTables
             objectTags
         let idsM := (← inferType profileM).getAppArgs[2]!
-        if once || tables then
+        -- Reuse the partial-application proof in the generated callee.
+        -- This avoids reducing the linked function map twice per member.
+        let direct := counted && !tailMembers && !readsDropsRoute &&
+          !calleeMembers.contains member.name
+        if once || tables || direct then
           -- The callee of the line route (`LineCalleeReady.callee`, unfolded), with the premise
           -- on the cells of `Closing.Input.of_onceCellsCheck` by the kernel's check.
           let some callee ← unfoldDefinition?
@@ -2054,6 +2180,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
           let calleeArguments := callee.getAppArgs
           unless calleeArguments.size == 6 do throwError "unexpected callee {callee}"
           -- With the ground statics: the member of `members` and both tables' checks.
+          if direct && !tables && !once then
+            return (member.input, mkAppN (mkConst ``Closing.Input.CalleeEntryReady.countedCallee)
+              #[member.input, calleeArguments[1]!, calleeArguments[2]!, programM, runtimeM,
+                calleeArguments[5]!, idsM, declarationsE, primitivesE, functionsE,
+                Module.lookupOf member, toExpr drops, mkApp2 (mkConst member.bodyReady) entry entryHeap])
           if tables then
             return (member.input, mkAppN
               (mkConst ``Closing.Input.CalleeEntryReady.tablesModuleCallee)
@@ -2205,9 +2336,67 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       let notOwn ← mkDecideProof (← binderAt natFunctionsType #[])
       let notMember ← mkDecideProof (← binderAt natFunctionsType #[notOwn])
       let unlinked ← mkDecideProof (← binderAt natFunctionsType #[notOwn, notMember])
-      pure (arguments ++ #[namesNodupE, ← Verdict.natExternals programE,
+      pure (arguments ++ #[namesNodupE, ← Verdict.natExternalsAt programE context.evaluation,
         mkApp3 natFunctionsOf notOwn notMember unlinked])
     else pure arguments
+  -- Prove the caller from the certified helper table and the validated suffix.
+  if builder then
+    let helper := members[0]!
+    let helperDecl := mkApp declarationOf helper.input
+    let helperCode := mkApp (mkConst ``Closing.Input.code) helper.input
+    let code := mkApp (mkConst ``Closing.Input.code) inputE
+    let found := mkApp2 (mkConst ``IntBuilder.find?) (toExpr helper.name) code
+    let site := mkApp3 (mkConst ``Option.get [0]) (mkConst ``IntBuilder.Site) found trueE
+    let rest := mkApp (mkConst ``IntBuilder.Site.rest) site
+    let callArgs := mkApp (mkConst ``builderArgs) site
+    let rows := onceNames.toList.zipIdx ++
+      (targetNames.toList.zipIdx.filterMap fun (name, i) => name.map (·, i))
+    let indices := mkApp (mkConst ``builderIndex) (toExpr rows)
+    let program := mkApp (mkConst ``Closing.Input.program) inputE
+    let targetsE ← mkListLit (mkApp2 (mkConst ``CallTarget) program functionsE) (targets program)
+    let moduleE := mkApp5 (mkConst ``BodyModule.mk) program functionsE targetsE staticsE
+      (← mkListLit (mkApp (mkConst ``OnceTarget) program)
+        (← reads.mapM fun read => Once.targetE inputE read))
+    let (profile, witness, targetType, targetProof) ←
+      withLocalDeclD `entry blockAllocation fun entry =>
+      withLocalDeclD `entryHeap heapType fun entryHeap => do
+        let (runtime, profile) ← memberRuntimeProfile true header inputE program globalsE
+          entry entryHeap false true false none
+        let callee ← Module.generatedCalleeE true inputE first.ready program runtime
+        let searchContext : Body.SearchContext :=
+          { profile, module := moduleE, P := declarationsE, callee, targetNames, onceNames,
+            checkNodes := true, counted := true, drops := true }
+        let (witness, holes) ← (Body.search searchContext rest).run #[]
+        unless holes.isEmpty do throwError "unresolved steps in the builder suffix"
+        let w ← Body.witnessExpr witness
+        let checked ← mkAppM ``IntBuilder.Site.targetCheck
+          #[site, profile, moduleE, declarationsE, callee, indices, mkRawNatLit 0, w]
+        return (← mkLambdaFVars #[entry, entryHeap] profile, w,
+          ← mkForallFVars #[entry, entryHeap] (← mkEq checked (mkConst ``Bool.true)),
+          ← mkLambdaFVars #[entry, entryHeap] trueE)
+    let cost ← hooks.addTheorem first.bodyReady targetType targetProof
+      "The caller's projections, builder call and retained fields pass the Clight checks."
+    let args := arguments ++ #[← mkEqRefl staticsE, trueE]
+    let args := args.push (← mkDecideProof (← binderAt claimType args))
+    let args := args.push helperDecl
+    let mem := mkApp3 (mkConst ``List.mem_cons_self [0]) impureDecl helperDecl checkedE
+    let args := args ++ #[mem, helperCode, value helper, site, callArgs]
+    let mut proofArgs := args
+    for _ in [:3] do
+      let some (_, lhs, _) := (← binderAt claimType proofArgs).eq?
+        | throwError "expected an equality in the builder site"
+      proofArgs := proofArgs.push (← mkEqRefl lhs)
+    let proof := mkAppN (mkConst claimTheorem) (proofArgs ++
+      #[trueE, moduleE, ← mkEqRefl staticsE, ← mkEqRefl cellsE, indices, mkRawNatLit 0,
+        witness, profile, mkConst first.bodyReady])
+    let result ← hooks.addTheorem refinesName (← inferType proof) proof
+      "The caller refines from well-formed unshared input images with warm cells."
+    let reachedName := refinesName.appendAfter "_reached"
+    let reached ← mkAppM ``EndToEnd.IntBuilderCallRefines.reached #[mkConst refinesName]
+    let costReached ← hooks.addTheorem reachedName (← inferType reached) reached
+      "A reached caller memory supplies the reference counts and the arithmetic tie."
+    let cold ← ContractCells.addCounted hooks context reads statics [] inputE
+    return costs ++ #[(first.bodyReady, cost), (refinesName, result), (reachedName, costReached)] ++ cold
   -- `declaration ∈ members.map Input.declaration` at the declaration of `f`, the head of the list.
   let firstDeclaration := mkApp declarationOf first.input
   let declarationType ← inferType firstDeclaration

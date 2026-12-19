@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.KeptMembers
 import CertiLean.Tactic.Certify.OnceInitNested
+import CertiLean.Tactic.Certify.StaticPublication
+import CertiLean.Tactic.Certify.PublishedImages
 import CertiLean.Tactic.Certify.CasesInitial
 import CertiLean.Tactic.Certify.ShapedTable
 import CertiLean.Tactic.Certify.ShapedReached
@@ -827,19 +829,8 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   let inputE := mkConst inputName
   let inputEnv ← getEnv
   inPhase "S (selection)" do
-    let definitions := mkApp (mkConst ``Evaluation.definitions) evaluationE
-    let indexLt ← mkDecideProof (← mkLt (mkRawNatLit index) (← mkAppM ``List.length #[definitions]))
-    let inputValue ← if filtered then do
-        let checksType ← whnfR (← inferType (mkConst checksName))
-        let (checksProp, definableProp) := (checksType.getArg! 0, checksType.getArg! 1)
-        pure (mkAppN (mkConst ``Closing.Input.ofDefinedChecks)
-          #[recordE, evaluationE, mkConst validName,
-            mkApp3 (mkConst ``And.left) checksProp definableProp (mkConst checksName),
-            mkApp3 (mkConst ``And.right) checksProp definableProp (mkConst checksName),
-            mkRawNatLit index, indexLt])
-      else pure (mkAppN (mkConst ``Closing.Input.ofChecks)
-        #[recordE, evaluationE, mkConst (if inline then ``Bool.true else ``Bool.false),
-          mkConst validName, mkConst checksName, mkRawNatLit index, indexLt])
+    let inputValue ← callsInputOf recordE evaluationE (mkConst validName)
+      (mkConst checksName) index inline
     addDefinition inputName (mkConst ``Closing.Input) inputValue
       s!"The C definition of `{f}` in `{evaluationName}`{if filtered then
           " (the filtered input `Closing.Input.ofDefinedChecks`)" else ""}: the input of the \
@@ -1038,7 +1029,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- route's error, and `certifyRecordedCosting` decides it again without the route.
   let contractModuleAttempt? ← match if callee && (line || ContractModule.readsAlone
       contractModuleHeader evaluation index) && moduleCosts?.isNone && contractModule?.isSome &&
-      closeResidual?.isNone && !filtered && !object then
+      closeResidual?.isNone && !object then
       Module.membersWithRoots? evaluation index memberRoots
         (ContractModule.moduleAlone evaluation index) else none with
     | none => pure none
@@ -2449,12 +2440,28 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- statics, the claim `refines_static_closed` from the caller worlds that place them with the
   -- cell cold or warm (`Once.addObjectStaticClaim`); on the contract module route with checked
   -- drops and table reads, the claim at a reached memory with the cells stored
-  -- `refines_initial_cells` (`ContractCells.addCounted`); else `f.certified.refines`.
+  -- `refines_initial_cells` (`ContractCells.addCounted`). The counted read route can supply
+  -- the initial closure heap separately, keeping the general reached claim as well.
   let env ← getEnv
   let onceClaim? := [ns ++ `refines_initial_closed, ns ++ `refines_initial_nested,
     ns ++ `refines_static_closed, ns ++ `refines_initial_cells].find? env.contains
+  -- The initializer may forward a ground pointer or a tagged word through a helper. Keep both
+  -- original claims and report the concrete warm run after the checked publication stores.
+  let mut publication? : Option Name := none
+  if onceClaim?.isNone then
+    if let some (names, _, .proved _, none, false) := onceRead? then
+      if let some (name, kernel) ← Once.staticPublication? ns evaluation recording
+          recordE evaluationE (mkConst validName) (mkConst checksName) names then
+        -- A builder still expects its earlier warm cells and static pointers.
+        -- Keep it as an audited corollary until those inputs have been discharged.
+        publication? := some name
+        kernelHeartbeats := kernelHeartbeats.push (name.getString!, kernel.heartbeats)
+        push (← StepCost.since mark "publication" [name] kernel)
+        mark ← Mark.now
+  let closures? := moduleCosts?.bind fun costs =>
+    (costs.find? (·.1 == ns ++ `refines_initial_closures)).map Prod.fst
   let principal := (((shaped?.bind (·.typed?)).map (·.1)) <|> routeTyped?).getD
-    (onceClaim?.getD refinesName)
+    ((closures? <|> publication?.filter (· != ns ++ `refines_packed) <|> onceClaim?).getD refinesName)
   -- Each claim also from the memories reached from an initial memory, named after its source
   -- claim `n` as `n_reached` (the name the report classifies, `claimTheorem`): a shaped counted
   -- claim from every memory reached from the initial memory (`ShapedReached.add?`), at
@@ -2462,10 +2469,11 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- reached from an initial world with statics (`WarmReached.add?`) at the principal claim, when
   -- the shaped one does not apply; at scalar parameters also `n_reached_initial`, from the
   -- initial memory of the program (`ShapedReached.withInitial`).
-  let mut reachedNames : Array Name := #[]
+  let mut reachedNames : Array Name := (publication?.filter (· == ns ++ `refines_packed)).toArray
   for source in #[refinesName] ++ (if principal == refinesName then #[] else #[principal]) do
     let shapedReached? ← ShapedReached.add? (source.appendAfter "_reached") source
-    let reached? ← if shapedReached?.isSome || source != principal then pure shapedReached?
+    let reached? ← if shapedReached?.isSome || source != closures?.elim principal (fun _ => refinesName) then
+      pure shapedReached?
       else WarmReached.add? (source.appendAfter "_reached") source
     for (name, kernel) in ← ShapedReached.withInitial (EndToEnd.scalarParameters parameters)
         reached? do
@@ -2474,7 +2482,27 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
       push (← StepCost.since mark "reached" [name] kernel)
       mark ← Mark.now
       reachedNames := reachedNames.push name
-  -- A
+  -- Keep the original typed claim and its reached corollary as the reported claims.
+  -- Audit the constructed-input corollary alongside them.
+  let layout? ← ShapedReached.addLayout? (ns ++ `typed_layout) principal
+  if let some (name, kernel) := layout? then
+    kernelHeartbeats :=
+      kernelHeartbeats.push ((name.replacePrefix ns .anonymous).toString, kernel.heartbeats)
+    push (← StepCost.since mark "layout" [name] kernel)
+    reachedNames := reachedNames.push name
+    mark ← Mark.now
+  -- A supplied object image proves what the reader does after publication.
+  -- Keep this separate from the primary verdict, which also tracks the initializer.
+  if principal == refinesName then
+    let published? ← if let some ([_], _, _, none, false) := onceRead? then
+        Once.addPublished? ns
+      else if groundFallback?.isSome then Once.addGroundPublished? ns
+      else pure none
+    if let some (name, kernel) := published? then
+      kernelHeartbeats := kernelHeartbeats.push ("refines_published", kernel.heartbeats)
+      push (← StepCost.since mark "published" [name] kernel)
+      reachedNames := reachedNames.push name
+      mark ← Mark.now
   let theorems := #[refinesName] ++ (if principal == refinesName then #[] else #[principal]) ++
     returns?.toArray ++ callTheorems ++ total?.toArray ++ returnsAtCalls?.toArray ++
     returnsValue?.toArray ++ reachedNames
@@ -2488,6 +2516,12 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
       else if covered?.isSome then "covered"
       else if shaped?.isSome then "shaped" else fragmentText
     refines := principal
+    publicationHelper? := match onceRead? with
+      | some ([cell], _, .proved _, none, false) =>
+        if principal == refinesName && total?.isNone then
+          Once.missingPublicationHelper? evaluation cell
+        else none
+      | _ => none
     returns?, returnsAtCalls?, returnsValue?, returnsReason?, total?, totalScope?, totalReason?,
     groundFallback?,
     axioms, kernelHeartbeats, nodes := code.size, costs := (← spent.get).2 }

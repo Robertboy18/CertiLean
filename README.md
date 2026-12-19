@@ -114,6 +114,14 @@ Every result is at one of three levels, and we count them separately (`CertiLean
 
 ## What does `certified_decide` prove?
 
+| Entry point | Proof path |
+| --- | --- |
+| `certified_decide +fast` | Lean decision → rewriting and kernel reduction → proof of the proposition |
+| `certified_decide` | Lean decision → compiler → emitted C → Clight certificates → proof of the proposition |
+| [`CertiLean.computes`](Asm/README.md) | Supported Lean function → level 3 proof → Clight agreement → CompCert4Lean → x86-64 assembly behavior |
+
+The [assembly proof](#down-to-assembly) is separate. Neither tactic runs that step.
+
 For a closed proposition `p`, both tactics start with `decide p`. In Lean 4.37.0,
 [`native_decide`](https://github.com/leanprover/lean4/blob/8ace68f13a4e75a6379035dc8cb6366221ca8c1d/src/Lean/Meta/Native.lean#L37-L87)
 runs compiled code. On success it adds an axiom stating that the expression evaluates to `true`.
@@ -159,18 +167,22 @@ count whole goals separately.
 
 ## How far does it get on Init and Std?
 
-The [December 17, 2026 census](docs/COVERAGE.md) for Lean 4.37.0 lists **11,717 entries** across Init and Std.
+On December 19 we checked the same **11,717 Init and Std names** on Lean 4.37.0.
+[Look up a function](https://robertboy18.github.io/CertiLean/progress.html) or [check the counts](docs/COVERAGE.md).
 
-| Public progress category | Entries | Share |
-| --- | ---: | ---: |
-| Green, certified within the reported scope | 2,930 | 25.01% |
-| Amber, conditional or unclassified | 2,218 | 18.93% |
-| Red, not certified | 6,569 | 56.06% |
+| Result | Entries |
+| --- | ---: |
+| Green within the reported scope | 4,068 (34.72%) |
+| Conditional or unclassified | 1,689 |
+| No certificate | 5,564 |
+| No matching result | 396 |
 
-**564 of the 2,930 green entries reach level 3**, including 268 `lean.h` rows. The other 2,366 green entries
-do not carry that label. Green alone does not establish that the assembly computes the Lean definition.
-The [live progress page](https://robertboy18.github.io/CertiLean/progress.html) lists individual functions.
-The [counting instructions](docs/COVERAGE.md) pin the release and explain how to check the totals.
+Of the green entries, 1,459 list additional memory premises. The count measures function
+certificates within their stated scope. Assembly correctness requires a separate proof.
+
+In a separate run, `certified_decide` proved **112 of 124** closed goals from Lean’s tests.
+For example, it proved `#[0, 1, 2].allDiff = true`. Certifying the implementation of
+`Array.allDiff` for arbitrary inputs remains open.
 
 ## Down to assembly
 

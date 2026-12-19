@@ -67,6 +67,33 @@ private def fill (b : Block) : (xs : List Value) → (m : Memory.State) →
     return ⟨final, by
       exact .cons (step.result_eq ▸ step) rest⟩
 
+/-- lean_byte_array_data boxes each byte into a freshly allocated array.
+Replay the slot writes with the existing push rule and drop the input. -/
+private def byteArrayData : Operation where
+  rule vs m v m' := ∃ b xs allocated mid, vs = [.pointer b Offset.zero] ∧
+    byteArrayRep.holds m xs (.pointer b Offset.zero) ∧ arrayDataOffset + 8 * xs.length < UInt64.size ∧
+    arrayAllocationMemory m xs.length = some allocated ∧ v = .pointer m.nextBlock Offset.zero ∧
+    ArrayPushes v (xs.map fun x => .long (taggedWord x.toNat)) allocated mid ∧
+    DecRefRuntimeLayer.Release mid b m'
+  unique := by
+    rintro _ _ _ _ _ _ ⟨_,_,_,_,rfl,h,_,a,rfl,p,r⟩ ⟨_,_,_,_,eq,h',_,a',rfl,p',r'⟩
+    cases eq
+    cases byteArrayRep.functional _ _ _ _ h h'
+    cases a.symm.trans a'
+    cases p.det p'
+    exact ⟨rfl, r.functional r'⟩
+  check fuel
+    | [.pointer b o], m => do
+      let ⟨xs, read⟩ ← ByteBuffer.readOnlyBytesAt m b
+      if fit : o = Offset.zero ∧ arrayDataOffset + 8 * xs.length < UInt64.size then
+        let ⟨allocated, alloc⟩ ← (arrayAllocationMemory m xs.length).attach
+        let ⟨mid, pushes⟩ ← fill m.nextBlock (xs.map fun x => .long (taggedWord x.toNat)) allocated
+        let ⟨out, drop⟩ ← release fuel mid b
+        return ⟨(.pointer m.nextBlock Offset.zero, out), b, xs, allocated, mid,
+          by rw [fit.1], read, fit.2, alloc, rfl, pushes, drop⟩
+      else none
+    | _, _ => none
+
 /-- Transfer the fields of an exclusive list spine. Each cons cell is freed once.
 The elements pass to the array without an increment or decrement. -/
 private def uncons (m : Memory.State) (b : Block) : Option (Value × Value × Memory.State) := do
@@ -127,9 +154,9 @@ private def fromList : Operation where
       else none
     | _, _ => none
 
-private def arrayMkExternal :=
+private def arrayConversionExternal (name : String) :=
   let obj := RuntimeHeaderClight.objectPointerType LP64ClightContext.context
-  ToClight.externalFunction LP64ClightContext.context "lean_array_mk"
+  ToClight.externalFunction LP64ClightContext.context name
     (ToClight.externalSignature [obj] obj Clight.defaultCallingConvention)
 
 private def replicateArray : Operation where
@@ -263,6 +290,29 @@ private def owned (word : Nat → UInt64) (decode : UInt64 → Nat)
         return ⟨(x, m'), b, n, c, i, by rw [h.1, h.2.1], fields, h.2.2, read, inc⟩
       else none
     | _, _ => none
+
+/-- In the checked in-bounds branch, lean_array_get ignores its borrowed
+default and returns the slot with one owned reference. The existing tagged
+index operation checks the array size and performs that increment. -/
+private def ownedBang : Operation :=
+  let read := owned taggedWord (·.toNat / 2) taggedWord_injective
+  { rule := fun vs m v m' => ∃ d args, vs = d :: args ∧ read.rule args m v m'
+    unique := by
+      rintro _ _ _ _ _ _ ⟨_, _, rfl, h⟩ ⟨_, _, eq, h'⟩
+      cases eq
+      exact read.unique h h'
+    check := fun fuel => fun
+      | d :: args, m => do
+        let ⟨out, call⟩ ← read.check fuel args m
+        return ⟨out, d, args, rfl, call⟩
+      | [], _ => none }
+
+/-- LP64 signature of the owned checked read in lean.h. -/
+private def arrayGetBangExternal :=
+  let ctx := LP64ClightContext.context
+  let obj := RuntimeHeaderClight.objectPointerType ctx
+  ToClight.externalFunction ctx "lean_array_get"
+    (ToClight.externalSignature [obj, obj, obj] obj Clight.defaultCallingConvention)
 
 /-- Below the tagged-word limit, converting an index to a raw 64-bit word cannot wrap. -/
 private theorem rawIndex {i j : Nat} (hi : i < Source.Model.bound) (hj : j < Source.Model.bound)
@@ -433,7 +483,8 @@ private def setStep (raw : Bool) : Mutation := fun m b n _ rc args => do
 def arrayOperation (ef : Clight.ExternalFunction) : Option Operation :=
   if ef = arrayEmptyEntry.external then some emptyArray
   else if ef = arrayToListExternal then some arrayToListAny
-  else if ef = arrayMkExternal then some fromList
+  else if ef = arrayConversionExternal "lean_array_mk" then some fromList
+  else if ef = arrayConversionExternal "lean_byte_array_data" then some byteArrayData
   else if ef = arrayPushEntry.external then some pushArray
   else if ef = arrayPopEntry.external then some (mutation popStep)
   else if ef = arraySwapEntry.external then some (mutation swapStep)
@@ -443,6 +494,7 @@ def arrayOperation (ef : Clight.ExternalFunction) : Option Operation :=
   else if ef = arraySizeEntry.external then some sizeOfArray
   else if ef = arrayUsizeEntry.external then some usizeOfArray
   else if ef = arrayGetBorrowedEntry.external then some borrowed
+  else if ef = arrayGetBangExternal then some ownedBang
   else if ef = arrayGetBangBorrowedEntry.external then some borrowedBang
   else if ef = arrayUgetBorrowedEntry.external then some borrowedUsize
   else if ef = arrayFgetEntry.external then some (owned taggedWord (·.toNat / 2) taggedWord_injective)

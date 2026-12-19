@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EndToEnd.Closing.ForwardStatic
 import CertiLean.Tactic.Certify.ArrayModule
 import CertiLean.Tactic.Certify.ContractModule
 import CertiLean.Tactic.Certify.ContractOnce
@@ -787,6 +788,15 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
         (closedBody name).any fun body => (intLiteral? body).isSome
       let reads (body : Code .impure) : List Name :=
         (Once.onceReadsWithin recording evaluation.functions body).map (·.name)
+      -- A forwarding initializer can reach the literal through a helper with one erased
+      -- parameter. Use the same inline header as a direct read to check lean_nat_to_int.
+      let forwardedInt (name : Name) : Bool :=
+        ((closedBody name).bind Closing.forwardErased?).any fun helper =>
+          (evaluation.definitions.find? (·.declaration.name == helper)).any fun d =>
+            match d.declaration.value with
+            | .code code => (readReturn? code).any fun cell =>
+              intCell cell && (reads code).contains cell
+            | .extern _ => false
       let ofNatCell (name : Name) : Bool :=
         (closedBody name).any fun
           | .let first (.let second (.return _)) =>
@@ -799,7 +809,8 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
       (evaluation.definitions.find? (·.declaration.name == f)).any fun definition =>
         match definition.declaration.value with
         | .code code => (Once.onceReadsWithin recording evaluation.functions code).any fun read =>
-          intCell read.name || (closedBody read.name).any (fun body => (reads body).any intCell) ||
+          intCell read.name || forwardedInt read.name ||
+            (closedBody read.name).any (fun body => (reads body).any intCell) ||
             ((List.range 4).foldl (fun (level, found) _ =>
                 (below level, found || (below level).any ofNatCell)) ([read.name], false)).2
         | .extern _ => false

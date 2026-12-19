@@ -60,6 +60,85 @@ def IntBuilder.continuation (temp : Option FVarId) (body : Code .impure) : Code 
 
 /-- Compose a numeric member with its checked retention prefix and counted suffix.
 Each computed field costs one increment in the builder and one when retained. -/
+theorem BodyModule.retainedPresentApplication
+    {index : Nat} {temp : Option FVarId} {declaration : LetDecl .impure}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {body : Code .impure} {fields : List (LetDecl .impure × Bool)} {tails : Bool}
+    {drops : List FVarId} {ghost : MpzGhost}
+    (checkedProgramInput : program.input = certified.program)
+    (compatibility : NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
+    (directTarget : callee.directContext.target = Surface.TargetModel.lp64)
+    {base : Runtime.Primitives}
+    {profile : BodyProfile program runtime projectionIds runtimeHeader base}
+    {module : BodyModule program functions} {witness : BodyWitness}
+
+    (sameDec : primitives.decrement = base.decrement)
+    (sameDel : primitives.delete = base.delete)
+    (member : module.checkPresentCallAt P callee.directContext callee.lowered.function
+      index declaration
+      (IntBuilder.continuation temp body) = true)
+    (dropReady : ∀ y, temp = some y →
+      CalleeBodyReadyWith certified program runtime projectionIds P base functions callee
+        true module.statics module.cells tails true (.dec y 1 true false none body))
+    (ties : ∀ {allocation : BlockAllocation} {s : Runtime.State} {memory : Memory.State},
+      extra allocation s memory → ghost.headed.Ties allocation s.heap memory)
+    (tieKeeps : TieKeeps projectionIds extra)
+    (rootWarm : warm reserved rootAllocation rootMemory)
+    (entries : CallsRefineWith
+      (fun name function resultTyped arguments state finalState result =>
+        countedBigArguments P name arguments state →
+          EntriesRun (ClightCallRunAt (fun allocation state memory =>
+            WithCounts 0 extra allocation state memory ∧
+            RootFrame.WarmWithin warm reserved rootMemory returnType targetLocals rootAllocation
+              allocation state memory) program runtime projectionIds) P name function
+            resultTyped arguments state finalState result) P functions primitives.call)
+
+    (site : CountedLetCall primitives (countedBigArguments P)
+      (some (IntBuilder.Before temp drops (fields.length + fields.length)))
+      (some (IntBuilder.After temp declaration.fvarId drops fields.length fields.length)) declaration)
+    (parsed : Retaining.split? declaration.fvarId body = some (fields, next))
+    (ordered : Retaining.check declaration.fvarId 0 fields = true)
+    (checked : module.checkAtWith profile P callee true true (Retaining.witness witness fields)
+      body = true)
+    (holes : ∀ hole ∈ witness.holes next,
+      CalleeBodyReadyWith certified program runtime projectionIds P base functions callee
+        true module.statics module.cells tails true hole)
+    (keeps : DropsKeeps projectionIds extra)
+    (extraLet : KeepsLetAssign extra)
+    (nextRecursive : CalleeBodyReadyWith certified program runtime projectionIds P base
+      functions callee true module.statics module.cells tails true next →
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
+        (some fun s => s.HeapBelowNext ∧ s.DropsBig drops)
+        program runtime primitives projectionIds callee.directContext callee.lowered
+        functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation next [] none [WithCounts 0 extra])
+    :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
+      (some (IntBuilder.Before temp drops (fields.length + fields.length)))
+      program runtime primitives projectionIds callee.directContext callee.lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation (.let declaration (IntBuilder.continuation temp body))
+      [] none [WithCounts 0 extra] := by
+  have adapt : Runtime.DecrementRefinement base → Runtime.DecrementRefinement primitives := by
+    intro h
+    constructor
+    · rw [sameDec]
+      exact h.decrement
+    · rw [sameDel]
+      exact h.delete
+  have retained := BodyModule.retainedFieldsOnDropsWithBase (certified := certified)
+    checkedProgramInput callee.functionNames compatibility directTarget parsed
+    (Nat.zero_add _) ordered checked holes keeps extraLet nextRecursive adapt
+  rw [Nat.zero_add] at retained
+  have suffix := LocatedRecursiveWith.withCountsOfFit retained
+  refine BodyModule.countedPresentStep member tieKeeps rootWarm entries site ?_
+  cases temp with
+  | none => exact suffix
+  | some y =>
+    exact CalleeBodyReadyWith.countedDropStep sameDec sameDel (dropReady y rfl)
+      checkedProgramInput keeps.preserveTarget (IntBuilder.temporary keeps ties) suffix
+
+/-- Specialization when the caller is itself a member of the module. -/
 theorem BodyModule.retainedApplication
     {index : Nat} {temp : Option FVarId} {declaration : LetDecl .impure}
     {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop}
@@ -118,23 +197,10 @@ theorem BodyModule.retainedApplication
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
       sourceResult resultRelation (.let declaration (IntBuilder.continuation temp body))
       [] none [WithCounts 0 extra] := by
-  have adapt : Runtime.DecrementRefinement base → Runtime.DecrementRefinement primitives := by
-    intro h
-    constructor
-    · rw [sameDec]
-      exact h.decrement
-    · rw [sameDel]
-      exact h.delete
-  have retained := BodyModule.retainedFieldsOnDropsWithBase (certified := certified)
-    checkedProgramInput callee.functionNames compatibility directTarget parsed
-    (Nat.zero_add _) ordered checked holes keeps extraLet nextRecursive adapt
-  rw [Nat.zero_add] at retained
-  have suffix := LocatedRecursiveWith.withCountsOfFit retained
-  refine BodyModule.countedMemberStep member tieKeeps rootWarm entries site ?_
-  cases temp with
-  | none => exact suffix
-  | some y =>
-    exact CalleeBodyReadyWith.countedDropStep sameDec sameDel (dropReady y rfl)
-      checkedProgramInput keeps.preserveTarget (IntBuilder.temporary keeps ties) suffix
+  unfold BodyModule.checkMemberCall at member
+  simp only [Bool.and_eq_true] at member
+  exact BodyModule.retainedPresentApplication checkedProgramInput compatibility directTarget
+    sameDec sameDel member.1.1 dropReady ties tieKeeps rootWarm entries site parsed ordered
+    checked holes keeps extraLet nextRecursive
 
 end CertiLean.CompCert.V318.Concrete.Runtime

@@ -33,8 +33,8 @@ beside it. These are examples: the route takes every module with drops, count st
 of the table, that reads ground statics or closed terms and passes `markedWarmModule` at that
 marking and those names.
 
-`spanAddNs` stays rejected: it projects the fields of the result of a call of `spanOf`, a node
-that the body search of the callee does not take.
+`spanAddNs` uses the linked arithmetic builder rule. The checked caller retains
+the fields projected from the result of `spanOf` before releasing the parent.
 -/
 
 namespace CertiLean.Tactic.MarkedTablesTests
@@ -200,9 +200,7 @@ def spanAddNs (t : Span) (s : Int) : Span :=
   let u := spanOf s
   spanOf (t.secs * 1000000000 + t.nanos + (u.secs * 1000000000 + u.nanos))
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.MarkedTablesTests.spanAddNs (witness value (value (hole)), without node checks): let u.12 := CertiLean.Tactic.MarkedTablesTests.spanOf s.9; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean spanAddNs
 

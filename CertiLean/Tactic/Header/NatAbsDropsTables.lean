@@ -87,6 +87,65 @@ def contractModuleTableFunctionsNatAbs (members : List Input)
       ((IntArithRun.selectedFunctions arithSelected name).or
         (NatAbs.functions (NatAbsClight.function Contract.NatComparison.objectPointer ids) name))
 
+/-- The primitive calls behind the arithmetic and absolute-value table.
+The choice of marked positions affects the caller invariant, so both forms
+of the module proof can use these same header calls. -/
+theorem CalleeEntryReady.natAbsTableCalls
+    (ready : input.CalleeEntryReady) {members : List Input} (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    {selection : ContractSelection} (sliced : selection.Slices input.program)
+    {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
+    (intSliced : intSelected = true → Contract.IntOfNat.Slice input.program intIds)
+    {ids : NatAbsClight.Identifiers} {boxIds : InitializationHeaderClight.Identifiers}
+    {compareIds : NatCompareClight.Identifiers}
+    (targets : NatAbs.Targets input.program ids boxIds compareIds)
+    {arithSelected : List IntArithClight.Kind}
+    (arithSliced : ∀ kind ∈ arithSelected, IntArithRun.SliceCore input.program kind)
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) :
+    let ghost := (MpzGhost.withMalloc entry entryHeap).headed
+    CallsRefineAt (WithCounts 0 (MpzTied ghost entry)) input.program
+      (ContractLayer.extend (NatAbs.extend (IntArithRun.extend (dispatcher input.program) ghost)
+        ghost) ghost) dispatcherIds (members.map Input.declaration)
+      (input.contractModuleTableFunctionsNatAbs members links selection intSelected intIds
+        arithSelected ids [] []) Source.Model.prims.call := by
+    dsimp only
+    let ghost := (MpzGhost.withMalloc entry entryHeap).headed
+    let base := NatAbs.extend (IntArithRun.extend (dispatcher input.program) ghost) ghost
+    have lifted : DataRuntimeIncludes base input.program dispatcherIds :=
+      ((dataRuntimeIncludes_dispatcher input.program).lift _).lift _
+    have contracts : ContractLayer.IncludesOf Contract.NatAbs.family.entries
+        (ContractLayer.extend base ghost) ghost :=
+      ⟨fun call => by
+        cases call with
+        | entry member external_eq trace_eq rule =>
+            exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
+    have intContracts : ContractLayer.IncludesOf Contract.IntArith.family.entries
+        (ContractLayer.extend base ghost) ghost :=
+      ⟨fun call => by
+        cases call with
+        | entry member external_eq trace_eq rule =>
+            exact Or.inl (Or.inl (Or.inr (.entry member external_eq trace_eq rule)))⟩
+    exact callsRefineAt_contractModuleFunctions_or
+      ((ready.countedModulePrimitivesRefineAt notExtern links linked lifted.isScalar sliced
+          (intIds := intIds) (MpzGhost.mallocHeaded_route entry entryHeap).framed).or
+        ((IntArithRun.callsRefineAt_selected_withCountsRoute
+            (route := MpzGhost.mallocHeaded_route entry entryHeap) (lifted.isScalar.lift _)
+            (ContractLayer.includes_extend _ _) intContracts arithSliced
+            fun d declarationMem kind _ =>
+              canonical_ne_of_members notExtern (f := (IntArithRun.intOp kind).name)
+                (by rcases kind with _ | (_ | _ | _) | (_ | _ | _ | _) <;> decide +kernel)
+                d declarationMem).or
+          (targets.callsRefineAt_countedRoute
+            (route := MpzGhost.mallocHeaded_route entry entryHeap)
+            (lifted.isScalar.lift _) (lifted.refCount.lift _) (ContractLayer.includes_extend _ _)
+            contracts intContracts
+            (canonical_ne_of_members notExtern (f := ``Int.natAbs) (by decide +kernel)))))
+      fun selected => Contract.IntOfNat.callsRefineAt_prim_withCounts (intSliced selected)
+        (lifted.isScalar.lift _) (route := MpzGhost.mallocHeaded_route entry entryHeap)
+        (ContractLayer.includesOf_extend _ _)
+        (canonical_ne_of_members notExtern (f := ``Int.ofNat) (by decide +kernel))
+
 /--
 **The members of a module with checked drops, calls of `Int.natAbs`, ground statics and once
 reads refine from big arguments at the dropped parameters, over the placed statics and the warm
@@ -200,56 +259,7 @@ theorem CalleeEntryReady.countedDropsNatAbsTablesModuleCallRefines_linked
     (functions := input.contractModuleTableFunctionsNatAbs members links selection intSelected
       intIds arithSelected ids pointers cells)
     (fun _ => rfl) undeclared callees notExtern lines bigLets
-    (fun entry entryHeap => by
-      have lifted : DataRuntimeIncludes
-          (NatAbs.extend
-            (IntArithRun.extend (dispatcher input.program)
-              (MpzGhost.withMalloc entry entryHeap).headed)
-            (MpzGhost.withMalloc entry entryHeap).headed) input.program dispatcherIds :=
-        ((dataRuntimeIncludes_dispatcher input.program).lift _).lift _
-      have contracts : ContractLayer.IncludesOf Contract.NatAbs.family.entries
-          (ContractLayer.extend
-            (NatAbs.extend
-              (IntArithRun.extend (dispatcher input.program)
-                (MpzGhost.withMalloc entry entryHeap).headed)
-              (MpzGhost.withMalloc entry entryHeap).headed)
-            (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed :=
-        ⟨fun call => by
-          cases call with
-          | entry member external_eq trace_eq rule =>
-              exact Or.inl (Or.inr (.entry member external_eq trace_eq rule))⟩
-      have intContracts : ContractLayer.IncludesOf Contract.IntArith.family.entries
-          (ContractLayer.extend
-            (NatAbs.extend
-              (IntArithRun.extend (dispatcher input.program)
-                (MpzGhost.withMalloc entry entryHeap).headed)
-              (MpzGhost.withMalloc entry entryHeap).headed)
-            (MpzGhost.withMalloc entry entryHeap).headed)
-          (MpzGhost.withMalloc entry entryHeap).headed :=
-        ⟨fun call => by
-          cases call with
-          | entry member external_eq trace_eq rule =>
-              exact Or.inl (Or.inl (Or.inr (.entry member external_eq trace_eq rule)))⟩
-      exact callsRefineAt_contractModuleFunctions_or
-        ((ready.countedModulePrimitivesRefineAt notExtern links linked lifted.isScalar sliced
-            (intIds := intIds) (MpzGhost.mallocHeaded_route entry entryHeap).framed).or
-          ((IntArithRun.callsRefineAt_selected_withCountsRoute
-              (route := MpzGhost.mallocHeaded_route entry entryHeap) (lifted.isScalar.lift _)
-              (ContractLayer.includes_extend _ _) intContracts arithSliced
-              fun d declarationMem kind _ =>
-                canonical_ne_of_members notExtern (f := (IntArithRun.intOp kind).name)
-                  (by rcases kind with _ | (_ | _ | _) | (_ | _ | _ | _) <;> decide +kernel)
-                  d declarationMem).or
-            (targets.callsRefineAt_countedRoute
-              (route := MpzGhost.mallocHeaded_route entry entryHeap)
-              (lifted.isScalar.lift _) (lifted.refCount.lift _) (ContractLayer.includes_extend _ _)
-              contracts intContracts
-              (canonical_ne_of_members notExtern (f := ``Int.natAbs) (by decide +kernel)))))
-        fun selected => Contract.IntOfNat.callsRefineAt_prim_withCounts (intSliced selected)
-          (lifted.isScalar.lift _) (route := MpzGhost.mallocHeaded_route entry entryHeap)
-          (ContractLayer.includesOf_extend _ _)
-          (canonical_ne_of_members notExtern (f := ``Int.ofNat) (by decide +kernel)))
+    (ready.natAbsTableCalls links linked sliced intSliced targets arithSliced notExtern)
     value valueTyped member isCode mapped
 
 end Closing.Input

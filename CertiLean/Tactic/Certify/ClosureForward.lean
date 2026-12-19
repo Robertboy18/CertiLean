@@ -5,7 +5,9 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Verdict
-import CertiLean.EndToEnd.Closing.ClosureForward
+import CertiLean.Tactic.Certify.ClosureResult
+import CertiLean.EndToEnd.Closing.ForwardLayout
+import CertiLean.EndToEnd.Closing.ForwardingSite
 
 namespace CertiLean.Tactic.Certify
 open Lean Meta Elab
@@ -14,12 +16,24 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EndToEnd
 
-/-- Validate one forwarding call followed by a return. Only the target belongs to the
+/-- The same checked call table supports a validated forwarding body and an
+owned continuation. Delay whole-body validation until the route is known. -/
+private structure WrapperContext where
+  functions : Expr
+  lookup : Expr
+  profile : Expr
+  table : Expr
+  program : Expr
+  runtime : Expr
+  ids : Expr
+  globals : Expr
+  validate : Nat → Nat → MetaM Expr
+
+/-- Validate one forwarding call and its continuation. Only the target belongs to the
 closed module, so its call index is zero. The wrapper uses the same header and
 closure runtime as the target. The validator checks the emitted call and return. -/
-private def wrapperBodyReady (input ready member memberReady inlineProof applyClosure : Expr) (name : Name)
-    (writes : Nat) :
-    MetaM (Expr × Expr × Expr) := do
+private def wrapperContext (input ready member inlineProof applyClosure : Expr) (name : Name)
+    : MetaM WrapperContext := do
   let certificate := mkApp (mkConst ``Closing.Input.programCertificate) input
   let program := mkApp2 (mkConst ``Closing.Input.headerProgram) member inlineProof
   let runtime := mkApp2 (mkConst ``ClosureApplicationRuntimeLayer.extend) program
@@ -35,36 +49,64 @@ private def wrapperBodyReady (input ready member memberReady inlineProof applyCl
   let ids := (← inferType profile).getAppArgs[2]!
   let functions := mkApp (mkConst ``Closing.moduleFunctions)
     (← mkListLit (mkConst ``Closing.Input) [member])
-  let target : Module.Member := ⟨name, member, memberReady, .anonymous⟩
   let nodup ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
     #[none, none, none, none, none, none, none, none, certificate]
-  let targets ← Module.memberTargets #[target] functions nodup
+  let targets ← Module.inputTargets #[(name, member)] functions nodup
   let table := mkApp3 (mkConst ``BodyModule.ofTargets) program functions
     (← mkListLit (mkApp2 (mkConst ``CallTarget) program functions) (targets program))
   let top ← Module.generatedCalleeE true input ready program runtime
-  let code := mkApp (mkConst ``Closing.Input.code) input
-  let witness ← Body.witnessExpr (Nat.repeat .value writes (.call 0 .leaf))
-  let valid ← mkAppM ``BodyModule.validate #[profile, table, declarations, top, witness, code]
-  let type ← mkAppM ``CalleeBodyReady
-    #[certificate, program, runtime, ids, declarations, prim, functions, top, code]
-  let goal ← mkFreshExprMVar type
-  Body.applyWith goal.mvarId! ``BodyModule.validate_sound
-    #[← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) (← mkEq valid (mkConst ``Bool.true))]
-  return (functions, Module.lookupOf target, ← instantiateMVars goal)
+  let validate (writes packs : Nat) : MetaM Expr := do
+    let code := mkApp (mkConst ``Closing.Input.code) input
+    let witness ← Body.witnessExpr (Nat.repeat .value writes (.call 0 (Nat.repeat .value packs .leaf)))
+    let valid ← mkAppM ``BodyModule.validate #[profile, table, declarations, top, witness, code]
+    let type ← mkAppM ``CalleeBodyReady
+      #[certificate, program, runtime, ids, declarations, prim, functions, top, code]
+    let goal ← mkFreshExprMVar type
+    Body.applyWith goal.mvarId! ``BodyModule.validate_sound
+      #[← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) (← mkEq valid (mkConst ``Bool.true))]
+    instantiateMVars goal
+  return ⟨functions, Module.lookupInput member, profile, table, program, runtime, ids, globals, validate⟩
 end CertiLean.Tactic.Certify
 
 namespace CertiLean.Tactic.Certify.Forward
 open Lean Meta Elab Compiler.LCNF CertiLean.EndToEnd
 
+/-- A caller can package the loop result with other fields. The emitted-body
+validator checks the allocation and setters of each such constructor. -/
+private partial def packsResult (x : FVarId) : Code .impure → Bool
+  | .return y => x == y
+  | .let d k =>
+    match d.value with
+    | .ctor _ args => args.any (fun a => match a with
+        | .fvar y => x == y
+        | _ => false) && packsResult d.fvarId k
+    | _ => false
+  | _ => false
+
+/-- Recover a proof that every binding after the call is a constructor and
+count the value witnesses required by the validator. -/
+private partial def packed (suffix : Expr) : MetaM (Expr × Nat × Expr) := do
+  match (← Body.kernelWhnf suffix).getAppFnArgs with
+  | (``Code.return, #[_, x]) => return (mkApp (mkConst ``NoFurtherCalls.ret) x, 0, x)
+  | (``Code.let, #[_, d, k]) =>
+    let v := mkApp2 (mkConst ``LetDecl.value) (mkConst ``Purity.impure) d
+    let (``LetValue.ctor, #[_, info, args, _]) := (← Body.kernelWhnf v).getAppFnArgs
+      | throwError "expected a constructor after the forwarding call"
+    let (tail, n, x) ← packed k
+    return (mkAppN (mkConst ``NoFurtherCalls.pack)
+      #[d, info, args, ← mkEqRefl v, k, tail], n + 1, x)
+  | _ => throwError "expected a return or constructor after the forwarding call"
+
 /-- Skip only scalar constructor bindings. The emitted-body validator later checks
 each binding, including the tag bound and object type. -/
-private partial def forwardingTarget? : Code .impure → Option Name
+private partial def forwardingTarget? (writes : Nat) : Code .impure → Option Name
   | .let d rest => do
     match d.value with
-    | .ctor info _ => guard info.isScalar; forwardingTarget? rest
+    | .ctor info _ => guard info.isScalar; forwardingTarget? (writes + 1) rest
     | .fap target _ =>
-      let .return x := rest | none
-      guard (x == d.fvarId)
+      if let .cases cs := rest then
+        guard (writes == 1 && cs.discr == d.fvarId)
+      else guard (packsResult d.fvarId rest)
       return target
     | _ => none
   | _ => none
@@ -80,29 +122,56 @@ private partial def initializers (code : Expr) : MetaM (Expr × Nat × Expr × E
     let step := mkAppN (mkConst ``ForwardScalars.step)
       #[d, info, args, ← mkEqRefl v, ← mkEqRefl (mkConst ``Bool.true), rest]
     return (step, n + 1, call, result)
-  let (``Code.return, #[_, x]) := (← Body.kernelWhnf next).getAppFnArgs
-    | throwError "expected return"
-  return (mkConst ``ForwardScalars.done, 0, d, x)
+  return (mkConst ``ForwardScalars.done, 0, d, next)
 
 /-- Screen recordings before evaluating the inline header. Only a direct call
-returning the helper's result can use the singleton validation witness. -/
-def candidate? (f : Name) (recording : Recording) : Option (Name × Nat) := do
+with a supported use of its result can use the singleton call table. -/
+private def forwarding? (f : Name) (recording : Recording) : Option (Name × Nat × Code .impure) := do
   let outer ← recording.localDeclarations.find? (·.name == f)
   let .code code := outer.value | none
-  let target ← forwardingTarget? code
+  let target ← forwardingTarget? 0 code
   guard (target != f)
   let inner ← recording.localDeclarations.find? (·.name == target)
   let .code body := inner.value | none
-  guard (Counted.takesTails target body)
-  return (target, code.size)
+  return (target, code.size, body)
 
-/-- Check the wrapper and the loop using one recording and one checked evaluation. -/
-def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified := do
+/-- The complete route also requires a supported proof for the selected helper. -/
+def candidate? (f : Name) (recording : Recording) : Option (Name × Nat) := do
+  let (target, size, body) ← forwarding? f recording
+  -- In addition to loops, check a direct case analysis with closure calls
+  -- in its arms. The proof below checks the parameter tags and all arms.
+  let some (true, recursive) := Counted.tailsShape target body | none
+  guard (recursive || body matches .cases ..)
+  return (target, size)
+
+/-- Derive the tree and restart claims from the checked reached theorem.
+The accumulator wrapper reserves more room than the helper, so its actual
+binders must be read back before instantiating the layout rule. -/
+private def addRootClaims (hooks : Module.Hooks) (ns rule : Name) : TermElabM Unit := do
+  let principal := ns ++ `refines_reached
+  discard <| Counted.addRestart? hooks principal (ns ++ `refines_restart)
+  let reached := mkConst principal
+  forallTelescope (← inferType reached) fun xs _ => do
+    let trees ← mkAppM rule #[mkAppN reached xs]
+    let .forallE _ signature _ _ ← inferType trees
+      | throwError "expected the wrapper parameter check"
+    let some (_, check, _) := signature.eq?
+      | throwError "expected an equality for the wrapper parameters"
+    let yes := mkConst ``Bool.true
+    if (Kernel.isDefEq (← getEnv) (← getLCtx) check yes).toOption == some true then
+      let proof ← mkLambdaFVars xs (mkApp trees (← mkEqRefl yes))
+      discard <| hooks.addTheorem (ns ++ `refines_trees) (← inferType proof) proof
+        "Check the recursive fields on the caller's trees before allocating or forwarding them."
+
+/-- The two paths share the checked program, caller and helper inputs.
+Only the full path can construct a `Certified` result. -/
+private def checkWith (f target ns : Name) (e : Evaluation)
+    (finish : Module.Hooks → Module.Context → Counted.Context → Expr → Code .impure →
+      TermElabM Unit) : DecisionM (Array Name × Array (String × Nat) × Array StepCost) := do
   let some i := e.definitions.findIdx? (·.declaration.name == f)
     | reject "S (selection)" s!"missing wrapper {f}"
   let some j := e.definitions.findIdx? (·.declaration.name == target)
-    | reject "S (selection)" s!"missing loop {target}"
-  let ns := certileanNamespace (← getEnv) f
+    | reject "S (selection)" s!"missing helper {target}"
   let spent ← IO.mkRef (0, #[])
   let (evaluation, filtered, bits, bitsEq, initial) ← checkEvaluation spent f ns true (.ok e)
   if filtered then reject "S (selection)" "filtered program"
@@ -137,7 +206,6 @@ def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified
       hooks.addDefinition (ns ++ suffix) (← inferType value) value s!"Checked {suffix} of {f}."
     discard <| Module.addLineReady hooks ctx f (ns ++ `ready) input
     let (g, inner, member) ← Module.addMemberInput hooks ctx true j
-    discard <| Module.addLineReady hooks ctx g (inner ++ `ready) member
     let loop : Counted.Context :=
       { f := g, line := true, header := true, inputE := member,
         paramsE := mkApp (mkConst ``Closing.Input.declaration) member,
@@ -146,25 +214,81 @@ def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified
         codeE := mkApp (mkConst ``Closing.Input.code) member,
         readyName := inner ++ `ready, bodyReadyName := inner ++ `body_ready,
         refinesName := inner ++ `refines }
-    discard <| Counted.certifyTails hooks loop
+    let some helper := evaluation.definitions[j]? | throwError "missing helper"
+    let .code body := helper.declaration.value
+      | throwError "expected a helper body"
+    finish hooks ctx loop input body
+  let mark ← Mark.now
+  let axioms ← auditedAxioms (← names.get).toList
+  let audit ← StepCost.since mark "audit" []
+  return (axioms, ← beats.get, (← spent.get).2.push audit)
+
+/-- Check the caller against a named helper, leaving the helper refinement as
+a theorem argument. No refinement verdict is returned by this operation. -/
+def buildSite (f ns : Name) (recording : Recording) : DecisionM (Name × Array Name) := do
+  let some (target, _, _) := forwarding? f recording
+    | reject "S (selection)" "expected a forwarding call to a recorded helper"
+  let .ok e := evaluate Config.lp64InlineClosure recording
+    | reject "K (kernel evaluation)" "could not evaluate the inline closure program"
+  let (axioms, _, _) ← checkWith f target ns e fun hooks _ loop input _ => do
+    let (inlineName, _) ← Counted.addInlineClosure hooks loop
+    let member := loop.inputE
+    let ready := mkConst (ns ++ `ready)
+    let code := mkApp (mkConst ``Closing.Input.code) input
+    let (init, writes, d, suffix) ← initializers code
+    let (free, packs, _) ← packed suffix
+    let v := mkApp2 (mkConst ``LetDecl.value) (mkConst ``Purity.impure) d
+    let (``LetValue.fap, #[_, _, args, _]) := (← Body.kernelWhnf v).getAppFnArgs
+      | throwError "expected a forwarding call"
+    let val := mkConst ``CertiLean.Runtime.Value
+    let st := mkConst ``CertiLean.Runtime.State
+    let appTy ← mkArrow val (← mkArrow (mkApp (mkConst ``List [0]) val)
+      (← mkArrow st (← mkArrow st (← mkArrow val (mkSort 0)))))
+    let proof ← withLocalDeclD `applyClosure appTy fun apps => do
+      let wrapper ← wrapperContext input ready member (mkConst inlineName) apps loop.f
+      let body ← mkLambdaFVars #[apps] (← wrapper.validate writes packs)
+      let mut proof := mkAppN (mkConst ``Closing.Input.LineCalleeReady.forwardingSite)
+        #[init, input, member, ready, wrapper.program, wrapper.runtime, wrapper.ids, wrapper.globals,
+          wrapper.functions, d, args, suffix, free, body]
+      -- The program, target lookup, definition, extern exclusion, arity,
+      -- caller body and call operands are all checked by kernel reduction.
+      for _ in [:7] do
+        let .forallE _ t _ _ ← inferType proof | throwError "expected a forwarding condition"
+        let some (_, _, rhs) := t.eq? | throwError "expected a forwarding equality"
+        proof := mkApp proof (← mkEqRefl rhs)
+      instantiateMVars proof
+    discard <| hooks.addTheorem (ns ++ `forward) (← inferType proof) proof
+      "The caller refines its emitted code whenever its helper satisfies the stated contract."
+  return (ns ++ `forward, axioms)
+
+/-- Check the wrapper and its helper using one recording and one checked evaluation. -/
+def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified := do
+  let ns := certileanNamespace (← getEnv) f
+  let (axioms, kernelHeartbeats, costs) ← checkWith f target ns e fun hooks ctx loop input body => do
+    let g := loop.f
+    let member := loop.inputE
+    let inner := loop.refinesName.getPrefix
+    discard <| Module.addLineReady hooks ctx g loop.readyName member
+    discard <| Counted.certifyTails hooks loop (Counted.takesTails g body)
     let proof := mkConst loop.refinesName
     forallTelescope (← inferType proof) fun xs conclusion => do
       -- The roots theorem bundles the call refinement with the entry conditions.
-      let #[_, _, _, _, _, _, _, _, pointers, _] := xs
-        | throwError "unexpected closure loop premises"
+      -- Optional restart and result-shape premises follow the code pointers.
+      let some pointers := xs[8]?
+        | throwError "unexpected closure helper premises"
       unless conclusion.isAppOfArity ``ModuleEntryClosureSpinesRootsRefines 16 do
-        throwError "expected a closure loop with spine roots"
+        throwError "expected a closure helper with spine roots"
       let claim := mkProj ``And 1 (mkProj ``And 0 (mkProj ``And 0 (mkAppN proof xs)))
       let claimType ← inferType claim
       unless claimType.isAppOfArity ``ModuleEntryClosureSpinesRefinesTo 16 do
-        throwError "expected the loop call refinement"
+        throwError "expected the helper call refinement"
       let ready := mkConst (ns ++ `ready)
       let memberReady := mkConst loop.readyName
       let a := claimType.getAppArgs
       let code := mkApp (mkConst ``Closing.Input.code) input
-      let (init, writes, d, x) ← initializers code
-      let (functions, lookup, bodyReady) ← wrapperBodyReady input ready member memberReady
-        (mkConst (inner ++ `inline_closure)) a[15]! g writes
+      let (init, writes, d, suffix) ← initializers code
+      let inlineProof := mkConst (inner ++ `inline_closure)
+      let wrapper ← wrapperContext input ready member inlineProof a[15]! g
       let v := mkApp2 (mkConst ``LetDecl.value) (mkConst ``Purity.impure) d
       let (``LetValue.fap, #[_, _, args, _]) := (← Body.kernelWhnf v).getAppFnArgs
         | throwError "expected full application"
@@ -173,22 +297,44 @@ def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified
       let sameBase ← mkEqRefl (← mkAppM ``CertiLean.CompCert.V318.Concrete.Runtime.GeneratedCallee.baseContext #[top])
       -- Reuse the checked runtime and ownership policy, replacing the four
       -- loop-specific declaration arguments by the two checked inputs.
-      let rule := if writes == 0 then mkConst ``Closing.Input.LineCalleeReady.closureWrapper
-        else mkApp (mkConst ``Closing.Input.LineCalleeReady.scalarWrapper) init
-      let applied := mkAppN rule
-        (#[input, member, ready, memberReady] ++ a.extract 0 4 ++ a.extract 8 16 ++
-          #[claim, checked, functions, lookup, bodyReady, d, args, x, ← mkEqRefl code,
-            ← mkEqRefl v, sameBase, pointers])
-      let theoremValue ← mkLambdaFVars xs applied
+      let common := #[input, member, ready, memberReady] ++ a.extract 0 4 ++ a.extract 8 16 ++
+        #[claim, checked, wrapper.functions, wrapper.lookup]
+      let branches := (← Body.kernelWhnf suffix).isAppOf ``Code.cases
+      let theoremValue ← if branches then
+        let built := mkApp2 (mkConst ``Closing.Input.inlineHeader_build_eq) member inlineProof
+        caseProof common wrapper.profile wrapper.table init d args suffix (← mkEqRefl code)
+          (← mkEqRefl v) sameBase pointers built xs
+      else do
+        let (free, packs, x) ← packed suffix
+        let bodyReady ← wrapper.validate writes packs
+        let tail := if packs == 0 then #[x] else #[suffix, free]
+        let rule := if packs > 0 then mkApp (mkConst ``Closing.Input.LineCalleeReady.wrapperThen) init
+          else if writes == 0 then mkConst ``Closing.Input.LineCalleeReady.closureWrapper
+          else mkApp (mkConst ``Closing.Input.LineCalleeReady.scalarWrapper) init
+        mkLambdaFVars xs (mkAppN rule (common ++ #[bodyReady, d, args] ++ tail ++
+          #[← mkEqRefl code, ← mkEqRefl v, sameBase, pointers]))
       discard <| hooks.addTheorem (ns ++ `refines) (← inferType theoremValue) theoremValue
-        "The emitted wrapper calls its checked loop with the forwarded arguments."
-  let mark ← Mark.now
-  let axioms ← auditedAxioms (← names.get).toList
-  let audit ← StepCost.since mark "audit" []
+        "The emitted wrapper calls its checked helper with the forwarded arguments."
+      if branches then
+        if let some reached ← accumulatorRoots? (mkConst (ns ++ `refines)) then
+          discard <| hooks.addTheorem (ns ++ `refines_reached) (← inferType reached) reached
+            "The forwarded arguments and caller frame are roots of the reached heap."
+          addRootClaims hooks ns ``AccumulatorWrapperRootsRefines.onTrees
+      -- Reuse the accepted theorem so the kernel never rechecks the loop proof.
+      -- The room index comes from the loop's ModuleEntryClosureSpinesRefinesTo.
+      else if let some fits := Counted.roomFits? a[13]? then
+        let roots := if writes == 0 && (← Body.kernelWhnf suffix).isAppOf ``Code.return then ``ClosureWrapperRefines.roots
+          else ``ScalarWrapperRefines.roots
+        let wrapper := mkAppN (mkConst (ns ++ `refines)) xs
+        let arity ← mkEqRefl (← mkAppM ``Array.size #[args])
+        let reached ← mkAppM roots #[wrapper, fits, arity]
+        let value ← mkLambdaFVars xs reached
+        discard <| hooks.addTheorem (ns ++ `refines_reached) (← inferType value) value
+          "Ownership and count bounds follow from the forwarded roots and reached heap."
+        addRootClaims hooks ns ``ClosureWrapperRootsRefines.onTrees
   return {
     fragment := "counted", refines := ns ++ `refines, returns? := none,
-    totalReason? := some "The forwarded arguments must satisfy the closure loop entry conditions.",
-    axioms, kernelHeartbeats := ← beats.get, nodes,
-    costs := (← spent.get).2.push audit }
+    totalReason? := some "The loop requires entry conditions on forwarded values and any retained caller roots.",
+    axioms, kernelHeartbeats, nodes, costs }
 
 end CertiLean.Tactic.Certify.Forward

@@ -92,6 +92,7 @@ def dropsHeads : List Name :=
   [``CountedDropsContractModuleCallRefinesOver, ``CountedDropsModuleCallRefines,
     ``HeaderCountedDropsModuleCallRefines, ``Closing.Input.CountedDropsNatArithModuleCallRefines,
     ``HeaderCountedDropsNatArithModuleCallRefines,
+    `CertiLean.EndToEnd.Closing.Input.CountedDropsNatAbsCallRefines,
     ``Closing.Input.CountedDropsNatCallModuleCallRefines,
     `CertiLean.EndToEnd.Closing.Input.CountedDropsIntArithModuleCallRefines,
     `CertiLean.EndToEnd.Closing.Input.CountedDropsNatIntArithModuleCallRefines,
@@ -143,7 +144,8 @@ reads of a table of statics or once cells, whose statements unfold to
 `CountedStaticReachedRuns.of_drops` takes their proofs. They are declared in a module this one
 does not import. -/
 def markedHeads : List Name :=
-  [`CertiLean.EndToEnd.CountedMarkedIntArithTablesModuleCallRefines,
+  [`CertiLean.EndToEnd.CountedMarkedNatAbsTables,
+    `CertiLean.EndToEnd.CountedMarkedIntArithTablesModuleCallRefines,
     `CertiLean.EndToEnd.HeaderCountedMarkedIntArithTablesModuleCallRefines]
 
 /-- The module claims of `addReached` from the memories reached from an initial world with
@@ -404,7 +406,11 @@ def addReached (hooks : Module.Hooks) (refinesName : Name) (type : Expr) :
     throwError "{reachedName} exists already; certify adds it as the claim {refinesName} from the \
       reached memories"
   let heartbeats ← hooks.addTheorem reachedName reachedType value doc
-  return #[(reachedName, heartbeats)]
+  let claims := #[(reachedName, heartbeats)]
+  unless type.getAppFn.constName?.any reachedHeads.contains do return claims
+  let inputE := mkConst (refinesName.getPrefix ++ `input)
+  let foundE := mkApp (mkConst ``Closing.Input.emptyInitialWorld) inputE
+  return claims ++ (← Counted.addTrees hooks reachedName foundE ``CountedReachedRuns.allTreeRuns)
 
 /-- The claims of the function whose refinement theorem is `refinesName` (`f.certified.refines`),
 from the claim `type` of the contract route and its proof `proof`, documented by `doc`; `inputE`

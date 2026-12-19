@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.CountedCellInitial
+import CertiLean.Tactic.Header.IntBuilderFresh
 import CertiLean.Runtime.Contract.TablesCellInitial
 import CertiLean.Tactic.Certify.DropsInitialClaim
 import CertiLean.Tactic.Certify.WarmModule
@@ -103,7 +103,7 @@ def doc (ns f refinesName cellsName : Name) (atClaim : Bool) : String :=
 /-- `attempt`, the addition of a claim of the once cells of `f`, with half of the heartbeats left:
 its result, or `none` with the environment of before when it throws (a closed term with no
 meaning, an initializer that the call route rejects, a rejection by the kernel). -/
-def bounded (f : Name) (attempt : TermElabM Nat) : TermElabM (Option Nat) := do
+def bounded {α : Type} (f : Name) (attempt : TermElabM α) : TermElabM (Option α) := do
   let env ← getEnv
   let now ← IO.getNumHeartbeats
   let used := now - (← readThe Core.Context).initHeartbeats
@@ -267,7 +267,7 @@ def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List O
   if (← getEnv).contains cellsName then
     throwError "{cellsName} exists already; certify adds it as the claim {reachedName} at a \
       reached memory with the once cells stored"
-  let attempt : TermElabM Nat := do
+  let attempt : TermElabM (Nat × WarmModule.ClosedCells) := do
     let programE := mkConst (ns ++ `program)
     let cellsValue ← Once.cellsE reads
     let cells ← WarmModule.closedCells context ns reads inputE programE cellsValue
@@ -296,12 +296,26 @@ def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List O
     let body := ((← getConstInfo ``CountedClosedCellRuns).instantiateValueLevelParams!
       []).beta arguments
     unless body.isAppOfArity ``And 2 do throwError "unexpected CountedClosedCellRuns"
-    hooks.addTheorem cellsName type
+    let beats ← hooks.addTheorem cellsName type
       (mkApp4 (mkConst ``And.intro) (body.getArg! 0) (body.getArg! 1) initialProof
         cells.initializedE)
       (countedDoc ns context.f reachedName (ns ++ `cells))
-  return match ← bounded context.f attempt with
-    | some heartbeats => #[(cellsName, heartbeats)]
-    | none => #[]
+    return (beats, cells)
+  let some (beats, cells) ← bounded context.f attempt | return #[]
+  let costs := #[(cellsName, beats)]
+  -- Object-only builders admit a direct call from the memory after the cell stores.
+  -- Reuse the checked cell typing and representation proofs without repeating initialization.
+  let name := ns ++ `refines
+  unless kept[11]!.isConstOf ``UnsharedImageEntry do return costs
+  let fresh := ns ++ `refines_fresh
+  let some cost ← bounded context.f (do
+      let proof ← mkAppM ``IntBuilderCallRefines.freshCells
+        #[mkConst name, mkConst cellsName, ← mkEqRefl kept[1]!, cells.typedE,
+          cells.targetsE, ← mkEqRefl (mkConst ``Bool.true)]
+      hooks.addTheorem fresh (← inferType proof) proof
+        "Every fresh argument forest of the declared arity can be placed after the checked \
+          cell stores. The parameter binding and ABI casts hold, and the Clight call \
+          simulates every terminating source run.") | return costs
+  return costs.push (fresh, cost)
 
 end CertiLean.Tactic.Certify.ContractCells

@@ -676,7 +676,7 @@ kernel evaluation of `BodyModule.checkAt` on the search's witness with a hole at
 members are distinct.
 -/
 def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool := false)
-    (declarations : Array (Decl .impure) := #[]) :
+    (declarations : Array (Decl .impure) := #[]) (entryName? : Option Name := none) :
     TermElabM (Array (Name × Nat) × Bool × String × Bool) := do
   let ns := certileanNamespace (← getEnv) context.f
   let inputType := mkConst ``Closing.Input
@@ -689,7 +689,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool := 
   let (callees, calleeCosts) ← Module.addMembers hooks context header
   let mut costs : Array (Name × Nat) := calleeCosts
   let members : Array Module.Member :=
-    #[{ name := context.f, input := mkConst (ns ++ `input), ready := mkConst (ns ++ `ready),
+    #[{ name := entryName?.getD context.f, input := mkConst (ns ++ `input), ready := mkConst (ns ++ `ready),
         bodyReady := ns ++ `body_ready }] ++ callees
   let first := members[0]!
   -- The members with a self call in tail position (`SelfTail.tailCalls`). On the counted route

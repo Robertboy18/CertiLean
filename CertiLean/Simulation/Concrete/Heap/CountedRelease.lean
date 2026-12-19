@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Data.Release
+import CertiLean.Simulation.Concrete.Data.DecExternalCalls
 import CertiLean.Simulation.Concrete.Data.ReleaseMpz
 import CertiLean.Simulation.Concrete.Heap.Run
 
@@ -172,6 +173,246 @@ theorem countedDecReleaseRecursive
       nextExecution
   exact extend child
 
+/-- A checked decrement can use the inline release chain or the internal
+`lean_dec` of an unsigned conversion with an external heap helper. -/
+inductive _root_.CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CheckedRoute
+    (program : CheckedProgram) (header : Program.HeaderBoundary)
+    (ids : CtorReleaseHeaderClight.Identifiers) : ProjectionHeaderClight.Identifiers → Type where
+  | internal (release : GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate
+      LP64ClightContext.context header ids)
+      (layout : program.composites ids.projection.objectComposite =
+        some ids.projection.objectLayout) :
+      CheckedRoute program header ids ids.projection
+  | external {projectionIds : ProjectionHeaderClight.Identifiers}
+      (site : DecRef.CheckedSite program ids) (helper : DecRef.ExternalHeader program ids) :
+      CheckedRoute program header ids projectionIds
+
+/-- Recursive simulation of a single drop for either checked implementation.
+The continuation is shared, including the source release and reserved-block frame. -/
+theorem countedCheckedDecFreeableRecursiveOver
+    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {base : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {ids : CtorReleaseHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program (IsScalarRuntimeLayer.extend base))}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program (IsScalarRuntimeLayer.extend base)) → Prop}
+    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+    (checkedProgramInput : program.input = certified.program)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (route : DecRef.CheckedRoute program runtimeHeader ids projectionIds)
+    (includes : RefCountRuntimeLayer.Includes (IsScalarRuntimeLayer.extend base))
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program (IsScalarRuntimeLayer.extend base))
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    {objectId : FVarId}
+    {next : Code .impure}
+    {headroom : Nat}
+    {fact nextFact : Runtime.State → Prop}
+    (heapCase :
+      ∀ {reservedBlocks : Block → Prop} {allocation : BlockAllocation}
+        {source : Runtime.State} {memory : Memory.State} {address : SourceAddress}
+        {object : Runtime.HeapObject},
+        AllocationStateRelation projectionIds reservedBlocks allocation source memory →
+          fact source → extra allocation source memory →
+            source.read objectId = some (.heap address) → source.heap address = some object →
+              object.header.references.Final →
+                ∃ heapFields, Freeable allocation source memory heapFields address object)
+    (transport :
+      ∀ {source later : Runtime.State} {value : Runtime.Value},
+        fact source → source.read objectId = some value →
+          CertiLean.Runtime.ReferenceDecrement value 1 true false none source later →
+            nextFact later)
+    (extraDecrement : KeepsDecrement extra)
+    (extraRelease : KeepsRelease extra)
+    (extraPreserve : KeepsPreserveTarget extra)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
+        (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation next
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
+      (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation (.dec objectId 1 true false none next)
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
+    targetMemory sourceState located counts holds extraHolds sourceTyped rootExtension rootFrame
+    sourceExecution
+  obtain ⟨value, laterState, valueRead, decrementStep, nextExecution⟩ :=
+    (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp sourceExecution
+  have laterHolds := transport holds valueRead (decrementRefinement.decrement decrementStep)
+  have allocationAvoids : allocation.embedding.Avoids reserved :=
+    rootExtension.avoids rootAvoids fun block isReserved =>
+      Nat.lt_of_lt_of_le (reservedValid block isReserved) rootBelow
+  by_cases shared :
+      ∃ address object references, value = .heap address ∧
+        sourceState.heap address = some object ∧
+          object.header.references = .singleThreaded references ∧ 1 < references
+  · obtain ⟨address, object, references, rfl, lookup, single, above⟩ := shared
+    have countsAbove :
+        CountsAbove (fun y => if y.name = objectId.name then 1 else 0) sourceState := by
+      intro fvarId other positive read
+      by_cases equal : fvarId.name = objectId.name
+      · obtain rfl : fvarId = objectId := by
+          cases fvarId
+          cases objectId
+          cases equal
+          rfl
+        obtain rfl : other = address :=
+          CertiLean.Runtime.Value.heap.inj (Option.some.inj (read.symm.trans valueRead))
+        exact ⟨object, references, lookup, single, by simpa using above⟩
+      · simp [equal] at positive
+    cases route
+    case' internal release objectLayout =>
+      obtain ⟨_, _, extension, childLocated, laterCounts, _, laterTyped, callFrame, keeps, extend⟩ :=
+        exists_nonfinalDecStep (certified := certified)
+          (executionContinuation := executionContinuation)
+          (floor := fun y => if y.name = objectId.name then 1 else 0) decrementRefinement
+          checkedProgramInput release objectLayout namesNodup functionNames (by simp) located
+          counts countsAbove sourceTyped valueRead decrementStep
+    case' external site helper =>
+      obtain ⟨_, _, extension, childLocated, laterCounts, _, laterTyped, callFrame, keeps, extend⟩ :=
+        exists_nonfinalDecStepWith (lowered := lowered)
+          (executionContinuation := executionContinuation)
+          (floor := fun y => if y.name = objectId.name then 1 else 0)
+          decrementRefinement site
+          (fun valid count above written =>
+            helper.shared (IsScalarRuntimeLayer.includes_extend base) includes
+              valid count above written)
+          namesNodup functionNames (by simp) located counts countsAbove sourceTyped
+          valueRead decrementStep
+    all_goals
+      obtain ⟨child⟩ :=
+        nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
+          laterCounts laterHolds (keeps extra extraDecrement extraPreserve extraHolds) laterTyped
+          (rootExtension.trans extension)
+          (rootFrame.trans
+            (callFrame reserved
+              (fun block member => rootFrame.validBlock (reservedValid block member))
+              allocationAvoids))
+          nextExecution
+      exact extend child
+  · obtain ⟨heapFields, cascadeValue⟩ :
+        ∃ heapFields : Nat, ∀ address, value = .heap address →
+          ∃ object,
+            sourceState.heap address = some object ∧
+              (((object.header.references = .uncounted ∨ object.header.references = .stuck) ∨
+                  ∃ references, object.header.references = .multiThreaded (references + 2)) ∨
+                object.header.references.Final ∧
+                  Freeable allocation sourceState targetMemory heapFields address object) := by
+      by_cases isHeap : ∃ address, value = .heap address
+      · obtain ⟨address, rfl⟩ := isHeap
+        obtain ⟨object, lookup⟩ : ∃ object, sourceState.heap address = some object := by
+          cases decrementRefinement.decrement decrementStep with
+          | genericHeap _ synchronous =>
+              cases synchronous with
+              | tail step _ =>
+                  cases step with
+                  | uncounted found _ | nonfinal found _ | final found _ _ => exact ⟨_, found⟩
+        obtain kept | ⟨references, kind⟩ :
+            (object.header.references = .uncounted ∨ object.header.references = .stuck) ∨
+              ∃ references,
+                object.header.references = .singleThreaded references ∨
+                  object.header.references = .multiThreaded references := by
+          cases object.header.references with
+          | uncounted => exact .inl (.inl rfl)
+          | stuck => exact .inl (.inr rfl)
+          | singleThreaded references => exact .inr ⟨references, .inl rfl⟩
+          | multiThreaded references => exact .inr ⟨references, .inr rfl⟩
+        · exact ⟨0, fun _ equal => by
+            cases equal
+            exact ⟨object, lookup, .inl (.inl kept)⟩⟩
+        have positive : references ≠ 0 := by
+          rintro rfl
+          obtain ⟨_, _, encodes⟩ := (counts address object lookup).1
+          rcases kind with single | multi
+          · rw [single] at encodes
+            exact Nat.lt_irrefl 0 encodes.1
+          · rw [multi] at encodes
+            exact Nat.lt_irrefl 0 encodes.1
+        rcases Nat.lt_or_ge 1 references with above | atMost
+        · rcases kind with single | multi
+          · exact absurd ⟨address, object, references, rfl, lookup, single, above⟩ shared
+          · obtain ⟨count, rfl⟩ : ∃ count, references = count + 2 := ⟨references - 2, by omega⟩
+            exact ⟨0, fun _ equal => by
+              cases equal
+              exact ⟨object, lookup, .inl (.inr ⟨count, multi⟩)⟩⟩
+        obtain rfl : references = 1 := by omega
+        have final : object.header.references.Final := by
+          rcases kind with single | multi
+          · rw [single]
+            exact .singleThreaded
+          · rw [multi]
+            exact .multiThreaded
+        obtain ⟨heapFields, freeable⟩ :=
+          heapCase located.entry.invariant.state.runtime holds extraHolds valueRead lookup final
+        exact ⟨heapFields, fun _ equal => by
+          cases equal
+          exact ⟨object, lookup, .inr ⟨final, freeable⟩⟩⟩
+      · exact ⟨0, fun address equal => absurd ⟨address, equal⟩ isHeap⟩
+    cases route
+    case' internal release objectLayout =>
+      obtain ⟨_, _, extension, childLocated, laterCounts, _, laterTyped, callFrame, keeps, extend⟩ :=
+        exists_finalDecStep (certified := certified)
+          (executionContinuation := executionContinuation) (floor := fun _ => 0)
+          decrementRefinement checkedProgramInput release includes objectLayout namesNodup
+          functionNames located counts (CountsAbove.zero sourceState) sourceTyped valueRead
+          decrementStep cascadeValue
+    case' external site helper =>
+      obtain ⟨_, _, extension, childLocated, laterCounts, _, laterTyped, callFrame, keeps, extend⟩ :=
+        exists_finalDecStepWith (lowered := lowered)
+          (executionContinuation := executionContinuation) (floor := fun _ => 0)
+          decrementRefinement site
+          (fun valid count =>
+            helper.retained (IsScalarRuntimeLayer.includes_extend base) includes
+              valid count (by decide))
+          (fun locals temps {_ _ _ _} valid count cold nonzero frontier drop =>
+            helper.released (IsScalarRuntimeLayer.includes_extend base) includes
+              valid count cold nonzero frontier drop locals temps)
+          namesNodup functionNames located counts (CountsAbove.zero sourceState)
+          sourceTyped valueRead decrementStep cascadeValue
+    all_goals
+      obtain ⟨child⟩ :=
+        nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
+          laterCounts laterHolds
+          (keeps extra extraDecrement extraRelease extraPreserve extraHolds) laterTyped
+          (rootExtension.trans extension)
+          (rootFrame.trans
+            (callFrame reserved
+              (fun block member => rootFrame.validBlock (reservedValid block member))
+              allocationAvoids))
+          nextExecution
+      exact extend child
+
 /--
 **The checked decrement of the counted route, split at run time, with one further entry premise
 `extra`.** A nonpersistent single decrement `dec x 1 true false none`, emitted as `lean_dec(x)`,
@@ -273,124 +514,9 @@ theorem countedCheckedDecFreeableRecursiveWith
       sourceResult resultRelation (.dec objectId 1 true false none next)
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
-    targetMemory sourceState located counts holds extraHolds sourceTyped rootExtension rootFrame
-    sourceExecution
-  obtain ⟨value, laterState, valueRead, decrementStep, nextExecution⟩ :=
-    (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp sourceExecution
-  have laterHolds := transport holds valueRead (decrementRefinement.decrement decrementStep)
-  have allocationAvoids : allocation.embedding.Avoids reserved :=
-    rootExtension.avoids rootAvoids fun block isReserved =>
-      Nat.lt_of_lt_of_le (reservedValid block isReserved) rootBelow
-  by_cases shared :
-      ∃ address object references, value = .heap address ∧
-        sourceState.heap address = some object ∧
-          object.header.references = .singleThreaded references ∧ 1 < references
-  · obtain ⟨address, object, references, rfl, lookup, single, above⟩ := shared
-    have countsAbove :
-        CountsAbove (fun y => if y.name = objectId.name then 1 else 0) sourceState := by
-      intro fvarId other positive read
-      by_cases equal : fvarId.name = objectId.name
-      · obtain rfl : fvarId = objectId := by
-          cases fvarId
-          cases objectId
-          cases equal
-          rfl
-        obtain rfl : other = address :=
-          CertiLean.Runtime.Value.heap.inj (Option.some.inj (read.symm.trans valueRead))
-        exact ⟨object, references, lookup, single, by simpa using above⟩
-      · simp [equal] at positive
-    obtain ⟨_, _, extension, childLocated, laterCounts, _, laterTyped, callFrame, keeps, extend⟩ :=
-      exists_nonfinalDecStep (certified := certified)
-        (executionContinuation := executionContinuation)
-        (floor := fun y => if y.name = objectId.name then 1 else 0) decrementRefinement
-        checkedProgramInput release objectLayout namesNodup functionNames (by simp) located
-        counts countsAbove sourceTyped valueRead decrementStep
-    obtain ⟨child⟩ :=
-      nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
-        laterCounts laterHolds (keeps extra extraDecrement extraPreserve extraHolds) laterTyped
-        (rootExtension.trans extension)
-        (rootFrame.trans
-          (callFrame reserved
-            (fun block member => rootFrame.validBlock (reservedValid block member))
-            allocationAvoids))
-        nextExecution
-    exact extend child
-  · obtain ⟨heapFields, cascadeValue⟩ :
-        ∃ heapFields : Nat, ∀ address, value = .heap address →
-          ∃ object,
-            sourceState.heap address = some object ∧
-              (((object.header.references = .uncounted ∨ object.header.references = .stuck) ∨
-                  ∃ references, object.header.references = .multiThreaded (references + 2)) ∨
-                object.header.references.Final ∧
-                  Freeable allocation sourceState targetMemory heapFields address object) := by
-      by_cases isHeap : ∃ address, value = .heap address
-      · obtain ⟨address, rfl⟩ := isHeap
-        obtain ⟨object, lookup⟩ : ∃ object, sourceState.heap address = some object := by
-          cases decrementRefinement.decrement decrementStep with
-          | genericHeap _ synchronous =>
-              cases synchronous with
-              | tail step _ =>
-                  cases step with
-                  | uncounted found _ | nonfinal found _ | final found _ _ => exact ⟨_, found⟩
-        obtain kept | ⟨references, kind⟩ :
-            (object.header.references = .uncounted ∨ object.header.references = .stuck) ∨
-              ∃ references,
-                object.header.references = .singleThreaded references ∨
-                  object.header.references = .multiThreaded references := by
-          cases object.header.references with
-          | uncounted => exact .inl (.inl rfl)
-          | stuck => exact .inl (.inr rfl)
-          | singleThreaded references => exact .inr ⟨references, .inl rfl⟩
-          | multiThreaded references => exact .inr ⟨references, .inr rfl⟩
-        · exact ⟨0, fun _ equal => by
-            cases equal
-            exact ⟨object, lookup, .inl (.inl kept)⟩⟩
-        have positive : references ≠ 0 := by
-          rintro rfl
-          obtain ⟨_, _, encodes⟩ := (counts address object lookup).1
-          rcases kind with single | multi
-          · rw [single] at encodes
-            exact Nat.lt_irrefl 0 encodes.1
-          · rw [multi] at encodes
-            exact Nat.lt_irrefl 0 encodes.1
-        rcases Nat.lt_or_ge 1 references with above | atMost
-        · rcases kind with single | multi
-          · exact absurd ⟨address, object, references, rfl, lookup, single, above⟩ shared
-          · obtain ⟨count, rfl⟩ : ∃ count, references = count + 2 := ⟨references - 2, by omega⟩
-            exact ⟨0, fun _ equal => by
-              cases equal
-              exact ⟨object, lookup, .inl (.inr ⟨count, multi⟩)⟩⟩
-        obtain rfl : references = 1 := by omega
-        have final : object.header.references.Final := by
-          rcases kind with single | multi
-          · rw [single]
-            exact .singleThreaded
-          · rw [multi]
-            exact .multiThreaded
-        obtain ⟨heapFields, freeable⟩ :=
-          heapCase located.entry.invariant.state.runtime holds extraHolds valueRead lookup final
-        exact ⟨heapFields, fun _ equal => by
-          cases equal
-          exact ⟨object, lookup, .inr ⟨final, freeable⟩⟩⟩
-      · exact ⟨0, fun address equal => absurd ⟨address, equal⟩ isHeap⟩
-    obtain ⟨_, _, extension, childLocated, laterCounts, _, laterTyped, callFrame, keeps, extend⟩ :=
-      exists_finalDecStep (certified := certified)
-        (executionContinuation := executionContinuation) (floor := fun _ => 0)
-        decrementRefinement checkedProgramInput release includes objectLayout namesNodup
-        functionNames located counts (CountsAbove.zero sourceState) sourceTyped valueRead
-        decrementStep cascadeValue
-    obtain ⟨child⟩ :=
-      nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated
-        laterCounts laterHolds
-        (keeps extra extraDecrement extraRelease extraPreserve extraHolds) laterTyped
-        (rootExtension.trans extension)
-        (rootFrame.trans
-          (callFrame reserved
-            (fun block member => rootFrame.validBlock (reservedValid block member))
-            allocationAvoids))
-        nextExecution
-    exact extend child
+  exact countedCheckedDecFreeableRecursiveOver (certified := certified)
+    decrementRefinement checkedProgramInput (.internal release objectLayout) includes namesNodup
+    functionNames heapCase transport extraDecrement extraRelease extraPreserve nextRecursive
 
 /--
 **The checked decrement of a big number on the counted route.**

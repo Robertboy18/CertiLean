@@ -303,6 +303,10 @@ structure BodyProfile (program : CheckedProgram) (runtime : Runtime.Interface)
   `ByteArray.decidableLT` (used by
   `ByteArrayOp.checkCall`). -/
   byteArrayCalls : Option (PLift ((program.input.definitions.map Prod.fst).Nodup)) := none
+  /-- A checked scalar wrapper using the external reference-count helper. -/
+  mixedDec : Option (PLift (∃ ids : CtorReleaseHeaderClight.Identifiers,
+    IsScalarRuntimeLayer.Includes runtime ∧ RefCountRuntimeLayer.Includes runtime ∧
+    DecRef.CheckedSite program ids ∧ DecRef.ExternalHeader program ids)) := none
 
 /-! ## The witness -/
 
@@ -1006,7 +1010,7 @@ def BodyModule.checkAtWith
       | .dec _ count check persistent objects rest =>
           (persistent && profile.decrement.isSome ||
             drops && counted && !persistent && count == 1 && check && objects.isNone &&
-              profile.release.isSome && profile.decrement.isSome ||
+              (profile.release.isSome || profile.mixedDec.isSome) && profile.decrement.isSome ||
             drops && counted && !persistent && count == 1 && objects.isNone &&
               profile.counts.isSome && profile.decrementHeader.isSome &&
                 profile.decrement.isSome) &&
@@ -2132,10 +2136,14 @@ theorem BodyModule.checkAtWith_sound
               at persistent_eq count_eq objects_eq
             subst persistent_eq count_eq check_eq objects_eq
             obtain ⟨⟨decrementRefinement⟩, _⟩ := Option.isSome_iff_exists.mp decrement
-            obtain ⟨⟨base, ids, runtime_eq, includes, ⟨certificate⟩, projectionIds_eq,
-              objectLayout⟩, _⟩ := Option.isSome_iff_exists.mp release
-            exact .checkedDec allowed counted_eq runtime_eq includes certificate projectionIds_eq
-              objectLayout decrementRefinement nextReady
+            rcases release with release | mixed
+            · obtain ⟨⟨base, ids, runtime_eq, includes, ⟨certificate⟩, projectionIds_eq,
+                objectLayout⟩, _⟩ := Option.isSome_iff_exists.mp release
+              exact .checkedDec allowed counted_eq runtime_eq includes certificate projectionIds_eq
+                objectLayout decrementRefinement nextReady
+            · obtain ⟨⟨ids, scalar, includes, site, helper⟩, _⟩ := Option.isSome_iff_exists.mp mixed
+              exact .mixedDec allowed counted_eq (IsScalarRuntimeLayer.extend_eq_of_includes scalar).symm
+                includes site helper decrementRefinement nextReady
           · simp only [Bool.not_eq_true', beq_iff_eq, Option.isNone_iff_eq_none]
               at persistent_eq count_eq objects_eq
             subst persistent_eq count_eq objects_eq

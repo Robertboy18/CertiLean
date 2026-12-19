@@ -56,6 +56,8 @@ of the module system, by the passes after `saveMono`, reading the closed terms o
 module's IR does) into certify's own compilation of the module and into the module's environment,
 and rejects when the two link different functions; the provenance checks of the record phase
 (`Provenance.rejection?`, `moduleDifference?`) then range over the declarations of the module alone.
+A conditional once reader also gets a second decision when its initializer only forwards
+to a single missing imported helper. Keep that link only if the proof now includes publication.
 Each step of the second decision runs under a limit of heartbeats (`--linked-heartbeats <n>`, in
 thousands, default 200000, 0 for no limit): a step that reaches it ends the second decision. The
 second verdict is kept only when it certifies (under `--timings`, the standard error gets `certify:
@@ -330,7 +332,7 @@ structure Arguments where
   those of other batches, so the default takes a batch to a few hundred declarations. -/
   groundBatch : Nat := 256
   /-- The limit of heartbeats, in thousands as the option `maxHeartbeats`, of each step of the
-  second decision of a rejected function with the functions of other modules linked
+  second decision of a function with the functions of other modules linked
   (`--linked-heartbeats <n>`; 0 is no limit): a step that reaches it ends that decision, and the
   function keeps its first verdict. Without a limit one such decision took 1,074 s
   (`Std.ExtTreeSet.erase`) and was rejected. -/
@@ -1480,35 +1482,43 @@ def run (arguments : Arguments) : IO UInt32 := do
         let some message := runtimeException? error | throw error
         copied.set copiedBefore
         pure (.rejected (runtimeRejection name message), certifying)
-    -- A rejected function that calls functions of other modules: decided again from the same
-    -- environment with those functions linked into its C file (`generateVerdict`), and that
-    -- verdict kept when it certifies.
+    -- A conditional reader is worth retrying when the only missing helper
+    -- is the one called by its initializer. Keep the local proof unless the
+    -- linked proof establishes the actual publication sequence.
+    let tryLink := match verdict with
+      | .rejected _ => !others.isEmpty
+      | .certified c => others.size == 1 && c.publicationHelper?.any (others.contains ·)
+    let acceptLink (c : Certified) := match verdict with
+      | .rejected _ => true
+      | .certified _ => c.refines == ns ++ `refines_published_static ||
+          c.refines == ns ++ `refines_published_tagged || c.refines == ns ++ `refines_published_array
     let linkedRef ← IO.mkRef (#[] : Array Name)
-    let (verdict, env, linked) : Verdict × Option Environment × Array Name ← match verdict with
-      | .certified _ => pure (verdict, env, #[])
-      | .rejected _ => if others.isEmpty then pure (verdict, env, #[]) else do
-          let copiedAfter ← copied.get
-          let adaptedAfter ← adapted.get
-          copied.set copiedBefore
-          adapted.modify (·.erase name)
-          let second ← try
-              some <$> decideFunction
-                { context with maxHeartbeats := arguments.linkedHeartbeats * 1000 } moduleEnv
-                provenance certifying copied adapted existing name (some (linkedRef, linkSource))
-            catch error =>
-              if (runtimeException? error).isNone then throw error
-              pure none
-          match second with
-          | some (.certified certified, linkedEnv) =>
-              pure (.certified certified, linkedEnv, ← linkedRef.get)
-          | _ =>
-              if arguments.timings then
-                if let some (.rejected { phase, reason, .. }, _) := second then
-                  IO.eprintln s!"certify: {name} with the linked functions of other modules: \
-                    {phase}: {reason}"
-              copied.set copiedAfter
-              adapted.set adaptedAfter
-              pure (verdict, env, #[])
+    let (verdict, env, linked) : Verdict × Option Environment × Array Name ←
+      if !tryLink then pure (verdict, env, #[]) else do
+        let copiedAfter ← copied.get
+        let adaptedAfter ← adapted.get
+        copied.set copiedBefore
+        adapted.modify (·.erase name)
+        let second ← try
+            some <$> decideFunction
+              { context with maxHeartbeats := arguments.linkedHeartbeats * 1000 } moduleEnv
+              provenance certifying copied adapted existing name (some (linkedRef, linkSource))
+          catch error =>
+            if (runtimeException? error).isNone then throw error
+            pure none
+        let accepted := second.filter fun (result, _) => match result with
+          | .certified c => acceptLink c
+          | .rejected _ => false
+        match accepted with
+        | some (result, linkedEnv) => pure (result, linkedEnv, ← linkedRef.get)
+        | none =>
+            if arguments.timings then
+              if let some (.rejected { phase, reason, .. }, _) := second then
+                IO.eprintln s!"certify: {name} with the linked functions of other modules: \
+                  {phase}: {reason}"
+            copied.set copiedAfter
+            adapted.set adaptedAfter
+            pure (verdict, env, #[])
     certifying := env
     for certificate in existing do
       let suffix := certificateSuffix ns certificate

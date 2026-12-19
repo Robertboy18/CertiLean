@@ -542,6 +542,51 @@ def warmBigLetsModule (P : List (Decl .impure)) (reads : List Name) : Bool :=
     | .code code => warmBigLets P reads (countedDecIds code ++ countedCallIds P code) code
     | _ => true
 
+/-- Check a single counted fragment, including a suffix whose caller is outside
+the declaration table. Only the bindings in this fragment need numeric facts. -/
+theorem warmBigLets_bigLet {P : List (Decl .impure)} {reads : List Name}
+    {code : Code .impure} {drops : List FVarId}
+    (test : warmBigLets P reads drops code = true)
+    {stored : Name → Option CertiLean.Runtime.Value}
+    (storedReads : ∀ name, (stored name).isSome = true → name ∈ reads) :
+    ∀ R : Source.CallRel (CertiLean.Runtime.model
+        ((Source.Model.prims.withWarmCells stored).withPartialApply (GlobalInfo.ofDecls P))),
+      (∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall
+          (rt := CertiLean.Runtime.model
+            ((Source.Model.prims.withWarmCells stored).withPartialApply (GlobalInfo.ofDecls P)))
+          P ((Source.Model.prims.withWarmCells stored).withPartialApply (GlobalInfo.ofDecls P)).call
+          Source.Model.enter Source.Model.leave name arguments state finalState result) →
+      ∀ declaration ∈ ContractLine.countedLets code,
+          CertiLean.Runtime.BigLet
+            { (Source.Model.prims.withWarmCells stored).withPartialApply (GlobalInfo.ofDecls P) with
+              call := R }
+            drops declaration := by
+  intro R closed declaration found
+  simp only [warmBigLets, Bool.and_eq_true] at test
+  have unread := List.all_eq_true.mp test.2 declaration found
+  simp only [Bool.or_eq_true] at unread
+  rcases unread with fresh | unread
+  · exact CertiLean.Runtime.BigLet.of_fresh fun objectId member =>
+      of_decide_eq_true (List.all_eq_true.mp fresh objectId member)
+  · rcases countedBigLets_sound test.1 declaration found with fresh | big | ⟨_, _, _, named⟩
+    · exact CertiLean.Runtime.BigLet.of_fresh fresh
+    · refine CertiLean.Runtime.BigLet.of_bigCalls rfl closed big ?_
+      intro name arguments called values source later result step bounded _ heap
+      rw [called] at unread
+      have other : stored name = none := by
+        cases stored_eq : stored name with
+        | none => rfl
+        | some _ =>
+            have mem := storedReads name (by rw [stored_eq]; rfl)
+            exact absurd mem (by simpa using unread)
+      have primitive : Source.Model.prims.call name values source later result := by
+        have warmStep :
+            (Source.Model.prims.withWarmCells stored).call name values source later result := step
+        rwa [CertiLean.Runtime.Primitives.withWarmCells_call_other other] at warmStep
+      exact Source.Model.Prim.bigAt primitive bounded heap
+    · cases named
+
 /-- **The `let`s of a module that passes `warmBigLetsModule` evaluate to big numbers over the warm
 reads.** Over the source primitives whose calls of the names with a stored value in `stored`
 answer the warm read (`Primitives.withWarmCells`), with the partial applications at the arities of
@@ -573,29 +618,7 @@ theorem warmBigLetsModule_bigLet {P : List (Decl .impure)} {reads : List Name}
   intro R closed d member code value_eq declaration found
   have test := List.all_eq_true.mp checked d member
   rw [value_eq] at test
-  simp only [warmBigLets, Bool.and_eq_true] at test
-  have unread := List.all_eq_true.mp test.2 declaration found
-  simp only [Bool.or_eq_true] at unread
-  rcases unread with fresh | unread
-  · exact CertiLean.Runtime.BigLet.of_fresh fun objectId member =>
-      of_decide_eq_true (List.all_eq_true.mp fresh objectId member)
-  · rcases countedBigLets_sound test.1 declaration found with fresh | big | ⟨_, _, _, named⟩
-    · exact CertiLean.Runtime.BigLet.of_fresh fresh
-    · refine CertiLean.Runtime.BigLet.of_bigCalls rfl closed big ?_
-      intro name arguments called values source later result step bounded _ heap
-      rw [called] at unread
-      have other : stored name = none := by
-        cases stored_eq : stored name with
-        | none => rfl
-        | some _ =>
-            have mem := storedReads name (by rw [stored_eq]; rfl)
-            exact absurd mem (by simpa using unread)
-      have primitive : Source.Model.prims.call name values source later result := by
-        have warmStep :
-            (Source.Model.prims.withWarmCells stored).call name values source later result := step
-        rwa [CertiLean.Runtime.Primitives.withWarmCells_call_other other] at warmStep
-      exact Source.Model.Prim.bigAt primitive bounded heap
-    · cases named
+  exact warmBigLets_bigLet test storedReads R closed declaration found
 
 /-- `ClightCallRunAtWarm` holds at every weaker result predicate. -/
 theorem ClightCallRunAtWarm.mono

@@ -79,7 +79,11 @@ It checks string objects against their UTF-8 bytes and header fields. Comparison
 unsigned lexicographic byte order. Slice comparisons check both tagged offsets and the
 length against both byte arrays. Exclusive append grows the destination when needed,
 copies the old bytes, frees the old allocation and uses `stringAppendMemory` for the suffix.
-Shared append is outside the model. String and slice hashes use the runtime's
+[Character push](../CertiLean/Runtime/Contract/StringPush.lean) accepts a Unicode scalar
+and a string with count one. It checks capacity, writes the scalar's UTF-8 bytes and
+terminator and updates both lengths. `StringPush.result_rep` proves the resulting string
+for in-place writes and growth. Shared append and shared push remain outside the model.
+String and slice hashes use the runtime's
 64-bit hash on the selected UTF-8 bytes. Replay checks the canonical decimal representation of large
 natural literals. The [numeric model](../CertiLean/EndToEnd/ReplayNat.lean) gives large signed
 and unsigned results a fresh block with a reference count, an MPZ tag and a variable-length

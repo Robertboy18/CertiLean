@@ -7,7 +7,7 @@ import CertiLean.EndToEnd.Closing.ArrayReached
 import CertiLean.EndToEnd.Closing.CountedInitial
 import CertiLean.EndToEnd.Closing.CountedReachedInitial
 import CertiLean.EndToEnd.Closing.HeaderShapedReached
-import CertiLean.EndToEnd.Closing.ShapedReached
+import CertiLean.EndToEnd.Closing.TableLayout
 import CertiLean.Tactic.Certify.Decision
 
 /-!
@@ -45,6 +45,29 @@ namespace CertiLean.Tactic.Certify.ShapedReached
 
 open Lean Meta
 open CertiLean.CompCert.V318.Concrete.Runtime
+
+/-- Add the checked typed layout corollary alongside the general typed claim.
+The single-body and module proofs choose their own argument map to Clight. -/
+def addLayout? (name principal : Name) : MetaM (Option (Name × KernelCost)) := do
+  let some info := (← getEnv).find? principal | return none
+  let some head := info.type.consumeMData.getAppFn.constName? | return none
+  let recursive := [``TableTypedModuleCallRefines, ``CountedTableTypedCallRefines,
+    ``CountedTableTypedModuleCallRefines, ``CertiLean.EndToEnd.HeaderContractTypedCallRefines].contains head
+  unless recursive || [``TypedModuleCallRefines, ``CountedTypedCallRefines,
+      ``CountedTypedModuleCallRefines].contains head do return none
+  let (proof, layout, lemma) ← if recursive then do
+      let reached ← mkAppM (head ++ `reachedRuns) #[mkConst principal]
+      let proof ← mkAppM ``CertiLean.EndToEnd.CountedReachedRuns.onTableInputs #[reached]
+      pure (proof, "TableInputs.layout", "TableInputs.ofTypes")
+    else do
+      let proof ← mkAppM (head ++ `layoutRuns) #[mkConst principal]
+      pure (proof, "TypedInputs.layout", "TypedInputs.represents")
+  let type ← instantiateMVars (← inferType proof)
+  let cost ← addTheorem name type proof
+    s!"The typed claim `{principal}` on reached memories at arguments built by \
+      `Runtime.{layout}` without a representation premise. The layout proof \
+      `Runtime.{lemma}` supplies it from the constructor choices and fields."
+  return some (name, cost)
 
 /-- The heads of the shaped counted claims, each with the corollary `reachedRuns`. -/
 def heads : List Name :=

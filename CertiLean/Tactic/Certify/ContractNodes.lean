@@ -99,6 +99,17 @@ def loweredMember (input : Expr) (identifier : Clight.Ident) (definition : Cligh
   return mkAppN (mkConst ``Closing.Input.lowered_mem)
     #[input, quote identifier, quote definition, found]
 
+/-- A checked membership in the LP64 header, retaining only definitions
+absent from the lowered unit when the input uses a filtered header. -/
+def headerMember (input : Expr) (symbol : Clight.Ident) (definition : Clight.GlobDef) :
+    MetaM Expr := do
+  let unfiltered ← isDefEq (mkApp (mkConst ``Closing.Input.filtered) input) (mkConst ``Bool.false)
+  return mkAppN (mkConst (if unfiltered then ``Closing.Input.header_mem
+      else ``Closing.Input.header_mem_of_kept))
+    #[input, quote symbol, quote definition, ← mkEqRefl (mkConst ``Bool.false),
+      ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (mkConst ``Clight.GlobDef)
+        (quote definition)), ← mkEqRefl (mkConst ``Bool.false)]
+
 /-- The proof of `(unbox, lean_unbox) ∈ input.program.input.definitions` for the external
 `lean_unbox` of the LP64 header (`RuntimeHeaderClight.externalFundef` at
 `Contract.unboxEntry.spec`) at the identifier `unbox` of an input with `inlineClosure = false`:
@@ -109,12 +120,7 @@ the lookup and the last premise by `Eq.refl`. -/
 def unboxHeaderMember (input : Expr) (unbox : Clight.Ident) : MetaM Expr := do
   let definition : Clight.GlobDef := .function (RuntimeHeaderClight.externalFundef
     LP64ClightContext.context CompCert.V318.Concrete.Runtime.Contract.unboxEntry.spec)
-  let unfiltered ← isDefEq (mkApp (mkConst ``Closing.Input.filtered) input) (mkConst ``Bool.false)
-  return mkAppN (mkConst (if unfiltered then ``Closing.Input.header_mem
-      else ``Closing.Input.header_mem_of_kept))
-    #[input, quote unbox, quote definition, ← mkEqRefl (mkConst ``Bool.false),
-      ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (mkConst ``Clight.GlobDef)
-        (quote definition)), ← mkEqRefl (mkConst ``Bool.false)]
+  headerMember input unbox definition
 
 /-- The proof of `Contract.NatComparison.UnboxMember input.program unbox`, the `lean_unbox` that
 the lowered `lean_scalar_to_int` calls: under the LP64 header (not `inline`),

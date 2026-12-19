@@ -299,6 +299,52 @@ private def closure (p : CheckedProgram) (ef : Clight.ExternalFunction) (b : Blo
     else none
   else none
 
+/-- The constructor tag setter is already a dispatcher call. Its two arguments
+exclude the other scalar setters, and the packed-header assignment determines
+the complete successor memory. -/
+theorem setTagEffect {p : CheckedProgram} {m out : Memory.State} {b : Block} {tag : UInt32}
+    (fit : tag.toNat < 256)
+    (write : Memory.assign p.composites ProjectionHeaderClight.signedIntType m b
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int tag) out) :
+    Effect (dispatcher p) (ScalarSetRuntimeLayer.setTagExternal ctx)
+      [.pointer b Offset.zero, .int tag] m (.undefined, out) := by
+  refine ⟨⟨(), externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inr
+    (.inl (.setTag fit rfl rfl rfl rfl write))))))⟩, ?_⟩
+  intro t v m' other
+  let args := [Value.pointer b Offset.zero, Value.int tag]
+  let ef := ScalarSetRuntimeLayer.setTagExternal ctx
+  have unique {r : Runtime.Interface} {tr : r.Trace}
+      (call : ClosureRuntimeLayer.Call r ef args m tr v m' ∨
+        ConstructorRuntimeLayer.Call r p dispatcherIds ef args m tr v m' ∨
+        ScalarBoxingRuntimeLayer.Call r ef args m tr v m' ∨
+        IsScalarRuntimeLayer.Call r ef args m tr v m' ∨
+        ScalarSetRuntimeLayer.Call r p ef args m tr v m') :
+      v = Value.undefined ∧ m' = out := by
+    unfold ef args at call
+    rcases call with h|h|h|h|h
+    · cases h <;> distinct_externals
+    · cases h <;> distinct_externals
+    · cases h with
+      | uint32 => distinct_externals
+      | allocating => cases ‹AllocatingBoxedScalar› <;> distinct_externals
+    · generalize he : ScalarSetRuntimeLayer.setTagExternal ctx = e at h
+      generalize ha : [Value.pointer b Offset.zero, Value.int tag] = vs at h
+      cases h <;> distinct_externals
+    · cases h with
+      | scalar _ _ _ args | usize _ _ args => cases args
+      | setTag _ _ args _ result stored =>
+        cases args
+        exact ⟨result, Option.some.inj (stored.symm.trans write)⟩
+  rcases externalCall_dispatcher_iff.mp other with h|h|h|h|h|h
+  · exact unique (.inl h)
+  · exact unique (.inr (.inl h))
+  · exact unique (.inr (.inr (.inl h)))
+  · exact unique (.inr (.inr (.inr (.inl h))))
+  · exact unique (.inr (.inr (.inr (.inr h))))
+  · have := h.payload
+    unfold RefCountRuntimeLayer.Payload at this
+    distinct_externals
+
 /-- Check the exact external signature and memory transition at each call. The fuel also
 bounds the worklist of the reference-count deletion loop. -/
 def heap (p : CheckedProgram) (fuel : Nat) : Handler (dispatcher p)
@@ -347,7 +393,15 @@ def heap (p : CheckedProgram) (fuel : Nat) : Handler (dispatcher p)
       else none
     else none
   | ef, [.pointer b o, .int n], m => do
-    if ext : ef = knownExternal ctx then
+    if ext : ef = ScalarSetRuntimeLayer.setTagExternal ctx then
+      if ok : o = Offset.zero ∧ n.toNat ≤ RuntimeLimits.lean64.maxCtorTag then
+        let ⟨out, write⟩ ← (Memory.assignLocation p.composites ProjectionHeaderClight.signedIntType
+          m b Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int n)).attach
+        return ⟨(.undefined, out), by
+          rw [ext, ok.1]
+          exact setTagEffect (Nat.lt_of_le_of_lt ok.2 (by decide)) write⟩
+      else none
+    else if ext : ef = knownExternal ctx then
       if z : o = Offset.zero then
         let ⟨rc, read⟩ ← (countAt? m b).attach
         if one : rc = 1 then

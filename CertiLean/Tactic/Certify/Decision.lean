@@ -153,6 +153,9 @@ structure Certified where
   `f.certified.total` (`kind`), and on a simple ground declaration (`groundVerdict?`), which names
   `f.certified.groundRefines` (`ToClight.GroundRefines`). -/
   refines : Name
+  /-- A missing callee of an erased forwarding initializer. The CLI may
+  relink to try to discharge the warm premise. This is only a search hint. -/
+  publicationHelper? : Option Name := none
   /-- The kind of the principal certificate `refines`: `computes` on the call route, the closure
   route and the header route, `total` at a level-(3) header row, `refines` on every other route. -/
   kind : CertificateKind := .refines
