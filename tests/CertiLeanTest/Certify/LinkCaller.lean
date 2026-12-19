@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanTest.Certify.LinkCallee
+import CertiLean.Tactic.Certify.Linked
 import CertiLean.CompCert.V318.Concrete.Link
 import CertiLean.EndToEnd.Closing.Link
 import CertiLean.Tactic.Certify.RecordingOf
@@ -74,7 +75,8 @@ CertiLeanTest.Certify.LinkImportCall states the contract of the caller's calls o
 external calls of the generated runtime of the caller's program over the import interface of the
 callee's program (`LinkImportCall.tagByte_importCallsRefine`, from `callsRefine`, every premise
 closed); no node of the body validator uses it yet, so `certilean callTag` still rejects
-the caller.
+the caller. The separate `with_imports` command checks the caller together with the recompiled
+body of `tagByte` and leaves the imported code out of the module afterwards.
 -/
 
 namespace CertiLeanTest.Certify.LinkCaller
@@ -594,6 +596,18 @@ evaluation
 -/
 #guard_msgs (whitespace := lax) in
 certilean callTag
+
+/--
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
+---
+info: certilean: checked the C file with recompiled imports [CertiLeanTest.Certify.LinkCallee.tagByte]
+-/
+#guard_msgs (drop warning, all) in
+certilean callTag with_imports
+
+run_cmd do
+  unless (← Lean.Elab.Command.liftCoreM <| CertiLean.Tactic.Decide.otherModuleCallees #[``callTag]).contains ``tagByte do
+    throwError "the linked body escaped into the caller's module"
 
 /-- info: #assert_axioms: checked 29, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

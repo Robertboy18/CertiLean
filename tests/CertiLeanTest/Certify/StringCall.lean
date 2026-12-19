@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanCertify.Claim
-import CertiLeanTest.Certify.Calls
+import CertiLeanTest.Certify.Verdict
 
 /-!
 # Calls of string externs
@@ -90,8 +90,6 @@ module changes its pin.
 -/
 
 namespace CertiLeanTest.Certify.StringCall
-
-open CertiLeanTest.Certify.Calls (verdictOf)
 
 /-- The UTF-8 size of a string: one call of `String.utf8ByteSize`. -/
 def byteSize (s : String) : Nat := s.utf8ByteSize
@@ -212,12 +210,6 @@ of the table. -/
 def Cursor.offMod (c : Cursor) (n : Nat) : Nat := c.offset % n
 
 /--
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.byteSize.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``byteSize
-
-/--
 info: array: the array route states no total; CertiLeanTest.Certify.StringCall.sameText.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
@@ -248,40 +240,10 @@ info: array: the array route states no total; CertiLeanTest.Certify.StringCall.s
 #eval verdictOf ``sub
 
 /--
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.nextPos.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``nextPos
-
-/--
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.prevPos.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``prevPos
-
-/--
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.byteAt.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``byteAt
-
-/--
 info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.byteAfter.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``byteAfter
-
-/--
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.decodedAt.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``decodedAt
-
-/--
-info: array: the array route states no total; CertiLeanTest.Certify.StringCall.posChar.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``posChar
 
 /--
 info: array: the array route states no total; CertiLeanTest.Certify.StringCall.posNext.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
@@ -326,124 +288,130 @@ info: contract: the contract module route at the reads of the `Array` table at t
 #eval verdictOf ``sliceChar
 
 /--
-info: array: the contract route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.emptyText.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.ArrayContractCallRefines`)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``emptyText
-
-/--
-info: array: the contract route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.fewer.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.ArrayContractCallRefines`)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``fewer
-
-/--
-info: array: the contract route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.bytesLeft.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.ArrayContractCallRefines`)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``bytesLeft
-
-/--
-info: array: the contract route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.sizeAfter.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.ArrayContractCallRefines`)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``sizeAfter
-
-/--
-info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.sizeMod.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``sizeMod
-
-/--
-info: array: the contract route at the reads of the `Array` table at the inline-closure header states no total; CertiLeanTest.Certify.StringCall.Cursor.left.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.HeaderArrayContractCallRefines`)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``Cursor.left
-
-/--
-info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.charNext.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``charNext
-
-/--
-info: contract: the contract module route at the reads of the `Array` table at the inline-closure header states no total; CertiLeanTest.Certify.StringCall.Cursor.next.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.HeaderCountedContractArrayModuleCallRefines`)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``Cursor.next
-
-/--
-info: contract: the contract module route at the reads of the `Array` table at the inline-closure header states no total; CertiLeanTest.Certify.StringCall.Cursor.sizeMod.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.HeaderCountedContractArrayModuleCallRefines`)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``Cursor.sizeMod
-
-/--
 info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.StringCall.Cursor.offMod (witness hole): let offset.3 := proj[1] c.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLeanTest.Certify.StringCall.Cursor.offMod.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ Cursor.offMod.certified.holes → CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady Cursor.offMod.certified.input.programCertificate Cursor.offMod.certified.program (CertiLean.EndToEnd.dispatcher Cursor.offMod.certified.program) CertiLean.EndToEnd.dispatcherIds [Cursor.offMod.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [Cursor.offMod.certified.declaration])) Cursor.offMod.certified.input.functions (Cursor.offMod.certified.ready.callee Cursor.offMod.certified.program (CertiLean.EndToEnd.dispatcher Cursor.offMod.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``Cursor.offMod
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array route states no total; CertiLeanTest.Certify.StringCall.byteSize.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean byteSize
+certilean? byteSize
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array route states no total; CertiLeanTest.Certify.StringCall.nextPos.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean nextPos
+certilean? nextPos
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array route states no total; CertiLeanTest.Certify.StringCall.prevPos.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean prevPos
+certilean? prevPos
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array route states no total; CertiLeanTest.Certify.StringCall.byteAt.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean byteAt
+certilean? byteAt
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array route states no total; CertiLeanTest.Certify.StringCall.decodedAt.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean decodedAt
+certilean? decodedAt
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array route states no total; CertiLeanTest.Certify.StringCall.posChar.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean posChar
+certilean? posChar
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the contract route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.emptyText.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.ArrayContractCallRefines`)
+-/
 #guard_msgs (drop warning, all) in
-certilean emptyText
+certilean? emptyText
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the contract route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.fewer.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.ArrayContractCallRefines`)
+-/
 #guard_msgs (drop warning, all) in
-certilean fewer
+certilean? fewer
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the contract route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.bytesLeft.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.ArrayContractCallRefines`)
+-/
 #guard_msgs (drop warning, all) in
-certilean bytesLeft
+certilean? bytesLeft
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the contract route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.sizeAfter.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.ArrayContractCallRefines`)
+-/
 #guard_msgs (drop warning, all) in
-certilean sizeAfter
+certilean? sizeAfter
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the contract route at the reads of the `Array` table at the inline-closure header states no total; CertiLeanTest.Certify.StringCall.Cursor.left.certified.refines holds at the source model with the `Array` calls under the contracts of the registry, of the table and of the Nat arithmetic and the array tie (`EndToEnd.HeaderArrayContractCallRefines`)
+-/
 #guard_msgs (drop warning, all) in
-certilean Cursor.left
+certilean? Cursor.left
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.charNext.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
+-/
 #guard_msgs (drop warning, all) in
-certilean charNext
+certilean? charNext
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: contract: the contract module route at the reads of the `Array` table at the inline-closure header states no total; CertiLeanTest.Certify.StringCall.Cursor.next.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.HeaderCountedContractArrayModuleCallRefines`)
+-/
 #guard_msgs (drop warning, all) in
-certilean Cursor.next
+certilean? Cursor.next
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringCall.sizeMod.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
+-/
 #guard_msgs (drop warning, all) in
-certilean sizeMod
+certilean? sizeMod
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: contract: the contract module route at the reads of the `Array` table at the inline-closure header states no total; CertiLeanTest.Certify.StringCall.Cursor.sizeMod.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.HeaderCountedContractArrayModuleCallRefines`)
+-/
 #guard_msgs (drop warning, all) in
-certilean Cursor.sizeMod
+certilean? Cursor.sizeMod
 
 /--
 info: "#[] | EndToEnd.dispatcher with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ReadTie caller (with the string and thunk ties if ArrayCall.StringsDefined program)"

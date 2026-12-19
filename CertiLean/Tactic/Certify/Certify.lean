@@ -118,7 +118,8 @@ unsupported module bodies, imported roots, extern roots and residual tactics.
 syntax (name := certifyCertiLean) "certilean " ident
   (" with_members " "[" ident,* "]")? (" by " tacticSeq)? : command
 
-@[command_elab certifyCertiLean] def elabCertifyCertiLean : CommandElab := fun stx => do
+/-- Elaborate and audit the command, returning the same certificate for reporting. -/
+def certifyCommand (stx : Syntax) : CommandElabM Certified := do
   match stx with
   | `(certilean $id $[with_members [$members,*]]? $[by $tactic?]?) =>
       let f ← liftCoreM <| resolveConst id
@@ -170,6 +171,10 @@ syntax (name := certifyCertiLean) "certilean " ident
             (#[certified.refines] ++ certified.returns?.toArray ++ certified.total?.toArray ++
               certified.returnsAtCalls?.toArray ++ certified.returnsValue?.toArray)
             Axioms.defaultAllowed
+          return certified
   | _ => throwUnsupportedSyntax
+
+@[command_elab certifyCertiLean] def elabCertifyCertiLean : CommandElab := fun stx =>
+  discard (certifyCommand stx)
 
 end CertiLean.Tactic.Certify

@@ -50,8 +50,9 @@ single class can cover several calls.
 - **A census.** [The script](../audit/corpus/census.py) recounts the published pages and summarizes raw
   reports separately. Publish the per-module reports and the inclusion rules so the selection can also be audited.
 - **Calls into other modules.** The tests in `tests/CertiLeanTest/Certify/LinkImportCall.lean` prove the
-  imported call of `tagByte` and check its target. Integrate the external call into the body validator and
-  search. The acceptance test is `certilean callTag` in `LinkCaller.lean`.
+  imported call of `tagByte` and check its target. `certilean callTag with_imports` checks the caller with
+  a recompiled `tagByte`. To check the original file with plain `certilean callTag`, integrate the
+  external call into the body validator and search.
 - **Arithmetic and other externs.** `NatArith.lean` and `IntArith.lean` now certify `mulOf` on naturals and
   `negOf` on integers under runtime contracts. Extend the coverage of external calls and prove the
   remaining runtime contracts. Check the scope reported for callers that combine arithmetic with once reads.

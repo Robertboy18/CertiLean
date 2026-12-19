@@ -16,6 +16,11 @@ lake env lean audit/Axioms.lean  # the axiom audit, after lake build CertiLean C
 lake exe certify <Module>        # a verdict and the theorems for each function of <Module>
 ```
 
+The library and `MetaAsm` enable Lake's local artifact cache and keep the usual
+`.lake/build` paths available. Keep the build directory between runs. Worktrees on
+the same toolchain can reuse cached artifacts. For jobs with temporary home directories,
+set `LAKE_CACHE_DIR` to a persistent private directory shared by your jobs.
+
 `lake exe certify --json --blockers <Module>` prints the report as JSON, with a blocker class for each node of a
 function it doesn't certify. With `--strict` it exits with 1 when a function isn't certified or the trust policy names
 anything beyond the three axioms. There's no CI: run these locally before you open a pull request, and say in the pull
@@ -23,6 +28,11 @@ request which ones you ran.
 
 The assembly package (`Asm/`) builds on its own, against this library and a copy of CompCert4Lean from its
 authors ([Asm/README.md](Asm/README.md), [Asm/PORTING.md](Asm/PORTING.md)).
+
+For a change to `certified_decide`, run `lake build CertiLean.Tactic.Decide` and then the
+relevant module, for example `lake build CertiLeanTest.Decide.LiteralRoots`. The full suite is a
+separate target. It runs with `lake test`. Keep concrete checks under `tests/` so that
+they do not run when someone builds the library.
 
 ## Writing a test
 
@@ -39,6 +49,11 @@ certilean addOne
 then usually an `example` that restates the theorem in full, so the statement itself is pinned. A rejection is tested
 by its expected `/-- error: certilean: <phase>: <reason> -/`. When your work makes a pinned rejection go
 through, replace the expected error with the certified output in the same commit.
+
+When a test needs both a verdict and the generated theorems, import
+`CertiLeanTest.Certify.Verdict` and use `certilean? f`. It reports the axiom check and the
+verdict from one certification. Use `verdictOf` inside `CertiLeanTest.Certify` only
+for a probe that should discard its declarations.
 
 ## Rules
 

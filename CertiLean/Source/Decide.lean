@@ -28,6 +28,8 @@ Clight value of the returned Boolean).
 * `TotalCorrect.of_exists_run_true`: the same with the run, its input and its outcome under one
   existential. That premise is what a per-use axiom for a native run would state; nothing assumes
   it.
+* `TotalCorrect.decide_eq` gives the exact Boolean, including a false result, by uniqueness
+  of the function computed under the same input and output representations.
 * `TotalCorrect.of_totalCorrect_true`: level (3) for `r`, `r a = decide p` and level (3) of the
   same system for the constant function `true` give `p`. This is the form of the kernel mode of
   `certified_decide`: the kernel checks the second claim by evaluating the denotation of the
@@ -58,17 +60,19 @@ theorem TotalCorrect.of_run_true {S : StepSystem X Q Y} {I : Inputs A X} {O : Ou
     (hy : O.Rep x true y) : p :=
   of_decide_eq_true (hr ▸ h.partialCorrect.eq_true_of_run hx hrun hy)
 
-/-- **Soundness of the kernel mode.** Level (3) for a Boolean function `r` over the transition
-system `S`, `r a = decide p`, and level (3) over the same system and representations for the
-constant function `true` prove `p`: the second claim gives a represented input of `a`
-(`Inputs.covers`) and an execution from it that ends (`StepSystem.Halts.ends`) in an outcome
-representing `true`. -/
+/-- A certified observation agrees with Lean's decision for any decidable proposition.
+Both certificates must refer to the same system and representations. -/
+theorem TotalCorrect.decide_eq {S : StepSystem X Q Y} {I : Inputs A X} {O : Outputs X Bool Y}
+    {r : A → Bool} {p : Prop} [Decidable p] (h : TotalCorrect S I O r)
+    {a : A} (hr : r a = decide p) {b : Bool} (observed : TotalCorrect S I O fun _ => b) :
+    decide p = b :=
+  hr.symm.trans (congrFun (h.unique observed) a)
+
+/-- A certified observation of true proves the proposition. -/
 theorem TotalCorrect.of_totalCorrect_true {S : StepSystem X Q Y} {I : Inputs A X}
     {O : Outputs X Bool Y} {r : A → Bool} {p : Prop} [Decidable p] (h : TotalCorrect S I O r)
-    {a : A} (hr : r a = decide p) (htrue : TotalCorrect S I O fun _ => true) : p := by
-  obtain ⟨x, hx⟩ := I.covers a
-  obtain ⟨y, hrun⟩ := (htrue.terminates a x hx).ends
-  exact h.of_run_true hr hx hrun (htrue.partialCorrect a x hx y hrun)
+    {a : A} (hr : r a = decide p) (htrue : TotalCorrect S I O fun _ => true) : p :=
+  of_decide_eq_true (h.decide_eq hr htrue)
 
 /-- **Soundness of an observed run, packed.** Level (3) for a Boolean function `r` over the
 transition system `S`, `r a = decide p`, and some execution of `S` from a represented input of `a`

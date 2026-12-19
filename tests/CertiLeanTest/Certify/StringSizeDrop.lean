@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanCertify.Claim
-import CertiLeanTest.Certify.Calls
+import CertiLeanTest.Certify.Verdict
 
 /-!
 # `String.utf8ByteSize` on a borrowed and on an owned string
@@ -27,8 +27,6 @@ namespace CertiLeanTest.Certify.StringSizeDrop
 
 open Lean Elab
 open CertiLean.Tactic.Certify.Imported (certifyImported)
-open CertiLeanTest.Certify.Calls (verdictOf)
-
 /-- The fragment of the certificate of the imported declaration `f`, or the phase and reason of
 its rejection. -/
 private def importedVerdict (f : Name) : TermElabM String := do

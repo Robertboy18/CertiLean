@@ -349,15 +349,4 @@ theorem moduleInitializationFunctionName_eq
   simp [moduleInitializationFunctionName, mkModuleInitializationFunctionName,
     moduleInitializationStem_eq]
 
-/-! The kernel evaluates the transcription. -/
-
-example : name (.num (.str .anonymous "x") 1) "v_" = "v_x_1_" := by
-  decide +kernel
-
-example :
-    moduleInitializationFunctionName `CertiLean.Program.Unit
-        (some "certiLean") .all =
-      "initialize_certiLean_CertiLean_Program_Unit" := by
-  decide +kernel
-
 end CertiLean.EmitC.Mangle

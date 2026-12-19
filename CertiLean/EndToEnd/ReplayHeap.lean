@@ -27,6 +27,27 @@ open CertiLean.EmitC.RuntimeRefinement
 
 local notation "ctx" => LP64ClightContext.context
 
+open CertiLean.Runtime.RcModel in
+/-- Reduce the ordinary increment without evaluating the platform width in the kernel.
+For larger increments keep the full runtime operation. -/
+def increment (m : Memory.State) (b : Block) (n : Nat) :
+    Option { m' // IncrementMemory m b (USize.ofNat n) m' } := do
+  let ⟨rc, read⟩ ← (countAt? m b).attach
+  let count := if n ≤ 0x10000 then
+      if isSt rc then rc + (UInt32.ofNat n).toInt32
+      else if rc.toUInt32 > LEAN_RC_STICKY.toUInt32 then rc - (UInt32.ofNat n).toInt32
+      else rc
+    else incRefN rc (USize.ofNat n)
+  have eq : incRefN rc (USize.ofNat n) = count := by
+    unfold count
+    split
+    · exact incRefN_ofNat rc (by assumption)
+    · rfl
+  if same : count = rc then
+    return ⟨m, rc, countAt?_sound read, .inr ⟨eq.trans same, rfl⟩⟩
+  let ⟨m', store⟩ ← (m.store .int32 b 0 (.int count.toUInt32)).attach
+  return ⟨m', rc, countAt?_sound read, .inl (by rw [eq]; exact store)⟩
+
 private theorem dispatched {p : CheckedProgram} {ef : Clight.ExternalFunction}
     {vs : List Value} {m : Memory.State} {out : Value × Memory.State}
     (allowed : GeneratedRuntime.Payload ef ∨ ReleaseExternal ef)
@@ -35,14 +56,89 @@ private theorem dispatched {p : CheckedProgram} {ef : Clight.ExternalFunction}
   ⟨⟨(), call⟩, fun other =>
     (externalsFunctional_dispatcher_payloadRelease p p allowed other call).2⟩
 
-private def alloc (m : Memory.State) (tag fields size : Nat) :
-    Option { m' // ConstructorAllocationMemory m m' tag fields 0 size } := do
-  let ⟨rc, hrc⟩ ← ((constructorBlockMemory m (constructorAllocationBytes fields 0 size)).bind
+def allocCtor (m : Memory.State) (tag fields size : Nat) (usizeFields : Nat := 0) :
+    Option { m' // ConstructorAllocationMemory m m' tag fields usizeFields size } := do
+  let ⟨rc, hrc⟩ ← ((constructorBlockMemory m (constructorAllocationBytes fields usizeFields size)).bind
     fun mem => mem.store .int32 m.nextBlock 0 (.int Word32.one)).attach
   let ⟨.int carrier, hload⟩ ← (rc.load .int32 m.nextBlock 4).attach | none
   let ⟨m', hstore⟩ ← (rc.store .int32 m.nextBlock 4
     (.int (setHeaderTagOther carrier tag fields))).attach
   return ⟨m', rc, hrc, carrier, hload, hstore⟩
+
+/-- Both wide LP64 box helpers allocate a zero-tag constructor with an eight-byte
+payload. Keep the scalar kind in the existing allocation contract. -/
+def boxWord (usize : Bool) : Operation :=
+  let scalar (w : UInt64) : AllocatingBoxedScalar := if usize then .usize w else .uint64 w
+  { rule := fun vs m v m' => ∃ w, vs = [.long w] ∧ v = .pointer m.nextBlock Offset.zero ∧
+      BoxedScalarAllocationMemory m m' (scalar w)
+    unique := by
+      rintro _ _ _ _ _ _ ⟨w,rfl,rfl,_,alloc,store⟩ ⟨w',eq,rfl,_,alloc',store'⟩
+      cases eq
+      cases alloc.functional alloc' rfl
+      exact ⟨rfl, Option.some.inj (store.symm.trans store')⟩
+    check := fun _ => fun
+      | [.long w], m => do
+        let ⟨header, alloc⟩ ← allocCtor m 0 0 (scalar w).scalarBytes (scalar w).usizeFields
+        let ⟨m', store⟩ ← (header.store .int64 m.nextBlock AllocatingBoxedScalar.payloadOffset
+          (.long w)).attach
+        return ⟨(.pointer m.nextBlock Offset.zero, m'), w, rfl, rfl, header,
+          alloc, by cases usize <;> exact store⟩
+      | _, _ => none }
+
+/-- Both wide-word boxes share the same header and payload offset, so the
+payload load determines the result without consulting the original scalar kind. -/
+def unboxWord : Operation where
+  rule vs m v m' := ∃ b w, vs = [.pointer b Offset.zero] ∧
+    m.load .int32 b 4 = some (.int (packedConstructorHeader 0 0 16)) ∧
+    m.load .int64 b AllocatingBoxedScalar.payloadOffset = some (.long w) ∧
+    v = .long w ∧ m' = m
+  unique := by
+    rintro _ _ _ _ _ _ ⟨_,_,rfl,_,h,rfl,rfl⟩ ⟨_,_,eq,_,k,rfl,rfl⟩
+    cases eq
+    exact ⟨Option.some.inj (h.symm.trans k), rfl⟩
+  check _
+    | [.pointer b o], m => do
+      if ok : o = Offset.zero ∧ m.load .int32 b 4 = some (.int (packedConstructorHeader 0 0 16)) then
+        let ⟨.long w, read⟩ ← (m.load .int64 b AllocatingBoxedScalar.payloadOffset).attach | none
+        return ⟨(.long w, m), b, w, by rw [ok.1], ok.2, read, rfl, rfl⟩
+      else none
+    | _, _ => none
+
+/-- Every successful wide-word box can be read back without changing its memory. -/
+theorem unboxWord_of_boxWord {usize : Bool} {w : UInt64} {m m' : Memory.State} {v : Value}
+    (box : (boxWord usize).rule [.long w] m v m') :
+    unboxWord.rule [v] m' (.long w) m' := by
+  obtain ⟨x, eq, rfl, header, alloc, store⟩ := box
+  cases eq
+  obtain ⟨_, rc, _, _, hd⟩ := alloc.exists_stores
+  have h : rc.store .int32 m.nextBlock 4 (.int (packedConstructorHeader 0 0 16)) =
+      some header := by
+    cases usize
+    · rw [← show constructorBlockBytes 0 0 8 = 16 by decide]
+      exact hd
+    · rw [← show constructorBlockBytes 0 1 0 = 16 by decide]
+      exact hd
+  have put : header.store .int64 m.nextBlock AllocatingBoxedScalar.payloadOffset (.long w) =
+      some m' := by cases usize <;> exact store
+  refine ⟨_, _, rfl, ?_, ?_, rfl, rfl⟩
+  · rw [Memory.State.load_store_other_same_block put (Or.inr (by decide)),
+        Memory.State.load_store_same h,
+        Memory.decode_encode_of_canonical (type := ProjectionHeaderClight.signedIntType) (chunk := .int32)
+          (value := .int (packedConstructorHeader 0 0 16)) (by rfl) (by rfl)]
+  · rw [Memory.State.load_store_same put,
+        Memory.decode_encode_of_canonical (type := ScalarClight.uint64Type) (chunk := .int64)
+          (value := .long w) (by rfl) trivial]
+
+/-- Exact signatures for the four allocating or reading LP64 word helpers. -/
+def wideBoxOperation (ef : Clight.ExternalFunction) : Option Operation :=
+  let unbox (name : String) (ty : Clight.CType) := ToClight.externalFunction ctx name
+    (ToClight.externalSignature [RuntimeHeaderClight.objectPointerType ctx] ty
+      Clight.defaultCallingConvention)
+  if ef = ScalarBoxing.boxExternal ctx .uint64 then some (boxWord false)
+  else if ef = ScalarBoxing.boxExternal ctx .usize then some (boxWord true)
+  else if ef = unbox "lean_unbox_uint64" ScalarClight.uint64Type ∨
+      ef = unbox "lean_unbox_usize" (ScalarClight.sizeType ctx) then some unboxWord
+  else none
 
 def free (m : Memory.State) (b : Block) :
     Option { m' // ConstructorFree m b m' } := do
@@ -52,6 +148,45 @@ def free (m : Memory.State) (b : Block) :
     return ⟨m', .intro (headerField?_sound read) fit hfree⟩
   else none
 
+open CertiLean.Runtime (SpecialTag)
+
+/-- Follow the runtime deletion worklist, including children of different kinds. Each
+successful branch constructs the corresponding dispatcher proof on the actual memory. -/
+private def cascade : Nat → (m : Memory.State) → (todo : List Block) →
+    Option { m' // Cascade m todo m' }
+  | _, m, [] => some ⟨m, .done⟩
+  | 0, _, _ :: _ => none
+  | fuel + 1, m, b :: todo => do
+    let ⟨tag, read⟩ ← (headerField? m b 24 8).attach
+    if h : tag = SpecialTag.encode .closure then
+      let ⟨.int n, fixed⟩ ← (m.load .int16Unsigned b 18).attach | none
+      let ⟨(mid, next), drops⟩ ← (fieldDrops? b 2 n.toNat m todo).attach
+      let ⟨after, freed⟩ ← (mid.mallocFree b).attach
+      let ⟨last, rest⟩ ← cascade fuel after next
+      return ⟨last, .closure (.intro (headerField?_sound (h ▸ read))
+        (by rw [UInt32.ofNat_toNat]; exact fixed) n.toNat_lt (fieldDrops?_sound drops) freed) rest⟩
+    else if h : tag = SpecialTag.encode .array then
+      let ⟨.long n, size⟩ ← (m.load .int64 b 8).attach | none
+      let ⟨(mid, next), drops⟩ ← (fieldDrops? b 2 n.toNat m todo).attach
+      let ⟨after, freed⟩ ← (mid.mallocFree b).attach
+      let ⟨last, rest⟩ ← cascade fuel after next
+      return ⟨last, .array (.intro (headerField?_sound (h ▸ read)) size
+        (fieldDrops?_sound drops) freed) rest⟩
+    else if tag ≤ RuntimeLimits.lean64.maxCtorTag then
+      let ⟨(mid, next), step⟩ ← (constructorRelease? m b todo).attach
+      let ⟨last, rest⟩ ← cascade fuel mid next
+      return ⟨last, .next (constructorRelease?_sound step) rest⟩
+    else
+      let ⟨mid, freed⟩ ← (m.mallocFree b).attach
+      let ⟨last, rest⟩ ← cascade fuel mid todo
+      if h : tag = SpecialTag.encode .mpz then
+        return ⟨last, .mpz (.intro (headerField?_sound (h ▸ read)) freed) rest⟩
+      else if h : tag = SpecialTag.encode .string then
+        return ⟨last, .scalar (.intro (.inl rfl) (headerField?_sound (h ▸ read)) freed) rest⟩
+      else if h : tag = SpecialTag.encode .scalarArray then
+        return ⟨last, .scalar (.intro (.inr rfl) (headerField?_sound (h ▸ read)) freed) rest⟩
+      else none
+
 def release (fuel : Nat) (m : Memory.State) (b : Block) :
     Option { m' // DecRefRuntimeLayer.Release m b m' } := do
   let ⟨rc, read⟩ ← (countAt? m b).attach
@@ -60,14 +195,10 @@ def release (fuel : Nat) (m : Memory.State) (b : Block) :
     return ⟨m', .decrement_of_lt (countAt?_sound read) above store⟩
   else if zero : rc = 0 then
     return ⟨m, .persistent (countAt?_sound (zero ▸ read))⟩
-  else if mpz : rc = 1 ∧ headerField? m b 24 8 =
-      some (CertiLean.Runtime.SpecialTag.encode .mpz) then
-    let ⟨m', freed⟩ ← (m.mallocFree b).attach
-    have count := countAt?_sound read
-    return ⟨m', by
-      obtain ⟨rfl, tag⟩ := mpz
-      exact .cold count above zero (.released count (by decide)
-        (.mpz (.intro (headerField?_sound tag) freed) .done))⟩
+  else if cold : CertiLean.Runtime.RcModel.decRefCold rc = none then
+    let ⟨m', proof⟩ ← cascade fuel m [b]
+    let count := countAt?_sound read
+    return ⟨m', .cold count above zero (.released count cold proof)⟩
   else
     let ⟨(m', _), cold⟩ ← (coldRelease? fuel m b).attach
     return ⟨m', .cold (countAt?_sound read) above zero (coldRelease?_sound cold)⟩
@@ -176,7 +307,7 @@ def heap (p : CheckedProgram) (fuel : Nat) : Handler (dispatcher p)
       if fit : tag.toNat ≤ RuntimeLimits.lean64.maxCtorTag ∧
           fields.toNat < RuntimeLimits.lean64.maxCtorFields ∧
           constructorScalarBytes 0 size.toNat < RuntimeLimits.lean64.maxCtorScalarBytes then
-        let ⟨m', h⟩ ← alloc m tag.toNat fields.toNat size.toNat
+        let ⟨m', h⟩ ← allocCtor m tag.toNat fields.toNat size.toNat
         return ⟨(.pointer m.nextBlock Offset.zero, m'),
           dispatched (.inl (.inr (.inl ext))) (externalCall_dispatcher_iff.mpr
             (.inr (.inl (.allocation fit.1 fit.2.1 fit.2.2 ext (by
@@ -194,6 +325,27 @@ def heap (p : CheckedProgram) (fuel : Nat) : Handler (dispatcher p)
             (by simp [z, constructorNaturalValue]) rfl rfl h))))⟩
       else none
     else closure p ef b o i v m
+  | ef, [.pointer b o, .long n], m => do
+    if ext : ef = countedExternal ctx "lean_inc_n" ∨ ef = countedExternal ctx "lean_inc_ref_n" then
+      if z : o = Offset.zero then
+        let ⟨m', inc⟩ ← increment m b n.toNat
+        return ⟨(.undefined, m'), dispatched
+          (.inl (.inl (.inr (.inr (ext.imp_right Or.inl))))) (by
+            subst o
+            rw [USize.ofNat_uInt64ToNat] at inc
+            exact externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inr (.inr
+              (.heapIncN ext inc)))))))⟩
+      else none
+    else none
+  | ef, [.long w, .long _], m => do
+    if ext : ef = countedExternal ctx "lean_inc_n" then
+      if odd : w % 2 = 1 then
+        return ⟨(.undefined, m), dispatched (.inl (.inl (.inr (.inr (.inl ext))))) (by
+          subst ef
+          exact externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inr (.inr
+            (.taggedIncN odd)))))))⟩
+      else none
+    else none
   | ef, [.pointer b o, .int n], m => do
     if ext : ef = knownExternal ctx then
       if z : o = Offset.zero then
@@ -222,13 +374,11 @@ def heap (p : CheckedProgram) (fuel : Nat) : Handler (dispatcher p)
       else none
     else if ext : ef = unaryExternal ctx "lean_inc" ∨ ef = unaryExternal ctx "lean_inc_ref" then
       if z : o = Offset.zero then
-        let ⟨rc, read⟩ ← (countAt? m b).attach
-        let count := CertiLean.Runtime.RcModel.incRefN rc 1
-        let ⟨m', store⟩ ← (m.store .int32 b 0 (.int count.toUInt32)).attach
+        let ⟨m', inc⟩ ← increment m b 1
         return ⟨(.undefined, m'), dispatched (.inl (.inl (ext.imp_right Or.inl))) (by
           subst o
           exact externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inr (.inr
-            (.heapInc ext ⟨rc, countAt?_sound read, .inl store⟩)))))))⟩
+            (.heapInc ext inc)))))))⟩
       else none
     else if ext : ef = unaryExternal ctx "lean_del_object" then
       if z : o = Offset.zero then

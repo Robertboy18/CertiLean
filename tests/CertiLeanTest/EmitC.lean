@@ -880,3 +880,30 @@ run_cmd do
     `CertiLean.Audit.EmitCTranslationUnit.Legacy false (← Lean.getEnv)
 
 end
+
+namespace CertiLean.EmitC.Mangle
+
+/-! Check the numeric suffix of a mangled name and the package prefix of a module initializer. -/
+
+example : name (.num (.str .anonymous "x") 1) "v_" = "v_x_1_" := by
+  decide +kernel
+
+example :
+    moduleInitializationFunctionName `CertiLean.Program.Unit
+        (some "certiLean") .all =
+      "initialize_certiLean_CertiLean_Program_Unit" := by
+  decide +kernel
+
+end CertiLean.EmitC.Mangle
+
+namespace CertiLean.EmitC.ToClight
+
+#guard natArithSymbolBytes = EmitC.NatArithClight.Kind.all.map fun kind => Utf8.bytes kind.symbol
+
+#guard intArithSymbolBytes = EmitC.IntArithClight.Kind.all.map fun kind => Utf8.bytes kind.symbol
+
+#guard toIntSymbolBytes = EmitC.IntArithClight.Signed.all.map fun signed => Utf8.bytes signed.symbol
+
+#guard int64ToIntNameBytes = Utf8.bytes EmitC.IntArithClight.int64ToIntName
+
+end CertiLean.EmitC.ToClight

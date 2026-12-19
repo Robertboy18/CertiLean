@@ -63,7 +63,9 @@ contracts assumed of the big-number functions.
 
 ## Closed decision procedures
 
-`certified_decide` first requests a total claim from the ordinary certifier. The additional
+`certified_decide` records the decision and checks its compiler bridge once. When the root
+and a separate callee both allocate closures, it tries replay first to avoid expanding the
+same calls during symbolic search. Otherwise it starts with the ordinary certifier. The
 [replay proof](../CertiLean/EndToEnd/Replay.lean) checks a closed entry in the linked Clight
 program. `Replay.check` looks up the entry and initializes the globals. `Replay.total` proves
 that all executions from this memory, with the recorded arguments at any call continuation,
@@ -73,18 +75,73 @@ termination assumption to the theorem.
 
 [Heap replay](../CertiLean/EndToEnd/ReplayHeap.lean) uses the program's dispatcher.
 [Literal replay](../CertiLean/EndToEnd/ReplayLiteral.lean) uses `Replay.literalRuntime`.
-It reuses the string contracts and checks the canonical decimal representation of large
+It checks string objects against their UTF-8 bytes and header fields. Comparisons use
+unsigned lexicographic byte order. Slice comparisons check both tagged offsets and the
+length against both byte arrays. Exclusive append grows the destination when needed,
+copies the old bytes, frees the old allocation and uses `stringAppendMemory` for the suffix.
+Shared append is outside the model. String and slice hashes use the runtime's
+64-bit hash on the selected UTF-8 bytes. Replay checks the canonical decimal representation of large
 natural literals. The [numeric model](../CertiLean/EndToEnd/ReplayNat.lean) gives large signed
 and unsigned results a fresh block with a reference count, an MPZ tag and a variable-length
 little-endian payload. `mpzMemory_sound` proves freshness and readback. `buildNat_sound`,
 `buildInt_sound` and `decimalCall` relate the checks to the runtime contracts. The payload
-models the integer abstractly. GMP's physical layout remains outside the proof. The
-release model adds the exclusive string case from [Lean 4.37's runtime](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/object.cpp#L404-L406).
-`releaseCall` proves that the original dispatcher releases still hold in this model.
-The C++ implementations remain outside the proof.
+models the integer abstractly. GMP's physical layout remains outside the proof.
+The signed LP64 wrappers interpret the input word as an Int64. For a nonnegative
+heap integer, conversion to Nat checks the read, releases the input reference and
+builds the result in the resulting memory. The platform width operation checks
+the unit argument and returns the model's word size in bits without changing memory.
+
+[Array replay](../CertiLean/EndToEnd/ReplayArray.lean) uses the array contracts for allocation,
+replication, size, borrowed and owned reads, and pushes. It checks the header, sizes and
+index before reading a slot. Push reuses an exclusive array with spare capacity, grows a
+full array or copies a shared one. `pushArray_result` proves that a successful exclusive
+push represents list append for any element representation whose canonical words remain
+valid in the result memory. The proof covers both growth and reuse. Shared copies retain
+references. Set, swap and pop require exclusive ownership.
+[Conversion replay](../CertiLean/EndToEnd/ReplayArrayList.lean) uses the boxed-array contract
+for tagged elements. If a slot contains a pointer, the checker traverses the array in reverse,
+retains each element, builds the list cells and releases the array. It also models byte array
+construction, size, validation and reads. The LP64 model boxes `UInt64` and `USize` with the
+scalar allocation contract and checks the constructor header and payload before unboxing.
+`unboxWord_of_boxWord` proves the round trip for every successful allocation of either kind.
+Big integer conversions read the modeled integer and take the low bits of the requested
+width, sign-extending narrow signed returns.
+List conversion transfers the fields of an exclusive spine to an array, freeing each cell.
+An owned read increments a pointer’s reference count. Tagged scalar reads leave memory unchanged.
+The dispatcher handles releases in both modes (`releaseCall`). Its deletion worklist follows
+constructor fields, closure captures and array elements. Strings, scalar arrays and MPZ objects
+have no object fields to follow. These contracts describe the runtime effects. The C++
+implementations remain outside the proof.
+
+[Closure replay](../CertiLean/EndToEnd/ReplayApply.lean) layers the existing
+`ClosureApplicationRuntimeLayer.Call` relation over literal replay. Each saturated application
+uses the preceding layer for its callee. The checker proves the callee returns with a unique
+result and memory, then checks the closure release. The depth limit is eight. Unsaturated
+calls and calls requiring the array convention are outside this route.
+
+The single-threaded cold path uses `OnceColdRuntimeLayer.Call` and checks the lock, the
+initializer call, the slot and state stores, and the final read. Persistence currently covers
+tagged scalars and objects already marked persistent. If ordinary replay fails, `localStart`
+can prepare a standalone call by executing direct object initializers in section order,
+skipping the root itself. This includes linked dependencies placed after the root.
+The resulting memory appears explicitly in both claims through `inputsAt` and `totalFrom`.
+Full module startup, import guards and concurrent publication remain open.
 
 The kernel checks the replay equation once and checks the proposed output against the Lean root.
-The result is a proof of the proposition. The separate assembly bridge needs its own entry,
+For a program requiring the word-conversion header, `wordRun_linked` and `wordRun_execution`
+recover successful linking and execution of that exact program from one checked equation.
+For equality of two `USize.ofNat` values below 2³², `portableEq` relates the decision to natural
+number equality on either supported word size. When conversion alone fails for a true
+result, `transportRun` can use a separately checked equality to rewrite the output of
+the checked execution. The checker still requires the execution proof and audits both
+total correctness claims. For example, a signed cast can be proved by checking both
+32-bit and 64-bit words.
+
+The optional `certified_decide +fast` calls `sourceProof` directly. It produces a proof
+of the Lean proposition and audits its transitive axioms. It makes no claim about the
+compiler, a native execution or the runtime.
+
+The separate assembly bridge needs its own entry,
 compilation and runtime proofs.
 
 ## Premises

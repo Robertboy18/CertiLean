@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanTest.Certify.Calls
+import CertiLeanTest.Certify.Verdict
 
 /-!
 # `certilean` on the derived equality of structures with `String` fields
@@ -34,8 +34,6 @@ them:
 -/
 
 namespace CertiLeanTest.Certify.StringFieldEq
-
-open CertiLeanTest.Certify.Calls (verdictOf)
 
 /-- A string with a position: a `String` field and a `Nat` field. -/
 structure Mark where

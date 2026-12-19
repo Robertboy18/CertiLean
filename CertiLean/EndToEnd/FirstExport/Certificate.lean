@@ -58,8 +58,6 @@ certilean_certificate initializationText
 
 certilean_certificate output
 
-#guard recording.output.toOption == some output
-
 /-! ## The function section -/
 
 certilean_certificate emit_eq

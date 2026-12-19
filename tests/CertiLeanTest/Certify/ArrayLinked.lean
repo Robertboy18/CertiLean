@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanTest.Certify.Calls
+import CertiLeanTest.Certify.Verdict
 
 /-!
 # The array route at header rows
@@ -50,8 +50,6 @@ Each is one example; the theorems hold for every body the route takes.
 
 namespace CertiLeanTest.Certify.ArrayLinked
 
-open CertiLeanTest.Certify.Calls (verdictOf)
-
 /-- The size of `xs` as a `USize`, plus one. -/
 def sizeSucc (xs : Array Nat) : USize := xs.usize + 1
 
@@ -60,12 +58,6 @@ def sizeLt (xs : Array Nat) : Bool := xs.usize < 5
 
 /-- The size of the byte array `b` as a `USize`, plus one. -/
 def bytesSucc (b : ByteArray) : USize := b.usize + 1
-
-/--
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayLinked.sizeSucc.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``sizeSucc
 
 /--
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayLinked.sizeLt.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
@@ -79,9 +71,13 @@ info: G (residual): callee: the body validator leaves 1 hole in the body of Cert
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``bytesSucc
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array route states no total; CertiLeanTest.Certify.ArrayLinked.sizeSucc.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean sizeSucc
+certilean? sizeSucc
 
 /--
 info: sizeSucc.certified.refines : CertiLean.EndToEnd.ArrayCallRefines sizeSucc.certified.program sizeSucc.certified.function
@@ -109,12 +105,6 @@ def usizeLtOf {α : Type} (xs : Array α) : Bool := xs.usize < 5
 def bytesSuccOf {α : Type} (_a : α) (b : ByteArray) : USize := b.usize + 1
 
 /--
-info: array: the array module route states no total; CertiLeanTest.Certify.ArrayLinked.usizeSuccOf.certified.refines holds at the source model with the `Array` calls under the calls of the module and the array tie (`EndToEnd.ArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``usizeSuccOf
-
-/--
 info: array: the array module route states no total; CertiLeanTest.Certify.ArrayLinked.usizeLtOf.certified.refines holds at the source model with the `Array` calls under the calls of the module and the array tie (`EndToEnd.ArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
@@ -126,9 +116,13 @@ info: G (residual): callee: the body validator leaves 1 hole in the body of Cert
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``bytesSuccOf
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array module route states no total; CertiLeanTest.Certify.ArrayLinked.usizeSuccOf.certified.refines holds at the source model with the `Array` calls under the calls of the module and the array tie (`EndToEnd.ArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean usizeSuccOf
+certilean? usizeSuccOf
 
 /-- The claim of `usizeSuccOf`: the generated function refines its body at the source model with
 the `Array` calls under the calls of the module of `usizeSuccOf` and `usizeSuccOf._redArg` (the
@@ -149,14 +143,12 @@ info: 'CertiLeanTest.Certify.ArrayLinked.usizeSuccOf.certified.refines' depends 
 def vals (xs : Array (Nat × Nat)) : Array Nat := xs.map (·.2)
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array module route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayLinked.vals.certified.refines holds at the source model with the `Array` calls under the calls of the module, the array tie and the counts (`EndToEnd.HeaderCountedArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``vals
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean vals
+certilean? vals
 
 /-- The claim of `vals`: the generated function refines its body at the source model with the
 `Array` calls under the calls of the module of `vals` and its loop (the declarations `P`), the

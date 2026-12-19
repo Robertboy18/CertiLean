@@ -686,19 +686,6 @@ theorem CallsReturnOwned.applyExclusiveAt {program : CheckedProgram}
   applyExclusiveFixedAt (values := []) applies_extend target hargs inside (by decide) lookup
     calleeType hcallee hrest
 
-/-- NON-VACUITY of the premise `tagged` of `applySharedFixedAt` and `ofClosureConstruction`: the
-boxed `true`, the word `lean_box(1) = 3`, is one tagged fixed argument. -/
-example : ∀ value ∈ [Concrete.Value.long (UInt64.ofNat (2 * 1 + 1))],
-    ∃ word : UInt64, value = .long word ∧ word % 2 = 1 :=
-  tagged_cons (by decide) tagged_nil
-
-/-- NON-VACUITY of the premises `withinMax`, `indexFit`, `numFixedFit` and `numFixedFit` of the
-closure of goal shape `fun b => decide (∀ c, p b c)`: the code of arity 2 with one fixed
-argument. -/
-example : [Concrete.Value.long 3].length + 1 ≤ RuntimeHeaderClight.closureMaxArgs ∧
-    ([] : List Concrete.Value).length < 1 ∧ (1 : Nat) < 2 ^ 16 ∧ (1 : Nat) < 2 := by
-  decide
-
 /-- NON-VACUITY of `ClosureConstruction`: every closure under construction with at most
 `numFixed` values exists (`ClosureInitialization.exists_of_length_le`), and is one up to writes
 into other blocks. -/

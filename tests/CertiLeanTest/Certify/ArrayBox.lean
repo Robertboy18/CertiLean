@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanTest.Certify.Calls
+import CertiLeanTest.Certify.Verdict
 
 /-!
 # Tagged boxes before `Array` calls
@@ -30,20 +30,16 @@ The box of a `UInt64` allocates (`lean_box_uint64`), which the line check does n
 
 namespace CertiLeanTest.Certify.ArrayBox
 
-open CertiLeanTest.Certify.Calls (verdictOf)
-
 /-- `xs` with the byte `a` pushed: the body boxes `a` before `Array.push`. -/
 def pushByte (xs : Array UInt8) (a : UInt8) : Array UInt8 := xs.push a
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayBox.pushByte.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``pushByte
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean pushByte
+certilean? pushByte
 
 /-- The claim of `pushByte`: the generated function refines its body at the source model with the
 `Array` calls under the array tie, at every ghost. -/
@@ -86,14 +82,12 @@ structure Quad where
 def quad (a b c d : UInt8) : Quad := { octets := #v[a, b, c, d] }
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayBox.quad.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``quad
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean quad
+certilean? quad
 
 /-- Eight `UInt16`s in a vector, the field of a structure. -/
 structure Oct where
@@ -114,14 +108,12 @@ def dupByte (xs : Array UInt8) (a : UInt8) : Array UInt8 × Array UInt8 :=
   (ys, ys)
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayBox.dupByte.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``dupByte
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean dupByte
+certilean? dupByte
 
 /-- The claim of `dupByte`: the generated function refines its body at the source model with the
 `Array` calls under the array tie and the counts, at every ghost. -/
@@ -141,14 +133,12 @@ def Marks.mark {n : Nat} (cache : Marks n) (idx : Nat) (h : idx < n) : Marks n :
   { cache with marks := cache.marks.set idx true, hmarks := by simp [cache.hmarks] }
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array module route states no total; CertiLeanTest.Certify.ArrayBox.Marks.mark.certified.refines holds at the source model with the `Array` calls under the calls of the module and the array tie (`EndToEnd.ArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``Marks.mark
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean Marks.mark
+certilean? Marks.mark
 
 /-- The claim of `Marks.mark`: the generated function refines its body at the source model with
 the `Array` calls under the calls of the module of the wrapper and its copy (the declarations `P`)

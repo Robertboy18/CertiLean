@@ -50,8 +50,6 @@ certilean_certificate initializationText
 
 certilean_certificate output
 
-#guard recording.output.toOption == some output
-
 noncomputable section
 
 /-! ## The function section -/

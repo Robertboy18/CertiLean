@@ -291,15 +291,6 @@ theorem assignOther (object : ClosureObject memory block count code arity values
     rw [Memory.nextBlock_assignLocation assignment]
     exact object.valid)
 
-/-- NON-VACUITY of the count premises of `increment` and `release`: `lean_inc_ref` takes the
-count 1 of a fresh closure to 2, which is above 1, and its release takes it back to 1. -/
-example : (if RcModel.isSt (1 : UInt32).toInt32 then (1 : UInt32).toInt32 + (1 : UInt32).toInt32
-      else if (1 : UInt32).toInt32.toUInt32 > RcModel.LEAN_RC_STICKY.toUInt32 then
-        (1 : UInt32).toInt32 - (1 : UInt32).toInt32
-      else (1 : UInt32).toInt32).toUInt32 = 2 ∧
-    ¬ (2 : UInt32).toInt32 ≤ 1 ∧ ((2 : UInt32).toInt32 - 1).toUInt32 = 1 := by
-  decide
-
 end CertiLean.CompCert.V318.Concrete.Runtime.ClosureObject
 
 namespace CertiLean.CompCert.V318.ClightSemantics

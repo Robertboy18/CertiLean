@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanTest.Certify.Calls
+import CertiLeanTest.Certify.Verdict
 
 /-!
 # The contract module route at the reads of the `Array` table, over header rows
@@ -33,8 +33,6 @@ They are examples; the theorem holds for every module the route takes.
 -/
 
 namespace CertiLeanTest.Certify.ContractArrayLinked
-
-open CertiLeanTest.Certify.Calls (verdictOf)
 
 /-- Whether some element of `xs` is greater than three. -/
 def anyBig (xs : Array Nat) : Bool := xs.any (· > 3)

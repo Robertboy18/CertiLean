@@ -67,8 +67,6 @@ certilean_certificate initializationText
 
 certilean_certificate output
 
-#guard recording.output.toOption == some output
-
 /-! ## The function section -/
 
 /-- The finite readiness checks of the function section. -/

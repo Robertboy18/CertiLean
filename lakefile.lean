@@ -4,6 +4,8 @@ open Lake DSL
 
 package certiLean where
   version := v!"0.1.0"
+  enableArtifactCache := true
+  restoreAllArtifacts := true
 
 /-- The library: every module under `CertiLean/`, checked by `lake build`. -/
 @[default_target]

@@ -5,12 +5,14 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.ReplayHeap
+import CertiLean.Runtime.Header.Inline.OfNatDefinitions
 import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
 import CertiLean.Runtime.Contract.NatCall
 import CertiLean.Simulation.Concrete.WordNat
 import CertiLean.Runtime.Contract.MallocGhost
 import CertiLean.Runtime.Contract.NatArith
 import CertiLean.Runtime.Contract.IntArith
+import CertiLean.Runtime.Contract.NatAbs
 
 /-!
 # Numeric contracts in checked Clight executions
@@ -27,13 +29,6 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.CompCert.V318.Concrete.Runtime.Contract
 open CertiLean.EmitC
-
-/-- One runtime operation, with a relation independent of witness search. -/
-structure Operation where
-  rule : List Value → Memory.State → Value → Memory.State → Prop
-  unique : ∀ {vs m v m' w m''}, rule vs m v m' → rule vs m w m'' → v = w ∧ m' = m''
-  check : Nat → (vs : List Value) → (m : Memory.State) →
-    Option { out : Value × Memory.State // rule vs m out.1 out.2 }
 
 /-- Read the signed code of the MPZ from the bytes after the header. The size prefix
 is the one used by `mallocFree`. Require the MPZ header even for a readable payload. -/
@@ -253,6 +248,77 @@ private def sizeToInt : Operation where
       else none
     | _, _ => none
 
+/-- LP64 object.cpp:1937–1981. Narrow signed C results are sign-extended to Vint. -/
+private def lowWord (k : OfNatClight.Kind) (signed : Bool) (i : Int) : Value :=
+  match k with
+  | .uint8 => .int (if signed then i.toInt8.toInt32.toUInt32 else i.toInt8.toUInt8.toUInt32)
+  | .uint16 => .int (if signed then i.toInt16.toInt32.toUInt32 else i.toInt16.toUInt16.toUInt32)
+  | .uint32 => .int i.toInt32.toUInt32
+  | .uint64 | .usize => .long i.toInt64.toUInt64
+
+private def readBig (signed : Bool) (m : Memory.State) (x : Value) : Option Int :=
+  if signed then numbers.intOf m x else (numbers.natOf m x).map Int.ofNat
+
+/-- The signedness selects how to read the heap integer. Once that read
+succeeds, the target width and signedness determine the returned word. -/
+private def narrowBig (k : OfNatClight.Kind) (signed : Bool) : Operation where
+  rule vs m v m' := ∃ b o i, vs = [.pointer b o] ∧
+    readBig signed m (.pointer b o) = some i ∧ v = lowWord k signed i ∧ m' = m
+  unique := by
+    rintro _ _ _ _ _ _ ⟨b, o, i, rfl, a, rfl, rfl⟩ ⟨_, _, _, eq, b', rfl, rfl⟩
+    cases eq
+    cases Option.some.inj (a.symm.trans b')
+    exact ⟨rfl, rfl⟩
+  check _
+    | [.pointer b o], m => do
+      let ⟨i, h⟩ ← (readBig signed m (.pointer b o)).attach
+      return ⟨(lowWord k signed i, m), b, o, i, rfl, h, rfl, rfl⟩
+    | _, _ => none
+
+/-- Both LP64 signed-word wrappers reinterpret the input as an Int64 before
+calling lean_int64_to_int (lean.h:2945–2948, 3087–3090). The ordinary Int
+builder handles both tagged results and fresh MPZ allocations. -/
+private def signedWordToInt : Operation where
+  rule vs m v m' := ∃ w : UInt64, vs = [.long w] ∧
+    IntArith.Builds numbers m w.toInt64.toInt v m' ∧
+    buildInt m w.toInt64.toInt = some (v, m')
+  unique := by
+    rintro _ _ _ _ _ _ ⟨_, rfl, _, out⟩ ⟨_, eq, _, out'⟩
+    cases eq
+    exact Prod.mk.inj (Option.some.inj (out.symm.trans out'))
+  check _
+    | [.long w], m => do
+      let ⟨(v, m'), out⟩ ← (buildInt m w.toInt64.toInt).attach
+      return ⟨(v, m'), w, rfl, buildInt_sound out, out⟩
+    | _, _ => none
+
+/-- lean_big_int_to_nat copies the nonnegative MPZ before consuming its reference
+(object.cpp:1762–1767). Build in the released memory, so the count change or free
+is visible even when the result fits in a tagged word. -/
+private def bigIntToNat : Operation where
+  rule vs m v m' := ∃ b n mid, vs = [.pointer b Offset.zero] ∧
+    NatAbs.family.Domain .bigIntToNat numbers m vs n ∧
+    DecRefRuntimeLayer.Release m b mid ∧ NatArith.Builds numbers mid n v m' ∧
+    buildNat mid n = some (v, m')
+  unique := by
+    rintro _ _ _ _ _ _ ⟨_, _, _, rfl, h, r, _, out⟩ ⟨_, _, _, eq, h', r', _, out'⟩
+    cases eq
+    cases NatAbs.family.domain_unique h h'
+    cases r.functional r'
+    exact Prod.mk.inj (Option.some.inj (out.symm.trans out'))
+  check fuel
+    | [.pointer b o], m => do
+      if z : o = Offset.zero then
+        let ⟨i, read⟩ ← (numbers.intOf m (.pointer b o)).attach
+        if pos : 0 ≤ i then
+          let ⟨mid, released⟩ ← release fuel m b
+          let ⟨(v, m'), out⟩ ← (buildNat mid i.toNat).attach
+          return ⟨(v, m'), b, i.toNat, mid, by rw [z],
+            ⟨.pointer b o, i, rfl, id, read, pos, rfl⟩, released, buildNat_sound out, out⟩
+        else none
+      else none
+    | _, _ => none
+
 def numericOperation (ef : Clight.ExternalFunction) : Option Operation := do
   if ef = WordNatRuntimeLayer.external then return arithmetic .usizeToNat
   if let some c := NatComparison.all.find? (fun c => decide (ef = c.entry.external)) then
@@ -263,6 +329,19 @@ def numericOperation (ef : Clight.ExternalFunction) : Option Operation := do
   if let some op := IntArith.family.all.find? (fun op =>
       decide (ef = (IntArith.family.entry op).external)) then
     return built IntArith.family op (readInt op) buildInt buildInt_sound
+  let ctx := LP64ClightContext.context
+  if ef = (NatAbs.family.entry .bigIntToNat).external then return bigIntToNat
+  let signedWrapper (name : String) := ToClight.externalFunction ctx name
+    (ToClight.externalSignature [ScalarClight.uint64Type]
+      (RuntimeHeaderClight.objectPointerType ctx) Clight.defaultCallingConvention)
+  if ef = signedWrapper "lean_int64_to_int_sint" ∨ ef = signedWrapper "lean_isize_to_int" then
+    return signedWordToInt
+  if let some k := OfNatClight.Kind.all.find? (fun k =>
+      decide (ef = OfNatClight.intBigExternal ctx k)) then return narrowBig k true
+  if let some k := OfNatClight.Kind.all.find? (fun k =>
+      decide (ef = ToClight.externalFunction ctx k.bigSymbol (ToClight.externalSignature
+        [RuntimeHeaderClight.objectPointerType ctx] k.width.type Clight.defaultCallingConvention)))
+      then return narrowBig k false
   let op ← NatCall.family.all.find? fun op => decide (ef = (NatCall.family.entry op).external)
   return natCall op
 

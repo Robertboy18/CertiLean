@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanTest.Certify.Calls
+import CertiLeanTest.Certify.Verdict
 
 /-!
 # Calls of array externs on the array route of `certilean`
@@ -64,8 +64,6 @@ of the callee route has no callees of the table, so its node rejects every `let`
 
 namespace CertiLeanTest.Certify.ArrayCall
 
-open CertiLeanTest.Certify.Calls (verdictOf)
-
 /-- The literal `#[a]`. -/
 def single (a : Nat) : Array Nat := #[a]
 
@@ -115,20 +113,18 @@ def vecSwap {α : Type} {n : Nat} (xs : Vector α n) (i j : Nat) (hi : i < n) (h
   ⟨xs.toArray.swap i j (by simp [hi]) (by simp [hj]), by simp⟩
 
 /--
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.single.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``single
-
-/--
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.pair.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``pair
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.single.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean single
+certilean? single
 
 /-- The claim of `#[a]`: the generated function refines its body at the source model with the
 `Array` calls under the array tie, at every ghost. -/
@@ -137,14 +133,12 @@ example : CertiLean.EndToEnd.ArrayCallRefines single.certified.program single.ce
   single.certified.refines
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.count.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``count
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean count
+certilean? count
 
 /-- The claim of `count`: the generated function, which calls the external `lean_array_get_size`,
 refines its body at the source model with the `Array` calls under the array tie, at every
@@ -186,14 +180,12 @@ example (ghost : MpzGhost) :
   (count.certified.refines ghost).arrays countDefinesNoStrings
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.innerSize.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``innerSize
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean innerSize
+certilean? innerSize
 
 /-- The claim of `innerSize`: the generated function, which calls the externals
 `lean_array_fget_borrowed` and `lean_array_get_size`, refines its body at the source model with
@@ -203,14 +195,12 @@ example : CertiLean.EndToEnd.ArrayCallRefines innerSize.certified.program
   innerSize.certified.refines
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.setAt.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``setAt
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean setAt
+certilean? setAt
 
 /-- The claim of `setAt`: the generated function, which calls the external `lean_array_fset`,
 refines its body at the source model with the `Array` calls under the array tie, at every ghost;
@@ -221,14 +211,12 @@ example : CertiLean.EndToEnd.ArrayCallRefines setAt.certified.program
   setAt.certified.refines
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.usetAt.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``usetAt
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean usetAt
+certilean? usetAt
 
 /-- The claim of `usetAt`: the generated function, which calls the external `lean_array_uset` on
 the `size_t` index, refines its body at the source model with the `Array` calls under the array
@@ -239,14 +227,12 @@ example : CertiLean.EndToEnd.ArrayCallRefines usetAt.certified.program
   usetAt.certified.refines
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.sizeU.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``sizeU
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean sizeU
+certilean? sizeU
 
 /-- The claim of `sizeU`: the generated function, which calls the external `lean_array_size`,
 refines its body at the source model with the `Array` calls under the array tie, at every
@@ -256,14 +242,12 @@ example : CertiLean.EndToEnd.ArrayCallRefines sizeU.certified.program
   sizeU.certified.refines
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.popLast.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.pop` steps only in place (count one, empty or a scalar last element)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``popLast
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean popLast
+certilean? popLast
 
 /-- The claim of `popLast`: the generated function, which calls the external `lean_array_pop`,
 refines its body at the source model with the `Array` calls under the array tie, at every ghost;
@@ -274,14 +258,12 @@ example : CertiLean.EndToEnd.ArrayCallRefines popLast.certified.program
   popLast.certified.refines
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.swapTwo.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.swap` steps only in place (count one)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``swapTwo
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean swapTwo
+certilean? swapTwo
 
 /-- The claim of `swapTwo`: the generated function, which calls the external `lean_array_fswap`,
 refines its body at the source model with the `Array` calls under the array tie, at every ghost;
@@ -292,14 +274,12 @@ example : CertiLean.EndToEnd.ArrayCallRefines swapTwo.certified.program
   swapTwo.certified.refines
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.vecPop.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.pop` steps only in place (count one, empty or a scalar last element)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``vecPop
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean vecPop
+certilean? vecPop
 
 /-- The claim of `vecPop`, the body of `Vector.pop`: the generated function, which calls the
 external `lean_array_pop`, refines its body at the source model with the `Array` calls under the
@@ -309,14 +289,12 @@ example : CertiLean.EndToEnd.ArrayCallRefines vecPop.certified.program
   vecPop.certified.refines
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.vecSwap.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.swap` steps only in place (count one)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``vecSwap
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean vecSwap
+certilean? vecSwap
 
 /-- The claim of `vecSwap`, the body of `Vector.swap`: the generated function, which calls the
 external `lean_array_fswap`, refines its body at the source model with the `Array` calls under
@@ -326,14 +304,12 @@ example : CertiLean.EndToEnd.ArrayCallRefines vecSwap.certified.program
   vecSwap.certified.refines
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.swapIfTwo.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.swapIfInBounds` steps in bounds only in place (count one)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``swapIfTwo
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean swapIfTwo
+certilean? swapIfTwo
 
 /-- The claim of `swapIfTwo`: the generated function, which calls the external `lean_array_swap`,
 refines its body at the source model with the `Array` calls under the array tie, at every ghost;
@@ -345,14 +321,12 @@ example : CertiLean.EndToEnd.ArrayCallRefines swapIfTwo.certified.program
   swapIfTwo.certified.refines
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.vecSwapIf.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.swapIfInBounds` steps in bounds only in place (count one)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``vecSwapIf
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean vecSwapIf
+certilean? vecSwapIf
 
 /-- The claim of `vecSwapIf`, the body of `Vector.swapIfInBounds`: the generated function, which
 calls the external `lean_array_swap`, refines its body at the source model with the `Array` calls
@@ -366,14 +340,12 @@ increments it (`inc`), so the body has a count step. -/
 def getAt (xs : Array Nat) (i : Fin xs.size) : Nat := xs[i]
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.getAt.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``getAt
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean getAt
+certilean? getAt
 
 /-- The claim of `getAt`: the generated function, which calls the external
 `lean_array_fget_borrowed` and increments the element it returns, refines its body at the source
@@ -387,14 +359,12 @@ and the read increments the element (`inc`), a count step. -/
 def getOr (xs : Array Nat) (i : Nat) : Nat := if h : i < xs.size then xs[i] else 0
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.ArrayCall.getOr.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``getOr
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean getOr
+certilean? getOr
 
 /-- The last element of an array, read by `xs[xs.size - 1]!` (the body of `Array.back!`): the
 compiler reads it by `Array.get!InternalBorrowed` (`lean_array_get_borrowed`), whose first value
@@ -402,28 +372,24 @@ is the `Inhabited` default, after the Nat subtraction, and increments it (`inc`)
 def lastOf (xs : Array Nat) : Nat := xs[xs.size - 1]!
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.ArrayCall.lastOf.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``lastOf
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean lastOf
+certilean? lastOf
 
 /-- An element of an array at a `USize` index, returned: the compiler reads it by
 `Array.ugetBorrowed`, then increments it (`inc`), so the body has a count step. -/
 def ugetAt (xs : Array Nat) (i : USize) (h : i.toNat < xs.size) : Nat := xs.uget i h
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.ugetAt.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``ugetAt
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean ugetAt
+certilean? ugetAt
 
 /-- The claim of `ugetAt`: the generated function, which calls the external
 `lean_array_uget_borrowed` on the `size_t` index and increments the element it returns, refines
@@ -439,14 +405,12 @@ the body has no count step. -/
 def pushGet (xs : Array Nat) (i : Fin xs.size) : Array Nat := xs.push xs[i]
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.pushGet.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``pushGet
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean pushGet
+certilean? pushGet
 
 /-- The claim of `pushGet`: the generated function, which calls the externals `lean_array_fget`
 and `lean_array_push`, refines its body at the source model with the `Array` calls under the
@@ -462,14 +426,12 @@ def pushUget (xs : Array Nat) (i : {i : USize // i.toNat < xs.size}) : Array Nat
   xs.push (xs.uget i.1 i.2)
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.pushUget.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``pushUget
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean pushUget
+certilean? pushUget
 
 /-- The claim of `pushUget`: the generated function, which calls the externals `lean_array_uget`
 on the `size_t` index and `lean_array_push`, refines its body at the source model with the `Array`
@@ -489,14 +451,12 @@ erased parameters of the compiled body. -/
   (e, xs')
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.swapIn.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``swapIn
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean swapIn
+certilean? swapIn
 
 /-- The claim of `swapIn`: the generated function, which calls the externals `lean_array_fget`
 and `lean_array_fset` and allocates the pair, refines its body at the source model with the
@@ -514,14 +474,12 @@ and unused. -/
   ⟨a.fst, a.snd, by simp [a]⟩
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.vectorSwapIn.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``vectorSwapIn
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean vectorSwapIn
+certilean? vectorSwapIn
 
 /-- The size of an array after a push: the body releases the pushed array (`dec`). -/
 def sizeOfPushed (xs : Array Nat) (a : Nat) : Nat := (xs.push a).size
@@ -540,14 +498,12 @@ increments `n - 1` times. -/
 def copies (n : Nat) (s : String) : Array String := Array.replicate n s
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.falses.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.replicate` steps on a heap element only at 1 to 65,537 copies
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``falses
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean falses
+certilean? falses
 
 /-- The claim of `falses`: the generated function, which calls the external `lean_mk_array`,
 refines its body at the source model with the `Array` calls under the array tie and the counts,
@@ -557,14 +513,12 @@ example : CertiLean.EndToEnd.CountedArrayCallRefines falses.certified.program
   falses.certified.refines
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.copies.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.replicate` steps on a heap element only at 1 to 65,537 copies
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``copies
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean copies
+certilean? copies
 
 /-- The claim of `copies`: the generated function, which calls the external `lean_mk_array` on a
 heap element, refines its body at the source model with the `Array` calls under the array tie and
@@ -580,14 +534,12 @@ a thunk that is not forced runs its closure, which no step of the table does. -/
 def forcedGet (t : Thunk Nat) : Nat := t.get
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.forcedGet.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Thunk.get` steps only on a forced thunk
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``forcedGet
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean forcedGet
+certilean? forcedGet
 
 /-- The claim of `forcedGet`: the generated function, which calls the external
 `lean_thunk_get_own`, refines its body at the source model with the `Array` calls under the tie of

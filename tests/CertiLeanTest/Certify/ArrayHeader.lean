@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanTest.Certify.Calls
+import CertiLeanTest.Certify.Verdict
 
 /-!
 # Projections before `Array` calls
@@ -38,8 +38,6 @@ read); `Index.push` pushes into an array the body does not own and stays rejecte
 
 namespace CertiLeanTest.Certify.ArrayHeader
 
-open CertiLeanTest.Certify.Calls (verdictOf)
-
 /-- A count and an array of slots (the shape of `Std.DHashMap.Internal.Raw`). -/
 structure Table where
   count : Nat
@@ -47,12 +45,6 @@ structure Table where
 
 /-- The number of slots of a table: a projection, then `Array.size`. -/
 def Table.width (t : Table) : Nat := t.slots.size
-
-/--
-info: array: the array route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayHeader.Table.width.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.HeaderArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``Table.width
 
 /-- A string and a byte position in it (the shape of `String.Iterator`). -/
 structure Cursor where
@@ -148,21 +140,9 @@ structure Index (α : Type) where
 and takes its size. -/
 def Index.size {α : Type} (t : Index α) : Nat := t.entries.size
 
-/--
-info: array: the array module route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayHeader.Index.size.certified.refines holds at the source model with the `Array` calls under the calls of the module and the array tie (`EndToEnd.HeaderArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``Index.size
-
 /-- The entry at a bounded index: a wrapper of `Index.get._redArg`, which projects the array and
 reads the entry with `Array.getInternal`, an owned read, so the route is counted. -/
 def Index.get {α : Type} (t : Index α) (i : Fin t.entries.size) : α := t.entries[i]
-
-/--
-info: array: the array module route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayHeader.Index.get.certified.refines holds at the source model with the `Array` calls under the calls of the module, the array tie and the counts (`EndToEnd.HeaderCountedArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
--/
-#guard_msgs (drop warning, all) in
-#eval verdictOf ``Index.get
 
 /-- The entries with `a` pushed: a wrapper of `Index.push._redArg`, which projects the array and
 pushes into it, an array the body does not own. No search has a case for that push, so the
@@ -175,17 +155,29 @@ info: G (residual): callee: the body validator leaves 1 hole in the body of Cert
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``Index.push
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayHeader.Table.width.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.HeaderArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean Table.width
+certilean? Table.width
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array module route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayHeader.Index.size.certified.refines holds at the source model with the `Array` calls under the calls of the module and the array tie (`EndToEnd.HeaderArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean Index.size
+certilean? Index.size
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array module route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayHeader.Index.get.certified.refines holds at the source model with the `Array` calls under the calls of the module, the array tie and the counts (`EndToEnd.HeaderCountedArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
 #guard_msgs (drop warning, all) in
-certilean Index.get
+certilean? Index.get
 
 /-- The claim of `Table.width`: the generated function refines its body at the source model with
 the `Array` calls under the array tie, at every ghost, at the runtime of the inline-closure

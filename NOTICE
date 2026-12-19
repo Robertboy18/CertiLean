@@ -74,7 +74,8 @@ Parts of CertiLean are derived from Lean 4 (https://github.com/leanprover/lean4,
 tag v4.35.0), Copyright Microsoft Corporation and the Lean FRO, distributed under
 the Apache License, Version 2.0:
   CertiLean/Runtime/RefCount/Machine.lean is a copy of tests/elab/rc_model.lean
-    (its header lists the changes);
+    (its header lists the changes). The closing examples are in
+    tests/CertiLeanTest/RefCount.lean;
   CertiLean/EmitC (Upstream.lean, Mangle.lean, Direct.lean and the Text modules)
     reconstructs src/Lean/Compiler/LCNF/EmitC.lean and its name mangling;
   CertiLean/Runtime/Header and the Clight bodies under CertiLean/Simulation

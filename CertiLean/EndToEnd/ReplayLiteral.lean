@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EndToEnd.ReplayArray
 import CertiLean.EndToEnd.ReplayNat
 import CertiLean.Runtime.Contract.StringDecEq
 import CertiLean.Runtime.Contract.StringByte
+import CertiLean.Runtime.Contract.StringAppend
 import CertiLean.Runtime.Contract.StringByteSize
 
 /-!
@@ -188,6 +190,82 @@ private def stringEquality : Operation where
       else none
     | _, _ => none
 
+/-- Two borrowed strings uniquely determine the input bytes. The transition also
+receives the blocks for operations such as append that consume their left input. -/
+private abbrev StringStep := Block → Block → String → String → List Value →
+  Memory.State → Option (Value × Memory.State)
+
+private def stringPair (step : StringStep) : Operation where
+  rule vs m v m' := ∃ a b s t rest,
+    vs = .pointer a Offset.zero :: .pointer b Offset.zero :: rest ∧
+    stringRep.holds m s (.pointer a Offset.zero) ∧ stringRep.holds m t (.pointer b Offset.zero) ∧
+    step a b s t rest m = some (v, m')
+  unique := by
+    rintro _ _ _ _ _ _ ⟨a,b,s,t,xs,rfl,hs,ht,h⟩ ⟨_,_,_,_,_,eq,hs',ht',h'⟩
+    cases eq
+    cases stringRep.functional _ _ _ _ hs hs'
+    cases stringRep.functional _ _ _ _ ht ht'
+    exact Prod.mk.inj (Option.some.inj (h.symm.trans h'))
+  check _
+    | .pointer a o :: .pointer b p :: rest, m => do
+      if z : o = Offset.zero ∧ p = Offset.zero then
+        let ⟨s, hs⟩ ← stringAt m a
+        let ⟨t, ht⟩ ← stringAt m b
+        let ⟨(v, m'), h⟩ ← (step a b s t rest m).attach
+        return ⟨(v, m'), a, b, s, t, rest, by rw [z.1, z.2], hs, ht, h⟩
+      else none
+    | _, _ => none
+
+private def stringCmp (encode : Ordering → UInt32) (slice : Bool) : StringStep :=
+  fun _ _ s t args m => do
+    let x := s.toUTF8.data.toList
+    let y := t.toUTF8.data.toList
+    if slice then
+      let [.long l, .long r, .long n] := args | none
+      let i := l.toNat / 2
+      let j := r.toNat / 2
+      let k := n.toNat / 2
+      guard (l = taggedWord i ∧ r = taggedWord j ∧ n = taggedWord k ∧
+        i + k ≤ x.length ∧ j + k ≤ y.length)
+      return (.int (encode (compare ((x.drop i).take k) ((y.drop j).take k))), m)
+    else
+      guard args.isEmpty
+      return (.int (encode (compare x y)), m)
+
+private def orderingCode : Ordering → UInt32
+  | .lt => 0
+  | .eq => 1
+  | .gt => 2
+
+/-- Exclusive append in Lean 4.37. On growth the new capacity is the old capacity
+plus the required size. Copy the original bytes including NUL before freeing the block. -/
+private def appendString : StringStep := fun a b s t args m => do
+  guard (args.isEmpty ∧ a ≠ b ∧ m.load .int32 a 0 = some (.int Word32.one))
+  let .long cap ← m.load .int64 a 16 | none
+  let size := s.utf8ByteSize + 1
+  let needed := size + t.utf8ByteSize
+  let mut dst := a
+  let mut mem := m
+  if cap.toNat < needed then
+    let capacity := cap.toNat + needed
+    guard (stringDataOffset + capacity < UInt64.size)
+    dst := m.nextBlock
+    let cells ← m.loadBytes a stringDataOffset size
+    mem ← m.malloc (stringDataOffset + capacity : Nat)
+    mem ← mem.store .int32 dst 0 (.int Word32.one)
+    mem ← mem.store .int32 dst 4 (.int stringHeaderWord)
+    mem ← mem.store .int64 dst 16 (.long (UInt64.ofNat capacity))
+    mem ← mem.storeBytes dst stringDataOffset cells
+    mem ← mem.mallocFree a
+  let out ← stringAppendMemory mem dst b s.utf8ByteSize t.utf8ByteSize (s.length + t.length)
+  return (.pointer dst Offset.zero, out)
+
+private def stringComparisonExternal (name : String) (arity : Nat) :=
+  ToClight.externalFunction LP64ClightContext.context name
+    (ToClight.externalSignature
+      (List.replicate arity (RuntimeHeaderClight.objectPointerType LP64ClightContext.context))
+      ScalarClight.uint8Type Clight.defaultCallingConvention)
+
 private def measure (f : String → Nat) : Operation where
   rule := StringMeasure f
   unique := by
@@ -204,6 +282,59 @@ private def measure (f : String → Nat) : Operation where
         else none
       else none
     | _, _ => none
+
+/-- Lean 4.37 uses MurmurHash64A with seed 11 for strings and slices
+(`runtime/hash.cpp`, `runtime/object.cpp`). The LP64 target loads little-endian words. -/
+private def hashBytes (bytes : List UInt8) : UInt64 :=
+  let m : UInt64 := 0xc6a4a7935bd1e995
+  let mix (x : UInt64) := x ^^^ (x >>> 47)
+  let word (xs : List UInt8) := xs.foldr (fun x (n : UInt64) => x.toUInt64 ||| (n <<< 8)) (0 : UInt64)
+  let rec loop (h : UInt64) : List UInt8 → UInt64
+    | a::b::c::d::e::f::g::i::xs =>
+      let k := mix (word [a,b,c,d,e,f,g,i] * m) * m
+      loop ((h ^^^ k) * m) xs
+    | [] => h
+    | tail => (h ^^^ word tail) * m
+  let seed := 11 ^^^ (UInt64.ofNat bytes.length * m)
+  mix (mix (loop seed bytes) * m)
+
+/-- The byte offsets of a slice are tagged scalar objects in fields 1 and 2.
+The enclosing string's terminating NUL is excluded, embedded NULs are data. -/
+private def hashInput (slice : Bool) (m : Memory.State) (b : Block) : Option (List UInt8) := do
+  if !slice then
+    let ⟨s, _⟩ ← stringAt m b
+    return s.toUTF8.data.toList
+  guard (m.load .int32 b 4 = some (.int (packedConstructorHeader 0 3 32)))
+  let .pointer base off ← m.load .int64 b 8 | none
+  let .long lo ← m.load .int64 b 16 | none
+  let .long hi ← m.load .int64 b 24 | none
+  let start := lo.toNat / 2
+  let stop := hi.toNat / 2
+  let ⟨s, _⟩ ← stringAt m base
+  guard (off = Offset.zero ∧ lo = taggedWord start ∧ hi = taggedWord stop ∧
+    start ≤ stop ∧ stop ≤ s.utf8ByteSize)
+  return (s.toUTF8.data.toList.drop start).take (stop - start)
+
+private def stringHash (slice : Bool) : Operation where
+  rule vs m v m' := ∃ b bytes, vs = [.pointer b Offset.zero] ∧
+    hashInput slice m b = some bytes ∧ v = .long (hashBytes bytes) ∧ m' = m
+  unique := by
+    rintro _ _ _ _ _ _ ⟨_, _, rfl, read, rfl, rfl⟩ ⟨_, _, eq, read', rfl, rfl⟩
+    cases eq
+    cases read.symm.trans read'
+    exact ⟨rfl, rfl⟩
+  check _
+    | [.pointer b o], m => do
+      if z : o = Offset.zero then
+        let ⟨bytes, read⟩ ← (hashInput slice m b).attach
+        return ⟨(.long (hashBytes bytes), m), b, bytes, by rw [z], read, rfl, rfl⟩
+      else none
+    | _, _ => none
+
+private def hashExternal (name : String) :=
+  ToClight.externalFunction LP64ClightContext.context name
+    (ToClight.externalSignature [RuntimeHeaderClight.objectPointerType LP64ClightContext.context]
+      ScalarClight.uint64Type Clight.defaultCallingConvention)
 
 private def stringRead (read : String → Nat → Option Value) : Operation where
   rule := StringRead read
@@ -230,129 +361,62 @@ inductive Leaf (m : Memory.State) (b : Block) : Memory.State → Prop
       (tag : headerField? m b 24 8 = some (CertiLean.Runtime.SpecialTag.encode .string))
       (freed : m.mallocFree b = some m') : Leaf m b m'
 
-/-- An ordinary transition at an exclusive string frees its block: the string case of the
-release cascade (`Cascade.scalar`) is the only one that reads the string tag. -/
-private theorem stringFree {m m' : Memory.State} {b : Block}
-    (count : DecRef.CountAt m b Offset.zero 1)
-    (tag : headerField? m b 24 8 = some (CertiLean.Runtime.SpecialTag.encode .string))
-    (old : DecRefRuntimeLayer.Release m b m') : m.mallocFree b = some m' := by
-  have read := headerField?_sound tag
-  unfold Memory.dereference at read
-  cases old with
-  | decrement hc above _ =>
-    cases DecRef.CountAt.unique hc count
-    exact (above (by decide)).elim
-  | persistent hc => exact absurd (DecRef.CountAt.unique hc count) (by decide)
-  | cold _ _ _ h =>
-    cases h with
-    | retained hc cold | counted hc cold =>
-      cases DecRef.CountAt.unique hc count
-      contradiction
-    | released _ _ cascade =>
-      cases cascade with
-      | next release _ =>
-        cases release with
-        | intro got fit =>
-          unfold Memory.dereference at got
-          have small : RuntimeLimits.lean64.maxCtorTag = 243 := rfl
-          have same := ofNat_inj_of_lt (Nat.lt_of_le_of_lt fit (by rw [small]; decide))
-            (by decide) (Value.int.inj (Option.some.inj (got.symm.trans read)))
-          rw [same] at fit
-          exact absurd fit (by decide)
-      | mpz release _ | closure release _ | array release _ =>
-        cases release with
-        | intro got =>
-          unfold Memory.dereference at got
-          exact absurd (Value.int.inj (Option.some.inj (got.symm.trans read))) (by decide)
-      | scalar release rest =>
-        cases release with
-        | intro _ _ freed =>
-          cases rest
-          exact freed
-
-theorem Leaf.unique {m b m' m''} (h : Leaf m b m') (h' : Leaf m b m'') : m' = m'' := by
+/-- The dispatcher now covers scalar releases directly. -/
+theorem Leaf.release {m b m'} (h : Leaf m b m') : DecRefRuntimeLayer.Release m b m' := by
   cases h with
-  | ordinary old =>
-    cases h' with
-    | ordinary old' => exact old.functional old'
-    | string count tag freed' =>
-      exact Option.some.inj ((stringFree count tag old).symm.trans freed')
+  | ordinary old => exact old
   | string count tag freed =>
-    cases h' with
-    | ordinary old => exact Option.some.inj (freed.symm.trans (stringFree count tag old))
-    | string _ _ freed' => exact Option.some.inj (freed.symm.trans freed')
+    exact .cold count (by decide) (by decide) (.released count (by decide)
+      (.scalar (.intro (.inl rfl) (headerField?_sound tag) freed) .done))
 
-private def leaf (fuel : Nat) (m : Memory.State) (b : Block) :
-    Option {m' // Leaf m b m'} := do
-  if h : countAt? m b = some 1 ∧
-      headerField? m b 24 8 = some (CertiLean.Runtime.SpecialTag.encode .string) then
-    let ⟨m', freed⟩ ← (m.mallocFree b).attach
-    return ⟨m', .string (countAt?_sound h.1) h.2 freed⟩
-  else
-    let ⟨m', old⟩ ← release fuel m b
-    return ⟨m', .ordinary old⟩
+/-- Both leaf cases follow the dispatcher’s release relation, which fixes the final memory. -/
+theorem Leaf.unique {m b m' m''} (h : Leaf m b m') (h' : Leaf m b m'') : m' = m'' :=
+  h.release.functional h'.release
 
-private def known : Operation where
-  rule vs m v m' := ∃ (b : Block) (n : UInt32), vs = [.pointer b Offset.zero, .int n] ∧ v = .undefined ∧
-    (if countAt? m b = some 1 then
-      ∃ mid, Fields Leaf b 0 n.toNat m mid ∧ ConstructorFree mid b m'
-    else DecRefRuntimeLayer.Release m b m')
+/-- The runtime returns the target word size in bits as a tagged Nat. The LP64
+model fixes the target, independently of the host running the checker. The unit
+argument is boxed zero. This call leaves memory unchanged. -/
+private def platformBits : Operation where
+  rule vs m v m' := vs = [.long (taggedWord 0)] ∧
+    v = .long (taggedWord (RuntimeLimits.lean64.wordBytes * 8)) ∧ m' = m
   unique := by
-    rintro _ _ _ _ _ _ ⟨b, n, rfl, rfl, h⟩ ⟨b', n', he, rfl, h'⟩
-    cases he
-    refine ⟨rfl, ?_⟩
-    split at h <;> simp only [*, ↓reduceIte] at h'
-    · obtain ⟨_, drops, hf⟩ := h
-      obtain ⟨_, drops', hf'⟩ := h'
-      cases Fields.unique (drop := Leaf) Leaf.unique drops drops'
-      exact hf.functional hf'
-    · exact h.functional h'
-  check fuel
-    | [.pointer b o, .int n], m => do
-      if z : o = Offset.zero then
-        if h : countAt? m b = some 1 then
-          let ⟨mid, hd⟩ ← drops (leaf fuel) b 0 m n.toNat
-          let ⟨m', hf⟩ ← free mid b
-          return ⟨(.undefined, m'), b, n, by rw [z], rfl, by rw [ite_eq_left h]; exact ⟨mid, hd, hf⟩⟩
-        else
-          let ⟨m', hr⟩ ← release fuel m b
-          return ⟨(.undefined, m'), b, n, by rw [z], rfl, by rw [ite_eq_right h]; exact hr⟩
-      else none
-    | _, _ => none
+    rintro _ _ _ _ _ _ ⟨_, rfl, rfl⟩ ⟨_, rfl, rfl⟩
+    exact ⟨rfl, rfl⟩
+  check _ vs m := do
+    if unit : vs = [.long (taggedWord 0)] then
+      return ⟨(.long (taggedWord (RuntimeLimits.lean64.wordBytes * 8)), m), unit, rfl, rfl⟩
+    else none
 
-private def decrement (tagged : Bool) : Operation where
-  rule vs m v m' := v = .undefined ∧ match vs with
-    | [.pointer b o] => o = Offset.zero ∧ Leaf m b m'
-    | [.long w] => tagged = true ∧ w % 2 = 1 ∧ m' = m
-    | _ => False
-  unique := by
-    rintro vs m _ _ _ _ ⟨rfl, h⟩ ⟨rfl, h'⟩
-    refine ⟨rfl, ?_⟩
-    split at h <;> simp_all only
-    · exact h.2.unique h'.2
-  check fuel
-    | [.pointer b o], m => do
-      if z : o = Offset.zero then
-        let ⟨m', h⟩ ← leaf fuel m b
-        return ⟨(.undefined, m'), rfl, z, h⟩
-      else none
-    | [.long w], m =>
-      if h : tagged = true ∧ w % 2 = 1 then some ⟨(.undefined, m), rfl, h.1, h.2, rfl⟩
-      else none
-    | _, _ => none
+private def platformBitsExternal :=
+  let obj := RuntimeHeaderClight.objectPointerType LP64ClightContext.context
+  ToClight.externalFunction LP64ClightContext.context "lean_system_platform_nbits"
+    (ToClight.externalSignature [obj] obj Clight.defaultCallingConvention)
 
 private def operation (ef : Clight.ExternalFunction) : Option Operation :=
-  if ef = knownExternal LP64ClightContext.context then some known
-  else if ef = unaryExternal LP64ClightContext.context "lean_dec" then some (decrement true)
-  else if ef = unaryExternal LP64ClightContext.context "lean_dec_ref" then some (decrement false)
-  else if ef = LiteralCallExecution.stringExternal LP64ClightContext.context then some stringAlloc
+  if ef = LiteralCallExecution.stringExternal LP64ClightContext.context then some stringAlloc
   else if ef = stringUtf8ByteSizeEntry.external then some (measure String.utf8ByteSize)
   else if ef = stringLengthEntry.external then some (measure String.length)
   else if ef = stringDecodeCharEntry.external then some (stringRead stringCharRead)
   else if ef = stringGetByteEntry.external then some (stringRead stringByteRead)
+  else if ef = stringNextFastEntry.external then some (stringRead stringNextFastRead)
+  else if ef = stringAtEndEntry.external then some (stringRead stringAtEndRead)
+  else if ef = hashExternal "lean_string_hash" then some (stringHash false)
+  else if ef = hashExternal "lean_slice_hash" then some (stringHash true)
   else if ef = stringDecEqEntry.external then some stringEquality
   else if ef = LiteralCallExecution.cstrExternal LP64ClightContext.context then some decimalNat
-  else numericOperation ef
+  else if ef = stringAppendEntry.external then some (stringPair appendString)
+  else if ef = stringComparisonExternal "lean_string_dec_lt" 2 then
+    some (stringPair (stringCmp (fun o => if o = .lt then 1 else 0) false))
+  else if ef = stringComparisonExternal "lean_string_compare" 2 then
+    some (stringPair (stringCmp orderingCode false))
+  else if ef = stringComparisonExternal "lean_string_memcmp" 5 then
+    some (stringPair (stringCmp (fun o => if o = .eq then 1 else 0) true))
+  else if ef = stringComparisonExternal "lean_string_memcmp_lt" 5 then
+    some (stringPair (stringCmp (fun o => if o = .lt then 1 else 0) true))
+  else if ef = stringComparisonExternal "lean_string_memcmp_compare" 5 then
+    some (stringPair (stringCmp orderingCode true))
+  else if ef = platformBitsExternal then some platformBits
+  else wideBoxOperation ef <|> arrayOperation ef <|> numericOperation ef
 
 /-- The dispatcher with the literal models at their declared Clight signatures. -/
 def literalRuntime (p : CheckedProgram) : Runtime.Interface where
@@ -362,52 +426,11 @@ def literalRuntime (p : CheckedProgram) : Runtime.Interface where
     | some op => op.rule vs m v m'
     | none => (dispatcher p).externalCall ef vs m t v m'
 
-/-- Every known-layout release in the original dispatcher is still admitted with
-literal support, including the order of all object-field decrements. -/
-private theorem knownCall (p : CheckedProgram) {m b n m'} (effect : KnownEffect m b n m') :
-    (literalRuntime p).externalCall (knownExternal LP64ClightContext.context)
-      [.pointer b Offset.zero, .int n] m () .undefined m' := by
-  change known.rule _ _ _ _
-  refine ⟨b, n, rfl, rfl, ?_⟩
-  rcases effect with ⟨rc, count, shared, release⟩ | ⟨mid, count, drops, free⟩
-  · rw [ite_eq_right (fun h => shared (DecRef.CountAt.unique count (countAt?_sound h)))]
-    exact release
-  · have one : countAt? m b = some 1 := by
-      unfold countAt?
-      rw [count]
-      rfl
-    rw [ite_eq_left one]
-    refine ⟨mid, ?_, free⟩
-    suffices ∀ {i k m m'}, KnownDrops b i k m m' → Fields Leaf b i k m m' from this drops
-    intro i k m m' h
-    induction h with
-    | done => exact .done
-    | scalar read odd _ ih => exact .scalar read odd ih
-    | heap read dec _ ih => exact .heap read (.ordinary dec) ih
-
-private theorem releaseOfCall (p : CheckedProgram) {base : Runtime.Interface}
-    {ef vs m v m'} {t : base.Trace} (release : ReleaseExternal ef)
-    (call : RefCountRuntimeLayer.Call base ef vs m t v m') :
-    (literalRuntime p).externalCall ef vs m () v m' := by
-  cases call with
-  | taggedDec odd => exact ⟨rfl, rfl, odd, rfl⟩
-  | heapDec eq h =>
-    rcases eq with rfl | rfl <;> exact ⟨rfl, rfl, Leaf.ordinary h⟩
-  | heapDecKnownShared count shared h => exact knownCall p (.inl ⟨_, count, shared, h⟩)
-  | heapDecKnownExclusive count drops free => exact knownCall p (.inr ⟨_, count, drops, free⟩)
-  | heapInc eq _ | heapIncN eq _ =>
-    rcases eq with rfl | rfl <;> simp [ReleaseExternal, unaryExternal, countedExternal,
-      knownExternal, ToClight.externalFunction_eq] at release
-  | _ => simp [ReleaseExternal, unaryExternal, countedExternal, knownExternal,
-      ToClight.externalFunction_eq] at release
-
-/-- Adding literal leaves preserves all dispatcher releases. A replayed step
-cannot choose a different outcome for a call that the dispatcher already modeled. -/
+/-- All release calls use the dispatcher, including releases under literal replay. -/
 theorem releaseCall {p : CheckedProgram} {ef vs m v m'} {t : Unit} (release : ReleaseExternal ef)
     (call : (dispatcher p).externalCall ef vs m t v m') :
     (literalRuntime p).externalCall ef vs m t v m' := by
-  cases t
-  exact releaseOfCall p release (refCountCall_of_dispatcher_release release call)
+  rcases release with rfl | rfl | rfl <;> exact call
 
 def literals (p : CheckedProgram) (fuel : Nat) : Handler (literalRuntime p) := fun ef vs m => do
   match h : operation ef with

@@ -1112,3 +1112,67 @@ example :
 example : heapCount [.heap 1, .tagged 3, .heap 1] = 2 := rfl
 
 end CertiLean.Runtime.KeptFieldsChecks
+
+namespace CertiLean.Runtime.RcModel
+
+/- Adapted from Lean 4 v4.35.0 tests/elab/rc_model.lean (Apache 2.0).
+See CertiLean/Runtime/RefCount/Machine.lean for provenance and changes. -/
+/-!
+Concrete sequences, to pin down that the model is not vacuous. Upstream proves them with
+{lit}`native_decide`; here the {name}`USize` amounts are first read as numbers, after which
+{lit}`decide` evaluates the rest in the kernel.
+-/
+
+/-- Ordinary reference counting: the object is freed exactly when the last reference goes. -/
+example : run (some 3) [.inc 2, .dec, .dec, .dec, .dec] = some 1 := by
+  simp only [run, Option.bind, Op.apply, incRefN_ofNat 3 (k := 2) (by decide)]
+  decide
+example : run (some 3) [.inc 2, .dec, .dec, .dec, .dec, .dec] = none := by
+  simp only [run, Option.bind, Op.apply, incRefN_ofNat 3 (k := 2) (by decide)]
+  decide
+
+/--
+One increment can overflow a live count. The implementation freezes at {name}`LEAN_RC_STUCK_ST`,
+where no drop frees it again; the count that cannot overflow goes on tracking, and the two never
+meet again.
+-/
+example : run (some 1) [.inc 0x7fffffff, .dec, .dec] = some LEAN_RC_STUCK_ST := by
+  have hbig : (0x7fffffff : USize) > LEAN_RC_INC_MAX := by
+    rw [GT.gt, USize.lt_iff_toNat_lt, toNat_LEAN_RC_INC_MAX, toNat_ofNat_usize (by decide)]
+    decide
+  have hover : (0x7fffffff : USize) > (Int32.maxValue - 1).toUInt32.toUSize := by
+    rw [GT.gt, USize.lt_iff_toNat_lt, UInt32.toNat_toUSize, toNat_ofNat_usize (by decide)]
+    decide
+  have hinc : incRefN 1 0x7fffffff = LEAN_RC_STUCK_ST := by
+    rw [incRefN_eq]
+    simp only [hbig, ↓reduceIte, incRefHugeN, show isSt 1 = true by decide, hover]
+  simp only [run, Option.bind, Op.apply, hinc, LEAN_RC_STUCK_ST_eq]
+  decide
+example : runIdeal (some 1) [.inc 0x7fffffff, .dec, .dec] = some 0x7ffffffe := by
+  simp only [runIdeal, Option.bind, Op.applyIdeal, toNat_ofNat_usize (k := 0x7fffffff) (by decide)]
+  decide
+
+/--
+The never-freed range is wide enough to move around in: a count in the band between the two
+thresholds still takes increments. That is why {name}`run_never_frees` can only say the count stays
+in the range, not that it stays put.
+-/
+example : run (some LEAN_RC_STICKY_DROP) [.inc 1] = some (LEAN_RC_STICKY_DROP - 1) := by
+  simp only [run, Option.bind, Op.apply, incRefN_ofNat LEAN_RC_STICKY_DROP (k := 1) (by decide)]
+  decide
+
+/-- Sharing an object whose single-threaded count wrapped freezes it as a shared count. -/
+example : markMtRc (incRefN Int32.maxValue 1) = LEAN_RC_STICKY := by
+  rw [incRefN_ofNat Int32.maxValue (k := 1) (by decide)]
+  simp only [markMtRc, isUnshared, LEAN_RC_STUCK_ST_eq]
+  decide
+
+/--
+Sharing a count too large for the live thread-shared range freezes it at the same count, rather than
+where negating it lands, among the overflowed single-threaded counts.
+-/
+example : markMtRc Int32.maxValue = LEAN_RC_STICKY := by
+  simp only [markMtRc, isUnshared, LEAN_RC_STUCK_ST_eq]
+  decide
+
+end CertiLean.Runtime.RcModel

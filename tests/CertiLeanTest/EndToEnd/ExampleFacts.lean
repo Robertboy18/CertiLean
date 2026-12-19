@@ -5,6 +5,13 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.CallChain.Mid
+import CertiLean.EndToEnd.DropExport.Certificate
+import CertiLean.EndToEnd.FirstExport.Certificate
+import CertiLean.EndToEnd.JoinLit.Certificate
+import CertiLean.EndToEnd.KeepOpt.Certificate
+import CertiLean.EndToEnd.MkPair32.Certificate
+import CertiLean.EndToEnd.PairWith.Certificate
+import CertiLean.EndToEnd.ToneOf.Certificate
 import CertiLean.EndToEnd.EmptyByte.Certificate
 import CertiLean.EndToEnd.ExitSeven.Certificate
 import CertiLean.EndToEnd.FieldOf.Field
@@ -338,3 +345,15 @@ example :
   kernel_rfl
 
 end CertiLean.EndToEnd.ShiftLoop
+
+namespace CertiLean.EndToEnd
+
+#guard DropExport.recording.output.toOption == some DropExport.output
+#guard FirstExport.recording.output.toOption == some FirstExport.output
+#guard JoinLit.recording.output.toOption == some JoinLit.output
+#guard KeepOpt.recording.output.toOption == some KeepOpt.output
+#guard MkPair32.recording.output.toOption == some MkPair32.output
+#guard PairWith.recording.output.toOption == some PairWith.output
+#guard ToneOf.recording.output.toOption == some ToneOf.output
+
+end CertiLean.EndToEnd

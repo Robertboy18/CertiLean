@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Source.Decide
-import CertiLean.EndToEnd.ReplayLiteral
+import CertiLean.EndToEnd.ReplayApply
 import CertiLean.EndToEnd.Evaluation.Assembly
 import CertiLean.Tactic.Certify.Declaration
 
@@ -21,14 +21,17 @@ from the C code that Lean's code generator emits for the decision procedure. It
    reading a `_closed` constant that the module initializer computes;
 2. requests a level-(3) claim `root.certified.total` from `Tactic.Certify.certifyDeclaration`,
    the entry behind `certilean` and the executable `certify`, trying checked Clight replay
-   (`replayRoot?`) when the ordinary routes give no total claim;
+   (`replayRoot?`) first when the root and a separate callee both allocate closures, and
+   otherwise when the ordinary routes give no total claim;
 3. proves the observation: the same Clight system is totally correct for the constant function
    `true` (`root.observed`), and
 4. closes the goal with `Source.Claim.TotalCorrect.of_totalCorrect_true`.
 
-When neither path certifies the root, the tactic reports the reason. It never delegates the
-proof to `decide` or `native_decide`. When the original
-rejection is in G (residual) without a residual statement (a hole of the witness search of the body
+When neither path certifies the root, the tactic reports the reason. The default mode always
+requires both Clight certificates. When conversion gets stuck, replay can use a checked source
+equality to relate the result to the root. The explicit `+fast` mode proves only the source
+proposition by rewriting and kernel reduction. Neither mode uses `native_decide`. With
+`set_option certified.verbose true`, when the original rejection is in G (residual) without a residual statement (a hole of the witness search of the body
 validator, before the kernel evaluation), the message also says, for each function of the C file
 that the lowered Clight body of the root calls, what `certify` decides for that function on its own
 (`calleeVerdicts`): the phase and reason of its rejection, or its route and whether it states a
@@ -68,7 +71,8 @@ concrete arguments. When the usual routes give no total claim, `replayRoot?` rec
 with the same emitter and kernel checks and looks up its entry in the linked program. The
 interpreter proposes a Boolean. The kernel checks `root.certified.execution` by reduction,
 then checks `Replay.total` at both the root and the Boolean. These claims cover the initialized
-memory and every call continuation under the dispatcher or the literal runtime. A missing
+memory and every call continuation under the dispatcher or the runtime with literal and
+closure application contracts. A missing
 transition, an unknown runtime call or exhausted fuel cannot establish either theorem.
 
 **Functions of other modules.** The C file of a module declares the compiled functions of other
@@ -479,6 +483,62 @@ def calleeVerdicts (callees : Array Name) : TermElabM (Array String) :=
               level-(3) claim: {certified.totalReason?.getD "no reason given"}")
       fun error => return s!"certify fails on {callee}: {← error.toMessageData.toString}"
 
+register_option certified.verbose : Bool := {
+  defValue := false
+  descr := "show full certified_decide rejection details, including route and callee diagnostics"
+}
+
+/-- Keep the first outstanding obligation visible without printing the whole witness. -/
+private def briefFailure (root : Name) (phase reason : String) : MessageData :=
+  let summary := match phase with
+    | "S (selection)" => "No proof rule covered the compiled decision."
+    | "G (residual)" => "A step in the compiled decision remains unproved."
+    | "R (record)" =>
+      let text := reason.replace "too large: the impure LCNF body of " ""
+      (text.splitOn " (`Tactic.Certify.").headD text
+    | _ => s!"{phase}: {reason}"
+  let detail := match reason.splitOn " has a call of " with
+    | context :: call :: _ =>
+      let callee := (call.takeWhile fun c => c != ',' && !c.isWhitespace).toString
+      let caller := (context.splitOn "the body of ").getLast?.getD ""
+      if caller == toString root || caller.contains ' ' then s!" The compiled code calls {callee}."
+      else s!" In particular, the body of {caller} has a call of {callee}."
+    | _ => ""
+  let line := ((summary ++ detail).splitOn "\n").headD summary
+  let clean := line.replace (toString root) "the decision"
+  let brief := if clean.length > 150 then (clean.take 147).toString ++ "…" else clean
+  m!"certified_decide: {brief}\nFor details, use `set_option certified.verbose true`."
+
+/-- Delay diagnostics until replay has also failed. Computing a rejection message
+can itself certify every callee, work a successful replay never uses. -/
+private def explainRejection (root : Name) (unlinked : Array (Name × String))
+    (verbose : Bool) (rejection : Rejection) : TermElabM MessageData := do
+  unless verbose do return briefFailure root rejection.phase rejection.reason
+  let verdicts ← if rejection.phase == "G (residual)" && rejection.residual?.isNone then
+      calleeVerdicts (← rootCallees root)
+    else pure #[]
+  let callees := if verdicts.isEmpty then "" else
+    s!"; on its own, each function of the C file that the root calls: \
+      {"; ".intercalate verdicts.toList}"
+  let others := if unlinked.isEmpty then "" else
+    s!"; not linked into the C file, each function of another module that the root calls: \
+      {"; ".intercalate (unlinked.toList.map fun (g, reason) => s!"{g} ({reason})")}"
+  return m!"certified_decide: certify rejects the root {root}: {rejection.phase}: \
+    {rejection.reason}{callees}{others}"
+
+private def tryRoot (root : Name) (unlinked : Array (Name × String))
+    (certify : DecisionM Certified) (verbose := true) :
+    TermElabM (Except (TermElabM MessageData) (Name × Name × KernelCost)) := do
+  match ← certify.run with
+  | .error rejection => return .error (explainRejection root unlinked verbose rejection)
+  | .ok certified =>
+    let some total := certified.total?
+      | return .error do
+          let reason := certified.totalReason?.getD "no reason given"
+          unless verbose do return briefFailure root "Missing level-3 proof" reason
+          return m!"certified_decide: certify states no level-3 claim for the root {root}: {reason}"
+    return .ok (certified.refines, total, (StepCost.total certified.costs).kernel)
+
 /-- The refinement `root.certified.refines` (or `root.certified.computes`) and the level-(3) theorem
 `root.certified.total` of the root, from `certifyDeclaration`, with the cost of the kernel's checks
 of the theorems that `certify` adds for the root (the kernel part of `StepCost.total` of
@@ -490,24 +550,9 @@ functions of other modules that the root calls and that `linkCallees` did not li
 linked. -/
 def certifyRoot (root : Name) (unlinked : Array (Name × String) := #[]) :
     TermElabM (Name × Name × KernelCost) := do
-  match ← (certifyDeclaration root).run with
-  | .error rejection =>
-    let verdicts ← if rejection.phase == "G (residual)" && rejection.residual?.isNone then
-        calleeVerdicts (← rootCallees root)
-      else pure #[]
-    let callees := if verdicts.isEmpty then "" else
-      s!"; on its own, each function of the C file that the root calls: \
-        {"; ".intercalate verdicts.toList}"
-    let others := if unlinked.isEmpty then "" else
-      s!"; not linked into the C file, each function of another module that the root calls: \
-        {"; ".intercalate (unlinked.toList.map fun (g, reason) => s!"{g} ({reason})")}"
-    throwError "certified_decide: certify rejects the root {root}: {rejection.phase}: \
-      {rejection.reason}{callees}{others}"
-  | .ok certified =>
-    let some total := certified.total?
-      | throwError "certified_decide: certify states no level-3 claim for the root {root}: \
-          {certified.totalReason?.getD "no reason given"}"
-    return (certified.refines, total, (StepCost.total certified.costs).kernel)
+  match ← tryRoot root unlinked (certifyDeclaration root) with
+  | .ok result => return result
+  | .error explain => throwError (← explain)
 
 /--
 The statement and proof that the Clight system of the level-(3) claim of the call route for the
@@ -698,25 +743,212 @@ The linker's `WordLinked.certificate` covers the same checked recording and lowe
 private def wordProgram (e : Evaluation) (ok : (Config.lp64InlineClosure.linkWord e).isOk = true) :=
   (okValue (Config.lp64InlineClosure.linkWord e) ok).program
 
+/-- Check linking and replay in a single kernel reduction. Checking the link
+separately would assemble and validate the same Clight program twice. -/
+private def wordRun (e : Evaluation) (run : Concrete.CheckedProgram →
+    Option (Clight.Function × Concrete.Value)) :=
+  if ok : (Config.lp64InlineClosure.linkWord e).isOk = true then
+    run (wordProgram e ok)
+  else none
+
+/-- A successful replay rules out every linker failure. -/
+private theorem wordRun_linked (e : Evaluation) (run : Concrete.CheckedProgram →
+    Option (Clight.Function × Concrete.Value)) (v : Clight.Function × Concrete.Value)
+    (h : wordRun e run = some v) : (Config.lp64InlineClosure.linkWord e).isOk = true := by
+  unfold wordRun at h
+  split at h
+  · assumption
+  · contradiction
+
+/-- Recover the execution equation for the very program selected by the linker. -/
+private theorem wordRun_execution (e : Evaluation) (run : Concrete.CheckedProgram →
+    Option (Clight.Function × Concrete.Value)) (v : Clight.Function × Concrete.Value)
+    (h : wordRun e run = some v) : run (wordProgram e (wordRun_linked e run v h)) = some v := by
+  simpa only [wordRun, dite_eq_left (wordRun_linked e run v h)] using h
+
+/-- Compare a list with a finite specification by inspecting the expected positions
+and the first position past the end. No bound on the list being checked is assumed. -/
+theorem eqOfPrefix {α : Type u} {xs ys : List α}
+    (h : ∀ i : Fin (ys.length + 1), xs[i.val]? = ys[i.val]?) : xs = ys := by
+  apply List.ext_getElem?
+  intro i
+  by_cases hi : i ≤ ys.length
+  · exact h ⟨i, by omega⟩
+  have e : xs[ys.length]? = none := (h ⟨ys.length, by omega⟩).trans (by simp)
+  have := List.getElem?_eq_none_iff.mp e
+  rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
+
+/-! Project machine-word range elements to their natural or signed values so
+the same prefix check can be proved for both possible platform widths. -/
+section
+open Std.PRange
+
+/-- Unsigned successors exist exactly while the sum fits the platform word. -/
+private theorem usizeSuccMany (x : USize) (n : Nat) :
+    (UpwardEnumerable.succMany? n x).map USize.toNat =
+    if x.toNat + n < 2 ^ System.Platform.numBits then some (x.toNat + n) else none := by
+  simp only [UpwardEnumerable.succMany?, ← USize.size_eq_two_pow]
+  split <;> rfl
+
+/-- A nonnegative step from a signed word can overflow only at the upper bound. -/
+private theorem isizeSuccMany (x : ISize) (n : Nat) :
+    (UpwardEnumerable.succMany? n x).map ISize.toInt =
+    if x.toInt + n ≤ (2 : Int) ^ (System.Platform.numBits - 1) - 1 then some (x.toInt + n) else none := by
+  simp only [UpwardEnumerable.succMany?, ← ISize.toInt_maxValue]
+  split
+  · rename_i h
+    have h1 : x.toInt + n ≤ ISize.maxValue.toInt := h
+    rw [ite_eq_left h1, Option.map_some, ISize.toInt_ofIntLE]
+  · rename_i h
+    have h1 : ¬ x.toInt + n ≤ ISize.maxValue.toInt := h
+    rw [ite_eq_right h1]
+    rfl
+
+/-- Move a bound check past projection while preserving a missing successor. -/
+private theorem mapFiltered {α β : Type} (f : α → β) (y : Option α) (p : β → Bool) :
+    (y.filter (fun x => p (f x))).map f = (y.map f).filter p := by
+  cases y <;> simp [Option.filter] <;> split <;> simp
+
+/-- Check an exclusive unsigned endpoint after projection to naturals. -/
+private theorem usizeFilterLT (x : Option USize) (y : USize) :
+    (x.filter (· < y)).map USize.toNat = (x.map USize.toNat).filter (· < y.toNat) := by
+  exact mapFiltered USize.toNat x (· < y.toNat)
+
+/-- Check an inclusive unsigned endpoint after projection to naturals. -/
+private theorem usizeFilterLE (x : Option USize) (y : USize) :
+    (x.filter (· ≤ y)).map USize.toNat = (x.map USize.toNat).filter (· ≤ y.toNat) := by
+  exact mapFiltered USize.toNat x (· ≤ y.toNat)
+
+/-- An unsigned range with no lower bound starts at zero. -/
+private theorem usizeLeast : (UpwardEnumerable.least : USize) = 0 := rfl
+
+/-- Check an exclusive signed endpoint after projection to integers. -/
+private theorem isizeFilterLT (x : Option ISize) (y : ISize) :
+    (x.filter (· < y)).map ISize.toInt = (x.map ISize.toInt).filter (· < y.toInt) := by
+  exact mapFiltered ISize.toInt x (· < y.toInt)
+
+/-- Check an inclusive signed endpoint after projection to integers. -/
+private theorem isizeFilterLE (x : Option ISize) (y : ISize) :
+    (x.filter (· ≤ y)).map ISize.toInt = (x.map ISize.toInt).filter (· ≤ y.toInt) := by
+  exact mapFiltered ISize.toInt x (· ≤ y.toInt)
+
+/-- A signed range with no lower bound starts at the minimum representable word. -/
+private theorem isizeLeast : (UpwardEnumerable.least : ISize) = ISize.minValue := rfl
+
+end
+
+/-- The negative and nonnegative halves together exhaust all bit patterns at either width. -/
+private theorem isizeFull (r : Std.Rii ISize) : r.size = 2 ^ System.Platform.numBits := by
+  change ((2 : Int) ^ (System.Platform.numBits - 1) - ISize.minValue.toInt).toNat = _
+  rw [ISize.toInt_minValue]
+  cases System.Platform.numBits_eq with
+  | inl h => rw [h]; decide +kernel
+  | inr h => rw [h]; decide +kernel
+
+/-- Expose the width in the cardinality of the full unsigned range. -/
+private theorem usizeFull (r : Std.Rii USize) : r.size = 2 ^ System.Platform.numBits := by rfl
+
+/-- Build a source proof without materializing long ranges. For platform-dependent
+casts, prove the result at both supported word sizes. -/
+private def sourceProof (p : Expr) : TermElabM Expr := do
+  let goal ← mkFreshExprSyntheticOpaqueMVar p
+  let tac ← `(tactic| (
+    first
+    | simp only [beq_self_eq_true, usizeFull, isizeFull, List.length_range, List.length_map, Array.size_range,
+        Std.Rcc.length_toList, Std.Rco.length_toList, Std.Rci.length_toList,
+        Std.Roc.length_toList, Std.Roo.length_toList, Std.Roi.length_toList,
+        Std.Ric.length_toList, Std.Rio.length_toList, Std.Rii.length_toList] <;> decide +kernel
+    | apply eqOfPrefix
+      simp only [Std.Rcc.getElem?_toList_eq, Std.Rco.getElem?_toList_eq, Std.Rci.getElem?_toList_eq,
+        Std.Roc.getElem?_toList_eq, Std.Roo.getElem?_toList_eq, Std.Roi.getElem?_toList_eq,
+        Std.Ric.getElem?_toList_eq, Std.Rio.getElem?_toList_eq, Std.Rii.getElem?_toList_eq]
+      decide +kernel
+    | rw [String.hash_eq, String.Slice.hash_eq]
+      apply congrArg String.hash
+      rfl
+    | simp only [← USize.toBitVec_inj, USize.toBitVec_neg, USize.toBitVec_ofNat,
+        ← ISize.toBitVec_inj, ← Int8.toBitVec_inj, ← Int16.toBitVec_inj,
+        ← Int32.toBitVec_inj, ← Int64.toBitVec_inj, ISize.toBitVec_neg, ISize.toBitVec_ofNat,
+        Int8.toBitVec_toISize, Int16.toBitVec_toISize, Int32.toBitVec_toISize, Int64.toBitVec_toISize,
+        ISize.toBitVec_toInt8, ISize.toBitVec_toInt16, ISize.toBitVec_toInt32, ISize.toBitVec_toInt64]
+      cases System.Platform.numBits_eq with
+      | inl h => rw [h]; decide +kernel
+      | inr h => rw [h]; decide +kernel
+    | first
+      | apply (List.map_inj_right (f := USize.toNat) (fun _ _ => USize.toNat_inj.mp)).mp
+      | apply (List.map_inj_right (f := ISize.toInt) (fun _ _ => ISize.toInt_inj.mp)).mp
+      simp only [List.map_cons, List.map_nil]
+      apply eqOfPrefix
+      simp only [List.getElem?_map,
+        Std.Rco.getElem?_toList_eq, Std.Rcc.getElem?_toList_eq, Std.Rci.getElem?_toList_eq,
+        Std.Roc.getElem?_toList_eq, Std.Roo.getElem?_toList_eq, Std.Roi.getElem?_toList_eq,
+        Std.Rio.getElem?_toList_eq, Std.Ric.getElem?_toList_eq,
+        usizeLeast, usizeFilterLT, usizeFilterLE, usizeSuccMany,
+        isizeLeast, isizeFilterLT, isizeFilterLE, isizeSuccMany,
+        ← USize.toNat_toBitVec, USize.toBitVec_neg, USize.toBitVec_add, USize.toBitVec_ofNat,
+        ← ISize.toInt_toBitVec, ISize.toBitVec_neg, ISize.toBitVec_add,
+        ISize.toBitVec_minValue, ISize.toBitVec_maxValue, ISize.toBitVec_ofNat]
+      cases System.Platform.numBits_eq with
+      | inl h => rw [h]; decide +kernel
+      | inr h => rw [h]; decide +kernel
+    | rfl
+    | decide +kernel))
+  let remaining ← Tactic.run goal.mvarId! (Tactic.evalTactic tac)
+  unless remaining.isEmpty do throwError "certified_decide: incomplete source proof"
+  let proof ← instantiateMVars goal
+  let name ← withOptions (Elab.async.set · false) do
+    mkAuxLemma [] p proof
+  if let .error err ← (auditedAxioms [name]).run then
+    throwError "certified_decide: {err.phase}: {err.reason}"
+  return mkConst name
+
+/-- The kernel cannot unfold the platform width. Within the portable range a comparison
+of two words has the same decision as the comparison of their natural representatives. -/
+private theorem portableEq (x y : Nat) (inst : Decidable (USize.ofNat x = USize.ofNat y))
+    (hx : x < 2^32) (hy : y < 2^32) :
+    decide (x = y) = @decide (USize.ofNat x = USize.ofNat y) inst := by
+  rw [decide_eq_decide, ← USize.toNat_inj, USize.toNat_ofNat_of_lt_32 hx,
+    USize.toNat_ofNat_of_lt_32 hy]
+
+/-- Change only the Boolean on the right of a checked execution equation. -/
+private def transportRun (fn out run eq : Expr) : MetaM Expr := do
+  let encode ← withLocalDeclD `b (mkConst ``Bool) fun b => do
+    mkLambdaFVars #[b] (← mkAppM ``Option.some #[← mkAppM ``Prod.mk #[fn, mkApp out b]])
+  mkEqTrans run (← mkCongrArg encode eq)
+
+/-- Transport the literal execution equation to a portable word comparison. Both the
+operands and the observed result must still agree by kernel conversion. -/
+private def portableRun (root : Name) (fn out run : Expr) : MetaM Expr := do
+  let some body := (← getConstInfo root).value? | return run
+  unless body.isAppOfArity ``Decidable.decide 2 do return run
+  let some (ty, a, b) := body.appFn!.appArg!.eq? | return run
+  unless ty.isConstOf ``USize do return run
+  let operand (e : Expr) : MetaM (Option Expr) := withTransparency .all do
+    let word ← whnf e
+    unless word.isAppOfArity ``USize.ofBitVec 1 do return none
+    let bits := word.appArg!
+    unless bits.isAppOfArity ``BitVec.ofNat 2 do return none
+    return some bits.appArg!
+  let some x ← operand a | return run
+  let some y ← operand b | return run
+  let bound (n : Expr) := do mkDecideProof (← mkLt n (mkNatLit (2^32)))
+  let eq := mkApp5 (mkConst ``portableEq) x y body.appArg! (← bound x) (← bound y)
+  transportRun fn out run eq
+
 /-- Check one execution equation in the kernel and reuse it for both specifications. The
 interpreter only proposes a witness. The right side of the equation is a literal result, not
 the Lean decision. The kernel also checks its encoding against the root in the total theorem. -/
-private def replayProof (root : Name) (word literals : Bool) (fuel : Nat) (result : Bool)
+private def replayProof (root : Name) (word literals locals : Bool) (fuel : Nat) (result : Bool)
     (spent : IO.Ref (Nat × Array StepCost)) : DecisionM (Name × Name × KernelTime) := do
   let ns := root ++ `certified
   let input := mkConst (ns ++ `input)
-  let program ← if word then do
-      let value := mkApp2 (mkConst ``wordProgram) (mkConst (ns ++ `evaluation))
-        (← mkEqRefl (mkConst ``Bool.true))
-      addDefinition (ns ++ `program) (mkConst ``Concrete.CheckedProgram) value
-        "The checked Clight program with the file's word-conversion header."
-      pure (mkConst (ns ++ `program))
-    else pure (mkApp (mkConst ``Closing.Input.program) input)
+  let program := if word then mkConst (ns ++ `program)
+    else mkApp (mkConst ``Closing.Input.program) input
   let fn := mkApp (mkConst ``Closing.Input.function) input
   let id := mkApp (mkConst ``Closing.Input.identifier) input
-  let runtime := mkApp (mkConst (if literals then ``Replay.literalRuntime else ``EndToEnd.dispatcher))
+  let runtime := mkApp (mkConst (if literals then ``Replay.applicationRuntime else ``EndToEnd.dispatcher))
     program
-  let handler := mkApp2 (mkConst (if literals then ``Replay.literals else ``Replay.heap)) program
+  let handler := mkApp2 (mkConst (if literals then ``Replay.applications else ``Replay.heap)) program
     (mkNatLit fuel)
   let out ← withLocalDeclD `b (mkConst ``Bool) fun b =>
     mkLambdaFVars #[b] (mkApp (mkConst ``Concrete.Value.int)
@@ -724,91 +956,163 @@ private def replayProof (root : Name) (word literals : Bool) (fuel : Nat) (resul
   let args := mkApp (mkConst ``List.nil [0]) (mkConst ``Concrete.Value)
   let observation := toExpr result
   let rhs ← mkAppM ``Option.some #[← mkAppM ``Prod.mk #[fn, mkApp out observation]]
-  let lhs := mkAppN (mkConst ``Replay.check) #[runtime, program, handler, id, args, mkNatLit fuel]
+  let start := mkApp4 (mkConst ``Replay.localStart) program (mkConst (ns ++ `evaluation)) id (mkNatLit fuel)
+  let check := if locals then mkApp2 (mkConst ``Replay.checkFrom) runtime start
+    else mkApp (mkConst ``Replay.check) runtime
+  let totalProof := if locals then mkApp3 (mkConst ``Replay.totalFrom) runtime (mkConst ``Bool) start
+    else mkApp2 (mkConst ``Replay.total) runtime (mkConst ``Bool)
+  let lhs := mkAppN check #[program, handler, id, args, mkNatLit fuel]
   let runName := ns ++ `execution
   let mark ← Mark.now
-  let replayCost ← addCallsTheorem runName (← mkEq lhs rhs) (← mkEqRefl rhs)
+  let proof ← if word then do
+      let e := mkConst (ns ++ `evaluation)
+      let run ← withLocalDeclD `p (mkConst ``Concrete.CheckedProgram) fun p =>
+        mkLambdaFVars #[p] (lhs.replace fun t => if t == program then some p else none)
+      let linked := ns ++ `linkedExecution
+      let cost ← addCallsTheorem linked (← mkEq (mkApp2 (mkConst ``wordRun) e run) rhs)
+        (← mkEqRefl rhs) "Checked assembly of the word header and replay of the linked call."
+      let step ← StepCost.since mark "link and replay" [linked] cost
+      spent.modify fun (n, costs) => (n, costs.push step)
+      let args := #[e, run, rhs.appArg!, mkConst linked]
+      let value := mkApp2 (mkConst ``wordProgram) e (mkAppN (mkConst ``wordRun_linked) args)
+      addDefinition (ns ++ `program) (mkConst ``Concrete.CheckedProgram) value
+        "The checked Clight program with the file's word-conversion header."
+      pure (mkAppN (mkConst ``wordRun_execution) args)
+    else mkEqRefl rhs
+  let replayCost ← addCallsTheorem runName (← mkEq lhs rhs) proof
     "Kernel replay of the initialized Clight call, including its runtime operations."
-  let add (name : Name) (value : Expr) := do
-    let proof := mkAppN (mkConst ``Replay.total) #[runtime, mkConst ``Bool, program, handler,
-      id, fn, args, mkNatLit fuel, out, mkConst ``Source.Claim.boolValue_injective, value,
-      mkConst runName]
+  let add (name : Name) (value run : Expr) := do
+    let proof := mkAppN totalProof #[program, handler,
+      id, fn, args, mkNatLit fuel, out, mkConst ``Source.Claim.boolValue_injective, value, run]
     addCallsTheorem name (← inferType proof) proof
-      s!"Every execution of the closed call of `{root}` from the program's initial memory \
+      s!"Every execution of the closed call of `{root}` from the specified entry memory \
         at any call continuation terminates and returns the specified Boolean."
   let total := ns ++ `total
   let observed := root ++ `observed
-  let totalCost ← add total (mkConst root)
+  let totalCost ← try
+      add total (mkConst root) (← portableRun root fn out (mkConst runName))
+    catch err =>
+      -- Conversion can get stuck on opaque word widths. Keep the checked execution
+      -- and transport its result along a separately checked source equality.
+      if err.isInterrupt || !result then throw err
+      let some body := (← getConstInfo root).value? | throw err
+      unless body.isAppOfArity ``Decidable.decide 2 do throw err
+      let p := body.appFn!.appArg!
+      let proof ← liftM (sourceProof p)
+      let eq ← mkEqSymm (mkApp3 (mkConst ``decide_eq_true) p body.appArg! proof)
+      add total (mkConst root) (← transportRun fn out (mkConst runName) eq)
   let costs := (← spent.get).2
   let certify := (StepCost.total ((costs.push (← StepCost.since mark "replay" [runName] replayCost))
     |>.push (← StepCost.since mark "total" [total] totalCost))).kernel
-  let observation ← add observed observation
+  let observation ← add observed observation (mkConst runName)
   let _ ← auditedAxioms [total, observed]
   return (total, observed, { certify, observation })
 
+register_option certified.replayFuel : Nat := {
+  defValue := 4096
+  descr := "maximum Clight steps and runtime worklist budget for closed certified_decide replay"
+}
+
+register_option certified.linkLimit : Nat := {
+  defValue := 64
+  descr := "maximum imported functions to try linking for a certified_decide root"
+}
+
 /-- A closed call whose usual routes gave no total claim can still admit direct Clight replay.
 Failure to reach an outer return within the bound leaves the original diagnostic intact. -/
-private def replayRoot? (root : Name) : DecisionM (Option (Name × Name × KernelTime × Bool)) := do
+private def replayRoot? (root recordName : Name) (recording : Recording) :
+    DecisionM (Option (Name × Name × KernelTime × Bool)) := do
   if (← noTotalReason? root).isSome then return none
-  let recording ← recordDeclaration root
-  let .ok e := evaluate Config.lp64InlineClosure recording | return none
+  let evaluation := evaluate Config.lp64InlineClosure recording
+  let .ok e := evaluation | return none
   let some index := e.definitions.findIdx? (·.declaration.name == root) | return none
   let some d := e.definitions[index]? | return none
   unless d.declaration.params.isEmpty do return none
   let .ok linked := Config.lp64InlineClosure.linkWord e | return none
-  let fuel := 4096
+  let fuel := certified.replayFuel.get (← getOptions)
   let p := linked.program
   let id := EmitC.LP64ClightContext.sourceIdentifier d.definition.name
   let plain := Replay.check p (Replay.heap p fuel) id [] fuel
-  let some (_, .int bit) := plain <|> Replay.check p (Replay.literals p fuel) id [] fuel
-    | return none
+  let direct := plain <|> Replay.check p (Replay.applications p fuel) id [] fuel
+  let some (_, .int bit) := direct <|> Replay.checkFrom (Replay.localStart p e id fuel)
+      p (Replay.applications p fuel) id [] fuel | return none
   unless bit == 0 || bit == 1 do return none
   let ns := root ++ `certified
-  let (recordName, recorded) ← addRecorded recording (ns ++ `record)
-  bridgeRecorded recordName recorded
   let spent ← IO.mkRef (0, #[])
-  let _ ← checkEvaluation spent root ns true (evaluate Config.lp64InlineClosure recorded)
+  let _ ← checkEvaluation spent root ns true evaluation
   let input ← callsInputOf (mkConst recordName) (mkConst (ns ++ `evaluation))
     (mkConst (ns ++ `valid)) (mkConst (ns ++ `checks)) index true
   addDefinition (ns ++ `input) (mkConst ``Closing.Input) input
     "The root selected from the checked recording for closed Clight execution."
   let word := EmitC.WordBoundary.demanded (e.fileUnit Config.lp64InlineClosure)
-  let (total, observed, cost) ← replayProof root word plain.isNone fuel (bit == 1) spent
+  let (total, observed, cost) ← replayProof root word plain.isNone direct.isNone fuel (bit == 1) spent
   return some (total, observed, cost, bit == 1)
+
+/-- Symbolic search can expand a tree of nested closure applications before
+discovering a missing rule. Prefer replay when both the root and a separate callee
+allocate closures. Inspect the existing recording without lowering the file again.
+This hint only orders proof search. Both routes use the same checked recording. -/
+private def preferReplay (root : Name) (recording : Recording) : Bool :=
+  let allocates := fun (decl : Compiler.LCNF.Decl .impure) =>
+    match decl.value with
+    | .code code => Closing.ProjectedLineReady.hasPartialApplication code
+    | .extern _ => false
+  recording.localDeclarations.any (fun d => d.name == root && allocates d) &&
+    recording.localDeclarations.any (fun d => !root.isPrefixOf d.name && allocates d)
 
 private def checkedTotals (root : Name) (unlinked : Array (Name × String)) :
     TermElabM (Name × Name × KernelTime) := do
   let before ← saveState
-  let standard : Except Exception (Name × Name × KernelCost) ←
-    try pure (.ok (← certifyRoot root unlinked)) catch e => pure (.error e)
+  let verbose := certified.verbose.get (← getOptions)
+  let (name, recording, general) ← match ← (prepareDeclaration root).run with
+    | .ok prepared => pure prepared
+    | .error why =>
+      before.restore
+      throwError (← explainRejection root unlinked verbose why)
+  let ready ← saveState
+  let replay : TermElabM (Option (Name × Name × KernelTime)) := do
+    let attempt ← tryCatchRuntimeEx (replayRoot? root name recording).run fun err => do
+      if err.isInterrupt then throw err
+      if err.isMaxHeartbeat then
+        throwError "certified_decide: Lean reached the proof checking limit."
+      trace[CertiLean.kernel] "closed replay of {root} failed: {err.toMessageData}"
+      return .ok none
+    match attempt with
+    | .ok (some (total, observed, cost, result)) =>
+      unless result do
+        throwError "certified_decide: the proposition is false: the certified program of the \
+          root {root} returns false"
+      return some (total, observed, cost)
+    | .error why =>
+      trace[CertiLean.kernel] "closed replay of {root} rejected: {why.reason}"
+      return none
+    | .ok none => return none
+  let first := preferReplay root recording
+  if first then
+    if let some proof ← replay then return proof
+    ready.restore
+  let standard ← try tryRoot root unlinked general verbose catch e =>
+    if e.isInterrupt then throw e
+    pure (.error (throw e))
   match standard with
   | .ok (refines, total, certify) =>
     let (observed, observation) ← addObservation root refines
     return (total, observed, { certify, observation })
   | .error original =>
+    unless first do
+      ready.restore
+      if let some proof ← replay then return proof
     before.restore
-    let attempt ← tryCatchRuntimeEx (replayRoot? root).run fun err => do
-      if err.isInterrupt then throw err
-      trace[CertiLean.kernel] "closed replay of {root} failed: {err.toMessageData}"
-      return .ok none
-    match attempt with
-    | .ok none => throw original
-    | .error rejection =>
-      throwError "certified_decide: {rejection.phase}: {rejection.reason}"
-    | .ok (some (total, observed, cost, result)) =>
-      unless result do
-        throwError "certified_decide: the proposition is false: the certified program of the \
-          root {root} returns false"
-      return (total, observed, cost)
+    throwError (← original)
 
 /-- The proof of `p` (with the instance `inst`), with its `KernelTime`: a new root `decide p`
 (`addRoot`), with the compiled functions of other modules that it calls linked into its C file
 (`linkCallees`). `checkedTotals` proves the level-(3) claim and `root.observed`, then
 `Source.Claim.TotalCorrect.of_totalCorrect_true` concludes. The linked declarations are removed
 afterwards (`unlinkCallees`), also when `certify` rejects the root. -/
-def proveByCertifiedCodeTimed (p inst : Expr) : TermElabM (Expr × KernelTime) := do
+def proveWithRoot (p inst : Expr) : TermElabM (Name × Expr × KernelTime) := do
   let root ← addRoot p inst
-  let (linked, unlinked) ← linkCallees root
+  let (linked, unlinked) ← linkCallees root (certified.linkLimit.get (← getOptions))
   try
     let (total, observed, cost) ← checkedTotals root unlinked
     let totalE ← atRuntime (mkConst total)
@@ -817,9 +1121,13 @@ def proveByCertifiedCodeTimed (p inst : Expr) : TermElabM (Expr × KernelTime) :
     let proof ← mkAppOptM ``Source.Claim.TotalCorrect.of_totalCorrect_true
       #[none, none, none, none, none, none, none, none, some p, some inst, some totalE,
         some (mkConst ``Unit.unit), some hr, some observedE]
-    return (proof, cost)
+    return (root, proof, cost)
   finally
     unlinkCallees linked
+
+/-- The certified proof and its kernel time, omitting the auxiliary root name. -/
+def proveByCertifiedCodeTimed (p inst : Expr) : TermElabM (Expr × KernelTime) :=
+  return (← proveWithRoot p inst).2
 
 /-- The proof of `p` (with the instance `inst`) of `proveByCertifiedCodeTimed`. -/
 def proveByCertifiedCode (p inst : Expr) : TermElabM Expr :=
@@ -851,5 +1159,18 @@ syntax (name := certifiedDecide) "certified_decide" : tactic
   closeMainGoalUsing `certified_decide fun expectedType _ => do
     let (p, inst) ← goalProposition expectedType
     proveByCertifiedCode p inst
+
+/-- Opt into a direct proof of the closed Lean proposition. This mode checks the
+proof and its transitive axioms, without generating a Clight certificate. -/
+elab "certified_decide" " +fast" : tactic => do
+  closeMainGoalUsing `certified_decide fun expectedType _ => do
+    let (p, _) ← goalProposition expectedType
+    try sourceProof p
+    catch err =>
+      if err.isInterrupt || certified.verbose.get (← getOptions) then throw err
+      let detail ← err.toMessageData.toString
+      unless detail.startsWith "Tactic `decide` failed to reduce" do throw err
+      throwError "certified_decide +fast: The kernel could not reduce this decision.\n\
+        Use `set_option certified.verbose true` to see where reduction stopped."
 
 end CertiLean.Tactic.Decide

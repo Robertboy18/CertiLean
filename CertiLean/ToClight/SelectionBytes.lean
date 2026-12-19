@@ -32,7 +32,7 @@ of the `Int` functions and the one of the `Nat` arithmetic has its link with the
 (`_eq`, by `decide +kernel`), from which the selections' `_eq` theorems restate them as filters by
 the strings; `intArithSymbolBytes`, `toIntSymbolBytes`, `int64ToIntNameBytes` and
 `natArithSymbolBytes`, which no theorem restates by the strings, are checked against the bytes of
-their keys by `#guard` when this module is elaborated.
+their keys by `#guard` in `CertiLeanTest.EmitC`.
 -/
 
 namespace CertiLean.EmitC.ToClight
@@ -172,13 +172,5 @@ def divExactSymbolBytes : List (List UInt8) :=
 theorem divExactSymbolBytes_eq :
     divExactSymbolBytes = EmitC.DivExactClight.Kind.all.map fun kind => Utf8.bytes kind.symbol := by
   decide +kernel
-
-#guard natArithSymbolBytes = EmitC.NatArithClight.Kind.all.map fun kind => Utf8.bytes kind.symbol
-
-#guard intArithSymbolBytes = EmitC.IntArithClight.Kind.all.map fun kind => Utf8.bytes kind.symbol
-
-#guard toIntSymbolBytes = EmitC.IntArithClight.Signed.all.map fun signed => Utf8.bytes signed.symbol
-
-#guard int64ToIntNameBytes = Utf8.bytes EmitC.IntArithClight.int64ToIntName
 
 end CertiLean.EmitC.ToClight

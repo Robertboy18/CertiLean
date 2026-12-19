@@ -40,8 +40,9 @@ certilean addOne
 
 The theorems land under `addOne.certified` (`refines` at level (1), `total` at level (3) when it gets there). For a
 closed decidable goal, `by certified_decide` proves it from the certified C of `decide p`.
-It tries the ordinary total-correctness routes first. The additional Clight replay route checks
-the function in the linked program under a modeled runtime from the program's initial memory.
+It tries Clight replay first when the root and a separate callee both allocate closures.
+Otherwise it starts with the ordinary total-correctness routes. Replay checks the linked
+program under a modeled runtime from the entry memory specified in both theorems.
 See [decision procedures](../../../docs/COVERAGE.md#decision-procedures) for the precise scope.
 
 **Reading a verdict.** `lake exe certify --json --blockers <Module>` gives every function a status, its `premises`

@@ -26,6 +26,13 @@ variable {p : CheckedProgram} {r : Runtime.Interface}
 local notation "M" => clightModel p r
 local notation "Q" => ClightSemantics.State M
 
+/-- One runtime operation, with a relation independent of witness search. -/
+structure Operation where
+  rule : List Value → Memory.State → Value → Memory.State → Prop
+  unique : ∀ {vs m v m' w m''}, rule vs m v m' → rule vs m w m'' → v = w ∧ m' = m''
+  check : Nat → (vs : List Value) → (m : Memory.State) →
+    Option { out : Value × Memory.State // rule vs m out.1 out.2 }
+
 /-- An accepted call must return, and every transition from these arguments and memory
 must produce the same result and memory. -/
 structure Effect (r : Runtime.Interface) (ef : Clight.ExternalFunction) (args : List Value)
@@ -313,13 +320,16 @@ private theorem run_sound {handler : Handler r} {fuel : Nat} {q : Q} {v : Value}
     | step hn _ _ => exact False.elim (hn v ⟨m, by rw [base]; rfl⟩)
   · contradiction
 
-/-- A closed call from the checked program's initialized globals, at any call
-continuation. Initialization failure prevents a replay proof. -/
-def inputs (p : CheckedProgram) (r : Runtime.Interface) (args : List Value) :
-    Inputs Unit (ClightCall p r) where
-  Rep _ x := x.arguments = args ∧ x.memory = (Global.initialMemory p.input).getD Memory.empty ∧
-    x.continuation.IsCall
+/-- The memory used at entry is explicit in the claim. A missing memory cannot
+satisfy the execution check. -/
+def inputsAt (p : CheckedProgram) (r : Runtime.Interface) (args : List Value)
+    (start : Option Memory.State) : Inputs Unit (ClightCall p r) where
+  Rep _ x := x.arguments = args ∧ x.memory = start.getD Memory.empty ∧ x.continuation.IsCall
   covers _ := ⟨⟨args, _, .stop⟩, rfl, rfl, trivial⟩
+
+/-- A closed call from the checked program's initialized globals. -/
+def inputs (p : CheckedProgram) (r : Runtime.Interface) (args : List Value) :=
+  inputsAt p r args (Global.initialMemory p.input)
 
 /-- Find the actual entry in the linked program. Keep it in the certificate so the
 kernel also checks that it is the function selected from the recording. -/
@@ -328,25 +338,30 @@ def entry? (p : CheckedProgram) (id : Clight.Ident) : Option Clight.Function :=
   | some (.function (.internal f)) => some f
   | _ => none
 
-def check (p : CheckedProgram) (handler : Handler r) (id : Clight.Ident)
+def checkFrom (start : Option Memory.State) (p : CheckedProgram) (handler : Handler r) (id : Clight.Ident)
     (args : List Value) (fuel : Nat) : Option (Clight.Function × Value) := do
   let f ← entry? p id
-  let m ← Global.initialMemory p.input
+  let m ← start
   let v ← run (p := p) handler fuel (.calling (.internal f) args .stop m)
   return (f, v)
 
-/-- Every execution of this initialized call terminates with the specified result. -/
-theorem total {B : Type} (p : CheckedProgram) (handler : Handler r) (id : Clight.Ident)
+def check (p : CheckedProgram) (handler : Handler r) (id : Clight.Ident)
+    (args : List Value) (fuel : Nat) :=
+  checkFrom (Global.initialMemory p.input) p handler id args fuel
+
+/-- Lift replay from the supplied entry memory to every caller continuation.
+The replay bound limits the check, not the executions covered by the theorem. -/
+theorem totalFrom {B : Type} (start : Option Memory.State) (p : CheckedProgram) (handler : Handler r) (id : Clight.Ident)
     (f : Clight.Function) (args : List Value) (fuel : Nat) (out : B → Value)
     (inj : ∀ a b, out a = out b → a = b) (spec : B)
-    (h : check p handler id args fuel = some (f, out spec)) :
-    TotalCorrect (clightSystem p r f) (inputs p r args) (clightOutputs p r out inj)
+    (h : checkFrom start p handler id args fuel = some (f, out spec)) :
+    TotalCorrect (clightSystem p r f) (inputsAt p r args start) (clightOutputs p r out inj)
       (fun _ => spec) := by
   obtain ⟨g, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨m, hm, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨v, hv, h⟩ := Option.bind_eq_some_iff.mp h
   cases h
-  have sound (x : ClightCall p r) (hx : (inputs p r args).Rep () x) :
+  have sound (x : ClightCall p r) (hx : (inputsAt p r args start).Rep () x) :
       (clightSystem p r f).Halts x ((clightSystem p r f).start x) ∧
         ∀ y, (clightSystem p r f).Run x y → y = out spec := by
     rcases x with ⟨vs, mem, k⟩
@@ -355,5 +370,14 @@ theorem total {B : Type} (p : CheckedProgram) (handler : Handler r) (id : Clight
     rw [hm]
     exact run_sound hv f _ hk
   exact ⟨fun _ x hx => (sound x hx).2, fun _ x hx => (sound x hx).1⟩
+
+/-- Specialize the entry memory to the program’s initial global memory. -/
+theorem total {B : Type} (p : CheckedProgram) (handler : Handler r) (id : Clight.Ident)
+    (f : Clight.Function) (args : List Value) (fuel : Nat) (out : B → Value)
+    (inj : ∀ a b, out a = out b → a = b) (spec : B)
+    (h : check p handler id args fuel = some (f, out spec)) :
+    TotalCorrect (clightSystem p r f) (inputs p r args) (clightOutputs p r out inj)
+      (fun _ => spec) :=
+  totalFrom (Global.initialMemory p.input) p handler id f args fuel out inj spec h
 
 end CertiLean.EndToEnd.Replay

@@ -433,14 +433,10 @@ def certificateSuffix (ns name : Name) : Name :=
   (privateToUserName name).eraseMacroScopes.replacePrefix (privateToUserName ns).eraseMacroScopes
     .anonymous
 
-/--
-Decide whether the C code of the declaration `f` of the current module is
-certified, adding the declarations under `f.certified` that certify it. None of
-them may exist already, except `f.certified.record` when its value is the
-recording `recordDeclaration f` computes.
--/
-def certifyDeclarationWithMembers (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
-    (memberSpecs : List Name := []) : DecisionM Certified := do
+/-- Record and bridge the declaration once. The returned action runs the general
+routes on that recording, so closed decisions can choose the order of proof search. -/
+def prepareDeclaration (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
+    (memberSpecs : List Name := []) : DecisionM (Name × Recording × DecisionM Certified) := do
   let env ← getEnv
   unless memberSpecs.isEmpty do
     for spec in (f :: memberSpecs).eraseDups do
@@ -477,12 +473,27 @@ def certifyDeclarationWithMembers (f : Name) (closeResidual? : Option (MVarId �
   -- B
   bridgeRecorded recordName recording
   let bridgeCost ← StepCost.since start "bridge" []
-  let certified ← tryCatchThe Rejection
-    (certifyRecordedWithMembers f recording (← constructorCounts f) (← optionParameter f) closeResidual?
-      (← noTotalReason? (specName env f)) memberRoots)
-    fun rejection => throwThe Rejection
-      { rejection with costs := #[recordCost, bridgeCost] ++ rejection.costs }
-  return { certified with costs := #[recordCost, bridgeCost] ++ certified.costs }
+  return (recordName, recording, do
+    let certified ← tryCatchThe Rejection
+      (certifyRecordedWithMembers f recording (← constructorCounts f) (← optionParameter f) closeResidual?
+        (← noTotalReason? (specName env f)) memberRoots)
+      fun rejection => throwThe Rejection
+        { rejection with costs := #[recordCost, bridgeCost] ++ rejection.costs }
+    return { certified with costs := #[recordCost, bridgeCost] ++ certified.costs })
+
+/--
+Decide whether the C code of the declaration `f` of the current module is
+certified, adding the declarations under `f.certified` that certify it. None of
+them may exist already, except `f.certified.record` when its value is the
+recording `recordDeclaration f` computes.
+-/
+def certifyDeclarationWithMembers (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
+    (memberSpecs : List Name := [])
+    (afterBridge : Name → Recording → TermElabM Unit := fun _ _ => pure ()) :
+    DecisionM Certified := do
+  let (name, recording, certify) ← prepareDeclaration f closeResidual? memberSpecs
+  liftM (afterBridge name recording)
+  certify
 
 /-- The original entry point, with no explicitly requested members. -/
 def certifyDeclaration (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none) :

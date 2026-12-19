@@ -248,6 +248,7 @@ import CertiLean.Tactic.Certify.StringWritable
 import CertiLean.Tactic.Certify.ThunkTie
 import CertiLean.Tactic.Certify.ThunkCall
 import CertiLean.Tactic.Coverage
+import CertiLean.Tactic.Certify.Linked
 import CertiLean.Tactic.Decide
 import CertiLean.Tactic.Header.ArrayFget
 import CertiLean.Tactic.Header.ArraySize

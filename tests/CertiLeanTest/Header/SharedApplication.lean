@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Runtime.Header.Inline.CallSiteFixed
 import CertiLeanTest.Header.OwnedApplication
 
 /-!
@@ -446,3 +447,36 @@ theorem sharedFunction_computes_some (fixed applied : UInt64) (odd : fixed % 2 =
   sharedFunction_computes_some
 
 end CertiLeanTest.Header.SharedApplication
+
+namespace CertiLean.Runtime.Header.Inline
+
+open CertiLean.CompCert.V318 CertiLean.EmitC
+
+/-- NON-VACUITY of the premise `tagged` of `applySharedFixedAt` and `ofClosureConstruction`: the
+boxed `true`, the word `lean_box(1) = 3`, is one tagged fixed argument. -/
+example : ∀ value ∈ [Concrete.Value.long (UInt64.ofNat (2 * 1 + 1))],
+    ∃ word : UInt64, value = .long word ∧ word % 2 = 1 :=
+  tagged_cons (by decide) tagged_nil
+
+/-- For a binary closure with one captured argument, the fixed count fits in the
+header and leaves exactly one argument for the caller. -/
+example : [Concrete.Value.long 3].length + 1 ≤ RuntimeHeaderClight.closureMaxArgs ∧
+    ([] : List Concrete.Value).length < 1 ∧ (1 : Nat) < 2 ^ 16 ∧ (1 : Nat) < 2 := by
+  decide
+
+end CertiLean.Runtime.Header.Inline
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime.ClosureObject
+
+open CertiLean.Runtime
+
+/-- NON-VACUITY of the count premises of `increment` and `release`: `lean_inc_ref` takes the
+count 1 of a fresh closure to 2, which is above 1, and its release takes it back to 1. -/
+example : (if RcModel.isSt (1 : UInt32).toInt32 then (1 : UInt32).toInt32 + (1 : UInt32).toInt32
+      else if (1 : UInt32).toInt32.toUInt32 > RcModel.LEAN_RC_STICKY.toUInt32 then
+        (1 : UInt32).toInt32 - (1 : UInt32).toInt32
+      else (1 : UInt32).toInt32).toUInt32 = 2 ∧
+    ¬ (2 : UInt32).toInt32 ≤ 1 ∧ ((2 : UInt32).toInt32 - 1).toUInt32 = 1 := by
+  decide
+
+end CertiLean.CompCert.V318.Concrete.Runtime.ClosureObject

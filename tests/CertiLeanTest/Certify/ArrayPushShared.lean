@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanTest.Certify.Calls
+import CertiLeanTest.Certify.Verdict
 
 /-!
 # `Array.push` on a shared array
@@ -24,8 +24,6 @@ increment, and the verdict below pins the rejection.
 -/
 
 namespace CertiLeanTest.Certify.ArrayPushShared
-
-open CertiLeanTest.Certify.Calls (verdictOf)
 
 /-- An owned array with one value pushed. -/
 def pushObj (xs : Array String) (s : String) : Array String := xs.push s

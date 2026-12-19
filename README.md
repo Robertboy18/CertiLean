@@ -28,14 +28,17 @@ flowchart TB
     T -->|Check same RTL| B["RTL program"]
     Q -->|Lower to RTL| B
     B -->|CompCert4Lean backend| A["x86-64 assembly semantics"]
+    P -. Requires proof of C correspondence .-> MC["Meta CompCert C entry"]
+    MC -->|Requires checked compiler certificate| MA["Meta x86-64 semantics"]
     classDef result fill:#dcfce7,stroke:#15803d,color:#14532d
     class D,A result
 ```
 
-The dotted arrows are theorems about individual functions. **Level 1** relates Clight to the
+The dotted arrows show proof obligations for individual functions. **Level 1** relates Clight to the
 compiler's intermediate code. **Level 3** relates Clight to the Lean definition itself.
 [`certified_decide`](#what-does-certified_decide-prove) uses level 3 at Clight. The
 [assembly proof](#down-to-assembly) separately checks the entry and the compiled program.
+The experimental Meta branch still requires a caller-supplied C correspondence proof and certificate.
 
 - **The library:** `import CertiLean`. The library uses Lean 4.37.0 and nothing else (no Mathlib).
 - **The assembly package:** `Asm/`, `import CertiLeanAsm`, built on its own against CompCert4Lean.
@@ -53,6 +56,10 @@ Lean's compiler turns a definition into impure LCNF (its last intermediate form)
 - then either adds theorems about that program under `f.certified` or fails with the reason.
 
 `lake exe certify <Module>` does this for every function of a module and prints one verdict per function.
+
+If a local function calls an imported definition, try `certilean f with_imports`. Lean recompiles
+available imported bodies into the caller’s C file. The command lists the imports it used.
+The certificate covers that file. Separately compiled objects are outside its scope.
 
 ## A small example
 
@@ -98,17 +105,34 @@ Every result is at one of three levels, and we count them separately (`CertiLean
 
 ## What does `certified_decide` prove?
 
-For a closed proposition `p` with a decision procedure, [the tactic](CertiLean/Tactic/Decide.lean)
-compiles `decide p`. To prove `p`, it supplies two proofs about the **same** Clight system.
-The first says that every execution terminates and computes `decide p`. The second says that
-every execution terminates and returns `true`. [The soundness theorem](CertiLean/Source/Decide.lean)
-combines them. An unchecked result from a native executable cannot establish either claim.
+For a closed proposition `p`, both tactics start with `decide p`. In Lean 4.37.0,
+[`native_decide`](https://github.com/leanprover/lean4/blob/8ace68f13a4e75a6379035dc8cb6366221ca8c1d/src/Lean/Meta/Native.lean#L37-L87)
+runs compiled code. On success it adds an axiom stating that the expression evaluates to `true`.
 
-The tactic tries the usual level 3 routes first. For a closed call it can also
-[replay the Clight steps](CertiLean/EndToEnd/Replay.lean) from the program's initial memory.
-The kernel checks the entry, each step and the returned value. Replay covers any call continuation
-at that memory. The proof depends on the [runtime model](docs/TRUST.md#closed-decision-procedures)
-used for the external calls. Neither route requires assembly generation.
+[`certified_decide`](CertiLean/Tactic/Decide.lean) proves two claims about **the same Clight
+program**, with the same inputs, outputs and runtime. Every execution terminates and computes
+`decide p`. Every execution also terminates and returns the observed Boolean `b`.
+[`TotalCorrect.decide_eq`](CertiLean/Source/Decide.lean) gives `decide p = b` by uniqueness.
+When `b` is `true`, this proves `p`.
+
+Use plain `certified_decide` to check what the compiler emitted. If you only need a
+proof of the Lean proposition, `certified_decide +fast` tries rewriting and kernel
+reduction directly. It audits the proof’s axioms, skips compilation and produces no
+Clight certificates. It can fail on goals the compiled route handles.
+
+If certification fails, put `set_option certified.verbose true in` before the theorem
+to see the full compiler diagnostics and the functions that could not be linked.
+
+The equality above applies whenever we have the two certificates. A successful native run alone
+cannot supply them. For example, [`implemented_by`](https://lean-lang.org/doc/reference/latest/Definitions/Recursive-Definitions/)
+lets compiled code use a replacement whose agreement with the Lean definition needs a separate proof.
+A true goal can still fail if a runtime operation is unsupported or proof search runs out of fuel.
+Both routes reuse the same checked recording. When the root and a separate callee both
+allocate closures, the tactic tries [checked replay](CertiLean/EndToEnd/Replay.lean) first.
+Otherwise it starts with the usual level 3 routes.
+The kernel checks the entry, steps and returned value. The claim covers every call continuation
+at the specified entry memory under the [runtime model](docs/TRUST.md#closed-decision-procedures).
+It stops at Clight. The assembly bridge has its own proof obligations.
 
 The Init and Std census below counts individual functions. The [decision procedure results](docs/COVERAGE.md#decision-procedures)
 count whole goals separately.
@@ -151,7 +175,11 @@ that program are outside the proof.
 - [Open work](docs/ROADMAP.md) includes external calls such as `malloc`, general heap objects
   and full 64-bit results. For `UInt64` and `USize`, the current entry returns the low 32 bits.
 
-**Other backends.** Meta's Lean CompCert and WebAssembly are prospective connections.
+**Meta's Lean CompCert.** [MetaAsm](MetaAsm/README.md) is an experimental, separate
+package. It requires a proof that the Meta C entry agrees with CertiLean and a checked
+compilation certificate. Generating those inputs automatically remains open.
+
+**WebAssembly.**
 [LeanExe](https://github.com/exaspec/leanexe) already proves a Wasm result for a subset of Lean.
 For a shared definition, a first bridge could prove both targets return the same encoded result
 on the same input. That would still leave compilation from CertiLean's Clight to Wasm open.

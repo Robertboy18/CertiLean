@@ -41,9 +41,9 @@ Compare the scope of each new theorem with the original before counting a gain.
    a call from an arbitrary cold heap. Heap-valued cells and multi-function contract claims still
    need work. The 874 rows above describe the published snapshot, including 192 in `Std.Time`.
 2. **Imported calls.** [LinkImportCall](../tests/CertiLeanTest/Certify/LinkImportCall.lean) checks
-   the target and proves how an imported call uses a certificate. The body search still leaves a hole in
-   `callTag`. Require a checked callee, matching types and a valid runtime mapping. Keep the rejection
-   for an unlisted import.
+   the target and proves how an imported call uses a certificate. `certilean callTag with_imports` now
+   checks the file with a recompiled `tagByte`. Plain `certilean callTag` still requires support for
+   the external call in the original file, including type and runtime mapping checks.
 3. **Tree queries.** 532 of the 794 import-only rows are in tree maps and sets. The nine `contains`
    wrappers illustrate the dependency. The [inner operation](https://github.com/leanprover/lean4/blob/v4.37.0/src/Std/Data/DTreeMap/Internal/Queries.lean#L46-L53)
    inspects the tree, calls a comparator and recurses. `Std.DTreeMap.Internal.Impl.contains`,
@@ -96,8 +96,8 @@ in place of the old error message.
 Three rejections report a false result, two enforce input requirements and one catches a changed
 compiler pass. The seventh calls an unsupported hash operation. Its proposed equation is also false
 in the pinned runtime. Evaluating `mixHash 1 1` gives `3904241366544532200`, whereas the goal expects
-`3`. That evaluation is a diagnostic only. The [retained suite](../tests/CertiLeanTest/Decide)
-omits the seven solved, concrete rejections. This comparison contributes no rows to the Init and Std census.
+`3`. That evaluation is a diagnostic only. The [current suite](../tests/CertiLeanTest/Decide)
+also checks which theorems the generated proofs use. This comparison contributes no rows to the Init and Std census.
 
 The [tactic](../CertiLean/Tactic/Decide.lean) disables closed-term extraction for the Boolean root.
 It can recompile imported bodies from stored mono declarations. It checks signatures. The claim
@@ -106,15 +106,25 @@ concerns the recompiled bodies in this file, with no comparison to another modul
 - The [closure route](../CertiLean/Tactic/Certify/ClosureRoute.lean) follows branches on a receiver's
   result and can derive a finite tree of self calls on concrete arguments. Its search bounds
   self-recursive nesting at 64 calls. A proof for every input still needs an argument such as induction.
-- [Closed replay](../CertiLean/EndToEnd/Replay.lean) checks up to 4,096 transitions from the linked
+- [Closed replay](../CertiLean/EndToEnd/Replay.lean) by default checks up to 4,096 transitions from the linked
   program's initialized globals. It checks every step on the executed path, including nested calls.
   The proof works for any call continuation. The same checked execution equation supplies both
   total-correctness theorems. An unsupported step or an exhausted budget gives no certificate.
 - [Heap operations](../CertiLean/EndToEnd/ReplayHeap.lean) include constructor allocation, field writes,
   and reference-counted deletion. [Literal operations](../CertiLean/EndToEnd/ReplayLiteral.lean) cover
-  UTF-8 string creation and reads and decimal natural literals. The [number checks](../CertiLean/EndToEnd/ReplayNat.lean)
+  UTF-8 string creation, reads, comparisons, exclusive append and decimal natural literals. The [number checks](../CertiLean/EndToEnd/ReplayNat.lean)
   also handle arithmetic on signed and unsigned integers beyond a machine word.
-  Their [runtime assumptions](TRUST.md#closed-decision-procedures) apply to the Clight claim.
+- [Array replay](../CertiLean/EndToEnd/ReplayArray.lean) checks allocation, replication, size,
+  borrowed and owned reads, conversion from exclusive lists and pushes into spare capacity. See the [runtime assumptions](TRUST.md#closed-decision-procedures).
+- [Closure replay](../CertiLean/EndToEnd/ReplayApply.lean) checks saturated calls with up to
+  16 arguments including captures. It handles shared and exclusive closures, with up to eight
+  nested runtime applications. The callee must be an internal function of the linked program.
+
+For a longer execution, put `set_option certified.replayFuel 8192 in` before the theorem.
+For a larger call graph, `set_option certified.linkLimit 128 in` raises the default of 64
+import attempts. Increasing either limit still requires a proof of every executed step.
+When a body check leaves a hole, the tactic tries replay before certifying callees individually
+for the error message.
 
 For performance, measure recording, certification, observation and total elaboration separately.
 `proveByCertifiedCodeTimed` counts only part of the kernel work. The replay proof also checks the

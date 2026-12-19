@@ -1,0 +1,17 @@
+name = "certiLeanMeta"
+version = "0.1.0"
+enableArtifactCache = true
+restoreAllArtifacts = true
+defaultTargets = ["CertiLeanMeta"]
+
+[[require]]
+name = "certiLean"
+path = ".."
+
+[[require]]
+name = "compcertlean"
+path = "deps/lean-compcert"
+
+[[lean_lib]]
+name = "CertiLeanMeta"
+globs = ["CertiLeanMeta.+"]

@@ -43,10 +43,9 @@ Rocq takes it to assembly), and straight to AArch64 and Cortex-M7 machine code w
 that path has no C compiler at all. GPU kernels come from a separate kernel language. They also have quite a few
 demos, e.g. GPT-2 inference, SHA-256 and Euler solvers.
 
-So the two answer different questions. LeanExe never runs Lean's compiler: it has its own compiler and its own
-runtime, and programs are written in its dialect. CertiLean keeps Lean's compiler and Lean's runtime (boxed objects,
-reference counts) and checks what the compiler actually emits, so it's about the code that `lake build` and
-`native_decide` run, but only one function at a time and only what our checker accepts.
+LeanExe has its own compiler and runtime. CertiLean checks the C that Lean’s compiler emits
+one function at a time. A proof about the Clight program leaves a separate question open.
+Did the native binary we ran execute those steps?
 
 One fun detail: both projects have a Lean copy of CompCert's Clight, but theirs only has the big-step semantics of
 what their translator prints, without `goto` or `switch`. Lean's C uses `goto` for every join point and `switch` on

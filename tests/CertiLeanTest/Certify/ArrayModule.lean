@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanTest.Certify.Calls
+import CertiLeanTest.Certify.Verdict
 
 /-!
 # The array module route of `certilean`
@@ -37,21 +37,17 @@ step of `Array.replicate` takes a heap element only at 1 to 65,537 copies.
 
 namespace CertiLeanTest.Certify.ArrayModule
 
-open CertiLeanTest.Certify.Calls (verdictOf)
-
 /-- The array of `a` and `b`, at any element type: the wrapper `mkPair` calls `mkPair._redArg`,
 whose body is `Array.emptyWithCapacity` and two calls of `Array.push`. -/
 def mkPair {α : Type} (a b : α) : Array α := ((Array.emptyWithCapacity 2).push a).push b
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array module route states no total; CertiLeanTest.Certify.ArrayModule.mkPair.certified.refines holds at the source model with the `Array` calls under the calls of the module and the array tie (`EndToEnd.ArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``mkPair
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean mkPair
+certilean? mkPair
 
 /-- The claim of `mkPair`: the generated function refines its body at the source model with the
 `Array` calls under the calls of the module of `mkPair` and `mkPair._redArg` (the declarations
@@ -79,14 +75,12 @@ pushes. -/
 def pairOf {α : Type} (a : α) : Array α := ((Array.emptyWithCapacity 2).push a).push a
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array module route states no total; CertiLeanTest.Certify.ArrayModule.pairOf.certified.refines holds at the source model with the `Array` calls under the calls of the module, the array tie and the counts (`EndToEnd.CountedArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``pairOf
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean pairOf
+certilean? pairOf
 
 /-- The claim of `pairOf`: the generated function refines its body at the source model with the
 `Array` calls under the calls of the module of `pairOf` and `pairOf._redArg`, the array tie and
@@ -120,14 +114,12 @@ body is the literal `3` and `Array.replicate`. -/
 def triple {α : Type} (a : α) : Array α := Array.replicate 3 a
 
 /--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
 info: array: the array module route states no total; CertiLeanTest.Certify.ArrayModule.triple.certified.refines holds at the source model with the `Array` calls under the calls of the module, the array tie and the counts (`EndToEnd.CountedArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity), and `Array.replicate` steps on a heap element only at 1 to 65,537 copies
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``triple
-
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean triple
+certilean? triple
 
 /-- The claim of `triple`: the generated function refines its body at the source model with the
 `Array` calls under the calls of the module of `triple` and `triple._redArg`, the array tie and

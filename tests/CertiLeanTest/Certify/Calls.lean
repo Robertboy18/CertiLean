@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.Verdict
 
 /-!
 # Tests for the call route of `certilean`
@@ -185,34 +185,19 @@ certilean flipTwice
 
 /-! ## The line route after the call route -/
 
-/-- Logs the fragment of the certificate of `f` and the runtime interfaces of its `total`, or the
-first line of the reason of its missing `total`, or the phase and reason of its rejection; the
-environment stays as before. -/
-def verdictOf (f : Lean.Name) : Lean.Elab.Command.CommandElabM Unit := do
-  let saved ← Lean.getEnv
-  let result ← Lean.Elab.Command.liftTermElabM (Tactic.Certify.certifyDeclaration f).run
-  Lean.setEnv saved
-  match result with
-  | .ok certified =>
-    let reason := if certified.total?.isSome then
-        s!"a total over {(certified.totalScope?.map (·.runtime.text)).getD "?"}"
-      else ((certified.totalReason?.getD "").splitOn "\n").headD ""
-    Lean.logInfo m!"{certified.fragment}: {reason}"
-  | .error rejection => Lean.logInfo m!"{rejection.phase}: {rejection.reason}"
-
 /-- Whether the byte `b` is no continuation byte of UTF-8. -/
 def notContinuation (b : UInt8) : Bool := b &&& 0xC0 != 0x80
 
 -- The call route certifies `notContinuation`: the arguments do not decide its branch, and the
 -- `Computes` proof splits on the comparison `b &&& 0xC0 = 0x80` of the condition
 -- (`Tactic.Certify.conditionSplit?`).
-/-- info: calls: a total over every runtime interface -/
+/--
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+---
+info: calls: a total over every runtime interface
+-/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``notContinuation
-
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean notContinuation
+certilean? notContinuation
 
 /--
 info: 'CertiLeanTest.Certify.Calls.notContinuation.certified.total' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -238,13 +223,13 @@ case that the switch selects (`CallsReturn.switch`). -/
 /-- `next (next s)`: the call route certifies it with a `total` at every runtime interface. -/
 def nextTwice (s : Shade) : Shade := next (next s)
 
-/-- info: calls: a total over every runtime interface -/
+/--
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+---
+info: calls: a total over every runtime interface
+-/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``nextTwice
-
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean nextTwice
+certilean? nextTwice
 
 /-- info: 'CertiLeanTest.Certify.Calls.nextTwice.certified.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -432,13 +417,13 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
 
 -- The line route certifies `usePickSizeHuge` after the call route, with the `total` of the module
 -- route.
-/-- info: line: a total over GeneratedRuntime -/
+/--
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+---
+info: line: a total over GeneratedRuntime
+-/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``usePickSizeHuge
-
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean usePickSizeHuge
+certilean? usePickSizeHuge
 
 /-- `200 ||| 1` of `USize` in both branches of a comparison that is always false. -/
 def orSize (x : UInt64) : USize :=
@@ -471,13 +456,13 @@ def letterLike (c : Char) : Bool :=
 -- values of the comparisons before it, and closes by `False.elim` each branch that these exclude,
 -- by `simp` (`c.val = 0x3bb` with `¬ 0x3b1 ≤ c.val`) or by two bounds on `c.val.toNat`
 -- (`0x3c9 < c.val` with `c.val ≤ 0x3A9`) (`Tactic.Certify.Truths.assume`).
-/-- info: calls: a total over every runtime interface -/
+/--
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+---
+info: calls: a total over every runtime interface
+-/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``letterLike
-
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean letterLike
+certilean? letterLike
 
 /-- Level 3 at Clight for `letterLike`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -501,13 +486,13 @@ def fieldByte (b : UInt8) : Bool :=
 
 -- The call route certifies `fieldByte`: the code point `(Char.ofUInt8 b).val` of its comparisons
 -- is the word `b.toUInt32` that the C file compares (`Tactic.Certify.Truths.start`).
-/-- info: calls: a total over every runtime interface -/
+/--
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+---
+info: calls: a total over every runtime interface
+-/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``fieldByte
-
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean fieldByte
+certilean? fieldByte
 
 /-- info: 'CertiLeanTest.Certify.Calls.fieldByte.certified.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -519,13 +504,13 @@ def identMark (c : Char) : Bool := c.isAlphanum || c = '_' || c = '\'' || c == '
 
 -- The call route certifies `identMark`: `c == '!'` is `decide (c = '!')`, which the truth value of
 -- the comparison `c.val = 33` of the C file decides (`Tactic.Certify.conditionLemmas`).
-/-- info: calls: a total over every runtime interface -/
+/--
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+---
+info: calls: a total over every runtime interface
+-/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``identMark
-
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean identMark
+certilean? identMark
 
 /-- info: 'CertiLeanTest.Certify.Calls.identMark.certified.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -551,13 +536,13 @@ def identRest (c : Char) : Bool := c.isAlphanum || letterLike c || subscriptAlnu
 -- `letterLike`, and the route splits on that `Bool`; in each branch its truth value also holds
 -- for the body of `letterLike`, which the return equation unfolds, rewritten by the truth values
 -- before it (`Tactic.Certify.Context.boolTruth?`).
-/-- info: calls: a total over every runtime interface -/
+/--
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+---
+info: calls: a total over every runtime interface
+-/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``identRest
-
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean identRest
+certilean? identRest
 
 /-- info: 'CertiLeanTest.Certify.Calls.identRest.certified.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -579,13 +564,13 @@ def subscriptRest (c : Char) : Bool := c.isAlphanum || lowSubscript c || subscri
 -- return equation unfolds, while the C file returns the result of the call of `subscriptAlnum`
 -- itself: the route proves that this result is the body of `subscriptAlnum` rewritten by the same
 -- truth values (`Tactic.Certify.Context.callEquation?`).
-/-- info: calls: a total over every runtime interface -/
+/--
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+---
+info: calls: a total over every runtime interface
+-/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``subscriptRest
-
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean subscriptRest
+certilean? subscriptRest
 
 /-- info: 'CertiLeanTest.Certify.Calls.subscriptRest.certified.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -635,13 +620,13 @@ def pickSubscript (c : Char) : Bool := if lowSubscript c then subscriptAlnum c e
 
 -- The search of the callee route leaves a hole at the call of `lowSubscript`; the call route
 -- certifies the body.
-/-- info: calls: a total over every runtime interface -/
+/--
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+---
+info: calls: a total over every runtime interface
+-/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``pickSubscript
-
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean pickSubscript
+certilean? pickSubscript
 
 /-- info: 'CertiLeanTest.Certify.Calls.pickSubscript.certified.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -662,13 +647,13 @@ def wideMask (_b : Bool) (x : UInt16) : UInt64 :=
 
 -- The search of the callee route leaves a hole at the call of `wideMask._redArg`; the call route
 -- certifies the body, with the body of `wideMask._redArg` as its callee.
-/-- info: calls: a total over every runtime interface -/
+/--
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+---
+info: calls: a total over every runtime interface
+-/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``wideMask
-
-/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (drop warning, all) in
-certilean wideMask
+certilean? wideMask
 
 /-- info: 'CertiLeanTest.Certify.Calls.wideMask.certified.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
