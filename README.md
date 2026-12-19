@@ -134,6 +134,10 @@ The kernel checks the entry, steps and returned value. The claim covers every ca
 at the specified entry memory under the [runtime model](docs/TRUST.md#closed-decision-procedures).
 It stops at Clight. The assembly bridge has its own proof obligations.
 
+[Recheck the exported proofs with Comparator](audit/comparator/README.md). Lean 4.37.0's
+sandboxed checker accepted three `certified_decide` proofs, including a Clight replay,
+with only `propext`, `Classical.choice` and `Quot.sound` permitted.
+
 The Init and Std census below counts individual functions. The [decision procedure results](docs/COVERAGE.md#decision-procedures)
 count whole goals separately.
 

@@ -1,0 +1,10 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "CertiLeanTest.Decide.Kernel",
+  "theorem_names": [
+    "CertiLean.Tactic.DecideTests.pow_lt",
+    "CertiLean.Tactic.DecideTests.uint8_facts",
+    "CertiLean.Tactic.DecideTests.all_fact"
+  ],
+  "permitted_axioms": ["propext", "Classical.choice", "Quot.sound"]
+}
