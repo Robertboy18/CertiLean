@@ -767,8 +767,8 @@ theorem DecrementReady.of_coversExceptKind {kind : CertiLean.Runtime.Payload →
         rw [CertiLean.Runtime.ownedAddressCount_cons,
           CertiLean.Runtime.Value.ownedAddressCount_heap_self] at cover
         omega
-    | @field holder reached holderObject _ fields _ _ _ holderLookup _ holderPayload member ih
-    | @closureField holder reached holderObject _ _ _ fields _ holderLookup _ holderPayload member
+    | @field holder reached holderObject fields _ _ _ holderLookup _ holderPayload member ih
+    | @closureField holder reached holderObject _ _ fields _ holderLookup _ holderPayload member
         ih =>
         obtain ⟨holderOutside, _⟩ := ih
         obtain ⟨children, synchronous, childrenPresent⟩ :=
@@ -799,7 +799,7 @@ theorem DecrementReady.of_coversExceptKind {kind : CertiLean.Runtime.Payload →
   refine ⟨outside, reachedObject, reachedLookup, ?_⟩
   rcases heap _ reachedObject reachedLookup with uncounted | ⟨references', single', kindPayload⟩
   · exact .inl uncounted
-  refine .inr ⟨references', single', cascades _ kindPayload, ?_⟩
+  refine .inr (.inr ⟨references', single', cascades _ kindPayload, ?_⟩)
   have cover := covers _ _ references' reachedLookup (by rw [single']; rfl)
   have edges := source.heapRefsExcept_le_heapOwnedCountExcept cells reached
   have rootCount :=

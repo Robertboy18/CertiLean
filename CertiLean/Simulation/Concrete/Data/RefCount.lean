@@ -879,6 +879,17 @@ theorem increment {headroom count : Nat} {value : Runtime.Value} {check persiste
       exact (fits.mono (Nat.le_add_right headroom count)).replaceObject
         (CertiLean.Runtime.RefCount.IncrementFits.increment own)
 
+/-- An increment keeps `CountsFit 0` at every count: an increment never spends room 0
+(`RefCount.IncrementFits.increment_zero`). -/
+theorem incrementZero {count : Nat} {value : Runtime.Value} {check persistent : Bool}
+    {source later : Runtime.State} (fits : CountsFit 0 source)
+    (step : CertiLean.Runtime.Increment value count check persistent source later) :
+    CountsFit 0 later := by
+  cases step with
+  | persistent => exact fits
+  | taggedChecked => exact fits
+  | heap => exact fits.replaceObject (CertiLean.Runtime.RefCount.IncrementFits.increment_zero _ _)
+
 /-- A non-final decrement keeps `CountsFit`: the count it changes gets smaller. -/
 theorem decrementNonfinal {headroom : Nat} {value : Runtime.Value} {check persistent : Bool}
     {knownObjects : Option Nat} {source later : Runtime.State} (fits : CountsFit headroom source)

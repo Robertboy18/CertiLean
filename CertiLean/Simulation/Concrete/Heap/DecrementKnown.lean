@@ -171,7 +171,7 @@ theorem _root_.CertiLean.Runtime.ReleaseReady.of_ownedLocalsCoveredWith
   refine ⟨object, lookup, ?_⟩
   rcases kind with uncounted | ⟨references, single, cascades⟩
   · exact .inl uncounted
-  · refine .inr ⟨references, single, cascades, ?_⟩
+  · refine .inr (.inr ⟨references, single, cascades, ?_⟩)
     have cover := ready.covers reached object references lookup (by rw [single]; rfl)
     have edges := source.heapRefs_le_heapOwnedCount reached
     have roots : [CertiLean.Runtime.Value.heap address].count (.heap reached) ≤

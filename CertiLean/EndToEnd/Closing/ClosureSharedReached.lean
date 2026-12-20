@@ -34,10 +34,10 @@ for every program:
   keeps worklists ready, `ApplicationsKeepReady`, both with released closures, and
   `ClosureSharedReached.calledRun` for a call of a relation whose runs keep their caller's counted
   frame, `RunCallsKeep`, without released closures, and `ClosureSharedReached.calledSingle` for such
-  a call that keeps the heap single-threaded, with the count bound of its return derived from the
-  room `RunCallsKeep` gives, `RunCallsKeep.heapCountsAtMost`; a body run keeps single-threaded heaps
-  when its body does, `RunCallTarget.bodyRuns_singleThreaded`); `increments` is the total of the
-  increments;
+  a call that keeps the heap single-threaded (`State.SingleThreadedHeap`: no object saturated),
+  with the count bound of its return derived from the room `RunCallsKeep` gives,
+  `RunCallsKeep.heapCountsAtMost`; a body run keeps single-threaded heaps when its body does,
+  `RunCallTarget.bodyRuns_singleThreaded`); `increments` is the total of the increments;
 * `HeapCountsAtMost`, `HeapCountsAtMost.increment` (an increment raises the bound by its
   count, below saturation), `HeapCountsAtMost.allocate` and
   `HeapCountsAtMost.constructorAllocation`, `HeapCountsAtMost.replaceObject` (a
@@ -47,7 +47,7 @@ for every program:
   `ClosureCallerReady.keepsDecrement` and `ClosureCallerReady.keepsRelease`: the count bound is
   kept by decrements, erasures and releases, and the caller conditions are premises kept by
   decrements and frees; a heap within a count bound is single-threaded
-  (`HeapCountsAtMost.singleThreaded`);
+  (`HeapCountsAtMost.singleThreaded`, `HeapCountsAtMost.singleOrStuck`);
 * `HeapBudget spent state later`: every count bound `bound ≥ 1` of `state` gives the bound
   `bound + spent` at `later`, below saturation; `HeapBudget.trans` (budgets add),
   `HeapBudget.of_heap`, `HeapBudget.of_counts`, `HeapBudget.allocate` (an object of count 1) and
@@ -72,8 +72,8 @@ for every program:
   the state relation, the counts at headroom 0 and the closure heap relation) hold at
   `projectionIds`; after a `returned` step they are that step's assumed field, so this does not
   prove them after an arbitrary emitted call;
-* `ClosureSharedReached.argumentsReady`: the roots are `ArgumentsReady` when
-  `1 + increments < 2 ^ 31`;
+* `ClosureSharedReached.argumentsReady`: the roots are `ArgumentsReady`, at every count (a count
+  without room saturates);
 * `ClosureSharedReached.exists_share`: the increment of a held object can be taken from every such
   memory; `ClosureSharedReached.exists_project`: so can the increment of an object field of a held
   constructor object, after its projection; `ClosureSharedReached.exists_drop`: so can the
@@ -291,12 +291,15 @@ inductive ClosureSharedReached (projectionIds : ProjectionHeaderClight.Identifie
       ClosureSharedReached projectionIds program code closures (increments + extra) later
         returnState laterMemory (result :: rest)
 
-/-- A heap whose counts are at most a bound is single-threaded. -/
+/-- A heap whose counts are at most a bound has only single-threaded counts. -/
 theorem HeapCountsAtMost.singleThreaded {bound : Nat} {state : CertiLean.Runtime.State}
     (bounded : HeapCountsAtMost bound state) : state.SingleThreadedHeap :=
-  fun address object lookup =>
-    have ⟨references, single, _⟩ := bounded address object lookup
-    ⟨references, single⟩
+  fun address object lookup => (bounded address object lookup).imp fun _ => And.left
+
+/-- A heap whose counts are at most a bound has only single-threaded or saturated counts. -/
+theorem HeapCountsAtMost.singleOrStuck {bound : Nat} {state : CertiLean.Runtime.State}
+    (bounded : HeapCountsAtMost bound state) : state.SingleOrStuckHeap :=
+  bounded.singleThreaded.singleOrStuck
 
 /-- A non-final source decrement keeps `HeapCountsAtMost bound`: it lowers one count from
 `n + 2` to `n + 1` and keeps the frontier. -/
@@ -873,7 +876,8 @@ at a return state whose counts meet the bound with `extra` more increments, at a
 extends the old one and a memory with the caller conditions at `projectionIds`, reaches the memory
 whose roots are the result followed by `rest` (`ClosureSharedReached.returned`: the roots are
 `ArgumentsReady`, so `CountedArgumentsReady`, the call keeps that beside `rest`, and the bound
-makes the return heap single-threaded, `HeapCountsAtMost.singleThreaded`). The result may be an
+makes the return heap single-threaded, `HeapCountsAtMost.singleThreaded`, so single-threaded or
+saturated, `HeapCountsAtMost.singleOrStuck`). The result may be an
 object. For every program, code map and call relation. -/
 theorem ClosureSharedReached.calledRun
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
@@ -896,7 +900,7 @@ theorem ClosureSharedReached.calledRun
   .returned reached
     (fun argumentsReady =>
       have kept := ((calls called).2 rest argumentsReady.counted (reached.countsFit room)).1
-      ⟨kept.1, kept.2.1, (bounded (reached.counts (by omega))).singleThreaded, kept.2.2.2.1⟩)
+      ⟨kept.1, kept.2.1, (bounded (reached.counts (by omega))).singleOrStuck, kept.2.2.2.1⟩)
     bounded grown ready
 
 /-- **Every shared memory meets the caller conditions.** Every world, source state and memory of a
@@ -935,76 +939,39 @@ theorem ClosureSharedReached.ready
         (ClosureCallerReady.keepsRelease projectionIds code) ready
   | returned _ _ _ _ ready => exact ready
 
-/-- **Shared roots are ready arguments.** While `1 + increments < 2 ^ 31`, the roots of every
-`ClosureSharedReached` meet `ArgumentsReady` at its source state: the roots by
-`ClosureRootsReached.argumentsReady`, each increment by `ArgumentsReady.increment` (the counts
-have room, `ClosureSharedReached.counts`), each drop by `ReleaseReady.sub`, each constructor object
-by `ReleaseReady.allocateConstructor` and `State.FieldsBelowNext.allocateConstructor`, each
-closure by `ReleaseReady.allocateClosure` and `State.FieldsBelowNext.allocate` (its fields or
-fixed arguments are reached, so below the frontier), each decrement by `ArgumentsReady.release` (a
-non-final release step), each free by `ArgumentsReady.release` of its release, each call by its
-premise on the source return. For every program and code map. -/
+/-- **Shared roots are ready arguments.** The roots of every `ClosureSharedReached` meet
+`ArgumentsReady` at its source state: the roots by `ClosureRootsReached.argumentsReady`, each
+increment by `ArgumentsReady.increment` (a count without room saturates), each drop by
+`ReleaseReady.sub`, each constructor object by `ArgumentsReady.allocateConstructor`, each closure
+by `ArgumentsReady.allocateClosure`, each decrement by `ArgumentsReady.release` (a non-final
+release step), each free by `ArgumentsReady.release` of its release, each call by its premise on
+the source return. For every program and code map, at every count. -/
 theorem ClosureSharedReached.argumentsReady
     (reached : ClosureSharedReached projectionIds program code closures increments allocation state
-      memory roots)
-    (fits : 1 + increments < 2 ^ 31) :
+      memory roots) :
     CertiLean.Runtime.ArgumentsReady roots state closures := by
   induction reached with
   | roots reached => exact reached.argumentsReady
-  | @share increments _ state _ _ _ _ _ count _ prior held _ step _ ih =>
-      have bound := prior.counts (by omega)
-      exact (ih (by omega)).increment held
-        (fun address object references _ lookup single => by
-          obtain ⟨counted, same, bounded, _⟩ := bound address object lookup
-          rw [single] at same
-          cases same
-          omega) step
-  | sub _ fewer ih => exact ⟨(ih fits).1.sub fewer, (ih fits).2⟩
-  | construct prior readiness arity lengths related objects allocated ih =>
-      obtain ⟨release, bounded, _, fields⟩ := ih fits
-      have counts :=
-        (ClosureSharedReached.construct prior readiness arity lengths related objects
-          allocated).counts fits
-      refine ⟨release.allocateConstructor bounded fields, fun address object lookup => ?_,
-        fun address object lookup => ?_, fields.allocateConstructor fun address member => ?_⟩
-      · obtain ⟨_, _, _, below⟩ := counts address object lookup
-        exact below
-      · obtain ⟨references, single, _⟩ := counts address object lookup
-        exact ⟨references, single⟩
-      · obtain ⟨object, lookup, _⟩ := release address (.root (List.mem_append_left _ member))
-        exact bounded address object lookup
-  | place prior withClosures arityFit numFixedFit codePointer lengths related objects allocated set
-      ih =>
+  | share _ held _ step _ ih => exact ih.increment held step
+  | sub _ fewer ih => exact ⟨ih.1.sub fewer, ih.2⟩
+  | construct _ _ _ _ _ _ _ ih => exact ih.allocateConstructor
+  | place _ withClosures arityFit numFixedFit _ _ _ _ _ _ ih =>
       subst withClosures
-      obtain ⟨release, bounded, _, fields⟩ := ih fits
-      have counts :=
-        (ClosureSharedReached.place prior rfl arityFit numFixedFit codePointer lengths related
-          objects allocated set).counts fits
-      refine ⟨release.allocateClosure bounded fields (Nat.lt_trans numFixedFit arityFit),
-        fun address object lookup => ?_, fun address object lookup => ?_,
-        @CertiLean.Runtime.State.FieldsBelowNext.allocate _
-          (CertiLean.Runtime.HeapObject.initialClosure _ _ _) fields fun address named => ?_⟩
-      · obtain ⟨_, _, _, below⟩ := counts address object lookup
-        exact below
-      · obtain ⟨references, single, _⟩ := counts address object lookup
-        exact ⟨references, single⟩
-      · obtain ⟨object, lookup, _⟩ :=
-          release address (.root (List.mem_append_left _ (List.count_pos_iff.mp named)))
-        exact bounded address object lookup
+      exact ih.allocateClosure (Nat.lt_trans numFixedFit arityFit)
   | drop _ step _ ih =>
       cases step with
       | heap lookup decremented =>
-          exact (ih fits).release (.tail (.nonfinal lookup decremented) (.refl _ _))
-  | @free _ _ _ _ _ _ _ rest _ release _ ih => exact (ih fits).release (release.append rest)
-  | returned _ keeps _ _ _ ih => exact keeps (ih (by omega))
+          exact ih.release (.tail (.nonfinal lookup decremented) (.refl _ _))
+  | @free _ _ _ _ _ _ _ rest _ release _ ih => exact ih.release (release.append rest)
+  | returned _ keeps _ _ _ ih => exact keeps ih
 
 /-- **A call that keeps its frame and a single-threaded heap bounds its counts.** For every call
 of a relation whose calls keep counted frames (`RunCallsKeep` from `headroom` to
 `finalHeadroom`), from `CountedArgumentsReady` arguments beside a frame with room for `headroom`
-more increments, a return state whose heap is single-threaded has every count at most `bound`
-when `2 ^ 31 ≤ 1 + bound + finalHeadroom`: the room `CountsFit finalHeadroom` at the return
-bounds each count, and `CountedArgumentsReady` there gives the frontier. For every call
-relation. -/
+more increments, a return state whose heap is single-threaded (`State.SingleThreadedHeap`) has
+every count at most `bound` when `2 ^ 31 ≤ 1 + bound + finalHeadroom`: the room
+`CountsFit finalHeadroom` at the return bounds each count, and `CountedArgumentsReady` there gives
+the frontier. For every call relation. -/
 theorem _root_.CertiLean.Runtime.RunCallsKeep.heapCountsAtMost
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
@@ -1026,9 +993,10 @@ theorem _root_.CertiLean.Runtime.RunCallsKeep.heapCountsAtMost
 
 /-- **A body run keeps single-threaded heaps, from a law of its body.** Every body run of
 `declaration` on `code` in the model of `primitives` from a state whose heap is single-threaded
-ends in a state whose heap is single-threaded, when every terminating execution of `code` from
-such a state does (`run`): the entry state of the run has the heap of the caller state, and the
-caller's state after the run that of the body. It holds for every declaration and code. -/
+(`State.SingleThreadedHeap`) ends in a state whose heap is single-threaded, when every
+terminating execution of `code` from such a state does (`run`): the entry state of the run has
+the heap of the caller state, and the caller's state after the run that of the body. It holds for
+every declaration and code. -/
 theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.bodyRuns_singleThreaded
     {primitives : CertiLean.Runtime.Primitives} {declaration : Decl .impure}
     {code : Code .impure}
@@ -1207,7 +1175,7 @@ theorem ClosureSharedReached.calledSingle
       laterMemory (result :: rest) :=
   reached.calledRun calls room called
     (fun counts =>
-      calls.heapCountsAtMost called (reached.argumentsReady (by omega)).counted
+      calls.heapCountsAtMost called reached.argumentsReady.counted
         (reached.countsFit room) (single counts.singleThreaded) (by omega))
     grown ready
 
@@ -1246,7 +1214,7 @@ theorem ClosureSharedReached.runBounded {primitives : CertiLean.Runtime.Primitiv
       HeapCountsAtMost (1 + (increments + extra)) (Source.Model.leave state bodyState) :=
   fun counts =>
     calls.heapCountsAtMost ⟨rfl, entryState, bodyState, bound, execution, rfl⟩
-      (reached.argumentsReady (by omega)).counted (reached.countsFit room)
+      reached.argumentsReady.counted (reached.countsFit room)
       (law (bodyState := bodyState) execution
         (CertiLean.bindParams_invariant (rt := CertiLean.Runtime.model primitives)
           (HeapCountsAtMost (1 + increments)) (fun _ _ _ holds => holds) bound counts))
@@ -1305,8 +1273,8 @@ theorem ClosureSharedReached.exists_project {holder address : CertiLean.Runtime.
         laterMemory (List.replicate count.toNat (.heap address) ++ roots) := by
   obtain ⟨references, single, -⟩ := reached.counts fits holder object lookup
   have fieldReached : CertiLean.Runtime.Reaches state roots address :=
-    .field held lookup single payload member
-  obtain ⟨release, -⟩ := reached.argumentsReady fits
+    .field held lookup (.inr ⟨references, single⟩) payload member
+  obtain ⟨release, -⟩ := reached.argumentsReady
   obtain ⟨field, fieldLookup, -⟩ := release address fieldReached
   exact ⟨field, fieldLookup, reached.exists_share check fieldReached fieldLookup small⟩
 
@@ -1321,16 +1289,18 @@ theorem ClosureSharedReached.above_of_twice {address : CertiLean.Runtime.Address
     (fits : 1 + increments < 2 ^ 31) (again : .heap address ∈ rest) :
     ∃ object references, state.heap address = some object ∧
       object.header.references = .singleThreaded references ∧ 1 < references := by
-  obtain ⟨release, -⟩ := reached.argumentsReady fits
+  obtain ⟨release, -⟩ := reached.argumentsReady
   obtain ⟨object, lookup, counted⟩ := release address (.root (List.mem_cons_self ..))
   obtain ⟨references, single, -⟩ := reached.counts fits address object lookup
   have twice : 2 ≤ (CertiLean.Runtime.Value.heap address :: rest).count (.heap address) := by
     rw [List.count_cons_self]
     exact Nat.succ_le_succ (List.count_pos_iff.mpr again)
   refine ⟨object, references, lookup, single, ?_⟩
-  rcases counted with uncounted | ⟨counted, same, -, bound⟩
+  rcases counted with uncounted | stuck | ⟨counted, same, -, bound⟩
   · rw [single] at uncounted
     cases uncounted
+  · rw [single] at stuck
+    cases stuck
   · rw [single] at same
     cases same
     omega
@@ -1428,14 +1398,13 @@ theorem ClosureSharedReached.exists_reuse {info : Lean.Compiler.LCNF.CtorInfo}
       exact ⟨rfl, _, .construct reached readiness arity lengths related objects allocated⟩
 
 /-- **A final decrement can be taken from every shared memory.** From every `ClosureSharedReached`
-whose head root names an object of count 1, while `1 + increments < 2 ^ 31`, the emitted
-`lean_dec_ref` of that object with its `lean_del_core` cascade
-(`DecRef.exists_decRefCascadeExecution`) runs to a memory that keeps every premise kept by
-decrements and frees, at every source release of the object to the empty worklist: the caller
-conditions of `ClosureSharedReached.ready` give the state relation (at no local), the counts and
-the closure heap, and `ClosureSharedReached.argumentsReady` gives the release worklist. So the
-memory with the head root released is reached (`ClosureSharedReached.free`). For every program
-whose runtime header meets the premises of the cascade, and every code map. -/
+whose head root names an object of count 1, the emitted `lean_dec_ref` of that object with its
+`lean_del_core` cascade (`DecRef.exists_decRefCascadeExecution`) runs to a memory that keeps every
+premise kept by decrements and frees, at every source release of the object to the empty worklist:
+the caller conditions of `ClosureSharedReached.ready` give the state relation (at no local), the
+counts and the closure heap, and `ClosureSharedReached.argumentsReady` gives the release worklist.
+So the memory with the head root released is reached (`ClosureSharedReached.free`). For every
+program whose runtime header meets the premises of the cascade, and every code map. -/
 theorem ClosureSharedReached.exists_free (runtime : Runtime.Interface)
     {ids : CtorReleaseHeaderClight.Identifiers} (includes : RefCountRuntimeLayer.Includes runtime)
     (pointerType :
@@ -1462,14 +1431,14 @@ theorem ClosureSharedReached.exists_free (runtime : Runtime.Interface)
     (reached : ClosureSharedReached projectionIds program code closures increments allocation state
       memory
       (.heap address :: rest))
-    (fits : 1 + increments < 2 ^ 31) (lookup : state.heap address = some object)
+    (lookup : state.heap address = some object)
     (single : object.header.references = .singleThreaded 1)
     (release : CertiLean.Runtime.SynchronousRelease [.heap address] state [] later) :
     ∃ laterMemory,
       ClosureSharedReached projectionIds program code closures increments allocation later
         laterMemory rest := by
   obtain ⟨relation, counts, closureHeap⟩ := reached.ready
-  have head := (reached.argumentsReady fits).1.sub (worklist' := [.heap address]) fun value => by
+  have head := reached.argumentsReady.1.sub (worklist' := [.heap address]) fun value => by
     simp only [List.count_cons, List.count_nil]
     exact Nat.add_le_add_right (Nat.zero_le _) _
   obtain ⟨cascadeMemory, -, -, -, keeps, -⟩ :=
@@ -1530,7 +1499,7 @@ theorem ClosureSharedReached.call {program : CheckedProgram}
       ClosureCallerReady projectionIds code finalAllocation finalState finalMemory ∧
       finalAllocation.ValueRelation result resultValue ∧ resultTyped result :=
   (reached.ready).call
-    (run (reached.argumentsReady (by omega)) (reached.countsFit fits)) argumentsRelated casted
+    (run reached.argumentsReady (reached.countsFit fits)) argumentsRelated casted
     caller callerLocals callerTemps continuation temporary
 
 section Claims

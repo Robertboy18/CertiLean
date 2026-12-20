@@ -222,83 +222,60 @@ def initRefinesAtProof (program function runtimeMap : Expr) (computes : Name) :
   check proof
   return (mkApp (mkConst ``CertiLean.Runtime.Value.scalar) scalar, proof)
 
-/--
-The values of the once cells of the reads `reads` of the declaration of `ns` (the list literal
-`cellsValue` of `Once.cellsE`), of the program `programE` of the input `firstInput`. For each closed
-term `c` of `reads`: its Lean meaning (`Once.closedMeaning?`), the theorems of the call route on its
-initializer under `ns.init.<c>.certified.*` (`Once.initializerComputes`) and the stored value, a
-scalar `.scalar s` or a tagged payload `.tagged p`, with the proof of `OnceInitRefines`
-(`Once.initRefinesProof`). The value map of those values (`Once.valueMap`) is the value of the
-cells; their chunks are the slot chunks of the values; every value is a scalar or a payload below
-the bound of a small `Nat` (`Closing.cellTargets_of_words`, the bound by `decide`), of the type of
-its cell (`GeneratedValueType.scalar`, or `GeneratedValueType.tagged` at the object type of the
-cell, whose emission the kernel checks by `Eq.refl`). The initializer of `c` is the definition of
-the lowered file at the identifier of its C name, `ns.init.<c>.certified.function`
-(`Closing.Input.lowered_function_mem` at the kernel's lookup): `Closing.CellsInitialized`. The
-value needs the `computes` theorem of the initializer only: where the total theorem fails and the
-`computes` theorem stands, as for the initializer of a small `Int` literal, which calls
-`lean_nat_to_int`, the value is taken from `computes` (as `Once.intInitRefines` does). Throws
-when a closed term has no meaning or no definition or the call route rejects its initializer
-before its `computes` theorem. With the runtime map `runtime?` of a counted claim, the call route
-takes the contract node of `lean_nat_to_int` (`Once.initializerComputes` with `contracts`) under
-`ns.initAt.<c>.certified.*` at the whole name `<c>` of the closed term (the dispatcher theorems
-of `ns.init.<c>` may stand already, and closed terms of two declarations may share their last
-component), the
-proofs are those of `OnceInitRefinesAt` (`initRefinesAtProof`) and the last one that of
-`CellsInitializedAt` at that map.
--/
-def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
-    (firstInput programE cellsValue : Expr) (runtime? : Option Expr := none) :
-    TermElabM ClosedCells := do
-  let configName :=
-    if ← Once.inputInline firstInput then ``Config.lp64InlineClosure else ``Config.lp64
-  let spent ← IO.mkRef ((0 : Nat), (#[] : Array StepCost))
-  let mut proved : Array (Name × (Name × Expr) × Expr × Expr × Expr) := #[]
-  -- The object cells first: one whose initializer the call route rejects fails before the route
-  -- runs on any scalar cell.
-  let objectsFirst := reads.filter (fun read => (Once.scalarKind? read.once).isNone) ++
-    reads.filter fun read => (Once.scalarKind? read.once).isSome
-  for read in objectsFirst do
-    let c := read.name
-    -- A cell read twice has one initializer.
-    if proved.any (·.1 == c) then continue
-    let lean ← match ← Once.closedMeaning? context.evaluation c with
-      | .ok lean => pure lean
-      | .error reason => throwError "no Lean meaning of {c}: {reason}"
-    let some index := context.evaluation.definitions.findIdx? (·.declaration.name == c)
-      | throwError "no C definition of {c}"
-    let fail {α : Type} (reason : String) : DecisionM α :=
-      throwThe Rejection { phase := "once", reason }
-    let scope := if runtime?.isSome then ns ++ `initAt ++ c
-      else ns ++ `init ++ .mkSimple (c.componentsRev.head?.map toString |>.getD "")
-    let computes := scope ++ `certified ++ `computes
-    if runtime?.isSome && (← getEnv).contains (scope ++ `certified ++ `input) then
-      throwError "the initializer of {c} is declared already under {scope} (cells \
-        {reads.map (·.name)})"
-    -- The total theorem of the initializer may fail where its `computes` theorem stands; the
-    -- value needs `computes` only.
-    let names ← match ← ExceptT.run (Once.initializerComputes spent c scope configName
-        context.evaluation index context.recordE context.evaluationE context.validE
-        context.checksE lean fail (contracts := runtime?.isSome)) with
-      | .ok names => pure names
-      | .error rejection =>
-        if (← getEnv).contains computes then pure #[computes]
-        else throwError "the call route rejects {c}: {rejection.reason}"
-    unless names.contains computes do throwError "no {computes}"
-    let functionE := mkConst (scope ++ `certified ++ `function)
-    let (value, proof) ← match runtime? with
-      | some runtimeMap => initRefinesAtProof programE functionE runtimeMap computes
-      | none => Once.initRefinesProof programE functionE computes
-    proved := proved.push (c, (c, value), Once.identifierE read.initName, functionE, proof)
-  -- The values and initializers in the order of the cells.
-  let ordered ← reads.toArray.mapM fun read => match proved.find? (·.1 == read.name) with
-    | some entry => pure entry.2
-    | none => throwError "no value of the once cell of {read.name}"
-  let values := ordered.map (·.1)
-  let initializers := ordered.map (·.2)
-  let some valueE ← Once.valueMap values.toList | throwError "no once cell"
+/-- The stored value of the once cell of the read `read` of the declaration of `ns`, at the program
+`programE`, with the identifier of its initializer, the function `initFunction` of that
+initializer and the proof of `OnceInitRefines` (`Once.initRefinesProof`), or with the runtime map
+`runtime?` of a counted claim the proof of `OnceInitRefinesAt` there (`initRefinesAtProof`): its
+Lean meaning (`Once.closedMeaning?`) and the theorems of the call route on its initializer
+(`Once.initializerComputes` under `configName`, with the costs `spent`) under
+`ns.init.<c>.certified.*` at the last component `<c>` of the closed term, or with `runtime?`
+under `ns.initAt.<c>.certified.*` at its whole name `<c>`, with the contract node of
+`lean_nat_to_int`. Where the total theorem fails and the `computes` theorem stands, as for the
+initializer of a small `Int` literal, which calls `lean_nat_to_int`, the value is taken from
+`computes` (as `Once.intInitRefines` does). Throws when the closed term has no meaning or no
+definition or the call route rejects its initializer before its `computes` theorem, and with
+`runtime?` when its scope is declared already, with the cells `cells` of the claim in the message. -/
+def closedCell (context : Module.Context) (ns configName : Name)
+    (spent : IO.Ref (Nat × Array StepCost)) (read : Once.Read) (cells : List Name) (programE : Expr)
+    (runtime? : Option Expr) : TermElabM (Expr × Expr × Expr × Expr) := do
+  let c := read.name
+  let lean ← match ← Once.closedMeaning? context.evaluation c with
+    | .ok lean => pure lean
+    | .error reason => throwError "no Lean meaning of {c}: {reason}"
+  let some index := context.evaluation.definitions.findIdx? (·.declaration.name == c)
+    | throwError "no C definition of {c}"
+  let fail {α : Type} (reason : String) : DecisionM α :=
+    throwThe Rejection { phase := "once", reason }
+  let scope := if runtime?.isSome then ns ++ `initAt ++ c
+    else ns ++ `init ++ .mkSimple (c.componentsRev.head?.map toString |>.getD "")
+  let computes := scope ++ `certified ++ `computes
+  if runtime?.isSome && (← getEnv).contains (scope ++ `certified ++ `input) then
+    throwError "the initializer of {c} is declared already under {scope} (cells {cells})"
+  -- The total theorem of the initializer may fail where its `computes` theorem stands; the
+  -- value needs `computes` only.
+  let names ← match ← ExceptT.run (Once.initializerComputes spent c scope configName
+      context.evaluation index context.recordE context.evaluationE context.validE
+      context.checksE lean fail (contracts := runtime?.isSome)) with
+    | .ok names => pure names
+    | .error rejection =>
+      if (← getEnv).contains computes then pure #[computes]
+      else throwError "the call route rejects {c}: {rejection.reason}"
+  unless names.contains computes do throwError "no {computes}"
+  let functionE := mkConst (scope ++ `certified ++ `function)
+  let (value, proof) ← match runtime? with
+    | some runtimeMap => initRefinesAtProof programE functionE runtimeMap computes
+    | none => Once.initRefinesProof programE functionE computes
+  return (value, Once.identifierE read.initName, functionE, proof)
+
+/-- The proofs about the stored values `values` of the once cells of the list literal `cellsValue`
+(one value per cell, in order) that the claims from the initial memory with the cells stored take,
+at the value map `valueE` that agrees with them: the slot chunks of the values
+(`OnceStatics.slotChunk`); every value is a scalar or a payload below the bound of a small `Nat`
+(`Closing.cellTargets_of_words`, the bound by `decide`); every value is of the type of its cell
+(`GeneratedValueType.scalar`, or `GeneratedValueType.tagged` at the object type of the cell, whose
+emission the kernel checks by `Eq.refl`). Returns the chunk map and the two proofs. -/
+def cellFacts (cellsValue valueE : Expr) (values : List Expr) : MetaM (Expr × Expr × Expr) := do
   let some (_, elements) := cellsValue.listLit? | throwError "the cells are no list literal"
-  let entryType ← mkAppM ``Prod #[mkConst ``Name, mkConst ``Clight.Ident]
   let scalarType := mkConst ``CertiLean.Runtime.Scalar
   let valueType := mkConst ``CertiLean.Runtime.Value
   let natType := mkConst ``Nat
@@ -318,7 +295,7 @@ def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
         (← mkAppM ``LT.lt #[payload, boundE]))
     mkLambdaFVars #[entry] (mkOr (mkApp2 (mkConst ``Exists [1]) scalarType isScalar)
       (mkApp2 (mkConst ``Exists [1]) natType isTagged))
-  let wordProofs ← (elements.zip values.toList).mapM fun (element, (_, value)) => do
+  let wordProofs ← (elements.zip values).mapM fun (element, value) => do
     let goal := (mkApp wordsOf element).headBeta
     let (scalarSide, taggedSide) := (goal.appFn!.appArg!, goal.appArg!)
     let stored := value.appArg!
@@ -339,7 +316,7 @@ def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
         ← mkAppM ``Prod.fst #[← mkAppM ``Prod.snd #[entry]]])
   -- A scalar is of its own type; a tagged payload is of the object type of its cell, whose
   -- emission is the object pointer (`Eq.refl`, checked by the kernel).
-  let typedProofs ← (elements.zip values.toList).mapM fun (element, (_, value)) => do
+  let typedProofs ← (elements.zip values).mapM fun (element, value) => do
     if value.isAppOfArity ``CertiLean.Runtime.Value.scalar 1 then
       return mkApp (mkConst ``GeneratedValueType.scalar) value.appArg!
     let goal := (mkApp typedOf element).headBeta
@@ -350,34 +327,79 @@ def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
       | throwError "unexpected statement of GeneratedValueType.tagged"
     let emission ← mkExpectedTypeHint (← mkEqRefl emissionType.appArg!) emissionType
     return mkApp3 (mkConst ``GeneratedValueType.tagged) value.appArg! sourceType emission
-  let typedE ← cellsForall typedOf elements typedProofs
+  return (chunkE, targetsE, ← cellsForall typedOf elements typedProofs)
+
+/-- The proof of `∃ init initFunction, inits.lookup c = some init ∧ (init, .function (.internal
+initFunction)) ∈ program.input.definitions ∧ p` at the goal `goal` of that form, from the
+identifier `initE`, the function `functionE` of the input `firstInput` and the proof `proof` of
+`p`: the lookup by `Eq.refl`, the definition by `Closing.Input.lowered_function_mem` at the
+kernel's lookup. -/
+def initializerProof (goal firstInput initE functionE proof : Expr) : MetaM Expr := do
+  let (identifierType, motive) := (goal.getArg! 0, goal.getArg! 1)
+  let inner := motive.beta #[initE]
+  let (functionType, innerMotive) := (inner.getArg! 0, inner.getArg! 1)
+  let conjunction := innerMotive.beta #[functionE]
+  let (lookupType, rest) := (conjunction.getArg! 0, conjunction.getArg! 1)
+  let (memType, refinesType) := (rest.getArg! 0, rest.getArg! 1)
+  let found := mkApp2 (mkConst ``Option.some [.zero]) (mkConst ``Clight.GlobDef)
+    (mkApp (mkConst ``Clight.GlobDef.function) (mkApp (mkConst ``Clight.Fundef.internal) functionE))
+  let mem := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
+    #[firstInput, initE, functionE, ← mkEqRefl found]
+  let looked ← mkEqRefl (mkApp2 (mkConst ``Option.some [.zero]) (mkConst ``Clight.Ident) initE)
+  let conjunctionProof := mkApp4 (mkConst ``And.intro) lookupType rest looked
+    (mkApp4 (mkConst ``And.intro) memType refinesType mem proof)
+  return mkApp4 (mkConst ``Exists.intro [1]) identifierType motive initE
+    (mkApp4 (mkConst ``Exists.intro [1]) functionType innerMotive functionE conjunctionProof)
+
+/--
+The values of the once cells of the reads `reads` of the declaration of `ns` (the list literal
+`cellsValue` of `Once.cellsE`), of the program `programE` of the input `firstInput`: for each
+closed term, its stored value with the proof that its initializer returns it (`closedCell`), the
+value map of those values (`Once.valueMap`) and the facts of `cellFacts` at it. The initializer of
+`c` is the definition of the lowered file at the identifier of its C name,
+`ns.init.<c>.certified.function` (`initializerProof`): `Closing.CellsInitialized`. Throws when
+`closedCell` throws. With the runtime map `runtime?` of a counted claim, the initializers are
+those of `ns.initAt.<c>.certified.*` (the dispatcher theorems of `ns.init.<c>` may stand already,
+and closed terms of two declarations may share their last component), the proofs are those of
+`OnceInitRefinesAt` and the last one that of `CellsInitializedAt` at that map.
+-/
+def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
+    (firstInput programE cellsValue : Expr) (runtime? : Option Expr := none) :
+    TermElabM ClosedCells := do
+  let configName :=
+    if ← Once.inputInline firstInput then ``Config.lp64InlineClosure else ``Config.lp64
+  let spent ← IO.mkRef ((0 : Nat), (#[] : Array StepCost))
+  let mut proved : Array (Name × Expr × Expr × Expr × Expr) := #[]
+  -- The object cells first: one whose initializer the call route rejects fails before the route
+  -- runs on any scalar cell.
+  let objectsFirst := reads.filter (fun read => (Once.scalarKind? read.once).isNone) ++
+    reads.filter fun read => (Once.scalarKind? read.once).isSome
+  for read in objectsFirst do
+    -- A cell read twice has one initializer.
+    if proved.any (·.1 == read.name) then continue
+    let (value, initE, functionE, proof) ← closedCell context ns configName spent read
+      (reads.map (·.name)) programE runtime?
+    proved := proved.push (read.name, value, initE, functionE, proof)
+  -- The values and initializers in the order of the cells.
+  let ordered ← reads.toArray.mapM fun read => match proved.find? (·.1 == read.name) with
+    | some entry => pure entry
+    | none => throwError "no value of the once cell of {read.name}"
+  let some valueE ← Once.valueMap (ordered.toList.map fun entry => (entry.1, entry.2.1))
+    | throwError "no once cell"
+  let some (_, elements) := cellsValue.listLit? | throwError "the cells are no list literal"
+  let (chunkE, targetsE, typedE) ← cellFacts cellsValue valueE (ordered.toList.map (·.2.1))
   -- The initializer of each cell, defined in the program, refines the value of the cell.
-  let initsE ← mkListLit entryType (← (reads.zip initializers.toList).mapM
-    fun (read, (initE, _)) => mkAppM ``Prod.mk #[toExpr read.name, initE])
+  let entryType ← mkAppM ``Prod #[mkConst ``Name, mkConst ``Clight.Ident]
+  let initsE ← mkListLit entryType (← ordered.toList.mapM
+    fun entry => mkAppM ``Prod.mk #[toExpr entry.1, entry.2.2.1])
   let initialized ← match runtime? with
     | some runtimeMap => pure (((← getConstInfo ``CellsInitializedAt).instantiateValueLevelParams!
         []).beta #[programE, runtimeMap, cellsValue, initsE, valueE])
     | none => pure (((← getConstInfo ``Closing.CellsInitialized).instantiateValueLevelParams!
         []).beta #[programE, cellsValue, initsE, valueE])
   let initOf ← Module.memPredicate initialized
-  let globalType := mkConst ``Clight.GlobDef
-  let initProofs ← (elements.zip initializers.toList).mapM fun (element, (initE, functionE, proof)) => do
-    let goal := (mkApp initOf element).headBeta
-    let (identifierType, motive) := (goal.getArg! 0, goal.getArg! 1)
-    let inner := motive.beta #[initE]
-    let (functionType, innerMotive) := (inner.getArg! 0, inner.getArg! 1)
-    let conjunction := innerMotive.beta #[functionE]
-    let (lookupType, rest) := (conjunction.getArg! 0, conjunction.getArg! 1)
-    let (memType, refinesType) := (rest.getArg! 0, rest.getArg! 1)
-    let found := mkApp2 (mkConst ``Option.some [.zero]) globalType
-      (mkApp (mkConst ``Clight.GlobDef.function) (mkApp (mkConst ``Clight.Fundef.internal) functionE))
-    let mem := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
-      #[firstInput, initE, functionE, ← mkEqRefl found]
-    let looked ← mkEqRefl (mkApp2 (mkConst ``Option.some [.zero]) (mkConst ``Clight.Ident) initE)
-    let conjunctionProof := mkApp4 (mkConst ``And.intro) lookupType rest looked
-      (mkApp4 (mkConst ``And.intro) memType refinesType mem proof)
-    return mkApp4 (mkConst ``Exists.intro [1]) identifierType motive initE
-      (mkApp4 (mkConst ``Exists.intro [1]) functionType innerMotive functionE conjunctionProof)
+  let initProofs ← (elements.zip ordered.toList).mapM fun (element, _, _, initE, functionE, proof) =>
+    initializerProof (mkApp initOf element).headBeta firstInput initE functionE proof
   return { valueE, initsE, chunkE, targetsE, typedE,
            initializedE := ← cellsForall initOf elements initProofs }
 

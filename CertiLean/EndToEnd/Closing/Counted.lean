@@ -61,9 +61,16 @@ further premise on the caller's memory that `EntryCountedCallRun` states.
   of the partial applications allocated at the arities of `globals`
   (`Primitives.closeCallsAt globals P`), for bodies that partially apply functions that are not
   declarations of `P`; `ModuleEntryCountedRefinesAt` is its case `GlobalInfo.ofDecls P`.
+* `Closing.MemberCountedRefines … member` and `Closing.moduleCountedRefinesWith_of_members`: the
+  members of a module with distinct names, each with a generated callee whose body is
+  `CalleeBodyReadyAt … counted` or given with its refinement under the closed calls of the module
+  from headroom 0 to headroom 0 (`CountedBodyRefines`, `Heap/CountedSteps.lean`), all have that
+  refinement (claim level 1), by the knot `CertifiedSignaturesAt.countedCallsRefine` with the given
+  members (`GivenCountedAt`): a member that it certifies is a given member of the same module.
 * `Closing.moduleEntryCountedRefinesWith_linked`: the theorem below at a checked program assembled
   from the program certificate, a runtime interface, projection identifiers and the arities
-  `globals` of the partial applications; `Closing.moduleEntryCountedRefinesAt_linked` is its case
+  `globals` of the partial applications, the case of `Closing.moduleCountedRefinesWith_of_members`
+  where every member has a callee; `Closing.moduleEntryCountedRefinesAt_linked` is its case
   `GlobalInfo.ofDecls (members.map Input.declaration)`.
 * `Closing.moduleEntryCountedRefines_linked` and `Closing.moduleEntryCountedRefines`: the members
   of a module with distinct names, each with a generated callee whose body is
@@ -404,6 +411,169 @@ theorem CalleeEntryReady.exists_countedCallee (ready : input.CalleeEntryReady)
 end Input
 
 /--
+`MemberCountedRefines input members program runtime projectionIds globals functions counted
+member`: the member `member` of the module `members` is certified with the counts in one of two
+ways, over the top-half primitives with the partial applications at the arities `globals`:
+
+* it has a generated callee of its declaration over `program` and `runtime`, emitted in the
+  context of the function section of `input`, whose lowered function `functions` maps its name to,
+  whose body is `CalleeBodyReadyAt … counted` for the module `members.map Input.declaration` and
+  the function map `functions`, and whose body passes the setter check `setsGuarded true` at
+  `counted = true`; or
+* it comes with its refinement under the closed calls of the module from headroom 0 to headroom 0
+  (`CountedBodyRefines` over `Source.Model.prims.closeCallsAt globals`, the conclusion of
+  `moduleCountedRefinesWith_of_members`), its declaration has the body `member.code`, `functions`
+  maps its name to `member.function`, and that function has one C parameter per parameter of the
+  declaration that is not void.
+
+The second case is the claim of a member certified by another route, or by
+`moduleCountedRefinesWith_of_members` on the same module: a caller is certified from it without a
+body certificate for the member.
+-/
+def MemberCountedRefines (input : Input) (members : List Input) (program : CheckedProgram)
+    (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
+    (globals : GlobalInfo) (functions : Name → Option Clight.Function) (counted : Bool)
+    (member : Input) : Prop :=
+  (∃ callee : GeneratedCallee program runtime,
+      callee.declaration = member.declaration ∧
+        callee.baseContext = input.resolved.context input.runtime ∧
+        functions member.declaration.name = some callee.lowered.function ∧
+        CalleeBodyReadyAt input.programCertificate program runtime projectionIds
+          (members.map Input.declaration) (Source.Model.prims.withPartialApply globals) functions
+          callee counted [] callee.code ∧
+        (counted = true → CertiLean.Runtime.setsGuarded true [] [] callee.code = true)) ∨
+    (CountedBodyRefines program runtime projectionIds
+        (Source.Model.prims.closeCallsAt globals (members.map Input.declaration)) member.function
+        member.declaration member.code 0 ∧
+      member.declaration.value = .code member.code ∧
+      functions member.declaration.name = some member.function ∧
+      (member.declaration.params.toList.filter fun parameter => !parameter.type.isVoid).length =
+        member.function.parameters.length)
+
+/--
+**The members of a module refine with the counts when each has a counted body or comes with its
+counted refinement (claim level 1).**
+
+Let `members` be inputs of C definitions whose programs and program certificates are those of
+`input`, with distinct declaration names (`nodup`), none named by a modeled extern (`notExtern`),
+`links` header-row and conversion links (`Header.ExternLink`), and let every member be certified
+with the counts over a checked program `program` assembled from the program certificate of `input`
+(`checkedProgramInput`), the function map `moduleLinkedFunctions members links` and the arities
+`globals` of the partial applications (`callees`, `MemberCountedRefines`): by a generated callee
+with a `CalleeBodyReadyAt … counted` body, or by its refinement `CountedBodyRefines` under the
+closed calls of the module from headroom 0 to headroom 0. Then for every member `member` whose
+declaration has the body `member.code` (`value`) and whose name the map sends to its Clight
+function (`lookup`), that function refines the body under the closed calls of the module from
+headroom 0 to headroom 0 (`CountedBodyRefines` over `Source.Model.prims.closeCallsAt globals`):
+from every caller memory with `CountsReady 0`, stuck counts accepted, the call returns to the
+caller with `CountsReady 0` of the final state, which is the claim of a given member, so a member
+that it certifies is a given member of the same module.
+
+The members with callees give certified signatures (`CertifiedSignaturesAt.exists_of_chosen`),
+whose primitive calls are header-row or conversion runs that keep the counts
+(`Header.countedCallsRefine_externLinks`); the other members of the module are given
+(`GivenCountedAt`), so the closed calls are counted runs at headroom 0 by the knot
+(`CertifiedSignaturesAt.countedCallsRefine`), and the body of a member with a callee under them is
+a counted run from headroom 0 to headroom 0 (`CalleeBodyReadyAt.countedClightCallRun_zero`).
+-/
+theorem moduleCountedRefinesWith_of_members {input : Input} {members : List Input}
+    {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (checkedProgramInput : program.input = input.programCertificate.program)
+    (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {counted : Bool}
+    {globals : GlobalInfo}
+    (callees :
+      ∀ member ∈ members,
+        MemberCountedRefines input members program runtime projectionIds globals
+          (moduleLinkedFunctions members links) counted member)
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    (nodup : (members.map fun member => member.declaration.name).Nodup)
+    {member : Input} (mem : member ∈ members)
+    (value : member.declaration.value = .code member.code)
+    (lookup : moduleLinkedFunctions members links member.declaration.name = some member.function) :
+    CountedBodyRefines program runtime projectionIds
+      (Source.Model.prims.closeCallsAt globals (members.map Input.declaration)) member.function
+      member.declaration member.code 0 := by
+  have undeclared : ∀ d ∈ members.map Input.declaration, d.name ∉ Source.primNames := by
+    intro d declarationMem
+    obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp declarationMem
+    exact notExtern other otherMem
+  obtain ⟨header⟩ := input.headerCertificates.2
+  rw [moduleLinkedFunctions_eq_or] at callees lookup
+  have outside :
+      ∀ name arguments state finalState result,
+        (Source.Model.prims.withPartialApply globals).call name arguments state finalState result →
+          ∀ d ∈ members.map Input.declaration, d.name ≠ name :=
+    primsCall_outside undeclared
+  obtain ⟨signatures, signed, unchosen⟩ :=
+    CertifiedSignaturesAt.exists_of_chosen (certified := input.programCertificate)
+      (primitives := Source.Model.prims.withPartialApply globals)
+      (functions := fun name => (moduleFunctions members name).or (links.lookup name))
+      (counted := counted) checkedProgramInput
+      (fun d => ∃ callee : GeneratedCallee program runtime,
+        callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
+          (moduleFunctions members d.name).or (links.lookup d.name) =
+            some callee.lowered.function ∧
+          CalleeBodyReadyAt input.programCertificate program runtime projectionIds
+            (members.map Input.declaration) (Source.Model.prims.withPartialApply globals)
+            (fun name => (moduleFunctions members name).or (links.lookup name)) callee counted []
+            callee.code ∧
+          (counted = true → CertiLean.Runtime.setsGuarded true [] [] callee.code = true))
+      (fun _ _ ⟨callee, declaration_eq, baseContext_eq, calleeLookup, bodyReady, _⟩ =>
+        ⟨callee, declaration_eq, baseContext_eq, calleeLookup, bodyReady⟩)
+      (by rw [List.map_map]; exact nodup) outside
+      (fun _ _ =>
+        Header.countedCallsRefine_externLinks input.programCertificate program
+          checkedProgramInput header runtime projectionIds linked undeclared
+          (fun _ _ _ _ _ call => call) fun _ _ _ _ _ primitive =>
+            moduleFunctions_eq_none_of_mem_primNames notExtern
+              (Source.Model.Prim.mem_primNames primitive))
+      (guarded := fun allowed =>
+        ⟨true, Source.Model.prims_keepsCounted.withPartialApply globals,
+          fun _ _ ⟨callee, declaration_eq, _, _, _, guard⟩ body bodyValue => by
+            have calleeValue := callee.value
+            rw [declaration_eq, bodyValue] at calleeValue
+            rw [DeclValue.code.inj calleeValue]
+            exact guard allowed⟩)
+  have given :
+      GivenCountedAt program runtime projectionIds (members.map Input.declaration)
+        (Source.Model.prims.withPartialApply globals)
+        (fun name => (moduleFunctions members name).or (links.lookup name)) signatures 0 := by
+    intro d declarationMem body bodyValue none_eq function functionLookup
+    obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp declarationMem
+    rcases callees other otherMem with ready | ⟨refines, otherValue, otherLookup, length⟩
+    · exact absurd ready (unchosen _ declarationMem none_eq)
+    · rw [bodyValue] at otherValue
+      rw [otherLookup] at functionLookup
+      cases DeclValue.code.inj otherValue
+      cases functionLookup
+      exact ⟨length, refines⟩
+  rcases callees member mem with
+    ⟨callee, declaration_eq, baseContext_eq, calleeLookup, bodyReady, guard⟩ | ⟨refines, _⟩
+  · intro arguments state entryState result bodyState typed bound execution
+    have code_eq : callee.code = member.code := by
+      have calleeValue := callee.value
+      rw [declaration_eq, value] at calleeValue
+      exact (DeclValue.code.inj calleeValue).symm
+    rw [lookup] at calleeLookup
+    rw [Option.some.inj calleeLookup, ← declaration_eq]
+    rw [← declaration_eq] at typed bound
+    rw [← code_eq] at execution
+    exact CalleeBodyReadyAt.countedClightCallRun_zero checkedProgramInput
+      (fun _ _ _ _ _ call => call)
+      (signed.countedCallsRefine (DeclaredNonvoid.of_outside outside) given
+        (show 1 + 0 < 2 ^ 31 by decide) fun _ => rfl)
+      callee (fun _ _ => signed.countedCallsRefineEntries (DeclaredNonvoid.of_outside outside)
+        given (show 1 + 0 < 2 ^ 31 by decide) fun _ => rfl)
+      baseContext_eq bodyReady typed bound execution
+      (keeps := fun _ =>
+        (Source.Model.prims_keepsCounted.withPartialApply globals).closedCall
+          fun _ _ _ _ _ call => call)
+      guard
+  · exact refines
+
+/--
 **The members of a module with counted bodies, header-row calls and partial applications at the
 arities `globals` refine under its closed calls from callers with the counts (claim level 1).**
 
@@ -416,15 +586,9 @@ function refines its body under the closed calls of the module with the closures
 arities of `globals` (`ModuleEntryCountedRefinesWith … globals` at headroom 0), from every caller
 memory with `CountsReady 0`, stuck counts accepted: `globals` lists the arities of the functions
 the bodies partially apply, members or not (for the counted route, the members and the functions
-of the C file their bodies partially apply). The members give ready signatures
-(`ReadySignaturesAt.exists_of_callees`, for any top-half primitives), whose primitive calls are
-calls of modeled externs, which `moduleFunctions members` does not map, and whose calls of the
-linked names are header-row or conversion runs that keep the counts
-(`Header.countedCallsRefine_externLinks` at the literal header of the configuration,
-`Closing.Input.headerCertificates`); the closed calls are counted runs at headroom 0 by the knot
-(`ReadySignaturesAt.countedCallsRefine`), and the body of `member` under them is a counted run from
-headroom 0 to headroom 0 (`CalleeBodyReadyAt.countedClightCallRun_zero`). Counted bodies also have
-their setters guarded (`guarded`, `Runtime.declsGuarded` of the declarations).
+of the C file their bodies partially apply). It is `moduleCountedRefinesWith_of_members` with every
+member in its first case, whose setters are guarded (`guarded`, `Runtime.declsGuarded` of the
+declarations), dropping the counts at the return (`CountedClightCallRun.readyCallRun`).
 -/
 theorem moduleEntryCountedRefinesWith_linked {input : Input} {members : List Input}
     {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
@@ -454,60 +618,17 @@ theorem moduleEntryCountedRefinesWith_linked {input : Input} {members : List Inp
         CertiLean.Runtime.declsGuarded true (members.map Input.declaration) = true :=
       by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ModuleEntryCountedRefinesWith program runtime projectionIds globals
-      (members.map Input.declaration) member.function member.declaration member.code 0 := by
-  have undeclared : ∀ d ∈ members.map Input.declaration, d.name ∉ Source.primNames := by
-    intro d declarationMem
-    obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp declarationMem
-    exact notExtern other otherMem
-  obtain ⟨header⟩ := input.headerCertificates.2
-  rw [moduleLinkedFunctions_eq_or] at callees lookup
-  have outside :
-      ∀ name arguments state finalState result,
-        (Source.Model.prims.withPartialApply globals).call name arguments state finalState result →
-          ∀ d ∈ members.map Input.declaration, d.name ≠ name :=
-    primsCall_outside undeclared
-  obtain ⟨_, readies⟩ :=
-    ReadySignaturesAt.exists_of_callees (certified := input.programCertificate)
-      (primitives := Source.Model.prims.withPartialApply globals)
-      (functions := fun name => (moduleFunctions members name).or (links.lookup name))
-      (counted := counted) checkedProgramInput
-      (fun d declarationMem => by
-        obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp declarationMem
-        exact callees other otherMem)
-      (by rw [List.map_map]; exact nodup) outside
-      (fun _ _ =>
-        Header.countedCallsRefine_externLinks input.programCertificate program
-          checkedProgramInput header runtime projectionIds linked undeclared
-          (fun _ _ _ _ _ call => call) fun _ _ _ _ _ primitive =>
-            moduleFunctions_eq_none_of_mem_primNames notExtern
-              (Source.Model.Prim.mem_primNames primitive))
-      (keeps := fun _ => Source.Model.prims_keepsCounted.withPartialApply globals)
-      (guarded := fun allowed => CertiLean.Runtime.setsGuarded_of_declsGuarded (guarded allowed))
-  intro arguments state entryState result bodyState typed bound execution
-  obtain ⟨callee, declaration_eq, baseContext_eq, calleeLookup, bodyReady⟩ := callees member mem
-  have code_eq : callee.code = member.code := by
-    have calleeValue := callee.value
-    rw [declaration_eq, value] at calleeValue
-    exact (DeclValue.code.inj calleeValue).symm
-  rw [lookup] at calleeLookup
-  rw [Option.some.inj calleeLookup, ← declaration_eq]
-  rw [← declaration_eq] at typed bound
-  rw [← code_eq] at execution
-  exact (CalleeBodyReadyAt.countedClightCallRun_zero checkedProgramInput
-    (fun _ _ _ _ _ call => call)
-    (readies.countedCallsRefine (DeclaredNonvoid.of_outside outside)
-      (show 1 + 0 < 2 ^ 31 by decide) fun _ => rfl)
-    callee (fun _ _ => readies.countedCallsRefineEntries (DeclaredNonvoid.of_outside outside)
-      (show 1 + 0 < 2 ^ 31 by decide) fun _ => rfl)
-    baseContext_eq bodyReady typed bound execution
-    (keeps := fun _ =>
-      (Source.Model.prims_keepsCounted.withPartialApply globals).closedCall
-        fun _ _ _ _ _ call => call)
-    (guarded := fun allowed => by
-      rw [code_eq]
-      exact CertiLean.Runtime.setsGuarded_of_declsGuarded (guarded allowed) _
-        (List.mem_map_of_mem mem) _ value)
-    ).readyCallRun
+      (members.map Input.declaration) member.function member.declaration member.code 0 :=
+  fun _ _ _ _ _ typed bound execution =>
+    (moduleCountedRefinesWith_of_members checkedProgramInput links linked
+      (fun other otherMem =>
+        let ⟨callee, declaration_eq, baseContext_eq, calleeLookup, bodyReady⟩ :=
+          callees other otherMem
+        .inl ⟨callee, declaration_eq, baseContext_eq, calleeLookup, bodyReady,
+          fun allowed =>
+            CertiLean.Runtime.setsGuarded_of_declsGuarded (guarded allowed) _
+              (declaration_eq ▸ List.mem_map_of_mem otherMem) _ callee.value⟩)
+      notExtern nodup mem value lookup _ _ _ _ _ typed bound execution).readyCallRun
 
 /--
 **The members of a module with counted bodies and header-row calls refine under its closed calls

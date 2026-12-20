@@ -13,15 +13,16 @@ A body may release a parameter that is not of a constructor type, a closure for 
 object another reference of the caller keeps alive: the release only lowers its count. This
 module gives the source facts of such a release.
 
-* `SharedValues values state`: every heap object that `values` names is single-threaded, is not a
-  constructor and has a count above the number of times `values` names it.
+* `SharedValues values state`: every heap object that `values` names is not a constructor and is
+  saturated (`stuck`) or single-threaded with a count above the number of times `values` names it.
 * `SynchronousRelease.eq_of_shared`: the release of an object of count `n + 2` lowers its count to
-  `n + 1` and changes nothing else.
+  `n + 1` and changes nothing else; `SynchronousRelease.eq_of_stuck`: the release of a saturated
+  object changes nothing.
 * `ReleaseReady.replaceUnreached`: replacing an object that the worklist does not reach by one with
   the same payload keeps `ReleaseReady`.
 * `OwnedLocalsReady.replaceShared`: replacing a single-threaded object that is not a constructor
   by one with the same payload and a single-threaded count keeps `OwnedLocalsReady`, since the
-  owned locals reach only uncounted objects and constructors.
+  owned locals reach only uncounted or saturated objects and constructors.
 * `SharedValues.decrement`: the source decrement `dec x 1 c false none` of a local `x` among the
   shared locals keeps `OwnedLocalsReady`, keeps `SharedValues` of the other shared locals and
   keeps every constructor of the heap.
@@ -35,26 +36,27 @@ All results hold for every state, every list of values and every list of locals.
 
 namespace CertiLean.Runtime
 
-/-- `SharedValues values state`: every heap object that `values` names is single-threaded, is
-not a constructor and has a count above the number of times `values` names it. A release of one of
-them only lowers its count (`SharedValues.decrement`). -/
+/-- `SharedValues values state`: every heap object that `values` names is not a constructor and
+is saturated (`stuck`) or single-threaded with a count above the number of times `values` names
+it. A release of one of them only lowers its count, or keeps a saturated one
+(`SharedValues.decrement`). -/
 def SharedValues (values : List Value) (state : State) : Prop :=
   ∀ address, Value.heap address ∈ values →
-    ∃ object references, state.heap address = some object ∧
-      object.header.references = .singleThreaded references ∧
+    ∃ object, state.heap address = some object ∧
       (∀ objectFields usizeFields scalarBytes,
         object.payload ≠ .constructor objectFields usizeFields scalarBytes) ∧
-      values.count (.heap address) < references
+      (object.header.references = .stuck ∨ ∃ references,
+        object.header.references = .singleThreaded references ∧
+          values.count (.heap address) < references)
 
 /-- `SharedValues` of a list holds of each of its sublists. -/
 theorem SharedValues.sublist {values smaller : List Value} {state : State}
     (shared : SharedValues values state) (sublist : List.Sublist smaller values) :
     SharedValues smaller state := by
   intro address member
-  obtain ⟨object, references, lookup, counted, closure, below⟩ :=
-    shared address (sublist.subset member)
-  exact ⟨object, references, lookup, counted, closure,
-    Nat.lt_of_le_of_lt (sublist.count_le _) below⟩
+  obtain ⟨object, lookup, closure, counted⟩ := shared address (sublist.subset member)
+  exact ⟨object, lookup, closure, counted.imp_right fun ⟨references, single, below⟩ =>
+    ⟨references, single, Nat.lt_of_le_of_lt (sublist.count_le _) below⟩⟩
 
 /-- `SharedValues` depends on the state only through its heap. -/
 theorem SharedValues.of_heap_eq {values : List Value} {state state' : State}
@@ -95,14 +97,44 @@ theorem SynchronousRelease.eq_of_shared {state later : State} {address : Address
       rw [counted] at final
       cases final
 
+/-- The release of one pointer to a saturated object changes nothing: its count stays `stuck`. -/
+theorem SynchronousRelease.eq_of_stuck {state later : State} {address : Address}
+    {object : HeapObject} (lookup : state.heap address = some object)
+    (stuck : object.header.references = .stuck)
+    (release : SynchronousRelease [.heap address] state [] later) : later = state := by
+  cases release with
+  | tail step rest =>
+    cases step with
+    | uncounted found uncounted =>
+      rw [lookup] at found
+      cases found
+      rw [stuck] at uncounted
+      cases uncounted
+    | nonfinal found decrement =>
+      rw [lookup] at found
+      cases found
+      rw [stuck] at decrement
+      simp only [RefCount.decrementNonfinal, Option.some.injEq] at decrement
+      subst decrement
+      rw [← stuck, State.replaceObject_withReferences_self lookup] at rest
+      cases rest with
+      | refl => rfl
+      | tail step _ => cases step
+    | final found final _ =>
+      rw [lookup] at found
+      cases found
+      rw [stuck] at final
+      cases final
+
 /-- Replacing an object that the worklist does not reach by one with the same payload, whose
-count is single-threaded only when the old one was, keeps `ReleaseReady`: the replaced state
-reaches only what the old one reaches, and keeps the objects and the field counts there. -/
+count is single-threaded or saturated only when the old one was, keeps `ReleaseReady`: the
+replaced state reaches only what the old one reaches, and keeps the objects and the field counts
+there. -/
 theorem ReleaseReady.replaceUnreached {state : State} {worklist : List Value}
     {address : Address} {object replacement : HeapObject} (ready : ReleaseReady state worklist)
     (lookup : state.heap address = some object) (payload : replacement.payload = object.payload)
-    (single : ∀ references, replacement.header.references = .singleThreaded references →
-      ∃ references', object.header.references = .singleThreaded references')
+    (single : replacement.header.references.SingleOrStuck →
+      object.header.references.SingleOrStuck)
     (unreached : ¬ Reaches state worklist address) :
     ReleaseReady (state.replaceObject address replacement) worklist := by
   have restored :
@@ -124,9 +156,10 @@ theorem ReleaseReady.replaceUnreached {state : State} {worklist : List Value}
   exact kind
 
 /-- Replacing a single-threaded object that is not a constructor by one with the same payload and
-a single-threaded count keeps `OwnedLocalsReady`: the owned locals reach only uncounted objects
-and constructors (`ReleaseReady`), so not this one (`ReleaseReady.replaceUnreached`), and the
-paths to the borrowed objects survive (`ReachesWith.replaceObject`). -/
+a single-threaded count keeps `OwnedLocalsReady`: the owned locals reach only uncounted or
+saturated objects and constructors (`ReleaseReady`), so not this one
+(`ReleaseReady.replaceUnreached`), and the paths to the borrowed objects survive
+(`ReachesWith.replaceObject`). -/
 theorem OwnedLocalsReady.replaceShared {owned borrowed : List Lean.FVarId} {state : State}
     {address : Address} {object replacement : HeapObject} {references references' : Nat}
     (ready : OwnedLocalsReady owned borrowed state) (lookup : state.heap address = some object)
@@ -141,18 +174,20 @@ theorem OwnedLocalsReady.replaceShared {owned borrowed : List Lean.FVarId} {stat
     obtain ⟨found, foundLookup, kind⟩ := ready.1 address reaches
     rw [lookup] at foundLookup
     cases foundLookup
-    rcases kind with uncounted | ⟨_, _, ⟨_, _, _, constructor⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ |
+    rcases kind with uncounted | stuck | ⟨_, _, ⟨_, _, _, constructor⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ |
       ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩, _⟩
     · rw [counted] at uncounted
       cases uncounted
+    · rw [counted] at stuck
+      cases stuck
     · exact closure _ _ _ constructor
-  refine ⟨ReleaseReady.replaceUnreached ready.1 lookup payload (fun _ _ => ⟨_, counted⟩)
+  refine ⟨ReleaseReady.replaceUnreached ready.1 lookup payload (fun _ => .inr ⟨_, counted⟩)
       unreached, fun candidate found foundLookup => ?_,
-    State.SingleThreadedHeap.replaceObject ready.2.2.1 references' replaced,
+    State.SingleOrStuckHeap.replaceObject ready.2.2.1 references' replaced,
     State.FieldsBelowNext.replaceObject ready.2.2.2.1 lookup payload,
     fun borrowedId member target read =>
       (ready.2.2.2.2 borrowedId member target read).replaceObject lookup payload
-        fun _ _ => ⟨_, replaced⟩⟩
+        fun _ => .inr ⟨_, replaced⟩⟩
   by_cases same : candidate = address
   · subst same
     exact ready.2.1 _ _ lookup
@@ -163,8 +198,9 @@ theorem OwnedLocalsReady.replaceShared {owned borrowed : List Lean.FVarId} {stat
 among the locals `shared`, from a state whose owned locals `owned` and borrowed locals `borrowed`
 are `OwnedLocalsReady` and whose values of `shared` are `SharedValues`, keeps `OwnedLocalsReady`
 (`OwnedLocalsReady.replaceShared`), keeps `SharedValues` of the values of `shared.erase x` and
-keeps every constructor of the heap: a tagged value changes nothing, and the object of a heap value
-has a count of at least 2, which the release lowers by one (`SynchronousRelease.eq_of_shared`).
+keeps every constructor of the heap: a tagged value and a saturated object change nothing
+(`SynchronousRelease.eq_of_stuck`), and any other object of a heap value has a count of at least
+2, which the release lowers by one (`SynchronousRelease.eq_of_shared`).
 -/
 theorem SharedValues.decrement {owned borrowed shared : List Lean.FVarId}
     {objectId : Lean.FVarId} {value : Value} {check : Bool} {state later : State}
@@ -190,7 +226,10 @@ theorem SharedValues.decrement {owned borrowed shared : List Lean.FVarId}
     | genericHeap _ release =>
     have named : Value.heap address ∈ shared.filterMap state.read :=
       List.mem_filterMap.mpr ⟨objectId, member, read⟩
-    obtain ⟨object, references, lookup, counted, closure, below⟩ := sharedReady address named
+    obtain ⟨object, lookup, closure, counted⟩ := sharedReady address named
+    rcases counted with stuck | ⟨references, counted, below⟩
+    · obtain rfl := release.eq_of_stuck lookup stuck
+      exact ⟨ready, sharedReady.sublist erased, fun _ _ lookup _ => lookup⟩
     have positive := List.count_pos_iff.mpr named
     obtain ⟨references, rfl⟩ : ∃ smaller, references = smaller + 2 :=
       ⟨references - 2, by omega⟩
@@ -206,13 +245,13 @@ theorem SharedValues.decrement {owned borrowed shared : List Lean.FVarId}
           rw [List.filterMap_cons_some read] at perm
           rw [perm.count_eq, List.count_cons]
           simp
-        exact ⟨object.withReferences (.singleThreaded (references + 1)), references + 1,
-          by simp [State.replaceObject, Heap.insert], rfl, closure, by omega⟩
-      · obtain ⟨found, foundReferences, foundLookup, foundCounted, foundClosure, foundBelow⟩ :=
+        exact ⟨object.withReferences (.singleThreaded (references + 1)),
+          by simp [State.replaceObject, Heap.insert], closure, .inr ⟨references + 1, rfl, by omega⟩⟩
+      · obtain ⟨found, foundLookup, foundClosure, foundCounted⟩ :=
           sharedReady target (erased.subset targetNamed)
-        exact ⟨found, foundReferences,
-          by simpa [State.replaceObject, Heap.insert, same] using foundLookup, foundCounted,
-          foundClosure, Nat.lt_of_le_of_lt (erased.count_le _) foundBelow⟩
+        exact ⟨found, by simpa [State.replaceObject, Heap.insert, same] using foundLookup,
+          foundClosure, foundCounted.imp_right fun ⟨references, single, below⟩ =>
+            ⟨references, single, Nat.lt_of_le_of_lt (erased.count_le _) below⟩⟩
     · rintro target found foundLookup ⟨objectFields, usizeFields, scalarBytes, constructor⟩
       by_cases same : target = address
       · subst target
@@ -236,7 +275,7 @@ theorem State.sharedClosure_sharedValues (locals : Lean.FVarId → Option Value)
   intro address member
   simp only [List.mem_singleton, Value.heap.injEq] at member
   subst member
-  exact ⟨_, 2, rfl, rfl, fun _ _ _ => nofun, by decide⟩
+  exact ⟨_, rfl, fun _ _ _ => nofun, .inr ⟨2, rfl, by decide⟩⟩
 
 end CertiLean.Runtime
 
@@ -244,21 +283,24 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean
 
-/-- A decrement of a local whose value is among `SharedValues` is not final: its object has a
-count of at least 2. -/
+/-- A decrement of a local whose value is among `SharedValues` is not final: its object is
+saturated or has a count of at least 2. -/
 theorem DecrementReady.of_sharedValues {shared : List FVarId} {objectId : FVarId}
     {source : Runtime.State}
     (sharedReady : CertiLean.Runtime.SharedValues (shared.filterMap source.read) source)
     (member : objectId ∈ shared) : DecrementReady objectId source := by
   intro address object read lookup final
   have named := List.mem_filterMap.mpr ⟨objectId, member, read⟩
-  obtain ⟨found, references, foundLookup, counted, _, below⟩ := sharedReady address named
+  obtain ⟨found, foundLookup, _, counted⟩ := sharedReady address named
   have positive := List.count_pos_iff.mpr named
   rw [lookup] at foundLookup
   cases foundLookup
-  rw [counted] at final
-  cases final
-  omega
+  rcases counted with stuck | ⟨references, counted, below⟩
+  · rw [stuck] at final
+    cases final
+  · rw [counted] at final
+    cases final
+    omega
 
 /-- A constructor value stays one in a state that keeps every constructor of the heap. -/
 theorem ObjectTagDiscriminant.of_constructors {state state' : CertiLean.Runtime.State}

@@ -46,7 +46,7 @@ theorem Image.publish {program : Clight.ProgramInput} {runtime : Runtime.Interfa
         m runtime.emptyTrace target n ∧
       w.Extends next ∧ m.PreservesExistingBlocks n ∧
       n.store .int64 slot 0 target = some stored ∧
-      MarkRun program [target] stored [] walked ∧
+      MarkPersistentMemoryRun program [target] stored [] walked ∧
       walked.store .int32 cell 0 (.int 1) = some published ∧
       published.store .int32 cell 4 (.int 0) = some released ∧
       released.load .int64 slot 0 = some target ∧

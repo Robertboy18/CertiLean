@@ -10,6 +10,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joel
 -/
 
+import CertiLean.Assumption
 import CertiLean.CompCert.V318.Concrete.LocalBody
 import CertiLean.EndToEnd.CallChain.IncludesFor
 import CertiLean.EndToEnd.Closing.ClosureContractsShared
@@ -21,6 +22,7 @@ import CertiLean.EndToEnd.Closing.ClosureSharedReached
 import CertiLean.EndToEnd.Closing.ClosureSharedRelease
 import CertiLean.EndToEnd.Closing.CoalesceRC
 import CertiLean.EndToEnd.Closing.ClosureStaticReached
+import CertiLean.EndToEnd.Closing.ClosureNoCalls
 import CertiLean.EndToEnd.Closing.ClosureTailsCall
 import CertiLean.EndToEnd.Closing.ClosureTailsHeader
 import CertiLean.EndToEnd.Closing.ClosureWordCalls
@@ -118,6 +120,7 @@ import CertiLean.Runtime.Contract.StringDecEq
 import CertiLean.Runtime.Contract.StringEq
 import CertiLean.Runtime.Contract.StringExtract
 import CertiLean.Runtime.Contract.StringGet
+import CertiLean.Runtime.Contract.StringHash
 import CertiLean.Runtime.Contract.StringSet
 import CertiLean.Runtime.Contract.TablesInitial
 import CertiLean.Runtime.Contract.TablesModule
@@ -134,6 +137,7 @@ import CertiLean.Runtime.Header.Inline.OriginalBox
 import CertiLean.Runtime.Header.Inline.OriginalObjectTagNat
 import CertiLean.Runtime.Header.Inline.LinkedByteTag
 import CertiLean.Runtime.Header.Inline.OriginalScalarEval
+import CertiLean.Runtime.RefCount.Held
 import CertiLean.Runtime.RefCount.OwnedRelease
 import CertiLean.Runtime.RefCount.RunFrame
 import CertiLean.Runtime.RefCount.ReleaseFootprint
@@ -147,6 +151,7 @@ import CertiLean.Simulation.Concrete.Body.CoveredJumpsReset
 import CertiLean.EndToEnd.Closing.CoveredJumps
 import CertiLean.Simulation.Concrete.Body.CoveredResetHolderCheck
 import CertiLean.Simulation.Concrete.Body.HeadStores
+import CertiLean.Simulation.Concrete.Body.OnceMarkClosure
 import CertiLean.Simulation.Concrete.Body.ScalarFreeRun
 import CertiLean.Simulation.Concrete.Body.ScalarHeapPost
 import CertiLean.Simulation.Concrete.Body.StoreFree

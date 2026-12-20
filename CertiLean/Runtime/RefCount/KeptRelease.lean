@@ -41,8 +41,10 @@ theorem KeptFields.eraseObject {state : State} {fields : List Value} {address : 
     obtain rfl := Option.some.inj (foundLookup.symm.trans lookup)
     have named : 0 < fields.countP (fun value => decide (value = .heap candidate)) :=
       List.countP_pos_iff.mpr ⟨_, member, by simp⟩
-    rcases counted with uncounted | ⟨references, single, below⟩
+    rcases counted with uncounted | stuck | ⟨references, single, below⟩
     · rw [uncounted] at final
+      cases final
+    · rw [stuck] at final
       cases final
     · rw [single] at final
       cases final
@@ -63,10 +65,13 @@ theorem KeptFields.exists_release :
       exact ⟨final, .tail (.tagged payload rest state) release⟩
   | .heap address :: rest, state, kept, objects => by
       obtain ⟨object, lookup, counted⟩ := kept address List.mem_cons_self
-      rcases counted with uncounted | ⟨references, single, below⟩
+      rcases counted with uncounted | stuck | ⟨references, single, below⟩
       · obtain ⟨final, release⟩ :=
           KeptFields.exists_release kept.tail (allObjectValues_of_cons _ _ objects)
         exact ⟨final, .tail (.uncounted lookup uncounted) release⟩
+      · obtain ⟨final, release⟩ :=
+          KeptFields.exists_release kept.tail (allObjectValues_of_cons _ _ objects)
+        exact ⟨final, .tail (.stuck lookup stuck) release⟩
       · rw [List.countP_cons] at below
         simp only [↓reduceIte, decide_true] at below
         obtain ⟨smaller, rfl⟩ : ∃ smaller, references = smaller + 2 :=

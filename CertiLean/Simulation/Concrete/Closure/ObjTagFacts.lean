@@ -24,8 +24,8 @@ the steps that keep them. None of them reads a certificate:
 * `TaggedApart.decrementShared`: the decrement of a shared local keeps every local of `tagged`
   apart from the owned locals;
 * `ObjectTagDiscriminant.increment`, `SharedValues.increment` and `TaggedApart.increment`: a
-  nonpersistent increment keeps every constructor value, keeps `SharedValues` when the counts have
-  room for it, and, of an owned or borrowed local `x`, keeps every local of `tagged` apart from the
+  nonpersistent increment keeps every constructor value, keeps `SharedValues` at every count, and,
+  of an owned or borrowed local `x`, keeps every local of `tagged` apart from the
   owned locals and the new copies of `x`;
 * `KindedBounded kinded`: the value of each local of `kinded` is a heap value or a tagged scalar
   below `2^32` (`Value.ObjectCaseTagBounded`), a fact of the locals only, which every step keeps
@@ -83,8 +83,8 @@ theorem ObjectTagDiscriminant.release {closures : Bool} {owned borrowed : List F
   have after := (ready.perm (List.perm_cons_erase member)).release read release
   refine ObjectTagDiscriminant.of_shapesOf release.shapesOf (fun address heap_eq => ?_) tagged
   subst heap_eq
-  obtain ⟨_, _, lookup, _⟩ :=
-    after.single otherMember ((release.preserves_read other).trans otherRead)
+  obtain ⟨_, lookup, _⟩ :=
+    after.singleOrStuck otherMember ((release.preserves_read other).trans otherRead)
   simp [lookup]
 
 /-- **Constructor values of the other owned locals survive the decrement of an owned local.** The
@@ -212,45 +212,45 @@ theorem ObjectTagDiscriminant.increment {value tagValue : CertiLean.Runtime.Valu
             (by simpa [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert,
               same] using lookup) objectFields usizeFields scalarBytes constructor
 
-/-- **A nonpersistent increment with room keeps `SharedValues`.** The increment `inc x n` of a
-value whose count has room below the saturation bound only raises the single-threaded count of
-its object, if any, and keeps every payload, so every object that `values` names stays
-single-threaded, not a constructor and with a count above the number of times `values` names
-it. -/
+/-- **A nonpersistent increment keeps `SharedValues`, at every count.** The increment `inc x n`
+raises the single-threaded count of the object of `x`, if any, or saturates it to `stuck`, and
+keeps every payload, so every object that `values` names stays not a constructor and saturated or
+single-threaded with a count above the number of times `values` names it. -/
 theorem _root_.CertiLean.Runtime.SharedValues.increment
     {values : List CertiLean.Runtime.Value} {value : CertiLean.Runtime.Value} {count : Nat}
     {check : Bool} {state later : CertiLean.Runtime.State}
     (shared : CertiLean.Runtime.SharedValues values state)
-    (room : ∀ address object references, value = .heap address →
-      state.heap address = some object →
-        object.header.references = .singleThreaded references → references + count < 2 ^ 31)
     (step : CertiLean.Runtime.Increment value count check false state later) :
     CertiLean.Runtime.SharedValues values later := by
   cases step with
   | taggedChecked => exact shared
   | @heap object address _ _ _ lookup =>
     intro target member
-    obtain ⟨found, references, foundLookup, counted, closure, below⟩ := shared target member
+    obtain ⟨found, foundLookup, closure, counted⟩ := shared target member
     by_cases same : target = address
     · subst target
       rw [lookup] at foundLookup
       cases foundLookup
-      refine ⟨_, references + count, CertiLean.Runtime.Heap.insert_self _ _ _, ?_, closure,
-        by omega⟩
-      show CertiLean.Runtime.RefCount.increment _ count = _
-      rw [counted]
-      exact CertiLean.Runtime.RefCount.increment_singleThreaded_of_lt
-        (room _ _ _ rfl lookup counted)
-    · exact ⟨found, references, by
+      refine ⟨_, CertiLean.Runtime.Heap.insert_self _ _ _, closure, ?_⟩
+      show CertiLean.Runtime.RefCount.increment _ count = _ ∨
+        ∃ references, CertiLean.Runtime.RefCount.increment _ count = _ ∧ _
+      rcases counted with stuck | ⟨references, single, below⟩
+      · exact .inl (by rw [stuck]; rfl)
+      · rw [single]
+        by_cases room : references + count < 2 ^ 31
+        · exact .inr ⟨references + count,
+            CertiLean.Runtime.RefCount.increment_singleThreaded_of_lt room, by omega⟩
+        · exact .inl (ite_eq_right room)
+    · exact ⟨found, by
         simpa [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert, same]
-          using foundLookup, counted, closure, below⟩
+          using foundLookup, closure, counted⟩
 
 /-- **Tagged locals apart from the owned ones survive an increment of an owned or borrowed
 local.** A nonpersistent increment `inc x n` of a local `x` among the owned locals `owned` or the
 borrowed locals `borrowed` changes no local, keeps every constructor value
-(`ObjectTagDiscriminant.increment`) and adds no path (`Increment.reaches_of`); the owned locals
-reach the object of `x` (`OwnedLocalsReady.reached`), so the `n` new copies of `x` reach no
-object of `tagged` either. -/
+(`ObjectTagDiscriminant.increment`) and, on the heap of `OwnedLocalsReady`, where no object is
+multi-threaded, adds no path (`Increment.reaches_of`); the owned locals reach the object of `x`
+(`OwnedLocalsReady.reached`), so the `n` new copies of `x` reach no object of `tagged` either. -/
 theorem TaggedApart.increment {closures : Bool} {owned borrowed tagged : List FVarId}
     {objectId : FVarId} {value : CertiLean.Runtime.Value} {count : Nat} {check : Bool}
     {state later : CertiLean.Runtime.State}
@@ -266,7 +266,8 @@ theorem TaggedApart.increment {closures : Bool} {owned borrowed tagged : List FV
   obtain ⟨tag, far⟩ := apart x member taggedValue taggedRead
   refine ⟨ObjectTagDiscriminant.increment step tag, fun address eq reaches => far address eq ?_⟩
   rw [reads] at reaches
-  refine (step.reaches_of reaches).of_roots fun target named => ?_
+  refine (step.reaches_of (fun _ _ _ lookup => .inl (.inr (ready.2.2.1 _ _ lookup)))
+    reaches).of_roots fun target named => ?_
   obtain ⟨local_, localMember, localRead⟩ := List.mem_filterMap.mp named
   rcases List.mem_append.mp localMember with copy | inOwned
   · obtain rfl := List.eq_of_mem_replicate copy

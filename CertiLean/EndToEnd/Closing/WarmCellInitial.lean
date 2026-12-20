@@ -226,25 +226,22 @@ theorem cellTargets_of_scalar {cells : List (Name × Expr × Clight.Ident × Cli
   cellTargets_of_words fun entry member => .inl (scalars entry member)
 
 /--
-The run of a member of a module of the warm module route that reads ground statics and once
-cells, at the initial memory of the program with the values of the cells stored: `program` has an
-initial memory `memory`; for some source addresses `address` of the names of `pointers`, world
-`allocation` and objects `objects` the facts of the world of the initial memory with these objects
-hold (`GroundValueInitialWorld`); and some memory `warmMemory` with the frontier of `memory`, which
-agrees with it at every block that is no slot or cell block of the table (`OnceStatics.CellBlock`)
-and where the table of cells with the values `cellValue` is warm (`OnceStatics.Warm`), is a memory
-from which the Clight function `function` runs the body `code` of `declaration` over the stored
-values of both tables (`tablesStored` at `groundCellValue`) with the closed calls of the module
-`P`, in the runtime interface `runtime`, with the pointer blocks of the statics and the slot and
-cell blocks of the cells as the reserved set (`groundCellReserved`), from the world `allocation`
-and the source state `GroundStatics.initialSourceOf` of the objects (`WarmModuleCallRefinesFrom`):
-no premise about the caller world is left.
+The initial memory of the program with the values of the once cells stored, and a run `runs` from
+there: `program` has an initial memory `memory`; for some source addresses `address` of the names
+of `pointers`, world `allocation` and objects `objects` the facts of the world of the initial
+memory with these objects hold (`GroundValueInitialWorld`); and some memory `warmMemory` with the
+frontier of `memory`, which agrees with it at every block that is no slot or cell block of the
+table (`OnceStatics.CellBlock`) and where the table of cells with the values `cellValue` is warm
+(`OnceStatics.Warm`), meets `runs` at the stored values of both tables (`groundCellValue`), the
+pointer blocks of the statics and the slot and cell blocks of the cells as the reserved set
+(`groundCellReserved`), the world `allocation`, the source state `GroundStatics.initialSourceOf`
+of the objects and `warmMemory`: no premise about the caller world is left.
 -/
-def WarmModuleCellInitialRuns (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
-    (declarations : List (Decl .impure)) (pointers : List (Name × Clight.Ident))
-    (strings : List (Name × String)) (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
-    (cellValue : Name → SourceValue) (P : List (Decl .impure)) (function : Clight.Function)
-    (declaration : Decl .impure) (code : Code .impure) : Prop :=
+def CellInitialRunsWith (program : CheckedProgram) (declarations : List (Decl .impure))
+    (pointers : List (Name × Clight.Ident)) (strings : List (Name × String))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (cellValue : Name → SourceValue)
+    (runs : (Name → SourceValue) → (Block → Prop) → BlockAllocation → CertiLean.Runtime.State →
+      Memory.State → Prop) : Prop :=
   ∃ memory, Global.initialMemory program.input = some memory ∧
     ∃ (address : Name → SourceAddress) (allocation : BlockAllocation)
       (objects : SourceAddress → CertiLean.Runtime.HeapObject),
@@ -257,11 +254,24 @@ def WarmModuleCellInitialRuns (program : CheckedProgram) (runtime : Concrete.Run
           (OnceStatics.mk (cells.map fun entry => (entry.1, entry.2.2))
               (groundCellValue pointers address cellValue)).Warm program.input
             (groundCellReserved program.input pointers address cells) allocation warmMemory ∧
-          WarmModuleCallRefinesFrom program runtime
-            (tablesStored pointers cells (groundCellValue pointers address cellValue))
-            (groundCellReserved program.input pointers address cells) allocation warmMemory
-            (GroundStatics.initialSourceOf allocation.sourceNext objects) P function declaration
-            code
+          runs (groundCellValue pointers address cellValue)
+            (groundCellReserved program.input pointers address cells) allocation
+            (GroundStatics.initialSourceOf allocation.sourceNext objects) warmMemory
+
+/-- The run of a member of a module of the warm module route that reads ground statics and once
+cells, at the initial memory of the program with the values of the cells stored
+(`CellInitialRunsWith`): the Clight function `function` runs the body `code` of `declaration` over
+the stored values of both tables (`tablesStored`) with the closed calls of the module `P`, in the
+runtime interface `runtime` (`WarmModuleCallRefinesFrom`). -/
+def WarmModuleCellInitialRuns (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
+    (declarations : List (Decl .impure)) (pointers : List (Name × Clight.Ident))
+    (strings : List (Name × String)) (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
+    (cellValue : Name → SourceValue) (P : List (Decl .impure)) (function : Clight.Function)
+    (declaration : Decl .impure) (code : Code .impure) : Prop :=
+  CellInitialRunsWith program declarations pointers strings cells cellValue
+    fun stored reserved allocation state memory =>
+      WarmModuleCallRefinesFrom program runtime (tablesStored pointers cells stored) reserved
+        allocation memory state P function declaration code
 
 /-- **The once cells stored at the world of the initial memory.** For the table `pointers` of the
 names `names` with their LP64 Clight identifiers that passes the kernel's checks

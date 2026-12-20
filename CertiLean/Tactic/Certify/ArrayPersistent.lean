@@ -5,13 +5,14 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.ArrayTie
-import CertiLean.Simulation.Concrete.Body.OnceArray
+import CertiLean.Runtime.Contract.ArrayEmpty
 
 /-! # Clearing a reference count in array memory
 
-The store is a separate operation here. The constructor-only persistence
-walk can consume the result but cannot perform this first store on a counted
-array, as shown by `Contract.ArrayEmptyAllocates.noMark`.
+The `array` rule of the walk of `lean_mark_persistent` (`MarkPersistentMemoryStep`) stores 0 at
+the count word of an array and pushes its elements (`pushArrayChildren`). Here the store keeps the
+array block (`ArrayBlock.clearCount`), the push gives its elements (`ArrayBlock.pushChildren`), and
+a fresh empty array of every capacity is marked in one step (`markEmpty`).
 -/
 
 namespace CertiLean.Tactic.Certify.ArrayCall
@@ -62,16 +63,6 @@ theorem clearFreshArray {memory finalMemory : Memory.State} {capacity : Nat}
   obtain ⟨marked, store, zero, kept⟩ := array.clearCount (arrayAllocationMemory_countWritable allocated)
   exact ⟨marked, store, kept, fun _ => .tail (.persistent zero) (.refl _ _)⟩
 
-/-- The LeanArray loop in Lean 4.37's lean_mark_persistent (object.cpp:604–608).
-Push occupied slots in ascending order, with the top of the stack at the head.
-The loop reads the size at offset 8 and never consults the capacity. -/
-def pushArrayChildren (memory : Memory.State) (block : Block) (rest : List Value) :
-    Option (List Value) := do
-  let .long n ← memory.load .int64 block 8 | none
-  (List.range n.toNat).foldlM (fun stack i => do
-    let child ← memory.load .int64 block ((arrayDataOffset + 8 * i : Nat) : Int)
-    return child :: stack) rest
-
 /-- After the first i loads the stack has exactly the reversed prefix above rest.
 The array size fits in a machine word because the allocated block fits. -/
 theorem ArrayBlock.pushChildren {memory : Memory.State} {block : Block}
@@ -80,22 +71,43 @@ theorem ArrayBlock.pushChildren {memory : Memory.State} {block : Block}
     pushArrayChildren memory block rest = some (values.reverse ++ rest) := by
   obtain ⟨⟨_, loaded, _, bound, fits⟩, length, slots, _, _⟩ := array
   have loadedPrefix (n : Nat) (le : n ≤ values.length) :
-      (List.range n).foldlM (fun stack i => do
-        let child ← memory.load .int64 block ((arrayDataOffset + 8 * i : Nat) : Int)
-        return child :: stack) rest = some ((values.take n).reverse ++ rest) := by
+      pushTrailingFields memory block n rest = some ((values.take n).reverse ++ rest) := by
     induction n with
-    | zero => simp
+    | zero => simp [pushTrailingFields]
     | succ i ih =>
+      unfold pushTrailingFields at ih ⊢
+      have slot : memory.load .int64 block ((24 + 8 * i : Nat) : Int) = some values[i] :=
+        slots i le
       rw [List.range_succ, List.foldlM_append, ih (by omega),
         List.take_succ_eq_append_getElem le]
       rw [List.reverse_append]
-      simp [-Int.natCast_add, slots i le]
+      simp [-Int.natCast_add, slot]
   unfold pushArrayChildren
   rw [loaded]
   have exactSize : (UInt64.ofNat size).toNat = size :=
     UInt64.toNat_ofNat_of_lt' (by unfold arrayDataOffset at fits; omega)
   subst size
   simpa [exactSize] using loadedPrefix values.length (Nat.le_refl _)
+
+/-- **A fresh empty array is marked in one step.** After a successful allocation of every capacity
+(`Contract.ArrayEmptyAllocates`) whose block is not a block of a global symbol, the walk of
+`lean_mark_persistent` stores 0 at the count word by its `array` rule and pushes no element, and a
+second walk from the marked memory changes nothing. -/
+theorem markEmpty {input : Clight.ProgramInput}
+    {memory finalMemory : Memory.State} {arguments : List Value} {result : Value}
+    (alloc : Contract.ArrayEmptyAllocates arguments memory result finalMemory)
+    (fresh : ∀ id, (Global.ofProgram input).findSymbol id ≠ some memory.nextBlock) :
+    ∃ marked, MarkPersistentMemoryRun input [result] finalMemory [] marked ∧
+      MarkPersistentMemoryRun input [result] marked [] marked := by
+  obtain ⟨capacity, _, _, fits, allocated, rfl⟩ := alloc
+  obtain ⟨marked, store, kept, read⟩ := clearFreshArray allocated fits
+  obtain ⟨_, allocEq, fields, count, _, _⟩ := arrayAllocationMemory_exists memory fits
+  rw [allocated] at allocEq
+  cases allocEq
+  obtain ⟨_, header⟩ := fields.1
+  refine ⟨marked, .tail (.array count (by decide) fresh header ?_ store (kept.pushChildren []))
+    (.refl _ _), read input⟩
+  rw [extractBitfield_setHeaderTagOther _ _ _ (by decide)] <;> rfl
 
 /-- Indexed element relations for equal-length arrays also relate their worklists. -/
 theorem worklistOfSlots {blocks : SourceAddress → Block}

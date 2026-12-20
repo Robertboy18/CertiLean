@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.ColdMark
+import CertiLean.Runtime.Contract.HeaderWarmShapedInitial
 import CertiLeanTest.Certify.OnceInitObject
 
 /-!
@@ -25,7 +26,17 @@ quantify over the source runs `EndToEnd.ClosedInitRun` of the body of its closed
   persistent increment and the result pair;
 * `coldCall`: by `refines_initial_closed`, the program has an initial memory from which the C
   function of `withBig` called on `lean_box(0)` returns to every caller frame a word related to a
-  heap object.
+  heap object;
+* `bigWarm`: in the world of `refines_initial_closed`, where the cell is cold, allocating the
+  big-number object `3000000000` and storing its pointer into the slot makes the cell warm
+  (`OnceStatics.warm_of_coldObjectStores`, by
+  `AllocationStateRelation.allocateNonConstructorObjects`), so the premises of both hold at a real
+  table with a cold cell. The stored object is not the result of the cell's initializer, which is
+  the constructor object of the pair `(3000000000, 1)` (`closedPair`), outside these lemmas, which
+  take non-constructor objects, and its block is the one-byte block of
+  `ObjectAllocationMemory.exists_transition`, with no byte of the object: `bigWarm` shows only
+  that the table of the cell can be warm at some valid object, not the cell that its initializer
+  makes warm.
 
 The runs are built by `Exec` constructors step by step; every result covers this one example.
 
@@ -189,6 +200,42 @@ theorem coldCall :
       relation casted
   exact ⟨resultValue, finalMemory, traces, steps, address, finalAllocation, result⟩
 
+/-- The once cell of `withBig._closed_0` warm at a big number, from the initial memory: in the
+world of `refines_initial_closed`, where the cell is cold, allocating the big-number object
+`3000000000` (`HeapObject.initialMPZ`) and storing its pointer into the slot of the cell
+(`OnceStatics.warm_of_coldObjectStores`) gives a world related to a source state that holds the
+object at the stored pointer, and a memory, equal to the memory of that world outside the blocks
+of the cell, in which the cell is warm. The object is a witness that the table of the cell can be
+warm, not the value of the cell: its initializer returns the constructor object of the pair
+`(3000000000, 1)` (`closedPair`), which `warm_of_coldObjectStores` does not cover. Nor is the
+block of the object a runtime allocation: it is the fresh one-byte block of
+`ObjectAllocationMemory.exists_transition`, which holds no byte of the object. -/
+theorem bigWarm :
+    ∃ (slot cell : Clight.Ident) (memory : Memory.State),
+      Global.initialMemory withBig.certified.program.input = some memory ∧
+      ∃ (reserved : Block → Prop) (allocation : BlockAllocation) (source : CertiLean.Runtime.State)
+        (objectMemory warmMemory : Memory.State) (stored : Name → SourceValue)
+        (address : CertiLean.Runtime.Address),
+        AllocationStateRelation dispatcherIds reserved allocation source objectMemory ∧
+        stored `CertiLeanTest.Certify.OnceInitObject.withBig._closed_0 = .heap address ∧
+        source.heap address = some (CertiLean.Runtime.HeapObject.initialMPZ 3000000000) ∧
+        (OnceStatics.mk [(`CertiLeanTest.Certify.OnceInitObject.withBig._closed_0, slot, cell)]
+          stored).Warm withBig.certified.program.input reserved allocation warmMemory ∧
+        ∀ block, ¬ OnceStatics.CellBlock withBig.certified.program.input
+          [(`CertiLeanTest.Certify.OnceInitObject.withBig._closed_0, slot, cell)] block →
+          objectMemory.AgreesAt warmMemory block := by
+  obtain ⟨memory, initial, reserved, allocation, valid, -, -, ⟨state, related⟩, coldWarm, -⟩ :=
+    withBig.certified.refines_initial_closed (fun _ => .heap 0) (.heap 0 _ rfl) trivial
+  obtain ⟨finalAllocation, source, objectMemory, stored, finalRelated, -, -, -, placed,
+      warmMemory, warm, -, agrees⟩ :=
+    OnceStatics.warm_of_coldObjectStores coldWarm (fun _ _ => rfl) (by decide) related valid
+      (fun _ => CertiLean.Runtime.HeapObject.initialMPZ 3000000000)
+      (fun _ _ => CertiLean.Runtime.HeapObject.initialMPZ_valid 3000000000)
+      (fun _ _ _ _ _ => by simp [CertiLean.Runtime.HeapObject.initialMPZ])
+  obtain ⟨address, storedAt, held⟩ := placed _ (List.mem_singleton_self _)
+  exact ⟨_, _, memory, initial, reserved, finalAllocation, source, objectMemory, warmMemory, stored,
+    address, finalRelated, storedAt, held, warm, agrees⟩
+
 /-- The initializer that returns `lean_box(7)` and changes nothing. -/
 def boxSeven : CertiLean.Runtime.State → CertiLean.Runtime.State → SourceValue → Prop :=
   fun before after value => after = before ∧ value = .tagged 7
@@ -254,9 +301,10 @@ theorem bigReadReach {state final : CertiLean.Runtime.State} {result : SourceVal
     ConstructorReach final.heap result :=
   constructorsCheck_reach_cold rfl rfl (onceInitsAt_cold closedKeeps) exec rfl
 
-/-- info: #assert_axioms: checked 9, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 12, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#assert_axioms closedRun initCall bodyRun coldCall sevenKeeps sevenRun sevenReach closedKeeps
-  bigReadReach
+#assert_axioms closedRun initCall bodyRun coldCall bigWarm sevenKeeps sevenRun sevenReach
+  closedKeeps bigReadReach OnceStatics.warm_of_coldObjectStores
+  AllocationStateRelation.allocateNonConstructorObjects
 
 end CertiLeanTest.Certify.OnceColdRun

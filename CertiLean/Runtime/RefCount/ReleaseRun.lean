@@ -78,8 +78,10 @@ theorem ReachesWith.of_step {closures bigs scalars arrays : Bool} {state state' 
     rcases List.mem_append.1 member with child | later
     · obtain ⟨found, foundLookup, counted⟩ := ready address' (.root List.mem_cons_self)
       obtain rfl : object = found := Option.some.inj (lookup.symm.trans foundLookup)
-      rcases counted with uncounted | ⟨_, single, cascades, _⟩
+      rcases counted with uncounted | stuck | ⟨_, single, cascades, _⟩
       · rw [uncounted] at final
+        cases final
+      · rw [stuck] at final
         cases final
       · exact ReachesWith.child (.root List.mem_cons_self) lookup single cascades released child
     · exact .root (List.mem_cons_of_mem _ later)
@@ -116,8 +118,9 @@ theorem ReleaseReady.exists_release {limits : RuntimeLimits}
   | tagged payload => exact skip (.tagged payload rest state)
   | heap address =>
   obtain ⟨object, lookup, counted⟩ := ready address (.root List.mem_cons_self)
-  rcases counted with uncounted | ⟨references, single, cascades, covered⟩
+  rcases counted with uncounted | stuck | ⟨references, single, cascades, covered⟩
   · exact skip (.uncounted lookup uncounted)
+  · exact skip (.stuck lookup stuck)
   have named : 1 ≤ (Value.heap address :: rest).count (.heap address) :=
     List.count_pos_iff.2 List.mem_cons_self
   match references, single with

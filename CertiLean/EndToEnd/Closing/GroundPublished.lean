@@ -33,7 +33,7 @@ def GroundImageReturns (program : CheckedProgram) (id : Clight.Ident)
         (Global.ofProgram program.input).findSymbol id = some slot ∧
         placed.store .int64 slot 0 target = some stored ∧
         CertiLean.Runtime.MarkPersistent (.heap index) image.source state ∧
-        MarkRun program.input [target] stored [] marked ∧
+        MarkPersistentMemoryRun program.input [target] stored [] marked ∧
         marked.load .int64 slot 0 = some target ∧
         GroundReadReturnFrom program reserved allocation marked state fn decl (.heap index)
 
@@ -70,7 +70,7 @@ theorem GroundImageReturns.of_checked (input : Closing.Input) (name : Name) (id 
     obtain ⟨marked, walk, after, next, _⟩ := start.coldWalk (input := input.program.input)
       related (fun id _ found => ⟨id, found⟩) rs store mark
     have load : marked.load .int64 slot 0 = some target := by
-      rw [← (walk.effect.agreesAt symbol).load .int64 0, Memory.State.load_store_same store,
+      rw [← (walk.markPersistentMemory.agreesAt symbol).load .int64 0, Memory.State.load_store_same store,
         OnceStatics.decode_encode_int64_of_object related.representation (by trivial)]
     have later : ∀ b, reserved b → marked.validBlock b := by
       intro b rb

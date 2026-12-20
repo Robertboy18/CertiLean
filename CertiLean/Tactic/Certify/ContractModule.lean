@@ -1235,14 +1235,15 @@ neither the witness without node checks nor the witness with them. With the hook
 that its definition names are distinct, it takes a module with count steps whose bodies call an
 operation of the `Array` table (see the module docstring). The table of the ground statics is
 closed under the fields of their constructor statics at the declarations `recorded`
-(`Statics.closeReads`).
+(`Statics.closeReads`). The certificates live under `ns?` when it is given (the inputs of the
+members prepared there), else under `f.certified`.
 -/
 def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context : Module.Context)
     (header : Bool) (headers : List Calls.HeaderNode) (linksE linkedE : Expr) (reads : List Once.Read)
     (arrayExternals? : Option (Expr → Expr → TermElabM Expr))
-    (recorded : Array (Decl .impure)) (shapedOnce : Bool) :
+    (recorded : Array (Decl .impure)) (shapedOnce : Bool) (ns? : Option Name := none) :
     TermElabM (Array (Name × Nat)) := do
-  let ns := certileanNamespace (← getEnv) context.f
+  let ns := ns?.getD (certileanNamespace (← getEnv) context.f)
   let inputType := mkConst ``Closing.Input
   let inputE := mkConst (ns ++ `input)
   let programE := mkConst (ns ++ `program)

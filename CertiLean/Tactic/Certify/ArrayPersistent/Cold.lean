@@ -42,7 +42,7 @@ theorem MarkState.coldWalkOffGlobals {ids : ProjectionHeaderClight.Identifiers}
     (slotReserved : reserved slot)
     (store : initialized.store .int64 slot 0 target = some stored)
     (source : CertiLean.Runtime.MarkPersistent value state final) :
-    ∃ marked, MarkRun input [target] stored [] marked ∧
+    ∃ marked, MarkPersistentMemoryRun input [target] stored [] marked ∧
       MarkState ids reserved allocation room final marked ∧
       marked.nextBlock = initialized.nextBlock ∧ stored.PreservesReservedBlocks reserved marked := by
   have storedState := h.storeReserved slotReserved store
@@ -65,24 +65,10 @@ theorem MarkState.coldWalk {ids : ProjectionHeaderClight.Identifiers}
     (slotReserved : reserved slot)
     (store : initialized.store .int64 slot 0 target = some stored)
     (source : CertiLean.Runtime.MarkPersistent value state final) :
-    ∃ marked, MarkRun input [target] stored [] marked ∧
+    ∃ marked, MarkPersistentMemoryRun input [target] stored [] marked ∧
       MarkState ids reserved allocation room final marked ∧
       marked.nextBlock = initialized.nextBlock ∧ stored.PreservesReservedBlocks reserved marked :=
   h.coldWalkOffGlobals related (h.offGlobals globals) slotReserved store source
-
-/-- Forget the payload traversal only after the concrete walk has checked it.
-The remaining sequence of zero stores is the existing once-cell memory effect. -/
-theorem MarkRun.effect {input : Clight.ProgramInput} {xs ys : List Value}
-    {m n : Memory.State} (walk : MarkRun input xs m ys n) : MarkPersistentMemory input m n := by
-  induction walk with
-  | refl => exact .done _
-  | tail step _ rest =>
-    cases step with
-    | atom _ _ heap _ _ store | array _ _ heap _ _ store => exact .mark heap store rest
-    | base old =>
-      cases old with
-      | scalar | persistent => exact rest
-      | mark _ _ heap _ _ _ _ store => exact .mark heap store rest
 
 /-- Publish with a mixed table. The slot and lock are reserved, while
 static objects can occur as uncounted leaves of the new graph. -/
@@ -104,7 +90,7 @@ theorem MarkState.publishOffGlobals {ids : ProjectionHeaderClight.Identifiers}
     (source : CertiLean.Runtime.MarkPersistent value state final) :
     ∃ stored marked published released,
       initialized.store .int64 slot 0 target = some stored ∧
-      MarkRun input [target] stored [] marked ∧
+      MarkPersistentMemoryRun input [target] stored [] marked ∧
       marked.store .int32 cell 0 (.int 1) = some published ∧
       published.store .int32 cell 4 (.int 0) = some released ∧
       released.load .int64 slot 0 = some target ∧
@@ -113,7 +99,7 @@ theorem MarkState.publishOffGlobals {ids : ProjectionHeaderClight.Identifiers}
         allocation released := by
   obtain ⟨stored, store⟩ := initialized.store_exists_of_validAccess _ _ _ target writeSlot
   obtain ⟨marked, walk, after, _, _⟩ := h.coldWalkOffGlobals related fresh rs store source
-  have cellKept := walk.effect.agreesAt cellSymbol
+  have cellKept := walk.markPersistentMemory.agreesAt cellSymbol
   obtain ⟨published, publish⟩ := marked.store_exists_of_validAccess .int32 cell 0 (.int 1)
     (by rw [← cellKept.validAccess, Memory.State.validAccess_store store]; exact writeCell)
   obtain ⟨released, release⟩ := published.store_exists_of_validAccess .int32 cell 4 (.int 0)
@@ -122,12 +108,12 @@ theorem MarkState.publishOffGlobals {ids : ProjectionHeaderClight.Identifiers}
   have read : released.load .int64 slot 0 = some target := by
     rw [← (Memory.State.store_agreesAt_of_ne distinct release).load .int64 0,
       ← (Memory.State.store_agreesAt_of_ne distinct publish).load .int64 0,
-      ← (walk.effect.agreesAt slotSymbol).load .int64 0, Memory.State.load_store_same store,
+      ← (walk.markPersistentMemory.agreesAt slotSymbol).load .int64 0, Memory.State.load_store_same store,
       OnceStatics.decode_encode_int64_of_object related.representation isObject]
   exact ⟨stored, marked, published, released, store, walk, publish, release, read,
     (after.storeReserved rc publish).storeReserved rc release,
     (OnceStatics.warm_of_cold slotSymbol cellSymbol rs rc distinct related isObject store
-      walk.effect publish release read).1⟩
+      walk.markPersistentMemory publish release read).1⟩
 
 /-- Publish a checked initializer result. The slot, publication flag and lock
 stores exist from the original access rights. The resulting warm cell returns
@@ -151,7 +137,7 @@ theorem MarkState.publish {ids : ProjectionHeaderClight.Identifiers}
     (source : CertiLean.Runtime.MarkPersistent value state final) :
     ∃ stored marked published released,
       initialized.store .int64 slot 0 target = some stored ∧
-      MarkRun input [target] stored [] marked ∧
+      MarkPersistentMemoryRun input [target] stored [] marked ∧
       marked.store .int32 cell 0 (.int 1) = some published ∧
       published.store .int32 cell 4 (.int 0) = some released ∧
       released.load .int64 slot 0 = some target ∧

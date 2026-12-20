@@ -292,13 +292,21 @@ theorem exists_heapRelease
           memory.PreservesReservedBlocks reserved finalMemory := by
   obtain ⟨object, lookup, counted⟩ := ready address (.root (List.mem_singleton_self _))
   obtain ⟨⟨rc, count, encodes⟩, _, writable⟩ := counts _ _ lookup
-  rcases counted with uncounted | ⟨references, single, _, bound⟩
+  rcases counted with uncounted | stuck | ⟨references, single, _, bound⟩
   · rw [uncounted] at encodes
     subst encodes
     have kept := release.eq_of_decrementNonfinal_self lookup
       (by rw [uncounted]; rfl) (by rw [uncounted]; intro final; cases final)
     subst kept
     exact ⟨memory, .persistent count, relation, counts, fun _ _ _ holds => holds,
+      fun _ _ => Memory.State.AgreesAt.refl _ _,
+      fun reserved _ => Memory.State.PreservesReservedBlocks.refl reserved memory⟩
+  · rw [stuck] at encodes
+    have kept := release.eq_of_decrementNonfinal_self lookup
+      (by rw [stuck]; rfl) (by rw [stuck]; intro final; cases final)
+    subst kept
+    exact ⟨memory, .of_decRef count (CertiLean.Runtime.RcModel.decRef_of_isDropStopped encodes)
+        (.inl ⟨rfl, rfl⟩), relation, counts, fun _ _ _ holds => holds,
       fun _ _ => Memory.State.AgreesAt.refl _ _,
       fun reserved _ => Memory.State.PreservesReservedBlocks.refl reserved memory⟩
   · rw [single] at encodes

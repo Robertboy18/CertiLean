@@ -49,14 +49,8 @@ theorem increment {n : Nat} {c : Bool}
     (source : x ∈ owned ∨ x ∈ borrowed) (other : x ≠ tag)
     (read : s.read x = some v) (step : Increment v n c false s t) :
     ReturnFrame frame (List.replicate n x ++ owned) borrowed tag room t := by
-  have fit : ∀ a o r, v = .heap a → s.heap a = some o →
-      o.header.references = .singleThreaded r → r + n < 2 ^ 31 := by
-    intro a o r _ lookup single
-    have ok := h.counts.mono (Nat.le_add_left n room) a o lookup
-    rw [single] at ok
-    exact ok
   have reads := funext (Increment.preserves_read _ _ _ _ _ _ step)
-  refine ⟨h.locals.increment source read fit step, ?_, h.counts.increment step, ?_⟩
+  refine ⟨h.locals.increment source read step, ?_, h.counts.increment step, ?_⟩
   · rw [reads, List.filterMap_append, List.filterMap_replicate_of_some read, List.append_assoc]
     cases step with
     | taggedChecked =>
@@ -64,8 +58,7 @@ theorem increment {n : Nat} {c : Bool}
         cases (List.mem_replicate.mp mem).2
     | heap lookup =>
       exact h.combined.increment
-        ((h.locals.reached source read).mono fun _ m => List.mem_append_left _ m)
-        lookup fun _ single => fit _ _ _ rfl lookup single
+        ((h.locals.reached source read).mono fun _ m => List.mem_append_left _ m) lookup
   · intro mem a lookup
     rw [reads] at lookup
     have live := (List.mem_append.mp mem).resolve_left fun m =>

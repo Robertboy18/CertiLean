@@ -119,9 +119,9 @@ under `ArgumentsReady entry`, from every reached memory: the counts and the clos
 at the initial memory of the program, every certified call keeps them, and every count fits at a
 reached memory. The claim of `ClosureSelfTailTests.elemLike`, a self tail body that
 applies its closure parameter, certified by the closure cases at its self tail calls
-(`ModuleEntryClosureSpinesRootsRefines`), states `ParametersSpines entry` and the named premise
-`SelfTailCallsFrom (HeapCountsFit 4)` (every run of the body makes its calls from heaps whose
-counts have the room 4 of the body), without `ArgumentsReady entry` at the initial layout. The claim of
+(`ModuleEntryClosureSpinesRootsRefines`), states `ParametersSpines entry` and no premise on the
+counts at its self calls (the body runs at room 0), without `ArgumentsReady entry` at the initial
+layout. The claim of
 `RunModule.sumSwap`,
 a body that begins with object `cases` taken by the object-cases run check
 (`TaggedArgumentsCountedRefines`), states `ConstructorsTagged entry` and
@@ -289,13 +289,13 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.CountedDropsTablesModuleCallRefines, `CertiLean.EndToEnd.CountedIntArithCallRefines,
   `CertiLean.EndToEnd.CountedNatAbsCallRefines, `CertiLean.EndToEnd.CountedNatArithCallRefines,
   `CertiLean.EndToEnd.CountedNatArithModuleCallRefines, `CertiLean.EndToEnd.CountedNatArithOnceModuleCallRefines,
-  `CertiLean.EndToEnd.CoveredContractCallRefines, `CertiLean.EndToEnd.EntryCountedRefines,
-  `CertiLean.EndToEnd.GroundCallRefines, `CertiLean.EndToEnd.GroundConstructorInitialRuns,
-  `CertiLean.EndToEnd.GroundInitialRefines, `CertiLean.EndToEnd.GroundStringInitialRefines,
-  `CertiLean.EndToEnd.GroundStringInitialRuns, `CertiLean.EndToEnd.GroundValueConstructorInitialRuns,
-  `CertiLean.EndToEnd.HeaderArrayContractCallRefines, `CertiLean.EndToEnd.HeaderContractCallRefines,
-  `CertiLean.EndToEnd.HeaderContractMemberCallRefines, `CertiLean.EndToEnd.HeaderContractModuleCallRefines,
-  `CertiLean.EndToEnd.HeaderContractOnceModuleCallRefines,
+  `CertiLean.EndToEnd.CountedNestedCellRuns, `CertiLean.EndToEnd.CoveredContractCallRefines,
+  `CertiLean.EndToEnd.EntryCountedRefines, `CertiLean.EndToEnd.GroundCallRefines,
+  `CertiLean.EndToEnd.GroundConstructorInitialRuns, `CertiLean.EndToEnd.GroundInitialRefines,
+  `CertiLean.EndToEnd.GroundStringInitialRefines, `CertiLean.EndToEnd.GroundStringInitialRuns,
+  `CertiLean.EndToEnd.GroundValueConstructorInitialRuns, `CertiLean.EndToEnd.HeaderArrayContractCallRefines,
+  `CertiLean.EndToEnd.HeaderContractCallRefines, `CertiLean.EndToEnd.HeaderContractMemberCallRefines,
+  `CertiLean.EndToEnd.HeaderContractModuleCallRefines, `CertiLean.EndToEnd.HeaderContractOnceModuleCallRefines,
   `CertiLean.EndToEnd.HeaderContractOnceShapedModuleCallRefines,
   `CertiLean.EndToEnd.HeaderContractScalarShapedCallRefines, `CertiLean.EndToEnd.HeaderContractShapedCallRefines,
   `CertiLean.EndToEnd.HeaderContractShapedModuleCallRefines, `CertiLean.EndToEnd.HeaderContractTypedCallRefines,
@@ -730,7 +730,7 @@ info: "#[] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplication
 #eval claimText ``CertiLean.Tactic.ClosureParameterTests.mapRevAt.certified.refines
 
 /--
-info: "#[ParametersSpines entry, SelfTailCallsFrom (HeapCountsFit 4)] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds, and when the source state, the memory and the kept arguments are reached as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached entry); under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), where CountsFit entry holds; from any other memory, under CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller | initial false"
+info: "#[ParametersSpines entry] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, without ArgumentsReady entry and ParametersSpines entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout) and the argument of each spine parameter is the value of one of those trees that is a boxed scalar below 2^32 or a constructor object whose fields at the spine positions, where present, are again such trees (ParametersSpineTrees), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds; under ParametersSpines entry, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds, and when the source state, the memory and the kept arguments are reached as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached entry); under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), where CountsFit entry holds; from any other memory, under CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller | initial false"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.ClosureSelfTailTests.elemLike.certified.refines
@@ -759,6 +759,39 @@ info: #["  reached: the call runs without ArgumentsReady entry when the kept arg
 #eval show Lean.CoreM (Array String) from do
   return CertiLeanCertify.initialLines (CertiLeanCertify.claimScope (← Lean.getEnv)
     ``CertiLean.Tactic.ClosureParameterTests.mapRevAt.certified.refines)
+
+/-! The claim of `splitQ`, a function with a spine parameter, states the premise
+`ParametersSpines entry` (`ModuleEntryClosureSpinesRootsRefines`): its run at kept arguments laid
+out from the initial memory takes instead the hypothesis that the argument of its spine parameter
+is a spine tree of the layout (`ParametersSpineTrees`, `InitialLayout.parametersSpines`), which the
+certificate does not prove; the scope states it, and the plain report on a line of its own. -/
+
+/--
+info: "#[ParametersSpines entry] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, without ArgumentsReady entry and ParametersSpines entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout) and the argument of each spine parameter is the value of one of those trees that is a boxed scalar below 2^32 or a constructor object whose fields at the spine positions, where present, are again such trees (ParametersSpineTrees), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds; under ParametersSpines entry, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds, and when the source state, the memory and the kept arguments are reached as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached entry); under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), where CountsFit entry holds; from any other memory, under CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller | initial false"
+-/
+#guard_msgs in
+#eval claimText ``CertiLean.Tactic.SplitterCasesTests.splitQ.certified.refines
+
+/--
+info: "  spines: at kept arguments laid out from the initial memory (InitialLayout), the call runs without ParametersSpines entry when the argument of each spine parameter is the value of one of those trees that is a boxed scalar below 2^32 or a constructor object whose fields at the spine positions, where present, are again such trees (ParametersSpineTrees) (InitialLayout.parametersSpines); at other kept arguments and from any other memory ParametersSpines entry stays a premise of the call"
+-/
+#guard_msgs in
+#eval show Lean.CoreM String from do
+  return (CertiLeanCertify.initialLines (CertiLeanCertify.claimScope (← Lean.getEnv)
+    ``CertiLean.Tactic.SplitterCasesTests.splitQ.certified.refines))[1]!
+
+-- The reached memories of the claim of `splitQ` are `InitialLayout`, with the premises of the
+-- first part at any other memory (`ReachedMemories.layout`); `ParametersSpines entry` is a premise
+-- of the claim.
+/--
+info: "InitialLayout | #[ArgumentsReady entry, CountsFit entry, CountsReady entry, EmbeddedClosureHeapRelation caller]"
+-/
+#guard_msgs in
+#eval show Lean.CoreM String from do
+  let some r := CertiLeanCertify.claimReached? (← Lean.getEnv)
+      ``CertiLean.Tactic.SplitterCasesTests.splitQ.certified.refines
+    | return "no reached memories"
+  return s!"{r.predicate} | {r.others}"
 
 open Lean in
 /-- The side claims `f.certified.owned_big` of the environment that certify classifies without a

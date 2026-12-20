@@ -16,13 +16,13 @@ theorem KeptFields.of_heap_eq {s t : State} {fields : List Value}
   exact kept
 
 /-- Each nonpersistent increment protects one more occurrence in the release list.
-The new field can alias any earlier field. A counted object must be live and
-have space for the increment, while uncounted objects require no headroom. -/
+The new field can alias any earlier field. A single-threaded object must be live; an increment
+without room saturates it, and uncounted or saturated objects stay as they are. -/
 theorem KeptFields.retain {s t : State} {fields : List Value} {v : Value} {check : Bool}
     (kept : KeptFields s fields) (step : Increment v 1 check false s t)
-    (room : ∀ a obj, v = .heap a → s.heap a = some obj →
-      obj.header.references = .uncounted ∨
-        ∃ n, obj.header.references = .singleThreaded n ∧ 0 < n ∧ n + 1 < 2 ^ 31) :
+    (live : ∀ a obj, v = .heap a → s.heap a = some obj →
+      obj.header.references = .uncounted ∨ obj.header.references = .stuck ∨
+        ∃ n, obj.header.references = .singleThreaded n ∧ 0 < n) :
     KeptFields t (fields ++ [v]) := by
   intro a mem
   rw [List.mem_append, List.mem_singleton] at mem
@@ -33,21 +33,24 @@ theorem KeptFields.retain {s t : State} {fields : List Value} {v : Value} {check
       rename_i obj
       refine ⟨obj.withReferences (obj.header.references.increment 1),
         by simp [State.replaceObject, Heap.insert], ?_⟩
-      rcases room a obj rfl lookup with h | ⟨n, h, pos, fit⟩
+      rcases live a obj rfl lookup with h | h | ⟨n, h, pos⟩
       · exact Or.inl (by simp [HeapObject.withReferences, h, RefCount.increment])
-      have below : fields.countP (fun x => decide (x = .heap a)) < n := by
-        by_cases member : Value.heap a ∈ fields
-        · obtain ⟨_, found, count⟩ := kept a member
-          cases Option.some.inj (found.symm.trans lookup)
-          simpa [h] using count
-        · have zero : fields.countP (fun x => decide (x = .heap a)) = 0 := by
-            apply List.countP_eq_zero.mpr
-            intro x hx
-            simp only [decide_eq_true_eq]
-            exact fun e => member (e ▸ hx)
-          simpa only [zero] using pos
-      exact Or.inr ⟨n+1, by simp [HeapObject.withReferences, h, RefCount.increment, fit],
-        by simpa [List.countP_append] using below⟩
+      · exact Or.inr (Or.inl (by simp [HeapObject.withReferences, h, RefCount.increment]))
+      by_cases fit : n + 1 < 2 ^ 31
+      · have below : fields.countP (fun x => decide (x = .heap a)) < n := by
+          by_cases member : Value.heap a ∈ fields
+          · obtain ⟨_, found, count⟩ := kept a member
+            cases Option.some.inj (found.symm.trans lookup)
+            simpa [h] using count
+          · have zero : fields.countP (fun x => decide (x = .heap a)) = 0 := by
+              apply List.countP_eq_zero.mpr
+              intro x hx
+              simp only [decide_eq_true_eq]
+              exact fun e => member (e ▸ hx)
+            simpa only [zero] using pos
+        exact Or.inr (Or.inr ⟨n+1, by simp [HeapObject.withReferences, h, RefCount.increment, fit],
+          by simpa [List.countP_append] using below⟩)
+      · exact Or.inr (Or.inl (by simp [HeapObject.withReferences, h, RefCount.increment, fit]))
   · have same : t.heap a = s.heap a := by
       cases step with
       | taggedChecked => rfl
@@ -70,7 +73,7 @@ theorem ReleaseReady.keptFields {s : State} {roots fields : List Value}
   intro a member
   have root := held a member
   obtain ⟨child, found, count⟩ := ready a (.root root)
-  refine ⟨child, found, count.imp id ?_⟩
+  refine ⟨child, found, count.imp id <| Or.imp id ?_⟩
   rintro ⟨n, single, _, bound⟩
   refine ⟨n, single, ?_⟩
   have parentRefs := State.refsTo_le_heapRefs (arrays := arrays) (address := a) lookup below

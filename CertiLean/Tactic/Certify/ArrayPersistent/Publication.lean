@@ -43,7 +43,7 @@ def Run (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
         (Global.ofProgram program.input).findSymbol read.slot = some slot ∧
         (Global.ofProgram program.input).findSymbol read.cell = some cell ∧
         later.store .int64 slot 0 target = some stored ∧
-        MarkRun program.input [target] stored [] walked ∧
+        MarkPersistentMemoryRun program.input [target] stored [] walked ∧
         walked.store .int32 cell 0 (.int 1) = some published ∧
         published.store .int32 cell 4 (.int 0) = some released ∧
         released.load .int64 slot 0 = some target) ∧ post released
@@ -99,7 +99,7 @@ theorem runOfCall {runtime : Concrete.Runtime.Interface} {read : input.ObjectCol
   · obtain ⟨id, symbol⟩ := rb
     intro c i
     rw [Memory.State.validAccess_store release, Memory.State.validAccess_store publish,
-      ← (walk.effect.agreesAt symbol).validAccess, Memory.State.validAccess_store store, access]
+      ← (walk.markPersistentMemory.agreesAt symbol).validAccess, Memory.State.validAccess_store store, access]
 
 /-- A counted initializer certificate with a table of already published cells. -/
 def ModuleClaim (init : Input) (members : List Input) (table : List (Name × Expr × Clight.Ident × Clight.Ident))

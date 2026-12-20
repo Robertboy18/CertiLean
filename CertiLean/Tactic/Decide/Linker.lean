@@ -53,6 +53,27 @@ structure Linked where
   declarations : Array Name
   /-- The names of the local IR declarations that the compilation added. -/
   ir : Array Name
+  /-- The expressions under which the closed terms among `declarations` that the environment could
+  not call were added to the closed-term cache (`Lean.cacheClosedTermName`), in that order. -/
+  closedTerms : Array Expr := #[]
+  /-- The closed-term cache (`Lean.closedTermCacheExt`) before the link and right after it, which
+  `unlinkCallees` restores (`restoreCache`). -/
+  caches : ClosedTermCache × ClosedTermCache
+
+/-- The closed-term cache `cache` without the insertions that a link made, from the cache `before`
+the link to the cache `after` it: `before` with the entries that `cache` has in front of the
+history of `after`, oldest first (`Lean.takeNewEntriesRev`), each bound to the name that `cache`
+binds it to. Every insertion of the link is undone, however often it inserted an expression, and
+the work after the link is kept: when `cache` is `after` with entries inserted by
+`Lean.cacheClosedTermName`, the result is `before` with the same insertions in the same order, and
+every expression of its history has a binding, as the replay of `Lean.closedTermCacheExt` requires
+(which, unlike this function, conses the new entries newest first, so it reverses their order). -/
+def restoreCache (cache before after : ClosedTermCache) : ClosedTermCache :=
+  (takeNewEntriesRev cache.revExprs after.revExprs).foldl (init := before) fun s e =>
+    match cache.map.find? e with
+    | some c =>
+      { map := s.map.insert e c, constNames := s.constNames.insert c, revExprs := e :: s.revExprs }
+    | none => s
 
 /-- New declarations in fold order. Lean skips unchanged subtrees shared by the
 two environments, so linking a callee need not scan four whole compiler tables. -/
@@ -155,77 +176,67 @@ def closedTermForm : Name → Bool
   | .str _ last => last.startsWith "_closed_"
   | _ => false
 
+/-- The closed terms that the compiled function `g` reads in the IR that `source` stores
+(`Lean.IR.findEnvDecl`), directly or through the closed terms they read, each after the closed
+terms that it reads, without repetition, in at most `limit` steps. -/
+def storedClosedTerms (source : Environment) (g : Name) (limit : Nat := 256) : Array Name :=
+  Id.run do
+    let reads (c : Name) : Array (Name × Bool) :=
+      match IR.findEnvDecl source c with
+      | some (.fdecl (body := body) ..) =>
+          ((irConstants body).filter closedTermForm).reverse.map (·, false)
+      | _ => #[]
+    -- A closed term is pushed back with `true` above the closed terms it reads, and is added to
+    -- the order when it is popped with `true`, after them.
+    let mut pending := reads g
+    let mut seen : Array Name := #[]
+    let mut order : Array Name := #[]
+    for _ in [0:limit] do
+      let some (c, read) := pending.back? | break
+      pending := pending.pop
+      if read then
+        order := order.push c
+      else if !seen.contains c then
+        seen := seen.push c
+        pending := pending.push (c, true) ++ reads c
+    return order
+
+/-- Whether the environment `env` can call `c`: it has a mono-phase declaration or an impure
+signature of `c`. -/
+def callable (env : Environment) (c : Name) : Bool :=
+  (Compiler.LCNF.getDeclCore? env Compiler.LCNF.monoExt c).isSome ||
+    (Compiler.LCNF.getSigCore? env Compiler.LCNF.impureSigExt c).isSome
+
+/-- The body of the closed term `c` that `source` stores: the code of its mono-phase declaration,
+when that declaration has a body and no parameter. -/
+def storedClosedCode? (source : Environment) (c : Name) : Option (Compiler.LCNF.Code .pure) := do
+  let stored ← Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt c
+  let .code code := stored.value | none
+  guard stored.params.isEmpty
+  return code
+
 /-- Adds to the closed-term cache of the environment (`Lean.cacheClosedTermName`) the closed terms
-that the compiled function `g` reads in the IR that `source` stores (`Lean.IR.findEnvDecl`),
-directly or through the closed terms they read, when the current environment can resolve them,
-under the expressions of their stored mono-phase
-declarations, at most `limit` of them. Closed-term extraction keys its cache by these
-expressions (`Lean.Compiler.LCNF.Code.toExpr`) and the cache is not stored with a module. Lean
-can extract unavailable closed terms afresh and the usual declaration comparisons still apply.
-The C emitter recognizes the reused names as closed terms
-(`Lean.isClosedTermName`). -/
+that the compiled function `g` reads (`storedClosedTerms`) and that the current environment can
+call (`callable`), under the expressions of their stored mono-phase declarations
+(`storedClosedCode?`). Closed-term extraction keys its cache by these expressions
+(`Lean.Compiler.LCNF.Code.toExpr`) and the cache is not stored with a module. `linkCalleeWith`
+links first the closed terms that the environment cannot call, which a module of the module system
+keeps private, so that they are callable here. The C emitter recognizes the reused names as closed
+terms (`Lean.isClosedTermName`). -/
 def cacheClosedTerms (source : Environment) (g : Name) (limit : Nat := 256) : CoreM Unit := do
-  let mut pending := ((IR.findEnvDecl source g).map fun
-      | .fdecl (body := body) .. => irConstants body
-      | .extern .. => #[]).getD #[]
-  let mut seen : Array Name := #[]
-  for _ in [0:limit] do
-    let some c := pending.back? | break
-    pending := pending.pop
-    if seen.contains c || !closedTermForm c then continue
-    seen := seen.push c
-    let some stored := Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt c | continue
-    let .code code := stored.value | continue
-    unless stored.params.isEmpty do continue
+  for c in storedClosedTerms source g limit do
+    let some code := storedClosedCode? source c | continue
     -- A module can share a closed term with a private declaration of another
     -- function. Reuse the name only when the lowering environment can call it.
-    let dest ← getEnv
-    if (Compiler.LCNF.getDeclCore? dest Compiler.LCNF.monoExt c).isSome ||
-        (Compiler.LCNF.getSigCore? dest Compiler.LCNF.impureSigExt c).isSome then
+    if callable (← getEnv) c then
       modifyEnv fun env => cacheClosedTermName env code.toExpr c
-    if let some (.fdecl (body := body) ..) := IR.findEnvDecl source c then
-      pending := pending ++ irConstants body
 
-/-- Compiles the function `g` of another module, a constant or an auxiliary declaration of the
-compiler (as a `_redArg` or a `_at_….spec_<n>` specialization, which is not a constant), from the
-mono-phase declaration that its module stores, so that its impure LCNF declaration is a local
-declaration, with the declarations that the compilation added; or, with the environment
-unchanged, why `g` is not linked. The compilation runs the passes that follow `saveMono` in the
-pass manager of the current environment (`passesAfterMono` of
-`Lean.Compiler.LCNF.getPassManager`, whose impure passes the `@[cpass]` declarations of the
-environment can change) on that declaration, with closed-term extraction off as for the root
-(`addRoot`), and then Lean's IR compilation. With `closedTerms`, the closed terms that the stored IR
-of `g` reads are first added to the closed-term cache (`cacheClosedTerms`) and the compilation
-extracts closed terms, except for a closed term `g` itself, so that `g` reads the closed terms of
-its module, as in its module's IR, instead of computing them in its body. An IR wrapper
-`g = f._boxed`, of which no module stores a mono-phase declaration, is taken from the compilation
-of `f` (`compiledOf`): it is linked with `f` when `f` is linked by the conditions below and the
-compilation adds the impure LCNF declaration of `g`, whose signature is equal to the impure
-signature of `g` that the module of `f` stores. `g` is linked only when
-
-* the module stores the mono-phase declaration with its body, or an external signature
-  when only its generated boxing wrapper is requested and the function has a header row,
-* the current environment resolves every reference of that body (`unresolvedReferences` is
-  empty), so that Lean's lowering to the impure phase does not panic on one,
-* every mono-phase declaration that the compilation adds is equal to the one that its own module
-  stores (so the compilation adds no declaration that the module of `g` does not have), and
-* the compilation adds the impure LCNF declaration of `g`, whose signature is equal to the impure
-  signature that the module of `g` stores (`Lean.Compiler.LCNF.impureSigExt`).
-
-With `source?`, the stored declarations and signatures are read in that environment instead of
-the current one: a module of the module system exports the mono-phase declaration of a function
-without its body unless the function is transparent (`Lean.Compiler.LCNF.isDeclTransparent`), and
-an environment that imports the modules at the private level (with their `.ir` data) has the
-bodies. So the linked body of `g` is the one that the passes after `saveMono` in the current
-compiler environment compute from the stored mono-phase declaration of `g`. No check compares it with the
-impure body or the C code that the module of `g` compiled: an `.olean` stores no impure body
-(`Lean.Compiler.LCNF.impureExt` is not persistent), and the passes after `saveMono` of the current
-environment may differ from those of that module. -/
-def linkCalleeWith (hasHeader : Name → CoreM Bool) (g : Name)
-    (source? : Option Environment := none) (closedTerms : Bool := false) :
-    CoreM (Except String Linked) := do
+/-- The compilation of `linkCalleeWith` from the declarations that `source` stores, once the closed
+terms that `g` reads are callable: the linked declarations of `g`, or, with the environment
+unchanged, why `g` is not linked. -/
+def linkStoredWith (hasHeader : Name → CoreM Bool) (g : Name) (source : Environment)
+    (closedTerms : Bool) : CoreM (Except String Linked) := do
   let env0 ← getEnv
-  let source := source?.getD env0
   let f := compiledOf source g
   -- The reason why `g` is not linked, from the reason why its compilation `f` is not.
   let why (reason : String) : String :=
@@ -283,7 +294,76 @@ def linkCalleeWith (hasHeader : Name → CoreM Bool) (g : Name)
   let declarations := (base ++ mono ++ impure).foldl (init := #[]) fun names name =>
     if names.contains name then names else names.push name
   return .ok { callee := g, declarations
-               ir := newKeys (IR.declMapExt.getState env0) (IR.declMapExt.getState env) }
+               ir := newKeys (IR.declMapExt.getState env0) (IR.declMapExt.getState env)
+               caches := (closedTermCacheExt.getState env0, closedTermCacheExt.getState env) }
+
+/-- Compiles the function `g` of another module, a constant or an auxiliary declaration of the
+compiler (as a `_redArg` or a `_at_….spec_<n>` specialization, which is not a constant), from the
+mono-phase declaration that its module stores, so that its impure LCNF declaration is a local
+declaration, with the declarations that the compilation added; or, with the environment
+unchanged, why `g` is not linked. The compilation runs the passes that follow `saveMono` in the
+pass manager of the current environment (`passesAfterMono` of
+`Lean.Compiler.LCNF.getPassManager`, whose impure passes the `@[cpass]` declarations of the
+environment can change) on that declaration, with closed-term extraction off as for the root
+(`addRoot`), and then Lean's IR compilation. With `closedTerms`, the closed terms that the stored IR
+of `g` reads are first added to the closed-term cache (`cacheClosedTerms`) and the compilation
+extracts closed terms, except for a closed term `g` itself, so that `g` reads the closed terms of
+its module, as in its module's IR, instead of computing them in its body. A closed term that `g`
+reads, directly or through other closed terms, and that the current environment cannot call
+(`callable`), as a closed term that a module of the module system keeps private, of `g` or of
+another function of its module, is linked first in the same way (`storedClosedTerms`, each after
+the closed terms it reads), as a closed term of the cache, and its declarations are linked with
+`g`; when one is not linked, `g` is not. An IR wrapper
+`g = f._boxed`, of which no module stores a mono-phase declaration, is taken from the compilation
+of `f` (`compiledOf`): it is linked with `f` when `f` is linked by the conditions below and the
+compilation adds the impure LCNF declaration of `g`, whose signature is equal to the impure
+signature of `g` that the module of `f` stores. `g` is linked only when
+
+* the module stores the mono-phase declaration with its body, or an external signature
+  when only its generated boxing wrapper is requested and the function has a header row,
+* the current environment resolves every reference of that body (`unresolvedReferences` is
+  empty), so that Lean's lowering to the impure phase does not panic on one,
+* every mono-phase declaration that the compilation adds is equal to the one that its own module
+  stores (so the compilation adds no declaration that the module of `g` does not have), and
+* the compilation adds the impure LCNF declaration of `g`, whose signature is equal to the impure
+  signature that the module of `g` stores (`Lean.Compiler.LCNF.impureSigExt`).
+
+With `source?`, the stored declarations and signatures are read in that environment instead of
+the current one: a module of the module system exports the mono-phase declaration of a function
+without its body unless the function is transparent (`Lean.Compiler.LCNF.isDeclTransparent`), and
+an environment that imports the modules at the private level (with their `.ir` data) has the
+bodies. So the linked body of `g` is the one that the passes after `saveMono` in the current
+compiler environment compute from the stored mono-phase declaration of `g`. No check compares it with the
+impure body or the C code that the module of `g` compiled: an `.olean` stores no impure body
+(`Lean.Compiler.LCNF.impureExt` is not persistent), and the passes after `saveMono` of the current
+environment may differ from those of that module. -/
+def linkCalleeWith (hasHeader : Name → CoreM Bool) (g : Name)
+    (source? : Option Environment := none) (closedTerms : Bool := false) :
+    CoreM (Except String Linked) := do
+  let env0 ← getEnv
+  let source := source?.getD env0
+  let mut closed : Array Linked := #[]
+  if closedTerms then
+    for c in storedClosedTerms source (compiledOf source g) do
+      if callable (← getEnv) c then continue
+      let some code := storedClosedCode? source c | continue
+      -- Cached first, so that `c` is compiled as a closed term, without extraction.
+      modifyEnv (cacheClosedTermName · code.toExpr c)
+      match ← linkStoredWith hasHeader c source true with
+      | .ok link => closed := closed.push { link with closedTerms := #[code.toExpr] }
+      | .error reason =>
+        setEnv env0
+        return .error s!"the closed term {c} that {g} reads is not linked: {reason}"
+  match ← linkStoredWith hasHeader g source closedTerms with
+  | .ok link =>
+    return .ok { link with
+      declarations := closed.foldr (·.declarations ++ ·) link.declarations
+      ir := closed.foldr (·.ir ++ ·) link.ir
+      closedTerms := closed.foldr (·.closedTerms ++ ·) link.closedTerms
+      caches := (closedTermCacheExt.getState env0, link.caches.2) }
+  | .error reason =>
+    setEnv env0
+    return .error reason
 
 /-- Links (`linkCallee`) every compiled function of another module that the root `root` calls,
 directly or through the functions linked before it (`otherModuleCallees`), trying at most `limit`
@@ -330,8 +410,11 @@ def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat
 base, mono and impure phases with their impure signatures and their places in the order of the
 impure declarations (`Lean.Compiler.LCNF.declOrderExt`), and the local IR declarations; so the C
 file of the module (`Lean.Compiler.LCNF.emitC`, which prints the local impure declarations) and its
-`.olean` do not define the functions of other modules. The constants that `certify` and
-`certified_decide` added for the root are kept. -/
+`.olean` do not define the functions of other modules. The closed-term cache is restored too, in
+the reverse order of linking (`restoreCache`), so that a later extraction does not read a linked
+closed term by name: its map, names and history are those before the links, with the entries that
+other work inserted after them. The constants that `certify` and `certified_decide` added for the
+root are kept. -/
 def unlinkCallees (linked : Array Linked) : CoreM Unit := do
   let names := linked.foldl (init := #[]) (· ++ ·.declarations)
   let ir := linked.foldl (init := #[]) (· ++ ·.ir)
@@ -349,6 +432,8 @@ def unlinkCallees (linked : Array Linked) : CoreM Unit := do
       IR.declMapExt
     env := irExt.modifyState env fun (entries, map) =>
       (entries.filter (!ir.contains ·.name), ir.foldl (·.erase ·) map)
+    env := closedTermCacheExt.modifyState env fun cache =>
+      linked.foldr (init := cache) fun link cache => restoreCache cache link.caches.1 link.caches.2
     return env
 
 end CertiLean.Tactic.Decide

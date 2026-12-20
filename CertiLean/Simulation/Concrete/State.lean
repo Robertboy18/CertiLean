@@ -938,11 +938,163 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean
 open CertiLean.EmitC
 
+namespace AllocationStateRelation
+
+/--
+Allocate one valid non-constructor source object and one target object at the
+fresh block `memory.nextBlock`, which no reserved block is (`fresh`): both
+frontiers extend once, the world stays related at the same reserved blocks, and
+the returned source address is related to the pointer to the fresh block. Every
+world, every reserved set and every such object.
+-/
+theorem allocateNonConstructorObject
+    {ids : ProjectionHeaderClight.Identifiers}
+    {reserved : Block → Prop}
+    {allocation : BlockAllocation}
+    {sourceState : Runtime.State}
+    {memory finalMemory : Memory.State}
+    (relation :
+      AllocationStateRelation ids reserved allocation sourceState memory)
+    (fresh : ¬ reserved allocation.targetNext)
+    (object : Runtime.HeapObject)
+    (valid :
+      object.Valid RuntimeLimits.lean64)
+    (nonConstructor :
+      ∀ objectFields usizeFields scalarBytes,
+        object.payload ≠
+          .constructor objectFields usizeFields scalarBytes)
+    (transition :
+      ObjectAllocationMemory memory finalMemory) :
+    AllocationStateRelation ids reserved allocation.extend
+        (sourceState.allocate object).1 finalMemory ∧
+      allocation.extend.ValueRelation
+        (sourceState.allocate object).2
+        (.pointer memory.nextBlock Offset.zero) := by
+  have constructorsTransported :
+      EmbeddedConstructorHeapRelation ids allocation.extend.embedding
+        sourceState.heap finalMemory :=
+    relation.constructors.transport
+      (fun address previousObject lookup => relation.heapAddressBelow lookup)
+      allocation.extend_extends
+      transition.preservesExistingBlocks
+  refine ⟨{
+      sourceNext_eq := by
+        change sourceState.next + 1 = allocation.sourceNext + 1
+        exact congrArg (fun next => next + 1) relation.sourceNext_eq
+      targetNext_eq := by
+        simpa [BlockAllocation.extend, relation.targetNext_eq] using
+          transition.nextBlock
+      sourceWellFormed :=
+        sourceState.allocate_wellFormed object relation.sourceWellFormed valid
+      avoidsReserved :=
+        allocation.embedding.extend_avoids relation.avoidsReserved fresh
+      constructors := by
+        intro address candidate objectFields usizeFields scalarBytes lookup payload
+        by_cases isFresh : address = sourceState.next
+        · subst address
+          have object_eq : candidate = object :=
+            Option.some.inj
+              (lookup.symm.trans (Runtime.State.allocate_lookup sourceState object))
+          subst candidate
+          exact False.elim ((nonConstructor objectFields usizeFields scalarBytes) payload)
+        · have previousLookup : sourceState.heap address = some candidate := by
+            simpa [Runtime.State.allocate, Runtime.Heap.insert, isFresh] using lookup
+          exact constructorsTransported address candidate objectFields usizeFields
+            scalarBytes previousLookup payload }, ?_⟩
+  change
+    EmbeddedValueRelation allocation.extend.embedding
+      (.heap sourceState.next)
+      (.pointer memory.nextBlock Offset.zero)
+  rw [EmbeddedValueRelation.heap_iff]
+  constructor
+  · rw [relation.sourceNext_eq]
+    simp [BlockAllocation.extend]
+  · rw [relation.sourceNext_eq, BlockAllocation.extend_new, ← relation.targetNext_eq]
+
+/--
+Allocate a list of valid non-constructor objects one after another, each at
+its own fresh memory block (`ObjectAllocationMemory.exists_transition`),
+in a related world whose reserved blocks are valid: the world stays related at
+the same reserved blocks, which stay valid, the allocation extends, the memory
+preserves its existing blocks, every object of the source state stays in place,
+and each listed object gets its own source address, holding it, related to the
+pointer to its own block. Every world, every reserved set and every list.
+-/
+theorem allocateNonConstructorObjects
+    {ids : ProjectionHeaderClight.Identifiers}
+    {reserved : Block → Prop} :
+    ∀ (objects : List Runtime.HeapObject)
+      {allocation : BlockAllocation}
+      {sourceState : Runtime.State}
+      {memory : Memory.State},
+      AllocationStateRelation ids reserved allocation sourceState memory →
+      (∀ block, reserved block → memory.validBlock block) →
+      (∀ object ∈ objects, object.Valid RuntimeLimits.lean64) →
+      (∀ object ∈ objects, ∀ objectFields usizeFields scalarBytes,
+        object.payload ≠
+          .constructor objectFields usizeFields scalarBytes) →
+      ∃ (finalAllocation : BlockAllocation)
+        (finalSource : Runtime.State)
+        (finalMemory : Memory.State),
+        AllocationStateRelation ids reserved finalAllocation finalSource
+          finalMemory ∧
+        allocation.Extends finalAllocation ∧
+        memory.PreservesExistingBlocks finalMemory ∧
+        (∀ block, reserved block → finalMemory.validBlock block) ∧
+        (∀ address object, sourceState.heap address = some object →
+          finalSource.heap address = some object) ∧
+        ∃ placed : List (Runtime.HeapObject × SourceAddress × Block),
+          placed.map Prod.fst = objects ∧
+          ∀ entry ∈ placed,
+            finalSource.heap entry.2.1 = some entry.1 ∧
+              finalAllocation.ValueRelation (.heap entry.2.1)
+                (.pointer entry.2.2 Offset.zero)
+  | [], allocation, sourceState, memory, relation, reservedValid, _, _ =>
+    ⟨allocation, sourceState, memory, relation,
+      BlockAllocation.Extends.refl allocation,
+      Memory.State.PreservesExistingBlocks.refl memory, reservedValid,
+      fun _ _ lookup => lookup, [], rfl, fun _ member => nomatch member⟩
+  | object :: rest, allocation, sourceState, memory, relation, reservedValid, valid,
+      nonConstructor => by
+    obtain ⟨nextMemory, transition⟩ := ObjectAllocationMemory.exists_transition memory
+    obtain ⟨nextRelation, related⟩ :=
+      relation.allocateNonConstructorObject
+        (fun reservedBlock =>
+          memory.validBlock_ne_nextBlock allocation.targetNext
+            (reservedValid _ reservedBlock) relation.targetNext_eq.symm)
+        object (valid object (by simp)) (nonConstructor object (by simp)) transition
+    obtain ⟨finalAllocation, finalSource, finalMemory, finalRelation, extension,
+        preserves, finalValid, keeps, placed, placedObjects, placedRelated⟩ :=
+      allocateNonConstructorObjects rest nextRelation
+        (fun block reservedBlock =>
+          transition.preservesExistingBlocks.validBlock (reservedValid block reservedBlock))
+        (fun candidate member => valid candidate (by simp [member]))
+        (fun candidate member => nonConstructor candidate (by simp [member]))
+    refine ⟨finalAllocation, finalSource, finalMemory, finalRelation,
+      (BlockAllocation.extend_extends allocation).trans extension,
+      transition.preservesExistingBlocks.trans preserves, finalValid,
+      fun address previous lookup => keeps address previous
+        ((Runtime.State.allocate_preserves_lookup sourceState object address
+          (Nat.ne_of_lt
+            (relation.sourceWellFormed.heapBelowNext address previous lookup))).trans
+          lookup),
+      (object, sourceState.next, memory.nextBlock) :: placed,
+      by simp [placedObjects], ?_⟩
+    intro entry member
+    rcases List.mem_cons.mp member with rfl | member
+    · exact ⟨keeps _ _ (Runtime.State.allocate_lookup sourceState object),
+        BlockAllocation.ValueRelation.transport extension related⟩
+    · exact placedRelated entry member
+
+end AllocationStateRelation
+
 namespace GeneratedFunctionStateRelation
 
 /--
 Allocate one valid non-constructor source object and one target object,
-extend both frontiers once, and relate the returned pointers.
+extend both frontiers once, and relate the returned pointers
+(`AllocationStateRelation.allocateNonConstructorObject`: no local block of the
+frame is the fresh block, and the frame's locals stay allocated).
 -/
 theorem allocateNonConstructorObject
     {ids : ProjectionHeaderClight.Identifiers}
@@ -968,78 +1120,14 @@ theorem allocateNonConstructorObject
       allocation.extend.ValueRelation
         (sourceState.allocate object).2
         (.pointer memory.nextBlock Offset.zero) := by
-  have sourceAllocatedWellFormed :
-      (sourceState.allocate object).1
-        |>.WellFormed RuntimeLimits.lean64 :=
-    sourceState.allocate_wellFormed object
-      relation.runtime.sourceWellFormed valid
-  have constructorsTransported :
-      EmbeddedConstructorHeapRelation ids allocation.extend.embedding
-        sourceState.heap finalMemory :=
-    relation.runtime.constructors.transport
-      (fun address previousObject lookup =>
-        relation.runtime.heapAddressBelow lookup)
-      allocation.extend_extends
-      transition.preservesExistingBlocks
-  refine ⟨?_, ?_⟩
-  · exact {
-      runtime := {
-        sourceNext_eq := by
-          change sourceState.next + 1 = allocation.sourceNext + 1
-          exact
-            congrArg (fun next => next + 1)
-              relation.runtime.sourceNext_eq
-        targetNext_eq := by
-          simpa [BlockAllocation.extend, relation.runtime.targetNext_eq] using
-            transition.nextBlock
-        sourceWellFormed := sourceAllocatedWellFormed
-        avoidsReserved := by
-          apply
-            allocation.embedding.extend_avoids
-              relation.runtime.avoidsReserved
-          intro localBlock
-          rcases localBlock with ⟨identifier, type, lookup⟩
-          have blockValid := relation.callerLocals.blockValid lookup
-          have different :=
-            memory.validBlock_ne_nextBlock allocation.targetNext blockValid
-          exact different relation.runtime.targetNext_eq.symm
-        constructors := by
-          intro address candidate objectFields usizeFields scalarBytes
-            lookup payload
-          by_cases fresh : address = sourceState.next
-          · subst address
-            have object_eq :
-                candidate = object := by
-              apply Option.some.inj
-              exact
-                lookup.symm.trans
-                  (Runtime.State.allocate_lookup sourceState object)
-            subst candidate
-            exact False.elim
-              ((nonConstructor objectFields usizeFields scalarBytes)
-                payload)
-          · have previousLookup :
-                sourceState.heap address = some candidate := by
-              simpa [Runtime.State.allocate, Runtime.Heap.insert, fresh] using
-                lookup
-            exact
-              constructorsTransported address candidate objectFields
-                usizeFields scalarBytes previousLookup payload
-      }
-      callerLocals :=
-        relation.callerLocals.ofPreservesExistingBlocks
-          transition.preservesExistingBlocks
-    }
-  · change
-      EmbeddedValueRelation allocation.extend.embedding
-        (.heap sourceState.next)
-        (.pointer memory.nextBlock Offset.zero)
-    rw [EmbeddedValueRelation.heap_iff]
-    constructor
-    · rw [relation.runtime.sourceNext_eq]
-      simp [BlockAllocation.extend]
-    · rw [relation.runtime.sourceNext_eq, BlockAllocation.extend_new,
-        ← relation.runtime.targetNext_eq]
+  obtain ⟨runtime, related⟩ :=
+    relation.runtime.allocateNonConstructorObject
+      (fun ⟨_, _, lookup⟩ =>
+        memory.validBlock_ne_nextBlock allocation.targetNext
+          (relation.callerLocals.blockValid lookup) relation.runtime.targetNext_eq.symm)
+      object valid nonConstructor transition
+  exact ⟨⟨runtime,
+    relation.callerLocals.ofPreservesExistingBlocks transition.preservesExistingBlocks⟩, related⟩
 
 end GeneratedFunctionStateRelation
 

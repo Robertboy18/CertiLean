@@ -9,8 +9,11 @@ import CertiLean.Program.Ground.NameHash
 # The model of the hash of a `Name`
 
 `mixHash64`, `stringHash` and `nameHash` agree with `mixHash`, `String.hash` and `Name.hash` on
-these inputs in the interpreter, which runs the compiled externs: strings of every length from 0
-to 17 bytes, a string with bytes of 2 and 3 bytes per character, and names with string and number
+these inputs in the interpreter, which runs the compiled externs (`String.hash` is the runtime's
+`lean_string_hash`): strings of every length from 0 to 17 bytes, so every tail length of the 8-byte
+blocks of MurmurHash64A, the same lengths with bytes above `0x7f` (two-byte characters after zero
+or one ASCII byte, so the tail bytes are UTF-8 continuation and lead bytes), strings with
+characters of 2, 3 and 4 bytes, and names with string and number
 components, one of them at least `UInt64.size`. The kernel evaluates the definitions: some of the
 values are checked by `decide +kernel`, against the numbers that the externs print.
 -/
@@ -24,6 +27,16 @@ open CertiLean.EmitC.ToClight
   stringHash s == s.hash
 
 #guard ["a", "ab", "abcdefgh", "abcdefghi", "Lean", "CertiLean.EndToEnd", "héllo ∀"].all
+  fun s => stringHash s == s.hash
+
+#guard ((List.range 9).map fun n => String.ofList (List.replicate n 'é')).all fun s =>
+  stringHash s == s.hash
+
+#guard ((List.range 9).map fun n => "x" ++ String.ofList (List.replicate n 'é')).all fun s =>
+  stringHash s == s.hash
+
+#guard ["𝔸", "a𝔸", "ab𝔸cd", "∀x∀y∀z", "日本語のテキスト",
+    String.ofList ([0x7f, 0x80, 0x7ff, 0x800, 0xffff, 0x10000, 0x10ffff].map Char.ofNat)].all
   fun s => stringHash s == s.hash
 
 #guard [`a, `Lean.Meta.Defs, `x.certified.ground, .num `_uniq 231, .num .anonymous (2 ^ 64),

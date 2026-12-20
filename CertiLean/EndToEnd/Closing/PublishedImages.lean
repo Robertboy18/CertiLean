@@ -72,7 +72,7 @@ def PublishedImages (program : CheckedProgram) (name : Name) (slotIdent cellIden
         (Global.ofProgram program.input).findSymbol slotIdent = some slot ∧
         (Global.ofProgram program.input).findSymbol cellIdent = some cell ∧
         placed.store .int64 slot 0 target = some stored ∧
-        MarkRun program.input [target] stored [] marked ∧
+        MarkPersistentMemoryRun program.input [target] stored [] marked ∧
         marked.store .int32 cell 0 (.int 1) = some published ∧
         published.store .int32 cell 4 (.int 0) = some released ∧
         released.load .int64 slot 0 = some target ∧

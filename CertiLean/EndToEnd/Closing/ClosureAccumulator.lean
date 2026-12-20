@@ -69,7 +69,7 @@ theorem returnLoop_call {loop : ReturnLoop} {body : Code .impure}
 
 /-- An accumulator wrapper only needs input conditions. The combined list
 contains the forwarded values and one reference per retained caller local.
-The budget covers a full iteration and the branch after the call. -/
+The entry room covers a full iteration and the branch after the call. -/
 def AccumulatorWrapperRefines (init : ForwardScalars) (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (ids : ProjectionHeaderClight.Identifiers)
     (globals : GlobalInfo) (frame : List FVarId) (input member : Closing.Input)
@@ -105,13 +105,15 @@ private theorem keptNone {ps : List (Param .impure)} {vs : List CertiLean.Runtim
 
 /-- Discharge the wrapper's source return condition using an accumulator
 path. The scalar initializer supplies the first constructor tag, so no
-assumption on the result of the loop appears in the final claim. -/
+assumption on the result of the loop appears in the final claim. The path
+and the self tail calls start at any room `start` that covers the wrapper's
+room and the budget of its branch. -/
 theorem CaseWrapperRefines.accumulator
     {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
     {ids : ProjectionHeaderClight.Identifiers} {globals : GlobalInfo} {code : Name → Value}
     {frame : List FVarId} {budget : Nat} {input member : Closing.Input}
     {args : Array (Arg .impure)} {keep : Param .impure → Bool}
-    {spines : List (FVarId × List Nat)} {room : Nat}
+    {spines : List (FVarId × List Nat)} {room start : Nat}
     {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
       CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     {d : LetDecl .impure} {info : CtorInfo} {fields : Array (Arg .impure)}
@@ -125,24 +127,25 @@ theorem CaseWrapperRefines.accumulator
     (shapes : ApplicationsKeepFrameShapes applyClosure)
     (counts : ApplicationsKeepCounts applyClosure)
     (restrict : Closing.SelfTailCallsFrom applyClosure globals member.declaration member.code
-      (Closing.HeapCountsFit (room + budget)))
-    (acc : FVarId)
+      (Closing.HeapCountsFit start))
+    (acc : FVarId) (enough : room + budget ≤ start)
     (arity : member.declaration.params.toList.length = args.toList.length)
     (fit : info.cidx < UInt32.size)
     (passed : spinesPassed [(acc, [])] [(d.fvarId, [])] [d.fvarId]
       member.declaration.params.toList args.toList = true)
-    (path : ReturnLoop.Path ⟨member.declaration, acc, room + budget, budget⟩
-      (member.declaration.params.toList.map Param.fvarId) [] acc (room + budget) member.code) :
+    (path : ReturnLoop.Path ⟨member.declaration, acc, start, budget⟩
+      (member.declaration.params.toList.map Param.fvarId) [] acc start member.code) :
     AccumulatorWrapperRefines (.step d info fields value scalar .done) program runtime ids globals
-      frame input member args code spines (room + budget) applyClosure := by
+      frame input member args code spines start applyClosure := by
   intro arguments state entry result final vs typed bound order joint fits spined exec
   let initial := entry.write d.fvarId (.tagged info.cidx)
   let prim := (Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals
-  let loop : ReturnLoop := ⟨member.declaration, acc, room + budget, budget⟩
+  let loop : ReturnLoop := ⟨member.declaration, acc, start, budget⟩
   have noneKept := keptNone (arity.trans (Source.Readback.evalArgs?_sound order).length_eq.symm)
   have pre : ClosureEntryPre member.declaration.params.toList keep (fun _ => false)
       (fun _ => false) spines room true vs state := by
-    refine ⟨⟨joint.1.sub ?_, joint.2⟩, fits.mono (Nat.le_add_right _ _), ?_, ?_, spined⟩
+    refine ⟨⟨joint.1.sub ?_, joint.2⟩, fits.mono (Nat.le_trans (Nat.le_add_right _ _) enough), ?_, ?_,
+      spined⟩
     · intro val
       exact Nat.le_trans ((keptArguments_sublist keep _ vs).count_le val)
         ((List.sublist_append_left vs (frame.filterMap initial.read)).count_le val)

@@ -7,24 +7,13 @@ namespace CertiLean.Tactic.Certify.ArrayCall
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.Source.Claim CertiLean.EmitC
 
-/-- Clearing counts preserves the data, tag, lengths and terminator of every
-represented string, including strings shared between several containers. -/
-theorem MarkRun.keepsString {input : Clight.ProgramInput} {xs ys : List Value}
-    {m n : Memory.State} {text : String} {v : Value} (run : MarkRun input xs m ys n)
-    (holds : stringRep.holds m text v) : stringRep.holds n text v := by
-  have effect := run.effect
-  clear run
-  induction effect with
-  | done => exact holds
-  | mark _ store _ ih => exact ih (stringRep_holds_store_count store holds)
-
 /-- A represented string has the atomic tag required by the target walk. -/
 theorem stringHeader {m : Memory.State} {text : String} {b : Block}
     (holds : stringRep.holds m text (.pointer b Offset.zero)) :
-    m.load .int32 b 4 = some (.int stringHeaderWord) ∧ atomTag stringHeaderWord := by
+    m.load .int32 b 4 = some (.int stringHeaderWord) ∧ AtomTag stringHeaderWord := by
   obtain ⟨_, eq, _, read, _⟩ := holds
   cases eq
-  exact ⟨read, .inr (.inl (by decide))⟩
+  exact ⟨read, by decide⟩
 
 /-- Use the existing string representation directly on mixed heaps. -/
 theorem Traversable.string {m : Memory.State} {a : SourceAddress}
@@ -47,7 +36,7 @@ theorem markLiteral {input : Clight.ProgramInput} {memory : Memory.State}
     ∃ b allocated marked, arg = .pointer b Offset.zero ∧
       stringAllocationMemory memory b 0 text.utf8ByteSize text.length = some allocated ∧
       let ptr := Value.pointer memory.nextBlock Offset.zero
-      MarkRun input [ptr] allocated [] marked ∧ stringRep.holds marked text ptr ∧
+      MarkPersistentMemoryRun input [ptr] allocated [] marked ∧ stringRep.holds marked text ptr ∧
       MarkPersistentMemoryRun input [ptr] marked [] marked := by
   obtain ⟨b, allocated, argEq, alloc, holds, _, eq, _, _, _, nz, read⟩ :=
     stringAllocationMemory_fresh literal fits

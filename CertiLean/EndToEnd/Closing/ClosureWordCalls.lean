@@ -86,15 +86,11 @@ theorem of_shared {ids : ProjectionHeaderClight.Identifiers} {program : CheckedP
     exact ⟨And.right, fun called => ⟨bounded.mono within, called⟩⟩
   exact ⟨transfer same, transfer fun s h f vs t v => (same s h f vs t v).symm⟩
 
-/-- A single-threaded count cannot be stuck. This gives the hypotheses of
-the release lemmas for readiness, counts, unreached objects and frame shapes. -/
+/-- Bounded word calls release their arguments and return a tagged word. This gives the
+hypotheses of the release lemmas for readiness, counts, unreached objects and frame shapes. -/
 theorem releasing : ReleasingWordCalls (BoundedWordCall bound evaluate) := by
-  rintro _ _ _ _ _ ⟨counts, release, word, _, rfl⟩
-  refine ⟨?_, release, word.toNat, rfl⟩
-  intro address object _ lookup
-  obtain ⟨_, single, _⟩ := counts address object lookup
-  rw [single]
-  exact nofun
+  rintro _ _ _ _ _ ⟨_, release, word, _, rfl⟩
+  exact ⟨release, word.toNat, rfl⟩
 
 /-- A tagged result of the evaluator fits the object-tag branch. -/
 theorem constructors :
@@ -141,7 +137,7 @@ theorem shared {ids : ProjectionHeaderClight.Identifiers} {program : CheckedProg
     ClosureSharedReached ids program code true increments later returnState laterMemory
       (result :: rest) := by
   refine reached.applied (extra := 0)
-    (MatchedApplyClosure.keepsReady releasing.keepsReady releasing.takesCounted)
+    (MatchedApplyClosure.keepsReady releasing.keepsReady)
     applied ?_ grown ready
   intro before address object found
   obtain ⟨n, count, le, below⟩ := afterApplication applied address object found

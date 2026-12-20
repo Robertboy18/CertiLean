@@ -11,9 +11,9 @@ import CertiLean.Runtime.Release
 
 When the source release frees a constructor (`SynchronousReleaseStep.final`), it pushes the
 object fields onto the worklist. `KeptFields state fields` says that the release of `fields`
-from `state` frees none of the heap objects they name: each is uncounted or has a
-single-threaded count above the number of times `fields` names it, so each step on a heap
-field is `SynchronousReleaseStep.uncounted` or `SynchronousReleaseStep.nonfinal`.
+from `state` frees none of the heap objects they name: each is uncounted, saturated (`stuck`)
+or has a single-threaded count above the number of times `fields` names it, so each step on a
+heap field is `SynchronousReleaseStep.uncounted` or `SynchronousReleaseStep.nonfinal`.
 
 * `KeptFields.of_tagged`, `KeptFields.tail` and `KeptFields.decrementNonfinal`: tagged fields
   are kept, and the property passes to the rest of the worklist after a skip or a non-final
@@ -21,7 +21,8 @@ field is `SynchronousReleaseStep.uncounted` or `SynchronousReleaseStep.nonfinal`
 * `heapCount`: the number of heap fields, the most by which the release lowers the count of
   one object, with `heapCount_eq_zero_of_tagged`.
 * `State.eraseObject_heap_some` and `State.replaceObject_withReferences_self`: a lookup after an
-  erasure, and the replacement of an object by itself.
+  erasure, and the replacement of an object by itself; `SynchronousReleaseStep.stuck`: the
+  release step of a stuck object keeps the state.
 * `SynchronousRelease.decrementNonfinal_of_not_final`: the release of one pointer to an object
   whose count is not final is its non-final decrement, and
   `SynchronousRelease.eq_of_decrementNonfinal_self`: the release of one pointer to an uncounted or
@@ -39,13 +40,13 @@ field is `SynchronousReleaseStep.uncounted` or `SynchronousReleaseStep.nonfinal`
 namespace CertiLean.Runtime
 
 /--
-`KeptFields state fields`: every heap object that the worklist `fields` names is uncounted or
-has a single-threaded count above the number of times `fields` names it.
+`KeptFields state fields`: every heap object that the worklist `fields` names is uncounted,
+saturated, or has a single-threaded count above the number of times `fields` names it.
 -/
 def KeptFields (state : State) (fields : List Value) : Prop :=
   ∀ address, Value.heap address ∈ fields →
     ∃ object, state.heap address = some object ∧
-      (object.header.references = .uncounted ∨
+      (object.header.references = .uncounted ∨ object.header.references = .stuck ∨
         ∃ references, object.header.references = .singleThreaded references ∧
           fields.countP (fun value => decide (value = .heap address)) < references)
 
@@ -79,7 +80,7 @@ theorem KeptFields.tail {state : State} {value : Value} {fields : List Value}
     (kept : KeptFields state (value :: fields)) : KeptFields state fields := by
   intro address member
   obtain ⟨object, lookup, counted⟩ := kept address (List.mem_cons_of_mem _ member)
-  refine ⟨object, lookup, counted.imp id ?_⟩
+  refine ⟨object, lookup, counted.imp id <| Or.imp id ?_⟩
   rintro ⟨references, single, below⟩
   refine ⟨references, single, Nat.lt_of_le_of_lt ?_ below⟩
   rw [List.countP_cons]
@@ -102,16 +103,19 @@ theorem KeptFields.decrementNonfinal {state : State} {address : Address}
     obtain rfl : found = object := Option.some.inj (foundLookup.symm.trans lookup)
     refine ⟨found.withReferences references,
       by simp [State.replaceObject, Heap.insert], ?_⟩
-    rcases counted with uncounted | ⟨count, single, below⟩
+    rcases counted with uncounted | stuck | ⟨count, single, below⟩
     · rw [uncounted] at decrement
       simp only [RefCount.decrementNonfinal, Option.some.injEq] at decrement
       exact Or.inl decrement.symm
+    · rw [stuck] at decrement
+      simp only [RefCount.decrementNonfinal, Option.some.injEq] at decrement
+      exact Or.inr (Or.inl decrement.symm)
     · rw [single] at decrement
       rw [List.countP_cons] at below
       simp only [↓reduceIte, decide_true] at below
       obtain ⟨smaller, rfl⟩ : ∃ smaller, count = smaller + 2 := ⟨count - 2, by omega⟩
       simp only [RefCount.decrementNonfinal, Option.some.injEq] at decrement
-      exact Or.inr ⟨smaller + 1, decrement.symm, by omega⟩
+      exact Or.inr (Or.inr ⟨smaller + 1, decrement.symm, by omega⟩)
   · obtain ⟨found, foundLookup, counted⟩ := kept.tail candidate member
     exact ⟨found, by simp [State.replaceObject, Heap.insert, same, foundLookup], counted⟩
 
@@ -137,6 +141,17 @@ theorem State.replaceObject_withReferences_self {state : State} {address : Addre
         simp only [Heap.insert, ↓reduceIte]
         exact lookup.symm
       · simp [Heap.insert, same]
+
+/-- The release step of a pointer to a saturated (`stuck`) object keeps the state: it is the
+non-final decrement that replaces the object by itself. -/
+theorem SynchronousReleaseStep.stuck {state : State} {address : Address} {object : HeapObject}
+    {rest : List Value} (lookup : state.heap address = some object)
+    (stuck : object.header.references = .stuck) :
+    SynchronousReleaseStep (.heap address :: rest) state rest state := by
+  have step := SynchronousReleaseStep.nonfinal (rest := rest) lookup
+    (show object.header.references.decrementNonfinal = some object.header.references by
+      rw [stuck]; rfl)
+  rwa [State.replaceObject_withReferences_self lookup] at step
 
 /-- A synchronous release of one pointer to an object whose count is not final is its non-final
 decrement: the release step of an uncounted object keeps the state, which is the replacement of
@@ -319,7 +334,7 @@ theorem PairCell.keptFields {objectId fieldId : Lean.FVarId} {fieldCount : Nat}
       simp only [List.mem_cons, Value.heap.injEq, reduceCtorEq, List.not_mem_nil,
         or_false] at member
       subst member
-      exact ⟨fieldObject, fieldLookup, Or.inr ⟨fieldCount, fieldSingle, by simp; omega⟩⟩
+      exact ⟨fieldObject, fieldLookup, Or.inr (Or.inr ⟨fieldCount, fieldSingle, by simp; omega⟩)⟩
   · rcases kind with ⟨fieldPayload, rfl⟩ | ⟨fieldAddress, _, rfl, _⟩
     · simp [heapCount]
     · simp [heapCount]

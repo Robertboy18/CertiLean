@@ -609,11 +609,17 @@ with counted field reads (`Candidate.countedReads`) may have the call targets `t
 module route of `certify?` then takes it with its callees as counted members. With `otherCases`,
 the arms of the object `cases` of a body that is that `cases` may have object `cases` on other
 parameters of object type without field reads, whose types the shape context claims too
-(`otherClaims?`, `Candidate.others`). -/
+(`otherClaims?`, `Candidate.others`). With `fieldMembers`, a body that starts with field reads of a
+parameter, that the search leaves without holes, that has shaped members, object `cases` on fields
+projected out of parameters or calls that pass such fields at the parameter of a shaped member
+(`Candidate.fields`), and that passes no parameter to a member (`Candidate.others` is empty), is a
+candidate with field reads too; the decision tries it only after every other route rejected the
+body (`Verdict.routeFlagsWithRoots`). -/
 def candidate? (parameters : Array (Param .impure)) (code : Code .impure)
     (targetNames : Array (Option Name) := #[]) (headerNames : Array (Option Name) := #[])
     (scalarReads : Bool := false) (members : List Module.ShapedMember := [])
-    (memberNames : Array Name := #[]) (moduleReads : Bool := false) (otherCases : Bool := false) :
+    (memberNames : Array Name := #[]) (moduleReads : Bool := false) (otherCases : Bool := false)
+    (fieldMembers : Bool := false) :
     MetaM (Option Candidate) := do
   let trees := treeArguments members code
   -- A body that starts with field reads of a parameter, whose object `cases` are on fields of
@@ -641,8 +647,17 @@ def candidate? (parameters : Array (Param .impure)) (code : Code .impure)
           let fields ← fieldClaims parameters code members
           let objects := (fields.map (·.1)).toArray
           let others ← memberClaims parameters members code []
-          if (← fieldReadTree context code (objectCases := false) (objects := objects)
-              (memberNames := memberNames)) == some true then
+          -- With `fieldMembers`, also a body with `reads == some false`, which for a body that
+          -- starts with a projection means that the search leaves the whole body without holes,
+          -- with shaped members, that has object `cases` on fields projected out of parameters or
+          -- passes such fields at the parameter of a shaped member (`fields` is not empty), and
+          -- that passes no parameter to a member (`others` is empty): its shape context claims
+          -- those fields, which the candidate below without field reads does not (it claims
+          -- parameters, `memberClaims`).
+          let reads ← fieldReadTree context code (objectCases := false) (objects := objects)
+            (memberNames := memberNames)
+          if reads == some true || (fieldMembers && reads == some false && !fields.isEmpty &&
+              !members.isEmpty && others.isEmpty) then
             return some
               { discriminant := objectId, constructors := [], scalarReads := true, others, fields,
                 members, trees }

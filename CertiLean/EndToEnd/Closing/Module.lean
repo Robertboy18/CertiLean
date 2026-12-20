@@ -25,19 +25,22 @@ members of such a module (`Closing.Input`, one per C definition of one evaluatio
 * `Input.CalleeEntryReady.readyCallee` and `Input.LineCalleeReady.readyCallee` give the
   `ReadyCallee` of a member from its readiness and the body validator's `CalleeBodyReady` of its
   body over the module;
-* `moduleCallRefines_linked_at`: when each link is the function of the table body of its name, the
-  table body of a narrow conversion `UInt8.toNat`, `UInt16.toNat` or `UInt32.toNat`, or the header's
-  `lean_usize_to_nat` for `USize.toNat` and its alias `USize.toBitVec`,
-  or the body of `lean_uint64_to_nat` for `UInt64.toNat` and its alias `UInt64.toBitVec`
-  (`Header.ExternLink`), every
-  member is a `ReadyCallee` of the module at `moduleLinkedFunctions members links` in a runtime
-  interface and no member is named by an modeled extern, every member's Clight function refines its
-  body under the closed calls of the module in that runtime interface (`ModuleCallRefinesAt`, claim
-  level 1), by `moduleCallRefinesAt_of_bodiesRefine` (every module whose bodies refine,
-  `BodiesRefine`, the case of callees with join points included), whose knot is
-  `Source.closedCall_induction`;
-  `moduleCallRefines_linked` is its case at `dispatcher program` (`ModuleCallRefines`), and
-  `moduleCallRefines` its case of no link, at `moduleFunctions members`;
+* `moduleCallRefinesAt_of_members`: when every member is a `ReadyCallee` of the module or comes
+  with the refinement of its Clight function (`MemberRefines`), every member refines under the
+  closed calls of the module, in every runtime interface (claim level 1): a caller from the
+  certificates of its callees;
+* `moduleCallRefines_linked_at`, its case where every member is a `ReadyCallee`: when each link is
+  the function of the table body of its name, the table body of a narrow conversion `UInt8.toNat`,
+  `UInt16.toNat` or `UInt32.toNat`, or the header's `lean_usize_to_nat` for `USize.toNat` and its
+  alias `USize.toBitVec`, or the body of `lean_uint64_to_nat` for `UInt64.toNat` and its alias
+  `UInt64.toBitVec` (`Header.ExternLink`), every member is a `ReadyCallee` of the module at
+  `moduleLinkedFunctions members links` in a runtime interface and no member is named by a modeled
+  extern, every member's Clight function refines its body under the closed calls of the module in
+  that runtime interface (`ModuleCallRefinesAt`, claim level 1);
+  `moduleCallRefinesAt_of_bodiesRefine` is the same from `BodiesRefine` (every module whose bodies
+  refine, the case of callees with join points included), whose knot is
+  `Source.closedCall_induction`; `moduleCallRefines_linked` is the case at `dispatcher program`
+  (`ModuleCallRefines`), and `moduleCallRefines` its case of no link, at `moduleFunctions members`;
 * `ReadyCallee.execution_closed`: the call of the lowered function of a `ReadyCallee` whose module
   is ready (every declaration a `ReadyCallee`, no primitive call answered by the function map) runs
   every run of its body under the closed calls of the module, in every runtime interface, from
@@ -233,29 +236,147 @@ theorem moduleCallRefinesAt_of_bodiesRefine {input : Input} {members : List Inpu
       bound)
     execution
 
+/-- What a member `member` of the module of the inputs `members` brings to
+`moduleCallRefinesAt_of_members`, at the runtime interface `runtime`, the projection identifiers
+`projectionIds` and the function map `functions`: a `ReadyCallee` of its declaration (its body
+certified by the body validator), or the refinement of its Clight function (`ModuleCallRefinesAt`
+under the closed calls of the module) with its body, its function in the map and one C parameter
+per parameter that is not void, as a certificate of the member gives them. -/
+def MemberRefines (input : Input) (members : List Input) (runtime : Concrete.Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (functions : Name → Option Clight.Function) (member : Input) : Prop :=
+  Nonempty
+      (ReadyCallee input.programCertificate input.program runtime projectionIds
+        (members.map Input.declaration)
+        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls (members.map Input.declaration)))
+        functions member.declaration) ∨
+    (ModuleCallRefinesAt input.program runtime projectionIds (members.map Input.declaration)
+        member.function member.declaration member.code ∧
+      member.declaration.value = .code member.code ∧
+      functions member.declaration.name = some member.function ∧
+      (member.declaration.params.toList.filter fun parameter => !parameter.type.isVoid).length =
+        member.function.parameters.length)
+
 /--
-**The members of a module linked with header-table functions refine under its closed calls, in
-every runtime interface (claim level 1).**
+**The members of a module refine when each is certified or comes with its refinement, in every
+runtime interface (claim level 1).**
 
 Let `members` be inputs of C definitions whose programs and program certificates are those of
-`input` (as for inputs of one evaluation), `links` a list of extern names with Clight functions,
-each the function of the table body of its name over an injective naming, the table body of a narrow
-conversion `UInt8.toNat`, `UInt16.toNat` or `UInt32.toNat`, or the header's `lean_usize_to_nat` for
-`USize.toNat` and its alias `USize.toBitVec`,
-or the body of `lean_uint64_to_nat` for `UInt64.toNat` and its alias `UInt64.toBitVec`
-(`Header.ExternLink`), `runtime` a runtime interface
-and `projectionIds` projection identifiers, every member's declaration a `ReadyCallee` of the module
-`members.map Input.declaration` at the function map `moduleLinkedFunctions members
-links`, the runtime `runtime` at `projectionIds` and the top-half primitives with the partial
-applications at the arities of the module (`callees`), and no member named by a modeled extern
-(`notExtern`). Then for every member `member` whose declaration has the body `member.code` (`value`)
-and whose name `moduleLinkedFunctions members links` maps to its Clight function (`lookup`), that
-function refines the body under the closed calls of the module in `runtime` at `projectionIds`
-(`ModuleCallRefinesAt`): every member is an `EntriesCallee` (`ReadyCallee.entriesCallee`), so
-the closed calls refine from the arguments that the C functions take
-(`callsRefineEntries_of_entriesCallees`) and from all the arguments (`CallsRefineWith.ofEntries`),
-and the body of `member` refines from the arguments of its C definition
-(`EntriesCallee.bodyRefines`).
+`input` (as for inputs of one evaluation), `links` a list of extern names with Clight functions
+(`Header.ExternLink`: the table body of its name over an injective naming, the table body of a
+narrow conversion `UInt8.toNat`, `UInt16.toNat` or `UInt32.toNat`, the header's
+`lean_usize_to_nat` for `USize.toNat` and its alias `USize.toBitVec`, or the body of
+`lean_uint64_to_nat` for `UInt64.toNat` and its alias `UInt64.toBitVec`), `runtime` a runtime
+interface and `projectionIds` projection identifiers, no member named by a modeled extern
+(`notExtern`), and let every member be a `ReadyCallee` of the module `members.map
+Input.declaration` at the function map `moduleLinkedFunctions members links`, or come with the
+refinement of its Clight function under the closed calls of the module (`MemberRefines`). Then for
+every member `member` whose declaration has the body `member.code` (`value`) and whose name
+`moduleLinkedFunctions members links` maps to its Clight function (`lookup`), that function refines
+the body under the closed calls of the module in `runtime` at `projectionIds`
+(`ModuleCallRefinesAt`).
+
+The knot is `callsRefineWith_closeCalls` at the runs from the arguments that the C functions take:
+the body of a `ReadyCallee` refines by its framed simulation (`EntriesCallee.bodyRefines`, with
+the calls from all the arguments of `CallsRefineWith.ofEntries`), and the body of a member that
+comes with its refinement by that refinement, since a run of its body under a call relation within
+the closed calls of the module is a run under the closed calls (`Source.exec_mono`). A caller is
+certified this way by composing the refinements of its callees.
+-/
+theorem moduleCallRefinesAt_of_members {input : Input} {members : List Input}
+    (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
+    (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
+    (callees : ∀ member ∈ members,
+      MemberRefines input members runtime projectionIds (moduleLinkedFunctions members links)
+        member)
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    {member : Input} (mem : member ∈ members)
+    (value : member.declaration.value = .code member.code)
+    (lookup : moduleLinkedFunctions members links member.declaration.name = some member.function) :
+    ModuleCallRefinesAt input.program runtime projectionIds (members.map Input.declaration)
+      member.function member.declaration member.code := by
+  have undeclared : ∀ d ∈ members.map Input.declaration, d.name ∉ Source.primNames := by
+    intro d declarationMem
+    obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp declarationMem
+    exact notExtern other otherMem
+  obtain ⟨header⟩ := input.headerCertificates.2
+  have primitiveRuns :
+      CallsRefine input.program runtime projectionIds (members.map Input.declaration)
+        (moduleLinkedFunctions members links) Source.Model.prims.call := by
+    rw [moduleLinkedFunctions_eq_or]
+    exact CallsRefine.or
+      (CallsRefine.of_eq_none fun _ _ _ _ _ primitive =>
+        moduleFunctions_eq_none_of_mem_primNames notExtern
+          (Source.Model.Prim.mem_primNames primitive))
+      ((Header.callsRefine_externLinks input.programCertificate input.program rfl header runtime
+        projectionIds linked undeclared).mono fun _ _ _ _ _ call => call)
+  have lengths : ∀ d ∈ members.map Input.declaration, ∀ function,
+      moduleLinkedFunctions members links d.name = some function →
+        (d.params.toList.filter fun parameter => !parameter.type.isVoid).length =
+          function.parameters.length := by
+    intro d declarationMem function mapped
+    obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp declarationMem
+    rcases callees other otherMem with ready | ⟨-, -, otherLookup, length⟩
+    · obtain ⟨callee⟩ := ready
+      exact (callee.entriesCallee rfl).parameters_length mapped
+    · rw [← Option.some.inj (otherLookup.symm.trans mapped)]
+      exact length
+  have entries :
+      CallsRefineEntries input.program runtime projectionIds (members.map Input.declaration)
+        (moduleLinkedFunctions members links)
+        (Source.Model.prims.closeCalls (members.map Input.declaration)).call :=
+    callsRefineWith_closeCalls
+      (run := fun name => EntriesRun (ClightCallRun input.program runtime projectionIds)
+        (members.map Input.declaration) name)
+      (fun _ _ _ _ _ _ _ _ weaken entries => EntriesRun.imp entries fun _ ran => ran.mono weaken)
+      (CallsRefineWith.entries (run := ClightCallRun input.program runtime projectionIds)
+        (primsCall_outside undeclared) primitiveRuns)
+      (fun _ closed refined d declarationMem body bodyValue function mapped arguments state
+          entryState result bodyState typed bound execution => by
+        refine .inl ⟨d, declarationMem, rfl, ?_⟩
+        obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp declarationMem
+        rcases callees other otherMem with ready | ⟨given, otherValue, otherLookup, -⟩
+        · obtain ⟨callee⟩ := ready
+          exact (callee.entriesCallee rfl).bodyRefines closed
+            (CallsRefineWith.ofEntries (run := ClightCallRun input.program runtime projectionIds)
+              (fun _ _ _ _ _ _ _ length filtered ran =>
+                ClightCallRun.allArguments length filtered ran)
+              lengths refined)
+            refined body bodyValue function mapped arguments state entryState result bodyState
+            typed bound execution
+        · cases Option.some.inj (otherLookup.symm.trans mapped)
+          cases (DeclValue.code.inj (otherValue.symm.trans bodyValue) :)
+          exact given arguments state entryState result bodyState typed
+            ((Source.bindParams_withCall
+              (rt := CertiLean.Runtime.model (Source.Model.prims.withPartialApply
+                (GlobalInfo.ofDecls (members.map Input.declaration))))
+              (Source.Model.prims.closeCalls (members.map Input.declaration)).call _ _ _).trans
+              bound)
+            (Source.exec_mono closed execution))
+  have refined :=
+    CallsRefineWith.ofEntries (run := ClightCallRun input.program runtime projectionIds)
+      (fun _ _ _ _ _ _ _ length filtered ran => ClightCallRun.allArguments length filtered ran)
+      lengths entries
+  intro arguments state entryState result bodyState typed bound execution
+  rcases callees member mem with ready | ⟨given, -, -, -⟩
+  · obtain ⟨callee⟩ := ready
+    exact (callee.entriesCallee rfl).bodyRefines (fun _ _ _ _ _ call => call) refined entries
+      member.code value member.function lookup arguments state entryState result bodyState typed
+      ((Source.bindParams_withCall
+        (rt := CertiLean.Runtime.model
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls (members.map Input.declaration))))
+        (Source.Model.prims.closeCalls (members.map Input.declaration)).call _ _ _).symm.trans
+        bound)
+      execution
+  · exact given arguments state entryState result bodyState typed bound execution
+
+/--
+**The members of a module linked with header-table functions refine under its closed calls, in
+every runtime interface (claim level 1).** `moduleCallRefinesAt_of_members` when every member is a
+`ReadyCallee` of the module at the function map `moduleLinkedFunctions members links`, the runtime
+`runtime` at `projectionIds` and the top-half primitives with the partial applications at the
+arities of the module (`callees`).
 -/
 theorem moduleCallRefines_linked_at {input : Input} {members : List Input}
     (links : List (Name × Clight.Function))
@@ -274,53 +395,9 @@ theorem moduleCallRefines_linked_at {input : Input} {members : List Input}
     (value : member.declaration.value = .code member.code)
     (lookup : moduleLinkedFunctions members links member.declaration.name = some member.function) :
     ModuleCallRefinesAt input.program runtime projectionIds (members.map Input.declaration)
-      member.function member.declaration member.code := by
-  have undeclared : ∀ d ∈ members.map Input.declaration, d.name ∉ Source.primNames := by
-    intro d declarationMem
-    obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp declarationMem
-    exact notExtern other otherMem
-  have entriesCallees :
-      ∀ d ∈ members.map Input.declaration,
-        EntriesCallee input.program runtime projectionIds (members.map Input.declaration)
-          (Source.Model.prims.withPartialApply
-            (GlobalInfo.ofDecls (members.map Input.declaration)))
-          (moduleLinkedFunctions members links) d := fun d declarationMem =>
-    (Classical.choice (show Nonempty (ReadyCallee input.programCertificate
-        input.program runtime projectionIds (members.map Input.declaration)
-        (Source.Model.prims.withPartialApply
-          (GlobalInfo.ofDecls (members.map Input.declaration)))
-        (moduleLinkedFunctions members links) d) by
-      obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp declarationMem
-      exact callees other otherMem)).entriesCallee rfl
-  obtain ⟨header⟩ := input.headerCertificates.2
-  have primitiveRuns :
-      CallsRefine input.program runtime projectionIds (members.map Input.declaration)
-        (moduleLinkedFunctions members links) Source.Model.prims.call := by
-    rw [moduleLinkedFunctions_eq_or]
-    exact CallsRefine.or
-      (CallsRefine.of_eq_none fun _ _ _ _ _ primitive =>
-        moduleFunctions_eq_none_of_mem_primNames notExtern
-          (Source.Model.Prim.mem_primNames primitive))
-      ((Header.callsRefine_externLinks input.programCertificate input.program rfl header runtime
-        projectionIds linked undeclared).mono fun _ _ _ _ _ call => call)
-  have entries :=
-    callsRefineEntries_of_entriesCallees (primsCall_outside undeclared) primitiveRuns
-      entriesCallees
-  have refined :=
-    CallsRefineWith.ofEntries (run := ClightCallRun input.program runtime projectionIds)
-      (fun _ _ _ _ _ _ _ length filtered ran => ClightCallRun.allArguments length filtered ran)
-      (fun d declarationMem _ mapped => (entriesCallees d declarationMem).parameters_length mapped)
-      entries
-  intro arguments state entryState result bodyState typed bound execution
-  obtain ⟨callee⟩ := callees member mem
-  exact (callee.entriesCallee rfl).bodyRefines (fun _ _ _ _ _ call => call) refined entries
-    member.code value member.function lookup arguments state entryState result bodyState typed
-    ((Source.bindParams_withCall
-      (rt := CertiLean.Runtime.model
-        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls (members.map Input.declaration))))
-      (Source.Model.prims.closeCalls (members.map Input.declaration)).call _ _ _).symm.trans
-      bound)
-    execution
+      member.function member.declaration member.code :=
+  moduleCallRefinesAt_of_members links linked runtime projectionIds
+    (fun other otherMem => .inl (callees other otherMem)) notExtern mem value lookup
 
 /--
 **The members of a module linked with header-table functions refine under its closed calls

@@ -601,8 +601,8 @@ theorem DecrementReady.of_ownedLocalsCovered {frame : List CertiLean.Runtime.Val
     rcases kind' with uncounted' | ⟨references', objectFields', usizeFields', scalarBytes',
       single', payload'⟩
     · exact .inl uncounted'
-    · refine .inr
-        ⟨references', single', .inl ⟨objectFields', usizeFields', scalarBytes', payload'⟩, ?_⟩
+    · refine .inr (.inr
+        ⟨references', single', .inl ⟨objectFields', usizeFields', scalarBytes', payload'⟩, ?_⟩)
       have cover := ready.covers reached object' references' lookup' (by rw [single']; rfl)
       have edges := source.heapRefs_le_heapOwnedCount reached
       have roots : [CertiLean.Runtime.Value.heap address].count (.heap reached) ≤

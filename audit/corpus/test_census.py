@@ -13,6 +13,13 @@ class CensusTest(unittest.TestCase):
         row = census.report_row("M", {"name": "f", "status": "certified", "claim": "unclassified"})
         self.assertEqual((row.status, row.labels, row.reason), ("premise", (), "unclassified"))
 
+    def test_assumed(self):
+        row = census.report_row("M", {"name": "f", "status": "certified", "assumptions": ["A.callee"]})
+        self.assertEqual((row.status, row.labels), ("assumed", ("A.callee",)))
+        row = census.report_row("M", {"name": "g", "status": "certified", "assumptions": ["A.callee"],
+                                      "premises": ["CountsReady entry"]})
+        self.assertEqual((row.status, row.labels), ("premise", ("CountsReady entry",)))
+
     def test_report(self):
         call = {"body": "f", "class": "otherModuleCall", "node": "let x := A.«has space» a"}
         entries = [

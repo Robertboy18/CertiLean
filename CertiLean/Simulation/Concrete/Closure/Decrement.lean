@@ -12,11 +12,12 @@ import CertiLean.Simulation.Concrete.Heap.CountedCascade
 * `LocatedEntryRelation.closureDecRecursive`: a non-final decrement `dec x 1 false false none` on
   an object whose count is above 1 at every state with the fact, in front of a body with a
   `ClosureCountedRecursive` simulation, at every code map: `countedDecRecursiveWith`
-  (`Heap/CountedCascade.lean`) at the closure heap relation, which the count write and the rest of
-  the call keep (`EmbeddedClosureHeapRelation.keepsDecrement`, `.keepsPreserveTarget`).
-* `LocatedEntryRelation.closureDecCascadeRecursive`: the final decrement of an object of count 1
-  whose worklist is `ReleaseReady`, with the cascade of `lean_del_core`, in front of such a body:
-  `countedDecCascadeRecursiveWith` (`Heap/CountedCascade.lean`) at the closure heap relation,
+  (`Heap/CountedDecCascade.lean`) at the closure heap relation, which the count write and the rest
+  of the call keep (`EmbeddedClosureHeapRelation.keepsDecrement`, `.keepsPreserveTarget`).
+* `LocatedEntryRelation.closureDecCascadeRecursive`: the decrement on the cold path, of an object
+  of count 1 whose worklist is `ReleaseReady`, with the cascade of `lean_del_core`, or of a stuck
+  object, which it keeps, in front of such a body:
+  `countedDecCascadeRecursiveWith` (`Heap/CountedDecCascade.lean`) at the closure heap relation,
   which the cascade keeps (`EmbeddedClosureHeapRelation.keepsDecrement`, `.keepsRelease`,
   `.keepsPreserveTarget`).
 * `LocatedEntryRelation.closureDecLocalsRecursive`: the decrement on `LocalsReady` owned locals,
@@ -128,7 +129,8 @@ theorem closureDecRecursive
 **A final decrement in front of closure applications.** `countedDecCascadeRecursiveWith` at the
 further entry premise of `ClosureCountedRecursive`, for every code map `code`: a nonpersistent
 single decrement `dec x 1 false false none` where at every state with `fact` the value of `x` is an
-object of single-threaded count 1 whose worklist is `ReleaseReady` (`ready`), followed by a body
+object of single-threaded count 1 whose worklist is `ReleaseReady` or of stuck count (`ready`),
+followed by a body
 with a `ClosureCountedRecursive` simulation at the fact `nextFact`, has one at `fact` when every
 source release of that object from a state with `fact` reaches `nextFact` (`transport`). The
 closure blocks carry over the cascade of `lean_del_core`, which writes counts and frees blocks of
@@ -146,8 +148,9 @@ theorem closureDecCascadeRecursive
         fact source → source.read objectId = some (.heap address) →
           ∃ object,
             source.heap address = some object ∧
-              object.header.references = .singleThreaded 1 ∧
-              CertiLean.Runtime.ReleaseReady source [.heap address])
+              (object.header.references = .stuck ∨
+                object.header.references = .singleThreaded 1 ∧
+                  CertiLean.Runtime.ReleaseReady source [.heap address]))
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
     (release :
@@ -187,9 +190,10 @@ theorem closureDecCascadeRecursive
 `countedDecLocalsRecursiveWith` at the further entry premise of `ClosureCountedRecursive`, for
 every code map `code`: a nonpersistent single decrement `dec x 1 false false none` where every
 state with `fact` has the owned locals `x :: owned` `LocalsReady` on a heap below its frontier
-(`ready`) and binds `x`, if to a heap object, to a single-threaded one (`single`), followed by a
-body with a `ClosureCountedRecursive` simulation at `nextFact`, has one at `fact`. The count
-decides the branch at run time (the store of `rc - 1` above 1, the cascade at 1); the closure
+(`ready`) and binds `x`, if to a heap object, to a single-threaded or stuck one (`single`),
+followed by a body with a `ClosureCountedRecursive` simulation at `nextFact`, has one at `fact`.
+The count decides the branch at run time (the store of `rc - 1` above 1, the cascade at 1, the
+retained object at a stuck count); the closure
 blocks carry over both (`EmbeddedClosureHeapRelation.keepsDecrement`, `.keepsRelease`,
 `.keepsPreserveTarget`). The other premises are those of `countedDecLocalsRecursive`.
 -/
@@ -206,9 +210,8 @@ theorem closureDecLocalsRecursive
     (single :
       ∀ {source : Runtime.State} {address : SourceAddress},
         fact source → source.read objectId = some (.heap address) →
-          ∃ object references,
-            source.heap address = some object ∧
-              object.header.references = .singleThreaded references)
+          ∃ object,
+            source.heap address = some object ∧ object.header.references.SingleOrStuck)
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
     (release :

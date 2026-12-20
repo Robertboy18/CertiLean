@@ -34,12 +34,24 @@ emitted allocations that consume the references they store:
 * `InitialLayout program trees state values`: the layout starts at the source state of the initial
   world of the program's initial memory; `InitialLayout.argumentsReady`: its values are
   `ArgumentsReady` at its state, for every program and list of trees that fit;
+* `State.ExtendsBelow`, `ArgumentTree.layoutAll_extends`, `ArgumentTree.layoutAll_field`: the
+  layout keeps every address below the frontier it starts from, and the value at a position of a
+  layout is the value of the layout of the tree there, kept by the later allocations;
+  `ArgumentTree.Spine`, `ArgumentTree.Spine.layout`: a tree of boxed scalars below `2 ^ 32` and
+  constructors whose fields at given positions are again such trees lays out to a spine value
+  (`SpineConstructors`), for every state;
+* `ParametersSpineTrees`, `ParametersSpineTrees.layout`, `InitialLayout.parametersSpines`: when
+  the argument of each spine parameter is the value of such a tree of a layout, the arguments
+  meet `ParametersSpines` at its state, for every start state (the initial one included), list of
+  trees and spines;
 * `ModuleEntryClosureOwnedRootsRefines`, `ModuleEntryClosureSpinesRootsRefines`: the claims at
   reached memories and, at every source run that meets the tag, sharing (and spine) and typing
   premises, the call from every reached memory when the kept arguments are roots
   (`ClosureRootsRun`), and the call from every memory reached with the source state of an initial
   layout when the kept arguments are its values (`ClosureReachedRun`), with no premise
-  `ArgumentsReady` in either; `….rootsRefines` derive them from the claims at reached memories,
+  `ArgumentsReady` in either; the spine claim also that call with no premise `ParametersSpines`
+  when the arguments of the spine parameters are spine trees of the layout
+  (`ParametersSpineTrees`); `….rootsRefines` derive them from the claims at reached memories,
   for every program, function and body.
 
 Increments are not steps: an argument that the caller passes while it still holds another name of
@@ -78,7 +90,7 @@ theorem ReleaseReady.allocateClosure {state : State} {worklist fixedArgs : List 
       rcases List.mem_cons.mp member with same | inWorklist
       · exact .inl (Value.heap.inj same)
       · exact .inr (.root (List.mem_append_right _ inWorklist))
-    | @field holder target holderObject _ _ _ _ _ holderLookup holderSingle holderPayload member
+    | @field holder target holderObject _ _ _ _ holderLookup holderSingle holderPayload member
         reaches =>
       by_cases same : holder = state.next
       · subst same
@@ -90,7 +102,7 @@ theorem ReleaseReady.allocateClosure {state : State} {worklist fixedArgs : List 
         rcases reaches with equal | reached
         · exact absurd equal same
         · exact .inr (.field reached lookup holderSingle holderPayload member)
-    | @closureField holder target holderObject _ _ _ _ _ holderLookup holderSingle holderPayload
+    | @closureField holder target holderObject _ _ _ _ holderLookup holderSingle holderPayload
         member reaches =>
       by_cases same : holder = state.next
       · subst same
@@ -113,7 +125,8 @@ theorem ReleaseReady.allocateClosure {state : State} {worklist fixedArgs : List 
   intro target reaches
   rcases reachesOf reaches with rfl | reached
   · refine ⟨HeapObject.initialClosure function arity fixedArgs,
-      State.allocateClosure_lookup .., .inr ⟨1, rfl, .inr (.inl ⟨rfl, _, _, _, rfl, fit⟩), ?_⟩⟩
+      State.allocateClosure_lookup ..,
+      .inr (.inr ⟨1, rfl, .inr (.inl ⟨rfl, _, _, _, rfl, fit⟩), ?_⟩)⟩
     have inWorklist := List.count_eq_zero.mpr
       (notNamed (values := worklist) fun _ member => List.mem_append_right _ member)
     have inFields := List.count_eq_zero.mpr
@@ -124,7 +137,7 @@ theorem ReleaseReady.allocateClosure {state : State} {worklist fixedArgs : List 
   · obtain ⟨object, lookup, counted⟩ := ready target reached
     have different : target ≠ state.next := Nat.ne_of_lt (bounded _ _ lookup)
     refine ⟨object, by simp [State.allocateClosure, State.allocate, Heap.insert, different,
-      lookup], counted.imp id fun ⟨references, single, cascades, bound⟩ =>
+      lookup], counted.imp id <| Or.imp id fun ⟨references, single, cascades, bound⟩ =>
         ⟨references, single, cascades, ?_⟩⟩
     have once : (Value.heap state.next :: worklist).count (.heap target) =
         worklist.count (.heap target) := by
@@ -134,8 +147,8 @@ theorem ReleaseReady.allocateClosure {state : State} {worklist fixedArgs : List 
     omega
 
 /-- `ArgumentsReady` after the allocation of a constructor whose object fields leave the values:
-the fresh object, of count 1, takes their place, and the heap stays single-threaded, below its
-frontier, with fields below it. -/
+the fresh object, of count 1, takes their place, and the heap stays single-threaded or saturated,
+below its frontier, with fields below it. -/
 theorem ArgumentsReady.allocateConstructor {closures : Bool} {state : State}
     {rest objectFields : List Value} {info : Lean.Compiler.LCNF.CtorInfo}
     (ready : ArgumentsReady (objectFields ++ rest) state closures) :
@@ -154,7 +167,7 @@ theorem ArgumentsReady.allocateConstructor {closures : Bool} {state : State}
     · subst fresh
       simp only [State.allocateConstructor_lookup, Option.some.injEq] at lookup
       subst lookup
-      exact ⟨1, rfl⟩
+      exact .inr ⟨1, rfl⟩
     · simp only [State.allocateConstructor, State.allocate, Heap.insert_other _ _ _ _ fresh]
         at lookup
       exact single _ _ lookup
@@ -163,7 +176,8 @@ theorem ArgumentsReady.allocateConstructor {closures : Bool} {state : State}
 
 /-- `ArgumentsReady` after the allocation of a closure, with closures in the release cascade,
 whose fewer than `2 ^ 16` fixed arguments leave the values: the fresh closure, of count 1, takes
-their place, and the heap stays single-threaded, below its frontier, with fields below it. -/
+their place, and the heap stays single-threaded or saturated, below its frontier, with fields below
+it. -/
 theorem ArgumentsReady.allocateClosure {state : State} {rest fixedArgs : List Value}
     {function : Lean.Name} {arity : Nat} (ready : ArgumentsReady (fixedArgs ++ rest) state true)
     (fit : fixedArgs.length < 2 ^ 16) :
@@ -184,7 +198,7 @@ theorem ArgumentsReady.allocateClosure {state : State} {rest fixedArgs : List Va
     · subst fresh
       simp only [State.allocateClosure_lookup, Option.some.injEq] at lookup
       subst lookup
-      exact ⟨1, rfl⟩
+      exact .inr ⟨1, rfl⟩
     · simp only [State.allocateClosure, State.allocate, Heap.insert_other _ _ _ _ fresh]
         at lookup
       exact single _ _ lookup
@@ -298,6 +312,81 @@ theorem ArgumentTree.layoutAll_argumentsReady {closures : Bool} {trees : List Ar
   have all := ArgumentTree.layoutAll_ready trees
     (fun tree member => ArgumentTree.layout_ready (fits tree member)) state [] ready
   rwa [List.append_nil] at all
+
+/-- An allocation sequence preserves the old addresses below its starting frontier. -/
+def State.ExtendsBelow (after before : State) : Prop :=
+  before.next ≤ after.next ∧ ∀ a, a < before.next → after.heap a = before.heap a
+
+/-- Two successive sequences preserve every address below the first frontier. -/
+theorem State.ExtendsBelow.trans {s t u : State} (h : t.ExtendsBelow s)
+    (k : u.ExtendsBelow t) : u.ExtendsBelow s :=
+  ⟨Nat.le_trans h.1 k.1, fun a ha =>
+    (k.2 a (Nat.lt_of_lt_of_le ha h.1)).trans (h.2 a ha)⟩
+
+/-- A single allocation writes only at the frontier. -/
+theorem State.ExtendsBelow.allocate (s : State) (obj : HeapObject) :
+    (s.allocate obj).1.ExtendsBelow s :=
+  ⟨Nat.le_succ _, fun a ha => by simp [State.allocate, Heap.insert, Nat.ne_of_lt ha]⟩
+
+mutual
+/-- The allocation of a tree keeps all earlier allocations. -/
+theorem ArgumentTree.layout_extends (s : State) (tree : ArgumentTree) :
+    (tree.layout s).1.ExtendsBelow s := by
+  cases tree with
+  | tagged => exact ⟨Nat.le_refl _, fun _ _ => rfl⟩
+  | ctor info fields =>
+    exact (layoutAll_extends s fields).trans (.allocate _ _)
+  | closure fn arity fixed =>
+    exact (layoutAll_extends s fixed).trans (.allocate _ _)
+
+/-- The same property for a list of fields. -/
+theorem ArgumentTree.layoutAll_extends (s : State) (trees : List ArgumentTree) :
+    (layoutAll s trees).1.ExtendsBelow s := by
+  cases trees with
+  | nil => exact ⟨Nat.le_refl _, fun _ _ => rfl⟩
+  | cons tree trees =>
+    exact (tree.layout_extends s).trans (layoutAll_extends _ trees)
+end
+
+/-- Locate the allocation of one field in a list. All later allocations start
+above the frontier of that field. -/
+theorem ArgumentTree.layoutAll_field
+    (fields : List ArgumentTree) (s : State) {index : Nat} {v : Value}
+    (read : (ArgumentTree.layoutAll s fields).2[index]? = some v) :
+    ∃ field before, fields[index]? = some field ∧ (ArgumentTree.layout before field).2 = v ∧
+      (ArgumentTree.layoutAll s fields).1.ExtendsBelow (ArgumentTree.layout before field).1 := by
+  induction fields generalizing index s with
+  | nil => simp [ArgumentTree.layoutAll] at read
+  | cons x xs ih =>
+    cases index with
+    | zero => exact ⟨x, s, rfl, Option.some.inj read, ArgumentTree.layoutAll_extends _ _⟩
+    | succ index => exact ih (x.layout s).1 (index := index) read
+
+/-- A spine follows only the selected fields, stopping at a bounded tag
+or a constructor with no such field. -/
+inductive ArgumentTree.Spine (indices : List Nat) : ArgumentTree → Prop where
+  | tagged (n : Nat) (fits : n < UInt32.size) : ArgumentTree.Spine indices (.tagged n)
+  | ctor (info : Lean.Compiler.LCNF.CtorInfo) (fields : List ArgumentTree)
+      (children : ∀ i ∈ indices, ∀ child, fields[i]? = some child →
+        ArgumentTree.Spine indices child) :
+      ArgumentTree.Spine indices (.ctor info fields)
+
+open CertiLean.CompCert.V318.Concrete.Runtime (SpineConstructors) in
+/-- A structural spine is a heap spine, even after allocating later siblings. -/
+theorem ArgumentTree.Spine.layout {indices : List Nat} {tree : ArgumentTree}
+    (h : tree.Spine indices) (s : State) {t : State} (later : t.ExtendsBelow (tree.layout s).1) :
+    SpineConstructors indices t (tree.layout s).2 := by
+  induction h generalizing s with
+  | tagged n fits => exact .tagged n fits
+  | ctor info fields _ ih =>
+    let base := (ArgumentTree.layoutAll s fields).1
+    let values := (ArgumentTree.layoutAll s fields).2
+    refine .heap base.next (HeapObject.initialConstructor info values) ?_ values _ _ rfl ?_
+    · rw [later.2 base.next (Nat.lt_succ_self _)]
+      exact base.allocateConstructor_lookup _ _
+    · intro i selected v atIndex
+      obtain ⟨child, start, pos, rfl, rest⟩ := ArgumentTree.layoutAll_field fields s atIndex
+      exact ih i selected child pos start (rest.trans ((State.ExtendsBelow.allocate _ _).trans later))
 
 end CertiLean.Runtime
 
@@ -430,7 +519,7 @@ theorem ClosureRootsReached.argumentsReady
     (reached : ClosureRootsReached program code closures allocation state memory roots) :
     CertiLean.Runtime.ArgumentsReady roots state closures :=
   ⟨reached.releaseReady, reached.entry.singleThreaded_below.2,
-    reached.entry.singleThreaded_below.1, reached.entry.fieldsBelowNext⟩
+    reached.entry.singleThreaded_below.1.singleOrStuck, reached.entry.fieldsBelowNext⟩
 
 /-- **A constructor object can be allocated from every roots.** From every `ClosureRootsReached`
 with the object fields at the front of the roots, the memory of the emitted `lean_alloc_ctor` and
@@ -516,6 +605,54 @@ theorem InitialLayout.argumentsReady {program : CheckedProgram}
         fun _ member => nomatch member)
   rw [laid] at ready
   exact ready
+
+/-- `ParametersSpineTrees spines trees values parameters arguments`: the argument of each parameter
+with a spine in `spines` is the value at some position of `values`, the values of the layout of
+`trees`, whose tree at that position is a spine tree at the positions of that spine
+(`CertiLean.Runtime.ArgumentTree.Spine`): the caller builds it as a boxed scalar below `2 ^ 32` or
+a constructor object whose fields at those positions, where it has them, are again built so. -/
+def ParametersSpineTrees (spines : List (FVarId × List Nat))
+    (trees : List CertiLean.Runtime.ArgumentTree) (values : List CertiLean.Runtime.Value)
+    (parameters : List (Param .impure)) (arguments : List CertiLean.Runtime.Value) : Prop :=
+  ∀ parameter argument, (parameter, argument) ∈ parameters.zip arguments →
+    ∀ indices, (parameter.fvarId, indices) ∈ spines →
+      ∃ (index : Nat) (tree : CertiLean.Runtime.ArgumentTree), trees[index]? = some tree ∧
+        values[index]? = some argument ∧ tree.Spine indices
+
+/-- **Spine trees lay out spine values.** When the argument of each spine parameter is the value
+of a spine tree among `trees` (`ParametersSpineTrees`), the arguments meet `ParametersSpines` at
+the state after the layout of `trees`: the layout of that tree is a spine value that the later
+allocations keep (`ArgumentTree.layoutAll_field`, `ArgumentTree.Spine.layout`). For every state,
+list of trees and spines. -/
+theorem ParametersSpineTrees.layout {trees : List CertiLean.Runtime.ArgumentTree}
+    {spines : List (FVarId × List Nat)} {parameters : List (Param .impure)}
+    {arguments : List CertiLean.Runtime.Value} (start : CertiLean.Runtime.State)
+    (spined : ParametersSpineTrees spines trees
+      (CertiLean.Runtime.ArgumentTree.layoutAll start trees).2 parameters arguments) :
+    ParametersSpines spines (CertiLean.Runtime.ArgumentTree.layoutAll start trees).1 parameters
+      arguments := by
+  intro parameter argument member indices selected
+  obtain ⟨index, tree, found, valued, spine⟩ := spined parameter argument member indices selected
+  obtain ⟨field, before, position, rfl, later⟩ :=
+    CertiLean.Runtime.ArgumentTree.layoutAll_field trees start valued
+  cases found.symm.trans position
+  exact spine.layout before later
+
+/-- **Spine trees laid out from the initial memory are spine values.** When the kept arguments are
+laid out from the initial memory of `program` (`InitialLayout`) and the argument of each spine
+parameter is the value of a spine tree among them (`ParametersSpineTrees`), the arguments meet
+`ParametersSpines` at the state after the layout (`ParametersSpineTrees.layout`). For every
+program, list of trees and spines. -/
+theorem InitialLayout.parametersSpines {program : CheckedProgram}
+    {trees : List CertiLean.Runtime.ArgumentTree} {state : CertiLean.Runtime.State}
+    {values : List CertiLean.Runtime.Value} {spines : List (FVarId × List Nat)}
+    {parameters : List (Param .impure)} {arguments : List CertiLean.Runtime.Value}
+    (layout : InitialLayout program trees state values)
+    (spined : ParametersSpineTrees spines trees values parameters arguments) :
+    ParametersSpines spines state parameters arguments := by
+  obtain ⟨_, _, _, _, _, _, laid⟩ := layout
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj laid
+  exact ParametersSpineTrees.layout _ spined
 
 end Roots
 
@@ -622,7 +759,9 @@ placements and constructor objects whenever the source state and the kept argume
 roots by emitted allocations (`ClosureRootsRun`), with no further premise on the heap of the source
 state; and, at every such run whose kept arguments are the values of a layout of argument trees
 that fit from the program's initial memory (`InitialLayout`), the call from every memory reached
-with the source state of that layout (`ClosureReachedRun`), with no premise on the kept arguments.
+with the source state of that layout (`ClosureReachedRun`), with no premise on the kept arguments;
+and the same call with no spine premise when the argument of each spine parameter is the value of a
+spine tree of that layout (`ParametersSpineTrees`).
 -/
 def ModuleEntryClosureSpinesRootsRefines (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -654,7 +793,7 @@ def ModuleEntryClosureSpinesRootsRefines (program : CheckedProgram)
         (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
         (keptArguments keep declaration.params.toList arguments) state
         (Source.Model.leave state bodyState) result) ∧
-    ∀ (trees : List CertiLean.Runtime.ArgumentTree), (∀ tree ∈ trees, tree.Fits closures) →
+    (∀ (trees : List CertiLean.Runtime.ArgumentTree), (∀ tree ∈ trees, tree.Fits closures) →
     ∀ state values, InitialLayout program trees state values →
     ∀ arguments entryState result bodyState,
       keptArguments keep declaration.params.toList arguments = values →
@@ -663,6 +802,27 @@ def ModuleEntryClosureSpinesRootsRefines (program : CheckedProgram)
       CertiLean.Runtime.SharedValues (keptArguments shared declaration.params.toList arguments)
           state →
       ParametersSpines spines state declaration.params.toList arguments →
+      ParametersTyped declaration.params.toList arguments →
+      bindParams
+          (CertiLean.Runtime.model
+            ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+          declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+      Exec
+          (CertiLean.Runtime.model
+            ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+          .empty entryState body (.returned result bodyState) →
+      ClosureReachedRun program runtime projectionIds code function
+        (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
+        state (Source.Model.leave state bodyState) result) ∧
+    ∀ (trees : List CertiLean.Runtime.ArgumentTree), (∀ tree ∈ trees, tree.Fits closures) →
+    ∀ state values, InitialLayout program trees state values →
+    ∀ arguments entryState result bodyState,
+      keptArguments keep declaration.params.toList arguments = values →
+      (∀ value ∈ keptArguments tagged declaration.params.toList arguments,
+        ObjectTagDiscriminant state value) →
+      CertiLean.Runtime.SharedValues (keptArguments shared declaration.params.toList arguments)
+          state →
+      ParametersSpineTrees spines trees values declaration.params.toList arguments →
       ParametersTyped declaration.params.toList arguments →
       bindParams
           (CertiLean.Runtime.model
@@ -705,7 +865,8 @@ theorem ModuleEntryClosureOwnedReachedRefines.rootsRefines
 /-- **The spine closure claim at roots.** Every spine closure claim at reached memories gives the
 claim at kept arguments held as roots, with no `ArgumentsReady` premise there, by
 `ClosureRootsRun.of_ready`, and at kept arguments laid out from the initial memory, by
-`InitialLayout.argumentsReady`. For every program, function and body. -/
+`InitialLayout.argumentsReady`, there with no `ParametersSpines` premise at spine trees, by
+`InitialLayout.parametersSpines`. For every program, function and body. -/
 theorem ModuleEntryClosureSpinesReachedRefines.rootsRefines
     (refines : ModuleEntryClosureSpinesReachedRefines program runtime projectionIds globals P
       function declaration body code keep tagged shared spines room closures applyClosure) :
@@ -716,7 +877,10 @@ theorem ModuleEntryClosureSpinesReachedRefines.rootsRefines
       refines.2 _ _ _ _ _ ready tags sharedValues spined typed bound execution,
     fun _ fits _ _ layout _ _ _ _ kept tags sharedValues spined typed bound execution =>
       refines.2 _ _ _ _ _ (kept ▸ layout.argumentsReady fits) tags sharedValues spined typed
-        bound execution⟩
+        bound execution,
+    fun _ fits _ _ layout _ _ _ _ kept tags sharedValues spined typed bound execution =>
+      refines.2 _ _ _ _ _ (kept ▸ layout.argumentsReady fits) tags sharedValues
+        (layout.parametersSpines spined) typed bound execution⟩
 
 end Claims
 

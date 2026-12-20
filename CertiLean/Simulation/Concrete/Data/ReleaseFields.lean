@@ -12,9 +12,9 @@ import CertiLean.Simulation.Concrete.Data.Decrement
 
 When `lean_del_core` frees a constructor, it runs `dec` on each object field. This module pairs
 that pass with the source release in the case where every field stays alive: the fields are
-`KeptFields` (`Runtime.RefCount.KeptFields`), so every heap object they name is uncounted or
-has a single-threaded count above the number of times they name it, and the source release of
-the fields decrements each such object and frees none.
+`KeptFields` (`Runtime.RefCount.KeptFields`), so every heap object they name is uncounted,
+saturated (`dec` leaves both alone), or has a single-threaded count above the number of times
+they name it, and the source release of the fields decrements each such object and frees none.
 
 * `AllocationStateRelation.objectFieldLoad`: the field words that the pass reads, from the
   constructor relation.
@@ -226,7 +226,7 @@ theorem exists_fieldDrops
               obtain ⟨found, foundLookup, counted⟩ := kept fieldAddress (List.mem_cons_self ..)
               obtain rfl : fieldObject = found :=
                 Option.some.inj (sourceLookup.symm.trans foundLookup)
-              rcases counted with uncounted | ⟨references', single, below⟩
+              rcases counted with uncounted | stuck | ⟨references', single, below⟩
               · rw [uncounted] at decrement encodes
                 simp only [CertiLean.Runtime.RefCount.decrementNonfinal,
                   Option.some.injEq] at decrement
@@ -249,6 +249,30 @@ theorem exists_fieldDrops
                     .next (by rw [← preservation.load valid]; exact load) fresh
                       (.neverFreed (count.of_preservesExistingBlocks fieldValid preservation)
                         (by decide) (by decide) (by decide))
+                      innerFieldDrops, rest⟩
+              · rw [stuck] at decrement encodes
+                simp only [CertiLean.Runtime.RefCount.decrementNonfinal,
+                  Option.some.injEq] at decrement
+                subst decrement
+                obtain ⟨notAbove, notOne, -, frozen⟩ :=
+                  CertiLean.Runtime.RcModel.isDropStopped_frozen encodes
+                rw [← stuck, CertiLean.Runtime.State.replaceObject_withReferences_self
+                  fieldLookup] at rest
+                obtain ⟨kept', dropped, drops, laterRelation, laterCounts, laterKeeps, laterAbove,
+                    agree, frame, keptLookup, keptReads, laterEq, innerDrops⟩ :=
+                  exists_fieldDrops payload tail tailEq relation counts above lookup kept.tail
+                    rest
+                refine ⟨kept', dropped,
+                  .next load fresh (.neverFreed count notAbove notOne frozen) drops,
+                  laterRelation, laterCounts, laterKeeps, laterAbove.mono (fun _ => ?_), agree,
+                  frame, keptLookup, keptReads, laterEq, fun inner preservation => ?_⟩
+                · show _ - (1 + _) ≤ _
+                  omega
+                · obtain ⟨innerDropped, innerFieldDrops, rest⟩ := innerDrops inner preservation
+                  exact ⟨innerDropped,
+                    .next (by rw [← preservation.load valid]; exact load) fresh
+                      (.neverFreed (count.of_preservesExistingBlocks fieldValid preservation)
+                        notAbove notOne frozen)
                       innerFieldDrops, rest⟩
               · rw [single] at encodes
                 rw [List.countP_cons] at below
@@ -322,8 +346,10 @@ theorem exists_fieldDrops
               obtain ⟨found, foundLookup, counted⟩ := kept fieldAddress (List.mem_cons_self ..)
               obtain rfl : fieldObject = found :=
                 Option.some.inj (sourceLookup.symm.trans foundLookup)
-              rcases counted with uncounted | ⟨references', single, below⟩
+              rcases counted with uncounted | stuck | ⟨references', single, below⟩
               · rw [uncounted] at finalCount
+                cases finalCount
+              · rw [stuck] at finalCount
                 cases finalCount
               · rw [single] at finalCount
                 cases finalCount

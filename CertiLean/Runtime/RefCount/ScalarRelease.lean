@@ -26,7 +26,7 @@ theorem ReleaseReady.of_scalarRoots {s : State} {args : List Value}
         rw [h] at payload <;> contradiction
     | arrayElement impossible => contradiction
   obtain ⟨o, k, n, found, scalar, count, bound⟩ := roots b root
-  exact ⟨o, found, .inr ⟨n, count, .inr (.inr (.inr (.inl ⟨rfl, k, scalar⟩))), bound⟩⟩
+  exact ⟨o, found, .inr (.inr ⟨n, count, .inr (.inr (.inr (.inl ⟨rfl, k, scalar⟩))), bound⟩)⟩
 
 /-- A string or scalar array contains no references to follow. With no
 incoming references counted by `heapRefs`, its final owner can release it. -/
@@ -50,26 +50,38 @@ theorem SynchronousRelease.scalarLast {s : State} {a : Address} {o : HeapObject}
 
 /-- Each owned root contributes a reference in addition to those from
 constructor fields and captured arguments. This bound works for every
-payload allowed by the ownership invariant. -/
-theorem OwnedLocalsReady.rootBudget {closures bigs scalars : Bool}
+payload allowed by the ownership invariant; a saturated root has no bound. -/
+theorem OwnedLocalsReady.rootBudgetOrStuck {closures bigs scalars : Bool}
     {owned borrowed : List Lean.FVarId} {s : State} {id : Lean.FVarId} {a : Address}
     (ready : OwnedLocalsReady owned borrowed s closures bigs scalars)
     (member : id ∈ owned) (read : s.read id = some (.heap a)) :
-    ∃ o n, s.heap a = some o ∧ o.header.references = .singleThreaded (n + 1) ∧
-      s.heapRefs a ≤ n := by
-  obtain ⟨o, count, found, refs⟩ := ready.single member read
+    ∃ o, s.heap a = some o ∧ (o.header.references = .stuck ∨
+      ∃ n, o.header.references = .singleThreaded (n + 1) ∧ s.heapRefs a ≤ n) := by
+  obtain ⟨o, found, refs⟩ := ready.singleOrStuck member read
   obtain ⟨obj, lookup, budget⟩ :=
     ready.1.releaseReady member read a (.root (.head _))
   rw [found] at lookup
   cases Option.some.inj lookup
-  rcases budget with persistent | ⟨m, single, _, bound⟩
-  · rw [refs] at persistent
-    contradiction
-  rw [refs] at single
-  cases single
+  refine ⟨o, found, ?_⟩
+  rcases budget with persistent | stuck | ⟨m, single, _, bound⟩
+  · rcases refs with h | ⟨_, h⟩ <;> rw [persistent] at h <;> cases h
+  · exact .inl stuck
   rw [List.count_singleton_self] at bound
-  cases count with
+  cases m with
   | zero => omega
-  | succ n => exact ⟨o, n, found, refs, by omega⟩
+  | succ n => exact .inr ⟨n, single, by omega⟩
+
+/-- On a heap of single-threaded objects, each owned root has a single-threaded count `n + 1`
+with at most `n` references from constructor fields and captured arguments. -/
+theorem OwnedLocalsReady.rootBudget {closures bigs scalars : Bool}
+    {owned borrowed : List Lean.FVarId} {s : State} {id : Lean.FVarId} {a : Address}
+    (ready : OwnedLocalsReady owned borrowed s closures bigs scalars)
+    (strict : s.SingleThreadedHeap) (member : id ∈ owned) (read : s.read id = some (.heap a)) :
+    ∃ o n, s.heap a = some o ∧ o.header.references = .singleThreaded (n + 1) ∧
+      s.heapRefs a ≤ n := by
+  obtain ⟨o, found, stuck | ⟨n, single, bound⟩⟩ := ready.rootBudgetOrStuck member read
+  · obtain ⟨_, counted⟩ := strict a o found
+    nomatch stuck.symm.trans counted
+  · exact ⟨o, n, found, single, bound⟩
 
 end CertiLean.Runtime

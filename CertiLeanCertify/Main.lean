@@ -1675,12 +1675,11 @@ def run (arguments : Arguments) : IO UInt32 := do
         unless info.type.isAppOfArity ``Scale.WarmTotal 9 do return none
         return some theoremName
       | _, _ => none
-    let statements? ← if arguments.statements then do
-      match verdict with
-      | .rejected _ => pure none
+    -- The claims that the verdict lists, with their roles in the report.
+    let roles : List (String × Name) := match verdict with
+      | .rejected _ => []
       | .certified certified =>
-        let some env := certifying | throw <| IO.userError s!"{name}: no certifying environment"
-        let roles := [(certified.kind.text, certified.refines)] ++
+        [(certified.kind.text, certified.refines)] ++
           reached?.toList.map ("reached", ·) ++
           certified.returns?.toList.map ("returns", ·) ++
           certified.returnsAtCalls?.toList.map ("returnsAtCalls", ·) ++
@@ -1691,6 +1690,11 @@ def run (arguments : Arguments) : IO UInt32 := do
           initialClaim?.toList.map (fun row => ("initial", row.1)) ++
           reachedInitial?.toList.map (fun row => ("reachedInitial", row.1)) ++
           headerRow?.toList.map (fun row => ("headerRow", row.2.1))
+    let statements? ← if arguments.statements then do
+      match verdict with
+      | .rejected _ => pure none
+      | .certified _ =>
+        let some env := certifying | throw <| IO.userError s!"{name}: no certifying environment"
         let (rows, _) ← context.run env <| roles.eraseDups.toArray.mapM fun (role, thm) =>
           liftM (Statement.observe role thm)
         pure (some rows)
@@ -1706,6 +1710,16 @@ def run (arguments : Arguments) : IO UInt32 := do
         bridge? := BridgeComparison.ofVerdict? verdict ((← adapted.get).contains name)
           (linked := !linked.isEmpty),
         others, linked, csimp, domains, premises, classified, level1Scope, reachedMemories?, reached?, coldClaim?, initialClaim?,
+        -- The assumptions of every claim that the verdict lists and of every theorem that the
+        -- certification generated (`generatedNames`: the grafted claims of a second decision
+        -- included).
+        assumptions := match verdict, certifying with
+          | .certified certified, some env =>
+            let claims := roles.map (·.2) ++ (generatedNames name certified.kernelHeartbeats).toList
+            let types := claims.eraseDups.filterMap fun n => (env.find? n).map (·.type)
+            types.foldl (fun found type => (CertiLean.Assumption.assumptionsIn env type).foldl
+              (fun found n => if found.contains n then found else found.push n) found) #[]
+          | _, _ => #[],
         reachedInitial?, warmTotal?, headerRow?, statements?
         layouts := match verdict, certifying with
           | .certified certified, some env => claimLayouts env certified.refines
@@ -1821,6 +1835,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     for entry in entries do
       IO.println entry.line
       for line in claimLines entry.premises entry.domains entry.bridge? entry.classified ++
+          entry.assumptions.map (s!"  assumption: {·}") ++
           initialLines entry.level1Scope ++ reachedLines entry.reachedMemories? ++
           layoutLines entry.layouts ++ parameterLines entry.parameterLayouts do
         IO.println line

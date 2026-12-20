@@ -53,7 +53,7 @@ theorem afterPublication {program : Clight.ProgramInput} {stored walked publishe
     (start : MarkState ids reserved w 0 (pushed s cap vs v) m)
     (rs : reserved slot) (rc : reserved cell)
     (store : m.store .int64 slot 0 target = some stored)
-    (walk : MarkRun program [target] stored [] walked)
+    (walk : MarkPersistentMemoryRun program [target] stored [] walked)
     (publish : walked.store .int32 cell 0 (.int 1) = some published)
     (release : published.store .int32 cell 4 (.int 0) = some n)
     (finish : MarkState ids reserved w 0 (marked s cap vs v) n)
@@ -77,7 +77,7 @@ theorem afterPublication {program : Clight.ProgramInput} {stored walked publishe
     ⟨_, _, _, impossible⟩ | ⟨size, c, values, xs, payload, block, slots⟩ | ⟨impossible, _⟩
   · cases impossible
   · cases payload
-    have after := (acrossWalk (block.ofAgreesAt first) walk.effect).ofAgreesAt last
+    have after := (acrossWalk (block.ofAgreesAt first) walk.markPersistentMemory).ofAgreesAt last
     have len := after.2.1
     refine ⟨final, children, xs, ⟨finish.relation.heapBlockValid final, load, ?_, after.2.2.1, ?_⟩,
       len.symm, slots⟩

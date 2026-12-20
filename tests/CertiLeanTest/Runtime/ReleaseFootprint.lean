@@ -70,7 +70,7 @@ theorem kept : CertiLean.Runtime.OwnedLocalsReady [y] [z] (entry.eraseObject 0) 
     obtain rfl : address = 1 := by
       simpa [entry, z, CertiLean.Runtime.State.read, CertiLean.Runtime.State.write] using
         read.symm
-    refine .field (holder := 2) (.root ?_) rfl rfl rfl ?_ <;> decide
+    refine .field (holder := 2) (.root ?_) rfl (.inr ⟨_, rfl⟩) rfl ?_ <;> decide
 
 /-- The freed object is not reached by `y`. -/
 theorem freed : ¬ CertiLean.Runtime.Reaches entry [.heap 2] 0 :=

@@ -346,6 +346,25 @@ def auditedAxioms (names : List Name) : DecisionM (Array Name) := do
       {found.toList.map fun (name, axioms) => s!"{name}: {axioms.toList}"}"
   return used
 
+/-- `graftAudited source base ns claims`: the claims `claims` of the environment `source` added to
+the current environment with every constant they use (`graft`, against their common ancestor
+`base`; a constant of `source` that the current environment states otherwise is added under
+`ns.again`), and the axioms of the claims (`auditedAxioms`). A failure of the graft or of the audit
+other than an interrupt, or a rejection of the audit, gives `none` and the environment before
+it. -/
+def graftAudited (source base : Environment) (ns : Name) (claims : List Name) :
+    TermElabM (Option (Array Name)) := do
+  let before ← getEnv
+  let grafted ← tryCatchRuntimeEx (do
+      claims.forM fun claim => discard <| graft source base claim
+        (ns ++ `again ++ ·.replacePrefix ns .anonymous)
+      return (← (auditedAxioms claims).run).toOption)
+    fun error => do
+      if error.isInterrupt then throw error
+      pure none
+  if grafted.isNone then setEnv before
+  return grafted
+
 /-! ## The phases -/
 
 /-- R: why `f` is not a declaration with an impure LCNF body of this module, or `none`. The

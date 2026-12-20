@@ -123,8 +123,7 @@ theorem StringTie.measureAndRelease {ids : ProjectionHeaderClight.Identifiers}
       StringTie allocation next later ∧
       PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation next later ∧
       ∀ block, LocalBlock locals block → memory.AgreesAt later block := by
-  obtain ⟨o, n, found, refs, bound⟩ := ready.rootBudget (.head _) read
-  have alone : n = 0 → s.heapRefs a = 0 := by omega
+  obtain ⟨o, found, budget⟩ := ready.rootBudgetOrStuck (.head _) read
   obtain ⟨b, obj, size, capacity, length, bytes, eq, lookup, payload, _, reads⟩ := step
   have same : a = b := by simpa using eq
   subst b
@@ -134,6 +133,16 @@ theorem StringTie.measureAndRelease {ids : ProjectionHeaderClight.Identifiers}
   have valid := relation.runtime.sourceWellFormed.validObjects a o found
   rw [CertiLean.Runtime.HeapObject.Valid, payload] at valid
   obtain ⟨small, rfl⟩ := reads text encoded valid.2.2.2.2.2
+  rcases budget with stuck | ⟨n, refs, bound⟩
+  · obtain ⟨rc, count, encodes⟩ := (counts a o found).1
+    rw [stuck] at encodes
+    have source : CertiLean.Runtime.SynchronousRelease [.heap a] s [] s :=
+      .tail (.stuck found stuck) (.refl _ _)
+    exact ⟨measure text, s, memory, rfl, includes.call (.entry (List.mem_singleton_self _) rfl
+      rfl ⟨_, text, rfl, holds, small, rfl, rfl⟩), counted.call (.heapDec dec (.of_decRef count
+        (CertiLean.Runtime.RcModel.decRef_of_isDropStopped encodes) (.inl ⟨rfl, rfl⟩))),
+      source, ready.release read source, relation, counts, strings, headers, fun _ _ => .refl _ _⟩
+  have alone : n = 0 → s.heapRefs a = 0 := by omega
   have scalar : o.payload.ScalarOf .string := .inl ⟨rfl, _, _, _, _, payload⟩
   obtain ⟨next, later, source, release, rest⟩ :=
     strings.dropScalar relation counts headers found refs scalar alone

@@ -17,7 +17,8 @@ import CertiLean.Runtime.RefCount.Encoding
 `lean_inc_ref_n` (`RcModel.incRefN` for amounts up to `LEAN_RC_INC_MAX`) yields the encoding of the
 incremented count, so a relation that pins the `m_rc` field to the encoding of the source count
 survives the increment. `RefCount.IncrementFits.increment` gives the room left after an increment,
-which lets several increments run in sequence. On the decrement side,
+which lets several increments run in sequence, and `RefCount.IncrementFits.increment_zero` that room
+0 is left after every increment. On the decrement side,
 `RefCount.Encodes.decrementNonfinal_of_decRef` shows that a field that a drop leaves alive at
 `rc'` (`rc - 1` above 1, `rc + 1` on a thread-shared count) encodes a count with a non-final
 decrement whose result `rc'` encodes, and
@@ -27,9 +28,9 @@ The concrete reference-count simulation
 
 ## The sticky band
 
-Lean 4.35 never overflows a count: `lean_internal_add_rc` adds in unsigned arithmetic, so a
+Lean 4.37 never overflows a count: `lean_internal_add_rc` adds in unsigned arithmetic, so a
 single-threaded count past `INT_MAX` wraps into the sticky range at or below `LEAN_RC_STICKY`
-(`lean.h:390-404`, `:638-652`), where increments and decrements stop and the object is never
+(`lean.h:408-422`, `:659-672`), where increments and decrements stop and the object is never
 freed. The Clight runtime layer models the wrap: `RefCountRuntimeLayer.IncrementMemory` stores
 `RcModel.incRefN rc n` for every count, so a generated increment always has a transition. The
 source model follows it: `RefCount.increment` gives `stuck` exactly when `IncrementFits` fails
@@ -44,7 +45,7 @@ namespace CertiLean.Runtime
 
 /--
 `references.IncrementFits n`: the increment `references.increment n` stays below the point where
-Lean 4.35 stops counting, so it is not `stuck` unless `references` is. A single-threaded count `m`
+Lean 4.37 stops counting, so it is not `stuck` unless `references` is. A single-threaded count `m`
 needs `m + n < 2 ^ 31`, a thread-shared count `m` needs `m + n < 0x60000000`, and an uncounted or
 stuck object always fits.
 -/
@@ -103,6 +104,26 @@ theorem increment {references : RefCount} {first second : Nat}
       rw [RefCount.increment_multiThreaded_of_lt (by omega)]
       show current + first + second < 0x60000000
       omega
+
+/-- Every increment leaves room 0: below the bound it adds, at the bound it saturates to `stuck`. -/
+theorem increment_zero (references : RefCount) (count : Nat) :
+    (references.increment count).IncrementFits 0 := by
+  cases references with
+  | uncounted | stuck => trivial
+  | singleThreaded current =>
+      by_cases room : current + count < 2 ^ 31
+      · rw [RefCount.increment_singleThreaded_of_lt room]
+        show current + count + 0 < 2 ^ 31
+        omega
+      · rw [show (RefCount.singleThreaded current).increment count = .stuck from ite_eq_right room]
+        trivial
+  | multiThreaded current =>
+      by_cases room : current + count < 0x60000000
+      · rw [RefCount.increment_multiThreaded_of_lt room]
+        show current + count + 0 < 0x60000000
+        omega
+      · rw [show (RefCount.multiThreaded current).increment count = .stuck from ite_eq_right room]
+        trivial
 
 end RefCount.IncrementFits
 

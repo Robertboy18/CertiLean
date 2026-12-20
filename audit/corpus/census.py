@@ -74,10 +74,14 @@ def report_row(module, entry):
     name = entry["name"]
     if entry["status"] == "certified":
         premises = tuple(sorted(set(entry.get("premises", []))))
+        assumptions = tuple(sorted(set(entry.get("assumptions", []))))
         unknown = entry.get("claim") == "unclassified"
-        return Row(module, name, "premise" if premises or unknown else "done",
-                   "unclassified" if unknown else ", ".join(premises),
-                   bool(entry.get("total")), () if unknown else premises)
+        # Green under stated assumptions: no other premise, but hypotheses registered by
+        # @[certilean_assumption]; counted apart from the unconditional green.
+        status = "premise" if premises or unknown else ("assumed" if assumptions else "done")
+        return Row(module, name, status,
+                   "unclassified" if unknown else ", ".join(premises or assumptions),
+                   bool(entry.get("total")), () if unknown else (premises or assumptions))
     if entry["status"] != "not certified":
         raise ValueError(f"Unexpected status for {module} {name}")
     nodes = entry["blockers"] or []
@@ -122,7 +126,7 @@ def summarize(rows, output):
         raise ValueError("Duplicate function in a module")
     print("Functions", len(rows), dict(Counter(row.status for row in rows)))
     print("Level 3", sum(row.level3 for row in rows))
-    for status in ("done", "premise", "left"):
+    for status in ("done", "assumed", "premise", "left"):
         subset = [r for r in rows if r.status == status]
         print(status, "by number of distinct labels", sorted(Counter(len(r.labels) for r in subset).items()))
         counts = Counter(key for r in subset for key in r.labels)

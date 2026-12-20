@@ -62,4 +62,61 @@ def addElabTheorem (name : Name) (type proof : Term) (doc : String) :
   let type ← elabClosed name type
   addTheorem name type (← elabClosed name proof type) doc
 
+/-- `graft`, with `names` mapping the constants of `source` met so far to their names in the
+current environment. -/
+partial def graftConstant (source base : Environment) (again : Name → Name) (name : Name) :
+    StateT (NameMap Name) CoreM Name := do
+  if base.contains name then return name
+  if let some known := (← get).find? name then return known
+  let some info := source.find? name | throwError "{name} is not in the environment of the graft"
+  let some value := info.value? (allowOpaque := true)
+    | throwError "{name} is not a theorem, a definition or an opaque constant"
+  for used in info.type.getUsedConstants ++ value.getUsedConstants do
+    discard <| graftConstant source base again used
+  let names ← get
+  let rename : Expr → Expr := Expr.replace fun
+    | .const used levels => (names.find? used).map (mkConst · levels)
+    | _ => none
+  let type := rename info.type
+  let value := rename value
+  let same (current : ConstantInfo) : Bool :=
+    ConstantKind.ofConstantInfo current == .ofConstantInfo info &&
+      current.levelParams == info.levelParams && current.type == type &&
+      (current.isTheorem || current.value? (allowOpaque := true) == some value)
+  for target in [name, again name] do
+    match (← getEnv).find? target with
+    | some current =>
+      if same current then
+        modify (·.insert name target)
+        return target
+    | none =>
+      let decl : Declaration := match info with
+        | .thmInfo t => .thmDecl { t with name := target, type, value }
+        | .defnInfo d => .defnDecl { d with name := target, type, value }
+        | .opaqueInfo o => .opaqueDecl { o with name := target, type, value }
+        | _ => unreachable!
+      withOptions (Elab.async.set · false) (addDecl decl)
+      if isNoncomputable source name then modifyEnv (addNoncomputable · target)
+      if info matches .defnInfo _ then enableRealizationsForConst target
+      if let some doc ← findDocString? source name then addDocStringCore target doc
+      modify (·.insert name target)
+      return target
+  throwError "{name} and {again name} are other constants in the current environment"
+
+/--
+`graft source base claim again` adds to the current environment the constant `claim` of the
+environment `source` after every constant of `source` that it uses, directly or not, and that the
+environment `base` lacks, each checked again by the kernel, and returns the name it has in the
+current environment. `base` is one that both `source` and the current environment extend, so that
+its constants are the same in both. Each constant of `source` is renamed to its name in the
+current environment where the constants after it use it: it is the constant of its own name there
+when that one has its statement after the renaming (the same kind, universe parameters and type,
+and for a definition or an opaque constant the same value); else it is added under its own name
+when the current environment lacks that one, and else it is the constant `again n` of its name `n`
+(added when the current environment lacks it, and an error when that one has another statement).
+Only theorems, definitions and opaque constants are added; any other kind is an error.
+-/
+def graft (source base : Environment) (claim : Name) (again : Name → Name) : CoreM Name :=
+  (graftConstant source base again claim).run' {}
+
 end CertiLean.Tactic.Certify

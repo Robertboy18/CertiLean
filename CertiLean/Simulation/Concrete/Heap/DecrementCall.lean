@@ -233,15 +233,19 @@ theorem DecrementKept.decrementReady {objectId : FVarId} {source : Runtime.State
   fun read lookup final => .inl (kept read lookup final)
 
 /-- Owned locals that are `OwnedLocalsReady` are `DecrementReady`, at every value of the flags
-`closures`, `bigs` and `scalars`: the object of an owned local is single-threaded, so at a final
-count it has count `1`, and its worklist is `ReleaseReady` (`LocalsReady.releaseReady`). -/
+`closures`, `bigs` and `scalars`: the object of an owned local is single-threaded or saturated,
+a saturated count is never final, so at a final count it has count `1`, and its worklist is
+`ReleaseReady` (`LocalsReady.releaseReady`). -/
 theorem DecrementReady.of_ownedLocalsReady {closures bigs scalars : Bool}
     {owned borrowed : List FVarId} {objectId : FVarId} {source : Runtime.State}
     (ready : CertiLean.Runtime.OwnedLocalsReady owned borrowed source closures bigs scalars)
     (member : objectId ∈ owned) : DecrementReady objectId source closures [] bigs scalars := by
   intro address object read lookup final
-  obtain ⟨found, references, foundLookup, single⟩ := ready.single member read
+  obtain ⟨found, foundLookup, counted⟩ := ready.singleOrStuck member read
   obtain rfl := Option.some.inj (foundLookup.symm.trans lookup)
+  obtain stuck | ⟨references, single⟩ := counted
+  · rw [stuck] at final
+    cases final
   rw [single] at final
   cases final
   exact .inr ⟨single,

@@ -28,20 +28,6 @@ inductive TypeTable.Tree (table : TypeTable) : Nat → ArgumentTree → Prop
         Tree table child field) :
       Tree table type (.ctor info fields)
 
-/-- Locate the allocation of one field in a list. All later allocations start
-above the frontier of that field. -/
-theorem _root_.CertiLean.Runtime.ArgumentTree.layoutAll_field
-    (fields : List ArgumentTree) (s : State) {index : Nat} {v : Value}
-    (read : (ArgumentTree.layoutAll s fields).2[index]? = some v) :
-    ∃ field before, fields[index]? = some field ∧ (ArgumentTree.layout before field).2 = v ∧
-      (ArgumentTree.layoutAll s fields).1.ExtendsBelow (ArgumentTree.layout before field).1 := by
-  induction fields generalizing index s with
-  | nil => simp [ArgumentTree.layoutAll] at read
-  | cons x xs ih =>
-    cases index with
-    | zero => exact ⟨x, s, rfl, Option.some.inj read, ArgumentTree.layoutAll_extends _ _⟩
-    | succ index => exact ih (x.layout s).1 (index := index) read
-
 /-- Building a typed tree establishes the table predicate after any further allocations.
 The induction follows the table's edges, including nested fields of different types. -/
 theorem TypeTable.Tree.holds {table : TypeTable} {type : Nat} {tree : ArgumentTree}

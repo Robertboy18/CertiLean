@@ -78,9 +78,9 @@ theorem reached {address : Address} (reaches : ReachesWith true start [.heap 0] 
 theorem ready : ReleaseReady start [.heap 0] false false false true := by
   intro address reaches
   rcases reached reaches with rfl | rfl
-  · exact ⟨_, rfl, .inr ⟨1, rfl, .inr (.inr (.inr (.inr ⟨rfl, 1, 1, [.heap 1], rfl, by decide⟩))),
-      by decide⟩⟩
-  · exact ⟨_, rfl, .inr ⟨1, rfl, .inl ⟨[], [], [], rfl⟩, by decide⟩⟩
+  · exact ⟨_, rfl, .inr (.inr ⟨1, rfl,
+      .inr (.inr (.inr (.inr ⟨rfl, 1, 1, [.heap 1], rfl, by decide⟩))), by decide⟩)⟩
+  · exact ⟨_, rfl, .inr (.inr ⟨1, rfl, .inl ⟨[], [], [], rfl⟩, by decide⟩)⟩
 
 /-- After the final release of the array, the worklist of its element is `ReleaseReady`. -/
 theorem afterArray : ReleaseReady (start.eraseObject 0) ([.heap 1] ++ []) false false false true :=
@@ -101,9 +101,10 @@ theorem not_ready : ¬ ReleaseReady start [.heap 0] := by
   obtain ⟨object, lookup, counted⟩ := ready 0 (.root (List.mem_singleton_self _))
   rw [heap_zero] at lookup
   cases lookup
-  rcases counted with uncounted | ⟨_, _, ⟨_, _, _, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩,
-      _⟩
+  rcases counted with uncounted | stuck |
+      ⟨_, _, ⟨_, _, _, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩, _⟩
   · cases uncounted
+  · cases stuck
   · cases payload
 
 /-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/

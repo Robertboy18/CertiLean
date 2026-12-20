@@ -18,41 +18,6 @@ namespace CertiLean.Runtime
 open Lean Lean.Compiler.LCNF
 open CertiLean.Simulation.Concrete.Heap
 
-/-- An allocation sequence preserves the old addresses below its starting frontier. -/
-def State.ExtendsBelow (after before : State) : Prop :=
-  before.next ≤ after.next ∧ ∀ a, a < before.next → after.heap a = before.heap a
-
-/-- Two successive sequences preserve every address below the first frontier. -/
-theorem State.ExtendsBelow.trans {s t u : State} (h : t.ExtendsBelow s)
-    (k : u.ExtendsBelow t) : u.ExtendsBelow s :=
-  ⟨Nat.le_trans h.1 k.1, fun a ha =>
-    (k.2 a (Nat.lt_of_lt_of_le ha h.1)).trans (h.2 a ha)⟩
-
-/-- A single allocation writes only at the frontier. -/
-theorem State.ExtendsBelow.allocate (s : State) (obj : HeapObject) :
-    (s.allocate obj).1.ExtendsBelow s :=
-  ⟨Nat.le_succ _, fun a ha => by simp [State.allocate, Heap.insert, Nat.ne_of_lt ha]⟩
-
-mutual
-/-- The allocation of a tree keeps all earlier allocations. -/
-theorem ArgumentTree.layout_extends (s : State) (tree : ArgumentTree) :
-    (tree.layout s).1.ExtendsBelow s := by
-  cases tree with
-  | tagged => exact ⟨Nat.le_refl _, fun _ _ => rfl⟩
-  | ctor info fields =>
-    exact (layoutAll_extends s fields).trans (.allocate _ _)
-  | closure fn arity fixed =>
-    exact (layoutAll_extends s fixed).trans (.allocate _ _)
-
-/-- The same property for a list of fields. -/
-theorem ArgumentTree.layoutAll_extends (s : State) (trees : List ArgumentTree) :
-    (layoutAll s trees).1.ExtendsBelow s := by
-  cases trees with
-  | nil => exact ⟨Nat.le_refl _, fun _ _ => rfl⟩
-  | cons tree trees =>
-    exact (tree.layout_extends s).trans (layoutAll_extends _ trees)
-end
-
 /-- Inputs at one parameter. A boxed tag needs an empty layout. A constructor object
 uses the given layout and exactly one tree for each object field. -/
 inductive TypedInput : Option (List ConstructorLayout) → Type

@@ -327,28 +327,32 @@ end CertiLean.CompCert.V318.Concrete.Runtime
 
 namespace CertiLean.Runtime
 
-/-- **The object of an owned local is a constructor.** At `OwnedPersistentReady owned borrowed
-persistent`, the heap object of an owned local is a constructor: the owned locals reach only
-single-threaded objects (`OwnedSingleThreaded`), and every object that they reach is uncounted or
-a constructor (`ReleaseReady`). -/
+/-- **The object of an owned local is a constructor unless it is stuck.** At
+`OwnedPersistentReady owned borrowed persistent`, the heap object of an owned local is stuck or a
+constructor: the owned locals reach only single-threaded or stuck objects (`OwnedSingleOrStuck`),
+and every object that they reach is uncounted, stuck or a constructor (`ReleaseReady`). -/
 theorem OwnedPersistentReady.constructor_of_owned {owned borrowed persistent : List Lean.FVarId}
     {state : State} {objectId : Lean.FVarId} {address : Address} {object : HeapObject}
     (ready : OwnedPersistentReady owned borrowed persistent state) (member : objectId ∈ owned)
     (read : state.read objectId = some (.heap address))
     (lookup : state.heap address = some object) :
-    ∃ objectFields usizeFields scalarBytes,
+    object.header.references = .stuck ∨ ∃ objectFields usizeFields scalarBytes,
       object.payload = .constructor objectFields usizeFields scalarBytes := by
   have reached := ready.reached (.inl member) read
   obtain ⟨found, foundLookup, counted⟩ := ready.1 address reached
-  obtain ⟨single, references, singleLookup, singleCount⟩ := ready.2.2.2.2.2.2 address reached
-  have same : found = single := Option.some.inj (foundLookup.symm.trans singleLookup)
-  have object_eq : object = found := Option.some.inj (lookup.symm.trans foundLookup)
-  rcases counted with uncounted | ⟨_, _, cascades, _⟩
-  · rw [same, singleCount] at uncounted
-    cases uncounted
+  obtain ⟨single, singleLookup, singleCount⟩ := ready.2.2.2.2.2.2 address reached
+  obtain rfl : found = single := Option.some.inj (foundLookup.symm.trans singleLookup)
+  obtain rfl : object = found := Option.some.inj (lookup.symm.trans foundLookup)
+  rcases counted with uncounted | stuck | ⟨_, _, cascades, _⟩
+  · rcases singleCount with stuck | ⟨_, single⟩
+    · rw [uncounted] at stuck
+      cases stuck
+    · rw [uncounted] at single
+      cases single
+  · exact .inl stuck
   · rcases cascades with ⟨objectFields, usizeFields, scalarBytes, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ |
       ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩
-    exact ⟨objectFields, usizeFields, scalarBytes, object_eq ▸ payload⟩
+    exact .inr ⟨objectFields, usizeFields, scalarBytes, payload⟩
 
 /-- **The `isShared` result keeps the owned locals ready.** Writing the result of `isShared` to a
 local that is not an owned local keeps `OwnedLocalsReady`: the result is a scalar (`IsShared`), so
@@ -392,24 +396,19 @@ abbrev MaskedOwnedFact (borrowed : List Lean.FVarId) (x : Lean.FVarId) (code : C
     ∃ target args, code = .jmp target args
 
 /-- An increment `inc z` of the slow arm keeps `MaskedOwnedFact`: `z` is borrowed, and the
-increment adds an owned copy of it with the room that `CountsFit 1` gives
-(`OwnedLocalsReady.increment`). -/
+increment adds an owned copy of it (`OwnedLocalsReady.increment`). -/
 theorem MaskedOwnedFact.increment {borrowed : List Lean.FVarId} {x z : Lean.FVarId}
     {rest : Code .impure} {source later : CertiLean.Runtime.State}
     {value : CertiLean.Runtime.Value}
     (holds : MaskedOwnedFact borrowed x (.inc z 1 true false rest) source)
     (read : source.read z = some value)
-    (step : CertiLean.Runtime.Increment value 1 true false source later)
-    (fits : CountsFit 1 source) : MaskedOwnedFact borrowed x rest later := by
+    (step : CertiLean.Runtime.Increment value 1 true false source later) :
+    MaskedOwnedFact borrowed x rest later := by
   rcases holds with ⟨typed, owned, member, ownedReady⟩ | ⟨_, _, impossible⟩
   · cases typed with
     | inc borrowedMember nextTyped =>
         refine Or.inl ⟨nextTyped, _, List.mem_append_right _ member,
-          ownedReady.increment (.inr borrowedMember) read ?_ step⟩
-        intro address object references _ lookup counted
-        have room := fits address object lookup
-        rw [counted] at room
-        exact room
+          ownedReady.increment (.inr borrowedMember) read step⟩
   · cases impossible
 
 /-- The final `dec x` of the slow arm is ready at `MaskedOwnedFact`: `x` is an owned local of an
@@ -530,7 +529,7 @@ theorem countedMaskedFieldsOwned
     (fact := MaskedOwnedFact borrowed x)
     includes decrementRefinement checkedProgramInput incrementHeader decrementHeader directTarget
     functionNames
-    (fun holds read step fits => MaskedOwnedFact.increment holds read step fits)
+    (fun holds read step _ => MaskedOwnedFact.increment holds read step)
     (fun _ holds => MaskedOwnedFact.ready holds)
     (fun _ _ _ _ => MaskedOwnedFact.jump)
     (fun {args} shape => by

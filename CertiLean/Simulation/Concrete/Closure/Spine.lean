@@ -29,7 +29,8 @@ need not be one, so the fact of such a loop is about the whole spine of the para
   state that keeps the payload of every object, or the heap.
 * `SpineConstructors.increment`: a spine value stays one over a nonpersistent increment.
 * `SpineConstructors.of_reached`: a spine value stays one in a state that keeps the payload of
-  every object that a worklist reaching it reaches, on a single-threaded heap.
+  every object that a worklist reaching it reaches, on a heap of single-threaded or saturated
+  objects.
 * `SpineConstructors.of_shapesOf`, `SpineConstructors.release`: a spine value stays one in a state
   that keeps the shapes and every object that a worklist reaching it reaches, so the spine of
   another owned local survives the release of an owned local;
@@ -156,13 +157,13 @@ theorem SpineConstructors.increment {indices : List Nat} {value tag : CertiLean.
         simpa [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert, same]
           using foundLookup, rfl⟩
 
-/-- **A spine value stays one where the objects it reaches keep their payloads.** On a
-single-threaded heap every object of the spine of a value that a worklist reaches is reached by
-that worklist (`Reaches.field`), so a state that keeps the payload of every object the worklist
-reaches keeps the spine. -/
+/-- **A spine value stays one where the objects it reaches keep their payloads.** On a heap of
+single-threaded or saturated objects every object of the spine of a value that a worklist reaches
+is reached by that worklist (`Reaches.field`), so a state that keeps the payload of every object
+the worklist reaches keeps the spine. -/
 theorem SpineConstructors.of_reached {indices : List Nat}
     {state later : CertiLean.Runtime.State} {worklist : List CertiLean.Runtime.Value}
-    {value : CertiLean.Runtime.Value} (single : state.SingleThreadedHeap)
+    {value : CertiLean.Runtime.Value} (single : state.SingleOrStuckHeap)
     (kept : ∀ address object, CertiLean.Runtime.Reaches state worklist address →
       state.heap address = some object →
         ∃ object', later.heap address = some object' ∧ object'.payload = object.payload)
@@ -176,22 +177,22 @@ theorem SpineConstructors.of_reached {indices : List Nat}
       intro root
       have reached := root address rfl
       obtain ⟨object', lookup', payload⟩ := kept address object reached lookup
-      obtain ⟨references, counted⟩ := single address object lookup
       refine .heap address object' lookup' objectFields usizeFields scalarBytes
         (payload.trans constructor) fun index member field atIndex => ?_
       exact fields index member field atIndex fun target field_eq => by
         subst field_eq
-        exact .field reached lookup counted constructor (List.mem_of_getElem? atIndex)
+        exact .field reached lookup (single address object lookup) constructor
+          (List.mem_of_getElem? atIndex)
 
 /-- **A spine value stays one in a state that keeps the shapes and what a worklist reaches.** In a
-state `later` that keeps the shapes of `state` (`State.ShapesOf`), whose heap is single-threaded
-and allocates every object that a worklist reaches in `later`, a spine value of `state` whose
-object the worklist reaches is a spine value of `later`: each object of its spine is reached
-there, so it is allocated, with the payload it had. -/
+state `later` that keeps the shapes of `state` (`State.ShapesOf`), whose objects are
+single-threaded or saturated and that allocates every object that a worklist reaches in `later`,
+a spine value of `state` whose object the worklist reaches is a spine value of `later`: each
+object of its spine is reached there, so it is allocated, with the payload it had. -/
 theorem SpineConstructors.of_shapesOf {indices : List Nat}
     {state later : CertiLean.Runtime.State} {worklist : List CertiLean.Runtime.Value}
     {value : CertiLean.Runtime.Value} (shapes : later.ShapesOf state)
-    (single : later.SingleThreadedHeap)
+    (single : later.SingleOrStuckHeap)
     (present : ∀ address, CertiLean.Runtime.Reaches later worklist address →
       (later.heap address).isSome)
     (spine : SpineConstructors indices state value)
@@ -206,12 +207,11 @@ theorem SpineConstructors.of_shapesOf {indices : List Nat}
       obtain ⟨object', lookup'⟩ := Option.isSome_iff_exists.mp (present address reached)
       obtain ⟨found, foundLookup, payload, -⟩ := shapes address object' lookup'
       obtain rfl := Option.some.inj (lookup.symm.trans foundLookup)
-      obtain ⟨references, counted⟩ := single address object' lookup'
       refine .heap address object' lookup' objectFields usizeFields scalarBytes
         (payload.trans constructor) fun index member field atIndex => ?_
       exact fields index member field atIndex fun target field_eq => by
         subst field_eq
-        exact .field reached lookup' counted (payload.trans constructor)
+        exact .field reached lookup' (single address object' lookup') (payload.trans constructor)
           (List.mem_of_getElem? atIndex)
 
 /-- A nonpersistent single decrement with no known object count is a synchronous release of the
@@ -267,7 +267,8 @@ def ApplicationsKeepFrameShapes (applyClosure : CertiLean.Runtime.Value →
 /-- **The spine of a further value of the caller survives a closure application.** Under
 `ApplicationsKeepFrameShapes`, an application from an `ArgumentsReady` state of the closure, its
 arguments and further values `frame` keeps the spine value of every member of `frame`
-(`SpineConstructors.of_reached`, on the single-threaded heap of `ArgumentsReady`). -/
+(`SpineConstructors.of_reached`, on the heap of single-threaded or saturated objects of
+`ArgumentsReady`). -/
 theorem SpineConstructors.applyClosure {indices : List Nat}
     {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
       CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}

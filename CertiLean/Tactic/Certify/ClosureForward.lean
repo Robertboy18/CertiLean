@@ -153,12 +153,11 @@ def candidate? (f : Name) (recording : Recording) : Option (Name × Nat) := do
   guard (recursive || casesAfterOwnership body)
   return (target, size)
 
-/-- Derive the tree and restart claims from the checked reached theorem.
-The accumulator wrapper reserves more room than the helper, so its actual
-binders must be read back before instantiating the layout rule. -/
+/-- Derive the tree claim from the checked reached theorem.
+The accumulator wrapper's entry room is the increments of one iteration of the helper, so its
+actual binders must be read back before instantiating the layout rule. -/
 private def addRootClaims (hooks : Module.Hooks) (ns rule : Name) : TermElabM Unit := do
   let principal := ns ++ `refines_reached
-  discard <| Counted.addRestart? hooks principal (ns ++ `refines_restart)
   let reached := mkConst principal
   forallTelescope (← inferType reached) fun xs _ => do
     let trees ← mkAppM rule #[mkAppN reached xs]

@@ -217,15 +217,15 @@ theorem step (pre : RetainedPrefix s parent info fields i)
     {v : Value} {check : Bool} {x : FVarId}
     (projection : ObjectProjection i (.heap parent) s t v)
     (inc : Increment v 1 check false (t.write x v) u)
-    (room : ∀ a obj, v = .heap a → t.heap a = some obj →
-      obj.header.references = .uncounted ∨
-        ∃ n, obj.header.references = .singleThreaded n ∧ 0 < n ∧ n + 1 < 2 ^ 31) :
+    (live : ∀ a obj, v = .heap a → t.heap a = some obj →
+      obj.header.references = .uncounted ∨ obj.header.references = .stuck ∨
+        ∃ n, obj.header.references = .singleThreaded n ∧ 0 < n) :
     RetainedPrefix u parent info fields (i+1) := by
   cases projection with
   | constructor lookup payload read =>
     cases Option.some.inj (pre.lookup.symm.trans lookup)
     cases payload
-    have kept := (pre.kept.of_heap_eq (t := s.write x v) rfl).retain inc room
+    have kept := (pre.kept.of_heap_eq (t := s.write x v) rfl).retain inc live
     have next : fields.take (i+1) = fields.take i ++ [v] := by rw [List.take_add_one, read]; rfl
     rw [← next] at kept
     refine ⟨?_, ?_, kept⟩

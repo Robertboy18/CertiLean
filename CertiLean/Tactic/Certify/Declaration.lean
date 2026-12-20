@@ -54,7 +54,26 @@ first one. A body that reads through its once cell a closed term whose body is a
 literal, which the routes evaluate under the inline-closure header (`intInitSeen` is set), is
 decided again from the start without that flag when that decision rejects it or runs out of
 heartbeats, in the environment and with the costs before it and without counting the heartbeats
-of the first decision; the verdict is then the one of that second decision.
+of the first decision; the verdict is then the one of that second decision. Such a body that
+the first decision certifies with a claim at a reached memory (`refines_reached`), or with a
+cold claim (`refines_cold`) and no claim from the initial memory of the once route, and without
+the claim from the cells stored (`refines_initial_cells`, which the initializers of nested cells
+can miss at the inline-closure header) is decided again without the flag too, and the verdict is
+the first one, in its environment, extended when the second decision states that claim: its claims
+that the first lacks among its principal claim, the claim at the reached memories of that one and
+the claim from the cells stored are added with every constant they use (`graft`, each checked
+again by the kernel), and their axioms are audited. No constant of the first environment is
+removed or replaced: a constant of the second decision is the constant of its name of the first
+only when the two have the same kind, universe parameters and type and, for a definition or an
+opaque constant, the same value; any other is added under `ns.again` (so a grafted claim states
+its facts of `ns.again.program`, `ns.again.function`, ... where the second decision's differ). The
+verdict keeps the first's other claims (its cold and published claims), its total, its returns
+and its costs, and adds the axioms and kernel heartbeats of the grafted claims; when the second
+decision's principal claim is among the grafted ones, the verdict's principal claim, fragment and
+kind are the second's (a claim about `ns.again.*` where the two differ). When the second decision
+rejects the body, the graft fails or the audit rejects a grafted claim (other than by an
+interrupt), the verdict is the first one as it is, in the first environment and with the first
+costs.
 -/
 def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (f : Name)
     (recording : Recording) (counts : List (Option Nat)) (optionParameter : Bool)
@@ -149,8 +168,60 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
     tryCatchRuntimeEx (some <$> (decision true).run) fun error => do
       unless ← intInitSeen.get do throw error
       pure none
+  let ns := certileanNamespace env f
   match ← firstTry with
-  | some (.ok certified) => return certified
+  | some (.ok certified) =>
+    -- A reader whose claim at a reached memory or cold claim has no claim from the cells stored
+    -- at the inline-closure header (the initializers of its nested cells are certified at the
+    -- header of the reader) takes that claim from the second decision when that one states it.
+    let firstEnv ← getEnv
+    unless ← intInitSeen.get do return certified
+    let premised := firstEnv.contains (ns ++ `refines_reached) ||
+      firstEnv.contains (ns ++ `refines_cold) &&
+        ![`refines_initial_closed, `refines_initial_nested].any (firstEnv.contains <| ns ++ ·)
+    unless premised && !firstEnv.contains (ns ++ `refines_initial_cells) do return certified
+    let firstSpent ← spent.get
+    trace[CertiLean.kernel] "certilean {f}: decided again without the inline-closure \
+      header for the claim from its cells stored"
+    setEnv env
+    spent.set before
+    let skipped := (← IO.getNumHeartbeats) - start
+    -- An interrupt is the error of the whole decision; any other error of the second decision
+    -- keeps the first verdict.
+    let againTry : TermElabM (Option (Except Rejection Certified)) :=
+      tryCatchRuntimeEx (some <$> withTheReader Core.Context (fun context => { context with
+        initHeartbeats := context.initHeartbeats + skipped }) (decision false).run)
+        fun error => do
+          if error.isInterrupt then throw error
+          pure none
+    if let some (.ok second) ← againTry then
+      -- The claims of the second decision that the first lacks among its principal claim, the
+      -- claim at the reached memories of that one and the claim from the cells stored are added
+      -- to the first environment with what they use (`graft`); the constants of the second
+      -- decision that the first states otherwise are renamed under `ns.again`.
+      let secondEnv ← getEnv
+      let claims := [second.refines, second.refines.appendAfter "_reached",
+        ns ++ `refines_initial_cells].eraseDups.filter fun claim =>
+          secondEnv.contains claim && !firstEnv.contains claim
+      if secondEnv.contains (ns ++ `refines_initial_cells) then
+        setEnv firstEnv
+        -- A failure of the graft or of the audit of its axioms (other than an interrupt), or a
+        -- rejection of the audit, keeps the first verdict.
+        if let some axioms ← withTheReader Core.Context (fun context =>
+            { context with initHeartbeats := context.initHeartbeats + skipped })
+            (graftAudited secondEnv env ns claims) then
+          spent.set firstSpent
+          let axioms := certified.axioms ++ axioms.filter (!certified.axioms.contains ·)
+          let kernelHeartbeats := certified.kernelHeartbeats ++
+            second.kernelHeartbeats.filter fun (step, _) => claims.contains (ns ++ step.toName)
+          let extended := { certified with axioms := axioms, kernelHeartbeats := kernelHeartbeats }
+          return if claims.contains second.refines then
+            { extended with
+              refines := second.refines, fragment := second.fragment, kind := second.kind }
+          else extended
+    setEnv firstEnv
+    spent.set firstSpent
+    return certified
   | some (.error rejection) => unless ← intInitSeen.get do throwThe Rejection rejection
   | none => pure ()
   trace[CertiLean.kernel] "certilean {f}: decided again without the inline-closure \
@@ -381,8 +452,7 @@ it adds them; `sections`, `sections_render`, `params`, `declaration`,
 after its source claim `n` as `n_reached` (`refines_reached`, `typed_reached`,
 `refines_initial_closed_reached`, `refines_initial_nested_reached`), and those from the initial
 memory as `n_reached_initial` (`refines_reached_initial`, `typed_reached_initial`) and from
-argument trees as `refines_trees` or `typed_layout`, and the claim from application
-results as `refines_restart`, only in some cases. Every name
+argument trees as `refines_trees` or `typed_layout`, only in some cases. Every name
 of the list is reserved: certify rejects a function one of whose names exists already. The call
 route (`certifyCalls`) also adds `callee.g.input` and `callee.g.computes` for each callee `g` of
 `f`, and the
@@ -393,7 +463,7 @@ def certificateSuffixes : List Name :=
   [`record, `evaluation, `evaluation_eq, `valid, `sections, `sections_eq, `sections_render,
     `checks, `input, `ready, `program, `function, `params, `declaration, `code, `parameter,
     `links, `statics, `holes, `residual, `body_ready, `forward, `refines, `returns, `computes, `total,
-    `refines_reached, `refines_restart, `refines_trees, `refines_fresh, `refines_initial_cells,
+    `refines_reached, `refines_trees, `refines_fresh, `refines_initial_cells,
     `typed_reached, `typed_layout, `refines_initial_closed_reached,
     `refines_initial_closures, `refines_published, `refines_published_static,
     `refines_published_tagged, `refines_published_array, `refines_packed,

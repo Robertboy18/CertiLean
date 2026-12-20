@@ -135,7 +135,7 @@ theorem CountedSites.of_readDropsWith (funded shared : Bool) {ids : ProjectionHe
       simp only [readDropRoom, List.isEmpty_iff, done, ↓reduceIte] at room
       exact room trivial (Nat.add_pos_right _ pos)
     apply readDropFactWith.of_ready
-    · cases shared <;> exact keepReadRoots ready (fits.mono (Nat.le_add_left _ _)) step
+    · cases shared <;> exact keepReadRoots ready step
     · exact fun _ _ => fits.increment step
   · intro _ _ _ _ _ _ _ holds
     cases shared <;> exact holds

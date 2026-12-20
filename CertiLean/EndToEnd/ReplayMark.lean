@@ -6,11 +6,12 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Body.OnceMark
 
-/-! # Checked persistence of freshly initialized constructors
+/-! # Checked persistence of freshly initialized objects
 
-Follow the worklist of the memory semantics. A fresh constructor is marked before
-its children are visited, so repeated references terminate at the zero-count case.
-The walk may read an already persistent global but may never write to one.
+Follow the worklist of the memory semantics. A fresh constructor, closure, array,
+scalar array, string or big number is marked before its children are visited, so
+repeated references terminate at the zero-count case. The walk may read an already
+persistent global but may never write to one.
 -/
 
 namespace CertiLean.EndToEnd.Replay
@@ -76,19 +77,32 @@ def markWorklist (input : Clight.ProgramInput) : Nat → (m : Memory.State) →
         return ⟨out, by subst o rc; exact .tail (.persistent count) rest⟩
       else
         if heap : (Global.ofProgram input).nextBlock.toNat ≤ b.toNat then
+          have outside : ∀ id, (Global.ofProgram input).findSymbol id ≠ some b :=
+            fun id found => Nat.not_lt_of_le heap (symbolsBelow input.definitions
+              (Global.empty input.publicNames) id b (by simp) found)
           let ⟨.int header, read⟩ ← (m.load .int32 b 4).attach | none
-          if tag : (Memory.extractBitfield .i32 .unsigned 24 8 header).toNat < 244 then
+          let ⟨marked, store⟩ ← (m.store .int32 b 0 (.int 0)).attach
+          if constructor : (Memory.extractBitfield .i32 .unsigned 24 8 header).toNat < 244 then
             let size := (Memory.extractBitfield .i32 .unsigned 16 8 header).toNat
             let ⟨xs, len, fields⟩ ← markFields m b 0 size
-            let ⟨marked, store⟩ ← (m.store .int32 b 0 (.int 0)).attach
             let ⟨out, rest⟩ ← markWorklist input n marked (xs.reverse ++ todo)
             return ⟨out, by
               subst o
-              refine .tail (.mark count zero ?_ read tag len ?_ store) rest
-              · intro id found
-                exact Nat.not_lt_of_le heap (symbolsBelow input.definitions
-                  (Global.empty input.publicNames) id b (by simp) found)
-              · simpa only [Nat.zero_add] using fields⟩
+              refine .tail (.mark count zero outside read constructor len ?_ store) rest
+              simpa only [Nat.zero_add] using fields⟩
+          else if closure : (Memory.extractBitfield .i32 .unsigned 24 8 header).toNat = 245 then
+            let ⟨next, push⟩ ← (pushClosureChildren marked b todo).attach
+            let ⟨out, rest⟩ ← markWorklist input n marked next
+            return ⟨out, by
+              subst o; exact .tail (.closure count zero outside read closure store push) rest⟩
+          else if array : (Memory.extractBitfield .i32 .unsigned 24 8 header).toNat = 246 then
+            let ⟨next, push⟩ ← (pushArrayChildren marked b todo).attach
+            let ⟨out, rest⟩ ← markWorklist input n marked next
+            return ⟨out, by
+              subst o; exact .tail (.array count zero outside read array store push) rest⟩
+          else if atom : AtomTag header then
+            let ⟨out, rest⟩ ← markWorklist input n marked todo
+            return ⟨out, by subst o; exact .tail (.atom count zero outside read atom store) rest⟩
           else none
         else none
     else none

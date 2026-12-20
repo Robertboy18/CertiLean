@@ -86,8 +86,8 @@ contracts big owned borrowed room tagged code`: `code` is a `cases` on a local `
 with the object-tag layer (`layer`), whose arms emit no join point (`armsJoins`) and are certified
 at the same lists (`objectCases`), or a nonpersistent increment `inc x n c false` by
 `n ≤ LEAN_RC_INC_MAX` of a local `x` among `owned` or `borrowed` (`source`), at a runtime with the
-reference-count layer, in front of a code certified at `List.replicate n x ++ owned` and room
-`room` (`increment`, at room `room + n`), or a decrement `dec x 1 c false none` of an owned local
+reference-count layer, in front of a code certified at `List.replicate n x ++ owned` and room 0
+(`increment`, at room 0), or a decrement `dec x 1 c false none` of an owned local
 `x` (`member`), at a runtime with the reference-count layer, in front of a code certified at
 `owned.erase x`, no borrowed local and the locals `kept` of `tagged` (`keptTagged`) that are owned
 other than `x` (`keptOwned`) (`decrementOwned`), or a field projection `let y := x.i` of an owned or
@@ -147,7 +147,7 @@ inductive ClosureBigCasesReadyOn
         (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) after
   | increment
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
-      {owned borrowed : List FVarId} {room : Nat} {tagged : List FVarId}
+      {owned borrowed : List FVarId} {tagged : List FVarId}
       {objectId : FVarId} {count : Nat} {check : Bool} {next : Code .impure}
       (includes : RefCountRuntimeLayer.Includes runtime)
       (header :
@@ -156,10 +156,10 @@ inductive ClosureBigCasesReadyOn
       (source : objectId ∈ owned ∨ objectId ∈ borrowed)
       (nextReady :
         ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps contracts big (List.replicate count objectId ++ owned) borrowed room tagged
+          callee paps contracts big (List.replicate count objectId ++ owned) borrowed 0 tagged
           next after) :
       ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps contracts big owned borrowed (room + count) tagged
+        paps contracts big owned borrowed 0 tagged
         (.inc objectId count check false next) after
   | decrementOwned
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -318,7 +318,7 @@ fact of `ClosureOwnedBodyReady.closureCountedRecursiveWith` (`leaf`). By inducti
 certificate: for a `cases` `ClosureCountedRecursiveWith.objectTag` over the arms, whose callee
 `lean_obj_tag` returns the tag of a constructor value (`ObjectTagCalleeRuns.of_shape`); for an
 increment `ClosureCountedRecursiveWith.incZero` (`OwnedLocalsReady.increment`,
-`CountsFit.increment`, `ObjectTagDiscriminant.increment`, `State.DropsBig.increment`); for a
+`CountsFit.incrementZero`, `ObjectTagDiscriminant.increment`, `State.DropsBig.increment`); for a
 decrement of an owned local `ClosureCountedRecursiveWith.decCall` at the owned locals ready
 (`DecrementReady.of_ownedLocalsReady`, `OwnedLocalsReady.release`,
 `ObjectTagDiscriminant.decrementOwned`, `State.DropsBig.decrement`); for a decrement with a field
@@ -432,7 +432,7 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
           (executionContinuation := armContinuation)
       rw [armCall] at arm
       exact arm
-  | @increment _ owned borrowed room tagged objectId count check next includes header small
+  | @increment _ owned borrowed tagged objectId count check next includes header small
       incremented _ nextRecursive =>
       exact
         ClosureCountedRecursiveWith.incZero (certified := certified)
@@ -440,28 +440,20 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
           directTarget callee.functionNames
           (fact := fun source =>
             (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-                CountsFit (room + count) source) ∧
+                CountsFit 0 source) ∧
               (∀ x ∈ tagged, ∀ value, source.read x = some value →
                 ObjectTagDiscriminant source value) ∧
               source.DropsBig [big])
           (nextFact := fun source =>
             (CertiLean.Runtime.OwnedLocalsReady (List.replicate count objectId ++ owned)
-                borrowed source true ∧ CountsFit room source) ∧
+                borrowed source true ∧ CountsFit 0 source) ∧
               (∀ x ∈ tagged, ∀ value, source.read x = some value →
                 ObjectTagDiscriminant source value) ∧
               source.DropsBig [big])
           small
-          (fun {sourceState _ value} holds read step => by
+          (fun holds read step => by
             have reads := funext (CertiLean.Runtime.Increment.preserves_read _ _ _ _ _ _ step)
-            have fits : ∀ address object references, value = .heap address →
-                sourceState.heap address = some object →
-                  object.header.references = .singleThreaded references →
-                    references + count < 2 ^ 31 := by
-              intro address object _ _ lookup counted
-              have fits := holds.1.2.mono (Nat.le_add_left count room) address object lookup
-              rw [counted] at fits
-              exact fits
-            refine ⟨⟨holds.1.1.increment incremented read fits step, holds.1.2.increment step⟩,
+            refine ⟨⟨holds.1.1.increment incremented read step, holds.1.2.incrementZero step⟩,
               fun x member value valueRead => ?_, holds.2.2.increment step⟩
             rw [reads] at valueRead
             exact ObjectTagDiscriminant.increment step (holds.2.1 x member value valueRead))

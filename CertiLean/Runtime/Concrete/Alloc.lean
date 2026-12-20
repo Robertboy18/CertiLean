@@ -1477,8 +1477,10 @@ structure ObjectAllocationMemory
 namespace ObjectAllocationMemory
 
 /--
-The one-object boundary is inhabited by an ordinary fresh CompCert block.
-Its runtime-private contents are deliberately outside this shared interface.
+The one-object boundary is inhabited: a fresh CompCert block of one byte (`memory.allocate 0 1`),
+with no object header or contents, meets it. This shows only that `ObjectAllocationMemory` is
+satisfiable at every memory, not that an allocation of the runtime meets it: the size and the
+contents of a runtime object are outside this shared interface, in the runtime layers.
 -/
 theorem exists_transition
     (memory : Memory.State) :

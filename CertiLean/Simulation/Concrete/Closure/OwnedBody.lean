@@ -20,17 +20,17 @@ counts of the objects it may free. This module carries the source fact of owned 
 (`CountsFit room`) through such a prefix:
 
 * `ClosureOwnedBodyReady … owned borrowed room code`: `code` is a run of nonpersistent increments
-  `inc x n c false` of an owned or borrowed `x` (`increment`, which uses `n` of the room), field
-  projections `let y := x.i` of an owned or borrowed `x` at the projection identifiers of the
+  `inc x n c false` of an owned or borrowed `x` at room 0 (`increment`, which no count uses up:
+  one without room saturates), field projections `let y := x.i` of an owned or borrowed `x` at the projection identifiers of the
   generated-main inline header, where `y` is not an owned local (`projection`, `y` becomes
   borrowed), and nonpersistent single decrements `dec x 1 c false none` of an owned `x`, lowered
   to the external `lean_dec` or `lean_dec_ref` of the runtime header (`decrement`, which drops `x`
   and forgets the borrowed locals), followed by a body certified by `ClosureBodyReady` (`closure`),
   or by a `cases` block on a `UInt8` discriminant that the emitter lowers to a C `if`, whose arms
   emit no join point and are such runs from the same owned and borrowed locals and room
-  (`scalarIf`); a run at a room is one at every larger room (`widen`); a decrement with a known
-  object count `dec x 1 c false (some n)` of an owned `x`, `n < 2 ^ 32`, lowered to the external
-  `lean_dec_ref_known` (`decrementKnown`), has the effect of `decrement` on the locals; an ordinary
+  (`scalarIf`); a decrement with a known object count `dec x 1 c false (some n)` of an owned `x`,
+  `n < 2 ^ 32`, lowered to the external `lean_dec_ref_known` (`decrementKnown`), has the effect of
+  `decrement` on the locals; an ordinary
   call `let x := g y₁ … yₙ` that is not a tail call, followed by a body certified by
   `CalleeBodyReadyAt … []`, whose closed calls from the states of the fact are counted call runs of
   the lowered function at the closure heap relation (`ownedCall`: the call of a callee that takes
@@ -46,9 +46,9 @@ counts of the objects it may free. This module carries the source fact of owned 
   headroom 0 and the fact `OwnedLocalsReady owned borrowed · true ∧ CountsFit room`, at which an
   owned local may reach closures, which a release frees with their fixed arguments (the closure
   heap relation relates them to their blocks); every fact at `closures := false` is one at `true`
-  (`OwnedLocalsReady.closures_true`); the increments take
-  their room from `CountsFit` (`OwnedLocalsReady.increment`, `CountsFit.increment`), so they never
-  reach a stuck count, and the decrements are `countedDecCallRecursiveWith` at the closure heap
+  (`OwnedLocalsReady.closures_true`); the increments keep the owned locals ready at every count,
+  a saturating one included (`OwnedLocalsReady.increment`), and keep `CountsFit 0`
+  (`CountsFit.incrementZero`), and the decrements are `countedDecCallRecursiveWith` at the closure heap
   relation, with `DecrementReady.of_ownedLocalsReady`, or `countedDecKnownCallRecursiveWith`, with
   `LocalsReady.releaseReady` and the release `ReferenceDecrement.exists_release_of_known`, and an
   owned call is `countedCallLetRecursiveWith_of_lowering` at the runs of its premise; the scalar
@@ -148,8 +148,8 @@ theorem ApplicationsKeepRoom.zero
 owned borrowed room code after`: from a state where `owned` are the owned locals and `borrowed`
 the borrowed ones, `code` is a run of nonpersistent increments `inc x n c false` by
 `n ≤ LEAN_RC_INC_MAX` of an owned or borrowed `x`, for a runtime with the reference-count layer
-and the increment declarations of the header (`increment`; `x` gains `n` owned copies and the room
-drops by `n`), of field projections `let y := x.i` (`oproj`) with an object-represented
+and the increment declarations of the header, at room 0 (`increment`; `x` gains `n` owned copies,
+and a count without room for them saturates), of field projections `let y := x.i` (`oproj`) with an object-represented
 destination of an owned or borrowed `x`, where `y` is not an owned local, at the projection
 identifiers of the generated-main inline header (`projection`; `y` becomes borrowed), and of
 nonpersistent single decrements `dec x 1 c false none` of an owned `x`, for primitives whose
@@ -158,9 +158,9 @@ decrement declarations of the header (`decrement`; `x` leaves the owned locals a
 borrowed), followed by a body certified by `ClosureBodyReady` with the partially applied functions
 `paps` and no callee whose body applies closures (`closure`, at the map that maps no name), or by a
 `cases` block on a `UInt8` discriminant that the emitter lowers to a C `if`, whose arms emit no join
-point and are such runs from the same owned and borrowed locals and room (`scalarIf`). A run at the
-room `room` is one at every room `wider ≥ room` (`widen`). A nonpersistent single decrement with a
-known object count `dec x 1 c false (some n)` of an owned `x`, `n < 2 ^ 32`, emitted as
+point and are such runs from the same owned and borrowed locals and room (`scalarIf`). A
+nonpersistent single decrement with a known object count `dec x 1 c false (some n)` of an owned
+`x`, `n < 2 ^ 32`, emitted as
 `lean_dec_ref_known(x, n)` under the same premises as `decrement`, has the same effect on the locals
 (`decrementKnown`). An ordinary call `let x := g y₁ … yₙ` of a function of the module
 (`CallLet`), not a tail call, with no erased argument, followed by a body certified by
@@ -233,7 +233,7 @@ inductive ClosureOwnedBodyReady
   | increment
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
       {nats : Name → Option Clight.Function}
-      {owned borrowed : List FVarId} {room : Nat}
+      {owned borrowed : List FVarId}
       {objectId : FVarId}
       {count : Nat}
       {check : Bool}
@@ -245,9 +245,9 @@ inductive ClosureOwnedBodyReady
       (source : objectId ∈ owned ∨ objectId ∈ borrowed)
       (nextReady :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps (List.replicate count objectId ++ owned) borrowed room next after nats) :
+          callee paps (List.replicate count objectId ++ owned) borrowed 0 next after nats) :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed (room + count) (.inc objectId count check false next) after nats
+        paps owned borrowed 0 (.inc objectId count check false next) after nats
   | projection
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
       {nats : Name → Option Clight.Function}
@@ -309,16 +309,6 @@ inductive ClosureOwnedBodyReady
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
         paps owned borrowed room (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
         after nats
-  | widen
-      {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
-      {nats : Name → Option Clight.Function}
-      {owned borrowed : List FVarId} {room wider : Nat} {code : Code .impure}
-      (fit : room ≤ wider)
-      (ready :
-        ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps owned borrowed room code after nats) :
-      ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed wider code after nats
   | decrementKnown
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
       {nats : Name → Option Clight.Function}
@@ -827,8 +817,6 @@ theorem anyNats (nats : Name → Option Clight.Function)
         first | assumption | (apply_assumption <;> assumption))
     | (apply ClosureOwnedBodyReady.scalarIf <;>
         first | assumption | (intros; apply_assumption <;> first | assumption | simp_all))
-    | (apply ClosureOwnedBodyReady.widen <;>
-        first | assumption | (apply_assumption <;> assumption))
     | (apply ClosureOwnedBodyReady.decrementKnown <;>
         first | assumption | (apply_assumption <;> assumption))
     | (apply ClosureOwnedBodyReady.ownedCall <;> assumption)
@@ -1000,27 +988,20 @@ theorem closureCountedRecursiveOnWith
       exact
         leaf ready returnsReady reservedValid rootAvoids rootBelow localsUnreserved located counts
           trivial closures
-  | @increment _ _ owned borrowed room objectId count check next includes header small source _
+  | @increment _ _ owned borrowed objectId count check next includes header small source _
       nextRecursive =>
       exact
         ClosureCountedRecursiveWith.incZero (certified := certified)
           (primitives := { primitives with call := R }) includes checkedProgramInput header
           directTarget callee.functionNames
           (fact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-              CountsFit (room + count) source)
+            CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit 0 source)
           (nextFact := fun source =>
             CertiLean.Runtime.OwnedLocalsReady (List.replicate count objectId ++ owned) borrowed
-              source true ∧ CountsFit room source)
+              source true ∧ CountsFit 0 source)
           small
           (fun holds read step =>
-            ⟨holds.1.increment source read
-                (fun address object _ _ lookup counted => by
-                  have fits := holds.2.mono (Nat.le_add_left count room) address object lookup
-                  rw [counted] at fits
-                  exact fits)
-                step,
-              holds.2.increment step⟩)
+            ⟨holds.1.increment source read step, holds.2.incrementZero step⟩)
           increments
           (nextRecursive afterKeeps natCalls callTail returnsReady.increment_next)
   | @projection _ _ owned borrowed room declaration next index objectId projectionIds_eq certificate
@@ -1069,13 +1050,6 @@ theorem closureCountedRecursiveOnWith
                 (returnsReady.alternative member) reservedValid rootAvoids rootBelow
                 localsUnreserved armLocated)
               held sourceTyped rootExtension rootFrame armExecution
-  | widen fit _ nextRecursive =>
-      intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
-        allocation targetMemory sourceState located counts holds
-      exact
-        nextRecursive afterKeeps natCalls callTail returnsReady reservedValid rootAvoids rootBelow
-          localsUnreserved located
-          counts ⟨holds.1, holds.2.mono fit⟩
   | @decrementKnown _ _ owned borrowed room objectId check objects next decrementRefinement header
       includes fit member _ nextRecursive =>
       exact
@@ -1643,8 +1617,8 @@ calls `R`, at `code`, headroom 0 and the fact that `owned` and `borrowed` are `O
 (`CountsFit room`), to the counted result relation at headroom 0
 framed by the `reserved` blocks of the root memory and `returnType`, for every returned source
 result, at every function and execution continuation, entry locals, root world, `reserved` blocks,
-root memory and join environment. An increment takes its room from `CountsFit`
-(`OwnedLocalsReady.increment`, `CountsFit.increment`), a projection writes a local only, and a
+root memory and join environment. An increment keeps the owned locals ready and `CountsFit 0`
+(`OwnedLocalsReady.increment`, `CountsFit.incrementZero`), a projection writes a local only, and a
 decrement releases an owned local (`OwnedLocalsReady.release`, `CountsFit.decrement`) along
 `countedDecCallRecursiveWith`, whose `live` premise is `DecrementReady.of_ownedLocalsReady`, and a
 known decrement along `countedDecKnownCallRecursiveWith`, whose `live` premise is

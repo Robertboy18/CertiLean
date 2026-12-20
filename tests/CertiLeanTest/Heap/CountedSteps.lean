@@ -28,6 +28,12 @@ import CertiLean.Simulation.Concrete.Heap.CountedSteps
   the typed closed calls of the module are `CountedCallsRefine` for `toneFunctions` at headroom
   `0`, with no floor on the counts of the caller's heap; its premise `DeclaredNonvoid` holds since
   no primitive call answers `tone` (`DeclaredNonvoid.of_outside`).
+* `tone_givenCountedAt`: `tone` is given at headroom `0` (`GivenCountedAt`), from the refinement of
+  the closed calls of its module (`GivenCountedAt.of_countedCallsRefineEntries`), a non-empty
+  instance of the given members of the knot.
+* `tone_countedCallsRefine_given`: `CertifiedSignaturesAt.countedCallsRefine` with no signature and
+  `tone` given (`toneNoSignatures`): the claim of `tone_countedCallsRefine` from the refinement of
+  `tone` instead of its body certificate.
 
 Each result is a level (1) operational refinement.
 -/
@@ -165,6 +171,20 @@ theorem toneReadySignatures (runtime : Concrete.Runtime.Interface)
       simp [named] at unmapped
     · cases lookup
 
+/-- No primitive call of `basePrimitives` answers `tone` (`toneCountedBodies`), so the primitive
+calls of the module of `tone` are `DeclaredNonvoid` (`DeclaredNonvoid.of_outside`). -/
+theorem tone_declaredNonvoid (runtime : Concrete.Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) :
+    DeclaredNonvoid [internalToneDeclaration]
+      CertiLeanTest.Heap.CountedBodies.basePrimitives.call :=
+  DeclaredNonvoid.of_outside fun _ _ _ _ _ call d member named => by
+    have unmapped :=
+      (CertiLeanTest.Heap.CountedBodies.toneCountedBodies runtime projectionIds).primitive
+        _ _ _ _ _ call
+    rw [List.mem_singleton] at member
+    subst member named
+    simp [CertiLeanTest.Heap.CountedBodies.toneSignatures] at unmapped
+
 /--
 **The closed calls of the module of `tone` refine with counts at headroom `0` (claim level 1).**
 
@@ -172,9 +192,8 @@ For every runtime interface and projection-helper identifiers, the typed closed 
 `[internalToneDeclaration]` over `basePrimitives` are `CountedCallsRefine` for `toneFunctions` at
 headroom `0` (`ReadySignaturesAt.countedCallsRefine` on `toneReadySignatures`): every call of `tone`
 keeps the caller's reads and is a `CountedClightCallRun` of `toneLowered.function` from headroom
-`0` to headroom `0`. No floor is assumed on the counts of the caller's heap. No primitive call of
-`basePrimitives` answers `tone` (`toneCountedBodies`), so the primitive calls are `DeclaredNonvoid`
-(`DeclaredNonvoid.of_outside`).
+`0` to headroom `0`. No floor is assumed on the counts of the caller's heap. The primitive calls
+are `DeclaredNonvoid` (`tone_declaredNonvoid`).
 -/
 theorem tone_countedCallsRefine (runtime : Concrete.Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) :
@@ -184,14 +203,77 @@ theorem tone_countedCallsRefine (runtime : Concrete.Runtime.Interface)
         [internalToneDeclaration] CertiLeanTest.Heap.CountedBodies.basePrimitives.call
         CertiLean.Source.Model.enter CertiLean.Source.Model.leave) :=
   (toneReadySignatures runtime projectionIds).countedCallsRefine
-    (DeclaredNonvoid.of_outside fun _ _ _ _ _ call d member named => by
-      have unmapped :=
-        (CertiLeanTest.Heap.CountedBodies.toneCountedBodies runtime projectionIds).primitive
-          _ _ _ _ _ call
+    (tone_declaredNonvoid runtime projectionIds) (show 1 + 0 < 2 ^ 31 by decide) fun _ => rfl
+
+/--
+**`tone` is given to the knot of its module (claim level 1).**
+
+For every runtime interface, projection-helper identifiers and signatures, `tone` is given at
+headroom `0` (`GivenCountedAt`): the closed calls of `[internalToneDeclaration]` refine from their
+entries (`ReadySignaturesAt.countedCallsRefineEntries` on `toneReadySignatures`), so the body of
+`tone` refines with the counts at both ends under them
+(`GivenCountedAt.of_countedCallsRefineEntries`), and its lowered function has one C parameter per
+parameter of `tone` that is not void (`GeneratedCallee.parameters_length`).
+-/
+theorem tone_givenCountedAt (runtime : Concrete.Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (signatures : Name → Option (CallSignature checked runtime)) :
+    GivenCountedAt checked runtime projectionIds [internalToneDeclaration]
+      CertiLeanTest.Heap.CountedBodies.basePrimitives toneFunctions signatures 0 :=
+  GivenCountedAt.of_countedCallsRefineEntries (by simp)
+    ((toneReadySignatures runtime projectionIds).countedCallsRefineEntries
+      (tone_declaredNonvoid runtime projectionIds) (show 1 + 0 < 2 ^ 31 by decide) fun _ => rfl)
+    (fun d member function lookup => by
       rw [List.mem_singleton] at member
-      subst member named
-      simp [CertiLeanTest.Heap.CountedBodies.toneSignatures] at unmapped)
-    (show 1 + 0 < 2 ^ 31 by decide) fun _ => rfl
+      subst member
+      simp only [toneFunctions, ↓reduceIte, Option.some.injEq] at lookup
+      subst lookup
+      exact (toneCallee runtime).parameters_length)
+    signatures
+
+/--
+**The module of `tone` with no signature has certified signatures (no claim level).**
+
+For every runtime interface and projection-helper identifiers, the signatures of
+`[internalToneDeclaration]` that map no name are certified for `toneFunctions`
+(`CertifiedSignaturesAt` at `counted = false`): the typed primitive calls are counted runs, as for
+`toneReadySignatures`. They are not ready: `toneFunctions` maps `tone`, which has no signature.
+-/
+theorem toneNoSignatures (runtime : Concrete.Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) :
+    CertifiedSignaturesAt programCertificate checked runtime projectionIds
+      [internalToneDeclaration] CertiLeanTest.Heap.CountedBodies.basePrimitives toneFunctions
+      false (fun _ => none) where
+  checkedProgramInput := checked_input
+  cost_eq := by intro _ _ none_eq; cases none_eq
+  member := by intro _ _ none_eq; cases none_eq
+  name_eq := by intro _ _ none_eq; cases none_eq
+  declaration_eq := by intro _ _ none_eq; cases none_eq
+  functionLookup := by intro _ _ none_eq; cases none_eq
+  baseContext_eq := by intro _ _ none_eq; cases none_eq
+  ready := by intro _ _ none_eq; cases none_eq
+  primitive := fun _ _ _ _ _ _ => rfl
+  primitiveRuns := (toneReadySignatures runtime projectionIds).primitiveRuns
+
+/--
+**The closed calls of the module of `tone` refine with `tone` given (claim level 1).**
+
+For every runtime interface and projection-helper identifiers, the typed closed calls of
+`[internalToneDeclaration]` over `basePrimitives` are `CountedCallsRefine` for `toneFunctions` at
+headroom `0` by the knot with no signature and `tone` given
+(`CertifiedSignaturesAt.countedCallsRefine` on `toneNoSignatures` and `tone_givenCountedAt`): the
+claim of `tone_countedCallsRefine`, from the refinement of `tone` instead of its body certificate.
+-/
+theorem tone_countedCallsRefine_given (runtime : Concrete.Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) :
+    CountedCallsRefine checked runtime projectionIds [internalToneDeclaration] toneFunctions 0
+      (CertiLean.Source.closedCall
+        (rt := CertiLean.Runtime.model CertiLeanTest.Heap.CountedBodies.basePrimitives)
+        [internalToneDeclaration] CertiLeanTest.Heap.CountedBodies.basePrimitives.call
+        CertiLean.Source.Model.enter CertiLean.Source.Model.leave) :=
+  (toneNoSignatures runtime projectionIds).countedCallsRefine
+    (tone_declaredNonvoid runtime projectionIds) (tone_givenCountedAt runtime projectionIds _)
+    (show 1 + 0 < 2 ^ 31 by decide) fun counted_eq => absurd counted_eq Bool.false_ne_true
 
 /-! The statements of the retired `ReadySignatures.countedCallsRefine_of_countedCallsOn`,
 `ReadySignatures.countedBodiesOn` and `ReadySignatures.countedCallsRefine`, from the general forms
@@ -259,3 +341,5 @@ end CertiLeanTest.Heap.CountedSteps
 #print axioms CertiLeanTest.Heap.CountedSteps.tone_countedReturnRecursive_ofReady
 #print axioms CertiLeanTest.Heap.CountedSteps.toneReadySignatures
 #print axioms CertiLeanTest.Heap.CountedSteps.tone_countedCallsRefine
+#print axioms CertiLeanTest.Heap.CountedSteps.tone_givenCountedAt
+#print axioms CertiLeanTest.Heap.CountedSteps.tone_countedCallsRefine_given

@@ -17,8 +17,7 @@ The steps of a counted run on `CountedArgumentsReady` values beside a frame of
   of all owned locals beside the frame (a `return` that drops the other owned locals);
 * `CountedArgumentsReady.perm`: a permutation of the owned locals;
 * `CountedArgumentsReady.release`: the release of the head value keeps the rest;
-* `CountedArgumentsReady.increment`: an increment with room of a value the list reaches adds its
-  copies.
+* `CountedArgumentsReady.increment`: an increment of a value the list reaches adds its copies.
 * `CountedArgumentsReady.allocateConstructor`: a constructor allocation whose object fields leave
   the list puts the fresh object in their place.
 
@@ -76,21 +75,17 @@ theorem CountedArgumentsReady.release {value : Value} {rest : List Value} {state
   have shapes := release.shapesOf
   obtain ⟨object', lookup', _⟩ := released address reaches
   obtain ⟨object, lookup, _, kind⟩ := shapes address object' lookup'
-  obtain ⟨found, references, foundLookup, counted⟩ :=
+  obtain ⟨found, foundLookup, counted⟩ :=
     ready.2.2.2.2 address
       ((reaches.of_shapesOf shapes).mono fun _ member => List.mem_cons_of_mem _ member)
   obtain rfl : found = object := Option.some.inj (foundLookup.symm.trans lookup)
-  obtain ⟨references', counted'⟩ := kind.mpr ⟨references, counted⟩
-  exact ⟨object', references', lookup', counted'⟩
+  exact ⟨object', lookup', kind.mpr counted⟩
 
-/-- The frame step of an increment by `count` with room of a value that the values reach: `count`
-more copies of the value join them. -/
+/-- The frame step of an increment by `count` of a value that the values reach: `count` more
+copies of the value join them. -/
 theorem CountedArgumentsReady.increment {values : List Value} {value : Value} {count : Nat}
     {check : Bool} {state later : State} (ready : CountedArgumentsReady values state)
     (reached : ∀ address, value = .heap address → Reaches state values address)
-    (room : ∀ address object references, value = .heap address →
-      state.heap address = some object →
-        object.header.references = .singleThreaded references → references + count < 2 ^ 31)
     (step : Increment value count check false state later) :
     CountedArgumentsReady (List.replicate count value ++ values) later := by
   have released : ReleaseReady later (List.replicate count value ++ values) := by
@@ -99,24 +94,23 @@ theorem CountedArgumentsReady.increment {values : List Value} {value : Value} {c
       exact ready.1.append_unnamed fun _ member =>
         nomatch (List.eq_of_mem_replicate member)
     | heap lookup =>
-      exact ready.1.increment (reached _ rfl) lookup fun references counted =>
-        room _ _ references rfl lookup counted
-  have shapes := step.shapesOf room
-  refine ⟨released, ?_, step.countedHeap ready.2.2.1 room, step.fieldsBelowNext ready.2.2.2.1,
+      exact ready.1.increment (reached _ rfl) lookup
+  have shapes := step.shapesOf fun address object _ lookup =>
+    .inl (ready.2.2.1 address object lookup)
+  refine ⟨released, ?_, step.countedHeap ready.2.2.1, step.fieldsBelowNext ready.2.2.2.1,
     fun address reaches => ?_⟩
   · cases step with
     | taggedChecked => exact ready.2.1
     | heap lookup => exact State.replaceObject_heapBelowNext _ _ _ _ ready.2.1 lookup
   · obtain ⟨object', lookup', _⟩ := released address reaches
     obtain ⟨object, lookup, _, kind⟩ := shapes address object' lookup'
-    obtain ⟨found, references, foundLookup, counted⟩ :=
+    obtain ⟨found, foundLookup, counted⟩ :=
       ready.2.2.2.2 address ((reaches.of_shapesOf shapes).of_roots fun target member => by
         rcases List.mem_append.mp member with copy | inValues
         · exact reached target (List.eq_of_mem_replicate copy).symm
         · exact .root inValues)
     obtain rfl : found = object := Option.some.inj (foundLookup.symm.trans lookup)
-    obtain ⟨references', counted'⟩ := kind.mpr ⟨references, counted⟩
-    exact ⟨object', references', lookup', counted'⟩
+    exact ⟨object', lookup', kind.mpr counted⟩
 
 /-- The frame step of a constructor allocation whose object fields leave the values: the fresh
 object joins the rest in their place. -/
@@ -141,15 +135,15 @@ theorem CountedArgumentsReady.allocateConstructor {objectFields values : List Va
     · subst same
       rw [Heap.insert_self, Option.some.injEq] at lookup
       subst lookup
-      exact .inr ⟨1, rfl⟩
+      exact .inr (.inr ⟨1, rfl⟩)
     · rw [Heap.insert_other _ _ _ _ same] at lookup
       exact ready.2.2.1 address object lookup
   · rcases ReachesWith.of_allocateConstructor reaches with same | reached
     · subst same
-      exact ⟨_, 1, State.allocateConstructor_lookup .., rfl⟩
-    · obtain ⟨object, references, lookup, counted⟩ := ready.2.2.2.2 address reached
+      exact ⟨_, State.allocateConstructor_lookup .., .inr ⟨1, rfl⟩⟩
+    · obtain ⟨object, lookup, counted⟩ := ready.2.2.2.2 address reached
       have different : address ≠ state.next := Nat.ne_of_lt (ready.2.1 _ _ lookup)
-      exact ⟨object, references, by
+      exact ⟨object, by
         simpa [State.allocateConstructor, State.allocate, Heap.insert, different] using lookup,
         counted⟩
 

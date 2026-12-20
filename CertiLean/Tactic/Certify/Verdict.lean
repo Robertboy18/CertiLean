@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Retained
 import CertiLean.Tactic.Certify.KeptMembers
 import CertiLean.Tactic.Certify.OnceInitNested
+import CertiLean.Tactic.Certify.NestedCells
 import CertiLean.Tactic.Certify.StaticPublication
 import CertiLean.Tactic.Certify.PublishedImages
 import CertiLean.Tactic.Certify.CasesInitial
@@ -449,7 +450,9 @@ of object `cases` that every route above leaves to the run-check route with `cas
 nonpersistent decrement) sets `runCasesSeen` without `runCases`, and is taken by that route with
 `runCases`. So does a body that the tagged call route may take (`TaggedCall.candidate`: it begins
 with a call of a member of its module whose body begins with object `cases`), which is taken by
-`TaggedCall.certify?` with `runCases` at the inline-closure header.
+`TaggedCall.certify?` with `runCases` at the inline-closure header. A body that only the shaped
+candidate at `fieldMembers` takes (`Shaped.candidate?`) sets `fieldMembersSeen?` without
+`fieldMembers`, and is taken by the shaped route with `fieldMembers`.
 -/
 def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bool)
     (callsFailure : IO.Ref (Option Rejection)) (runCases : Bool) (runCasesSeen : IO.Ref Bool)
@@ -458,7 +461,8 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
     (closeResidual? : Option (MVarId → TermElabM Bool) := none)
     (noTotal? : Option String := none) (contractSeen? : Option (IO.Ref Bool) := none)
     (contractModule : Bool := true) (memberRoots : List Name := []) (intInit : Bool := true)
-    (intInitSeen? : Option (IO.Ref Bool) := none) :
+    (intInitSeen? : Option (IO.Ref Bool) := none) (fieldMembers : Bool := false)
+    (fieldMembersSeen? : Option (IO.Ref Bool) := none) :
     DecisionM Certified := do
   if !memberRoots.isEmpty && (optionParameter || closeResidual?.isSome) then
     reject "S (selection)" "with_members requires the contract module route without residuals"
@@ -487,6 +491,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- The routes that may take the body (`Verdict.routeFlags`).
   let flags ← Verdict.routeFlagsWithRoots lp64Compiled? f candidate? recording casesLast taken spent object
       lineAllowed runCases contractSeen? contractModule memberRoots intInit intInitSeen?
+      fieldMembers fieldMembersSeen?
   let shapedCandidate? := flags.shapedCandidate?
   -- The wrapper route also takes a body in the place of the callee of a wrapper
   -- (`RouteFlags.topCandidate?`).
@@ -1050,7 +1055,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
         else Calls.externLinked headers (mkConst linksName) linkedE
       -- At the once reads of the members (`ContractModule.moduleReads`).
       some <$> (Module.keepingMembers (α := Except String (Array (Name × Nat))) ns kept
-        Except.isOk hooks (ContractModule.attemptWithRoots memberRoots ·
+        Except.isOk hooks (NestedCells.attemptWithRoots recording memberRoots ·
           (recorded := recording.internalized.declarations)
         { f, evaluation, members, recordE, evaluationE, validE := mkConst validName,
           checksE := mkConst checksName, evaluationBits, evaluationBitsEq := evaluationBits_eq }
@@ -1489,8 +1494,9 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
           let once := Verdict.once recording evaluation code statics ns f onceHeader inputE
               entryReadyE calleeBodyE programE globalsE runtimeE profileE calleeE declarations
               primitivesE codeE headerCalls? addResidual bodyReadyName filtered functionE paramsE
-              refinesName (Once.addNoPremiseClaim spent configName evaluation recordE
-                evaluationE (mkConst validName) (mkConst checksName) ns f)
+              refinesName (NestedCells.addNoPremise (Once.addNoPremiseClaim spent configName
+                evaluation recordE evaluationE (mkConst validName) (mkConst checksName) ns f) hooks
+                (moduleContext [index]) recording inline (some Verdict.arrayExternals))
               (Once.addCasesClaim spent configName evaluation recordE evaluationE
                 (mkConst validName) (mkConst checksName) ns f)
           let once? ← if ground?.isNone && closeResidual?.isNone then once else pure none

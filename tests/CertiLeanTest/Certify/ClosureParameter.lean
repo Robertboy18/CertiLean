@@ -167,9 +167,9 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   premise `ApplicationsKeepReady (MatchedApplyClosure call)`, so they are certified. So is
   `lexLtDecAt` (the shape of `Prod.lexLtDec`), whose owned head ends with `cases` blocks at two
   depths, and `ordForallAt` (the shape of `Ordering.instDecidableForallOfDecidablePred`), which
-  increments the instance after an application: its claim takes the premise
-  `ApplicationsKeepCounts (MatchedApplyClosure call)` beside it (the application raises no count),
-  under which it keeps the room of the counts for that increment. In
+  increments the instance after an application: the owned head runs at room `0`, where an
+  increment needs no room (`ClosureOwnedBodyReady.increment`), so its claim takes only
+  `ApplicationsKeepReady` as well. In
   `applyAtSucc` (`f x + 1`) the callee calls `Nat.add` after the application,
   which no closure step takes (as in `applyNatAdd`), and in `applyAtWordSucc` it unboxes the
   `UInt64` result off the inline-closure header: they stay rejected in the phase G, with the hole
@@ -180,9 +180,8 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   arity 1 to the boxed `true` is an exclusive application of them at count 1
   (`wordApplication`) and a shared one at count 2 (`sharedWordApplication`). At these calls
   `MatchedApplyClosure.keepsReady` discharges the premise `ApplicationsKeepReady` of the claims of
-  `forallBoolAt` and `ordForallAt`, and `MatchedApplyClosure.keepsCounts` the premise
-  `ApplicationsKeepCounts` of `ordForallAt`: two examples state these claims with only the callee
-  premise `CalleesRun` left. Both premises are proved for every relation of tagged-word calls;
+  `forallBoolAt` and `ordForallAt`: two examples state these claims with only the callee
+  premise `CalleesRun` left. The premise is proved for every relation of tagged-word calls;
   `wordCall` is one example. The callee premise needs a generated function of the program for
   the function that the closure names, and these programs hold none:
   `CertiLeanTest.Header.ApplyThen` discharges it in a program that holds one
@@ -1161,9 +1160,9 @@ certilean lexLtDecAt
 
 /-- `∀ o : Ordering, p o`, the shape of `Ordering.instDecidableForallOfDecidablePred`: the callee
 `ordForallAt._redArg` applies the instance, and in an arm of the `cases` on the result increments
-it again before the next application. The application keeps the room of the counts for that
-increment (`ClosureOwnedBodyReady.apply` with `ApplicationsKeepRoom`, from the premise
-`ApplicationsKeepCounts`), so the call is certified. -/
+it again before the next application. The owned head runs at room `0`, where the increment
+needs no room (`ClosureOwnedBodyReady.increment`), so the call is certified under the premise
+`ApplicationsKeepReady`. -/
 def ordForallAt (p : Ordering → Prop) [DecidablePred p] : Decidable (∀ o : Ordering, p o) :=
   decidable_of_decidable_of_iff Ordering.«forall».symm
 
@@ -1252,21 +1251,17 @@ example (test : Nat → Nat) (code : Name → Value) :=
   fun callees => forallBoolAt.certified.refines (call := wordCall test) (code := code) callees
     (fun _ _ _ _ _ called _ => by rw [called.1])
     (fun called => by obtain ⟨-, -, -, rfl⟩ := called; trivial)
-    (MatchedApplyClosure.keepsReady (wordCall_tagged test).keepsReady
-      (wordCall_tagged test).takesCounted)
+    (MatchedApplyClosure.keepsReady (wordCall_tagged test).keepsReady)
 
 open Lean CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime in
 /-- **The claim of `ordForallAt` at applications that run.** At the calls `wordCall test` of a
-closure on a boxed `Ordering`, `MatchedApplyClosure.keepsReady` and
-`MatchedApplyClosure.keepsCounts` discharge the premises `ApplicationsKeepReady` and
-`ApplicationsKeepCounts`. -/
+closure on a boxed `Ordering`, `MatchedApplyClosure.keepsReady` discharges the premise
+`ApplicationsKeepReady`. -/
 example (test : Nat → Nat) (code : Name → Value) :=
   fun callees => ordForallAt.certified.refines (call := wordCall test) (code := code) callees
     (fun _ _ _ _ _ called _ => by rw [called.1])
     (fun called => by obtain ⟨-, -, -, rfl⟩ := called; trivial)
-    ⟨MatchedApplyClosure.keepsReady (wordCall_tagged test).keepsReady
-      (wordCall_tagged test).takesCounted,
-      MatchedApplyClosure.keepsCounts (wordCall_tagged test).keepsCounts⟩
+    (MatchedApplyClosure.keepsReady (wordCall_tagged test).keepsReady)
 
 open CertiLean.CompCert.V318.Concrete.Runtime in
 /-- At the calls `wordCall test`, `MatchedApplyClosure.keepsReadyBig` gives the premise
@@ -1274,24 +1269,21 @@ open CertiLean.CompCert.V318.Concrete.Runtime in
 example (test : Nat → Nat) :
     CertiLean.Runtime.ApplicationsKeepReadyBig (MatchedApplyClosure (wordCall test)) :=
   MatchedApplyClosure.keepsReadyBig (wordCall_tagged test).keepsReadyOn
-    (wordCall_tagged test).takesCounted
 
 open CertiLean.CompCert.V318.Concrete.Runtime in
-/-- The calls of a closure that consume their arguments: they take no object whose count has
-stopped, release the arguments and return the boxed scalar `test n` at `n` arguments. -/
+/-- The calls of a closure that consume their arguments: they release the arguments and return the
+boxed scalar `test n` at `n` arguments. -/
 def releaseCall (test : Nat → Nat) (_function : Lean.Name)
     (arguments : List CertiLean.Runtime.Value) (state returnState : CertiLean.Runtime.State)
     (result : CertiLean.Runtime.Value) : Prop :=
-  (∀ address object, CertiLean.Runtime.Value.heap address ∈ arguments →
-    state.heap address = some object → object.header.references ≠ .stuck) ∧
   CertiLean.Runtime.SynchronousRelease arguments state [] returnState ∧
     result = .tagged (test arguments.length)
 
 open CertiLean.CompCert.V318.Concrete.Runtime in
 /-- The calls of `releaseCall test` are releasing calls. -/
 theorem releaseCall_releasing (test : Nat → Nat) : ReleasingWordCalls (releaseCall test) := by
-  rintro _ _ _ _ _ ⟨counted, release, rfl⟩
-  exact ⟨counted, release, _, rfl⟩
+  rintro _ _ _ _ _ ⟨release, rfl⟩
+  exact ⟨release, _, rfl⟩
 
 /-- The closure of the function `q` of arity 1 with no fixed argument, with count 1: the fixed
 argument of `heldClosure`. -/
@@ -1327,17 +1319,11 @@ theorem heldApplication (test : Nat → Nat) :
         (.singleThreaded 1))).heap 1 = some heldClosure := rfl
   refine ⟨_, .inr ⟨⟨1, heldClosure, `p, [.heap 0], _, _, rfl, closureLookup, ?_, rfl,
     by decide, by decide, .cons (.heap objectLookup) (.nil _),
-    ⟨?_, .tail (.nonfinal bumpedLookup rfl) (.tail (.tagged 1 [] _) (.refl _ _)), rfl⟩,
+    ⟨.tail (.nonfinal bumpedLookup rfl) (.tail (.tagged 1 [] _) (.refl _ _)), rfl⟩,
     .tail (.nonfinal returnedLookup rfl) (.refl _ _)⟩, ?_⟩, ?_⟩
   · intro equal
     injection equal with equal
     omega
-  · intro address object member lookup
-    have same : address = 0 := by simpa using member
-    subst same
-    cases bumpedLookup.symm.trans lookup
-    intro stuck
-    cases stuck
   · intro address closure_eq
     cases closure_eq
     rfl
@@ -1346,17 +1332,15 @@ theorem heldApplication (test : Nat → Nat) :
 open Lean CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime in
 /-- **The claim of `ordForallAt` at applications that release objects.** At the calls
 `releaseCall test`, which consume their arguments (`heldApplication` is an application of them
-that increments an object and releases it), `MatchedApplyClosure.keepsReady` and
-`MatchedApplyClosure.keepsCounts` at `ReleasingWordCalls` discharge the premises
-`ApplicationsKeepReady` and `ApplicationsKeepCounts`. The callee premise `callees` stays open:
+that increments an object and releases it), `MatchedApplyClosure.keepsReady` at
+`ReleasingWordCalls` discharges the premise `ApplicationsKeepReady`. The callee premise
+`callees` stays open:
 the program of `ordForallAt` holds no generated function for the closure to name. -/
 example (test : Nat → Nat) (code : Name → Value) :=
   fun callees => ordForallAt.certified.refines (call := releaseCall test) (code := code) callees
-    (fun _ _ _ _ _ called fvarId => called.2.1.preserves_read fvarId)
-    (fun called => by obtain ⟨-, -, rfl⟩ := called; trivial)
-    ⟨MatchedApplyClosure.keepsReady (releaseCall_releasing test).keepsReady
-      (releaseCall_releasing test).takesCounted,
-      MatchedApplyClosure.keepsCounts (releaseCall_releasing test).keepsCounts⟩
+    (fun _ _ _ _ _ called fvarId => called.1.preserves_read fvarId)
+    (fun called => by obtain ⟨-, rfl⟩ := called; trivial)
+    (MatchedApplyClosure.keepsReady (releaseCall_releasing test).keepsReady)
 
 open CertiLean.CompCert.V318.Concrete.Runtime in
 /-- **Applications of releasing calls keep what they do not reach.** At the calls
@@ -1366,7 +1350,6 @@ open CertiLean.CompCert.V318.Concrete.Runtime in
 and the rest of the frame do not reach, and its result and the frame still do not reach them. -/
 example (test : Nat → Nat) : ApplicationsKeepUnreached (MatchedApplyClosure (releaseCall test)) :=
   MatchedApplyClosure.keepsUnreached (releaseCall_releasing test).keepsUnreached
-    (releaseCall_releasing test).takesCounted
 
 open CertiLean.CompCert.V318.Concrete.Runtime in
 /-- **Applications of calls that return constructor values.** At the calls `wordCall fun _ => 1`,

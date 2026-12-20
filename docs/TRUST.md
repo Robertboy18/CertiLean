@@ -148,8 +148,11 @@ After locking, state zero requires the initializer call, slot store, persistence
 publication. State one skips initialization. Both paths unlock before reading the result.
 An initializer may itself read an object cell, up to eight nested handler calls.
 The [persistence walk](../CertiLean/EndToEnd/ReplayMark.lean) skips tagged values and
-objects already marked persistent. For counted objects it requires a constructor header,
-a block beyond all globals, valid field reads and a successful store of zero to the count.
+objects already marked persistent. For counted objects it requires a block beyond all
+globals, a successful store of zero to the count and valid reads of the object fields that
+the header's tag selects: the fields of a constructor, the fixed arguments of a closure or
+the elements of an array. Scalar arrays, strings and big numbers have no object fields.
+Other kinds of objects stop the walk.
 The stored count prevents repeated visits from descending into the same object twice.
 
 If ordinary replay fails, `localStart` can prepare a standalone call by executing direct
@@ -192,6 +195,17 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
   concrete literal relation), which `Runtime.withConcreteLiteral_refines` shows satisfiable, and
   `Runtime.Lean64ImmediateNatContract` (`Lean.maxSmallNat + 1 = 2 ^ 63`), which the kernel cannot derive from the
   opaque `lean_max_small_nat`.
+
+## Assumptions
+
+An assumption is a hypothesis that stands in for a general proof we don't have yet. It is registered with
+[`@[certilean_assumption]`](../CertiLean/Assumption.lean), which requires a docstring and a theorem that proves it
+at some arguments, so it can be satisfied. It is never an axiom: the axiom audit is unchanged, and every theorem
+that relies on one states it. certify lists the assumptions of each claim, also those inside the definitions that the
+claim names, through any depth (the JSON field `assumptions`, the report line `assumption:`), and the census counts
+those functions apart, as green under assumptions. Each assumption covers a whole class of constructs, so proving it
+removes it from every claim at once. Fixpoint equations of `partial` definitions, the purity of pointer equality and
+the determinism of concurrent code are never assumed.
 
 ## What holds for one example
 
@@ -268,7 +282,16 @@ Each item is assumed, not proved, by the results above.
   layer (`IsScalarRuntimeLayer.Call`, `ConstructorRuntimeLayer.Call`, `RefCountRuntimeLayer.Call`,
   `OnceColdRuntimeLayer.Call`, `ImportRuntimeLayer.Call`, `StringDataRuntimeLayer.Call`, `Contract.layerRegistry` and
   others). Each is a specification of Lean's C runtime, not a proof about its code. A theorem at every runtime
-  interface uses none.
+  interface uses none. The cold path of `OnceColdRuntimeLayer.Call` marks the initializer's value with the walk
+  `MarkPersistentMemoryStep` (`CertiLean/Simulation/Concrete/Body/OnceMark.lean`), transcribed from
+  `lean_mark_persistent` in Lean 4.37's `object.cpp`: its rules cover tagged values, objects already marked,
+  constructors, closures, arrays, scalar arrays, strings and big numbers, and none covers thunks, tasks, promises,
+  references, external objects or arrays of structures.
+  The contract of `lean_string_hash` (`Contract.StringHash`) states its result as
+  `ToClight.stringHash`, MurmurHash64A of the UTF-8 bytes with seed 11, the hash that the ground values of `Name`
+  literals store; trusted is that the runtime's C++ `hash_str` computes this model, which no proof covers and which
+  `CertiLeanTest.Program.NameHash` checks against the compiled `String.hash` on strings of every byte length from 0
+  to 17, ASCII and not.
 - **The certify tool.** The kernel checks every certificate, and certify replays in the kernel every declaration of the
   module that a certificate depends on (`replayClosure`). Computed outside the kernel and trusted: the impure LCNF of
   certify's own run of Lean's compiler (`compileControlled`), the bridge check, the list of reported functions, the

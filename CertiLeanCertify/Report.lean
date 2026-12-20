@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Assumption
 import CertiLean.Tactic.Header.Domain
 import CertiLeanCertify.Blockers
 import CertiLeanCertify.Claim
@@ -226,6 +227,13 @@ structure Entry where
   /-- The premises of the claim of a certified function (`claimPremises`), none for a function
   that is not certified; the JSON report has them only when there are any. -/
   premises : Array String := #[]
+  /-- The stated assumptions (`@[certilean_assumption]`, `Assumption.assumptionsIn`) that occur in
+  the claims of a certified function (every claim the report lists and every theorem that its
+  certification generated, the claims grafted from a second decision included), directly or inside
+  the definitions that they name, none for a function that is not certified: hypotheses of its
+  theorems for which no general proof exists yet. The plain report prints each as a line
+  `  assumption: ...` and the JSON report has them in the field `assumptions` when there are any. -/
+  assumptions : Array Name := #[]
   /-- The domains of the source steps of the externs that the code of a certified function calls
   (`Tactic.Header.stepDomains`), none for a function that is not certified: the source model has
   no step of the extern outside its domain, so the claim says nothing about the runs that call it
@@ -444,6 +452,8 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
     ("csimp", toJson (entry.csimp.map toString))] ++
     (entry.implementation?.map fun code => ("implementationNameComponents", nameComponents code)).toList ++
     claimFields entry.premises entry.domains entry.bridge? entry.classified ++
+    (if entry.assumptions.isEmpty then []
+      else [("assumptions", toJson (entry.assumptions.map toString))]) ++
     layoutFields entry.layouts ++ parameterFields entry.parameterLayouts ++
     (entry.warmTotal?.map fun warm => ("warmTotal", toJson warm.toString)).toList ++
     (entry.coldClaim?.map fun (cold, _, premises) => ("coldClaim",

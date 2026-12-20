@@ -145,8 +145,8 @@ Partial applications before a closure application:
   point, which the validator route does not take, so it stays rejected.
 * `guardIf` (`guard`) releases its instance in both arms of a `Decidable` branch, after projecting
   the field that the arm applies: certified at the inline-closure header, with the branch as a
-  `ClosureOwnedBodyReady.scalarIf` step whose arms are widened to the larger room
-  (`ClosureOwnedBodyReady.widen`). Its two instance parameters share one binder name.
+  `ClosureOwnedBodyReady.scalarIf` step at room 0. Its two instance parameters share one binder
+  name.
 * `controlLift` (`controlAt`) and `coeLift` (`coeM`) release instances of two instance parameters
   of one name before their applications: certified.
 * `guardTwice` branches again in an arm: it stays rejected.
@@ -537,8 +537,8 @@ example : applyFst.certified.input.inlineClosure = true := applyFst.certified.in
 
 /-- The closure parameter `f` applied to the first component of the owned pair `p`: the
 projection `p.1`, its increment and the decrement of `p` come before the application. The closure
-route reads the decrement as a release of the owned constructor-typed parameter `p` (one unit of
-room), so `certilean` certifies the body. -/
+route reads the decrement as a release of the owned constructor-typed parameter `p` at room 0,
+so `certilean` certifies the body. -/
 def applyFirst (f : Nat → Nat) (p : Nat × Nat) : Nat := f p.1
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -561,9 +561,9 @@ def applyFirstState : CertiLean.Runtime.State :=
   HeapImage.source [⟨0, [.tagged 0, .tagged 0], [], []⟩]
 
 /-- The two premises that the owned closure claim adds hold on a real state: the pair
-`.heap 0` is `ArgumentsReady` and every count has room for one increment. -/
+`.heap 0` is `ArgumentsReady` and every count is in range at room 0. -/
 theorem applyFirst_entryReady :
-    CertiLean.Runtime.ArgumentsReady [.heap 0] applyFirstState ∧ CountsFit 1 applyFirstState := by
+    CertiLean.Runtime.ArgumentsReady [.heap 0] applyFirstState ∧ CountsFit 0 applyFirstState := by
   refine ⟨HeapImage.argumentsReady ?_ rfl rfl ?_ ?_, ?_⟩
   · simp [HeapImage.WellFormed, HeapImage.WellFormedFrom, ConstructorImage.WellFormed,
       ImageValue.WellFormed, CertiLean.Runtime.smallNatBound, CertiLean.RuntimeLimits.lean64]
@@ -581,7 +581,7 @@ theorem applyFirst_entryReady :
       CertiLean.Runtime.Heap.empty] at lookup
     split at lookup
     · cases lookup
-      show 1 + 1 < 2 ^ 31
+      show 1 + 0 < 2 ^ 31
       decide
     · cases lookup
 

@@ -25,9 +25,8 @@ and builds its proof of `ClosureCasesReadyOn`:
   tagged locals, releases, natural literals, nonpersistent increments, field projections and calls
   of comparisons of the contract registry before
   a `Nat.sub` let whose result such a tree holds (`natSub`), or other bodies (`leaf`);
-* `NatTree.room`, `NatTree.rooms`, `NatTree.locals`, `NatTree.applied`, `NatTree.natSubs` and
-  `NatTree.contracts`: the room of the tree, whether a closure application sits above room `0`,
-  the locals that it releases and those that it consumes, those that its closure applications
+* `NatTree.locals`, `NatTree.applied`, `NatTree.natSubs` and `NatTree.contracts`: the locals that
+  it releases and those that it consumes, those that its closure applications
   consume at any depth, whether it has a `Nat.sub` let, and its contract calls;
 * `natTreeHead?`: the tree of a body at its parameters of object type that its blocks inspect,
   when it has a `Nat.sub` let, and `withTreeContracts`: the contract calls of a prefix and of a
@@ -39,8 +38,8 @@ and builds its proof of `ClosureCasesReadyOn`:
   `ClosureCasesReadyOn.natSub_of_check` per `Nat.sub` let
   (at the first target of the call table that the kernel accepts) over `bigReady` of its tree
   (`ClosureBigCasesReadyOn.objectCases`, `increment`, `decrementOwned`, `projection`, `applyBig`
-  and `decrementOwnedKnown`), and `owned` of the proof of `ClosureOwnedBodyReady` of each other body (`leafReady`,
-  widened to the room).
+  and `decrementOwnedKnown`), and `owned` of the proof of `ClosureOwnedBodyReady` of each other body (`leafReady`),
+  all at room `0`.
 
 The kernel checks every proof that these functions build.
 -/
@@ -219,51 +218,6 @@ partial def natTree (callees : List Name) (tagged : Array Name) (code : Expr) : 
   let (steps, tail) ← leafSteps true callees code
   return .leaf code steps tail
 
-/-- The count of the increment by `count`, a literal. -/
-def countValue (count : Expr) : MetaM Nat := do
-  let .lit (.natVal value) ← Body.kernelWhnf count
-    | throwError "counted: an increment by a count that is not a literal"
-  return value
-
-/-- The room of the tree `tree`: the counts of its increments on each path, then the room of the
-owned head of the body after each application (`ownedRoom`), the largest over its arms. -/
-partial def BigTree.room : BigTree → MetaM Nat
-  | .cases _ _ _ _ arms => arms.foldlM (init := 0) fun room (_, arm) => return max room (← arm.room)
-  | .increment _ count _ _ rest => return (← countValue count) + (← rest.room)
-  | .release _ _ _ _ rest | .projection _ _ _ _ rest => rest.room
-  | .apply _ _ _ _ _ steps _ => ownedRoom (ownedPrefix steps)
-
-/-- The room of the tree `tree`: the largest room of its `BigTree`s and of the owned heads of its
-leaves (`ownedRoom`). -/
-partial def NatTree.room : NatTree → MetaM Nat
-  | .scalarIf _ _ _ _ arms => arms.foldlM (init := 0) fun room (_, arm) => return max room (← arm.room)
-  | .release _ _ _ _ rest | .natural _ _ _ rest => rest.room
-  | .natSub _ _ _ big => big.room
-  | .leaf _ steps _ => ownedRoom (ownedPrefix steps)
-  | .objectCases _ _ _ _ arms =>
-    arms.foldlM (init := 0) fun room (_, arm) => return max room (← arm.room)
-  | .increment _ count _ _ rest => return (← countValue count) + (← rest.room)
-  | .projection _ _ _ _ rest | .contractLet _ _ _ rest => rest.room
-
-/-- Whether a closure application of the tree `tree` at the room `room` sits above room `0`, or an
-increment follows an application in the owned head of a body after one (`incrementAfterApply`). -/
-partial def BigTree.rooms (room : Nat) : BigTree → MetaM Bool
-  | .cases _ _ _ _ arms => arms.anyM fun (_, arm) => arm.rooms room
-  | .increment _ count _ _ rest => do rest.rooms (room - (← countValue count))
-  | .release _ _ _ _ rest | .projection _ _ _ _ rest => rest.rooms room
-  | .apply _ _ _ _ _ steps _ => return 0 < room || incrementAfterApply false (ownedPrefix steps).toList
-
-/-- `BigTree.rooms` of the trees of `tree` at its room (`NatTree.room`), or an increment after an
-application in the owned head of a leaf. -/
-partial def NatTree.rooms (room : Nat) : NatTree → MetaM Bool
-  | .scalarIf _ _ _ _ arms => arms.anyM fun (_, arm) => arm.rooms room
-  | .release _ _ _ _ rest | .natural _ _ _ rest => rest.rooms room
-  | .natSub _ _ _ big => big.rooms room
-  | .leaf _ steps _ => return incrementAfterApply false (ownedPrefix steps).toList
-  | .objectCases _ _ _ _ arms => arms.anyM fun (_, arm) => arm.rooms room
-  | .increment _ count _ _ rest => do rest.rooms (room - (← countValue count))
-  | .projection _ _ _ _ rest | .contractLet _ _ _ rest => rest.rooms room
-
 /-- The locals that the tree `tree` releases and those that its closure applications consume
 (`natConsumed` at the result `big`), with those of the owned heads of the bodies after them
 (`headReleased`, `headConsumed`), in order. -/
@@ -395,35 +349,27 @@ def NatContext.profileBase (context : NatContext) : MetaM (Expr × Expr) := do
   return (profileArgs[3]!, profileArgs[4]!)
 
 /-- The proof of `ClosureOwnedBodyReady` at the Nat call map of the context, from the owned and
-borrowed locals `owned` and `borrowed`, at the room `room`, of the body `code` with the steps
+borrowed locals `owned` and `borrowed`, at the room `0`, of the body `code` with the steps
 `steps` and the body `tail` after them (`leafSteps`): `ClosureOwnedBodyReady.closure` of
 `stepsReady` when its owned head (`ownedPrefix`) is empty, `ownedReady` of the head at the call
-table of the context otherwise, widened to `room` (`ClosureOwnedBodyReady.widen`). -/
-def leafReady (context : NatContext) (owned borrowed : Expr) (room : Nat)
+table of the context otherwise. -/
+def leafReady (context : NatContext) (owned borrowed : Expr)
     (code : Expr) (steps : Array ClosureStep) (tail : Expr) : TermElabM Expr := do
   let head := ownedPrefix steps
   let rest := context.stepsReady (steps.extract head.size steps.size) tail
-  let (proof, leafRoom) ←
-    if head.isEmpty then do
-      pure (← ownedClosureReady context.owned owned borrowed code (← rest) context.contracts, 0)
-    else
-      ownedReady context.owned context.program context.certificate context.built owned borrowed
-        context.globals context.keeps? head rest context.armReady context.branchReady
-        (nats? := some context.contracts)
-        (natCalls? := some (context.profile, context.module, context.targets))
-  if leafRoom == room then return proof
-  unless leafRoom ≤ room do
-    throwError "counted: a body at room {leafRoom} below a block at room {room}"
-  return mkAppN (mkConst ``ClosureOwnedBodyReady.widen)
-    (context.owned ++ #[← ownedAfterDefault, context.contracts, owned, borrowed,
-      mkNatLit leafRoom, mkNatLit room, code,
-      ← mkDecideProof (← mkLe (mkNatLit leafRoom) (mkNatLit room)), proof])
+  if head.isEmpty then
+    ownedClosureReady context.owned owned borrowed code (← rest) context.contracts
+  else
+    ownedReady context.owned context.program context.certificate context.built owned borrowed
+      context.globals context.keeps? head rest context.armReady context.branchReady
+      (nats? := some context.contracts)
+      (natCalls? := some (context.profile, context.module, context.targets))
 
 /-- The proof of `ClosureBigCasesReadyOn` at the Nat call map of the context and the result `big`
 of a `Nat.sub` let, at the last index `after`, from the owned and borrowed locals `owned` and
-`borrowed` at the room `room` and the tagged locals `tagged`, of the tree `tree`: a block is
+`borrowed` at the room `0` and the tagged locals `tagged`, of the tree `tree`: a block is
 `objectCases` (`casesReady`, its discriminant tagged by `memberProof`, at the object-tag layer), an
-increment `increment` at the room less its count (the ownership header of the build, its local
+increment `increment` (the ownership header of the build, its local
 owned or borrowed by `sourceProof`), a release `decrementOwned` at the tagged locals still owned
 after it (`memberProof`), `decrementOwnedKnown` with a field count (below `2 ^ 32` by `decide`), a
 projection `projection` (the generated-main projection identifiers, its
@@ -431,11 +377,11 @@ source by `sourceProof`, its local fresh by `decide`), and an application `apply
 of `ClosureOwnedBodyReady.apply`, its consumed locals by `natConsumed` and `ownedErase`, their order
 by `natOrderPerm`, the premise of the context by `applyKeeps`) of `leafReady` of the body after
 it. -/
-partial def bigReady (context : NatContext) (big after owned borrowed : Expr) (room : Nat)
+partial def bigReady (context : NatContext) (big after owned borrowed : Expr)
     (tagged : Expr) (tree : BigTree) : TermElabM Expr := do
   let parameters := context.owned ++ #[context.contracts, big]
   let nilE ← mkListLit (mkConst ``FVarId) []
-  let roomE := mkNatLit room
+  let roomE := mkNatLit 0
   let includes ← closureDataIncludes (← Term.exprToSyntax context.program) true context.owned[9]?
   let builtS ← Term.exprToSyntax context.built
   let ready := bigReady context big after
@@ -444,17 +390,15 @@ partial def bigReady (context : NatContext) (big after owned borrowed : Expr) (r
     let some member ← memberProof discriminant tagged
       | throwError "counted: the discriminant {discriminant} of a cases block is not tagged"
     let armProofs ← arms.toList.mapM fun (alternative, arm) => do
-      return (alternative, ← ready owned borrowed room tagged arm)
+      return (alternative, ← ready owned borrowed tagged arm)
     context.casesReady (mkAppN (mkConst ``ClosureBigCasesReadyOn.objectCases)
       (parameters ++ #[after, owned, borrowed, roomE, tagged, discriminant, typeName, resultType,
         alternatives, member, context.layer])) 3 armProofs
   | .increment objectId count check next rest =>
-    let value ← countValue count
-    unless value ≤ room do throwError "counted: an increment by {value} at room {room}"
     let nextReady ← ready (← mkAppM ``HAppend.hAppend
-      #[← mkAppM ``List.replicate #[count, objectId], owned]) borrowed (room - value) tagged rest
+      #[← mkAppM ``List.replicate #[count, objectId], owned]) borrowed tagged rest
     letReady ``ClosureBigCasesReadyOn.increment parameters
-      #[after, owned, borrowed, mkNatLit (room - value), tagged, objectId, count, check, next]
+      #[after, owned, borrowed, tagged, objectId, count, check, next]
       #[← `(($includes).refCount),
         ← `(Classical.choice (CertiLean.EndToEnd.inlineOwnershipHeader $builtS))]
       #[mkDecideProof, sourceProof objectId owned borrowed] nextReady
@@ -465,7 +409,7 @@ partial def bigReady (context : NatContext) (big after owned borrowed : Expr) (r
       if let some member ← memberProof taggedLocal erased then
         kept := kept.push (taggedLocal, member)
     let keptE ← mkListLit (mkConst ``FVarId) (kept.map (·.1)).toList
-    let nextReady ← ready erased nilE room keptE rest
+    let nextReady ← ready erased nilE keptE rest
     let memberProofs : Array (Expr → MetaM Expr) :=
       #[fun _ => do
           let some member ← memberProof objectId owned
@@ -492,7 +436,7 @@ partial def bigReady (context : NatContext) (big after owned borrowed : Expr) (r
         #[after, owned, borrowed, roomE, tagged, keptE, objectId, check, next] terms memberProofs
         nextReady
   | .projection declaration next objectId index rest =>
-    let nextReady ← ready owned (← mkAppM ``List.cons #[letFVarId declaration, borrowed]) room
+    let nextReady ← ready owned (← mkAppM ``List.cons #[letFVarId declaration, borrowed])
       tagged rest
     letReady ``ClosureBigCasesReadyOn.projection parameters
       #[after, owned, borrowed, roomE, tagged, declaration, next, index, objectId]
@@ -505,13 +449,13 @@ partial def bigReady (context : NatContext) (big after owned borrowed : Expr) (r
   | .apply application next closure arguments size steps tail =>
     let some keeps := context.keeps?
       | throwError "counted: a closure application of a Nat.sub result without its premise"
-    let (keepsReady, rooms) ← applyKeeps keeps room true
+    let (keepsReady, rooms) ← applyKeeps keeps true
     let (consumed, order) ← natConsumed big arguments
     let (rest, perm) ← ownedErase owned (closure :: consumed)
     let (arityE, header, argumentTypes) ← applyHeader context.built size
     let orderPerm ← natOrderPerm big consumed order
     let nextReady ← leafReady context (← mkAppM ``List.cons #[letFVarId application, rest]) nilE
-      room next steps tail
+      next steps tail
     letReady ``ClosureBigCasesReadyOn.applyBig parameters
       #[after, owned, borrowed, roomE, tagged, application, next, closure, arguments, arityE,
         ← mkListLit (mkConst ``FVarId) consumed, rest, ← mkListLit (mkConst ``FVarId) order] #[]
@@ -529,30 +473,30 @@ def natSubIndex (context : NatContext) (declaration next : Expr) : MetaM Nat := 
   throwError "counted: no target of the call table takes the Nat.sub let"
 
 /-- The proof of `ClosureCasesReadyOn` at the parameters of the context, the last index `after`
-and no shared local, from the owned and borrowed locals `owned` and `borrowed` at the room `room`
+and no shared local, from the owned and borrowed locals `owned` and `borrowed` at the room `0`
 and the tagged locals `tagged`, of the tree `tree`: a block is `scalarIf` (`casesReady`, with its
 `4` premises) or `objectCases` (its discriminant tagged by `memberProof`, at the object-tag
 layer), a release `decrementOwned`, or `decrementOwnedKnown` with a field count (below `2 ^ 32`
 by `decide`), at the tagged locals still owned after it (`memberProof`), after `forget` of the
-others, an increment `increment` at the room less its count, a projection `projection` (as in
+others, an increment `increment`, a projection `projection` (as in
 `bigReady`), a natural literal `natural` (the literal header of the build, the literal steps
 `prims_withPartialApply_literalRefinement` at the arities), a `Nat.sub` let
 `ClosureCasesReadyOn.natSub_of_check` (`natSubIndex`, the call and freshness checks by the kernel)
 of `bigReady` of its tree, a contract call `ClosureCasesReadyOn.contractLet_of_check` at the
 profile and call table of the context (the call and freshness checks by the kernel), and a leaf
 `owned` of `leafReady`. -/
-partial def natReady (context : NatContext) (after owned borrowed : Expr) (room : Nat)
+partial def natReady (context : NatContext) (after owned borrowed : Expr)
     (tagged : Expr) (tree : NatTree) : TermElabM Expr := do
   let parameters := context.cases.push (mkConst ``Bool.false)
   let nilE ← mkListLit (mkConst ``FVarId) []
-  let roomE := mkNatLit room
+  let roomE := mkNatLit 0
   let includes ← closureDataIncludes (← Term.exprToSyntax context.program) true context.owned[9]?
   let builtS ← Term.exprToSyntax context.built
   let ready := natReady context after
   match tree with
   | .scalarIf typeName resultType discriminant alternatives arms =>
     let armProofs ← arms.toList.mapM fun (alternative, arm) => do
-      return (alternative, ← ready owned borrowed room tagged arm)
+      return (alternative, ← ready owned borrowed tagged arm)
     context.casesReady (mkAppN (mkConst ``ClosureCasesReadyOn.scalarIf)
       (parameters ++ #[after, owned, borrowed, roomE, tagged, nilE, typeName, resultType,
         discriminant, alternatives])) 4 armProofs
@@ -566,7 +510,7 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
     let forgets := kept.size != taggedLocals.size
     let keptE ← if forgets then mkListLit (mkConst ``FVarId) (kept.map (·.1)).toList
       else pure tagged
-    let nextReady ← ready erased nilE room keptE rest
+    let nextReady ← ready erased nilE keptE rest
     let terms := #[← `(⟨fun step => step, fun step => step⟩),
       ← `(Classical.choice (CertiLean.EndToEnd.inlineDecrementHeader $builtS)),
       ← `(($includes).refCount)]
@@ -599,7 +543,7 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
           Module.forallMem (mkConst ``FVarId) (← Module.memPredicate type) members]
       released
   | .natural declaration next literal rest =>
-    let nextReady ← ready (← mkAppM ``List.cons #[letFVarId declaration, owned]) borrowed room
+    let nextReady ← ready (← mkAppM ``List.cons #[letFVarId declaration, owned]) borrowed
       tagged rest
     let some (_, _, builtRight) := (← instantiateMVars (← inferType context.built)).eq?
       | throwError "counted: unexpected build {context.built} of the inline-closure header"
@@ -615,7 +559,7 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
         reflOfEquation, mkDecideProof, reflOfEquation, mkDecideProof, mkDecideProof,
         mkDecideProof, mkDecideProof, mkDecideProof] nextReady
   | .natSub declaration next values big =>
-    let nextReady ← bigReady context (letFVarId declaration) after owned borrowed room tagged big
+    let nextReady ← bigReady context (letFVarId declaration) after owned borrowed tagged big
     let (profileHeader, base) ← context.profileBase
     let index ← natSubIndex context declaration next
     letReady ``ClosureCasesReadyOn.natSub_of_check context.cases
@@ -625,7 +569,7 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
         kernelTrueEq "the call check of Nat.sub", kernelTrueEq "the freshness check of Nat.sub",
         mkDecideProof] nextReady
   | .leaf code steps tail =>
-    let proof ← leafReady context owned borrowed room code steps tail
+    let proof ← leafReady context owned borrowed code steps tail
     return mkAppN (mkConst ``ClosureCasesReadyOn.owned)
       (parameters ++ #[after, owned, borrowed, roomE, tagged, nilE, code, proof,
         ← mkEqRefl (mkConst ``Bool.false)])
@@ -633,22 +577,20 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
     let some member ← memberProof discriminant tagged
       | throwError "counted: the discriminant {discriminant} of a cases block is not tagged"
     let armProofs ← arms.toList.mapM fun (alternative, arm) => do
-      return (alternative, ← ready owned borrowed room tagged arm)
+      return (alternative, ← ready owned borrowed tagged arm)
     context.casesReady (mkAppN (mkConst ``ClosureCasesReadyOn.objectCases)
       (parameters ++ #[after, owned, borrowed, roomE, tagged, nilE, discriminant, typeName,
         resultType, alternatives, member, context.layer])) 3 armProofs
   | .increment objectId count check next rest =>
-    let value ← countValue count
-    unless value ≤ room do throwError "counted: an increment by {value} at room {room}"
     let nextReady ← ready (← mkAppM ``HAppend.hAppend
-      #[← mkAppM ``List.replicate #[count, objectId], owned]) borrowed (room - value) tagged rest
+      #[← mkAppM ``List.replicate #[count, objectId], owned]) borrowed tagged rest
     letReady ``ClosureCasesReadyOn.increment parameters
-      #[after, owned, borrowed, mkNatLit (room - value), tagged, nilE, objectId, count, check, next]
+      #[after, owned, borrowed, tagged, nilE, objectId, count, check, next]
       #[← `(($includes).refCount),
         ← `(Classical.choice (CertiLean.EndToEnd.inlineOwnershipHeader $builtS))]
       #[mkDecideProof, sourceProof objectId owned borrowed] nextReady
   | .projection declaration next objectId index rest =>
-    let nextReady ← ready owned (← mkAppM ``List.cons #[letFVarId declaration, borrowed]) room
+    let nextReady ← ready owned (← mkAppM ``List.cons #[letFVarId declaration, borrowed])
       tagged rest
     letReady ``ClosureCasesReadyOn.projection parameters
       #[after, owned, borrowed, roomE, tagged, nilE, declaration, next, index, objectId]
@@ -659,7 +601,7 @@ partial def natReady (context : NatContext) (after owned borrowed : Expr) (room 
         fun type => sourceProof objectId owned borrowed type,
         mkDecideProof, mkDecideProof, mkDecideProof, mkDecideProof, reflOfEquation] nextReady
   | .contractLet declaration next function rest =>
-    let nextReady ← ready owned borrowed room tagged rest
+    let nextReady ← ready owned borrowed tagged rest
     let (profileHeader, base) ← context.profileBase
     letReady ``ClosureCasesReadyOn.contractLet_of_check context.cases
       #[owned, borrowed, roomE, tagged, nilE, declaration, next, after, profileHeader, base,

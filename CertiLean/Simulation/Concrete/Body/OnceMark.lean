@@ -12,15 +12,21 @@ import CertiLean.Simulation.Concrete.Heap.Boundary
 `lean_obj_once_cold` marks the value of a closed term persistent with `lean_mark_persistent`
 (`object.cpp` of Lean 4.35). The function keeps a worklist that starts as its
 argument. It pops the top word and skips it when it is a tagged scalar (low bit 1) or an object
-whose `m_rc` is 0; otherwise it stores `m_rc = 0`, reads the header word at byte 4 and, for a
-constructor (`m_tag < 244`), pushes the `m_other` object fields read from byte 8 in field order, so
-that the last field is on top. Objects of the other kinds (`m_tag ≥ 244`) go to a jump table, which
-this module does not model. The source model's walk is `MarkPersistentRun` (`Runtime/Literal.lean`).
+whose `m_rc` is 0; otherwise it stores `m_rc = 0`, reads the header word at byte 4 and pushes the
+object fields of the object in field order, so that the last field is on top: for a constructor
+(`m_tag < 244`) the `m_other` fields from byte 8, for a closure (`LeanClosure`, 245) the
+`m_num_fixed` fixed arguments from byte 24, for an array (`LeanArray`, 246) the `m_size` elements
+from byte 24, and nothing for a scalar array, a string or a big number (`LeanScalarArray`,
+`LeanString`, `LeanMPZ`, 248 to 250). The source model's walk is `MarkPersistentRun`
+(`Runtime/Literal.lean`).
 
+* `pushTrailingFields`, `pushClosureChildren` and `pushArrayChildren`: the pushes of the closure
+  and array cases; `AtomTag word`: `word` has one of the tags 248 to 250.
 * `MarkPersistentMemoryStep input` and `MarkPersistentMemoryRun input`: one step and a finite run
-  of this walk on a memory, for constructors only, where the store rule applies only to blocks that
-  are not blocks of a global symbol of `input`. No rule covers a word that is neither a tagged
-  scalar nor a pointer to offset 0 of a block, or an object of another kind.
+  of this walk on a memory, where the store rules apply only to blocks that are not blocks of a
+  global symbol of `input`. No rule covers a word that is neither a tagged scalar nor a pointer to
+  offset 0 of a block, or a counted object of another kind (a thunk, task, promise, reference,
+  external object or array of structures).
 * `ObjectWorklistRelation blocks`: source and target worklists related pointwise by
   `ValueRelation blocks`, with `append`, `reverse`, `length_eq` and `exists_of_getElem?`.
 * `ConstructorReach heap value`: every object reachable from `value` through object fields in
@@ -55,6 +61,36 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 
+/-- The worklist `rest` with the `count` words that the 8-byte loads at bytes `24 + 8 * index` of
+`block` give pushed in index order, so that the last one is on top, or `none` when a load fails:
+the loop of `lean_mark_persistent` over the trailing pointer array of a closure (`m_objs`) or an
+array (`m_data`), both at byte 24 in `lean.h`. -/
+def pushTrailingFields (memory : Memory.State) (block : Block) (count : Nat)
+    (rest : List Value) : Option (List Value) :=
+  (List.range count).foldlM (fun stack index => do
+    let child ← memory.load .int64 block ((24 + 8 * index : Nat) : Int)
+    return child :: stack) rest
+
+/-- The `LeanClosure` case of `lean_mark_persistent`: `pushTrailingFields` of the `m_num_fixed`
+fixed arguments, the count the 16-bit load at byte 18 of the closure gives. -/
+def pushClosureChildren (memory : Memory.State) (block : Block) (rest : List Value) :
+    Option (List Value) := do
+  let .int count ← memory.load .int16Unsigned block 18 | none
+  pushTrailingFields memory block count.toNat rest
+
+/-- The `LeanArray` case of `lean_mark_persistent`: `pushTrailingFields` of the `m_size`
+elements, the count the 8-byte load at byte 8 of the array gives (the capacity is not read). -/
+def pushArrayChildren (memory : Memory.State) (block : Block) (rest : List Value) :
+    Option (List Value) := do
+  let .long size ← memory.load .int64 block 8 | none
+  pushTrailingFields memory block size.toNat rest
+
+/-- The tag of the header word `word` (bits 24-31) is that of an object without object fields:
+`LeanScalarArray`, `LeanString` or `LeanMPZ` (248 to 250). -/
+abbrev AtomTag (word : UInt32) : Prop :=
+  248 ≤ (Memory.extractBitfield .i32 .unsigned 24 8 word).toNat ∧
+    (Memory.extractBitfield .i32 .unsigned 24 8 word).toNat ≤ 250
+
 /--
 One step of the walk of `lean_mark_persistent` on the worklist (top first) and the memory:
 
@@ -65,7 +101,10 @@ One step of the walk of `lean_mark_persistent` on the worklist (top first) and t
   (`m_tag < 244`, bits 24-31) and `m_other` (bits 16-23) equal to the number of `children`, the
   words the fields at byte `8 + 8 * index` load, is popped, `m_rc = 0` is stored, and the
   children are pushed in field order (`children.reverse` on top). The header word and the fields
-  are read before the store, which does not change them.
+  are read before the store, which does not change them;
+* `closure`, `array` and `atom`: the same for a block whose header word has the tag `LeanClosure`
+  (245), `LeanArray` (246) or one of `AtomTag` (248 to 250), where the pushed worklist is
+  `pushClosureChildren`, `pushArrayChildren` or the worklist itself, read after the store.
 -/
 inductive MarkPersistentMemoryStep (input : Clight.ProgramInput) :
     List Value → Memory.State → List Value → Memory.State → Prop where
@@ -90,6 +129,32 @@ inductive MarkPersistentMemoryStep (input : Clight.ProgramInput) :
       (store : memory.store .int32 block 0 (.int 0) = some marked) :
       MarkPersistentMemoryStep input (.pointer block Offset.zero :: rest) memory
         (children.reverse ++ rest) marked
+  | closure {block : Block} {rest next : List Value} {memory marked : Memory.State}
+      {count word : UInt32}
+      (counted : memory.load .int32 block 0 = some (.int count)) (nonzero : count ≠ 0)
+      (heap : ∀ identifier, (Global.ofProgram input).findSymbol identifier ≠ some block)
+      (header : memory.load .int32 block 4 = some (.int word))
+      (closureTag : (Memory.extractBitfield .i32 .unsigned 24 8 word).toNat = 245)
+      (store : memory.store .int32 block 0 (.int 0) = some marked)
+      (push : pushClosureChildren marked block rest = some next) :
+      MarkPersistentMemoryStep input (.pointer block Offset.zero :: rest) memory next marked
+  | array {block : Block} {rest next : List Value} {memory marked : Memory.State}
+      {count word : UInt32}
+      (counted : memory.load .int32 block 0 = some (.int count)) (nonzero : count ≠ 0)
+      (heap : ∀ identifier, (Global.ofProgram input).findSymbol identifier ≠ some block)
+      (header : memory.load .int32 block 4 = some (.int word))
+      (arrayTag : (Memory.extractBitfield .i32 .unsigned 24 8 word).toNat = 246)
+      (store : memory.store .int32 block 0 (.int 0) = some marked)
+      (push : pushArrayChildren marked block rest = some next) :
+      MarkPersistentMemoryStep input (.pointer block Offset.zero :: rest) memory next marked
+  | atom {block : Block} {rest : List Value} {memory marked : Memory.State}
+      {count word : UInt32}
+      (counted : memory.load .int32 block 0 = some (.int count)) (nonzero : count ≠ 0)
+      (heap : ∀ identifier, (Global.ofProgram input).findSymbol identifier ≠ some block)
+      (header : memory.load .int32 block 4 = some (.int word))
+      (atomTag : AtomTag word)
+      (store : memory.store .int32 block 0 (.int 0) = some marked) :
+      MarkPersistentMemoryStep input (.pointer block Offset.zero :: rest) memory rest marked
 
 /-- A finite run of steps of the walk of `lean_mark_persistent` (`MarkPersistentMemoryStep`).
 `lean_mark_persistent(value)` from `memory` returns in `marked` when
@@ -423,30 +488,33 @@ theorem _root_.CertiLean.Runtime.MarkPersistentRun.memoryRun
                           (outside address (heapBelow address object lookup)).symm
                           storeEquation).trans (agrees observed outside)
 
-/-- One step of the memory walk is determined by the worklist and the memory. -/
+/-- One step of the memory walk is determined by the worklist and the memory: the rules that apply
+to a counted object read one header word, whose tags they require are disjoint. -/
 theorem MarkPersistentMemoryStep.deterministic {input : Clight.ProgramInput}
     {worklist leftList rightList : List Value} {memory leftMemory rightMemory : Memory.State}
     (left : MarkPersistentMemoryStep input worklist memory leftList leftMemory)
     (right : MarkPersistentMemoryStep input worklist memory rightList rightMemory) :
     leftList = rightList ∧ leftMemory = rightMemory := by
+  have counted_ne {block : Block} {count : UInt32}
+      (uncounted : memory.load .int32 block 0 = some (.int 0))
+      (counted : memory.load .int32 block 0 = some (.int count)) (nonzero : count ≠ 0) : False :=
+    nonzero (Value.int.inj (Option.some.inj (counted.symm.trans uncounted)))
+  have sameWord {block : Block} {word word' : UInt32}
+      (header : memory.load .int32 block 4 = some (.int word))
+      (header' : memory.load .int32 block 4 = some (.int word')) : word = word' :=
+    Value.int.inj (Option.some.inj (header.symm.trans header'))
   cases left with
   | scalar => cases right; exact ⟨rfl, rfl⟩
   | persistent uncounted =>
       cases right with
       | persistent => exact ⟨rfl, rfl⟩
-      | mark counted nonzero =>
-          have same := Option.some.inj (uncounted.symm.trans counted)
-          cases same
-          exact (nonzero rfl).elim
-  | mark counted nonzero _ header _ fieldCount fieldReads store =>
+      | mark counted nonzero | closure counted nonzero | array counted nonzero
+      | atom counted nonzero => exact (counted_ne uncounted counted nonzero).elim
+  | mark counted nonzero _ header tag fieldCount fieldReads store =>
       cases right with
-      | persistent uncounted =>
-          have same := Option.some.inj (uncounted.symm.trans counted)
-          cases same
-          exact (nonzero rfl).elim
+      | persistent uncounted => exact (counted_ne uncounted counted nonzero).elim
       | mark _ _ _ header' _ fieldCount' fieldReads' store' =>
-          have sameWord := Option.some.inj (header.symm.trans header')
-          cases sameWord
+          cases sameWord header header'
           have children :=
             List.ext_getElem (fieldCount.trans fieldCount'.symm) fun index left right =>
               Option.some.inj
@@ -454,6 +522,34 @@ theorem MarkPersistentMemoryStep.deterministic {input : Clight.ProgramInput}
                   (fieldReads' index _ (List.getElem?_eq_getElem right)))
           subst children
           exact ⟨rfl, Option.some.inj (store.symm.trans store')⟩
+      | closure _ _ _ header' tag' | array _ _ _ header' tag' | atom _ _ _ header' tag' =>
+          cases sameWord header header'
+          omega
+  | closure counted nonzero _ header tag store push =>
+      cases right with
+      | persistent uncounted => exact (counted_ne uncounted counted nonzero).elim
+      | closure _ _ _ _ _ store' push' =>
+          cases Option.some.inj (store.symm.trans store')
+          exact ⟨Option.some.inj (push.symm.trans push'), rfl⟩
+      | mark _ _ _ header' tag' | array _ _ _ header' tag' | atom _ _ _ header' tag' =>
+          cases sameWord header header'
+          omega
+  | array counted nonzero _ header tag store push =>
+      cases right with
+      | persistent uncounted => exact (counted_ne uncounted counted nonzero).elim
+      | array _ _ _ _ _ store' push' =>
+          cases Option.some.inj (store.symm.trans store')
+          exact ⟨Option.some.inj (push.symm.trans push'), rfl⟩
+      | mark _ _ _ header' tag' | closure _ _ _ header' tag' | atom _ _ _ header' tag' =>
+          cases sameWord header header'
+          omega
+  | atom counted nonzero _ header tag store =>
+      cases right with
+      | persistent uncounted => exact (counted_ne uncounted counted nonzero).elim
+      | atom _ _ _ _ _ store' => exact ⟨rfl, Option.some.inj (store.symm.trans store')⟩
+      | mark _ _ _ header' tag' | closure _ _ _ header' tag' | array _ _ _ header' tag' =>
+          cases sameWord header header'
+          omega
 
 /-- A run of the memory walk that empties the worklist has one final memory. -/
 theorem MarkPersistentMemoryRun.deterministic {input : Clight.ProgramInput}

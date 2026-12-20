@@ -160,10 +160,10 @@ example (input : Closing.Input) (code : Name → Value) (function : Name) (block
     (by simp [CertiLean.Runtime.allObjectValues])
   obtain ⟨_, freed⟩ := kept.exists_free runtime includes pointerType objectLayout namesNodup
     getRcMember decRefColdMember secondDistinct callDistinct getRcDistinct decRefColdDistinct
-    (by decide) lookup rfl release
+    lookup rfl release
   have called := ClosureSharedReached.called (arguments := []) (word := 0) freed (.refl _ _)
     (BlockAllocation.Extends.refl _) freed.ready
-  exact ⟨_, _, _, _, _, _, called, called.argumentsReady (by decide), called.countsFit (by decide),
+  exact ⟨_, _, _, _, _, _, called, called.argumentsReady, called.countsFit (by decide),
     called.ready⟩
 
 /-- The initial memory of the program of every closing input is a memory of the shared closure
@@ -231,7 +231,7 @@ example (input : Closing.Input) (code : Name → Value)
   rw [one] at projected
   have kept := ClosureSharedReached.returned (arguments := [.heap _]) (rest := [.heap _])
     (extra := 0) projected id id (BlockAllocation.Extends.refl _) projected.ready
-  exact ⟨_, _, _, _, _, kept, kept.argumentsReady (by decide)⟩
+  exact ⟨_, _, _, _, _, kept, kept.argumentsReady⟩
 
 /-- A constructor object with no object field from the initial memory, without closures in the
 release cascade, and a call of a relation that returns its one argument and keeps the state: its
@@ -261,7 +261,7 @@ example (input : Closing.Input) (code : Name → Value) (function : Name)
       obtain ⟨rfl, rfl⟩ := called
       exact ⟨rfl, fun _ counted fits => ⟨counted, fits⟩⟩)
     (by decide) ⟨rfl, rfl⟩ id (BlockAllocation.Extends.refl _) reached.ready
-  exact ⟨_, _, _, _, kept, kept.argumentsReady (by decide)⟩
+  exact ⟨_, _, _, _, kept, kept.argumentsReady⟩
 
 /-- The call of the previous example from the same memory, at the room `2 ^ 31 - 2` of the first
 increment count: the call keeps the heap single-threaded, so the count bound at its return follows
@@ -291,7 +291,7 @@ example (input : Closing.Input) (code : Name → Value) (function : Name)
       obtain ⟨rfl, rfl⟩ := called
       exact ⟨rfl, fun _ counted fits => ⟨counted, fits⟩⟩)
     (by decide) ⟨rfl, rfl⟩ id (by decide) (BlockAllocation.Extends.refl _) reached.ready
-  exact ⟨_, _, _, _, kept, kept.argumentsReady (by decide)⟩
+  exact ⟨_, _, _, _, kept, kept.argumentsReady⟩
 
 /-- The one parameter of `identity`. -/
 def identityParam : Lean.Compiler.LCNF.Param .impure where
@@ -478,7 +478,7 @@ example (input : Closing.Input) (code : Name → Value)
   obtain ⟨-, _, dropped⟩ := once.exists_reset (fieldCount := 0) (by decide) (by simp)
     (.shared found (by rw [single]; rfl)
       (.tail (.nonfinal found (by rw [single]; rfl)) (.refl _ _)))
-  exact ⟨_, _, _, _, dropped, dropped.argumentsReady (by decide)⟩
+  exact ⟨_, _, _, _, dropped, dropped.argumentsReady⟩
 
 /-- A reuse of a scalar token from the initial memory allocates a constructor object with no
 object field, held once (`ClosureSharedReached.exists_reuse`), and a ready argument there. For
@@ -501,7 +501,7 @@ example (input : Closing.Input) (code : Name → Value)
       (fun _ _ _ none => by simp at none) (by simp [CertiLean.Runtime.allObjectValues])
       (.allocate rfl)
   rw [same] at reused
-  exact ⟨_, _, _, _, reused, reused.argumentsReady (by decide)⟩
+  exact ⟨_, _, _, _, reused, reused.argumentsReady⟩
 
 /-- A count bound of the form of the premise `bounded` of `ClosureSharedReached.exists_returnRun`,
 in the source model of the modeled externs (`Source.Model.prims`): every body run has a cost

@@ -49,10 +49,10 @@ primitives (`ClosureLeafReady`). This module reads that head and builds the proo
   `Source.Model.closurePrims_keepsCountedSteps`) and of `ClosureBodyReady` from the steps;
   `noClosures` and `ownedClosureReady`: the leaf `ClosureOwnedBodyReady.closure` of an owned head;
   `trueImpliesProof` and `guardedProof`: the setter check of the declarations and of a body;
-* `ownedReady`: the proof of `ClosureOwnedBodyReady` of a head that releases owned parameters,
-  with `ownedErase` (the owned locals that a closure application consumes and their permutation),
-  `headApplies`, `incrementAfterApply` and `withKeeps` (the premise `ApplicationsKeepReady` of its
-  closure applications, and `ApplicationsKeepCounts` with it when an increment follows one).
+* `ownedReady`: the proof of `ClosureOwnedBodyReady` at room `0` of a head that releases owned
+  parameters, with `ownedErase` (the owned locals that a closure application consumes and their
+  permutation), `headApplies` and `withKeeps` (the premise `ApplicationsKeepReady` of its closure
+  applications).
 
 The counted route itself (`certifyClosure`) is in `Tactic/Certify/Counted.lean`.
 -/
@@ -1088,27 +1088,12 @@ partial def headNatApplies (head : Array ClosureStep) : Bool :=
     | .branch _ _ _ _ arms => arms.any fun arm => headNatApplies (ownedPrefix arm.2.2.1)
     | _ => false
 
-/-- Whether an increment follows a closure application in the steps `steps` of an owned head
-(after an application when `applied`), in them or in the owned head of an arm of a `cases` block
-among them: the room after that application is then above zero. -/
-partial def incrementAfterApply (applied : Bool) : List ClosureStep → Bool
-  | [] => false
-  | .apply .. :: rest | .natArithApply .. :: rest => incrementAfterApply true rest
-  | .increment .. :: rest => applied || incrementAfterApply applied rest
-  | .branch _ _ _ _ arms :: rest =>
-    arms.any (fun arm => incrementAfterApply applied (ownedPrefix arm.2.2.1).toList) ||
-      incrementAfterApply applied rest
-  | _ :: rest => incrementAfterApply applied rest
-
 /-- Runs `k` with a local `keeps` when `needed`, the premise of a closure application in an owned
-head, and with `none` otherwise: `keeps : Runtime.ApplicationsKeepReady (MatchedApplyClosure call)`,
-or `keeps : Runtime.ApplicationsKeepReady (MatchedApplyClosure call) ∧ ApplicationsKeepCounts
-(MatchedApplyClosure call)` when `rooms` (an increment follows an application,
-`incrementAfterApply`). When `big` (a `Nat.sub` let in front of an application,
-`ClosureStep.natArithApply`), `Runtime.ApplicationsKeepReadyBig` in place of
-`Runtime.ApplicationsKeepReady`. `Runtime.ApplicationsKeepReady` is at the flags `bigs = scalars =
-false`. -/
-def withKeeps {α : Type} (needed rooms : Bool) (call : Expr) (k : Option Expr → TermElabM α)
+head, and with `none` otherwise: `keeps : Runtime.ApplicationsKeepReady (MatchedApplyClosure call)`.
+When `big` (a `Nat.sub` let in front of an application, `ClosureStep.natArithApply`),
+`Runtime.ApplicationsKeepReadyBig` in place of `Runtime.ApplicationsKeepReady`.
+`Runtime.ApplicationsKeepReady` is at the flags `bigs = scalars = false`. -/
+def withKeeps {α : Type} (needed : Bool) (call : Expr) (k : Option Expr → TermElabM α)
     (big : Bool := false) : TermElabM α := do
   if needed then
     let applications := mkApp (mkConst ``MatchedApplyClosure) call
@@ -1117,10 +1102,7 @@ def withKeeps {α : Type} (needed rooms : Bool) (call : Expr) (k : Option Expr �
       else
         mkApp3 (mkConst ``CertiLean.Runtime.ApplicationsKeepReady) applications
           (mkConst ``Bool.false) (mkConst ``Bool.false)
-    let premise := if rooms then
-        mkApp2 (mkConst ``And) ready (mkApp (mkConst ``ApplicationsKeepCounts) applications)
-      else ready
-    withLocalDeclD `keeps premise fun keeps => k (some keeps)
+    withLocalDeclD `keeps ready fun keeps => k (some keeps)
   else k none
 
 /-- The locals `x` of the arguments `.fvar x` of the array `arguments` of a closure application;
@@ -1221,22 +1203,6 @@ partial def ownedErase (owned : Expr) : List Expr → MetaM (Expr × Expr)
     return (rest, mkAppN (mkConst ``List.Perm.trans [0]) #[fvarIdType, owned,
       ← mkAppM ``List.cons #[element, erased], ← mkAppM ``List.cons #[element, target], middle,
       moved])
-
-/-- The room of the increments of the owned head `steps` (`ownedPrefix`): the sum of the counts of
-its increments and, at a final `cases` block, the largest room of the owned heads of its arms. -/
-partial def ownedRoom (steps : Array ClosureStep) : MetaM Nat :=
-  steps.foldlM (init := 0) fun room step => do
-    match step with
-    | .increment _ count _ _ =>
-      let .lit (.natVal value) ← Body.kernelWhnf count
-        | throwError "counted: an increment by a count that is not a literal"
-      return room + value
-    | .branch _ _ _ _ arms =>
-      let mut largest := 0
-      for (_, _, armSteps, _) in arms do
-        largest := max largest (← ownedRoom (ownedPrefix armSteps))
-      return room + largest
-    | _ => return room
 
 /-- The release at the head of `code` of a parameter among `params` of the declaration of mono
 type `type` whose domain there (`paramDomain?`) is not a `constructorType`, and not among
@@ -1368,35 +1334,25 @@ def ownedClosureReady (parameters : Array Expr) (owned borrowed code steps : Exp
     (parameters ++ #[← ownedAfterDefault, nats, owned, borrowed, mkNatLit 0, code,
       ← closureBodyReady parameters noClosures code steps])
 
-/-- The premises of a closure application in an owned head at the room `room` from the premise
-`keeps` (`withKeeps`): `ApplicationsKeepReady` (from `ApplicationsKeepReadyBig` by
+/-- The room premise `ApplicationsKeepRoom 0` of a closure application, of the type `roomsType`:
+`ApplicationsKeepRoom.zero`. -/
+def keepsRoomZero (roomsType : Expr) : MetaM Expr :=
+  return mkApp (mkConst ``ApplicationsKeepRoom.zero) roomsType.appArg!
+
+/-- The premises of a closure application in an owned head from the premise `keeps`
+(`withKeeps`): `ApplicationsKeepReady` (from `ApplicationsKeepReadyBig` by
 `ApplicationsKeepReadyBig.keepReady` unless `big`), or `ApplicationsKeepReadyBig` when `big`, and
-the proof of the room premise from its type (`ApplicationsKeepRoom.zero` at room `0`,
-`ApplicationsKeepCounts.keepsRoom` of the second part of `keeps` at the room, by `decide` below the
-limit of a new count, otherwise). -/
-def applyKeeps (keeps : Expr) (room : Nat) (big : Bool) : MetaM (Expr × (Expr → MetaM Expr)) := do
-  let counts := (← inferType keeps).isAppOf ``And
-  unless counts || room == 0 do
-    throwError "counted: an increment after a closure application in an owned head"
-  let ready ← if counts then mkAppM ``And.left #[keeps] else pure keeps
-  let readyBig := (← instantiateMVars (← inferType ready)).isAppOf
+the proof of the room premise from its type (`keepsRoomZero`). -/
+def applyKeeps (keeps : Expr) (big : Bool) : MetaM (Expr × (Expr → MetaM Expr)) := do
+  let readyBig := (← instantiateMVars (← inferType keeps)).isAppOf
     ``CertiLean.Runtime.ApplicationsKeepReadyBig
   let ready ← match big, readyBig with
     | true, false =>
       throwError "counted: a Nat.sub let in front of a closure application in an owned head \
         without the premise ApplicationsKeepReadyBig"
-    | false, true => mkAppM ``CertiLean.Runtime.ApplicationsKeepReadyBig.keepReady #[ready]
-    | _, _ => pure ready
-  let rooms : Expr → MetaM Expr := fun roomsType => do
-    if room == 0 then
-      return mkApp (mkConst ``ApplicationsKeepRoom.zero) roomsType.appArg!
-    let counts ← mkAppM ``And.right #[keeps]
-    let keepsRoom := mkAppN (mkConst ``ApplicationsKeepCounts.keepsRoom)
-      #[(← instantiateMVars (← inferType counts)).appArg!, counts, mkNatLit room]
-    let .forallE _ small _ _ ← whnf (← inferType keepsRoom)
-      | throwError "counted: the room of a closure application in an owned head"
-    return mkApp keepsRoom (← mkDecideProof small)
-  return (ready, rooms)
+    | false, true => mkAppM ``CertiLean.Runtime.ApplicationsKeepReadyBig.keepReady #[keeps]
+    | _, _ => pure keeps
+  return (ready, keepsRoomZero)
 
 /-- The fixed arity of a closure application at `size` arguments, the proof of its header from
 its type at the inline-closure header that `built` builds (`EndToEnd.inlineApplicationHeader`),
@@ -1442,7 +1398,7 @@ def natOrderPerm (result : Expr) (consumed order : List Expr) : MetaM Expr := do
     ← mkAppM ``List.cons #[result, consumedE],
     ← mkAppM ``HAppend.hAppend #[consumedE, ← mkListLit fvarIdType [result]], middle, back]
 
-/-- The proof of `ClosureOwnedBodyReady` at the parameters `parameters` (as for
+/-- The proof of `ClosureOwnedBodyReady` at room `0` at the parameters `parameters` (as for
 `applicationReady`) of the steps `steps` that end at the last release of a head, from the owned
 locals `owned` and the borrowed locals `borrowed` at the first step, in the program `program` at
 the inline-closure header of the certificate `certificate`, whose build `built` proves, and from
@@ -1459,18 +1415,15 @@ the arities `globals`) or box of a tagged word (`taggedBoxType?`), at the premis
 `unboxReady`, `scalarLiteralReady` and `boxReady` and its destination fresh by `decide`, one
 `ClosureOwnedBodyReady.natural` per natural literal below `UInt32.size` (at the literal header of
 the build, the literal steps at the arities `globals`, the range and the destination fresh by
-`decide`), one `ClosureOwnedBodyReady.apply` per closure application, at the room after it, at the
-premises of `applicationReady`, the owned locals that it consumes by `ownedErase`, the premise
-`keeps?` (`withKeeps`) and the room of the counts (`ApplicationsKeepRoom.zero` at room `0`,
-`ApplicationsKeepCounts.keepsRoom` of the second part of `keeps?` at the room, by `decide` below
-the limit of a new count, otherwise), then `ClosureOwnedBodyReady.closure` of `closureReady`.
+`decide`), one `ClosureOwnedBodyReady.apply` per closure application, at the premises of
+`applicationReady`, the owned locals that it consumes by `ownedErase`, the premise `keeps?`
+(`withKeeps`) and `ApplicationsKeepRoom.zero` (`applyKeeps`), then `ClosureOwnedBodyReady.closure` of `closureReady`.
 When the last step is a `cases` block whose arms release (`ClosureStep.branch`), the block is
 `ClosureOwnedBodyReady.scalarIf` or, on the C `switch` route,
 `ClosureOwnedBodyReady.scalarSwitch` (by `branchReady`, from the owned and borrowed locals and
-the room) over its arms: an arm without a release is `ClosureOwnedBodyReady.closure` of
+room `0`) over its arms: an arm without a release is `ClosureOwnedBodyReady.closure` of
 `armReady` of its steps and body after them, an arm with one is this proof of its head up to its
-last release (which may end with such a block in turn) from `armReady` of the rest, and an arm
-whose room is below the largest one is widened to it (`ClosureOwnedBodyReady.widen`). A `Nat.sub`
+last release (which may end with such a block in turn) from `armReady` of the rest. A `Nat.sub`
 let in front of a closure application (`ClosureStep.natArithApply`) is
 `ClosureOwnedBodyReady.natSubApply_of_check` at the Nat call map `nats?` and the profile, the call
 table and the number of its targets of `natCalls?`: the first target whose call check
@@ -1478,15 +1431,14 @@ table and the number of its targets of `natCalls?`: the first target whose call 
 by the kernel, the premises of the application as for `ClosureOwnedBodyReady.apply` under the
 premise `ApplicationsKeepReadyBig` of `keeps?`, and the order of the consumed arguments by
 `natOrderPerm`; it may also end the head, with the body after the application. The proofs are at
-the last index `nats?` (`ownedNatsDefault` at none). The room is `ownedRoom steps`; the result is
-the proof and its room. -/
+the last index `nats?` (`ownedNatsDefault` at none). -/
 partial def ownedReady (parameters : Array Expr)
     (program certificate built owned borrowed globals : Expr) (keeps? : Option Expr)
     (steps : Array ClosureStep) (closureReady : TermElabM Expr)
     (armReady : Array ClosureStep → Expr → TermElabM Expr)
     (branchReady : Array Expr → Expr → Expr → Expr → Expr → List (Expr × Expr) → TermElabM Expr)
     (nats? : Option Expr := none) (natCalls? : Option (Expr × Expr × Nat) := none) :
-    TermElabM (Expr × Nat) := do
+    TermElabM Expr := do
   let includes ← closureDataIncludes (← Term.exprToSyntax program) true parameters[9]?
   let builtS ← Term.exprToSyntax built
   -- The owned and borrowed locals before each step.
@@ -1522,54 +1474,44 @@ partial def ownedReady (parameters : Array Expr)
   let nats ← match nats? with
     | some nats => pure nats
     | none => ownedNatsDefault
-  -- The proof of the body from the last step on, its room, and the number of steps before it.
-  let (base, baseRoom, before) ← match steps.back? with
+  let zero := mkNatLit 0
+  -- The proof of the body from the last step on and the number of steps before it.
+  let (base, before) ← match steps.back? with
     | some (.decrement _ _ _ closureCode) | some (.natArithApply _ _ closureCode ..) =>
-      pure (← ownedClosureReady parameters state.1 state.2 closureCode (← closureReady) nats?, 0,
+      pure (← ownedClosureReady parameters state.1 state.2 closureCode (← closureReady) nats?,
         steps.size)
     | some (.branch typeName resultType discriminant alternatives arms) =>
       let (ownedE, borrowedE) := state
-      let mut armProofs : Array (Expr × Expr × Expr × Nat) := #[]
+      let mut armProofs : Array (Expr × Expr) := #[]
       for (alternative, armCode, armSteps, armTail) in arms do
         let head := ownedPrefix armSteps
         let rest := armReady (armSteps.extract head.size armSteps.size) armTail
         if head.isEmpty then
-          armProofs := armProofs.push (alternative, armCode,
-            ← ownedClosureReady parameters ownedE borrowedE armCode (← rest) nats?, 0)
+          armProofs := armProofs.push (alternative,
+            ← ownedClosureReady parameters ownedE borrowedE armCode (← rest) nats?)
         else
-          let (armProof, armRoom) ← ownedReady parameters program certificate built ownedE
-            borrowedE globals keeps? head rest armReady branchReady nats? natCalls?
-          armProofs := armProofs.push (alternative, armCode, armProof, armRoom)
-      let largest := armProofs.foldl (fun room arm => max room arm.2.2.2) 0
-      let widened ← armProofs.toList.mapM fun (alternative, armCode, armProof, armRoom) => do
-        if armRoom == largest then return (alternative, armProof)
-        return (alternative, mkAppN (mkConst ``ClosureOwnedBodyReady.widen)
-          (parameters ++ #[after, nats, ownedE, borrowedE, mkNatLit armRoom, mkNatLit largest,
-            armCode, ← mkDecideProof (← mkLe (mkNatLit armRoom) (mkNatLit largest)), armProof]))
-      pure (← branchReady #[ownedE, borrowedE, mkNatLit largest] typeName resultType
-        discriminant alternatives widened, largest, steps.size - 1)
+          armProofs := armProofs.push (alternative, ← ownedReady parameters program certificate
+            built ownedE borrowedE globals keeps? head rest armReady branchReady nats? natCalls?)
+      pure (← branchReady #[ownedE, borrowedE, zero] typeName resultType discriminant
+        alternatives armProofs.toList, steps.size - 1)
     | _ => throwError "counted: an owned head that does not end with a release"
   let mut proof := base
-  let mut room := baseRoom
   for index in (List.range before).reverse do
     let (ownedE, borrowedE) := states[index]!
     match steps[index]? with
     | some (.increment objectId count check next) =>
-      let .lit (.natVal value) ← Body.kernelWhnf count
-        | throwError "counted: an increment by a count that is not a literal"
       proof ← letReady ``ClosureOwnedBodyReady.increment parameters
-        #[after, nats, ownedE, borrowedE, mkNatLit room, objectId, count, check, next]
+        #[after, nats, ownedE, borrowedE, objectId, count, check, next]
         #[← `(($includes).refCount),
           ← `(Classical.choice (CertiLean.EndToEnd.inlineOwnershipHeader $builtS))]
         #[mkDecideProof, sourceProof objectId ownedE borrowedE] proof
-      room := room + value
     | some (.projection declaration next) =>
       let value := mkApp2 (mkConst ``LetDecl.value) (mkConst ``Purity.impure) declaration
       let (``LetValue.oproj, #[_, fieldIndex, objectId, _]) :=
           (← Body.kernelWhnf value).getAppFnArgs
         | throwError "counted: the value of {declaration} is not a projection"
       proof ← letReady ``ClosureOwnedBodyReady.projection parameters
-        #[after, nats, ownedE, borrowedE, mkNatLit room, declaration, next, fieldIndex, objectId]
+        #[after, nats, ownedE, borrowedE, zero, declaration, next, fieldIndex, objectId]
         #[← `(rfl),
           ← `(Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate.ofProgram
             $(← Term.exprToSyntax certificate) [] $builtS)]
@@ -1585,16 +1527,16 @@ partial def ownedReady (parameters : Array Expr)
         ← `(($includes).refCount)]
       if let (``Option.some, #[_, known]) := (← Body.kernelWhnf objects).getAppFnArgs then
         proof ← letReady ``ClosureOwnedBodyReady.decrementKnown parameters
-          #[after, nats, ownedE, borrowedE, mkNatLit room, objectId, check, known, next] terms
+          #[after, nats, ownedE, borrowedE, zero, objectId, check, known, next] terms
           #[mkDecideProof, member] proof
       else
         proof ← letReady ``ClosureOwnedBodyReady.decrement parameters
-          #[after, nats, ownedE, borrowedE, mkNatLit room, objectId, check, next] terms #[member]
+          #[after, nats, ownedE, borrowedE, zero, objectId, check, next] terms #[member]
           proof
     | some (.scalarLiteral declaration next literal) =>
       let given (value : Expr) : Expr → MetaM Expr := fun _ => pure value
       proof ← letReady ``ClosureOwnedBodyReady.scalarLiteral parameters
-        #[after, nats, ownedE, borrowedE, mkNatLit room, declaration, next, literal] #[]
+        #[after, nats, ownedE, borrowedE, zero, declaration, next, literal] #[]
         #[given (mkApp (mkConst ``prims_withPartialApply_literalRefinement) globals),
           reflOfEquation,
           given (mkApp2 (mkConst ``isScalarLiteral_sound) literal
@@ -1604,7 +1546,7 @@ partial def ownedReady (parameters : Array Expr)
       let #[type, surface, destinationClightType] := (← inferType scalar).getAppArgs
         | throwError "counted: unexpected proof {scalar} of ScalarUnbox"
       proof ← letReady ``ClosureOwnedBodyReady.unbox parameters
-        #[after, nats, ownedE, borrowedE, mkNatLit room, declaration, next, valueId, type, surface,
+        #[after, nats, ownedE, borrowedE, zero, declaration, next, valueId, type, surface,
           destinationClightType]
         #[← `(rfl),
           ← `(Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate.ofProgram
@@ -1615,7 +1557,7 @@ partial def ownedReady (parameters : Array Expr)
       unless ← Body.kernelTrue (mkApp (mkConst ``taggedBoxType?) sourceType) do
         throwError "counted: a box in an owned head of a value that is not a tagged word"
       proof ← letReady ``ClosureOwnedBodyReady.box parameters
-        #[after, nats, ownedE, borrowedE, mkNatLit room, declaration, next, sourceType, valueId]
+        #[after, nats, ownedE, borrowedE, zero, declaration, next, sourceType, valueId]
         #[← `(($includes).scalarBoxing),
           ← `(fun type => Classical.choice
             (CertiLean.EmitC.GeneratedMain.InlineRuntimeHeaderClight.scalarBoxCertificate_of_build
@@ -1625,7 +1567,7 @@ partial def ownedReady (parameters : Array Expr)
     | some (.natural declaration next literal) =>
       let given (value : Expr) : Expr → MetaM Expr := fun _ => pure value
       proof ← letReady ``ClosureOwnedBodyReady.natural parameters
-        #[after, nats, ownedE, borrowedE, mkNatLit room, declaration, next, literal]
+        #[after, nats, ownedE, borrowedE, zero, declaration, next, literal]
         #[← `(Classical.choice
             (CertiLean.EmitC.GeneratedMain.InlineRuntimeHeaderClight.literalCertificate_of_build
               _ _ _ $builtS))]
@@ -1634,12 +1576,12 @@ partial def ownedReady (parameters : Array Expr)
     | some (.apply declaration next closure arguments size) =>
       let some keeps := keeps?
         | throwError "counted: a closure application in an owned head without its premise"
-      let (ready, rooms) ← applyKeeps keeps room false
+      let (ready, rooms) ← applyKeeps keeps false
       let consumed ← argumentLocals arguments (skipErased := true)
       let (rest, perm) ← ownedErase ownedE (closure :: consumed)
       let (arityE, header, argumentTypes) ← applyHeader built size
       proof ← letReady ``ClosureOwnedBodyReady.apply parameters
-        #[after, nats, ownedE, borrowedE, mkNatLit room, declaration, next, closure, arguments,
+        #[after, nats, ownedE, borrowedE, zero, declaration, next, closure, arguments,
           arityE, ← mkListLit (mkConst ``FVarId) consumed, rest] #[]
         #[header, reflOfEquation, reflOfEquation, reflOfEquation, mkDecideProof, argumentTypes,
           erasedBoxProof built, reflOfEquation, fun _ => pure perm, mkDecideProof,
@@ -1650,7 +1592,7 @@ partial def ownedReady (parameters : Array Expr)
         | throwError "counted: a closure application in an owned head without its premise"
       let some (profile, module, targets) := natCalls?
         | throwError "counted: a Nat.sub let in an owned head without its call table"
-      let (ready, rooms) ← applyKeeps keeps room true
+      let (ready, rooms) ← applyKeeps keeps true
       let result := mkApp2 (mkConst ``LetDecl.fvarId) (mkConst ``Purity.impure) declaration
       let (consumed, order) ← natConsumed result arguments
       let (rest, perm) ← ownedErase ownedE (closure :: consumed)
@@ -1671,7 +1613,7 @@ partial def ownedReady (parameters : Array Expr)
       let some index := index?
         | throwError "counted: no target of the call table takes the Nat.sub let"
       proof ← letReady ``ClosureOwnedBodyReady.natSubApply_of_check parameters
-        #[after, nats, ownedE, borrowedE, mkNatLit room, declaration, application, next, closure,
+        #[after, nats, ownedE, borrowedE, zero, declaration, application, next, closure,
           values, arguments, arityE, ← mkListLit (mkConst ``FVarId) consumed, rest,
           ← mkListLit (mkConst ``FVarId) order, profileArgs[3]!, profileArgs[4]!, profile, module,
           mkNatLit index] #[]
@@ -1682,7 +1624,7 @@ partial def ownedReady (parameters : Array Expr)
           fun _ => pure ready, rooms]
         proof
     | _ => throwError "counted: a step before the last release that the owned head does not read"
-  return (proof, room)
+  return proof
 
 /-- The proof of `ClosureBodyReady` at the parameters `parameters` (as for `applicationReady`,
 with the list `paps` of the functions that the body partially applies last) of the partial

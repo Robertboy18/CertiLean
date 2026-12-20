@@ -49,7 +49,8 @@ def splitQ (x : List Nat) (h1 : Unit → Nat) (h2 : Nat → Nat) (h3 : Nat → N
 certilean splitQ
 
 -- The claim of `splitQ` is `ModuleEntryClosureSpinesRootsRefines`, with the premise
--- `ParametersSpines` in it.
+-- `ParametersSpines` in it except at kept arguments laid out from the initial memory whose spine
+-- argument is a spine tree of the layout (`ParametersSpineTrees`).
 open Lean Meta in
 run_meta do
   let info ← getConstInfo ``splitQ.certified.refines

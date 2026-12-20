@@ -178,7 +178,12 @@ the member when it has one (`Candidate.trees`), whose claims the claim context t
 `Candidate.others` each parameter that they pass there (`memberClaims`), with the same
 constructors; a body without the object `cases` of a candidate whose calls pass
 parameters to shaped members, and that the search leaves without holes, is a candidate whose shape
-context claims only those parameters. `Module.shapedMembers` then adds the signature
+context claims only those parameters. With shaped members, a body that starts with field reads of
+a parameter, that the search leaves without holes, that has object `cases` on fields projected out
+of parameters or calls that pass such fields to shaped members, and that passes no parameter to a
+member, is a candidate with field reads whose shape context claims those fields (`candidate?` at
+`fieldMembers`), which the routes take only when `fieldMembers` is set; the decision
+(`certifyRecordedCostingWithMembers`) does not set it. `Module.shapedMembers` then adds the signature
 `f.certified.signature` with the shape context of each shaped member and certifies its body with
 `BodyModule.validateShaped`, and
 `certify?` adds `f.certified.shapes_checked`, one kernel evaluation of the shape checker of the body

@@ -250,14 +250,17 @@ self call in tail position (`ContractShaped.candidate`) are left to the other ro
 that this route may take (`runCandidateWith true`) is evaluated under `Config.lp64InlineClosure`.
 A candidate of the contract module route sets `contractSeen?`; without `contractModule` the body is
 no candidate of that route, and the routes below it decide it (`certifyRecordedCosting`). So does a
-reader of a closed small `Int` literal for `intInitSeen?` and `intInit`. -/
+reader of a closed small `Int` literal for `intInitSeen?` and `intInit`. A body that only
+`Shaped.candidate?` at `fieldMembers` takes sets `fieldMembersSeen?` without `fieldMembers`, and is
+that candidate of the shaped route with `fieldMembers`. -/
 def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
     (candidate? : Evaluation → MetaM (Option Nat)) (recording : Recording) (casesLast : IO.Ref Bool)
     (taken : IO.Ref Bool) (spent : IO.Ref (Nat × Array StepCost)) (object : Bool)
     (lineAllowed : Evaluation → MetaM Bool) (runCases : Bool)
     (contractSeen? : Option (IO.Ref Bool) := none) (contractModule : Bool := true)
     (memberRoots : List Name := [])
-    (intInit : Bool := true) (intInitSeen? : Option (IO.Ref Bool) := none) :
+    (intInit : Bool := true) (intInitSeen? : Option (IO.Ref Bool) := none)
+    (fieldMembers : Bool := false) (fieldMembersSeen? : Option (IO.Ref Bool) := none) :
     DecisionM RouteFlags := do
   unless memberRoots.isEmpty do
     unless contractModule && !object do
@@ -300,11 +303,20 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
             -- the empty witness: no `oset`, join point, closure, `setTag`, `reset`, `reuse`, `pap`
             -- or copy of a local).
             let takesCases := CoveredRoute.takesCases evaluation index
-            let shaped ← Shaped.candidate? definition.declaration.params code targets headerNames
-              (scalarReads := true) members
-              (moduleReads := !takesCases &&
-                Simulation.Concrete.Heap.releaseShapeOk [] ⟨fun _ => .none, fun _ => none⟩
-                  .none none code)
+            let shapedWith (fieldMembers : Bool) : MetaM (Option Shaped.Candidate) :=
+              Shaped.candidate? definition.declaration.params code targets headerNames
+                (scalarReads := true) members
+                (moduleReads := !takesCases &&
+                  Simulation.Concrete.Heap.releaseShapeOk [] ⟨fun _ => .none, fun _ => none⟩
+                    .none none code) (fieldMembers := fieldMembers)
+            let shaped ← shapedWith fieldMembers
+            -- A body that only the candidate at `fieldMembers` takes is left to every other route,
+            -- and `fieldMembersSeen?`, when given, is set. The decision
+            -- (`certifyRecordedCostingWithMembers`) gives none and runs no retry with
+            -- `fieldMembers`.
+            if !fieldMembers && shaped.isNone && !members.isEmpty then
+              if let some seen := fieldMembersSeen? then
+                if (← shapedWith true).isSome then seen.set true
             let shaped := if takesCases then shaped
               else shaped.map (·.countedModule code targets)
             -- Else a body with field reads whose members are counted

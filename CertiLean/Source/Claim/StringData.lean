@@ -27,8 +27,8 @@ more thus gives the list of its first `n % 2 ^ 32` characters.
   from every worklist): a string object stays one, since its words and bytes lie from byte 4 on
   (`Memory.State.loadBytes_store_of_ge`: a store keeps the bytes past it);
   `stringAllocationMemory_countWritable`: the model of `lean_mk_string_unchecked` leaves the count
-  word of its string writable (the word that `lean_mark_persistent` sets to 0; the walk
-  `MarkPersistentMemoryStep` has no rule for a string yet, its `mark` rule reads a constructor);
+  word of its string writable (the word that `lean_mark_persistent` sets to 0, the `atom` rule of
+  `MarkPersistentMemoryStep`);
 * the model layer (namespace `Runtime.StringDataRuntimeLayer`): `stringDataChars text`, the first
   `text.length % 2 ^ 32` characters of `text.toList` (the narrowed count of the machine code), and
   `stringDataChars_of_lt`: below `2 ^ 32` characters they are `text.toList`;
@@ -153,7 +153,8 @@ theorem stringRep_holds_markPersistentMemoryRun {input : Clight.ProgramInput}
     cases step with
     | scalar => exact holds
     | persistent => exact holds
-    | mark _ _ _ _ _ _ _ store => exact stringRep_holds_store_count store holds
+    | mark _ _ _ _ _ _ _ store | closure _ _ _ _ _ store | array _ _ _ _ _ store
+    | atom _ _ _ _ _ store => exact stringRep_holds_store_count store holds
 
 /-- The model `stringAllocationMemory` of `lean_mk_string_unchecked` leaves the count word of its
 string (`memory.nextBlock`) writable: it stored the count there, and its later stores keep every

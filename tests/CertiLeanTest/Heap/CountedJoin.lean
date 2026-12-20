@@ -694,7 +694,7 @@ of the locals that it increments, all of them in `borrowed` (`IncrementsIn`), in
 the root of every structural jump environment, at every state where `x` is one of some owned
 locals that are `OwnedLocalsReady` with the borrowed locals `borrowed`
 (`LocatedEntryRelation.countedMaskedFieldsOwned`): each `inc z` adds an owned copy of `z`
-with the room that the headroom gives (`OwnedLocalsReady.increment`), the `dec x` of an owned
+(`OwnedLocalsReady.increment`, which needs no room), the `dec x` of an owned
 local is ready (`DecrementReady.of_ownedLocalsReady`), and the jump passes `◾` to `token`, so the
 deletion needs no fact (`deleteJump_countedJump`). -/
 theorem maskedFieldsDelete_countedMaskedFields
@@ -1151,16 +1151,12 @@ theorem resetBlockDelete_countedResetBlock
           intro index _ _ _ _ _ _ found
           exact tagged index (same.symm.trans found))
     (fun {_} parsed {_} holds => .inl ⟨slowTyped parsed, holds.2⟩)
-    (fun holds read step fits => by
+    (fun holds read step _ => by
       rcases holds with ⟨typed, owned, member, ownedReady⟩ | ⟨_, _, impossible⟩
       · cases typed with
         | inc borrowedMember nextTyped =>
-            refine .inl ⟨nextTyped, _, List.mem_append_right _ member,
-              ownedReady.increment (.inr borrowedMember) read ?_ step⟩
-            intro address object references _ lookup counted
-            have room := fits address object lookup
-            rw [counted] at room
-            exact room
+            exact .inl ⟨nextTyped, _, List.mem_append_right _ member,
+              ownedReady.increment (.inr borrowedMember) read step⟩
       · cases impossible)
     (fun _ holds => by
       rcases holds with ⟨-, owned, member, ownedReady⟩ | ⟨_, _, impossible⟩
@@ -1547,16 +1543,12 @@ theorem resetReuseReturn_countedResetReuseBlock
           intro index _ _ _ _ _ _ found
           exact tagged index (same.symm.trans found))
     (fun {_} parsed {_} holds => .inl ⟨slowTyped parsed, holds.2⟩)
-    (fun holds read step fits => by
+    (fun holds read step _ => by
       rcases holds with ⟨typed, owned, member, ownedReady⟩ | ⟨_, _, impossible⟩
       · cases typed with
         | inc borrowedMember nextTyped =>
-            refine .inl ⟨nextTyped, _, List.mem_append_right _ member,
-              ownedReady.increment (.inr borrowedMember) read ?_ step⟩
-            intro address object references _ lookup counted
-            have room := fits address object lookup
-            rw [counted] at room
-            exact room
+            exact .inl ⟨nextTyped, _, List.mem_append_right _ member,
+              ownedReady.increment (.inr borrowedMember) read step⟩
       · cases impossible)
     (fun _ holds => by
       rcases holds with ⟨-, owned, member, ownedReady⟩ | ⟨_, _, impossible⟩

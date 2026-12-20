@@ -89,7 +89,7 @@ theorem Checked.publish {table : Table input.program} (checked : Checked input r
         traces (.executing caller .skip k locals (temps.set dst target) n) ∧
       w.Extends next ∧ m.PreservesReservedBlocks reserved n ∧
       n.store .int64 slot 0 target = some stored ∧
-      MarkRun input.program.input [target] stored [] walked ∧
+      MarkPersistentMemoryRun input.program.input [target] stored [] walked ∧
       walked.store .int32 cell 0 (.int 1) = some published ∧
       published.store .int32 cell 4 (.int 0) = some released ∧
       released.load .int64 slot 0 = some target ∧

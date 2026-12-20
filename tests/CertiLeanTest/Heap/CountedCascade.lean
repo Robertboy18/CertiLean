@@ -251,11 +251,11 @@ theorem pair_releaseReady (m n : UInt32) :
     by_cases one : address = 1
     · simp only [one, ↓reduceIte, Option.some.injEq] at lookup
       subst lookup one
-      exact .inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩, Nat.le_of_eq rfl⟩
+      exact .inr (.inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩, Nat.le_of_eq rfl⟩)
     · by_cases zero : address = 0
       · simp only [zero, Nat.zero_ne_one, ↓reduceIte, Option.some.injEq] at lookup
         subst lookup zero
-        exact .inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩, Nat.le_of_eq rfl⟩
+        exact .inr (.inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩, Nat.le_of_eq rfl⟩)
       · simp [one, zero] at lookup
 
 open CertiLean.EndToEnd in
@@ -886,16 +886,8 @@ theorem pair_increment (m n : UInt32) :
       CertiLean.Runtime.Increment (.heap 1) 1 false false (FirstExport.entryState (some m) n)
         (pairShared m n) :=
     .heap (object := pairObject n) rfl
-  refine ⟨step, (pair_ownedLocalsReady m n).increment (.inl (List.mem_singleton_self _))
-    (pairState_read m n) ?_ step⟩
-  intro address object references same lookup single
-  rw [CertiLean.Runtime.Value.heap.injEq] at same
-  subst same
-  rw [pairState_heap] at lookup
-  simp only [↓reduceIte, Option.some.injEq] at lookup
-  subst lookup
-  obtain rfl : references = 1 := (CertiLean.Runtime.RefCount.singleThreaded.inj single).symm
-  decide
+  exact ⟨step, (pair_ownedLocalsReady m n).increment (.inl (List.mem_singleton_self _))
+    (pairState_read m n) step⟩
 
 open CertiLean.EndToEnd in
 /-- After `inc p`, the source release of one `p` is the nonfinal step to count 1, and it leaves
@@ -945,16 +937,7 @@ theorem pair_ownedRun (m n : UInt32) :
     CertiLean.Runtime.Increment.heap (count := 1) (check := true) cell
   have incremented :=
     projected.increment (.inr (List.mem_singleton_self _))
-      (by simp [CertiLean.Runtime.State.read_write])
-      (fun address object references same lookup single => by
-        rw [CertiLean.Runtime.Value.heap.injEq] at same
-        subst same
-        rw [cell, Option.some.injEq] at lookup
-        subst lookup
-        obtain rfl : references = 1 :=
-          (CertiLean.Runtime.RefCount.singleThreaded.inj single).symm
-        decide)
-      step
+      (by simp [CertiLean.Runtime.State.read_write]) step
   have swapped := incremented.perm (List.Perm.swap (uniqFVarId 1) (uniqFVarId 2) [])
   have release :
       CertiLean.Runtime.SynchronousRelease [.heap 1]

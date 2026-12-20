@@ -23,6 +23,10 @@ The same two objects are the layout of the argument trees `[.ctor scalarPair [],
 with the source state of that layout (`InitialLayout.exists_reached`, as the two trees build), so
 the last part of a closure claim at roots (`ModuleEntryClosureOwnedRootsRefines`) applies at those
 kept arguments. The example is for every closing input, code map and function.
+
+A list cell tree `[.ctor cell [.tagged 3, .tagged 0]]` laid out from the initial memory gives the
+argument of a parameter with the spine at position 1 a spine value (`InitialLayout.parametersSpines`
+at `ParametersSpineTrees`), for every closing input and parameter; a closure tree is no spine tree.
 -/
 
 namespace CertiLeanTest.Closure.ClosureRootsReached
@@ -94,5 +98,38 @@ example (input : Closing.Input) (code : Name → Value) (function : Name) (block
     · exact .closure _ _ _ rfl (by decide) (by decide) _ _ codePointer fun _ none => nomatch none
   obtain ⟨allocation, memory, reached⟩ := layout.exists_reached builds
   exact ⟨allocation, memory, reached.entry⟩
+
+/-- A constructor with two object fields, the second at position 1 (a list cell). -/
+def cell : Lean.Compiler.LCNF.CtorInfo :=
+  { name := `cell, cidx := 1, size := 2, usize := 0, ssize := 0 }
+
+/-- The layout of a list cell tree whose tail is a boxed scalar, from the initial memory: the
+argument of a parameter with the spine at position 1 is that cell, a spine value at the state after
+the layout (`InitialLayout.parametersSpines`). -/
+example (input : Closing.Input) (parameter : Lean.Compiler.LCNF.Param .impure) :
+    ∃ state values, InitialLayout input.program [.ctor cell [.tagged 3, .tagged 0]] state values ∧
+      ParametersSpines [(parameter.fvarId, [1])] state [parameter] values := by
+  obtain ⟨initialMemory, initialized, address, allocation, objects, world⟩ :=
+    input.emptyInitialWorld
+  have layout : InitialLayout input.program [.ctor cell [.tagged 3, .tagged 0]] _ _ :=
+    ⟨initialMemory, address, allocation, objects, initialized, world, rfl⟩
+  refine ⟨_, _, layout, layout.parametersSpines fun other argument member indices spine => ?_⟩
+  simp only [CertiLean.Runtime.ArgumentTree.layoutAll, List.zip_cons_cons, List.zip_nil_right,
+    List.mem_singleton, Prod.mk.injEq] at member
+  obtain ⟨rfl, rfl⟩ := member
+  simp only [List.mem_singleton, Prod.mk.injEq] at spine
+  obtain ⟨-, rfl⟩ := spine
+  refine ⟨0, _, rfl, rfl, .ctor _ _ fun index member tree found => ?_⟩
+  simp only [List.mem_singleton] at member
+  subst member
+  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at found
+  subst found
+  exact .tagged 0 (by decide)
+
+/-- A closure tree is no spine tree: the argument of a spine parameter is built from constructor
+objects and boxed scalars only. -/
+example (function : Name) :
+    ¬ (CertiLean.Runtime.ArgumentTree.closure function 1 []).Spine [1] :=
+  fun spine => nomatch spine
 
 end CertiLeanTest.Closure.ClosureRootsReached

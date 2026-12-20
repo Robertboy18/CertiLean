@@ -92,7 +92,7 @@ theorem ClosureEntryReached.argumentsReady_of_scalars {program : CheckedProgram}
     (scalars : ∀ value ∈ arguments, ∀ address, value ≠ .heap address) :
     CertiLean.Runtime.ArgumentsReady arguments state closures := by
   obtain ⟨single, below⟩ := reached.singleThreaded_below
-  refine ⟨fun address reaches => ?_, below, single, reached.fieldsBelowNext⟩
+  refine ⟨fun address reaches => ?_, below, single.singleOrStuck, reached.fieldsBelowNext⟩
   exfalso
   induction reaches with
   | root member => exact scalars _ member _ rfl

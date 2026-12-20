@@ -690,19 +690,24 @@ theorem decRef_one : decRef 1 = none := by decide
 /-- A drop frees the last thread-shared reference. -/
 theorem decRef_neg_one : decRef (-1) = none := by decide
 
-/-- A drop leaves a count at or below the drop threshold alone. -/
-theorem decRef_of_isDropStopped {rc : Int32} (h : isDropStopped rc) : decRef rc = some rc := by
+/-- A count at or below the drop threshold is neither above one, one nor zero, and its word is
+at or below that of the threshold: the tests by which a drop leaves it alone. -/
+theorem isDropStopped_frozen {rc : Int32} (h : isDropStopped rc) :
+    ¬ 1 < rc ∧ rc ≠ 1 ∧ rc ≠ 0 ∧ rc.toUInt32 ≤ LEAN_RC_STICKY_DROP.toUInt32 := by
   have hn := toNat_toUInt32 rc
   simp only [isDropStopped, decide_eq_true_eq, Int32.le_iff_toInt_le,
     toInt_LEAN_RC_STICKY_DROP] at h
-  have hgt : ¬ 1 < rc := by rw [Int32.lt_iff_toInt_lt, Int32.toInt_one]; omega
-  have hne0 : (rc != 0) = true := by
-    rw [bne_iff_ne]; intro e; rw [toInt_eq_iff, Int32.toInt_zero] at e; omega
-  have hne1 : (rc != 1) = true := by
-    rw [bne_iff_ne]; intro e; rw [toInt_eq_iff, Int32.toInt_one] at e; omega
-  have hle : rc.toUInt32 ≤ LEAN_RC_STICKY_DROP.toUInt32 := by
-    rw [UInt32.le_iff_toNat_le, toNat_toUInt32_LEAN_RC_STICKY_DROP]
-    split at hn <;> omega
+  refine ⟨by rw [Int32.lt_iff_toInt_lt, Int32.toInt_one]; omega,
+    fun e => by rw [toInt_eq_iff, Int32.toInt_one] at e; omega,
+    fun e => by rw [toInt_eq_iff, Int32.toInt_zero] at e; omega, ?_⟩
+  rw [UInt32.le_iff_toNat_le, toNat_toUInt32_LEAN_RC_STICKY_DROP]
+  split at hn <;> omega
+
+/-- A drop leaves a count at or below the drop threshold alone. -/
+theorem decRef_of_isDropStopped {rc : Int32} (h : isDropStopped rc) : decRef rc = some rc := by
+  obtain ⟨hgt, hne1, hne0, hle⟩ := isDropStopped_frozen h
+  have hne0 : (rc != 0) = true := bne_iff_ne.mpr hne0
+  have hne1 : (rc != 1) = true := bne_iff_ne.mpr hne1
   simp only [decRef, decRefCold_eq, GT.gt, hgt, hne0, hne1, hle, ↓reduceIte]
 
 /--

@@ -125,12 +125,11 @@ theorem _root_.CertiLean.Runtime.CountedArgumentsReady.releaseLeaving
   have shapes := release.shapesOf
   obtain ⟨object', lookup', _⟩ := released address reaches
   obtain ⟨object, lookup, _, kind⟩ := shapes address object' lookup'
-  obtain ⟨found, references, foundLookup, counted⟩ :=
+  obtain ⟨found, foundLookup, counted⟩ :=
     ready.2.2.2.2 address
       ((reaches.of_shapesOf shapes).mono fun _ member => List.mem_cons_of_mem _ member)
   obtain rfl : found = object := Option.some.inj (foundLookup.symm.trans lookup)
-  obtain ⟨references', counted'⟩ := kind.mpr ⟨references, counted⟩
-  exact ⟨object', references', lookup', counted'⟩
+  exact ⟨object', lookup', kind.mpr counted⟩
 
 /-- A write of any value to a local whose name is not that of an owned or borrowed local keeps
 `OwnedPersistentReady` with no persistent local: the locals it speaks of and the heap are
@@ -253,25 +252,16 @@ theorem LocalsRunReady.keepsWith
       obtain ⟨value, later, read, step, next⟩ :=
         (Exec.increment_iff _ _ _ _ _ _ _ _ _).mp execution
       have read : state.read objectId = some value := read
-      have room : ∀ address object references, value = .heap address →
-          state.heap address = some object →
-            object.header.references = .singleThreaded references →
-              references + count < 2 ^ 31 := by
-        intro address object references _ lookup single
-        have bound := fits address object lookup
-        rw [single] at bound
-        change references + (_ + _) < 2 ^ 31 at bound
-        omega
       have reached : ∀ address, value = .heap address →
           CertiLean.Runtime.Reaches state (owned.filterMap state.read ++ frame) address := by
         intro address isHeap
         subst isHeap
         exact (fact.reached source read).mono fun _ member => List.mem_append_left _ member
-      refine ih (fact.increment source read room step) ?_ (fits.increment step) next
+      refine ih (fact.increment source read step) ?_ (fits.increment step) next
       rw [show later.read = state.read from
           funext (CertiLean.Runtime.Increment.preserves_read _ _ _ _ _ _ step),
         List.filterMap_append, List.filterMap_replicate_of_some read, List.append_assoc]
-      exact frameReady.increment reached room step
+      exact frameReady.increment reached step
   | @dec _ _ _ objectId _ _ decrementRefinement _ _ _ _ _ ih =>
       obtain ⟨value, later, read, step, next⟩ :=
         (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp execution

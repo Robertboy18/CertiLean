@@ -18,8 +18,8 @@ A body that applies a closure parameter and then calls itself in tail position i
 * `elemLike` is such a loop: a `cases` block on the list parameter whose `cons` arm applies the
   closure parameter to the other parameter and the head, then branches on the result, and whose
   `false` arm calls `elemLike` on the tail in tail position. The closure cases route at self tail
-  calls (`Counted.tails?`) certifies it under the premises on the closure applications and the
-  named premise `Closing.SelfTailCallsFrom` at the room of the body.
+  calls (`Counted.tails?`) certifies it at room 0, under the premises on the closure applications
+  and no premise on the counts at its self calls.
 * `allTwice` applies its closure parameter again after its own call, which is not in tail
   position: the body is no loop, and the counted closure route certifies it, its own call being
   a call like any other. It marks the boundary of the self tail case.
@@ -63,6 +63,5 @@ certilean AL.containsR
 open CertiLean.CompCert.V318.Concrete.Runtime in
 example : ApplicationsKeepFrameShapes (MatchedApplyClosure fun _ _ _ _ _ => False) :=
   MatchedApplyClosure.keepsFrameShapes (fun _ _ _ _ _ called => called.elim)
-    (fun _ _ _ _ _ called => called.elim)
 
 end CertiLean.Tactic.ClosureSelfTailTests

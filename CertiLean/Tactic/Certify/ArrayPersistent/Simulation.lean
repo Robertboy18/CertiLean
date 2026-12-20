@@ -1,7 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.ArrayPersistent.Walk
+import CertiLean.Tactic.Certify.ArrayPersistent
 import CertiLean.Simulation.Concrete.Heap.SetTag
 
 namespace CertiLean.Tactic.Certify.ArrayCall
@@ -50,7 +50,7 @@ def Traversable (allocation : BlockAllocation) (o : CertiLean.Runtime.HeapObject
     ∀ i (he : i < elements.length) (hv : i < values.length),
       allocation.ValueRelation elements[i] values[i]) ∨
   (o.payload.persistentChildren? = some [] ∧
-    ∃ word, m.load .int32 block 4 = some (.int word) ∧ atomTag word)
+    ∃ word, m.load .int32 block 4 = some (.int word) ∧ AtomTag word)
 
 /-- A store outside the block preserves the tag and all occupied slots. -/
 theorem Traversable.ofAgreesAt {o : CertiLean.Runtime.HeapObject} {m n : Memory.State}
@@ -169,7 +169,7 @@ theorem MarkState.stepOffGlobals (h : MarkState ids reserved allocation room sta
     (fresh : OffGlobals input allocation state)
     (step : CertiLean.Runtime.MarkPersistentStep xs state ys later)
     (related : ObjectWorklistRelation allocation.embedding.toBlock xs targets) :
-    ∃ next marked, MarkStep input targets memory next marked ∧
+    ∃ next marked, MarkPersistentMemoryStep input targets memory next marked ∧
       ObjectWorklistRelation allocation.embedding.toBlock ys next ∧
       MarkState ids reserved allocation room later marked ∧
       (∀ block, reserved block → memory.AgreesAt marked block) := by
@@ -180,7 +180,7 @@ theorem MarkState.stepOffGlobals (h : MarkState ids reserved allocation room sta
     | cons head tail =>
       cases head with
       | tagged _ fits =>
-        refine ⟨_, memory, .base (.scalar ?_), tail, h, fun _ _ => .refl _ _⟩
+        refine ⟨_, memory, .scalar ?_, tail, h, fun _ _ => .refl _ _⟩
         unfold taggedWord
         simp only [UInt64.toNat_ofNat']
         omega
@@ -193,7 +193,7 @@ theorem MarkState.stepOffGlobals (h : MarkState ids reserved allocation room sta
         rw [uncounted] at encodes
         change rc = 0 at encodes
         subst rc
-        exact ⟨_, memory, .base (.persistent read), tail, h, fun _ _ => .refl _ _⟩
+        exact ⟨_, memory, .persistent read, tail, h, fun _ _ => .refl _ _⟩
   | @mark address rest children _ object lookup counted pushed =>
     cases related with
     | @cons _ _ _ stack head tail =>
@@ -231,8 +231,8 @@ theorem MarkState.stepOffGlobals (h : MarkState ids reserved allocation room sta
             fields (fun i v found => by
               obtain ⟨word, rep, load⟩ := block.layout.objectFieldRead i v found
               exact ⟨word, rep, load⟩)
-          refine ⟨_, stored, .base (.mark read nonzero heap block.headerRead.headerWordRead
-            ?_ ?_ loads store), rel.reverse.append tail, h.clear lookup wf store, kept store⟩
+          refine ⟨_, stored, .mark read nonzero heap block.headerRead.headerWordRead
+            ?_ ?_ loads store, rel.reverse.append tail, h.clear lookup wf store, kept store⟩
           · rw [extractBitfield_packedConstructorHeader _ _ _ (by omega)]
             simp only [UInt32.toNat_ofNat']
             omega
@@ -251,7 +251,7 @@ theorem MarkState.stepOffGlobals (h : MarkState ids reserved allocation room sta
           obtain ⟨carrier, header⟩ := array.1.1
           refine ⟨_, stored, .array read nonzero heap header ?_ store pushed,
             rel, h.clear lookup wf store, kept store⟩
-          rw [extractBitfield_setHeaderTagOther _ _ _ (by decide)]
+          rw [extractBitfield_setHeaderTagOther _ _ _ (by decide)] <;> rfl
         · have eq := Option.some.inj (pushed.symm.trans empty)
           subst children
           obtain ⟨stored, store⟩ := memory.store_exists_of_validAccess _ _ _ (.int 0)
@@ -266,7 +266,7 @@ theorem MarkState.runOffGlobals
     (run : CertiLean.Runtime.MarkPersistentRun xs state ys later) :
     ∀ {memory targets}, MarkState ids reserved allocation room state memory →
       ObjectWorklistRelation allocation.embedding.toBlock xs targets →
-      ∃ next marked, MarkRun input targets memory next marked ∧
+      ∃ next marked, MarkPersistentMemoryRun input targets memory next marked ∧
         ObjectWorklistRelation allocation.embedding.toBlock ys next ∧
         MarkState ids reserved allocation room later marked ∧
         (∀ block, reserved block → memory.AgreesAt marked block) := by
@@ -287,7 +287,7 @@ theorem MarkState.step (h : MarkState ids reserved allocation room state memory)
       reserved block)
     (step : CertiLean.Runtime.MarkPersistentStep xs state ys later)
     (related : ObjectWorklistRelation allocation.embedding.toBlock xs targets) :
-    ∃ next marked, MarkStep input targets memory next marked ∧
+    ∃ next marked, MarkPersistentMemoryStep input targets memory next marked ∧
       ObjectWorklistRelation allocation.embedding.toBlock ys next ∧
       MarkState ids reserved allocation room later marked ∧
       (∀ block, reserved block → memory.AgreesAt marked block) :=
@@ -300,7 +300,7 @@ theorem MarkState.run
     (run : CertiLean.Runtime.MarkPersistentRun xs state ys later) :
     ∀ {memory targets}, MarkState ids reserved allocation room state memory →
       ObjectWorklistRelation allocation.embedding.toBlock xs targets →
-      ∃ next marked, MarkRun input targets memory next marked ∧
+      ∃ next marked, MarkPersistentMemoryRun input targets memory next marked ∧
         ObjectWorklistRelation allocation.embedding.toBlock ys next ∧
         MarkState ids reserved allocation room later marked ∧
         (∀ block, reserved block → memory.AgreesAt marked block) := by

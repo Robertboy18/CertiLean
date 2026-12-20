@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Closing.OnceInitRuns
 import CertiLean.EndToEnd.Closing.OnceObjectScalar
+import CertiLean.Tactic.Certify.Arithmetic.WarmResult
 import CertiLean.Tactic.Certify.OnceInitCalls
 import CertiLean.Tactic.Certify.OnceInitObject
 import CertiLean.Tactic.Certify.OnceInitObjectNested
@@ -163,26 +164,61 @@ def Once.nestedLevel (scope : Name) (evaluation : Evaluation) (index : Nat)
 /-- The tactics of the source run of a body `code` of `let`s of full applications of variables
 followed by a `return`, in the table of once cells whose names are `cells` (the warm cells of
 `Primitives.withWarmCells`): for each `let`, `Exec.letStep` of the call, a read of its warm cell
-(`Primitives.withWarmCells_read_scalar`) at a name of `cells`, else the row of the call
-(`Source.Model.Prim.row`, by `rfl`); then `Exec.return`, by `rfl`. An error at any other node. -/
-partial def Once.runSteps (cells : List Name) :
+(`Primitives.withWarmCells_read_scalar`) at a name of `cells`, or of the small `Int` `i` stored as
+a tagged payload (`Scale.readTag`) at a name `c` with `(c, i)` in `ints`; a step of the `Int`
+arithmetic (`Source.Model.Prim.intArith`, on small `Int`s by `decide`) on variables whose small
+`Int`s are known, the variables of `known` and of the reads and steps before; else the row of the
+call (`Source.Model.Prim.row`, by `rfl`); then `Exec.return`, by `rfl`. An error at any other
+node. -/
+partial def Once.runSteps (cells : List Name) (ints : List (Name × Int) := [])
+    (known : List (FVarId × Int) := []) :
     Code .impure → Elab.Term.TermElabM (Array (TSyntax `tactic))
   | .let declaration next => do
     let .fap name arguments := declaration.value
       | throwError "the let of {declaration.binderName} is no full application"
-    unless arguments.all (· matches .fvar _) do
-      throwError "the call of {name} has an argument that is no variable"
-    let call ← if cells.contains name then
-        `(term| CertiLean.Source.closedCall_prim
-          (CertiLean.Runtime.Primitives.withWarmCells_read_scalar (by rfl)))
-      else
-        `(term| CertiLean.Source.closedCall_prim
+    let some argumentInts := arguments.toList.mapM fun
+        | .fvar id => some (known.lookup id)
+        | _ => none
+      | throwError "the call of {name} has an argument that is no variable"
+    let op? := Source.Model.IntOp.all.find? (·.name == name)
+    let quoteInt (i : Int) : Elab.Term.TermElabM Term :=
+      if i < 0 then `(term| (-$(quote i.natAbs) : Int)) else `(term| ($(quote i.toNat) : Int))
+    let (call, result?) ← match ints.lookup name, op?, argumentInts.mapM id with
+      | some i, _, _ =>
+        let call ← `(term| CertiLean.Source.closedCall_prim
+          (CertiLean.Tactic.Certify.Scale.readTag (by rfl)))
+        pure (call, some i)
+      | none, some op, some values =>
+        let some i := op.eval values | throwError "{name} does not apply to {values}"
+        let opS := mkIdent (`CertiLean.Source.Model.IntOp ++ match op with
+          | .neg => `neg | .add => `add | .sub => `sub | .mul => `mul | .tdiv => `tdiv
+          | .tmod => `tmod | .ediv => `ediv | .emod => `emod)
+        let valuesS ← values.toArray.mapM quoteInt
+        let mut reps ← `(term| .nil)
+        for _ in values do reps ← `(term| .cons (.inl ⟨by decide, rfl⟩) $reps)
+        let step ← `(term| CertiLean.Source.closedCall_prim
           (CertiLean.Runtime.Primitives.withWarmCells_of_call (by rfl)
-            (by exact CertiLean.Source.Model.Prim.row rfl)))
+            (CertiLean.Source.Model.Prim.intArith (op := $opS) (is := [$valuesS,*]) $reps rfl
+              (Or.inl ⟨by decide, rfl, rfl⟩))))
+        -- Elaborated last, at the values of the arguments.
+        let call ← `(term| by exact $step)
+        pure (call, some i)
+      | none, _, _ =>
+        let call ← if cells.contains name then
+            `(term| CertiLean.Source.closedCall_prim
+              (CertiLean.Runtime.Primitives.withWarmCells_read_scalar (by rfl)))
+          else
+            `(term| CertiLean.Source.closedCall_prim
+              (CertiLean.Runtime.Primitives.withWarmCells_of_call (by rfl)
+                (by exact CertiLean.Source.Model.Prim.row rfl)))
+        pure (call, none)
     let mut evalArgs ← `(term| .nil)
     for _ in arguments do evalArgs ← `(term| .cons (.fvar rfl) $evalArgs)
     let step ← `(tactic| refine .letStep (.fullApply (by exact $evalArgs) $call) ?_)
-    return #[step] ++ (← Once.runSteps cells next)
+    let known := match result? with
+      | some i => (declaration.fvarId, i) :: known
+      | none => known
+    return #[step] ++ (← Once.runSteps cells ints known next)
   | .return _ => return #[← `(tactic| refine .return ?_), ← `(tactic| rfl)]
   | _ => throwError "the body is no chain of calls"
 
@@ -197,7 +233,8 @@ def Once.runProof (type : Expr) (codeEq : Name) (steps : Array (TSyntax `tactic)
   let remaining ← Tactic.run goal.mvarId! do
     Tactic.evalTactic (← `(tactic| intro state))
     Tactic.evalTactic (← `(tactic| rw [$codeEqS:ident]))
-    Tactic.evalTactic (← `(tactic| refine ⟨?body, ?exec, ?leave⟩))
+    -- Fresh hole names at each run of one elaboration (the holes of an earlier run are assigned).
+    Tactic.evalTactic (← withFreshMacroScope `(tactic| refine ⟨?body, ?exec, ?leave⟩))
     let goals ← Tactic.getGoals
     let tagged (tag : Name) : Tactic.TacticM MVarId := do
       for goal in goals do
@@ -462,7 +499,7 @@ def Once.scalarRuns (evaluation : Evaluation) (scopeOf : Name → Name) (chain :
       | some read => [read.name]
       | none => []
     let run ← Once.runProof (← Once.nextBinder runsHead arguments) codeEq
-      (← Once.runSteps readNames code)
+      (← Once.runSteps readNames [] [] code)
     arguments := arguments.push run
     let proof := mkAppN runsHead arguments
     let type ← Core.betaReduce (← inferType proof)

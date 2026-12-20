@@ -11,9 +11,9 @@ import CertiLean.Runtime.Contract.Drops
 The source fact of a counted run on owned locals, `OwnedLocalsReady owned borrowed state closures`,
 next to the steps that create and drop big numbers. A big number is an `.mpz` object; it is not one
 that the release cascade frees through its fields (`Payload.Cascades`), so on a heap of
-single-threaded objects no owned local reaches it (`OwnedLocalsReady.not_reaches`), and a step that
-changes only big numbers, or objects that the owned locals do not reach, keeps the owned locals
-ready. For every program, state and step:
+single-threaded or saturated objects an owned local reaches it only when it is saturated
+(`OwnedLocalsReady.not_reaches`), and a step that changes only big numbers, or objects that the
+owned locals do not reach, keeps the owned locals ready. For every program, state and step:
 
 * `OwnedLocalsReady.kept`: a step that keeps the owned and borrowed locals and every object the
   owned locals reach, and adds no name in the heap of a reached object, keeps `OwnedLocalsReady`.
@@ -22,8 +22,8 @@ ready. For every program, state and step:
   fresh big number or a fresh string).
 * `OwnedLocalsReady.writeFresh`: so does the write of any value to a local that is neither owned nor
   borrowed.
-* `OwnedLocalsReady.releaseUnreached`: so does the release of an object that the owned locals do not
-  reach and whose release drops no child.
+* `OwnedLocalsReady.releaseUnreached`: so does the release of an object that the owned locals reach
+  only when it is saturated and whose release drops no child.
 * `OwnedLocalsReady.decrementBig`: so does every decrement `dec x` (by one, not persistent) of a
   local `x` of `State.DropsBig bigs`, whatever its count: the tagged value stays, a big number goes
   down by one or is freed.
@@ -87,10 +87,11 @@ theorem ReleaseReady.kept {closures : Bool} {state later : State} {worklist : Li
   have reached := ready.reaches_kept kept reaches
   obtain ⟨object, lookup, counted⟩ := ready address reached
   refine ⟨object, kept reached lookup, ?_⟩
-  rcases counted with uncounted | ⟨references, single, cascades, bound⟩
+  rcases counted with uncounted | stuck | ⟨references, single, cascades, bound⟩
   · exact .inl uncounted
-  · exact .inr ⟨references, single, cascades,
-      Nat.le_trans (Nat.add_le_add_left (refs address reached) _) bound⟩
+  · exact .inr (.inl stuck)
+  · exact .inr (.inr ⟨references, single, cascades,
+      Nat.le_trans (Nat.add_le_add_left (refs address reached) _) bound⟩)
 
 /-- **The frame of the owned locals.** A step that keeps the owned and borrowed locals and each
 object that the owned locals reach, names each reached object in the heap at most as often as
@@ -104,7 +105,7 @@ theorem OwnedLocalsReady.kept {closures : Bool} {owned borrowed : List FVarId}
         state.heap holder = some object → later.heap holder = some object)
     (refs : ∀ address, Reaches state (owned.filterMap state.read) address →
       later.heapRefs address ≤ state.heapRefs address)
-    (bounded : later.HeapBelowNext) (single : later.SingleThreadedHeap)
+    (bounded : later.HeapBelowNext) (single : later.SingleOrStuckHeap)
     (fields : later.FieldsBelowNext) :
     OwnedLocalsReady owned borrowed later closures := by
   have same : ∀ locals : List FVarId, (∀ fvarId ∈ locals, fvarId ∈ owned ∨ fvarId ∈ borrowed) →
@@ -145,7 +146,7 @@ theorem OwnedLocalsReady.allocateUnnamed {closures : Bool} {owned borrowed : Lis
     · subst same
       rw [State.allocate_lookup] at lookup
       cases lookup
-      exact counted
+      exact .inr counted
     · rw [state.allocate_preserves_lookup object _ same] at lookup
       exact ready.2.2.1 address found lookup
   · by_cases same : holder = state.next
@@ -182,31 +183,43 @@ theorem OwnedLocalsReady.writeFresh {closures : Bool} {owned borrowed : List FVa
       State.read_write_of_name_ne _ _ _ _ (member.elim (fresh fvarId) (freshBorrowed fvarId)))
     (fun _ lookup => lookup) (fun _ _ => Nat.le_refl _) ready.2.1 ready.2.2.1 ready.2.2.2.1
 
-/-- On a heap of single-threaded objects, the owned locals reach no object that the release cascade
-does not free through its fields (`Payload.Cascades`), such as a big number or a string: a reached
-object is uncounted, which the heap excludes, or one that the cascade frees. -/
+/-- On a heap of single-threaded or saturated objects, the owned locals reach an object that the
+release cascade does not free through its fields (`Payload.Cascades`), such as a big number or a
+string, only when it is saturated: a reached object is uncounted, which the heap excludes,
+saturated, or one that the cascade frees. -/
 theorem OwnedLocalsReady.not_reaches {closures : Bool} {owned borrowed : List FVarId}
     {state : State} {address : Address} (ready : OwnedLocalsReady owned borrowed state closures)
-    (other : ∀ object, state.heap address = some object → ¬ object.payload.Cascades closures) :
-    ¬ Reaches state (owned.filterMap state.read) address := fun reaches => by
-  obtain ⟨object, lookup, counted⟩ := ready.1 address reaches
-  obtain ⟨references, single⟩ := ready.2.2.1 address object lookup
-  rcases counted with uncounted | ⟨_, _, cascades, _⟩
-  · cases uncounted.symm.trans single
-  · exact other object lookup cascades
+    (other : ∀ object, state.heap address = some object → ¬ object.payload.Cascades closures)
+    (reaches : Reaches state (owned.filterMap state.read) address) :
+    ∀ object, state.heap address = some object → object.header.references = .stuck := by
+  intro object lookup
+  obtain ⟨found, foundLookup, counted⟩ := ready.1 address reaches
+  obtain rfl := Option.some.inj (foundLookup.symm.trans lookup)
+  rcases counted with uncounted | stuck | ⟨_, _, cascades, _⟩
+  · rcases ready.2.2.1 address found lookup with stuck | ⟨_, single⟩
+    · cases uncounted.symm.trans stuck
+    · cases uncounted.symm.trans single
+  · exact stuck
+  · exact absurd cascades (other found lookup)
 
 /-- **The release of an unreached childless object keeps the owned locals.** The synchronous release
-of an object that the owned locals do not reach and whose release drops no child
+of an object that the owned locals reach only when it is saturated and whose release drops no child
 (`Payload.synchronousChildren?` is empty) keeps `OwnedLocalsReady`, whatever its count: it keeps the
 object, lowers its count (same payload) or frees it, and changes no other object. -/
 theorem OwnedLocalsReady.releaseUnreached {closures : Bool} {owned borrowed : List FVarId}
     {state later : State} {address : Address}
     (ready : OwnedLocalsReady owned borrowed state closures)
-    (unreached : ¬ Reaches state (owned.filterMap state.read) address)
+    (unreached : Reaches state (owned.filterMap state.read) address →
+      ∀ object, state.heap address = some object → object.header.references = .stuck)
     (childless : ∀ object, state.heap address = some object →
       object.payload.synchronousChildren? = some [])
     (release : SynchronousRelease [.heap address] state [] later) :
     OwnedLocalsReady owned borrowed later closures := by
+  by_cases reached : Reaches state (owned.filterMap state.read) address
+  · obtain ⟨object, lookup, _⟩ := ready.1 address reached
+    have stuck := unreached reached object lookup
+    rw [release.eq_of_decrementNonfinal_self lookup (by rw [stuck]; rfl) (by rw [stuck]; nofun)]
+    exact ready
   have stays : ∀ {middle : State}, SynchronousRelease [] middle [] later → later = middle := by
     intro middle rest
     cases rest with
@@ -231,16 +244,16 @@ theorem OwnedLocalsReady.releaseUnreached {closures : Bool} {owned borrowed : Li
           Nat.le_trans (Nat.le_add_right _ _)
             (Nat.le_of_eq (State.heapRefs_eraseObject lookup (ready.2.1 _ _ lookup)))⟩
   exact ready.kept (fun fvarId _ => release.preserves_read fvarId)
-    (fun reached lookup =>
-      (frame.1 _ fun same => unreached (same ▸ reached)).trans lookup)
+    (fun reached' lookup =>
+      (frame.1 _ fun same => reached (same ▸ reached')).trans lookup)
     (fun target _ => frame.2 target) (release.preserves_heapBelowNext ready.2.1)
-    (release.singleThreadedHeap ready.2.2.1) (release.fieldsBelowNext ready.2.2.2.1)
+    (release.singleOrStuckHeap ready.2.2.1) (release.fieldsBelowNext ready.2.2.2.1)
 
 /-- **A decrement of a big number keeps the owned locals.** Every decrement `dec x` (by one, not
 persistent) of a local `x` of `bigs` in a state of `State.DropsBig bigs` keeps `OwnedLocalsReady`,
 for every count: a tagged value keeps the state, and the release of a big number
-(`OwnedLocalsReady.releaseUnreached`) frees no child, and no owned local reaches it
-(`OwnedLocalsReady.not_reaches`). -/
+(`OwnedLocalsReady.releaseUnreached`) frees no child, and an owned local reaches it only when it
+is saturated (`OwnedLocalsReady.not_reaches`). -/
 theorem OwnedLocalsReady.decrementBig {closures : Bool} {owned borrowed bigs : List FVarId}
     {state later : State} {objectId : FVarId} {value : Value} {check : Bool}
     (ready : OwnedLocalsReady owned borrowed state closures) (big : state.DropsBig bigs)

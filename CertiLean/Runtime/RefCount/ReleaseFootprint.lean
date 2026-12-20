@@ -46,8 +46,10 @@ theorem ReachesWith.after_erase {closures bigs : Bool} {state : State} {worklist
     ready address (.root (List.mem_append_left _ List.mem_cons_self))
   obtain rfl : object = found := Option.some.inj (lookup.symm.trans foundLookup)
   have single : object.header.references = .singleThreaded 1 := by
-    rcases counted with uncounted | ⟨references, single, _, _⟩
+    rcases counted with uncounted | stuck | ⟨references, single, _, _⟩
     · rw [uncounted] at final
+      cases final
+    · rw [stuck] at final
       cases final
     · rw [single] at final
       cases final
@@ -103,12 +105,15 @@ theorem ReachesWith.after_step {closures bigs : Bool} {state state' : State}
   cases step with
   | tagged | uncounted => exact reaches
   | nonfinal lookup decrement =>
-    refine reaches.replaceObject lookup rfl fun count single => ?_
+    refine reaches.replaceObject lookup rfl fun held => ?_
+    rcases held with stuck | ⟨count, single⟩
+    · rw [stuck] at decrement
+      exact .inl (Option.some.inj decrement).symm
     rw [single] at decrement
     match count, decrement with
     | 0, decrement => exact absurd decrement (by simp [RefCount.decrementNonfinal])
     | 1, decrement => exact absurd decrement (by simp [RefCount.decrementNonfinal])
-    | count + 2, decrement => exact ⟨count + 1, (Option.some.inj decrement).symm⟩
+    | count + 2, decrement => exact .inr ⟨count + 1, (Option.some.inj decrement).symm⟩
   | final lookup final _ => exact (reaches.after_erase ready bounded lookup final).1
 
 /-- **A run of the release keeps what the rest reaches.** Every object that `rest` reaches before

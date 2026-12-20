@@ -55,7 +55,7 @@ the ordinary call validator and the ownership checker for the branch bodies.
 Each external root occurs once, even if several branches use it. -/
 def caseProof (common : Array Expr) (profile table init d args k shape target sameBase pointers
     built : Expr) (xs : Array Expr) : TermElabM Expr := do
-  let #[_, _, callees, reads, results, keeps, unreached, shapes, _, _] := xs
+  let #[_, _, callees, reads, results, keeps, unreached, shapes, _] := xs
     | throwError "expected the closure loop premises"
   let #[scalarDecl, info, fields, value, scalar, _] := init.getAppArgs
     | throwError "expected a scalar initializer"
@@ -68,7 +68,6 @@ def caseProof (common : Array Expr) (profile table init d args k shape target sa
     unless seen.contains name do
       seen := seen.insert name
       frame := frame.push root
-  let (_, budget) ← Counted.tailsLets k
   let applications ← mkAppM ``countedApplicationsRefine #[callees, reads]
   let objects ← mkAppM ``MatchedApplyClosure.isObject #[results]
   let box ← Term.elabTerm (← `(CertiLean.EmitC.GeneratedMain.InlineRuntimeHeaderClight.boxCertificate_of_build
@@ -80,7 +79,7 @@ def caseProof (common : Array Expr) (profile table init d args k shape target sa
   for prove in #[mkDecideProof, mkDecideProof, Counted.reflOfEquation] do
     let type := (← inferType proof).bindingDomain!
     proof := mkApp proof (← prove type)
-  proof := mkAppN proof #[d, args, k, ← mkListLit (mkConst ``FVarId) frame.toList, mkNatLit budget,
+  proof := mkAppN proof #[d, args, k, ← mkListLit (mkConst ``FVarId) frame.toList, mkNatLit 0,
     free, shape, target]
   for prove in #[Counted.kernelTrueEq "checkCall", Counted.kernelTrueEq "ordinaryCall", mkDecideProof] do
     let type := (← inferType proof).bindingDomain!
@@ -98,7 +97,7 @@ def caseProof (common : Array Expr) (profile table init d args k shape target sa
       program := a[8]!, certificate := a[7]!, built, spines := a[19]!,
       layer := ← Counted.objectTagLayer a[8]! a[9]! a[7]! built,
       keeps, keepsUnreached := unreached, keepsShapes := shapes, returnsConstructors }
-    a[21]! a[22]! budget k
+    a[21]! a[22]! k
   if tail.containsFVar returnsConstructors.fvarId! then
     throwError "unexpected closure application after the loop"
   proveAccumulator (mkAppN proof #[tail, sameBase, pointers]) common[3]! applications xs

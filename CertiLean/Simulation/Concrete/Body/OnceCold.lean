@@ -688,7 +688,8 @@ theorem MarkPersistentMemoryRun.markPersistentMemory {input : Clight.ProgramInpu
       cases step with
       | scalar => exact rest
       | persistent => exact rest
-      | mark _ _ heap _ _ _ _ store => exact .mark heap store rest
+      | mark _ _ heap _ _ _ _ store | closure _ _ heap _ _ store | array _ _ heap _ _ store
+      | atom _ _ heap _ _ store => exact .mark heap store rest
 
 namespace OnceStatics
 

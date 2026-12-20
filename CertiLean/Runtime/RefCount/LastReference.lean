@@ -26,11 +26,11 @@ takes such a `dec` keeps afterwards:
   reallocates a free address.
 * `ReferenceDecrement.last_frees`: after the decrement of the last reference the object is free.
 * `ReleaseReady.decrement`: the route invariant. When the value and the other owned values `rest`
-  form a `ReleaseReady` worklist (every object they reach is uncounted, or a single-threaded
-  constructor whose count covers the references of the worklist and of the heap: the sole
-  reference of a count-1 object, `ReleaseReady.count_le_one`, and the counts of its fields), on a
-  heap below its frontier, every generic decrement of the value, final or not, leaves `rest`
-  `ReleaseReady`.
+  form a `ReleaseReady` worklist (every object they reach is uncounted, saturated, or a
+  single-threaded constructor whose count covers the references of the worklist and of the heap:
+  the sole reference of a count-1 object, `ReleaseReady.count_le_one`, and the counts of its
+  fields), on a heap below its frontier, every generic decrement of the value, final or not,
+  leaves `rest` `ReleaseReady`.
 * `ReachesWith.of_cons_uncounted`, `ReleaseReady.cons_uncounted`: a value naming an uncounted
   (persistent) object, such as a closed term, joins every `ReleaseReady` worklist;
   `SynchronousReleaseStep.heap_uncounted`, `SynchronousRelease.heap_uncounted`: every release
@@ -40,14 +40,16 @@ takes such a `dec` keeps afterwards:
   `PersistentLocals.release`, `.decrement`: it survives every release and every decrement of the
   generic path, so borrowed closed terms stay valid across a final `dec`;
   `PersistentLocals.write`: a write of a persistent value adds its local.
-* `State.CountedHeap`: every object is uncounted or single-threaded (`SingleThreadedHeap.countedHeap`);
+* `State.CountedHeap`: every object is uncounted, single-threaded or saturated
+  (`SingleOrStuckHeap.countedHeap`);
   `SynchronousReleaseStep.countedHeap`, `SynchronousRelease.countedHeap`: every release keeps it.
 * `OwnedPersistentReady owned borrowed persistent`: the owned locals of a counted run on a
   counted heap beside persistent locals (`of_ownedLocalsReady`); `OwnedPersistentReady.release`:
   the decrement of an owned local keeps the persistent locals; `OwnedPersistentReady.closedRead`:
   a write of a persistent value adds a persistent local.
 * `CountedArgumentsReady`: the entry contract of such a run, `ArgumentsReady` on a counted heap
-  whose objects reached from the arguments are single-threaded (`ArgumentsReady.counted`);
+  whose objects reached from the arguments are single-threaded or saturated
+  (`ArgumentsReady.counted`);
   `OwnedPersistentReady.of_countedArguments`: locals reading such arguments are ready.
 * `lastPair_decrement`: an instance of every premise, a pair whose only field holds its last
   reference, so that the decrement frees both objects; `persistentCell_ready`: an instance of
@@ -57,7 +59,7 @@ takes such a `dec` keeps afterwards:
   that is not single-threaded, and of `OwnedPersistentReady.closedRead`.
 
 These are statements of the runtime model, proved for all programs and heaps; the simulation of
-the emitted C call `lean_dec_ref` at the last reference is in `Heap/CountedCascade.lean`.
+the emitted C call `lean_dec_ref` at the last reference is in `Heap/CountedDecCascade.lean`.
 -/
 
 namespace CertiLean.Runtime
@@ -146,8 +148,8 @@ theorem ReleaseReady.decrement {state final : State} {address : Address} {rest :
       exact ready.release bounded appended
 
 /-- What a worklist with a value naming an uncounted object reaches: that object, or what the
-rest of the worklist reaches (an uncounted object is not single-threaded, so no field or fixed
-argument is followed from it). -/
+rest of the worklist reaches (an uncounted object is neither single-threaded nor saturated, so
+no field or fixed argument is followed from it). -/
 theorem ReachesWith.of_cons_uncounted {state : State} {worklist : List Value}
     {address target : Address} {object : HeapObject}
     (lookup : state.heap address = some object)
@@ -165,7 +167,7 @@ theorem ReachesWith.of_cons_uncounted {state : State} {worklist : List Value}
         rw [lookup] at holderLookup
         cases holderLookup
         rw [uncounted] at single
-        cases single
+        rcases single with h | ⟨_, h⟩ <;> cases h
       · exact .inr (.field reached holderLookup single payload member)
   | closureField _ holderLookup single payload member previous =>
       rcases previous with same | reached
@@ -173,7 +175,7 @@ theorem ReachesWith.of_cons_uncounted {state : State} {worklist : List Value}
         rw [lookup] at holderLookup
         cases holderLookup
         rw [uncounted] at single
-        cases single
+        rcases single with h | ⟨_, h⟩ <;> cases h
       · exact .inr (.closureField reached holderLookup single payload member)
   | arrayElement flag => cases flag
 
@@ -190,7 +192,7 @@ theorem ReleaseReady.cons_uncounted {state : State} {worklist : List Value} {add
   · subst same
     exact ⟨object, lookup, .inl uncounted⟩
   · obtain ⟨found, foundLookup, counted⟩ := ready target reached
-    refine ⟨found, foundLookup, counted.imp id ?_⟩
+    refine ⟨found, foundLookup, counted.imp id <| Or.imp id ?_⟩
     rintro ⟨references, single, cascades, bound⟩
     have different : address ≠ target := by
       rintro rfl
@@ -280,23 +282,26 @@ theorem PersistentLocals.decrement {state later : State} {borrowed : List Lean.F
   | persistent | taggedChecked => exact persistent
   | genericHeap _ release => exact persistent.release release
 
-/-- Every allocated object is uncounted (persistent) or single-threaded: the heap of a counted
-run that may read closed terms. -/
+/-- Every allocated object is uncounted (persistent), single-threaded or saturated: the heap of a
+counted run that may read closed terms. -/
 def State.CountedHeap (state : State) : Prop :=
   ∀ address object, state.heap address = some object →
-    object.header.references = .uncounted ∨
-      ∃ references, object.header.references = .singleThreaded references
+    object.header.references = .uncounted ∨ object.header.references.SingleOrStuck
+
+/-- A heap of single-threaded or saturated objects is a counted heap. -/
+theorem State.SingleOrStuckHeap.countedHeap {state : State} (single : state.SingleOrStuckHeap) :
+    state.CountedHeap := fun address object lookup => .inr (single address object lookup)
 
 /-- A single-threaded heap is a counted heap. -/
 theorem State.SingleThreadedHeap.countedHeap {state : State} (single : state.SingleThreadedHeap) :
-    state.CountedHeap := fun address object lookup => .inr (single address object lookup)
+    state.CountedHeap := single.singleOrStuck.countedHeap
 
-/-- Replacing an object by one whose count is uncounted or single-threaded keeps a counted
-heap. -/
+/-- Replacing an object by one whose count is uncounted, single-threaded or saturated keeps a
+counted heap. -/
 theorem State.CountedHeap.replaceObject {state : State} {address : Address}
     {replacement : HeapObject} (counted : state.CountedHeap)
     (replaced : replacement.header.references = .uncounted ∨
-      ∃ references, replacement.header.references = .singleThreaded references) :
+      replacement.header.references.SingleOrStuck) :
     (state.replaceObject address replacement).CountedHeap := by
   intro candidate found lookup
   by_cases same : candidate = address
@@ -306,26 +311,30 @@ theorem State.CountedHeap.replaceObject {state : State} {address : Address}
     exact replaced
   · exact counted candidate found (by simpa [State.replaceObject, Heap.insert, same] using lookup)
 
-/-- Every release step keeps a counted heap: a non-final decrement keeps an uncounted count and
-lowers a single-threaded one, a final one erases the object. -/
+/-- Every release step keeps a counted heap: a non-final decrement keeps an uncounted or saturated
+count and lowers a single-threaded one, a final one erases the object. -/
 theorem SynchronousReleaseStep.countedHeap {worklist worklist' : List Value}
     {state state' : State} (step : SynchronousReleaseStep worklist state worklist' state')
     (counted : state.CountedHeap) : state'.CountedHeap := by
   cases step with
   | tagged | uncounted => exact counted
   | nonfinal lookup decrement =>
-    rcases counted _ _ lookup with uncounted | ⟨current, single⟩
+    rcases counted _ _ lookup with uncounted | stuck | ⟨current, single⟩
     · rw [uncounted] at decrement
       simp only [RefCount.decrementNonfinal, Option.some.injEq] at decrement
       subst decrement
       exact counted.replaceObject (.inl rfl)
+    · rw [stuck] at decrement
+      simp only [RefCount.decrementNonfinal, Option.some.injEq] at decrement
+      subst decrement
+      exact counted.replaceObject (.inr (.inl rfl))
     · rw [single] at decrement
       rcases current with _ | _ | current
       · simp [RefCount.decrementNonfinal] at decrement
       · simp [RefCount.decrementNonfinal] at decrement
       · simp only [RefCount.decrementNonfinal, Option.some.injEq] at decrement
         subst decrement
-        exact counted.replaceObject (.inr ⟨current + 1, rfl⟩)
+        exact counted.replaceObject (.inr (.inr ⟨current + 1, rfl⟩))
   | final lookup =>
     intro candidate found foundLookup
     exact counted candidate found (State.eraseObject_heap_some foundLookup).2
@@ -354,7 +363,7 @@ theorem PersistentLocals.write {state : State} {persistent : List Lean.FVarId}
         exact absurd rfl different
       · exact ready borrowedId rest value' readValue
 
-/-! ## Owned locals that reach only single-threaded objects -/
+/-! ## Owned locals that reach only single-threaded or saturated objects -/
 
 /-- A non-final decrement leaves a count single-threaded exactly when it was. -/
 theorem RefCount.decrementNonfinal_singleThreaded {current next : RefCount}
@@ -365,38 +374,57 @@ theorem RefCount.decrementNonfinal_singleThreaded {current next : RefCount}
     simp only [RefCount.decrementNonfinal, Option.some.injEq, reduceCtorEq] at decrement <;>
     subst decrement <;> simp
 
+/-- A non-final decrement leaves a count single-threaded or saturated exactly when it was. -/
+theorem RefCount.decrementNonfinal_singleOrStuck {current next : RefCount}
+    (decrement : current.decrementNonfinal = some next) :
+    next.SingleOrStuck ↔ current.SingleOrStuck := by
+  rcases current with _ | (_ | _ | references) | (_ | _ | references) | _ <;>
+    simp only [RefCount.decrementNonfinal, Option.some.injEq, reduceCtorEq] at decrement <;>
+    subst decrement <;> simp [RefCount.SingleOrStuck]
+
 /--
-`later.ShapesOf state`: every object of `later` is, at the same address, an object of `state` with
-the same payload that is single-threaded exactly when that one is. Every release and every
-increment with room keeps the shapes (`SynchronousRelease.shapesOf`, `Increment.shapesOf`), so
+`later.ShapesWith counts state`: every object of `later` is, at the same address, an object of
+`state` with the same payload whose count meets `counts` exactly when that one's does. A release
+keeps them when a non-final decrement keeps `counts` (`SynchronousRelease.shapesWith`), an
+increment when it keeps `counts` at the incremented object (`Increment.shapesWith`).
+-/
+def State.ShapesWith (counts : RefCount → Prop) (later state : State) : Prop :=
+  ∀ address object', later.heap address = some object' →
+    ∃ object, state.heap address = some object ∧ object'.payload = object.payload ∧
+      (counts object'.header.references ↔ counts object.header.references)
+
+/--
+`later.ShapesOf state`: the shapes of single-threaded or saturated counts
+(`State.ShapesWith RefCount.SingleOrStuck`): every object of `later` is, at the same address, an
+object of `state` with the same payload that is single-threaded or saturated exactly when that one
+is. Every release and every increment of an object whose count keeps its kind
+(`RefCount.KeepsKind`) keeps the shapes (`SynchronousRelease.shapesOf`, `Increment.shapesOf`), so
 the paths of `Reaches` in `later` are paths in `state` (`ReachesWith.of_shapesOf`).
 -/
 def State.ShapesOf (later state : State) : Prop :=
-  ∀ address object', later.heap address = some object' →
-    ∃ object, state.heap address = some object ∧ object'.payload = object.payload ∧
-      ((∃ references, object'.header.references = .singleThreaded references) ↔
-        ∃ references, object.header.references = .singleThreaded references)
+  later.ShapesWith RefCount.SingleOrStuck state
 
 /-- Every state keeps its own shapes. -/
-theorem State.ShapesOf.refl (state : State) : state.ShapesOf state :=
+theorem State.ShapesWith.refl (counts : RefCount → Prop) (state : State) :
+    state.ShapesWith counts state :=
   fun _ object lookup => ⟨object, lookup, rfl, Iff.rfl⟩
 
 /-- Kept shapes compose. -/
-theorem State.ShapesOf.trans {first second third : State} (outer : third.ShapesOf second)
-    (inner : second.ShapesOf first) : third.ShapesOf first := by
+theorem State.ShapesWith.trans {counts : RefCount → Prop} {first second third : State}
+    (outer : third.ShapesWith counts second) (inner : second.ShapesWith counts first) :
+    third.ShapesWith counts first := by
   intro address object'' lookup
   obtain ⟨object', lookup', payload', single'⟩ := outer address object'' lookup
   obtain ⟨object, lookup0, payload, single⟩ := inner address object' lookup'
   exact ⟨object, lookup0, payload'.trans payload, single'.trans single⟩
 
-/-- Replacing an object by one with the same payload that is single-threaded exactly when it
-was keeps the shapes. -/
-theorem State.ShapesOf.replaceObject {state : State} {address : Address}
-    {object replacement : HeapObject} (lookup : state.heap address = some object)
-    (payload : replacement.payload = object.payload)
-    (single : (∃ references, replacement.header.references = .singleThreaded references) ↔
-      ∃ references, object.header.references = .singleThreaded references) :
-    (state.replaceObject address replacement).ShapesOf state := by
+/-- Replacing an object by one with the same payload whose count meets `counts` exactly when the
+old one's does keeps the shapes. -/
+theorem State.ShapesWith.replaceObject {counts : RefCount → Prop} {state : State}
+    {address : Address} {object replacement : HeapObject}
+    (lookup : state.heap address = some object) (payload : replacement.payload = object.payload)
+    (single : counts replacement.header.references ↔ counts object.header.references) :
+    (state.replaceObject address replacement).ShapesWith counts state := by
   intro candidate found foundLookup
   by_cases same : candidate = address
   · subst same
@@ -406,25 +434,62 @@ theorem State.ShapesOf.replaceObject {state : State} {address : Address}
   · exact ⟨found, by simpa [State.replaceObject, Heap.insert, same] using foundLookup, rfl,
       Iff.rfl⟩
 
-/-- Every release step keeps the shapes: a non-final decrement keeps the payload and the kind of
-the count, a final one erases the object. -/
-theorem SynchronousReleaseStep.shapesOf {worklist worklist' : List Value} {state state' : State}
-    (step : SynchronousReleaseStep worklist state worklist' state') : state'.ShapesOf state := by
+/-- Every release step keeps the shapes of the counts that a non-final decrement keeps: a
+non-final decrement keeps the payload, a final one erases the object. -/
+theorem SynchronousReleaseStep.shapesWith {counts : RefCount → Prop}
+    {worklist worklist' : List Value} {state state' : State}
+    (step : SynchronousReleaseStep worklist state worklist' state')
+    (kept : ∀ current next, current.decrementNonfinal = some next →
+      (counts next ↔ counts current)) : state'.ShapesWith counts state := by
   cases step with
-  | tagged | uncounted => exact .refl _
+  | tagged | uncounted => exact .refl _ _
   | nonfinal lookup decrement =>
-      exact State.ShapesOf.replaceObject lookup rfl
-        (RefCount.decrementNonfinal_singleThreaded decrement)
+      exact State.ShapesWith.replaceObject lookup rfl (kept _ _ decrement)
   | final =>
       intro address object' lookup
       exact ⟨object', (State.eraseObject_heap_some lookup).2, rfl, Iff.rfl⟩
 
+/-- Every release keeps the shapes of the counts that a non-final decrement keeps. -/
+theorem SynchronousRelease.shapesWith {counts : RefCount → Prop}
+    {worklist worklist' : List Value} {state state' : State}
+    (release : SynchronousRelease worklist state worklist' state')
+    (kept : ∀ current next, current.decrementNonfinal = some next →
+      (counts next ↔ counts current)) : state'.ShapesWith counts state := by
+  induction release with
+  | refl => exact .refl _ _
+  | tail step _ rest => exact rest.trans (step.shapesWith kept)
+
+/-- Every state keeps its own shapes. -/
+theorem State.ShapesOf.refl (state : State) : state.ShapesOf state :=
+  State.ShapesWith.refl _ state
+
+/-- Kept shapes compose. -/
+theorem State.ShapesOf.trans {first second third : State} (outer : third.ShapesOf second)
+    (inner : second.ShapesOf first) : third.ShapesOf first :=
+  State.ShapesWith.trans outer inner
+
+/-- Replacing an object by one with the same payload that is single-threaded or saturated exactly
+when it was keeps the shapes. -/
+theorem State.ShapesOf.replaceObject {state : State} {address : Address}
+    {object replacement : HeapObject} (lookup : state.heap address = some object)
+    (payload : replacement.payload = object.payload)
+    (single : replacement.header.references.SingleOrStuck ↔
+      object.header.references.SingleOrStuck) :
+    (state.replaceObject address replacement).ShapesOf state :=
+  State.ShapesWith.replaceObject lookup payload single
+
+/-- Every release step keeps the shapes: a non-final decrement keeps the payload and the kind of
+the count, a final one erases the object. -/
+theorem SynchronousReleaseStep.shapesOf {worklist worklist' : List Value} {state state' : State}
+    (step : SynchronousReleaseStep worklist state worklist' state') : state'.ShapesOf state :=
+  step.shapesWith (counts := RefCount.SingleOrStuck) fun _ _ =>
+    RefCount.decrementNonfinal_singleOrStuck
+
 /-- Every release keeps the shapes. -/
 theorem SynchronousRelease.shapesOf {worklist worklist' : List Value} {state state' : State}
-    (release : SynchronousRelease worklist state worklist' state') : state'.ShapesOf state := by
-  induction release with
-  | refl => exact .refl _
-  | tail step _ rest => exact rest.trans step.shapesOf
+    (release : SynchronousRelease worklist state worklist' state') : state'.ShapesOf state :=
+  release.shapesWith (counts := RefCount.SingleOrStuck) fun _ _ =>
+    RefCount.decrementNonfinal_singleOrStuck
 
 /-- An increment with room below the saturation bound leaves a count single-threaded exactly
 when it was. -/
@@ -439,19 +504,92 @@ theorem RefCount.increment_singleThreaded {current : RefCount} {count : Nat}
     split <;> simp
   · simp [RefCount.increment]
 
-/-- A nonpersistent increment with room below the saturation bound keeps the shapes. -/
+/-- `references.KeepsKind count`: an increment by `count` leaves `references` single-threaded or
+saturated exactly when it was (`RefCount.increment_singleOrStuck`). The count is uncounted,
+single-threaded or saturated, or multi-threaded with room for `count` below the saturation bound
+`0x60000000`, so that it stays multi-threaded. -/
+abbrev RefCount.KeepsKind (references : RefCount) (count : Nat) : Prop :=
+  (references = .uncounted ∨ references.SingleOrStuck) ∨
+    ∃ current, references = .multiThreaded current ∧ current + count < 0x60000000
+
+/-- Room for a larger increment is room for a smaller one. -/
+theorem RefCount.KeepsKind.mono {references : RefCount} {count more : Nat}
+    (keeps : references.KeepsKind more) (le : count ≤ more) : references.KeepsKind count :=
+  keeps.imp_right fun ⟨current, same, room⟩ => ⟨current, same, by omega⟩
+
+/-- An increment by `count` of a count with room for `count + rest` leaves room for `rest`. -/
+theorem RefCount.KeepsKind.increment {references : RefCount} {count rest : Nat}
+    (keeps : references.KeepsKind (count + rest)) :
+    (references.increment count).KeepsKind rest := by
+  rcases keeps with (rfl | held) | ⟨current, rfl, room⟩
+  · exact .inl (.inl rfl)
+  · exact .inl (.inr (held.increment count))
+  · refine .inr ⟨current + count, ?_, by omega⟩
+    simp only [RefCount.increment, show current + count < 0x60000000 by omega, ↓reduceIte]
+
+/-- An increment leaves a count single-threaded or saturated exactly when it was, at every count
+that keeps its kind (`RefCount.KeepsKind`): a single-threaded count without room saturates, a
+multi-threaded one with room stays multi-threaded. -/
+theorem RefCount.increment_singleOrStuck {current : RefCount} {count : Nat}
+    (counted : current.KeepsKind count) :
+    (current.increment count).SingleOrStuck ↔ current.SingleOrStuck := by
+  rcases counted with (rfl | held) | ⟨current, rfl, room⟩
+  · simp [RefCount.increment, RefCount.SingleOrStuck]
+  · exact iff_of_true (held.increment count) held
+  · simp [RefCount.increment, room, RefCount.SingleOrStuck]
+
+/-- A nonpersistent increment keeps the shapes of the counts that it keeps at the incremented
+object. -/
+theorem Increment.shapesWith {counts : RefCount → Prop} {value : Value} {count : Nat}
+    {check : Bool} {state later : State} (step : Increment value count check false state later)
+    (kept : ∀ address object, value = .heap address → state.heap address = some object →
+      (counts (object.header.references.increment count) ↔ counts object.header.references)) :
+    later.ShapesWith counts state := by
+  cases step with
+  | taggedChecked => exact .refl _ _
+  | heap lookup => exact State.ShapesWith.replaceObject lookup rfl (kept _ _ rfl lookup)
+
+/-- A nonpersistent increment of an object whose count keeps its kind keeps the shapes. -/
 theorem Increment.shapesOf {value : Value} {count : Nat} {check : Bool} {state later : State}
     (step : Increment value count check false state later)
+    (counted : ∀ address object, value = .heap address → state.heap address = some object →
+      object.header.references.KeepsKind count) :
+    later.ShapesOf state :=
+  step.shapesWith (counts := RefCount.SingleOrStuck) fun address object same lookup =>
+    RefCount.increment_singleOrStuck (counted address object same lookup)
+
+/-- The shapes of single-threaded counts carry a heap of single-threaded objects over. -/
+theorem State.SingleThreadedHeap.of_shapesWith {state later : State}
+    (single : state.SingleThreadedHeap)
+    (shapes : later.ShapesWith (∃ references, · = .singleThreaded references) state) :
+    later.SingleThreadedHeap := fun address object' lookup' =>
+  have ⟨_, lookup, _, kind⟩ := shapes address object' lookup'
+  kind.mpr (single _ _ lookup)
+
+/-- Every step of `SynchronousReleaseStep` keeps every object single-threaded: a non-final
+decrement lowers a single-threaded count, a final one erases the object. -/
+theorem SynchronousReleaseStep.singleThreadedHeap {worklist worklist' : List Value}
+    {state state' : State} (step : SynchronousReleaseStep worklist state worklist' state')
+    (single : state.SingleThreadedHeap) : state'.SingleThreadedHeap :=
+  single.of_shapesWith (step.shapesWith fun _ _ => RefCount.decrementNonfinal_singleThreaded)
+
+/-- Every `SynchronousRelease` keeps every object single-threaded. -/
+theorem SynchronousRelease.singleThreadedHeap {worklist worklist' : List Value}
+    {state state' : State} (release : SynchronousRelease worklist state worklist' state')
+    (single : state.SingleThreadedHeap) : state'.SingleThreadedHeap :=
+  single.of_shapesWith (release.shapesWith fun _ _ => RefCount.decrementNonfinal_singleThreaded)
+
+/-- A nonpersistent increment with room below the saturation bound keeps every object
+single-threaded. -/
+theorem Increment.singleThreadedHeap {value : Value} {count : Nat} {check : Bool}
+    {state later : State} (step : Increment value count check false state later)
+    (single : state.SingleThreadedHeap)
     (room : ∀ address object references, value = .heap address →
       state.heap address = some object →
         object.header.references = .singleThreaded references → references + count < 2 ^ 31) :
-    later.ShapesOf state := by
-  cases step with
-  | taggedChecked => exact .refl _
-  | heap lookup =>
-      exact State.ShapesOf.replaceObject lookup rfl
-        (RefCount.increment_singleThreaded fun references counted =>
-          room _ _ references rfl lookup counted)
+    later.SingleThreadedHeap :=
+  single.of_shapesWith (step.shapesWith fun address object same lookup =>
+    RefCount.increment_singleThreaded (room address object · same lookup))
 
 /-- A path in a state that keeps the shapes of `state` is a path in `state`. -/
 theorem ReachesWith.of_shapesOf {arrays : Bool} {state later : State} {worklist : List Value}
@@ -462,50 +600,140 @@ theorem ReachesWith.of_shapesOf {arrays : Bool} {state later : State} {worklist 
   | root member => exact .root member
   | field _ lookup single payload member reaches =>
       obtain ⟨object, lookup0, payload0, single0⟩ := shapes _ _ lookup
-      obtain ⟨references, counted⟩ := single0.mp ⟨_, single⟩
-      exact .field reaches lookup0 counted (payload0.symm.trans payload) member
+      exact .field reaches lookup0 (single0.mp single) (payload0.symm.trans payload) member
   | closureField _ lookup single payload member reaches =>
       obtain ⟨object, lookup0, payload0, single0⟩ := shapes _ _ lookup
-      obtain ⟨references, counted⟩ := single0.mp ⟨_, single⟩
-      exact .closureField reaches lookup0 counted (payload0.symm.trans payload) member
+      exact .closureField reaches lookup0 (single0.mp single) (payload0.symm.trans payload) member
   | arrayElement flag _ lookup single payload member reaches =>
       obtain ⟨object, lookup0, payload0, single0⟩ := shapes _ _ lookup
-      obtain ⟨references, counted⟩ := single0.mp ⟨_, single⟩
-      exact .arrayElement flag reaches lookup0 counted (payload0.symm.trans payload) member
+      exact .arrayElement flag reaches lookup0 (single0.mp single) (payload0.symm.trans payload)
+        member
+
+/-- `OwnedCounts counts owned state`: every object that the owned locals reach is allocated and its
+count meets `counts`. -/
+def OwnedCounts (counts : RefCount → Prop) (owned : List Lean.FVarId) (state : State) : Prop :=
+  ∀ address, Reaches state (owned.filterMap state.read) address →
+    ∃ object, state.heap address = some object ∧ counts object.header.references
+
+/-- `OwnedSingleOrStuck owned state`: every object that the owned locals reach is allocated and
+single-threaded or saturated (`OwnedCounts RefCount.SingleOrStuck`), so that a projection or an
+increment of an owned or borrowed local finds such an object, also on a heap with uncounted
+objects. -/
+def OwnedSingleOrStuck (owned : List Lean.FVarId) (state : State) : Prop :=
+  OwnedCounts RefCount.SingleOrStuck owned state
 
 /-- `OwnedSingleThreaded owned state`: every object that the owned locals reach is allocated and
-single-threaded, so that a projection or an increment of an owned or borrowed local finds a
-single-threaded object, also on a heap with uncounted objects. -/
+single-threaded (`OwnedCounts`), so that a projection or an increment of an owned or borrowed local
+finds a single-threaded object, also on a heap with uncounted objects. -/
 def OwnedSingleThreaded (owned : List Lean.FVarId) (state : State) : Prop :=
-  ∀ address, Reaches state (owned.filterMap state.read) address →
-    ∃ object references, state.heap address = some object ∧
-      object.header.references = .singleThreaded references
+  OwnedCounts (∃ references, · = .singleThreaded references) owned state
+
+/-- The owned locals of `OwnedLocalsReady` reach only single-threaded or saturated objects. -/
+theorem OwnedLocalsReady.ownedSingleOrStuck {owned borrowed : List Lean.FVarId} {state : State}
+    (ready : OwnedLocalsReady owned borrowed state) : OwnedSingleOrStuck owned state := by
+  intro address reaches
+  obtain ⟨object, lookup, _⟩ := ready.1 address reaches
+  exact ⟨object, lookup, ready.2.2.1 address object lookup⟩
 
 /-- On a single-threaded heap the owned locals of `OwnedLocalsReady` reach only single-threaded
 objects. -/
 theorem OwnedLocalsReady.ownedSingleThreaded {owned borrowed : List Lean.FVarId} {state : State}
-    (ready : OwnedLocalsReady owned borrowed state) : OwnedSingleThreaded owned state := by
+    (ready : OwnedLocalsReady owned borrowed state) (strict : state.SingleThreadedHeap) :
+    OwnedSingleThreaded owned state := by
   intro address reaches
   obtain ⟨object, lookup, _⟩ := ready.1 address reaches
-  obtain ⟨references, counted⟩ := ready.2.2.1 address object lookup
-  exact ⟨object, references, lookup, counted⟩
+  exact ⟨object, lookup, strict address object lookup⟩
 
-/-- `OwnedSingleThreaded` carries over to a state that keeps the shapes, for locals `owned'`
-that are `LocalsReady` there and whose heap values the old owned locals reach. -/
-theorem OwnedSingleThreaded.of_shapesOf {owned owned' : List Lean.FVarId} {state later : State}
-    (single : OwnedSingleThreaded owned state) (shapes : later.ShapesOf state)
+/-- `OwnedCounts` carries over to a state that keeps the shapes of `counts`, for counts that are
+single-threaded or saturated and locals `owned'` that are `LocalsReady` there and whose heap values
+the old owned locals reach: a path of `later` from `owned'` is a path of `state` from `owned`, since
+each object it passes is one that the old owned locals reach, so one whose count meets `counts`. -/
+theorem OwnedCounts.of_shapesOf {counts : RefCount → Prop}
+    (kind : ∀ references, counts references → references.SingleOrStuck)
+    {owned owned' : List Lean.FVarId} {state later : State}
+    (single : OwnedCounts counts owned state) (shapes : later.ShapesWith counts state)
     (ready : LocalsReady later owned')
     (roots : ∀ address, Value.heap address ∈ owned'.filterMap later.read →
       Reaches state (owned.filterMap state.read) address) :
-    OwnedSingleThreaded owned' later := by
+    OwnedCounts counts owned' later := by
+  have counted : ∀ {holder object}, Reaches state (owned.filterMap state.read) holder →
+      state.heap holder = some object → counts object.header.references := by
+    intro holder object reaches lookup
+    obtain ⟨found, foundLookup, counted⟩ := single holder reaches
+    obtain rfl : found = object := Option.some.inj (foundLookup.symm.trans lookup)
+    exact counted
+  have paths : ∀ {address}, Reaches later (owned'.filterMap later.read) address →
+      Reaches state (owned.filterMap state.read) address := by
+    intro address reaches
+    induction reaches with
+    | root member => exact roots _ member
+    | field _ lookup _ payload member reaches =>
+        obtain ⟨object, lookup0, payload0, _⟩ := shapes _ _ lookup
+        exact .field reaches lookup0 (kind _ (counted reaches lookup0))
+          (payload0.symm.trans payload) member
+    | closureField _ lookup _ payload member reaches =>
+        obtain ⟨object, lookup0, payload0, _⟩ := shapes _ _ lookup
+        exact .closureField reaches lookup0 (kind _ (counted reaches lookup0))
+          (payload0.symm.trans payload) member
+    | arrayElement flag => cases flag
   intro address reaches
   obtain ⟨object', lookup', _⟩ := ready address reaches
-  obtain ⟨object, lookup, _, kind⟩ := shapes address object' lookup'
-  obtain ⟨found, references, foundLookup, counted⟩ :=
-    single address ((reaches.of_shapesOf shapes).of_roots roots)
-  obtain rfl : found = object := Option.some.inj (foundLookup.symm.trans lookup)
-  obtain ⟨references', counted'⟩ := kind.mpr ⟨references, counted⟩
-  exact ⟨object', references', lookup', counted'⟩
+  obtain ⟨object, lookup, _, kept⟩ := shapes address object' lookup'
+  exact ⟨object', lookup', kept.mpr (counted (paths reaches) lookup)⟩
+
+/-- `OwnedSingleOrStuck` carries over to a state that keeps the shapes, for locals `owned'`
+that are `LocalsReady` there and whose heap values the old owned locals reach. -/
+theorem OwnedSingleOrStuck.of_shapesOf {owned owned' : List Lean.FVarId} {state later : State}
+    (single : OwnedSingleOrStuck owned state) (shapes : later.ShapesOf state)
+    (ready : LocalsReady later owned')
+    (roots : ∀ address, Value.heap address ∈ owned'.filterMap later.read →
+      Reaches state (owned.filterMap state.read) address) :
+    OwnedSingleOrStuck owned' later :=
+  OwnedCounts.of_shapesOf (fun _ => id) single shapes ready roots
+
+/-- `OwnedSingleThreaded` carries over to a state that keeps the shapes of single-threaded counts,
+for locals `owned'` that are `LocalsReady` there and whose heap values the old owned locals
+reach. -/
+theorem OwnedSingleThreaded.of_shapesOf {owned owned' : List Lean.FVarId} {state later : State}
+    (single : OwnedSingleThreaded owned state)
+    (shapes : later.ShapesWith (∃ references, · = .singleThreaded references) state)
+    (ready : LocalsReady later owned')
+    (roots : ∀ address, Value.heap address ∈ owned'.filterMap later.read →
+      Reaches state (owned.filterMap state.read) address) :
+    OwnedSingleThreaded owned' later :=
+  OwnedCounts.of_shapesOf (fun _ held => .inr held) single shapes ready roots
+
+/-- The release of the owned local heading the owned locals keeps the others reaching only
+objects whose counts meet `counts`, for single-threaded or saturated counts that a non-final
+decrement keeps. -/
+theorem OwnedCounts.release {counts : RefCount → Prop}
+    (kind : ∀ references, counts references → references.SingleOrStuck)
+    (kept : ∀ current next, current.decrementNonfinal = some next →
+      (counts next ↔ counts current))
+    {owned : List Lean.FVarId} {state later : State} {objectId : Lean.FVarId} {value : Value}
+    (single : OwnedCounts counts (objectId :: owned) state)
+    (ready : LocalsReady state (objectId :: owned)) (bounded : state.HeapBelowNext)
+    (read : state.read objectId = some value)
+    (release : SynchronousRelease [value] state [] later) :
+    OwnedCounts counts owned later :=
+  OwnedCounts.of_shapesOf kind single (release.shapesWith kept)
+    (ready.release bounded read release)
+    fun address member => .root (by
+      obtain ⟨local_, inOwned, localRead⟩ := List.mem_filterMap.mp member
+      exact List.mem_filterMap.mpr ⟨local_, List.mem_cons_of_mem _ inOwned,
+        by rwa [release.preserves_read] at localRead⟩)
+
+/-- The release of the owned local heading the owned locals keeps the others reaching only
+single-threaded or saturated objects. -/
+theorem OwnedSingleOrStuck.release {owned : List Lean.FVarId} {state later : State}
+    {objectId : Lean.FVarId} {value : Value}
+    (single : OwnedSingleOrStuck (objectId :: owned) state)
+    (ready : LocalsReady state (objectId :: owned)) (bounded : state.HeapBelowNext)
+    (read : state.read objectId = some value)
+    (release : SynchronousRelease [value] state [] later) :
+    OwnedSingleOrStuck owned later :=
+  OwnedCounts.release (fun _ => id) (fun _ _ => RefCount.decrementNonfinal_singleOrStuck) single
+    ready bounded read release
 
 /-- The release of the owned local heading the owned locals keeps the others reaching only
 single-threaded objects. -/
@@ -516,20 +744,76 @@ theorem OwnedSingleThreaded.release {owned : List Lean.FVarId} {state later : St
     (read : state.read objectId = some value)
     (release : SynchronousRelease [value] state [] later) :
     OwnedSingleThreaded owned later :=
-  single.of_shapesOf release.shapesOf (ready.release bounded read release)
-    fun address member => .root (by
-      obtain ⟨local_, inOwned, localRead⟩ := List.mem_filterMap.mp member
-      exact List.mem_filterMap.mpr ⟨local_, List.mem_cons_of_mem _ inOwned,
-        by rwa [release.preserves_read] at localRead⟩)
+  OwnedCounts.release (fun _ held => .inr held)
+    (fun _ _ => RefCount.decrementNonfinal_singleThreaded) single ready bounded read release
+
+/-- A write of a local that is not an owned local keeps `OwnedCounts`. -/
+theorem OwnedCounts.write {counts : RefCount → Prop} {owned : List Lean.FVarId} {state : State}
+    {writtenId : Lean.FVarId} {value : Value} (single : OwnedCounts counts owned state)
+    (fresh : ∀ other ∈ owned, other.name ≠ writtenId.name) :
+    OwnedCounts counts owned (state.write writtenId value) := by
+  intro address reaches
+  rw [State.filterMap_read_write fresh] at reaches
+  exact single address (ReachesWith.of_heap_eq (state' := state.write writtenId value) rfl reaches)
+
+/-- A write of a local that is not an owned local keeps `OwnedSingleOrStuck`. -/
+theorem OwnedSingleOrStuck.write {owned : List Lean.FVarId} {state : State}
+    {writtenId : Lean.FVarId} {value : Value} (single : OwnedSingleOrStuck owned state)
+    (fresh : ∀ other ∈ owned, other.name ≠ writtenId.name) :
+    OwnedSingleOrStuck owned (state.write writtenId value) :=
+  OwnedCounts.write single fresh
 
 /-- A write of a local that is not an owned local keeps `OwnedSingleThreaded`. -/
 theorem OwnedSingleThreaded.write {owned : List Lean.FVarId} {state : State}
     {writtenId : Lean.FVarId} {value : Value} (single : OwnedSingleThreaded owned state)
     (fresh : ∀ other ∈ owned, other.name ≠ writtenId.name) :
-    OwnedSingleThreaded owned (state.write writtenId value) := by
-  intro address reaches
-  rw [State.filterMap_read_write fresh] at reaches
-  exact single address (ReachesWith.of_heap_eq (state' := state.write writtenId value) rfl reaches)
+    OwnedSingleThreaded owned (state.write writtenId value) :=
+  OwnedCounts.write single fresh
+
+/-- An increment of a value that the owned locals reach keeps `OwnedCounts`, with `count` more
+occurrences of the incremented local, for counts that are single-threaded or saturated and that
+the increment keeps at the incremented object. -/
+theorem OwnedCounts.increment {counts : RefCount → Prop}
+    (kind : ∀ references, counts references → references.SingleOrStuck)
+    {owned : List Lean.FVarId} {state later : State}
+    {objectId : Lean.FVarId} {value : Value} {count : Nat} {check : Bool}
+    (kept : ∀ address object, value = .heap address → state.heap address = some object →
+      counts object.header.references →
+        (counts (object.header.references.increment count) ↔ counts object.header.references))
+    (single : OwnedCounts counts owned state) (read : state.read objectId = some value)
+    (reached : ∀ address, value = .heap address →
+      Reaches state (owned.filterMap state.read) address)
+    (step : Increment value count check false state later)
+    (ready : LocalsReady later (List.replicate count objectId ++ owned)) :
+    OwnedCounts counts (List.replicate count objectId ++ owned) later := by
+  have reads : later.read = state.read :=
+    funext (Increment.preserves_read _ _ _ _ _ _ step)
+  have counted : ∀ address object, value = .heap address → state.heap address = some object →
+      counts object.header.references := fun address object same lookup => by
+    obtain ⟨found, foundLookup, counted⟩ := single address (reached address same)
+    obtain rfl := Option.some.inj (foundLookup.symm.trans lookup)
+    exact counted
+  refine OwnedCounts.of_shapesOf kind single
+    (step.shapesWith fun address object same lookup =>
+      kept address object same lookup (counted address object same lookup))
+    ready fun address member => ?_
+  rw [reads, List.filterMap_append, List.filterMap_replicate_of_some read] at member
+  rcases List.mem_append.mp member with copy | inOwned
+  · exact reached address (List.mem_replicate.mp copy).2.symm
+  · exact .root inOwned
+
+/-- An increment of a value that the owned locals reach keeps `OwnedSingleOrStuck`, with `count`
+more occurrences of the incremented local. -/
+theorem OwnedSingleOrStuck.increment {owned : List Lean.FVarId} {state later : State}
+    {objectId : Lean.FVarId} {value : Value} {count : Nat} {check : Bool}
+    (single : OwnedSingleOrStuck owned state) (read : state.read objectId = some value)
+    (reached : ∀ address, value = .heap address →
+      Reaches state (owned.filterMap state.read) address)
+    (step : Increment value count check false state later)
+    (ready : LocalsReady later (List.replicate count objectId ++ owned)) :
+    OwnedSingleOrStuck (List.replicate count objectId ++ owned) later :=
+  OwnedCounts.increment (fun _ => id) (fun _ _ _ _ held => iff_of_true (held.increment count) held)
+    single read reached step ready
 
 /-- An increment with room of a value that the owned locals reach keeps `OwnedSingleThreaded`,
 with `count` more occurrences of the incremented local. -/
@@ -543,14 +827,11 @@ theorem OwnedSingleThreaded.increment {owned : List Lean.FVarId} {state later : 
         object.header.references = .singleThreaded references → references + count < 2 ^ 31)
     (step : Increment value count check false state later)
     (ready : LocalsReady later (List.replicate count objectId ++ owned)) :
-    OwnedSingleThreaded (List.replicate count objectId ++ owned) later := by
-  have reads : later.read = state.read :=
-    funext (Increment.preserves_read _ _ _ _ _ _ step)
-  refine single.of_shapesOf (step.shapesOf room) ready fun address member => ?_
-  rw [reads, List.filterMap_append, List.filterMap_replicate_of_some read] at member
-  rcases List.mem_append.mp member with copy | inOwned
-  · exact reached address (List.mem_replicate.mp copy).2.symm
-  · exact .root inOwned
+    OwnedSingleThreaded (List.replicate count objectId ++ owned) later :=
+  OwnedCounts.increment (fun _ held => .inr held)
+    (fun address object same lookup _ =>
+      RefCount.increment_singleThreaded (room address object · same lookup))
+    single read reached step ready
 
 /-- What a worklist headed by a new constructor reaches after its allocation: the new object, or
 what its fields and the rest of the worklist reach before it. -/
@@ -564,7 +845,7 @@ theorem ReachesWith.of_allocateConstructor {state : State} {worklist objectField
       rcases List.mem_cons.mp member with same | rest
       · exact .inl (Value.heap.inj same)
       · exact .inr (.root (List.mem_append_right _ rest))
-  | @field holder _ object _ _ _ _ _ lookup single payload member previous =>
+  | @field holder _ object _ _ _ _ lookup single payload member previous =>
       by_cases same : holder = state.next
       · subst same
         rw [State.allocateConstructor_lookup, Option.some.injEq] at lookup
@@ -577,7 +858,7 @@ theorem ReachesWith.of_allocateConstructor {state : State} {worklist objectField
         · have lookup0 : state.heap holder = some object := by
             simpa [State.allocateConstructor, State.allocate, Heap.insert, same] using lookup
           exact .inr (.field reached lookup0 single payload member)
-  | @closureField holder _ object _ _ _ _ _ lookup single payload member previous =>
+  | @closureField holder _ object _ _ _ _ lookup single payload member previous =>
       by_cases same : holder = state.next
       · subst same
         rw [State.allocateConstructor_lookup, Option.some.injEq] at lookup
@@ -590,15 +871,17 @@ theorem ReachesWith.of_allocateConstructor {state : State} {worklist objectField
           exact .inr (.closureField reached lookup0 single payload member)
   | arrayElement flag => cases flag
 
-/-- A constructor allocation keeps `OwnedSingleThreaded`: the new object has count 1 and the
-objects it reaches through its fields, the owned arguments, are kept. -/
-theorem OwnedSingleThreaded.allocateConstructor {arguments owned : List Lean.FVarId}
+/-- A constructor allocation keeps `OwnedCounts` for counts that a count of 1 meets: the new
+object has count 1 and the objects it reaches through its fields, the owned arguments, are
+kept. -/
+theorem OwnedCounts.allocateConstructor {counts : RefCount → Prop}
+    (one : counts (.singleThreaded 1)) {arguments owned : List Lean.FVarId}
     {state : State} {objectFields : List Value} {info : Lean.Compiler.LCNF.CtorInfo}
-    {objectId : Lean.FVarId} (single : OwnedSingleThreaded (arguments ++ owned) state)
+    {objectId : Lean.FVarId} (single : OwnedCounts counts (arguments ++ owned) state)
     (bounded : state.HeapBelowNext)
     (values : arguments.filterMap state.read = objectFields)
     (fresh : ∀ other ∈ owned, other.name ≠ objectId.name) :
-    OwnedSingleThreaded (objectId :: owned)
+    OwnedCounts counts (objectId :: owned)
       ((state.allocateConstructor info objectFields).1.write objectId
         (state.allocateConstructor info objectFields).2) := by
   intro address reaches
@@ -615,13 +898,41 @@ theorem OwnedSingleThreaded.allocateConstructor {arguments owned : List Lean.FVa
     ReachesWith.of_heap_eq (State.write_heap _ _ _) reaches
   rcases ReachesWith.of_allocateConstructor before with same | reached
   · subst same
-    exact ⟨_, 1, State.allocateConstructor_lookup .., rfl⟩
+    exact ⟨_, State.allocateConstructor_lookup .., one⟩
   · rw [← values, ← List.filterMap_append] at reached
-    obtain ⟨object, references, lookup, counted⟩ := single address reached
+    obtain ⟨object, lookup, counted⟩ := single address reached
     have different : address ≠ state.next := Nat.ne_of_lt (bounded _ _ lookup)
-    exact ⟨object, references, by
+    exact ⟨object, by
       simpa [State.allocateConstructor, State.allocate, Heap.insert, different] using lookup,
       counted⟩
+
+/-- A constructor allocation keeps `OwnedSingleOrStuck`: the new object has count 1 and the
+objects it reaches through its fields, the owned arguments, are kept. -/
+theorem OwnedSingleOrStuck.allocateConstructor {arguments owned : List Lean.FVarId}
+    {state : State} {objectFields : List Value} {info : Lean.Compiler.LCNF.CtorInfo}
+    {objectId : Lean.FVarId} (single : OwnedSingleOrStuck (arguments ++ owned) state)
+    (bounded : state.HeapBelowNext)
+    (values : arguments.filterMap state.read = objectFields)
+    (fresh : ∀ other ∈ owned, other.name ≠ objectId.name) :
+    OwnedSingleOrStuck (objectId :: owned)
+      ((state.allocateConstructor info objectFields).1.write objectId
+        (state.allocateConstructor info objectFields).2) :=
+  OwnedCounts.allocateConstructor (counts := RefCount.SingleOrStuck) (.inr ⟨1, rfl⟩) single
+    bounded values fresh
+
+/-- A constructor allocation keeps `OwnedSingleThreaded`: the new object has count 1 and the
+objects it reaches through its fields, the owned arguments, are kept. -/
+theorem OwnedSingleThreaded.allocateConstructor {arguments owned : List Lean.FVarId}
+    {state : State} {objectFields : List Value} {info : Lean.Compiler.LCNF.CtorInfo}
+    {objectId : Lean.FVarId} (single : OwnedSingleThreaded (arguments ++ owned) state)
+    (bounded : state.HeapBelowNext)
+    (values : arguments.filterMap state.read = objectFields)
+    (fresh : ∀ other ∈ owned, other.name ≠ objectId.name) :
+    OwnedSingleThreaded (objectId :: owned)
+      ((state.allocateConstructor info objectFields).1.write objectId
+        (state.allocateConstructor info objectFields).2) :=
+  OwnedCounts.allocateConstructor (counts := (∃ references, · = .singleThreaded references))
+    ⟨1, rfl⟩ single bounded values fresh
 
 /-! ## Owned locals beside persistent locals -/
 
@@ -691,32 +1002,26 @@ theorem Increment.keepsUncounted {value : Value} {count : Nat} {check isPersiste
       · exact ⟨object, by simpa [State.replaceObject, Heap.insert, same] using lookup,
           uncounted⟩
 
-/-- A nonpersistent increment with room below the saturation bound keeps a counted heap. -/
+/-- A nonpersistent increment keeps a counted heap: without room it saturates the count. -/
 theorem Increment.countedHeap {value : Value} {count : Nat} {check : Bool}
     {state later : State} (step : Increment value count check false state later)
-    (counted : state.CountedHeap)
-    (room : ∀ address object references, value = .heap address →
-      state.heap address = some object →
-        object.header.references = .singleThreaded references → references + count < 2 ^ 31) :
-    later.CountedHeap := by
+    (counted : state.CountedHeap) : later.CountedHeap := by
   cases step with
   | taggedChecked => exact counted
   | heap lookup =>
       apply counted.replaceObject
-      show RefCount.increment _ count = _ ∨ ∃ references, RefCount.increment _ count = _
-      rcases counted _ _ lookup with uncounted | ⟨references, single⟩
+      show RefCount.increment _ count = _ ∨ (RefCount.increment _ count).SingleOrStuck
+      rcases counted _ _ lookup with uncounted | held
       · rw [uncounted]
         exact .inl rfl
-      · rw [single]
-        exact .inr ⟨references + count, by
-          simp only [RefCount.increment, room _ _ _ rfl lookup single, ↓reduceIte]⟩
+      · exact .inr (held.increment count)
 
 /--
 `OwnedPersistentReady owned borrowed persistent state`: `OwnedLocalsReady owned borrowed state`
-with `State.SingleThreadedHeap` relaxed to `State.CountedHeap`, so that uncounted objects such as
+with `State.SingleOrStuckHeap` relaxed to `State.CountedHeap`, so that uncounted objects such as
 closed terms may be allocated, the locals `persistent` reading persistent values
-(`PersistentLocals`), and the objects that the owned locals reach single-threaded
-(`OwnedSingleThreaded`). An `OwnedLocalsReady` state is one with no persistent local
+(`PersistentLocals`), and the objects that the owned locals reach single-threaded or saturated
+(`OwnedSingleOrStuck`). An `OwnedLocalsReady` state is one with no persistent local
 (`OwnedPersistentReady.of_ownedLocalsReady`). Every step of a counted run keeps it: `release`,
 `closedRead`, `perm`, `increment`, `projection`, `write`, `allocateConstructor`.
 -/
@@ -724,20 +1029,21 @@ def OwnedPersistentReady (owned borrowed persistent : List Lean.FVarId) (state :
   LocalsReady state owned ∧ state.HeapBelowNext ∧ state.CountedHeap ∧ state.FieldsBelowNext ∧
     (∀ borrowedId ∈ borrowed, ∀ address, state.read borrowedId = some (.heap address) →
       Reaches state (owned.filterMap state.read) address) ∧
-    PersistentLocals state persistent ∧ OwnedSingleThreaded owned state
+    PersistentLocals state persistent ∧ OwnedSingleOrStuck owned state
 
 /-- An `OwnedLocalsReady` state is `OwnedPersistentReady` with no persistent local. -/
 theorem OwnedPersistentReady.of_ownedLocalsReady {owned borrowed : List Lean.FVarId}
     {state : State} (ready : OwnedLocalsReady owned borrowed state) :
     OwnedPersistentReady owned borrowed [] state :=
   ⟨ready.1, ready.2.1, ready.2.2.1.countedHeap, ready.2.2.2.1, ready.2.2.2.2,
-    (fun _ member => nomatch member), ready.ownedSingleThreaded⟩
+    (fun _ member => nomatch member), ready.ownedSingleOrStuck⟩
 
 /--
 `CountedArgumentsReady arguments state`: `ArgumentsReady` with the single-threaded heap relaxed to a
 counted heap. The values `arguments` form a `ReleaseReady` worklist of `state`, on a heap below its
-frontier whose objects are uncounted or single-threaded (`State.CountedHeap`) and name only
-addresses below it, and every object the arguments reach is single-threaded. Uncounted objects
+frontier whose objects are uncounted, single-threaded or saturated (`State.CountedHeap`) and name
+only addresses below it, and every object the arguments reach is single-threaded or saturated.
+Uncounted objects
 (the persistent values of closed terms) may sit anywhere else in the heap. It is the caller-side
 entry precondition of a counted run beside persistent values
 (`OwnedPersistentReady.of_countedArguments`).
@@ -746,16 +1052,14 @@ def CountedArgumentsReady (arguments : List Value) (state : State) : Prop :=
   ReleaseReady state arguments ∧ state.HeapBelowNext ∧ state.CountedHeap ∧
     state.FieldsBelowNext ∧
     ∀ address, Reaches state arguments address →
-      ∃ object references, state.heap address = some object ∧
-        object.header.references = .singleThreaded references
+      ∃ object, state.heap address = some object ∧ object.header.references.SingleOrStuck
 
 /-- `ArgumentsReady` arguments are `CountedArgumentsReady`. -/
 theorem ArgumentsReady.counted {arguments : List Value} {state : State}
     (ready : ArgumentsReady arguments state) : CountedArgumentsReady arguments state := by
   refine ⟨ready.1, ready.2.1, ready.2.2.1.countedHeap, ready.2.2.2, fun address reaches => ?_⟩
   obtain ⟨object, lookup, _⟩ := ready.1 address reaches
-  obtain ⟨references, counted⟩ := ready.2.2.1 address object lookup
-  exact ⟨object, references, lookup, counted⟩
+  exact ⟨object, lookup, ready.2.2.1 address object lookup⟩
 
 /-- `CountedArgumentsReady` depends on the state only through its heap and its allocation
 frontier. -/
@@ -798,7 +1102,7 @@ theorem OwnedPersistentReady.reached {owned borrowed persistent : List Lean.FVar
 /-- **The decrement step beside persistent locals.** The release of the owned local heading the
 owned locals, for every count of its object, leaves the other owned locals ready, forgets the
 borrowed locals, and keeps every persistent local (`LocalsReady.release`,
-`SynchronousRelease.countedHeap`, `PersistentLocals.release`, `OwnedSingleThreaded.release`). -/
+`SynchronousRelease.countedHeap`, `PersistentLocals.release`, `OwnedSingleOrStuck.release`). -/
 theorem OwnedPersistentReady.release {owned borrowed persistent : List Lean.FVarId}
     {state later : State} {objectId : Lean.FVarId} {value : Value}
     (ready : OwnedPersistentReady (objectId :: owned) borrowed persistent state)
@@ -851,17 +1155,13 @@ theorem OwnedPersistentReady.perm {owned owned' borrowed persistent : List Lean.
       ready.2.2.2.2.2.2 address (reaches.mono fun _ inOwned =>
         (perm.symm.filterMap _).subset inOwned)⟩
 
-/-- **The increment step beside persistent locals.** `inc x n` of an owned or borrowed local `x`,
-with room below the saturation bound, adds `n` owned copies of `x` and keeps the borrowed and
-persistent locals. -/
+/-- **The increment step beside persistent locals.** `inc x n` of an owned or borrowed local `x`
+adds `n` owned copies of `x` and keeps the borrowed and persistent locals. -/
 theorem OwnedPersistentReady.increment {owned borrowed persistent : List Lean.FVarId}
     {state later : State} {objectId : Lean.FVarId} {value : Value} {count : Nat} {check : Bool}
     (ready : OwnedPersistentReady owned borrowed persistent state)
     (source : objectId ∈ owned ∨ objectId ∈ borrowed)
     (read : state.read objectId = some value)
-    (room : ∀ address object references, value = .heap address →
-      state.heap address = some object →
-        object.header.references = .singleThreaded references → references + count < 2 ^ 31)
     (step : Increment value count check false state later) :
     OwnedPersistentReady (List.replicate count objectId ++ owned) borrowed persistent later := by
   have reached : ∀ address, value = .heap address →
@@ -871,11 +1171,11 @@ theorem OwnedPersistentReady.increment {owned borrowed persistent : List Lean.FV
     exact ready.reached source read
   have reads : later.read = state.read :=
     funext (Increment.preserves_read _ _ _ _ _ _ step)
-  have localsReady := LocalsReady.increment ready.1 read reached room step
-  refine ⟨localsReady, ?_, step.countedHeap ready.2.2.1 room, step.fieldsBelowNext ready.2.2.2.1,
+  have localsReady := LocalsReady.increment ready.1 read reached step
+  refine ⟨localsReady, ?_, step.countedHeap ready.2.2.1, step.fieldsBelowNext ready.2.2.2.1,
     fun borrowedId member address borrowedRead => ?_,
     ready.2.2.2.2.2.1.of_keeps (fun persistentId _ => by rw [reads]) step.keepsUncounted,
-    ready.2.2.2.2.2.2.increment read reached room step localsReady⟩
+    ready.2.2.2.2.2.2.increment read reached step localsReady⟩
   · cases step with
     | taggedChecked => exact ready.2.1
     | heap lookup => exact State.replaceObject_heapBelowNext _ _ _ _ ready.2.1 lookup
@@ -888,16 +1188,12 @@ theorem OwnedPersistentReady.increment {owned borrowed persistent : List Lean.FV
     cases step with
     | taggedChecked => exact reachedBefore
     | heap lookup =>
-      exact reachedBefore.replaceObject lookup rfl fun references counted =>
-        ⟨references + count, by
-          show RefCount.increment _ count = _
-          rw [counted]
-          simp only [RefCount.increment, room _ _ _ rfl lookup counted, ↓reduceIte]⟩
+      exact reachedBefore.replaceObject lookup rfl fun held => held.increment count
 
 /-- **The projection step beside persistent locals.** `let y := x.i` (`oproj`) of an owned or
 borrowed local `x`, where `y` is neither an owned nor a persistent local, keeps the owned and
 persistent locals and adds `y` to the borrowed ones (`LocalsReady.projection`, whose
-single-threaded object comes from `OwnedSingleThreaded`). -/
+single-threaded or saturated object comes from `OwnedSingleOrStuck`). -/
 theorem OwnedPersistentReady.projection {owned borrowed persistent : List Lean.FVarId}
     {state : State} {objectId resultId : Lean.FVarId} {index : Nat} {object result : Value}
     (ready : OwnedPersistentReady owned borrowed persistent state)
@@ -911,10 +1207,10 @@ theorem OwnedPersistentReady.projection {owned borrowed persistent : List Lean.F
   obtain ⟨localsReady, reachedResult⟩ := LocalsReady.projection ready.1
     (fun address same => ready.reached source (same ▸ read))
     (fun address found same lookup => by
-      obtain ⟨object', references, lookup', counted⟩ :=
+      obtain ⟨object', lookup', counted⟩ :=
         ready.2.2.2.2.2.2 address (ready.reached source (same ▸ read))
       obtain rfl := Option.some.inj (lookup'.symm.trans lookup)
-      exact ⟨references, counted⟩)
+      exact counted)
     projection fresh
   refine ⟨localsReady, ready.2.1, ready.2.2.1, ready.2.2.2.1,
     fun borrowedId member address borrowedRead => ?_,
@@ -952,7 +1248,7 @@ theorem OwnedPersistentReady.write {owned borrowed persistent : List Lean.FVarId
 /-- **The constructor step beside persistent locals.** `let x := ctor ys` of owned locals `ys`
 heading the owned locals, where `x` is neither one of the other owned locals nor a persistent
 local, replaces `ys` by `x` and keeps the borrowed and persistent locals
-(`OwnedLocalsReady.allocateConstructor_frame`, `OwnedSingleThreaded.allocateConstructor`). -/
+(`OwnedLocalsReady.allocateConstructor_frame`, `OwnedSingleOrStuck.allocateConstructor`). -/
 theorem OwnedPersistentReady.allocateConstructor
     {arguments owned borrowed persistent : List Lean.FVarId}
     {state : State} {objectFields : List Value} {info : Lean.Compiler.LCNF.CtorInfo}
@@ -983,7 +1279,7 @@ theorem OwnedPersistentReady.allocateConstructor
   · subst same
     rw [Heap.insert_self, Option.some.injEq] at lookup
     subst lookup
-    exact .inr ⟨1, rfl⟩
+    exact .inr (.inr ⟨1, rfl⟩)
   · rw [Heap.insert_other _ _ _ _ same] at lookup
     exact ready.2.2.1 address object lookup
 
@@ -1036,12 +1332,12 @@ theorem lastPair_decrement :
       · next zero =>
           subst zero
           cases lookup
-          exact .inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩, by decide⟩
+          exact .inr (.inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩, by decide⟩)
       · split at lookup
         · next one =>
             subst one
             cases lookup
-            exact .inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩, by decide⟩
+            exact .inr (.inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩, by decide⟩)
         · cases lookup
   · intro address object lookup
     simp only [lastPair] at lookup
@@ -1095,7 +1391,7 @@ single-threaded: no arguments are `CountedArgumentsReady` there, the state is
 `OwnedPersistentReady` with no local, and the write of its cell to any local adds a persistent
 local. -/
 theorem persistentCell_ownedPersistentReady (writtenId : Lean.FVarId) :
-    CountedArgumentsReady [] persistentCell ∧ ¬ persistentCell.SingleThreadedHeap ∧
+    CountedArgumentsReady [] persistentCell ∧ ¬ persistentCell.SingleOrStuckHeap ∧
       OwnedPersistentReady [] [] [] persistentCell ∧
       OwnedPersistentReady [] [] [writtenId] (persistentCell.write writtenId (.heap 0)) := by
   have arguments : CountedArgumentsReady [] persistentCell := by
@@ -1127,8 +1423,7 @@ theorem persistentCell_ownedPersistentReady (writtenId : Lean.FVarId) :
     OwnedPersistentReady.of_countedArguments (owned := []) arguments
   refine ⟨arguments, fun single => ?_, ready, ready.closedRead (fun _ member => nomatch member)
     (fun _ member => nomatch member) ?_⟩
-  · obtain ⟨references, counted⟩ := single 0 _ persistentCell_ready.2.2.1
-    cases counted
+  · rcases single 0 _ persistentCell_ready.2.2.1 with counted | ⟨_, counted⟩ <;> cases counted
   exact persistentCell_ready.2.2.2.1 [writtenId] writtenId (List.mem_singleton_self _) _
     (by simp [State.read, persistentCell])
 

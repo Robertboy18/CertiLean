@@ -36,8 +36,8 @@ relation, which survives the `lean_obj_tag` call
   application `let y := f y₁ … yₙ` that consumes owned locals, as in `ClosureOwnedBodyReady.apply`,
   with no shared local, in front of such a code over the owned locals `y` and the rest
   (`apply`), or a nonpersistent increment `inc x n c false` of an owned or borrowed local `x`, at a
-  runtime with the reference-count layer, in front of such a code over `n` more owned copies of `x`
-  and `n` less room (`increment`), or, with no shared local, a decrement `dec x 1 c false none` of
+  runtime with the reference-count layer, at room 0, in front of such a code over `n` more owned
+  copies of `x` at room 0 (`increment`), or, with no shared local, a decrement `dec x 1 c false none` of
   an owned local `x` in front of such a code over `owned.erase x`, when every local of `tagged` is
   an owned local other than `x` (`decrementOwned`), or a field projection `let y := x.i` of an
   owned or borrowed local `x` in front of such a code over `y` among the borrowed locals
@@ -154,7 +154,7 @@ inductive BorrowPrefix
           tagged shared finalOwned finalBorrowed finalRoom final
           owned borrowed room links (.let declaration next)
   | increment
-      {owned borrowed : List FVarId} {room : Nat} {links : List (FVarId × FVarId)}
+      {owned borrowed : List FVarId} {links : List (FVarId × FVarId)}
       {objectId : FVarId} {count : Nat} {check : Bool} {next : Code .impure}
       (includes : RefCountRuntimeLayer.Includes runtime)
       (header :
@@ -164,10 +164,10 @@ inductive BorrowPrefix
       (tail :
         BorrowPrefix runtimeHeader program runtime projectionIds primitives callee applies kinded spines
           tagged shared finalOwned finalBorrowed finalRoom final
-          (List.replicate count objectId ++ owned) borrowed room links next) :
+          (List.replicate count objectId ++ owned) borrowed 0 links next) :
       BorrowPrefix runtimeHeader program runtime projectionIds primitives callee applies kinded spines
           tagged shared finalOwned finalBorrowed finalRoom final
-          owned borrowed (room + count) links (.inc objectId count check false next)
+          owned borrowed 0 links (.inc objectId count check false next)
   | decrementOwned
       {owned borrowed : List FVarId} {room : Nat} {links : List (FVarId × FVarId)}
       {objectId : FVarId} {check : Bool} {next : Code .impure}
@@ -312,7 +312,7 @@ its result `y` of object type whose arms emit no join point and are certified by
 increment `inc x n c false` by `n ≤ LEAN_RC_INC_MAX`
 of a local `x` among `owned` or `borrowed` (`source`), at a runtime with the reference-count layer,
 in front of a code certified by `ClosureCasesReadyOn … (List.replicate n x ++ owned) borrowed
-room tagged shared` (`increment`), as in `ClosureOwnedBodyReady.increment`, at room `room + n`, or,
+0 tagged shared` (`increment`), at room 0, as in `ClosureOwnedBodyReady.increment`, or,
 when `shared` is empty (`unshared`), `code` is a decrement `dec x 1 c false none` of an owned local
 `x` (`member`), at a runtime with the reference-count layer, with every local of `tagged` owned
 other than `x` (`taggedOwned`), in front of a code certified by
@@ -542,7 +542,7 @@ inductive ClosureCasesReadyOn
         after exits
   | increment
       {exits : Bool} {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
-      {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
+      {owned borrowed : List FVarId} {tagged shared : List FVarId}
       {objectId : FVarId} {count : Nat} {check : Bool} {next : Code .impure}
       (includes : RefCountRuntimeLayer.Includes runtime)
       (header :
@@ -552,11 +552,9 @@ inductive ClosureCasesReadyOn
       (nextReady :
         ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
           callee paps applies kinded tails spines contracts (List.replicate count objectId ++ owned)
-          borrowed
-          room tagged
-          shared next after exits) :
+          borrowed 0 tagged shared next after exits) :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines contracts owned borrowed (room + count) tagged shared
+        paps applies kinded tails spines contracts owned borrowed 0 tagged shared
         (.inc objectId count check false next) after exits
   | decrementOwned
       {exits : Bool} {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -1233,7 +1231,7 @@ theorem ClosureCasesReadyWith.applyCases
 
 /-- An increment of an owned or borrowed local in front of a certified body is certified. -/
 theorem ClosureCasesReadyWith.increment
-    {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
+    {owned borrowed : List FVarId} {tagged shared : List FVarId}
     {objectId : FVarId} {count : Nat} {check : Bool} {next : Code .impure}
     (includes : RefCountRuntimeLayer.Includes runtime)
     (header :
@@ -1242,10 +1240,10 @@ theorem ClosureCasesReadyWith.increment
     (source : objectId ∈ owned ∨ objectId ∈ borrowed)
     (nextReady :
       ClosureCasesReadyWith certified program runtime projectionIds P primitives functions
-        callee paps applies (List.replicate count objectId ++ owned) borrowed room tagged shared
+        callee paps applies (List.replicate count objectId ++ owned) borrowed 0 tagged shared
         next) :
     ClosureCasesReadyWith certified program runtime projectionIds P primitives functions callee
-      paps applies owned borrowed (room + count) tagged shared
+      paps applies owned borrowed 0 tagged shared
       (.inc objectId count check false next) :=
   ClosureCasesReadyOn.increment includes header small source nextReady
 
@@ -1621,7 +1619,7 @@ private theorem runPrefix
                   fun x member value read => (holds.2.1 x member value read).1,
                   by intro _ member; simp at member, fun _ => holds.2.1, holds.2.2⟩, fun _ h => nomatch h⟩)
           reservedValid rootAvoids rootBelow localsUnreserved located
-  | @increment owned borrowed room links objectId count check next includes header small
+  | @increment owned borrowed links objectId count check next includes header small
       incremented _ nextRecursive =>
       exact
         ClosureCountedRecursiveWith.incZero (certified := certified)
@@ -1629,24 +1627,16 @@ private theorem runPrefix
           directTarget callee.functionNames
           (fact := (fun source =>
             prefixFacts applies closures kinded spines tagged shared owned
-              borrowed (room + count) source ∧ BorrowedFrom links source))
+              borrowed 0 source ∧ BorrowedFrom links source))
           (nextFact := (fun source =>
             prefixFacts applies closures kinded spines tagged shared (List.replicate count objectId ++ owned)
-              borrowed room source ∧ BorrowedFrom links source))
+              borrowed 0 source ∧ BorrowedFrom links source))
           small
           (fun {sourceState _ value} ⟨holds, loans⟩ read step => by
             have reads := funext (CertiLean.Runtime.Increment.preserves_read _ _ _ _ _ _ step)
-            have fits : ∀ address object references, value = .heap address →
-                sourceState.heap address = some object →
-                  object.header.references = .singleThreaded references →
-                    references + count < 2 ^ 31 := by
-              intro address object _ _ lookup counted
-              have fits := holds.1.2.mono (Nat.le_add_left count room) address object lookup
-              rw [counted] at fits
-              exact fits
-            have ready := holds.1.1.increment incremented read fits step
+            have ready := holds.1.1.increment incremented read step
             refine ⟨?_, loans.increment step ready.2.2.1⟩
-            refine ⟨⟨ready, holds.1.2.increment step⟩,
+            refine ⟨⟨ready, holds.1.2.incrementZero step⟩,
               fun x member value valueRead => ?_, ?_, fun allowed =>
                 TaggedApart.increment holds.1.1 incremented step (holds.2.2.2.1 allowed),
               holds.2.2.2.2.1.of_reads fun x => congrFun reads x,
@@ -1654,7 +1644,7 @@ private theorem runPrefix
             · rw [reads] at valueRead
               exact ObjectTagDiscriminant.increment step (holds.2.1 x member value valueRead)
             · rw [reads]
-              exact holds.2.2.1.increment fits step)
+              exact holds.2.2.1.increment step)
           increments
           (nextRecursive returnsReady.increment_next sharedClosures)
   | @decrementOwned owned borrowed room links objectId check next decrementRefinement
@@ -1785,7 +1775,7 @@ it at `closures := true`; for a closure application in front of a `cases` on its
 with the fact that the result is a constructor value (`ApplicationsReturnConstructors`), then
 `ClosureCountedRecursiveWith.objectTag` over the arms; for an increment
 `ClosureCountedRecursiveWith.incZero`, whose increment keeps the fact at the new owned copies and
-the smaller room (`OwnedLocalsReady.increment`, `CountsFit.increment`,
+room 0 (`OwnedLocalsReady.increment`, `CountsFit.incrementZero`,
 `ObjectTagDiscriminant.increment`, `SharedValues.increment`, `TaggedApart.increment`); for a
 decrement of an owned local `ClosureCountedRecursiveWith.decCall` at the owned locals ready
 (`DecrementReady.of_ownedLocalsReady`), which leaves the other owned locals ready
@@ -2179,7 +2169,7 @@ theorem
         ⟨⟨holds.1.1.1, holds.1.1.2 (CountsFit.of_countsReady counts)⟩,
           fun x member value read => (holds.1.2.1 x member value read).1,
           by intro _ member; simp at member, fun _ => holds.1.2.1, holds.1.2.2⟩
-  | @increment _ _ owned borrowed room tagged shared objectId count check next includes header small
+  | @increment _ _ owned borrowed tagged shared objectId count check next includes header small
       incremented _ nextRecursive =>
       exact through (.increment includes header small incremented .done) returnsReady sharedClosures
         (fun ready shared => nextRecursive ready shared leaf tailExtra)

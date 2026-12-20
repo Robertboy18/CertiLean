@@ -21,16 +21,14 @@ namespace RetainedPrefix
 variable {s t u : State} {parent : Address} {info : CtorInfo} {fields : List Value} {i : Nat}
 
 /-- A projected child is reachable from its parent. Release readiness therefore
-gives its count kind and positivity. The counted increment rule supplies
-room for one more reference through CountsFit. -/
-theorem stepOfFit (pre : RetainedPrefix s parent info fields i)
+gives its count kind and positivity. -/
+theorem stepOfReady (pre : RetainedPrefix s parent info fields i)
     {v : Value} {check : Bool} {x : FVarId}
     (projection : ObjectProjection i (.heap parent) s t v)
     (inc : Increment v 1 check false (t.write x v) u)
     {roots : List Value} {closures bigs scalars arrays : Bool}
     (ready : ReleaseReady s roots closures bigs scalars arrays)
-    (reached : ReachesWith arrays s roots parent)
-    (fits : CertiLean.CompCert.V318.Concrete.Runtime.CountsFit 1 (t.write x v)) :
+    (reached : ReachesWith arrays s roots parent) :
     RetainedPrefix u parent info fields (i+1) := by
   apply pre.step projection inc
   intro a obj eq lookup
@@ -40,16 +38,15 @@ theorem stepOfFit (pre : RetainedPrefix s parent info fields i)
     cases Option.some.inj (pre.lookup.symm.trans found)
     cases payload
     obtain ⟨actual, actualLookup, kind⟩ := ready a
-      (.field reached pre.lookup rfl rfl (List.mem_of_getElem? field))
+      (.field reached pre.lookup (.inr ⟨_, rfl⟩) rfl (List.mem_of_getElem? field))
     cases Option.some.inj (lookup.symm.trans actualLookup)
-    rcases kind with uncounted | ⟨n, single, _, bound⟩
+    rcases kind with uncounted | stuck | ⟨n, single, _, bound⟩
     · exact .inl uncounted
-    have room := fits a obj lookup
-    rw [single] at room
+    · exact .inr (.inl stuck)
     have refs := State.refsTo_le_heapRefs (arrays := arrays) (address := a) pre.lookup pre.numeric.1
     change fields.count (.heap a) ≤ s.heapRefs a arrays at refs
     have positive := List.count_pos_iff.mpr (List.mem_of_getElem? field)
-    exact .inr ⟨n, single, by omega, room⟩
+    exact .inr (.inr ⟨n, single, by omega⟩)
 
 end RetainedPrefix
 end CertiLean.Runtime

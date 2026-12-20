@@ -104,7 +104,7 @@ theorem ModuleEntryClosureContractsRefines.sharedRun
   obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, -, finalRelation,
       finalCounts, -, value, resultTyped⟩ :=
     refines allocation state.heap arguments state entryState result bodyState
-      (reached.argumentsReady (by omega)) (reached.countsFit fits) tags sharedValues spined typed
+      reached.argumentsReady (reached.countsFit fits) tags sharedValues spined typed
       bound execution (fun _ => False) allocation memory argumentValues caller callerLocals
       callerTemps continuation temporary trivial relation counts
       ⟨closuresRelated, fun premise listed => by

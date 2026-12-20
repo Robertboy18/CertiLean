@@ -1059,6 +1059,7 @@ def targets : Array Name := #[
   -- counted reference-count increment and decrement, and Clight1 lean_dec_ref
   `CertiLean.Runtime.RefCount.IncrementFits.mono,
   `CertiLean.Runtime.RefCount.IncrementFits.increment,
+  `CertiLean.Runtime.RefCount.IncrementFits.increment_zero,
   `CertiLean.Runtime.RefCount.Encodes.incRefN_of_incrementFits,
   `CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CountAt.unique,
   `CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedConstructorBlockRelation.store_int32_zero_of_ne,
@@ -1545,7 +1546,7 @@ def targets : Array Name := #[
   `CertiLean.Runtime.RetainedPrefix.dropNumeric,
   `CertiLean.Runtime.RetainedPrefix.released,
   `CertiLean.Runtime.RetainedPrefix.decrementKept,
-  `CertiLean.Runtime.RetainedPrefix.stepOfFit,
+  `CertiLean.Runtime.RetainedPrefix.stepOfReady,
   `CertiLean.CompCert.V318.Concrete.Runtime.Retaining.ofCovered,
   `CertiLean.CompCert.V318.Concrete.Runtime.Retaining.afterNumeric,
   `CertiLean.CompCert.V318.Concrete.Runtime.Retaining.finish,
@@ -1577,31 +1578,27 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.BodyModule.retainedApplication,
   `CertiLean.Tactic.Certify.ArrayCall.ArrayBlock.clearCount,
   `CertiLean.Tactic.Certify.ArrayCall.ArrayBlock.pushChildren,
-  `CertiLean.Tactic.Certify.ArrayCall.MarkStep.deterministic,
+  `CertiLean.CompCert.V318.Concrete.Runtime.MarkPersistentMemoryStep.deterministic,
   `CertiLean.Tactic.Certify.ArrayCall.worklistOfSlots,
   `CertiLean.Tactic.Certify.ArrayCall.MarkState.of_constructors,
   `CertiLean.Tactic.Certify.ArrayCall.MarkState.of_arrays,
   `CertiLean.Tactic.Certify.ArrayCall.Traversable.ofAgreesAt,
   `CertiLean.Tactic.Certify.ArrayCall.Traversable.string,
-  `CertiLean.Tactic.Certify.ArrayCall.MarkRun.keepsString,
   `CertiLean.Tactic.Certify.ArrayCall.stringHeader,
   `CertiLean.Tactic.Certify.ArrayCall.markLiteral,
-  `CertiLean.Tactic.Certify.ArrayCall.MarkRun.deterministic,
-  `CertiLean.Tactic.Certify.ArrayCall.MarkRun.of_base,
+  `CertiLean.CompCert.V318.Concrete.Runtime.MarkPersistentMemoryRun.deterministic,
   `CertiLean.Tactic.Certify.ArrayCall.markEmpty,
   `CertiLean.Tactic.Certify.ArrayCall.countsAfterMark,
   `CertiLean.Tactic.Certify.ArrayCall.MarkState.clear,
   `CertiLean.Tactic.Certify.ArrayCall.MarkState.step,
   `CertiLean.Tactic.Certify.ArrayCall.MarkState.run,
   `CertiLean.Tactic.Certify.ArrayCall.MarkState.coldWalk,
-  `CertiLean.Tactic.Certify.ArrayCall.MarkRun.effect,
   `CertiLean.Tactic.Certify.ArrayCall.MarkState.storeReserved,
   `CertiLean.Tactic.Certify.ArrayCall.MarkState.publish,
   `CertiLean.Tactic.Certify.ArrayCall.ArrayTieAt.clearCount_pushChildren,
   `CertiLean.Tactic.Certify.ArrayCall.ArrayTieAt.clearCount,
   `CertiLean.Tactic.Certify.ArrayCall.clearFreshArray,
-  `CertiLean.CompCert.V318.Concrete.Runtime.noMarkOfArrayFields,
-  `CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayEmptyAllocates.noMark,
+  `CertiLean.CompCert.V318.Concrete.Runtime.markFreshClosure,
   `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.ofBinding,
   `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.ofFreshBinding,
   `CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder.Before.ofImageBinding,
@@ -4978,6 +4975,7 @@ def targets : Array Name := #[
   -- `dec` of a variable of kind `persistent` under `Tracks`: the counted
   -- decrement of a persistent value keeps the state (Source/Ownership/Values.lean)
   `CertiLean.Runtime.SynchronousRelease.eq_of_uncounted,
+  `CertiLean.Runtime.SynchronousRelease.eq_of_stuck,
   `CertiLean.Runtime.ReferenceDecrement.eq_of_persistent,
   `CertiLean.Source.Ownership.Invariant.checkCodeWithFuel_decrement_persistent,
   `CertiLean.Source.Ownership.Invariant.Tracks.check_decrement_persistent,
@@ -5175,6 +5173,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.CountsFit.write,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountsFit.replaceObject,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountsFit.increment,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CountsFit.incrementZero,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountsFit.decrementNonfinal,
   -- the closing theorem of the shaped route for an input of the line route
   -- (EndToEnd/Closing/Shaped.lean)
@@ -6346,6 +6345,20 @@ def targets : Array Name := #[
   -- (CertiLean/EndToEnd/Closing/Counted.lean)
   `CertiLean.EndToEnd.ModuleEntryCountedRefinesWith,
   `CertiLean.EndToEnd.Closing.moduleEntryCountedRefinesWith_linked,
+  -- the counted module claim of members that each have a counted body or come with their
+  -- refinement from headroom 0 to headroom 0: certified signatures with given members and the knot
+  -- over them (CertiLean/Simulation/Concrete/Heap/CountedSteps.lean,
+  -- CertiLean/EndToEnd/Closing/Counted.lean)
+  `CertiLean.CompCert.V318.Concrete.Runtime.CountedBodyRefines,
+  `CertiLean.CompCert.V318.Concrete.Runtime.GivenCountedAt,
+  `CertiLean.CompCert.V318.Concrete.Runtime.GivenCountedAt.of_countedCallsRefineEntries,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CertifiedSignaturesAt.exists_of_chosen,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CertifiedSignaturesAt.countedBodiesOn,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CertifiedSignaturesAt.countedCallsRefine,
+  `CertiLean.CompCert.V318.Concrete.Runtime.CertifiedSignaturesAt.countedCallsRefineEntries,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ReadySignaturesAt.givenCountedAt,
+  `CertiLean.EndToEnd.Closing.MemberCountedRefines,
+  `CertiLean.EndToEnd.Closing.moduleCountedRefinesWith_of_members,
   -- the call run at one caller world, which generalizes the framed call run at every
   -- caller world (CertiLean/Simulation/Concrete/Call/Callee.lean), and the ground route: the body
   -- readiness at a table of ground statics, the table check of a closing input and the claim of a
@@ -6793,8 +6806,10 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.scalarValue_canonical,
   `CertiLean.EndToEnd.evalExprList_scalarConstant,
   `CertiLean.EndToEnd.entryProgram_runs,
-  -- the refinement of a module in any runtime interface, from ready callees there
-  -- (Closing/Module.lean); `moduleCallRefines_linked` is its instance at `EndToEnd.dispatcher`
+  -- the refinement of a module in any runtime interface, from members that are ready callees or
+  -- come with their refinement (Closing/Module.lean); `moduleCallRefines_linked_at` is its case of
+  -- ready callees, `moduleCallRefines_linked` that at `EndToEnd.dispatcher`
+  `CertiLean.EndToEnd.Closing.moduleCallRefinesAt_of_members,
   `CertiLean.EndToEnd.Closing.moduleCallRefines_linked_at,
   -- release frees from byte -8 (CompCert's `extcall_free_sem`): `free`
   -- reads the size word at -8 and frees [-8, size) (Memory/Lemmas.lean); after `malloc` it gives
@@ -9277,6 +9292,7 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.ClosureSharedReached.calledReady,
   `CertiLean.EndToEnd.ClosureSharedReached.applied,
   `CertiLean.EndToEnd.ClosureSharedReached.calledRun,
+  `CertiLean.EndToEnd.HeapCountsAtMost.singleOrStuck,
   `CertiLean.EndToEnd.HeapCountsAtMost.singleThreaded,
   `CertiLean.EndToEnd.ClosureSharedReached.exists_returnRun,
   `CertiLean.EndToEnd.ClosureSharedReached.above_of_twice,
@@ -9400,6 +9416,23 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.branchDropArms_ready,
   -- Count headroom through binding, branches and releases.
   `CertiLean.Runtime.ReleaseReady.keepIncrement,
+  -- A held reference keeps its object alive at every count, saturated ones included.
+  `CertiLean.Runtime.SynchronousReleaseStep.keepsStuck,
+  `CertiLean.Runtime.SynchronousRelease.keepsStuck,
+  `CertiLean.Runtime.Increment.heldAlive,
+  -- Saturated counts: the invariants accept stuck objects, so an increment needs no room, and the
+  -- decrement of a stuck object takes the cold path of `lean_dec_ref` and keeps the memory.
+  `CertiLean.Runtime.SynchronousReleaseStep.stuck,
+  `CertiLean.Runtime.ReleaseReady.increment,
+  `CertiLean.Runtime.OwnedLocalsReady.increment,
+  `CertiLean.CompCert.V318.Concrete.Runtime.DecRef.exists_decRefColdExecution_of_certificate,
+  -- Shapes under increments: every count that keeps its kind, multi-threaded ones with room
+  -- included; the single-threaded statements of the base model.
+  `CertiLean.Runtime.RefCount.increment_singleOrStuck,
+  `CertiLean.Runtime.Increment.shapesOf,
+  `CertiLean.Runtime.Increment.keepsKind,
+  `CertiLean.Runtime.RefCount.increment_singleThreaded,
+  `CertiLean.Runtime.RefCount.decrementNonfinal_singleThreaded,
   `CertiLean.CompCert.V318.Concrete.Runtime.keepReadRoots,
   `CertiLean.CompCert.V318.Concrete.Runtime.readArmRoom_le,
   `CertiLean.CompCert.V318.Concrete.Runtime.readDropFactWith.of_ready,
@@ -9846,7 +9879,10 @@ def targets : Array Name := #[
   `CertiLean.Tactic.Certify.StringCall.byteSize_measureStep,
   `CertiLean.Tactic.Certify.StringCall.length_measureStep,
   -- Owned string measures and scalar release (StringDrops.lean and StringRelease.lean)
+  `CertiLean.Runtime.OwnedLocalsReady.rootBudgetOrStuck,
   `CertiLean.Runtime.OwnedLocalsReady.rootBudget,
+  `CertiLean.Runtime.OwnedLocalsReady.single,
+  `CertiLean.Runtime.State.SingleThreadedHeap.singleOrStuck,
   `CertiLean.Runtime.ReleaseReady.of_scalarRoots,
   `CertiLean.Runtime.ReleaseReady.scalarLast,
   `CertiLean.Runtime.SynchronousRelease.scalarLast,
@@ -10034,7 +10070,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.keepsRelease,
   `CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost.Framed.keepsReplaceStore,
   -- Decrements before closure applications
-  -- (Simulation/Concrete/Closure/Decrement.lean, Simulation/Concrete/Heap/CountedCascade.lean)
+  -- (Simulation/Concrete/Closure/Decrement.lean, Simulation/Concrete/Heap/CountedDecCascade.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedDecRecursiveWith,
   `CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.closureDecRecursive,
   `CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.countedDecCascadeRecursiveWith,
@@ -10109,8 +10145,12 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments.releaseReady_of_mem,
   `CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments.exists_referenceDecrement,
   `CertiLean.CompCert.V318.Concrete.Runtime.ImageArguments.coveredFact,
-  -- Owned locals that reach only single-threaded objects, beside persistent locals, through every
-  -- step of a counted body (CertiLean/Runtime/RefCount/LastReference.lean)
+  -- Owned locals that reach only single-threaded or saturated objects, or only single-threaded
+  -- ones, beside persistent locals, through every step of a counted body
+  -- (CertiLean/Runtime/RefCount/LastReference.lean)
+  `CertiLean.Runtime.OwnedSingleOrStuck.release,
+  `CertiLean.Runtime.OwnedSingleOrStuck.increment,
+  `CertiLean.Runtime.OwnedSingleOrStuck.allocateConstructor,
   `CertiLean.Runtime.OwnedSingleThreaded.release,
   `CertiLean.Runtime.OwnedSingleThreaded.increment,
   `CertiLean.Runtime.OwnedSingleThreaded.allocateConstructor,
@@ -12453,8 +12493,8 @@ def targets : Array Name := #[
   `CertiLean.Runtime.applicationsKeepReady_empty,
   `CertiLean.Runtime.applicationsKeepReady_tagged,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountsFit.eraseObject,
-  `CertiLean.CompCert.V318.Concrete.Runtime.ApplicationsKeepCounts.keepsRoom,
   `CertiLean.CompCert.V318.Concrete.Runtime.applicationsKeepCounts_tagged,
+  `CertiLean.CompCert.V318.Concrete.Runtime.ApplicationsKeepCounts.keepsRoom,
   `CertiLean.Runtime.ArgumentsReady.eraseExclusiveClosure,
   `CertiLean.CompCert.V318.Concrete.Runtime.MatchedApplyClosure.keepsReady_exclusive,
   `CertiLean.CompCert.V318.Concrete.Runtime.CallsKeepReady.on,
@@ -12481,14 +12521,13 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.TaggedWordCalls.keepsReady,
   `CertiLean.CompCert.V318.Concrete.Runtime.TaggedWordCalls.keepsReadyOn,
   `CertiLean.CompCert.V318.Concrete.Runtime.TaggedWordCalls.takesCounted,
-  `CertiLean.CompCert.V318.Concrete.Runtime.TaggedWordCalls.keepsCounts,
   `CertiLean.Runtime.RefCount.IncrementFits.decrementNonfinal_succ,
   `CertiLean.Runtime.SynchronousRelease.eraseObject_ready,
   `CertiLean.Runtime.SynchronousRelease.of_tagged,
   `CertiLean.CompCert.V318.Concrete.Runtime.ReleasingWordCalls.keepsReady,
-  `CertiLean.CompCert.V318.Concrete.Runtime.ReleasingWordCalls.takesCounted,
   `CertiLean.CompCert.V318.Concrete.Runtime.ReleasingWordCalls.keepsCounts,
   `CertiLean.CompCert.V318.Concrete.Runtime.TaggedWordCalls.releasing,
+  `CertiLean.CompCert.V318.Concrete.Runtime.TaggedWordCalls.keepsCounts,
   `CertiLean.Runtime.SynchronousReleaseStep.keepsUnreached,
   `CertiLean.Runtime.SynchronousRelease.keepsUnreached,
   `CertiLean.Runtime.SynchronousRelease.heap_of_kept,
@@ -13115,6 +13154,7 @@ def targets : Array Name := #[
   -- the module claim of a self tail callee certified by the closure cases
   -- (EndToEnd/Closing/ClosureTailsCall.lean)
   `CertiLean.EndToEnd.Closing.moduleEntryClosureSpinesRefinesTo_tails,
+  -- (EndToEnd/Closing/ClosureTailsHeader.lean)
   `CertiLean.EndToEnd.Closing.moduleEntryClosureSpinesRefinesTo_tailsZero,
   -- the run and the shaped call refinement of a joined callee whose `let`s are calls, projections
   -- or unboxes (Simulation/Concrete/Jump/ShapedCallsRun.lean), and the shaped join route at the
@@ -13307,6 +13347,10 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines.cellInitialRuns,
   -- (CertiLean/Runtime/Contract/HeaderWarmShapedInitial.lean)
   `CertiLean.EndToEnd.mpzTied_emptySourceAt,
+  -- (CertiLean/Runtime/Contract/HeaderWarmShapedInitial.lean)
+  `CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.warm_of_coldObjectStores,
+  -- (CertiLean/Simulation/Concrete/State.lean)
+  `CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation.allocateNonConstructorObjects,
   -- (CertiLean/Runtime/Contract/HeaderWarmShapedGround.lean)
   `CertiLean.EndToEnd.HeaderContractWarmShapedCallRefines.staticInitialRuns,
   -- (CertiLean/Runtime/Contract/HeaderWarmShapedGround.lean)
@@ -13745,11 +13789,16 @@ def targets : Array Name := #[
   -- (EndToEnd/Closing/ReadReached.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.CoveredCallAbove.staticReached,
   `CertiLean.CompCert.V318.Concrete.Runtime.ReadCallRefines.staticReached,
-  -- constructed arguments for the typed claims (EndToEnd/Closing/TypedLayout.lean)
+  -- the layout of argument trees keeps the heap below its frontier, the fields of laid-out trees,
+  -- and spine trees at the initial layout (EndToEnd/Closing/ClosureRootsReached.lean)
   `CertiLean.Runtime.State.ExtendsBelow.trans,
   `CertiLean.Runtime.State.ExtendsBelow.allocate,
   `CertiLean.Runtime.ArgumentTree.layout_extends,
   `CertiLean.Runtime.ArgumentTree.layoutAll_extends,
+  `CertiLean.Runtime.ArgumentTree.layoutAll_field,
+  `CertiLean.EndToEnd.ParametersSpineTrees.layout,
+  `CertiLean.EndToEnd.InitialLayout.parametersSpines,
+  -- constructed arguments for the typed claims (EndToEnd/Closing/TypedLayout.lean)
   `CertiLean.Runtime.TypedInput.extendsBelow,
   `CertiLean.Runtime.TypedInput.represents,
   `CertiLean.Runtime.TypedInputs.extendsBelow,
@@ -13759,7 +13808,6 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedTypedCallRefines.layoutRuns,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedTypedModuleCallRefines.layoutRuns,
   -- recursive input construction (EndToEnd/Closing/TableLayout.lean)
-  `CertiLean.Runtime.ArgumentTree.layoutAll_field,
   `CertiLean.Simulation.Concrete.Heap.TypeTable.Tree.holds,
   `CertiLean.Runtime.TableInputs.extendsBelow,
   `CertiLean.Runtime.TableInputs.ofTypes,

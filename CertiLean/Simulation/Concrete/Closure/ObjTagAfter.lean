@@ -101,9 +101,6 @@ theorem ClosureOwnedBodyReady.mono_after
       intro weaken
       exact .scalarIf discriminantType route armsJoins
         (fun alternative member => armsReady_ih alternative member weaken)
-  | widen fit ready ready_ih =>
-      intro weaken
-      exact .widen fit (ready_ih weaken)
   | decrementKnown decrementRefinement header includes fit member nextReady nextReady_ih =>
       intro weaken
       exact .decrementKnown decrementRefinement header includes fit member (nextReady_ih weaken)

@@ -30,7 +30,7 @@ variable {links next : List (FVarId × FVarId)} {s t : State}
 
 /-- A projection may start a new borrow or keep earlier links whose locals it did not write. -/
 theorem projection {idx : Nat} {obj result : CertiLean.Runtime.Value} {parent child : FVarId}
-    (before : BorrowedFrom links s) (single : s.SingleThreadedHeap)
+    (before : BorrowedFrom links s) (single : s.SingleOrStuckHeap)
     (read : s.read parent = some obj) (step : ObjectProjection idx obj s s result)
     (track : ∀ p ∈ next, p.2.name ≠ child.name ∧
       (p = (child, parent) ∨ p ∈ links ∧ p.1.name ≠ child.name)) :
@@ -41,20 +41,20 @@ theorem projection {idx : Nat} {obj result : CertiLean.Runtime.Value} {parent ch
     rw [State.read_write_self] at found
     cases step with
     | constructor lookup payload field =>
-      obtain ⟨_, counted⟩ := single _ _ lookup
       cases Option.some.inj found
       refine ReachesWith.of_heap_eq (state' := s) rfl ?_
-      refine .field (.root ?_) lookup counted payload (List.mem_of_getElem? field)
+      refine .field (.root ?_) lookup (single _ _ lookup) payload (List.mem_of_getElem? field)
       exact List.mem_filterMap.mpr ⟨parent, by simp,
         (State.read_write_of_name_ne _ _ _ _ fresh).trans read⟩
   · rw [State.read_write_of_name_ne _ _ _ _ other] at found
     rw [State.filterMap_read_write (by simpa using fresh : ∀ x ∈ [p.2], x.name ≠ child.name)]
     exact ReachesWith.of_heap_eq (state' := s) rfl (before p old a found)
 
-/-- A nonpersistent increment changes no links. A single-threaded result excludes overflow. -/
+/-- A nonpersistent increment changes no links: it keeps every payload, and the later heap is
+single-threaded or saturated. -/
 theorem increment {value : CertiLean.Runtime.Value} {count : Nat} {check : Bool}
     (before : BorrowedFrom links s) (step : Increment value count check false s t)
-    (single : t.SingleThreadedHeap) : BorrowedFrom links t := by
+    (single : t.SingleOrStuckHeap) : BorrowedFrom links t := by
   intro p member a found
   rw [funext (Increment.preserves_read _ _ _ _ _ _ step)] at found ⊢
   refine ReachesWith.of_payloads single ?_ (before p member a found)
@@ -87,7 +87,7 @@ theorem restore (before : BorrowedFrom links s) (roots : ∀ p ∈ links, p.2 �
 
 /-- Paths survive if every object on every old path keeps its payload. -/
 private theorem path_kept {roots : List CertiLean.Runtime.Value} {a : Address}
-    (single : t.SingleThreadedHeap)
+    (single : t.SingleOrStuckHeap)
     (same : ∀ b obj, Reaches s roots b → s.heap b = some obj →
       ∃ obj', t.heap b = some obj' ∧ obj'.payload = obj.payload)
     (path : Reaches s roots a) : Reaches t roots a := by
@@ -95,19 +95,17 @@ private theorem path_kept {roots : List CertiLean.Runtime.Value} {a : Address}
   | root member => exact .root member
   | field old lookup _ payload member ih =>
     obtain ⟨_, later, eq⟩ := same _ _ old lookup
-    obtain ⟨_, counted⟩ := single _ _ later
-    exact .field ih later counted (eq.trans payload) member
+    exact .field ih later (single _ _ later) (eq.trans payload) member
   | closureField old lookup _ payload member ih =>
     obtain ⟨_, later, eq⟩ := same _ _ old lookup
-    obtain ⟨_, counted⟩ := single _ _ later
-    exact .closureField ih later counted (eq.trans payload) member
+    exact .closureField ih later (single _ _ later) (eq.trans payload) member
   | arrayElement flag => cases flag
 
 /-- Framing preserves both the loan and the recursive constructor shape of each borrower. -/
 private theorem frame {laterOwned : List FVarId}
     (before : BorrowedFrom links s) (live : LiveSpines spines owned borrowed s)
-    (initial : s.SingleThreadedHeap) (atRest : LiveSpines spines laterOwned [] t)
-    (single : t.SingleThreadedHeap)
+    (initial : s.SingleOrStuckHeap) (atRest : LiveSpines spines laterOwned [] t)
+    (single : t.SingleOrStuckHeap)
     (valid : ∀ p ∈ links, p.1 ∈ borrowed ∧ p.2 ∈ rest)
     (reads : ∀ p ∈ links, t.read p.1 = s.read p.1 ∧ t.read p.2 = s.read p.2)
     (keeps : ∀ a obj, Reaches s (rest.filterMap s.read) a → s.heap a = some obj →

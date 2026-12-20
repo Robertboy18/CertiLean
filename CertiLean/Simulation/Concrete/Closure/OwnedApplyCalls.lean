@@ -12,12 +12,12 @@ The premises `ApplicationsKeepReady` and `ApplicationsKeepCounts` of the claims 
 owned head applies closures, at the matched applications `MatchedApplyClosure call`, from
 premises on the calls of `call`, for every call relation:
 
-* `MatchedApplyClosure.keepsReady`: calls that keep worklists ready (`CallsKeepReady`) and take no
-  object whose count has stopped (`CallsTakeCounted`) meet `ApplicationsKeepReady`. An exclusive
-  application moves the fixed arguments of the erased closure into the worklist
-  (`MatchedApplyClosure.keepsReady_exclusive`); a shared one increments them, which the closure
-  reaches (`ArgumentsReady.increments`), runs the call with the closure in the frame, and releases
-  the closure (`MatchedApplyClosure.keepsReady_shared`). Both hold beside further values that
+* `MatchedApplyClosure.keepsReady`: calls that keep worklists ready (`CallsKeepReady`) meet
+  `ApplicationsKeepReady`. An exclusive application moves the fixed arguments of the erased
+  closure into the worklist (`MatchedApplyClosure.keepsReady_exclusive`); a shared one increments
+  them, which the closure reaches, saturating counts included (`ArgumentsReady.increments`), runs
+  the call with the closure in the frame, and releases the closure
+  (`MatchedApplyClosure.keepsReady_shared`). Both hold beside further values that
   meet a predicate `kept` that the increments keep (`CallsKeepReadyOn`,
   `MatchedApplyClosure.keepsReadyOn`); at big numbers (`State.BigAt`, kept by the increments,
   `Increments.keepsBigBelow`) this is `ApplicationsKeepReadyBig`
@@ -28,12 +28,12 @@ premises on the calls of `call`, for every call relation:
   call gives back (`Increments.keepsRoom`), and its release takes none
   (`SynchronousRelease.keepsRoom`).
 * `ReleasingWordCalls`: calls that release their arguments and return a tagged word, like the
-  calls of a closure `List Nat → Bool` that consumes its argument; they meet the three premises on
-  calls (`ReleasingWordCalls.keepsReady`, `ReleasingWordCalls.takesCounted` and
-  `ReleasingWordCalls.keepsCounts`). From the state with an exclusive closure erased, the release
-  takes the same steps (`SynchronousRelease.eraseObject_ready`). `TaggedWordCalls`, calls that
-  keep the state, take tagged words and return a tagged word, like the calls of a closure
-  `Bool → Bool`, are releasing calls (`TaggedWordCalls.releasing`).
+  calls of a closure `List Nat → Bool` that consumes its argument; they meet the two premises on
+  calls (`ReleasingWordCalls.keepsReady` and `ReleasingWordCalls.keepsCounts`). From the state
+  with an exclusive closure erased, the release takes the same steps
+  (`SynchronousRelease.eraseObject_ready`). `TaggedWordCalls`, calls that keep the state, take
+  tagged words and return a tagged word, like the calls of a closure `Bool → Bool`, are releasing
+  calls (`TaggedWordCalls.releasing`).
 * `MatchedApplyClosure.keepsUnreached`: calls that keep the objects their arguments and the
   caller's further values do not reach (`CallsKeepUnreached`) give applications that keep the
   objects their closure, arguments and further values do not reach, which the result and the
@@ -90,45 +90,32 @@ theorem ArgumentsReady.release {closures : Bool} {worklist rest : List Value}
     (release : SynchronousRelease worklist state rest later) :
     ArgumentsReady rest later closures :=
   ⟨ready.1.release ready.2.1 release, release.preserves_heapBelowNext ready.2.1,
-    release.singleThreadedHeap ready.2.2.1, release.fieldsBelowNext ready.2.2.2⟩
+    release.singleOrStuckHeap ready.2.2.1, release.fieldsBelowNext ready.2.2.2⟩
 
-/-- An increment by `count` with room of a value that the worklist reaches adds `count` copies
-of it. -/
+/-- An increment by `count` of a value that the worklist reaches adds `count` copies of it; a
+single-threaded count without room saturates. -/
 theorem ArgumentsReady.increment {closures : Bool} {worklist : List Value} {value : Value}
     {count : Nat} {check : Bool} {state later : State}
     (ready : ArgumentsReady worklist state closures)
     (reached : ∀ address, value = .heap address → Reaches state worklist address)
-    (room : ∀ address object references, value = .heap address →
-      state.heap address = some object →
-        object.header.references = .singleThreaded references → references + count < 2 ^ 31)
     (step : Increment value count check false state later) :
     ArgumentsReady (List.replicate count value ++ worklist) later closures := by
-  refine ⟨?_, ?_, step.singleThreadedHeap ready.2.2.1 room, step.fieldsBelowNext ready.2.2.2⟩
+  refine ⟨?_, ?_, step.singleOrStuckHeap ready.2.2.1, step.fieldsBelowNext ready.2.2.2⟩
   · cases step with
     | taggedChecked =>
       exact ready.1.append_unnamed fun _ member => nomatch (List.eq_of_mem_replicate member)
-    | heap lookup =>
-      exact ready.1.increment (reached _ rfl) lookup fun references counted =>
-        room _ _ references rfl lookup counted
+    | heap lookup => exact ready.1.increment (reached _ rfl) lookup
   · cases step with
     | taggedChecked => exact ready.2.1
     | heap lookup => exact State.replaceObject_heapBelowNext _ _ _ _ ready.2.1 lookup
 
-/-- A path survives an increment with room. -/
+/-- A path survives an increment: an increment keeps a count single-threaded or saturated. -/
 theorem ReachesWith.increment {worklist : List Value} {value : Value} {count : Nat} {check : Bool}
     {state later : State} {target : Address} (reaches : Reaches state worklist target)
-    (room : ∀ address object references, value = .heap address →
-      state.heap address = some object →
-        object.header.references = .singleThreaded references → references + count < 2 ^ 31)
     (step : Increment value count check false state later) : Reaches later worklist target := by
   cases step with
   | taggedChecked => exact reaches
-  | heap lookup =>
-    exact reaches.replaceObject lookup rfl fun references counted =>
-      ⟨references + count, by
-        show RefCount.increment _ count = _
-        rw [counted]
-        exact RefCount.increment_singleThreaded_of_lt (room _ _ _ rfl lookup counted)⟩
+  | heap lookup => exact reaches.replaceObject lookup rfl fun held => held.increment count
 
 /-- Increments keep every object, and an object whose count has stopped stays stopped. -/
 theorem Increments.keeps {values : List Value} {state final : State}
@@ -160,39 +147,20 @@ theorem Increments.keeps {values : List Value} {state final : State}
         · exact ⟨object, by simpa [State.replaceObject, Heap.insert, same] using lookup, id⟩
     | scalar => cases first
 
-/-- Increments of values that a ready worklist reaches, which stop no count, put the values in
-front of the worklist. -/
+/-- Increments of values that a ready worklist reaches put the values in front of the
+worklist. -/
 theorem ArgumentsReady.increments {closures : Bool} {values worklist : List Value}
     {state final : State} (steps : Increments values state final)
     (ready : ArgumentsReady worklist state closures)
-    (reached : ∀ address, Value.heap address ∈ values → Reaches state worklist address)
-    (unstuck : ∀ address object, Value.heap address ∈ values → final.heap address = some object →
-      object.header.references ≠ .stuck) :
+    (reached : ∀ address, Value.heap address ∈ values → Reaches state worklist address) :
     ArgumentsReady (values ++ worklist) final closures := by
   induction steps generalizing worklist with
   | nil => exact ready
-  | @cons value values state middle final first rest ih =>
-    have room : ∀ address object references, value = .heap address →
-        state.heap address = some object →
-          object.header.references = .singleThreaded references → references + 1 < 2 ^ 31 := by
-      intro address object references same lookup single
-      refine Nat.lt_of_not_le fun full => ?_
-      subst same
-      cases first with
-      | heap found =>
-        rw [lookup] at found
-        cases found
-        obtain ⟨object', lookup', stuck⟩ := rest.keeps (Heap.insert_self _ _ _)
-        exact unstuck address object' (by simp) lookup' (stuck (by
-          show RefCount.increment _ 1 = _
-          rw [single]
-          exact RefCount.increment_eq_stuck_of_not_incrementFits
-            (show ¬ references + 1 < 2 ^ 31 by omega)))
+  | @cons value values state middle final first _ ih =>
     have middleReady : ArgumentsReady (value :: worklist) middle closures :=
-      ready.increment (fun address same => reached address (by simp [same])) room first
-    refine (ih middleReady (fun address member => ?_) fun address object member =>
-      unstuck address object (List.mem_cons_of_mem _ member)).perm List.perm_middle
-    exact ((reached address (List.mem_cons_of_mem _ member)).increment room first).mono
+      ready.increment (fun address same => reached address (by simp [same])) first
+    refine (ih middleReady fun address member => ?_).perm List.perm_middle
+    exact ((reached address (List.mem_cons_of_mem _ member)).increment first).mono
       fun _ inWorklist => List.mem_cons_of_mem _ inWorklist
 
 /-- An increment by `count` of a count with room for `n` leaves room for `n - count`. -/
@@ -389,8 +357,10 @@ theorem SynchronousReleaseStep.keepsUnreached {closures : Bool} {worklist workli
     rcases List.mem_append.mp member with inChildren | inRest
     · obtain ⟨found, foundLookup, counted⟩ := ready holder (.root (List.mem_cons_self ..))
       obtain rfl := Option.some.inj (lookup.symm.trans foundLookup)
-      rcases counted with uncounted | ⟨references, single, cascades, -⟩
+      rcases counted with uncounted | stuck | ⟨references, single, cascades, -⟩
       · rw [uncounted] at isFinal
+        cases isFinal
+      · rw [stuck] at isFinal
         cases isFinal
       · exact .child (.root (List.mem_cons_self ..)) lookup single cascades released inChildren
     · exact .root (List.mem_cons_of_mem _ inRest)
@@ -436,47 +406,54 @@ theorem SynchronousRelease.heap_of_kept {address target : Address} {state state'
       have free := later.heap_none (address := address) (by simp [State.eraseObject])
       simp [free] at kept
 
-/-- What a worklist reaches after an increment it reached before: an increment keeps payloads,
-and a count that is single-threaded after it was single-threaded before. -/
+/-- What a worklist reaches after an increment of an object whose count keeps its kind
+(`RefCount.KeepsKind`) it reached before: the increment keeps the shapes (`Increment.shapesOf`).
+A multi-threaded count that saturates would open a path through its object. -/
 theorem Increment.reaches_of {value : Value} {count : Nat} {check : Bool} {state later : State}
-    (step : Increment value count check false state later) {worklist : List Value}
-    {target : Address} (reaches : Reaches later worklist target) :
-    Reaches state worklist target := by
-  cases step with
-  | taggedChecked => exact reaches
-  | heap lookup =>
-    have before : ∀ {current : RefCount} {references : Nat},
-        current.increment count = .singleThreaded references →
-          ∃ references', current = .singleThreaded references' := by
-      intro current references counted
-      cases current with
-      | singleThreaded current => exact ⟨current, rfl⟩
-      | uncounted => simp [RefCount.increment] at counted
-      | stuck => simp [RefCount.increment] at counted
-      | multiThreaded current =>
-        simp only [RefCount.increment] at counted
-        split at counted <;> cases counted
-    induction reaches with
-    | root member => exact .root member
-    | field _ found single payload member reached =>
-      rcases State.replaceObject_heap_some found with ⟨rfl, rfl⟩ | ⟨_, unchanged⟩
-      · obtain ⟨_, single'⟩ := before single
-        exact .field reached lookup single' payload member
-      · exact .field reached unchanged single payload member
-    | closureField _ found single payload member reached =>
-      rcases State.replaceObject_heap_some found with ⟨rfl, rfl⟩ | ⟨_, unchanged⟩
-      · obtain ⟨_, single'⟩ := before single
-        exact .closureField reached lookup single' payload member
-      · exact .closureField reached unchanged single payload member
-    | arrayElement flag => cases flag
+    (step : Increment value count check false state later)
+    (counted : ∀ address object, value = .heap address → state.heap address = some object →
+      object.header.references.KeepsKind count)
+    {worklist : List Value} {target : Address} (reaches : Reaches later worklist target) :
+    Reaches state worklist target :=
+  reaches.of_shapesOf (step.shapesOf counted)
 
-/-- What a worklist reaches after increments it reached before. -/
+/-- An increment by one of `value` leaves each object that `values` name with room for as many
+increments as `values` name it (`RefCount.KeepsKind`), if each object that `value :: values` name
+had room for as many as `value :: values` name it. -/
+theorem Increment.keepsKind {value : Value} {values : List Value} {check : Bool}
+    {state later : State} (step : Increment value 1 check false state later)
+    (counted : ∀ address object, .heap address ∈ value :: values → state.heap address = some object →
+      object.header.references.KeepsKind ((value :: values).count (.heap address))) :
+    ∀ address object, .heap address ∈ values → later.heap address = some object →
+      object.header.references.KeepsKind (values.count (.heap address)) := by
+  intro address object member found
+  have kept : state.heap address = some object →
+      object.header.references.KeepsKind (values.count (.heap address)) := fun lookup =>
+    (counted _ _ (List.mem_cons_of_mem _ member) lookup).mono List.count_le_count_cons
+  cases step with
+  | taggedChecked => exact kept found
+  | heap lookup =>
+    rcases State.replaceObject_heap_some found with ⟨rfl, rfl⟩ | ⟨_, unchanged⟩
+    · have keeps := counted _ _ List.mem_cons_self lookup
+      rw [List.count_cons_self, Nat.add_comm] at keeps
+      exact keeps.increment
+    · exact kept unchanged
+
+/-- What a worklist reaches after increments it reached before, if each object that the values
+name keeps its kind under as many increments as the values name it (`RefCount.KeepsKind`), such as
+a single-threaded or saturated object. -/
 theorem Increments.reaches_of {values worklist : List Value} {state final : State}
-    (steps : Increments values state final) {target : Address}
-    (reaches : Reaches final worklist target) : Reaches state worklist target := by
+    (steps : Increments values state final)
+    (counted : ∀ address object, .heap address ∈ values → state.heap address = some object →
+      object.header.references.KeepsKind (values.count (.heap address)))
+    {target : Address} (reaches : Reaches final worklist target) :
+    Reaches state worklist target := by
   induction steps with
   | nil => exact reaches
-  | cons first _ next => exact first.reaches_of (next reaches)
+  | cons first _ next =>
+    refine first.reaches_of (fun _ _ same lookup => ?_) (next (first.keepsKind counted) reaches)
+    subst same
+    exact (counted _ _ List.mem_cons_self lookup).mono (by rw [List.count_cons_self]; omega)
 
 /-- Increments keep every object that they do not name. -/
 theorem Increments.heap_of_not_mem {values : List Value} {state final : State}
@@ -504,26 +481,16 @@ end CertiLean.Runtime
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
-/-- `CallsTakeCounted call`: no call of `call` takes an object whose count has stopped
-(`RefCount.stuck`) as an argument. -/
-def CallsTakeCounted (call : Lean.Name → List CertiLean.Runtime.Value →
-    CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) :
-    Prop :=
-  ∀ ⦃function arguments state returnState result⦄,
-    call function arguments state returnState result →
-    ∀ address object, CertiLean.Runtime.Value.heap address ∈ arguments →
-      state.heap address = some object → object.header.references ≠ .stuck
-
-/-- A shared application of calls that keep worklists ready beside values `big` that meet `kept`
-and take no stopped count, where the increments keep `kept`, keeps its values ready beside them:
-the increments put the fixed arguments of the closure, which the worklist reaches through it, in
-front of the worklist, the call runs with the closure in its frame, and the release of the
+/-- A shared application of calls that keep worklists ready beside values `big` that meet `kept`,
+where the increments keep `kept`, keeps its values ready beside them: the increments put the fixed
+arguments of the closure, which the worklist reaches through it, in front of the worklist (a count
+that they saturate included), the call runs with the closure in its frame, and the release of the
 closure drops it from the frame. -/
 theorem MatchedApplyClosure.keepsReadyOn_shared
     {kept : CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (calls : CallsKeepReadyOn kept call) (counted : CallsTakeCounted call)
+    (calls : CallsKeepReadyOn kept call)
     (increments : ∀ ⦃values state later⦄, CertiLean.Runtime.Increments values state later →
       state.HeapBelowNext → ∀ value, kept state value → kept later value)
     {closure : CertiLean.Runtime.Value} {values : List CertiLean.Runtime.Value}
@@ -535,11 +502,9 @@ theorem MatchedApplyClosure.keepsReadyOn_shared
     CertiLean.Runtime.ArgumentsReady (result :: frame) finalState true := by
   obtain ⟨address, object, function, fixedArgs, incremented, returnState, rfl, lookup, _, payload,
     _, _, steps, called, release⟩ := applied
-  obtain ⟨references, single⟩ := argumentsReady.2.2.1 address object lookup
   have incrementedReady := CertiLean.Runtime.ArgumentsReady.increments steps argumentsReady
-    (fun _ member => .closureField (.root (by simp)) lookup single payload member)
-    fun target found member lookup' =>
-      counted called target found (List.mem_append_left _ member) lookup'
+    fun _ member =>
+      .closureField (.root (by simp)) lookup (argumentsReady.2.2.1 _ _ lookup) payload member
   have arranged : CertiLean.Runtime.ArgumentsReady
       (fixedArgs ++ ready ++ (.heap address :: frame)) incremented true := by
     refine incrementedReady.perm ?_
@@ -551,31 +516,31 @@ theorem MatchedApplyClosure.keepsReadyOn_shared
     (fun _ none => nomatch none) arranged
   exact (returned.perm (List.Perm.swap _ _ _)).release (release.append (result :: frame))
 
-/-- A shared application of calls that keep worklists ready and take no stopped count keeps its
-values ready (`keepsReadyOn_shared` with no further values). -/
+/-- A shared application of calls that keep worklists ready keeps its values ready
+(`keepsReadyOn_shared` with no further values). -/
 theorem MatchedApplyClosure.keepsReady_shared
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (calls : CallsKeepReady call) (counted : CallsTakeCounted call)
+    (calls : CallsKeepReady call)
     {closure : CertiLean.Runtime.Value} {values : List CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
     (applied : CertiLean.Runtime.sharedApplyClosure call closure values state finalState result)
     (frame : List CertiLean.Runtime.Value)
     (ready : CertiLean.Runtime.ArgumentsReady (closure :: values ++ frame) state true) :
     CertiLean.Runtime.ArgumentsReady (result :: frame) finalState true :=
-  keepsReadyOn_shared calls.on counted (fun _ _ _ _ _ _ none => none) applied values [] frame
+  keepsReadyOn_shared calls.on (fun _ _ _ _ _ _ none => none) applied values [] frame
     (by rw [List.append_nil]) (fun _ member => nomatch member) ready
 
 /-- **The matched applications of calls that keep worklists ready beside values that meet `kept`
 keep owned locals ready beside them.** Every call relation whose calls keep worklists ready beside
-values that meet `kept` (`CallsKeepReadyOn`) and take no stopped count (`CallsTakeCounted`), where
-the increments keep `kept`, keeps the result ready at its matched applications, whose values are
-the worklist values `ready` and the values `big` that meet `kept`. -/
+values that meet `kept` (`CallsKeepReadyOn`), where the increments keep `kept`, keeps the result
+ready at its matched applications, whose values are the worklist values `ready` and the values
+`big` that meet `kept`. -/
 theorem MatchedApplyClosure.keepsReadyOn
     {kept : CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (calls : CallsKeepReadyOn kept call) (counted : CallsTakeCounted call)
+    (calls : CallsKeepReadyOn kept call)
     (increments : ∀ ⦃values state later⦄, CertiLean.Runtime.Increments values state later →
       state.HeapBelowNext → ∀ value, kept state value → kept later value)
     {closure : CertiLean.Runtime.Value} {values : List CertiLean.Runtime.Value}
@@ -587,20 +552,20 @@ theorem MatchedApplyClosure.keepsReadyOn
     CertiLean.Runtime.ArgumentsReady (result :: frame) finalState true := by
   rcases applied with ⟨exclusive, inPlace⟩ | ⟨shared, _⟩
   · exact keepsReadyOn_exclusive calls exclusive inPlace ready big frame perm bigs argumentsReady
-  · exact keepsReadyOn_shared calls counted increments shared ready big frame perm bigs
-      argumentsReady
+  · exact keepsReadyOn_shared calls increments shared ready big frame perm bigs argumentsReady
 
 /-- **The matched applications of calls that keep worklists ready keep owned locals ready.**
-Every call relation whose calls keep worklists ready (`CallsKeepReady`) and take no stopped count
-(`CallsTakeCounted`) meets `ApplicationsKeepReady` at its matched applications
-(`keepsReadyOn` with no further values). -/
+Every call relation whose calls keep worklists ready (`CallsKeepReady`) meets
+`ApplicationsKeepReady` at its matched applications (`keepsReadyOn` with no further values), a
+saturated count included: the increments of a shared application keep the worklist ready at every
+count. -/
 theorem MatchedApplyClosure.keepsReady
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (calls : CallsKeepReady call) (counted : CallsTakeCounted call) :
+    (calls : CallsKeepReady call) :
     CertiLean.Runtime.ApplicationsKeepReady (MatchedApplyClosure call) :=
   fun _ values _ _ _ applied frame ready =>
-    keepsReadyOn calls.on counted (fun _ _ _ _ _ _ none => none) applied values [] frame
+    keepsReadyOn calls.on (fun _ _ _ _ _ _ none => none) applied values [] frame
       (by rw [List.append_nil]) (fun _ member => nomatch member) ready
 
 /-- **The matched applications of calls that keep worklists ready beside big numbers keep owned
@@ -611,10 +576,10 @@ theorem MatchedApplyClosure.keepsReadyBig
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (calls : CallsKeepReadyOn (fun state value => ∀ address, value = .heap address →
-      state.BigAt address) call) (counted : CallsTakeCounted call) :
+      state.BigAt address) call) :
     CertiLean.Runtime.ApplicationsKeepReadyBig (MatchedApplyClosure call) :=
   fun _ _ _ _ _ applied =>
-    keepsReadyOn calls counted (fun _ _ _ steps below _ big address named =>
+    keepsReadyOn calls (fun _ _ _ steps below _ big address named =>
       (big address named).kept (steps.keepsBigBelow below).2.1) applied
 
 /-- `CallsKeepCounts call`: every call of `call` consumes its arguments. Every object of the
@@ -660,16 +625,13 @@ theorem MatchedApplyClosure.keepsCounts
         rw [after] at fresh
         cases fresh
 
-/-- `ReleasingWordCalls call`: every call of `call` takes no object whose count has stopped,
-releases its arguments and returns a tagged word, like the calls of a closure `List Nat → Bool`
-that consumes its argument. -/
+/-- `ReleasingWordCalls call`: every call of `call` releases its arguments and returns a tagged
+word, like the calls of a closure `List Nat → Bool` that consumes its argument. -/
 def ReleasingWordCalls (call : Lean.Name → List CertiLean.Runtime.Value →
     CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) :
     Prop :=
   ∀ ⦃function arguments state returnState result⦄,
     call function arguments state returnState result →
-    (∀ address object, CertiLean.Runtime.Value.heap address ∈ arguments →
-      state.heap address = some object → object.header.references ≠ .stuck) ∧
     CertiLean.Runtime.SynchronousRelease arguments state [] returnState ∧
       ∃ word, result = .tagged word
 
@@ -680,7 +642,7 @@ theorem ReleasingWordCalls.keepsReady
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (releasing : ReleasingWordCalls call) : CallsKeepReady call := by
   intro _ _ state returnState _ called erased frame _ ready
-  obtain ⟨-, release, word, rfl⟩ := releasing called
+  obtain ⟨release, word, rfl⟩ := releasing called
   cases erased with
   | none => exact (ready.release (release.append frame)).tagged (values := []) word
   | some address =>
@@ -689,13 +651,6 @@ theorem ReleasingWordCalls.keepsReady
     obtain ⟨erasedRelease, -⟩ := (release.append frame).eraseObject_ready ready.1 ready.2.1
     exact (ready.release erasedRelease).tagged (values := []) word
 
-/-- Releasing calls take no stopped count. -/
-theorem ReleasingWordCalls.takesCounted
-    {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (releasing : ReleasingWordCalls call) : CallsTakeCounted call :=
-  fun _ _ _ _ _ called => (releasing called).1
-
 /-- Releasing calls consume their arguments: the release gives back the room of every name it
 takes. -/
 theorem ReleasingWordCalls.keepsCounts
@@ -703,7 +658,7 @@ theorem ReleasingWordCalls.keepsCounts
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (releasing : ReleasingWordCalls call) : CallsKeepCounts call := by
   intro _ _ _ _ _ called address kept lookup
-  obtain ⟨-, release, -⟩ := releasing called
+  obtain ⟨release, -⟩ := releasing called
   obtain ⟨object, found, ⟨_, below, room⟩, -⟩ := release.keepsRoom lookup
   simp only [List.count_nil, Nat.zero_add] at below
   exact .inl ⟨object, found, fun n fits => (room n fits).mono (by omega)⟩
@@ -725,9 +680,7 @@ theorem TaggedWordCalls.releasing
     (tagged : TaggedWordCalls call) : ReleasingWordCalls call := by
   intro _ _ _ _ _ called
   obtain ⟨rfl, words, result⟩ := tagged called
-  refine ⟨fun _ _ member _ => ?_, CertiLean.Runtime.SynchronousRelease.of_tagged words, result⟩
-  obtain ⟨_, named⟩ := words _ member
-  cases named
+  exact ⟨CertiLean.Runtime.SynchronousRelease.of_tagged words, result⟩
 
 /-- Tagged-word calls keep worklists ready. -/
 theorem TaggedWordCalls.keepsReady
@@ -735,6 +688,13 @@ theorem TaggedWordCalls.keepsReady
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (tagged : TaggedWordCalls call) : CallsKeepReady call :=
   tagged.releasing.keepsReady
+
+/-- Tagged-word calls keep every count. -/
+theorem TaggedWordCalls.keepsCounts
+    {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (tagged : TaggedWordCalls call) : CallsKeepCounts call :=
+  tagged.releasing.keepsCounts
 
 /-- Tagged-word calls keep worklists ready beside any further values: they keep the state and
 return a tagged word. -/
@@ -747,19 +707,24 @@ theorem TaggedWordCalls.keepsReadyOn
   obtain ⟨rfl, -, word, rfl⟩ := tagged called
   exact argumentsReady.tagged word
 
+/-- `CallsTakeCounted call`: no call of `call` takes an object whose count has stopped
+(`RefCount.stuck`) as an argument. -/
+def CallsTakeCounted (call : Lean.Name → List CertiLean.Runtime.Value →
+    CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) :
+    Prop :=
+  ∀ ⦃function arguments state returnState result⦄,
+    call function arguments state returnState result →
+    ∀ address object, CertiLean.Runtime.Value.heap address ∈ arguments →
+      state.heap address = some object → object.header.references ≠ .stuck
+
 /-- Tagged-word calls take no object, so no stopped count. -/
 theorem TaggedWordCalls.takesCounted
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (tagged : TaggedWordCalls call) : CallsTakeCounted call :=
-  tagged.releasing.takesCounted
-
-/-- Tagged-word calls keep every count. -/
-theorem TaggedWordCalls.keepsCounts
-    {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (tagged : TaggedWordCalls call) : CallsKeepCounts call :=
-  tagged.releasing.keepsCounts
+    (tagged : TaggedWordCalls call) : CallsTakeCounted call := by
+  intro _ _ _ _ _ called _ _ member _
+  obtain ⟨_, named⟩ := (tagged called).2.1 _ member
+  cases named
 
 /-- `CallsKeepUnreached call`: every call of `call` whose arguments, in front of the further values
 `frame` of the caller, form an `ArgumentsReady` worklist keeps every object that this worklist does
@@ -806,7 +771,7 @@ no other object and, like every release, adds no path. -/
 theorem MatchedApplyClosure.keepsUnreached
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (calls : CallsKeepUnreached call) (counted : CallsTakeCounted call) :
+    (calls : CallsKeepUnreached call) :
     ApplicationsKeepUnreached (MatchedApplyClosure call) := by
   intro _ values state _ result applied rest ready target unreached
   rcases applied with ⟨⟨address, object, function, fixedArgs, returnState, rfl, lookup, one,
@@ -829,21 +794,21 @@ theorem MatchedApplyClosure.keepsUnreached
       returned, far⟩
   · have different : target ≠ address := fun same =>
       unreached (by subst same; exact .root (List.mem_cons_self ..))
-    obtain ⟨references, single⟩ := ready.2.2.1 address object lookup
     have reached : ∀ fixed, CertiLean.Runtime.Value.heap fixed ∈ fixedArgs →
         CertiLean.Runtime.Reaches state (.heap address :: values ++ rest) fixed :=
-      fun _ member => .closureField (.root (List.mem_cons_self ..)) lookup single payload member
-    have incrementedReady := CertiLean.Runtime.ArgumentsReady.increments increments ready
-      reached fun fixed found member lookup' =>
-        counted called fixed found (List.mem_append_left _ member) lookup'
+      fun _ member => .closureField (.root (List.mem_cons_self ..)) lookup
+        (ready.2.2.1 address object lookup) payload member
+    have incrementedReady :=
+      CertiLean.Runtime.ArgumentsReady.increments increments ready reached
     have frame : CertiLean.Runtime.ArgumentsReady
         ((fixedArgs ++ values) ++ (.heap address :: rest)) incremented true :=
       incrementedReady.perm (List.perm_iff_count.mpr fun _ => by
         simp only [List.count_append, List.count_cons]
         omega)
     obtain ⟨returned, far⟩ := calls called none (fun _ none => nomatch none) (.heap address :: rest)
-      frame target fun reaches => unreached ((increments.reaches_of reaches).of_roots
-        fun root member => by
+      frame target fun reaches => unreached
+        ((increments.reaches_of (fun _ _ _ lookup => .inl (.inr (ready.2.2.1 _ _ lookup)))
+          reaches).of_roots fun root member => by
           rcases List.mem_append.mp member with inFront | inBack
           · rcases List.mem_append.mp inFront with inFixed | inValues
             · exact reached _ inFixed
@@ -870,7 +835,7 @@ theorem ReleasingWordCalls.keepsUnreached
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (releasing : ReleasingWordCalls call) : CallsKeepUnreached call := by
   intro _ arguments state returnState result called erased inPlace rest ready target unreached
-  obtain ⟨-, release, word, rfl⟩ := releasing called
+  obtain ⟨release, word, rfl⟩ := releasing called
   have fewer : ∀ value, arguments.count value ≤ (arguments ++ rest).count value := fun _ => by
     rw [List.count_append]
     exact Nat.le_add_right _ _

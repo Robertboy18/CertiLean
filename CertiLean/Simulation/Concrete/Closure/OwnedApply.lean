@@ -13,14 +13,12 @@ import CertiLean.Simulation.Concrete.Closure.OwnedBody
 locals (`ClosureOwnedBodyReady.apply`): every application of `applyClosure` returns a result that
 forms an `ArgumentsReady` worklist with any values `frame` that formed one with its closure and
 arguments. The claims of bodies whose owned head applies closures take it at the matched
-applications `MatchedApplyClosure call` of the call relation `call`. When an increment follows an
-application in the owned head, the application also keeps the room of the counts for it
-(`ApplicationsKeepRoom`), which the claims take from `ApplicationsKeepCounts` beside
-`ApplicationsKeepReady`.
+applications `MatchedApplyClosure call` of the call relation `call`. The room of the counts after
+an application is room 0 (`ApplicationsKeepRoom.zero`), which every count has.
 
-* `ApplicationsKeepCounts`: applications that raise no count, which keep every room below the
-  limit of a new count (`ApplicationsKeepCounts.keepsRoom`); the applications that keep the state
-  meet it (`applicationsKeepCounts_tagged`);
+* `ApplicationsKeepCounts`: applications that raise no count, the premise of the accumulator
+  loops (`ReturnLoop`); the applications that keep the state meet it
+  (`applicationsKeepCounts_tagged`);
 * `CountsFit.eraseObject`: erasing an object keeps the room of the counts;
 * `ArgumentsReady.eraseExclusiveClosure`: erasing an exclusive closure that a worklist names
   moves its fixed arguments into the worklist (through `ReachesWith.of_eraseClosure`);
@@ -57,6 +55,15 @@ def ApplicationsKeepCounts
           kept.header.references.IncrementFits n) ∨
       (state.heap address = none ∧ kept.header.references = .singleThreaded 1)
 
+/-- The applications that keep the state and return a tagged word raise no count. -/
+theorem applicationsKeepCounts_tagged :
+    ApplicationsKeepCounts fun _ _ state finalState result =>
+      finalState = state ∧ ∃ word, result = .tagged word := by
+  intro _ _ _ _ _ applied address kept lookup
+  obtain ⟨same, _⟩ := applied
+  subst same
+  exact Or.inl ⟨kept, lookup, fun _ room => room⟩
+
 /-- Applications that raise no count keep every room that a new count has. -/
 theorem ApplicationsKeepCounts.keepsRoom
     {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
@@ -70,15 +77,6 @@ theorem ApplicationsKeepCounts.keepsRoom
     show 1 + room < 2 ^ 31
     rw [Nat.add_comm]
     exact small
-
-/-- The applications that keep the state and return a tagged word raise no count. -/
-theorem applicationsKeepCounts_tagged :
-    ApplicationsKeepCounts fun _ _ state finalState result =>
-      finalState = state ∧ ∃ word, result = .tagged word := by
-  intro _ _ _ _ _ applied address kept lookup
-  obtain ⟨same, _⟩ := applied
-  subst same
-  exact Or.inl ⟨kept, lookup, fun _ room => room⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -96,7 +94,7 @@ theorem ReachesWith.of_eraseClosure {state : State} {address : Address} {object 
   induction reaches with
   | root member =>
     rcases List.mem_append.mp member with fixed | inRest
-    · exact .closureField (.root (by simp)) lookup single payload fixed
+    · exact .closureField (.root (by simp)) lookup (.inr ⟨1, single⟩) payload fixed
     · exact .root (List.mem_cons_of_mem _ inRest)
   | field _ found single' payload' member reached =>
     exact .field reached (State.eraseObject_heap_some found).2 single' payload' member
@@ -125,8 +123,9 @@ theorem ArgumentsReady.eraseExclusiveClosure {state : State} {address : Address}
     obtain ⟨found, found_eq, counted⟩ := release address (.root (by simp))
     rw [lookup] at found_eq
     obtain rfl := Option.some.inj found_eq
-    rcases counted with uncounted | ⟨references, refs, _, bound⟩
+    rcases counted with uncounted | stuck | ⟨references, refs, _, bound⟩
     · rw [single] at uncounted; cases uncounted
+    · rw [single] at stuck; cases stuck
     · rw [single] at refs; cases refs; exact bound
   rw [List.count_cons_self] at once
   have erasedBelow := State.eraseObject_heapBelowNext state address belowNext
@@ -165,9 +164,10 @@ theorem ArgumentsReady.eraseExclusiveClosure {state : State} {address : Address}
   obtain ⟨found, found_lookup, counted⟩ :=
     release target (ReachesWith.of_eraseClosure lookup single payload reaches)
   refine ⟨found, by simpa [State.eraseObject, Heap.erase, targetNe] using found_lookup, ?_⟩
-  rcases counted with uncounted | ⟨references, refs, cascades, bound⟩
+  rcases counted with uncounted | stuck | ⟨references, refs, cascades, bound⟩
   · exact .inl uncounted
-  · refine .inr ⟨references, refs, cascades, ?_⟩
+  · exact .inr (.inl stuck)
+  · refine .inr (.inr ⟨references, refs, cascades, ?_⟩)
     have moved := erasedRefs target
     have sub := (List.sublist_cons_self (Value.heap address) rest).count_le (Value.heap target)
     rw [List.count_append]

@@ -6,33 +6,36 @@ import CertiLean.Simulation.Concrete.Body.Ready
 
 namespace CertiLean.Runtime
 
-/-- Increasing any single-threaded count with room preserves the original
-release budget. The extra references are deliberately left unspent. -/
+/-- Increasing any single-threaded count preserves the original release budget: the count
+grows or saturates. The extra references are deliberately left unspent. -/
 theorem ReleaseReady.keepIncrement {s : State} {xs : List Value} {a : Address}
     {o : HeapObject} {r n : Nat} {closures bigs scalars : Bool}
     (ready : ReleaseReady s xs closures bigs scalars) (lookup : s.heap a = some o)
-    (single : o.header.references = .singleThreaded r) (room : r + n < 2^31) :
+    (single : o.header.references = .singleThreaded r) :
     ReleaseReady (s.replaceObject a (o.withReferences (o.header.references.increment n)))
       xs closures bigs scalars := by
-  rw [single, RefCount.increment_singleThreaded_of_lt room]
   intro target reached
   -- Restoring the old count leaves the payload and hence reachability unchanged.
-  have back := reached.replaceObject (address := a) (replacement := o.withReferences o.header.references)
-    (object := o.withReferences (.singleThreaded (r+n))) (by simp [State.replaceObject])
-    rfl (fun _ _ => ⟨r, single⟩)
+  have back := reached.replaceObject (address := a)
+    (replacement := o.withReferences o.header.references)
+    (object := o.withReferences (o.header.references.increment n)) (by simp [State.replaceObject])
+    rfl (fun _ => .inr ⟨r, single⟩)
   rw [State.replaceObject_replaceObject, State.replaceObject_withReferences_self lookup] at back
   obtain ⟨old, found, info⟩ := ready _ back
   have same := State.heapRefs_replaceObject (arrays := false) (address := target)
-    (replacement := o.withReferences (.singleThreaded (r+n))) lookup rfl
+    (replacement := o.withReferences (o.header.references.increment n)) lookup rfl
   rw [same]
   by_cases eq : target = a
   · subst target
     obtain rfl := Option.some.inj (found.symm.trans lookup)
-    refine ⟨_, Heap.insert_self .., Or.inr ⟨r+n, rfl, ?_⟩⟩
-    rw [single] at info
+    refine ⟨_, Heap.insert_self .., ?_⟩
+    rw [single] at info ⊢
     simp only [reduceCtorEq, false_or, RefCount.singleThreaded.injEq] at info
     obtain ⟨_, rfl, cascades, bound⟩ := info
-    exact ⟨cascades, Nat.le_trans bound (Nat.le_add_right _ _)⟩
+    by_cases room : r + n < 2^31
+    · rw [RefCount.increment_singleThreaded_of_lt room]
+      exact .inr (.inr ⟨r+n, rfl, cascades, Nat.le_trans bound (Nat.le_add_right _ _)⟩)
+    · exact .inr (.inl (if_neg room))
   · exact ⟨old, by simpa [State.replaceObject, Heap.insert, eq] using found, info⟩
 
 end CertiLean.Runtime
@@ -46,24 +49,21 @@ belong to a projected field, an alias, or an unrelated live object. -/
 theorem keepReadRoots {s t : CertiLean.Runtime.State} {v : CertiLean.Runtime.Value}
     {n : Nat} {check : Bool} {roots : List FVarId}
     (ready : CertiLean.Runtime.OwnedLocalsReady roots [] s false false true)
-    (fits : CountsFit n s) (step : CertiLean.Runtime.Increment v n check false s t) :
+    (step : CertiLean.Runtime.Increment v n check false s t) :
     CertiLean.Runtime.OwnedLocalsReady roots [] t false false true := by
-  refine ⟨?_, ?_, step.singleThreadedHeap ready.2.2.1 ?_, step.fieldsBelowNext ready.2.2.2.1,
+  refine ⟨?_, ?_, step.singleOrStuckHeap ready.2.2.1, step.fieldsBelowNext ready.2.2.2.1,
     fun _ mem => nomatch mem⟩
   · cases step with
     | taggedChecked => exact ready.1
     | heap lookup =>
-      obtain ⟨r, single⟩ := ready.2.2.1 _ _ lookup
-      have bound := fits _ _ lookup
-      rw [single] at bound
-      exact CertiLean.Runtime.ReleaseReady.keepIncrement ready.1 lookup single bound
+      rcases ready.2.2.1 _ _ lookup with stuck | ⟨r, single⟩
+      · rw [stuck, show CertiLean.Runtime.RefCount.stuck.increment n = .stuck from rfl, ← stuck,
+          CertiLean.Runtime.State.replaceObject_withReferences_self lookup]
+        exact ready.1
+      · exact CertiLean.Runtime.ReleaseReady.keepIncrement ready.1 lookup single
   · cases step with
     | taggedChecked => exact ready.2.1
     | heap lookup => exact CertiLean.Runtime.State.replaceObject_heapBelowNext _ _ _ _ ready.2.1 lookup
-  · intro a o r _ lookup single
-    have bound := fits _ _ lookup
-    rw [single] at bound
-    exact bound
 
 mutual
 

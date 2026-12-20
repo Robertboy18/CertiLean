@@ -47,28 +47,39 @@ With these steps:
   `ExternCallLet.lowering_setup`); no floor is assumed on the counts of the caller's heap.
 
 The knot of `Heap/CountedCalls.lean` closes the call premise for a module whose signatures are
-certified bodies:
+certified bodies and whose other members come with their refinements:
 
-* `ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
+* `CountedBodyRefines … primitives function declaration code headroom`: every terminating run of
+  `code` over `primitives` from typed arguments is a `CountedClightCallRun` of `function` from
+  `headroom` to `headroom`; `GivenCountedAt … P primitives functions signatures headroom`: every
+  declaration of `P` with a body and no signature that `functions` maps has one C parameter per
+  parameter that is not void and is `CountedBodyRefines` under the closed calls of `P`, which the
+  closed calls give when they are `CountedCallsRefineEntries`
+  (`GivenCountedAt.of_countedCallsRefineEntries`);
+* `CertifiedSignaturesAt certified program runtime projectionIds P primitives functions counted
   signatures`: every signature has cost `0` and a generated callee of `P` with a
-  `CalleeBodyReadyAt … counted` body that `functions` maps its name to; `functions` maps no other
-  declaration of `P` with a body; the typed primitive calls are `CountedCallsRefine` at every
-  headroom with `HeadroomFits`;
-* `ReadySignaturesAt.exists_of_callees`: a module with distinct names whose every declaration has
-  a generated callee with a certified body has ready signatures;
-* `ReadySignaturesAt.countedCallsRefine_of_countedCallsOn`: under such signatures, a call relation
-  of closed calls that is `CountedCallsOn … headrooms` is `CountedCallsRefine` at every admitted
-  headroom with room;
-* `ReadySignaturesAt.countedBodiesOn`: the module has `CountedBodiesOn` at every headroom set, at
-  headroom `0` alone when `counted = true`, by `CalleeBodyReadyWith.countedReturnRecursive` for each
-  signature, when every primitive call at the name of a declaration of `P` is at declarations
+  `CalleeBodyReadyAt … counted` body that `functions` maps its name to; the typed primitive calls
+  are `CountedCallsRefine` at every headroom with `HeadroomFits`; `ReadySignaturesAt` adds that
+  `functions` maps no other declaration of `P` with a body (`ReadySignaturesAt.givenCountedAt`);
+* `CertifiedSignaturesAt.exists_of_chosen`: a module with distinct names whose chosen declarations
+  have generated callees with certified bodies has certified signatures at the chosen
+  declarations; `ReadySignaturesAt.exists_of_mapped` and `ReadySignaturesAt.exists_of_callees` are
+  its cases at the mapped declarations and at all of them;
+* `CertifiedSignaturesAt.countedCallsRefine_of_countedCallsOn`: under such signatures and given
+  members, a call relation of closed calls that is `CountedCallsOn … headrooms` is
+  `CountedCallsRefine` at every admitted headroom with room;
+* `CertifiedSignaturesAt.countedBodiesOn`: the module has `CountedBodiesOn` at every headroom set,
+  at headroom `0` alone when `counted = true`, by `CalleeBodyReadyWith.countedReturnRecursive` for
+  each signature, when every primitive call at the name of a declaration of `P` is at declarations
   without void parameters (`DeclaredNonvoid`), which holds when no primitive call has the name of a
   declaration of `P` and when no declaration of `P` has a void parameter;
-* `ReadySignaturesAt.countedCallsRefine`: the typed closed calls of `P` are `CountedCallsRefine` at
-  every headroom with `HeadroomFits`, headroom `0` included and alone when `counted = true`, by
-  the knot `CountedBodiesOn.countedCalls` at that headroom. No floor is assumed on the counts of
-  the caller's heap; `ReadySignaturesAt.countedCallsRefineEntries` is the same from the arguments
-  that the C functions take (`CountedCallsRefineEntries`).
+* `CertifiedSignaturesAt.countedCallsRefine`: the typed closed calls of `P` are
+  `CountedCallsRefine` at every headroom with `HeadroomFits` at which the members are given,
+  headroom `0` included and alone when `counted = true`, by the knot `CountedBodiesOn.countedCalls`
+  at that headroom. No floor is assumed on the counts of the caller's heap;
+  `CertifiedSignaturesAt.countedCallsRefineEntries` is the same from the arguments that the C
+  functions take (`CountedCallsRefineEntries`). The `ReadySignaturesAt` theorems of the same names
+  are their cases without given members.
 
 All results are operational refinement statements (claim level (1)).
 -/
@@ -1201,9 +1212,113 @@ theorem countedReturnRecursive
 end CalleeBodyReady
 
 /--
-`ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
+`CountedBodyRefines program runtime projectionIds primitives function declaration code headroom`:
+the Clight function `function` refines the impure LCNF body `code` of the declaration
+`declaration` over the primitives `primitives`, with the counts at both ends: every terminating
+run of `code` over `primitives`, entered with arguments of the parameter types of `declaration`
+bound in the frame `Source.Model.enter state`, to `result` in `bodyState`, is a
+`CountedClightCallRun` of `function` from `headroom` to `headroom` from the entries of the
+arguments at the parameters that are not void (`nonvoidEntries`), the arguments that the C
+function takes, from `state` to `Source.Model.leave state bodyState`, whose result has the
+generated type of the result type of `declaration`: from every caller memory related to `state`
+with `CountsReady headroom`, the call returns to the caller's frame in a memory related to the
+final state with `CountsReady headroom`. Over the primitives whose calls are the closed calls of a
+module it is the claim that a member certified by another route brings to the knot
+(`GivenCountedAt`).
+-/
+def CountedBodyRefines (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (primitives : Runtime.Primitives)
+    (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
+    (headroom : Nat) : Prop :=
+  ∀ arguments state entryState result bodyState,
+    ParametersTyped declaration.params.toList arguments →
+    bindParams (Runtime.model primitives) declaration.params.toList arguments
+        (Source.Model.enter state) = some entryState →
+    Exec (Runtime.model primitives) .empty entryState code (.returned result bodyState) →
+    CountedClightCallRun program runtime projectionIds function
+      (GeneratedValueType · declaration.type) headroom headroom
+      (nonvoidEntries declaration.params.toList arguments) state
+      (Source.Model.leave state bodyState) result
+
+/--
+`GivenCountedAt program runtime projectionIds P primitives functions signatures headroom`: every
+declaration `d` of the module `P` with a body `body` and no signature, whose name `functions` maps
+to the Clight function `function`, comes with its refinement: `function` has one C parameter per
+parameter of `d` that is not void, and refines `body` under the closed calls of `P` over
+`primitives.call` (`Source.closedCall`) with the counts at both ends at `headroom`
+(`CountedBodyRefines`). It holds when `functions` maps no such declaration
+(`ReadySignaturesAt.givenCountedAt`).
+-/
+def GivenCountedAt (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
+    (primitives : Runtime.Primitives) (functions : Name → Option Clight.Function)
+    (signatures : Name → Option (CallSignature program runtime)) (headroom : Nat) : Prop :=
+  ∀ d ∈ P, ∀ body, d.value = .code body → signatures d.name = none →
+    ∀ function, functions d.name = some function →
+      (d.params.toList.filter fun parameter => !parameter.type.isVoid).length =
+          function.parameters.length ∧
+        CountedBodyRefines program runtime projectionIds
+          { primitives with
+            call :=
+              Source.closedCall (rt := Runtime.model primitives) P primitives.call
+                Source.Model.enter Source.Model.leave }
+          function d body headroom
+
+/--
+**Closed calls that refine from their entries give the members (claim level 1).**
+
+When the typed closed calls of the module `P` over `primitives.call`, whose names are distinct
+(`nodup`), are `CountedCallsRefineEntries` at `headroom` for `functions` (`refines`, which
+`CertifiedSignaturesAt.countedCallsRefineEntries` gives), and `functions` maps the names of the
+declarations of `P` to functions with one C parameter per parameter that is not void (`lengths`),
+every declaration of `P` is given at `headroom` for all signatures (`GivenCountedAt`): a run of its
+body is a closed call of its name (`Source.closedCall_body`), a counted run from the entries of the
+arguments at its parameters that are not void. A module certified by the knot gives its members to
+the knot of the same module.
+-/
+theorem GivenCountedAt.of_countedCallsRefineEntries {program : CheckedProgram}
+    {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Decl .impure)} {primitives : Runtime.Primitives}
+    {functions : Name → Option Clight.Function} {headroom : Nat}
+    (nodup : (P.map (·.name)).Nodup)
+    (refines :
+      CountedCallsRefineEntries program runtime projectionIds P functions headroom
+        (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave))
+    (lengths :
+      ∀ d ∈ P, ∀ function, functions d.name = some function →
+        (d.params.toList.filter fun parameter => !parameter.type.isVoid).length =
+          function.parameters.length)
+    (signatures : Name → Option (CallSignature program runtime)) :
+    GivenCountedAt program runtime projectionIds P primitives functions signatures headroom := by
+  intro d member body value _ function lookup
+  refine ⟨lengths d member function lookup, ?_⟩
+  intro arguments state entryState result bodyState typed bound execution
+  have named : ∀ {other}, other ∈ P → other.name = d.name → other = d := fun otherMem named =>
+    Source.eq_of_mem_of_name_eq nodup otherMem member named
+  obtain ⟨_, run⟩ :=
+    refines d.name arguments state (Source.Model.leave state bodyState) result
+      ⟨fun _ otherMem otherNamed => by cases named otherMem otherNamed; exact typed,
+        Source.closedCall_body member value
+          ((Source.bindParams_withCall (rt := Runtime.model primitives)
+            (Source.closedCall (rt := Runtime.model primitives) P primitives.call
+              Source.Model.enter Source.Model.leave) _ _ _).symm.trans bound)
+          execution⟩
+      function lookup
+  rcases run with ⟨other, otherMem, otherNamed, run⟩ | ⟨undeclared, _⟩
+  · cases named otherMem otherNamed
+    exact run.mono
+      (fun typedResult => by
+        obtain ⟨other, otherMem, otherNamed, typedResult⟩ := typedResult ⟨_, member, rfl⟩
+        cases named otherMem otherNamed
+        exact typedResult)
+      (Nat.le_refl _) (Nat.le_refl _)
+  · exact absurd rfl (undeclared d member)
+
+/--
+`CertifiedSignaturesAt certified program runtime projectionIds P primitives functions counted
 signatures`: the signatures `signatures` of the module `P` are generated callees with certified
-bodies at cost `0`, and the other calls that `functions` maps are counted runs:
+bodies at cost `0`, and the typed primitive calls are counted runs:
 
 * the program is the one assembled from `certified` (`checkedProgramInput`);
 * every signature has cost `0` (`cost_eq`); its callee's declaration is a declaration of `P` with
@@ -1211,10 +1326,13 @@ bodies at cost `0`, and the other calls that `functions` maps are counted runs:
   (`declaration_eq`); `functions` maps its name to the callee's lowered function
   (`functionLookup`); the callee is emitted in the context of the function section of `certified`
   (`baseContext_eq`) and its body is certified (`ready`, `CalleeBodyReadyAt … counted`);
-* no primitive call answers the name of a signature (`primitive`), and `functions` maps no
-  declaration of `P` with a body and no signature (`unmapped`);
+* no primitive call answers the name of a signature (`primitive`);
 * the typed calls of `primitives.call` are `CountedCallsRefine` at every headroom with
   `HeadroomFits` (`primitiveRuns`).
+
+The declarations of `P` without a signature are not constrained here: `ReadySignaturesAt` adds that
+`functions` maps none of them with a body, and the knot of the signatures with the other mapped
+declarations takes their refinements as `GivenCountedAt`.
 
 The counted bodies of the signatures (`countedBodiesOn`, `countedCallsRefine`,
 `countedCallsRefineEntries`) also ask that every primitive call at the name of a declaration of `P`
@@ -1225,7 +1343,7 @@ that the C function takes.
 
 A definition of the interface, no claim level.
 -/
-structure ReadySignaturesAt
+structure CertifiedSignaturesAt
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -1268,9 +1386,6 @@ structure ReadySignaturesAt
   primitive :
     ∀ name arguments state finalState result,
       primitives.call name arguments state finalState result → signatures name = none
-  /-- `functions` maps no declaration of `P` with a body and no signature. -/
-  unmapped :
-    ∀ d ∈ P, ∀ body, d.value = .code body → signatures d.name = none → functions d.name = none
   /-- The typed primitive calls are counted runs at every headroom with room. -/
   primitiveRuns :
     ∀ headroom, HeadroomFits headroom →
@@ -1283,6 +1398,32 @@ structure ReadySignaturesAt
       ∀ {name signature}, signatures name = some signature →
         Runtime.setsGuarded calls [] [] signature.callee.code = true :=
     by exact fun allowed => absurd allowed Bool.false_ne_true
+
+/--
+`ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
+signatures`: the signatures `signatures` of the module `P` are generated callees with certified
+bodies at cost `0` (`CertifiedSignaturesAt`), and `functions` maps no declaration of `P` with a
+body and no signature (`unmapped`), so the calls that `functions` maps are the calls of the
+signatures and the primitive calls, which are counted runs. A definition of the interface, no claim
+level.
+-/
+structure ReadySignaturesAt
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    (certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main)
+    (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
+    (primitives : Runtime.Primitives) (functions : Name → Option Clight.Function)
+    (counted : Bool) (signatures : Name → Option (CallSignature program runtime)) : Prop
+    extends
+      CertifiedSignaturesAt certified program runtime projectionIds P primitives functions counted
+        signatures where
+  /-- `functions` maps no declaration of `P` with a body and no signature. -/
+  unmapped :
+    ∀ d ∈ P, ∀ body, d.value = .code body → signatures d.name = none → functions d.name = none
 
 /--
 **Signatures of the generated callees of a module, for all programs and every predicate.** Let
@@ -1348,6 +1489,345 @@ theorem CallSignature.exists_of_callees {program : CheckedProgram} {runtime : Ru
   · rw [signatures_eq, dite_eq_left ⟨d, mem, rfl⟩] at none_eq
     cases none_eq
 
+namespace CertifiedSignaturesAt
+
+variable
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
+    {counted : Bool} {signatures : Name → Option (CallSignature program runtime)}
+
+/--
+**A module whose chosen declarations have certified callees has certified signatures.**
+
+Let the program be assembled from `certified` (`checkedProgramInput`), and let every declaration
+`d` of the module `P`, whose names are distinct (`nodup`), that satisfies `chosen` have a
+generated callee of `d` emitted in the context of the function section, whose lowered function
+`functions` maps the name of `d` to and whose body is `CalleeBodyReadyAt … counted` (`callees`).
+Let no primitive call answer the name of a declaration of `P` (`primitive`), let the typed
+primitive calls be `CountedCallsRefine` at every headroom with `HeadroomFits` (`primitiveRuns`),
+and at `counted = true` let the primitives keep counted objects counted at some flag `calls` and
+the bodies of the chosen declarations pass the setter check `setsGuarded calls` (`guarded`). Then
+the signatures that map the name of each chosen declaration of `P` to a callee of it at cost `0`,
+and no other name, are certified (`CertifiedSignaturesAt … counted`), and no declaration of `P`
+whose name has no signature is chosen, by `CallSignature.exists_of_callees` at the chosen
+declarations. No claim level: the interface holds.
+-/
+theorem exists_of_chosen
+    (checkedProgramInput : program.input = certified.program)
+    (chosen : Decl .impure → Prop)
+    (callees :
+      ∀ d ∈ P, chosen d → ∃ callee : GeneratedCallee program runtime,
+        callee.declaration = d ∧ callee.baseContext = resolved.context runtimeBoundary ∧
+          functions d.name = some callee.lowered.function ∧
+          CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
+            counted [] callee.code)
+    (nodup : (P.map (·.name)).Nodup)
+    (primitive :
+      ∀ name arguments state finalState result,
+        primitives.call name arguments state finalState result → ∀ d ∈ P, d.name ≠ name)
+    (primitiveRuns :
+      ∀ headroom, HeadroomFits headroom →
+        CountedCallsRefine program runtime projectionIds P functions headroom primitives.call)
+    (guarded :
+      counted = true → ∃ calls, primitives.KeepsCountedAt calls ∧
+        ∀ d ∈ P, chosen d → ∀ body, d.value = .code body →
+          Runtime.setsGuarded calls [] [] body = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true) :
+    ∃ signatures,
+      CertifiedSignaturesAt certified program runtime projectionIds P primitives functions counted
+          signatures ∧
+        ∀ d ∈ P, signatures d.name = none → ¬chosen d := by
+  classical
+  have mem_chosen : ∀ {d}, d ∈ P.filter (fun d => decide (chosen d)) ↔ d ∈ P ∧ chosen d := by
+    intro d
+    simp only [List.mem_filter, decide_eq_true_eq]
+  obtain ⟨signatures, facts, unnamed, named⟩ :=
+    CallSignature.exists_of_callees
+      (fun callee => CalleeBodyReadyAt certified program runtime projectionIds P primitives
+        functions callee counted [] callee.code)
+      (fun d mem => callees d (mem_chosen.1 mem).1 (mem_chosen.1 mem).2)
+      ((List.Sublist.map (fun d : Decl .impure => d.name) List.filter_sublist).nodup nodup)
+  exact ⟨signatures,
+    { checkedProgramInput := checkedProgramInput
+      cost_eq := fun some_eq => (facts some_eq).1
+      member := fun some_eq => (mem_chosen.1 (facts some_eq).2.1).1
+      name_eq := fun some_eq => (facts some_eq).2.2.1
+      declaration_eq := fun _ _ some_eq d mem named =>
+        Source.eq_of_mem_of_name_eq nodup mem (mem_chosen.1 (facts some_eq).2.1).1
+          (named.trans (facts some_eq).2.2.1.symm)
+      functionLookup := fun some_eq => (facts some_eq).2.2.2.2.1
+      baseContext_eq := fun some_eq => (facts some_eq).2.2.2.2.2.1
+      ready := fun some_eq => (facts some_eq).2.2.2.2.2.2
+      primitive := fun name arguments state finalState result call =>
+        unnamed name fun d mem =>
+          primitive name arguments state finalState result call d (mem_chosen.1 mem).1
+      primitiveRuns := primitiveRuns
+      guarded := fun allowed =>
+        let ⟨calls, keeps, checked⟩ := guarded allowed
+        ⟨calls, keeps, fun {_ signature} some_eq =>
+          checked _ (mem_chosen.1 (facts some_eq).2.1).1 (mem_chosen.1 (facts some_eq).2.1).2 _
+            signature.callee.value⟩ },
+    fun d mem none_eq isChosen => named d (mem_chosen.2 ⟨mem, isChosen⟩) none_eq⟩
+
+/--
+**Counted calls at the signatures give `CountedCallsRefine` (claim level 1).**
+
+For certified signatures (`CertifiedSignaturesAt`) whose other declarations of `P` that `functions`
+maps refine with counts at `headroom` (`given`, `GivenCountedAt`), and a call relation `R` of
+closed calls of `P` over `primitives.call` that is `CountedCallsOn … headrooms signatures`, the
+typed calls of `R` are `CountedCallsRefine` at `headroom` when `headrooms headroom` and
+`HeadroomFits headroom`: a call of the name of a signature is a counted run of its callee from
+`headroom + 0` to `headroom`; another call that `functions` maps is a primitive call
+(`Source.closedCall_cases`), a counted run by `primitiveRuns`, or a run of the body of a
+declaration of `P` without a signature under the closed calls, a counted run by `given` from the
+arguments that its C function takes, which are all the arguments when it has no void parameter
+(`CountedClightCallRun.allArguments`).
+-/
+theorem countedCallsRefine_of_countedCallsOn
+    (signed :
+      CertifiedSignaturesAt certified program runtime projectionIds P primitives functions counted
+        signatures)
+    {headroom : Nat}
+    (given :
+      GivenCountedAt program runtime projectionIds P primitives functions signatures headroom)
+    {R : Source.CallRel (Runtime.model primitives)}
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave name arguments state finalState result)
+    {headrooms : Nat → Prop}
+    (calls :
+      CountedCallsOn program runtime projectionIds { primitives with call := R } headrooms
+        signatures)
+    (admitted : headrooms headroom) (fits : HeadroomFits headroom) :
+    CountedCallsRefine program runtime projectionIds P functions headroom R := by
+  intro name arguments state finalState result typedCall function lookup
+  obtain ⟨typed, call⟩ := typedCall
+  cases signature_eq : signatures name with
+  | some signature =>
+      have cost := signed.cost_eq signature_eq
+      obtain ⟨reads, runs⟩ :=
+        calls signature_eq (typed _ (signed.member signature_eq) (signed.name_eq signature_eq))
+          call
+      rw [signed.functionLookup signature_eq] at lookup
+      cases lookup
+      have run := runs headroom admitted (by rw [cost, Nat.add_zero]; exact fits)
+      rw [cost, Nat.add_zero] at run
+      exact
+        ⟨reads,
+          (run.allArguments
+            (typed _ (signed.member signature_eq) (signed.name_eq signature_eq))
+            signature.callee.parameters_length).mono
+            (fun typedResult _ =>
+              ⟨_, signed.member signature_eq, signed.name_eq signature_eq, typedResult⟩)
+            (Nat.le_refl _) (Nat.le_refl _)⟩
+  | none =>
+      rcases Source.closedCall_cases (closed _ _ _ _ _ call) with
+        primitive | ⟨d, member, rfl, body, value, entryState, bodyState, bound, execution, rfl⟩
+      · exact signed.primitiveRuns headroom fits _ _ _ _ _ ⟨typed, primitive⟩ function lookup
+      · obtain ⟨length, refines⟩ := given d member body value signature_eq function lookup
+        exact
+          ⟨fun _ => rfl,
+            ((refines _ _ _ _ _ (typed d member rfl)
+              ((Source.bindParams_withCall (rt := Runtime.model primitives)
+                (Source.closedCall (rt := Runtime.model primitives) P primitives.call
+                  Source.Model.enter Source.Model.leave) _ _ _).trans bound)
+              execution).allArguments (typed d member rfl) length).mono
+              (fun typedResult _ => ⟨d, member, rfl, typedResult⟩) (Nat.le_refl _)
+              (Nat.le_refl _)⟩
+
+/--
+**Counted calls at the signatures give `CountedCallsRefineEntries` (claim level 1).**
+
+`countedCallsRefine_of_countedCallsOn` from the arguments that the C functions take: a call of
+the name of a signature is a counted run of its callee from the entries of the arguments at the
+parameters of its declaration that are not void, the declaration of `P` with that name; a call of
+another declaration of `P` that `functions` maps is a counted run from the same entries by
+`given`; another call that `functions` maps is a primitive call, a counted run from all the
+arguments by `primitiveRuns`, which are the arguments that the C function takes since the
+declarations of `P` with its name have no void parameter (`nonvoid`,
+`EntriesRun.of_declaredNonvoid`).
+-/
+theorem countedCallsRefineEntries_of_countedCallsOn
+    (signed :
+      CertifiedSignaturesAt certified program runtime projectionIds P primitives functions counted
+        signatures)
+    (nonvoid : DeclaredNonvoid P primitives.call)
+    {headrooms : Nat → Prop} {headroom : Nat}
+    (given :
+      GivenCountedAt program runtime projectionIds P primitives functions signatures headroom)
+    (admitted : headrooms headroom) (fits : HeadroomFits headroom)
+    {R : Source.CallRel (Runtime.model primitives)}
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+          Source.Model.leave name arguments state finalState result)
+    (calls :
+      CountedCallsOn program runtime projectionIds { primitives with call := R } headrooms
+        signatures) :
+    CountedCallsRefineEntries program runtime projectionIds P functions headroom R := by
+  intro name arguments state finalState result typedCall function lookup
+  obtain ⟨typed, call⟩ := typedCall
+  cases signature_eq : signatures name with
+  | some signature =>
+      have cost := signed.cost_eq signature_eq
+      obtain ⟨reads, runs⟩ :=
+        calls signature_eq (typed _ (signed.member signature_eq) (signed.name_eq signature_eq))
+          call
+      rw [signed.functionLookup signature_eq] at lookup
+      cases lookup
+      have run := runs headroom admitted (by rw [cost, Nat.add_zero]; exact fits)
+      rw [cost, Nat.add_zero] at run
+      exact
+        ⟨reads,
+          .inl ⟨_, signed.member signature_eq, signed.name_eq signature_eq,
+            run.mono
+              (fun typedResult _ =>
+                ⟨_, signed.member signature_eq, signed.name_eq signature_eq, typedResult⟩)
+              (Nat.le_refl _) (Nat.le_refl _)⟩⟩
+  | none =>
+      rcases Source.closedCall_cases (closed _ _ _ _ _ call) with
+        primitive | ⟨d, member, rfl, body, value, entryState, bodyState, bound, execution, rfl⟩
+      · obtain ⟨reads, run⟩ :=
+          signed.primitiveRuns headroom fits _ _ _ _ _ ⟨typed, primitive⟩ function lookup
+        exact ⟨reads, EntriesRun.of_declaredNonvoid (nonvoid _ _ _ _ _ primitive) run⟩
+      · obtain ⟨_, refines⟩ := given d member body value signature_eq function lookup
+        exact
+          ⟨fun _ => rfl,
+            .inl ⟨d, member, rfl,
+              (refines _ _ _ _ _ (typed d member rfl)
+                ((Source.bindParams_withCall (rt := Runtime.model primitives)
+                  (Source.closedCall (rt := Runtime.model primitives) P primitives.call
+                    Source.Model.enter Source.Model.leave) _ _ _).trans bound)
+                execution).mono
+                (fun typedResult _ => ⟨d, member, rfl, typedResult⟩) (Nat.le_refl _)
+                (Nat.le_refl _)⟩⟩
+
+/--
+**A module with certified signatures has counted bodies (claim level 1).**
+
+For certified signatures (`CertifiedSignaturesAt … counted`) whose other declarations of `P` that
+`functions` maps refine with counts at every headroom of `headrooms` (`given`), the module `P` over
+`primitives` has counted bodies at `headrooms` for `signatures` (`CountedBodiesOn`), whose
+headrooms are `0` when `counted = true` (`atZero`): under a call relation `R` of closed calls that
+is `CountedCallsOn … headrooms`, its typed calls are `CountedCallsRefine` at every admitted
+headroom with room (`countedCallsRefine_of_countedCallsOn`), and `CountedCallsRefineEntries` when
+the primitive calls at the names of declarations of `P` are at declarations without void
+parameters (`nonvoid`, `countedCallsRefineEntries_of_countedCallsOn`), so the certified body of
+each signature has a counted simulation from that headroom to itself
+(`CalleeBodyReadyWith.countedReturnRecursive`), a `CountedBodyOn`
+(`CountedBodyOn.of_countedReturnRecursive`).
+-/
+theorem countedBodiesOn
+    (signed :
+      CertifiedSignaturesAt certified program runtime projectionIds P primitives functions counted
+        signatures)
+    (nonvoid : DeclaredNonvoid P primitives.call)
+    (headrooms : Nat → Prop)
+    (given :
+      ∀ headroom, headrooms headroom →
+        GivenCountedAt program runtime projectionIds P primitives functions signatures headroom)
+    (atZero : counted = true → ∀ headroom, headrooms headroom → headroom = 0) :
+    CountedBodiesOn program runtime projectionIds primitives P headrooms signatures where
+  declaration_eq := signed.declaration_eq
+  primitive := signed.primitive
+  body R closed calls _ signature signature_eq :=
+    CountedBodyOn.of_countedReturnRecursive fun _ _ headroom admitted fits _ _ _ _ _ => by
+      rw [signed.cost_eq signature_eq, Nat.add_zero] at fits ⊢
+      obtain ⟨guardCalls, keeps, checked⟩ :
+          ∃ guardCalls, (counted = true → primitives.KeepsCountedAt guardCalls) ∧
+            (counted = true →
+              Runtime.setsGuarded guardCalls [] [] signature.callee.code = true) := by
+        cases counted
+        · exact ⟨true, fun allowed => absurd allowed Bool.false_ne_true,
+            fun allowed => absurd allowed Bool.false_ne_true⟩
+        · obtain ⟨guardCalls, keeps, checked⟩ := signed.guarded rfl
+          exact ⟨guardCalls, fun _ => keeps, fun _ => checked signature_eq⟩
+      exact
+        CalleeBodyReadyWith.countedReturnRecursive signed.checkedProgramInput
+          (signed.baseContext_eq signature_eq) closed
+          (signed.countedCallsRefine_of_countedCallsOn (given headroom admitted) closed calls
+            admitted fits)
+          (fun _ _ =>
+            signed.countedCallsRefineEntries_of_countedCallsOn nonvoid (given headroom admitted)
+              admitted fits closed calls)
+          fits
+          (Nat.le_refl _) (fun counted_eq => atZero counted_eq headroom admitted)
+          (signed.ready signature_eq) (calls := guardCalls)
+          (fun allowed => (keeps allowed).closedCall closed) checked
+          signature.callee.returnTypesReady (statics := ⟨[], fun _ => .tagged 0⟩)
+          (value := fun _ => .tagged 0)
+          (fun _ member => nomatch member) (fun member => nomatch member)
+          (fun _ member => nomatch member) (fun _ member => nomatch member)
+          (fun _ member => nomatch member)
+
+/--
+**The closed calls of a module of certified and given members refine with counts (claim
+level 1).**
+
+For certified signatures (`CertifiedSignaturesAt … counted`) whose other declarations of `P` that
+`functions` maps refine with counts at `headroom` under the closed calls (`given`,
+`GivenCountedAt`), the typed closed calls of `P` over `primitives.call` (`Source.closedCall`) are
+`CountedCallsRefine` at `headroom` when `HeadroomFits headroom`, and at headroom `0` when
+`counted = true` (`atZero`), when the primitive calls at the names of declarations of `P` are at
+declarations without void parameters (`nonvoid`): the knot `CountedBodiesOn.countedCalls` (by
+`Source.closedCall_induction`) on `countedBodiesOn` at the single headroom `headroom`, then
+`countedCallsRefine_of_countedCallsOn`. A caller is certified this way from the refinements of
+its callees, given with the counts at both ends. No floor is assumed on the counts of the caller's
+heap: at headroom `0` the entry asks `CountsReady 0`, where a full count saturates to
+`RefCount.stuck`.
+-/
+theorem countedCallsRefine
+    (signed :
+      CertifiedSignaturesAt certified program runtime projectionIds P primitives functions counted
+        signatures)
+    (nonvoid : DeclaredNonvoid P primitives.call) {headroom : Nat}
+    (given :
+      GivenCountedAt program runtime projectionIds P primitives functions signatures headroom)
+    (fits : HeadroomFits headroom) (atZero : counted = true → headroom = 0) :
+    CountedCallsRefine program runtime projectionIds P functions headroom
+      (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+        Source.Model.leave) :=
+  signed.countedCallsRefine_of_countedCallsOn given (fun _ _ _ _ _ call => call)
+    (signed.countedBodiesOn nonvoid (· = headroom) (fun _ admitted => admitted ▸ given)
+      fun counted_eq _ admitted => admitted.trans (atZero counted_eq)).countedCalls rfl fits
+
+/--
+**The closed calls of a module of certified and given members refine from their entries (claim
+level 1).**
+
+`countedCallsRefine` from the arguments that the C functions take: for certified signatures whose
+other mapped declarations of `P` refine with counts at `headroom` (`given`), the typed closed calls
+of `P` over `primitives.call` are `CountedCallsRefineEntries` at `headroom` when
+`HeadroomFits headroom`, and at headroom `0` when `counted = true` (`atZero`), when the primitive
+calls at the names of declarations of `P` are at declarations without void parameters
+(`nonvoid`), by the same knot and `countedCallsRefineEntries_of_countedCallsOn`.
+-/
+theorem countedCallsRefineEntries
+    (signed :
+      CertifiedSignaturesAt certified program runtime projectionIds P primitives functions counted
+        signatures)
+    (nonvoid : DeclaredNonvoid P primitives.call) {headroom : Nat}
+    (given :
+      GivenCountedAt program runtime projectionIds P primitives functions signatures headroom)
+    (fits : HeadroomFits headroom) (atZero : counted = true → headroom = 0) :
+    CountedCallsRefineEntries program runtime projectionIds P functions headroom
+      (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
+        Source.Model.leave) :=
+  signed.countedCallsRefineEntries_of_countedCallsOn nonvoid (headrooms := (· = headroom)) given
+    rfl fits (fun _ _ _ _ _ call => call)
+    (signed.countedBodiesOn nonvoid (· = headroom) (fun _ admitted => admitted ▸ given)
+      fun counted_eq _ admitted => admitted.trans (atZero counted_eq)).countedCalls
+
+end CertifiedSignaturesAt
+
 namespace ReadySignaturesAt
 
 variable
@@ -1373,7 +1853,7 @@ Let no primitive call answer the name of a declaration of `P` (`primitive`), and
 primitive calls be `CountedCallsRefine` at every headroom with `HeadroomFits` (`primitiveRuns`).
 Then the signatures that map the name of each declaration of `P` that `functions` maps to a callee
 of it at cost `0`, and no other name, are ready (`ReadySignaturesAt … counted`), by
-`CallSignature.exists_of_callees` at those declarations. The declarations of `P` whose names
+`CertifiedSignaturesAt.exists_of_chosen` at those declarations. The declarations of `P` whose names
 `functions` does not map are the callees of other routes. No claim level: the interface holds.
 -/
 theorem exists_of_mapped
@@ -1398,39 +1878,13 @@ theorem exists_of_mapped
       by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ∃ signatures,
       ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
-        signatures := by
-  have mapped : ∀ {d}, d ∈ P.filter (fun d => (functions d.name).isSome) ↔
-      d ∈ P ∧ functions d.name ≠ none := by
-    intro d
-    simp only [List.mem_filter, Option.isSome_iff_ne_none]
-  obtain ⟨signatures, facts, unnamed, named⟩ :=
-    CallSignature.exists_of_callees
-      (fun callee => CalleeBodyReadyAt certified program runtime projectionIds P primitives
-        functions callee counted [] callee.code)
-      (fun d mem => callees d (mapped.1 mem).1 (mapped.1 mem).2)
-      ((List.Sublist.map (fun d : Decl .impure => d.name) List.filter_sublist).nodup nodup)
-  exact ⟨signatures,
-    { checkedProgramInput := checkedProgramInput
-      cost_eq := fun some_eq => (facts some_eq).1
-      member := fun some_eq => (mapped.1 (facts some_eq).2.1).1
-      name_eq := fun some_eq => (facts some_eq).2.2.1
-      declaration_eq := fun _ _ some_eq d mem named =>
-        Source.eq_of_mem_of_name_eq nodup mem (mapped.1 (facts some_eq).2.1).1
-          (named.trans (facts some_eq).2.2.1.symm)
-      functionLookup := fun some_eq => (facts some_eq).2.2.2.2.1
-      baseContext_eq := fun some_eq => (facts some_eq).2.2.2.2.2.1
-      ready := fun some_eq => (facts some_eq).2.2.2.2.2.2
-      primitive := fun name arguments state finalState result call =>
-        unnamed name fun d mem =>
-          primitive name arguments state finalState result call d (mapped.1 mem).1
-      unmapped := fun d mem _ _ none_eq =>
-        Classical.byContradiction fun some => named d (mapped.2 ⟨mem, some⟩) none_eq
-      primitiveRuns := primitiveRuns
-      guarded := fun allowed =>
-        let ⟨calls, keeps, checked⟩ := guarded allowed
-        ⟨calls, keeps, fun {_ signature} some_eq =>
-          checked _ (mapped.1 (facts some_eq).2.1).1 (mapped.1 (facts some_eq).2.1).2 _
-            signature.callee.value⟩ }⟩
+        signatures :=
+  let ⟨signatures, signed, unchosen⟩ :=
+    CertifiedSignaturesAt.exists_of_chosen checkedProgramInput (fun d => functions d.name ≠ none)
+      callees nodup primitive primitiveRuns guarded
+  ⟨signatures,
+    { signed with
+      unmapped := fun d mem _ _ none_eq => Classical.byContradiction (unchosen d mem none_eq) }⟩
 
 /--
 **A module whose declarations have certified callees has ready signatures.**
@@ -1473,14 +1927,30 @@ theorem exists_of_callees
     fun allowed => ⟨true, keeps allowed, fun d mem _ => guarded allowed d mem⟩
 
 /--
+**Ready signatures leave no member to give (no claim level).**
+
+For ready signatures (`ReadySignaturesAt`), `functions` maps no declaration of `P` with a body and
+no signature (`unmapped`), so `GivenCountedAt` holds at every headroom: the knot of
+`CertifiedSignaturesAt` needs no given member.
+-/
+theorem givenCountedAt
+    (readies :
+      ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
+        signatures)
+    (headroom : Nat) :
+    GivenCountedAt program runtime projectionIds P primitives functions signatures headroom :=
+  fun d member body value none_eq _ lookup => by
+    rw [readies.unmapped d member body value none_eq] at lookup
+    cases lookup
+
+/--
 **Counted calls at the signatures give `CountedCallsRefine` (claim level 1).**
 
-For ready signatures (`ReadySignaturesAt`) and a call relation `R` of closed calls of `P` over
-`primitives.call` that is `CountedCallsOn … headrooms signatures`, the typed calls of `R` are
-`CountedCallsRefine` at every headroom of `headrooms` with `HeadroomFits headroom`: a call of the
-name of a signature is a counted run of its callee from `headroom + 0` to `headroom`; another call
-that `functions` maps is a primitive call (`Source.closedCall_cases`, `unmapped`), a counted run by
-`primitiveRuns`.
+`CertifiedSignaturesAt.countedCallsRefine_of_countedCallsOn` for ready signatures
+(`ReadySignaturesAt`), which leave no member to give (`givenCountedAt`): for a call relation `R` of
+closed calls of `P` over `primitives.call` that is `CountedCallsOn … headrooms signatures`, the
+typed calls of `R` are `CountedCallsRefine` at every headroom of `headrooms` with
+`HeadroomFits headroom`.
 -/
 theorem countedCallsRefine_of_countedCallsOn
     (readies :
@@ -1496,43 +1966,16 @@ theorem countedCallsRefine_of_countedCallsOn
       CountedCallsOn program runtime projectionIds { primitives with call := R } headrooms
         signatures)
     {headroom : Nat} (admitted : headrooms headroom) (fits : HeadroomFits headroom) :
-    CountedCallsRefine program runtime projectionIds P functions headroom R := by
-  intro name arguments state finalState result typedCall function lookup
-  obtain ⟨typed, call⟩ := typedCall
-  cases signature_eq : signatures name with
-  | some signature =>
-      have cost := readies.cost_eq signature_eq
-      obtain ⟨reads, runs⟩ :=
-        calls signature_eq (typed _ (readies.member signature_eq) (readies.name_eq signature_eq))
-          call
-      rw [readies.functionLookup signature_eq] at lookup
-      cases lookup
-      have run := runs headroom admitted (by rw [cost, Nat.add_zero]; exact fits)
-      rw [cost, Nat.add_zero] at run
-      exact
-        ⟨reads,
-          (run.allArguments
-            (typed _ (readies.member signature_eq) (readies.name_eq signature_eq))
-            signature.callee.parameters_length).mono
-            (fun typedResult _ =>
-              ⟨_, readies.member signature_eq, readies.name_eq signature_eq, typedResult⟩)
-            (Nat.le_refl _) (Nat.le_refl _)⟩
-  | none =>
-      rcases Source.closedCall_cases (closed _ _ _ _ _ call) with
-        primitive | ⟨d, member, rfl, body, value, _⟩
-      · exact readies.primitiveRuns headroom fits _ _ _ _ _ ⟨typed, primitive⟩ function lookup
-      · rw [readies.unmapped d member body value signature_eq] at lookup
-        cases lookup
+    CountedCallsRefine program runtime projectionIds P functions headroom R :=
+  readies.toCertifiedSignaturesAt.countedCallsRefine_of_countedCallsOn
+    (readies.givenCountedAt headroom) closed calls admitted fits
 
 /--
 **Counted calls at the signatures give `CountedCallsRefineEntries` (claim level 1).**
 
-`countedCallsRefine_of_countedCallsOn` from the arguments that the C functions take: a call of
-the name of a signature is a counted run of its callee from the entries of the arguments at the
-parameters of its declaration that are not void, the declaration of `P` with that name; another
-call that `functions` maps is a primitive call, a counted run from all the arguments by
-`primitiveRuns`, which are the arguments that the C function takes since the declarations of `P`
-with its name have no void parameter (`nonvoid`, `EntriesRun.of_declaredNonvoid`).
+`CertifiedSignaturesAt.countedCallsRefineEntries_of_countedCallsOn` for ready signatures
+(`givenCountedAt`), when the primitive calls at the names of declarations of `P` are at
+declarations without void parameters (`nonvoid`).
 -/
 theorem countedCallsRefineEntries_of_countedCallsOn
     (readies :
@@ -1549,48 +1992,17 @@ theorem countedCallsRefineEntries_of_countedCallsOn
     (calls :
       CountedCallsOn program runtime projectionIds { primitives with call := R } headrooms
         signatures) :
-    CountedCallsRefineEntries program runtime projectionIds P functions headroom R := by
-  intro name arguments state finalState result typedCall function lookup
-  obtain ⟨typed, call⟩ := typedCall
-  cases signature_eq : signatures name with
-  | some signature =>
-      have cost := readies.cost_eq signature_eq
-      obtain ⟨reads, runs⟩ :=
-        calls signature_eq (typed _ (readies.member signature_eq) (readies.name_eq signature_eq))
-          call
-      rw [readies.functionLookup signature_eq] at lookup
-      cases lookup
-      have run := runs headroom admitted (by rw [cost, Nat.add_zero]; exact fits)
-      rw [cost, Nat.add_zero] at run
-      exact
-        ⟨reads,
-          .inl ⟨_, readies.member signature_eq, readies.name_eq signature_eq,
-            run.mono
-              (fun typedResult _ =>
-                ⟨_, readies.member signature_eq, readies.name_eq signature_eq, typedResult⟩)
-              (Nat.le_refl _) (Nat.le_refl _)⟩⟩
-  | none =>
-      rcases Source.closedCall_cases (closed _ _ _ _ _ call) with
-        primitive | ⟨d, member, rfl, body, value, _⟩
-      · obtain ⟨reads, run⟩ :=
-          readies.primitiveRuns headroom fits _ _ _ _ _ ⟨typed, primitive⟩ function lookup
-        exact ⟨reads, EntriesRun.of_declaredNonvoid (nonvoid _ _ _ _ _ primitive) run⟩
-      · rw [readies.unmapped d member body value signature_eq] at lookup
-        cases lookup
+    CountedCallsRefineEntries program runtime projectionIds P functions headroom R :=
+  readies.toCertifiedSignaturesAt.countedCallsRefineEntries_of_countedCallsOn nonvoid
+    (readies.givenCountedAt headroom) admitted fits closed calls
 
 /--
 **A module with ready signatures has counted bodies (claim level 1).**
 
-For ready signatures (`ReadySignaturesAt … counted`), the module `P` over `primitives` has counted
-bodies at every headroom set `headrooms` for `signatures` (`CountedBodiesOn`), whose headrooms
-are `0` when `counted = true` (`atZero`): under a call relation `R` of closed calls that is
-`CountedCallsOn … headrooms`, its typed calls are `CountedCallsRefine` at every admitted headroom
-with room (`countedCallsRefine_of_countedCallsOn`), and `CountedCallsRefineEntries` when the
-primitive calls at the names of declarations of `P` are at declarations without void parameters
-(`nonvoid`, `countedCallsRefineEntries_of_countedCallsOn`), so the certified body of each signature
-has a counted simulation from that headroom to itself
-(`CalleeBodyReadyWith.countedReturnRecursive`), a `CountedBodyOn`
-(`CountedBodyOn.of_countedReturnRecursive`).
+`CertifiedSignaturesAt.countedBodiesOn` for ready signatures (`givenCountedAt`): the module `P`
+over `primitives` has counted bodies at every headroom set `headrooms` for `signatures`
+(`CountedBodiesOn`), whose headrooms are `0` when `counted = true` (`atZero`), when the primitive
+calls at the names of declarations of `P` are at declarations without void parameters (`nonvoid`).
 -/
 theorem countedBodiesOn
     (readies :
@@ -1599,48 +2011,18 @@ theorem countedBodiesOn
     (nonvoid : DeclaredNonvoid P primitives.call)
     (headrooms : Nat → Prop)
     (atZero : counted = true → ∀ headroom, headrooms headroom → headroom = 0) :
-    CountedBodiesOn program runtime projectionIds primitives P headrooms signatures where
-  declaration_eq := readies.declaration_eq
-  primitive := readies.primitive
-  body R closed calls _ signature signature_eq :=
-    CountedBodyOn.of_countedReturnRecursive fun _ _ headroom admitted fits _ _ _ _ _ => by
-      rw [readies.cost_eq signature_eq, Nat.add_zero] at fits ⊢
-      obtain ⟨guardCalls, keeps, checked⟩ :
-          ∃ guardCalls, (counted = true → primitives.KeepsCountedAt guardCalls) ∧
-            (counted = true →
-              Runtime.setsGuarded guardCalls [] [] signature.callee.code = true) := by
-        cases counted
-        · exact ⟨true, fun allowed => absurd allowed Bool.false_ne_true,
-            fun allowed => absurd allowed Bool.false_ne_true⟩
-        · obtain ⟨guardCalls, keeps, checked⟩ := readies.guarded rfl
-          exact ⟨guardCalls, fun _ => keeps, fun _ => checked signature_eq⟩
-      exact
-        CalleeBodyReadyWith.countedReturnRecursive readies.checkedProgramInput
-          (readies.baseContext_eq signature_eq) closed
-          (readies.countedCallsRefine_of_countedCallsOn closed calls admitted fits)
-          (fun _ _ =>
-            readies.countedCallsRefineEntries_of_countedCallsOn nonvoid admitted fits closed calls)
-          fits
-          (Nat.le_refl _) (fun counted_eq => atZero counted_eq headroom admitted)
-          (readies.ready signature_eq) (calls := guardCalls)
-          (fun allowed => (keeps allowed).closedCall closed) checked
-          signature.callee.returnTypesReady (statics := ⟨[], fun _ => .tagged 0⟩)
-          (value := fun _ => .tagged 0)
-          (fun _ member => nomatch member) (fun member => nomatch member)
-          (fun _ member => nomatch member) (fun _ member => nomatch member)
-          (fun _ member => nomatch member)
+    CountedBodiesOn program runtime projectionIds primitives P headrooms signatures :=
+  readies.toCertifiedSignaturesAt.countedBodiesOn nonvoid headrooms
+    (fun headroom _ => readies.givenCountedAt headroom) atZero
 
 /--
 **The closed calls of a module with ready signatures refine with counts (claim level 1).**
 
-For ready signatures (`ReadySignaturesAt … counted`), the typed closed calls of `P` over
-`primitives.call` (`Source.closedCall`) are `CountedCallsRefine` at every headroom with
-`HeadroomFits headroom`, headroom `0` included, and at headroom `0` when `counted = true`
-(`atZero`), when the primitive calls at the names of declarations of `P` are at declarations
-without void parameters (`nonvoid`): the knot `CountedBodiesOn.countedCalls` (by
-`Source.closedCall_induction`) on `countedBodiesOn` at the single headroom `headroom`, then
-`countedCallsRefine_of_countedCallsOn`. No floor is assumed on the counts of the caller's heap: at
-headroom `0` the entry asks `CountsReady 0`, where a full count saturates to `RefCount.stuck`.
+`CertifiedSignaturesAt.countedCallsRefine` for ready signatures (`givenCountedAt`): the typed
+closed calls of `P` over `primitives.call` (`Source.closedCall`) are `CountedCallsRefine` at every
+headroom with `HeadroomFits headroom`, headroom `0` included, and at headroom `0` when
+`counted = true` (`atZero`), when the primitive calls at the names of declarations of `P` are at
+declarations without void parameters (`nonvoid`).
 -/
 theorem countedCallsRefine
     (readies :
@@ -1651,18 +2033,17 @@ theorem countedCallsRefine
     CountedCallsRefine program runtime projectionIds P functions headroom
       (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
         Source.Model.leave) :=
-  readies.countedCallsRefine_of_countedCallsOn (fun _ _ _ _ _ call => call)
-    (readies.countedBodiesOn nonvoid (· = headroom) fun counted_eq _ admitted =>
-      admitted.trans (atZero counted_eq)).countedCalls rfl fits
+  readies.toCertifiedSignaturesAt.countedCallsRefine nonvoid (readies.givenCountedAt headroom) fits
+    atZero
 
 /--
 **The closed calls of a module with ready signatures refine from their entries (claim level 1).**
 
-`countedCallsRefine` from the arguments that the C functions take: for ready signatures, the typed
-closed calls of `P` over `primitives.call` are `CountedCallsRefineEntries` at every headroom with
-`HeadroomFits headroom`, and at headroom `0` when `counted = true` (`atZero`), when the primitive
-calls at the names of declarations of `P` are at declarations without void parameters (`nonvoid`),
-by the same knot and `countedCallsRefineEntries_of_countedCallsOn`.
+`CertifiedSignaturesAt.countedCallsRefineEntries` for ready signatures (`givenCountedAt`): the
+typed closed calls of `P` over `primitives.call` are `CountedCallsRefineEntries` at every headroom
+with `HeadroomFits headroom`, and at headroom `0` when `counted = true` (`atZero`), when the
+primitive calls at the names of declarations of `P` are at declarations without void parameters
+(`nonvoid`).
 -/
 theorem countedCallsRefineEntries
     (readies :
@@ -1673,10 +2054,8 @@ theorem countedCallsRefineEntries
     CountedCallsRefineEntries program runtime projectionIds P functions headroom
       (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
         Source.Model.leave) :=
-  readies.countedCallsRefineEntries_of_countedCallsOn nonvoid (headrooms := (· = headroom)) rfl
-    fits (fun _ _ _ _ _ call => call)
-    (readies.countedBodiesOn nonvoid (· = headroom) fun counted_eq _ admitted =>
-      admitted.trans (atZero counted_eq)).countedCalls
+  readies.toCertifiedSignaturesAt.countedCallsRefineEntries nonvoid
+    (readies.givenCountedAt headroom) fits atZero
 
 end ReadySignaturesAt
 

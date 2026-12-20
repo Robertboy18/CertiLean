@@ -196,8 +196,10 @@ theorem SynchronousReleaseStep.absent {closures bigs : Bool} {worklist worklist'
       obtain ⟨found, foundLookup, counted⟩ := ready _ (.root (List.mem_cons_self ..))
       have same := Option.some.inj (lookup.symm.trans foundLookup)
       subst same
-      rcases counted with uncounted | ⟨_, _, cascades, _⟩
+      rcases counted with uncounted | stuck | ⟨_, _, cascades, _⟩
       · rw [uncounted] at final
+        cases final
+      · rw [stuck] at final
         cases final
       · intro member
         rcases List.mem_append.mp member with field | later

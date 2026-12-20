@@ -825,13 +825,8 @@ theorem OwnedBigReady.countedReturnRecursiveOn
   | increment includes header directTarget small source extraIncrement _ nextRecursive =>
       exact LocatedEntryRelation.countedIncRecursiveWith includes checkedProgramInput header
         directTarget functionNames small
-        (fun holds read step fits =>
-          ⟨holds.1.increment source read
-              (fun address object _ _ lookup counted => by
-                have room := fits address object lookup
-                rw [counted] at room
-                exact room)
-              step,
+        (fun holds read step _ =>
+          ⟨holds.1.increment source read step,
             (step.keepsBigBelow.dropsBig ⟨holds.1.2.1, holds.2⟩).2⟩)
         extraIncrement nextRecursive
 

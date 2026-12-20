@@ -38,22 +38,22 @@ symbol. This works for arrays, constructors and static pointer results. -/
 theorem Effect.of_stores {program : Clight.ProgramInput} {slot cell : Block}
     {m stored walked published released : Memory.State} {target : Value}
     (store : m.store .int64 slot 0 target = some stored)
-    (walk : MarkRun program [target] stored [] walked)
+    (walk : MarkPersistentMemoryRun program [target] stored [] walked)
     (publish : walked.store .int32 cell 0 (.int 1) = some published)
     (release : published.store .int32 cell 4 (.int 0) = some released) :
     Effect program slot cell m released := by
   constructor
   · exact (Memory.State.preservesReadOnlyBlocks_store store).trans
-      ((markReadOnly walk.effect).trans ((Memory.State.preservesReadOnlyBlocks_store publish).trans
+      ((markReadOnly walk.markPersistentMemory).trans ((Memory.State.preservesReadOnlyBlocks_store publish).trans
         (Memory.State.preservesReadOnlyBlocks_store release)))
   · rw [Memory.State.nextBlock_store release, Memory.State.nextBlock_store publish,
-      frontier_eq walk.effect, Memory.State.nextBlock_store store]
+      frontier_eq walk.markPersistentMemory, Memory.State.nextBlock_store store]
   · intro id b symbol c i
     rw [Memory.State.validAccess_store release, Memory.State.validAccess_store publish,
-      ← (walk.effect.agreesAt symbol).validAccess, Memory.State.validAccess_store store]
+      ← (walk.markPersistentMemory.agreesAt symbol).validAccess, Memory.State.validAccess_store store]
   · intro id b symbol bs bc
     exact (Memory.State.store_agreesAt_of_ne bs store).trans
-      ((walk.effect.agreesAt symbol).trans ((Memory.State.store_agreesAt_of_ne bc publish).trans
+      ((walk.markPersistentMemory.agreesAt symbol).trans ((Memory.State.store_agreesAt_of_ne bc publish).trans
         (Memory.State.store_agreesAt_of_ne bc release)))
 
 open TaggedPublication (globals)

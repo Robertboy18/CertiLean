@@ -101,10 +101,17 @@ def doc (ns f refinesName cellsName : Name) (atClaim : Bool) : String :=
     program, has no parameter and {runs}, from `{scope}.<c>.certified.computes` of \
     the call route). A call refinement from that memory, not the startup of the program."
 
-/-- `attempt`, the addition of a claim of the once cells of `f`, with half of the heartbeats left:
-its result, or `none` with the environment of before when it throws (a closed term with no
-meaning, an initializer that the call route rejects, a rejection by the kernel). -/
-def bounded {α : Type} (f : Name) (attempt : TermElabM α) : TermElabM (Option α) := do
+/-- `attempt`, the addition of a claim of the once cells of `f` or a reading of its form, with half
+of the heartbeats left, `scale` times over for an attempt that certifies `scale - 1` initializers of
+its own, and at most three quarters of them, so that the decision that runs it keeps a quarter for
+its own steps: its result, or `none` with the environment of before when it throws anything but an
+interrupt (a closed term with no meaning, an initializer that the call route rejects, a rejection by
+the kernel, the end of its heartbeats), or when fewer than two heartbeats are left. A reading of the
+form of a claim (`onceArguments?`, `reachedArguments?`, `NestedCells.nestedClosure?`) runs as an
+attempt of its own at `scale := 2`, with three quarters of the heartbeats left, before the attempt
+of the claim, whose share is then computed from the heartbeats left after the reading. -/
+def bounded {α : Type} (f : Name) (attempt : TermElabM α) (scale : Nat := 1) :
+    TermElabM (Option α) := do
   let env ← getEnv
   let now ← IO.getNumHeartbeats
   let ctx ← readThe Core.Context
@@ -113,7 +120,10 @@ def bounded {α : Type} (f : Name) (attempt : TermElabM α) : TermElabM (Option 
   if ctx.maxHeartbeats != 0 && ctx.maxHeartbeats - used < 2 then return none
   let halved (ctx : Core.Context) : Core.Context :=
     if ctx.maxHeartbeats == 0 then ctx
-    else { ctx with initHeartbeats := now, maxHeartbeats := (ctx.maxHeartbeats - used) / 2 }
+    else
+      let rest := ctx.maxHeartbeats - used
+      { ctx with
+        initHeartbeats := now, maxHeartbeats := min (scale * (rest / 2)) (rest - rest / 4) }
   tryCatchRuntimeEx (some <$> withTheReader Core.Context halved attempt) fun e => do
     setEnv env
     if e.isInterrupt then throw e
@@ -134,9 +144,9 @@ at the runtime map of the claim (`ContractLayer.extend (base ghost) ghost` at th
 `MpzGhost.withWord entry entryHeap`), where the call route takes the initializers with the
 contracts they call (`WarmModule.closedCells` with `runtime?`), as that of a small `Int` literal
 under the LP64 header. Its name with the kernel's heartbeats; nothing when `refines` has another
-form, or when, at both maps, a closed term has no meaning, the call route rejects an initializer
-or the kernel rejects the claim (with half of the heartbeats left at each, and the environment of
-before then).
+form or when its form cannot be read within three quarters of the heartbeats left, or when, at
+both maps, a closed term has no meaning, the call route rejects an initializer or the kernel
+rejects the claim (with half of the heartbeats left at each, and the environment of before then).
 -/
 def add (hooks : Module.Hooks) (context : Module.Context) (reads : List Once.Read)
     (inputE : Expr) : TermElabM (Array (Name × Nat)) := do
@@ -145,7 +155,7 @@ def add (hooks : Module.Hooks) (context : Module.Context) (reads : List Once.Rea
   let closedName := ns ++ `refines_initial_closed
   if reads.isEmpty then return #[]
   let some info := (← getEnv).find? refinesName | return #[]
-  let some kept ← onceArguments? info.type | return #[]
+  let some (some kept) ← bounded context.f (onceArguments? info.type) (scale := 2) | return #[]
   let (baseE, idsE, declarationsE, functionE, declarationE, codeE) :=
     (kept[0]!, kept[1]!, kept[2]!, kept[3]!, kept[4]!, kept[5]!)
   if (← getEnv).contains closedName then
@@ -261,6 +271,34 @@ def countedDoc (ns f reachedName cellsName : Name) : String :=
     (`EndToEnd.OnceInitRefinesAt`, from `{ns ++ `initAt}.<c>.certified.computes` of the call \
     route). A call refinement from that memory, not the startup of the program."
 
+/-- The proof of `CountedCellInitialRuns` at the arguments `kept` of the claim `reachedName`
+(`reachedArguments?`) of a declaration of the input `inputE` that reads the ground statics
+`statics` (with the strings `strings`) and the once cells of the list literal `cellsValue` with the
+value map `valueE`, its chunks `chunkE` and the proofs `targetsE` and `typedE` of
+`WarmModule.cellFacts`: `CountedStaticReachedRuns.cellInitialRuns`, with the kernel's decision
+that the slot and cell identifiers are distinct and its checks of the statics and the cells
+(`Eq.refl true`). -/
+def cellInitialProof (statics : Array (Name × String)) (strings : List (Name × String))
+    (inputE : Expr) (kept : Array Expr) (reachedName : Name)
+    (cellsValue valueE chunkE targetsE typedE : Expr) : MetaM Expr := do
+  let checked := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let staticsE := kept[6]!
+  let tableE := mkApp2 (mkConst ``Eq.refl [Level.one]) (← inferType staticsE) staticsE
+  let leading := #[inputE, staticsE, toExpr statics.toList, tableE, checked, toExpr strings,
+    checked, kept[5]!, checked, cellsValue, valueE, chunkE]
+  let theoremName := ``CountedStaticReachedRuns.cellInitialRuns
+  let theoremType ← inferType (mkConst theoremName)
+  let .forallE _ fitsType _ _ ← Meta.instantiateForall theoremType leading
+    | throwError "unexpected statement of {theoremName}"
+  let fits ← WarmModule.chunkFits fitsType
+  let .forallE _ distinctType _ _ ←
+      Meta.instantiateForall theoremType (leading ++ #[fits, checked])
+    | throwError "unexpected statement of {theoremName}"
+  let distinct ← mkDecideProof distinctType
+  return mkAppN (mkConst theoremName)
+    (leading ++ #[fits, checked, distinct, checked, targetsE, typedE, kept[1]!, kept[2]!,
+      kept[3]!, kept[4]!, kept[8]!, kept[9]!, kept[10]!, kept[11]!, mkConst reachedName])
+
 /--
 The claim `f.certified.refines_initial_cells` of the contract module route for the declaration of
 `context.f` with checked drops whose members read the ground statics `statics` (names and C names,
@@ -272,7 +310,8 @@ decision that the slot and cell identifiers are distinct and its checks of the s
 cells (`Eq.refl true`), paired with `CellsInitializedAt` at that map (the initializers run at the
 runtime interfaces of the claim, whose contracts they call). Its name with the kernel's
 heartbeats; nothing when
-`refines_reached` is missing or has another form, or when `bounded` fails.
+`refines_reached` is missing or has another form, or when `bounded` fails (at the reading of that
+form or at the claim).
 -/
 def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List Once.Read)
     (statics : Array (Name × String)) (strings : List (Name × String)) (inputE : Expr) :
@@ -284,7 +323,7 @@ def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List O
   let some info := (← getEnv).find? reachedName
     | trace[CertiLean.kernel] "no closed cells claim of {context.f}: no {reachedName}"
       return #[]
-  let some kept ← reachedArguments? info.type
+  let some (some kept) ← bounded context.f (reachedArguments? info.type) (scale := 2)
     | trace[CertiLean.kernel] "no closed cells claim of {context.f}: {reachedName} has \
         another form"
       return #[]
@@ -296,24 +335,8 @@ def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List O
     let cellsValue ← Once.cellsE reads
     let cells ← WarmModule.closedCells context ns reads inputE programE cellsValue
       (runtime? := some kept[1]!)
-    let checked := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
-    let staticsE := kept[6]!
-    let tableE := mkApp2 (mkConst ``Eq.refl [Level.one]) (← inferType staticsE) staticsE
-    let leading := #[inputE, staticsE, toExpr statics.toList, tableE, checked, toExpr strings,
-      checked, kept[5]!, checked, cellsValue, cells.valueE, cells.chunkE]
-    let theoremName := ``CountedStaticReachedRuns.cellInitialRuns
-    let theoremType ← inferType (mkConst theoremName)
-    let .forallE _ fitsType _ _ ← Meta.instantiateForall theoremType leading
-      | throwError "unexpected statement of {theoremName}"
-    let fits ← WarmModule.chunkFits fitsType
-    let .forallE _ distinctType _ _ ←
-        Meta.instantiateForall theoremType (leading ++ #[fits, checked])
-      | throwError "unexpected statement of {theoremName}"
-    let distinct ← mkDecideProof distinctType
-    let initialProof := mkAppN (mkConst theoremName)
-      (leading ++ #[fits, checked, distinct, checked, cells.targetsE, cells.typedE, kept[1]!,
-        kept[2]!, kept[3]!, kept[4]!, kept[8]!, kept[9]!, kept[10]!, kept[11]!,
-        mkConst reachedName])
+    let initialProof ← cellInitialProof statics strings inputE kept reachedName cellsValue
+      cells.valueE cells.chunkE cells.targetsE cells.typedE
     let arguments := #[programE] ++ kept.extract 1 7 ++ #[cellsValue, cells.initsE, cells.valueE] ++
       kept.extract 8 12
     let type := mkAppN (mkConst ``CountedClosedCellRuns) arguments

@@ -67,6 +67,17 @@ single class can cover several calls.
   imported call of `tagByte` and check its target. `certilean callTag with_imports` checks the caller with
   a recompiled `tagByte`. To check the original file with plain `certilean callTag`, integrate the
   external call into the body validator and search.
+  [`moduleCallRefinesAt_of_members`](../CertiLean/EndToEnd/Closing/Module.lean) certifies a caller from the
+  refinements of its callees. On `Init.Data.List.Basic`, `Init.Data.Array.Basic`, `Std.Data.DTreeMap.Basic`
+  and `Std.Data.ExtDTreeMap.Basic` (Dec 20), 141 of the 418 red functions are a single call of a `_redArg`
+  helper (56) or of another module's function (85). Every one of their 56 helpers and 51 of their 52 imported
+  callees has a nonpersistent increment or decrement, and the last builds a closure, so none of them has the
+  refinement at the dispatcher, whose claim fixes no count of a non-constructor object.
+  [`moduleCountedRefinesWith_of_members`](../CertiLean/EndToEnd/Closing/Counted.lean) certifies a caller
+  with the counts from callees that have counted bodies or come with their counted refinement under the
+  closed calls of the caller's module. None of these callees has a counted certificate yet. 25 of the 85
+  callers (the `!` operations) now link with the closed terms that their callee's module keeps private, and
+  stop at their callee, whose body applies the comparison closure and panics.
 - **Arithmetic and other externs.** `NatArith.lean` and `IntArith.lean` now certify `mulOf` on naturals and
   `negOf` on integers under runtime contracts. Extend the coverage of external calls and prove the
   remaining runtime contracts. Check the scope reported for callers that combine arithmetic with once reads.
@@ -80,6 +91,24 @@ single class can cover several calls.
   [call proof](../CertiLean/Tactic/Certify/ReadDrops.lean) works with either set of
   projection helpers. The next step is to derive the entry bound from the caller
   and narrow it to objects that the function can increment.
+  [The held-reference rule](../CertiLean/Runtime/RefCount/Held.lean) needs no headroom.
+  After an increment, a release of the old references never frees the object, because
+  a count without room saturates and a saturated object is never released.
+  [`ReleaseReady`](../CertiLean/Runtime/RefCount/ReleaseReady.lean), `SingleOrStuckHeap` and the
+  reach relation accept saturated objects, so the increment lemmas take no room. A decrement
+  of a saturated object takes the cold path of `lean_dec_ref` and leaves memory unchanged
+  ([`exists_decRefColdExecution_of_certificate`](../CertiLean/Simulation/Concrete/Heap/CountedDecCascade.lean)).
+  The [closure route](../CertiLean/EndToEnd/Closing/ClosureTailsHeader.lean) runs at room 0.
+  An increment keeps the counts in range at room 0 (`CountsFit.incrementZero`), so does every
+  application (`ApplicationsKeepRoom.zero`), and every state related to C memory has them
+  in range (`CountsFit.of_countsReady`). So its claims state neither
+  `SelfTailCallsFrom (HeapCountsFit k)` nor `ApplicationsKeepCounts`. These two premises do
+  not hold for all programs. `SelfTailCallsFrom (HeapCountsFit k)` ranges over every entry
+  heap, including one that holds an unrelated object whose count has less than `k` of room,
+  so it fails for every body whose self call is reachable. `ApplicationsKeepCounts` fails for
+  closures that add a reference to an existing object, such as `fun x => (x, x)`. The
+  [accumulator proof](../CertiLean/EndToEnd/Closing/ClosureAccumulator.lean) still states both,
+  because its source loop reserves room for the increments of an iteration.
 - **Recursive calls and closures.** `LineModuleWord.lean` now certifies `pickSome` via `CoveredEntryRefines`.
   [The wrapper route](../CertiLean/Tactic/Certify/ClosureForward.lean) checks the emitted
   call and return using the recursive helper's proof. It handles scalar switches in tree
@@ -109,12 +138,12 @@ single class can cover several calls.
   connects the prefix, the checked member call and its continuation. It applies
   automatically to the eight linked `Std.Time` callers. It requires warm cells,
   ready counts and a well-formed heap image with unshared inputs.
-- **Array initialization.** [Fresh arrays](../CertiLean/Simulation/Concrete/Body/OnceArray.lean)
-  have count one and tag 246. The current persistence walk accepts a zero count or
-  a constructor tag below 244. [Clearing the count](../CertiLean/Tactic/Certify/ArrayPersistent.lean)
+- **Array initialization.** The [persistence walk](../CertiLean/Simulation/Concrete/Body/OnceMark.lean)
+  marks constructors, closures, arrays, scalar arrays, strings and big numbers.
+  [Clearing the count](../CertiLean/Tactic/Certify/ArrayPersistent.lean)
   preserves the array fields, slots and permissions. The same module proves that the
   array traversal reads exactly the occupied slots and pushes related elements in
-  runtime order. The [chain proof](../CertiLean/EndToEnd/Closing/Pack/Chain.lean)
+  runtime order, and that a fresh empty array is marked in one step. The [chain proof](../CertiLean/EndToEnd/Closing/Pack/Chain.lean)
   starts in the program’s initial memory. It follows a constructor initializer,
   subsequent constructor builds and array pushes through their publication stores,
   then checks the getter in the resulting memory. Each stage can read one earlier
@@ -170,12 +199,11 @@ single class can cover several calls.
   outer constructors from the recorded layouts. Neither construction covers arbitrary shared
   heaps. [Forwarding wrappers](../CertiLean/EndToEnd/Closing/ClosureForwardRoots.lean) derive
   ownership and count bounds from the forwarded roots in a reached heap. The recursive
-  [spine](../CertiLean/EndToEnd/Closing/SpineLayout.lean) follows only the selected fields.
+  [spine](../CertiLean/EndToEnd/Closing/ClosureRootsReached.lean) follows only the selected fields.
   For loops with a callback before every recursive call, the
-  [restart check](../CertiLean/EndToEnd/Closing/ClosureRestartRoom.lean) can derive
-  the required count bounds from the callback's postcondition. The generated
-  `refines_restart` records the bound. Other loops still require a proof about
-  the counts at recursive calls.
+  [restart check](../CertiLean/EndToEnd/Closing/ClosureRestartRoom.lean) derives
+  `SelfTailCallsFrom (HeapCountsFit k)` from a postcondition of the callbacks
+  (`SelfTailCallsFrom.of_applicationRoom`). The closure route at room 0 does not need it.
 - **Residual holes by tactic.** When the validator search leaves holes, `certilean f by tac` can close them. A
   first test with a nonempty hole list closed this way would be nice.
 - **Mutual inductive types.** Copy whole mutual blocks into the certifying environment, so functions over mutual types

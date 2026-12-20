@@ -74,8 +74,9 @@ example : ¬ CompCert.V318.Concrete.Runtime.DecrementKept ⟨`x⟩ cascadeState 
   obtain ⟨object, lookup, kind⟩ := keptFields 1 (by simp)
   rw [innerLookup] at lookup
   cases lookup
-  rcases kind with uncounted | ⟨references, single, below⟩
+  rcases kind with uncounted | stuck | ⟨references, single, below⟩
   · simp [cascadeInner] at uncounted
+  · simp [cascadeInner] at stuck
   · simp only [cascadeInner, RefCount.singleThreaded.injEq] at single
     subst single
     simp at below
@@ -111,8 +112,9 @@ example : ¬ CompCert.V318.Concrete.Runtime.DecrementKept ⟨`x⟩ parentChildSt
       parentChildState.heap 1 = some ⟨⟨.singleThreaded 1, 0, 0⟩, .constructor [] [] []⟩ := rfl
   rw [childLookup] at lookup
   cases lookup
-  rcases kind with uncounted | ⟨references, single, below⟩
+  rcases kind with uncounted | stuck | ⟨references, single, below⟩
   · simp at uncounted
+  · simp at stuck
   · simp only [RefCount.singleThreaded.injEq] at single
     subst single
     simp at below

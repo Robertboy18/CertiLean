@@ -86,12 +86,11 @@ an extra root, preserving release readiness even if two fields alias. -/
 theorem step (h : Retaining x arity i drops s) {v obj : Runtime.Value} {check : Bool}
     (distinct : x.name ≠ y.name) (read : s.read x = some obj)
     (projection : ObjectProjection i obj s s v)
-    (inc : Increment v 1 check false (s.write y v) t)
-    (fits : CountsFit 1 (s.write y v)) :
+    (inc : Increment v 1 check false (s.write y v) t) :
     Retaining x arity (i+1) drops t := by
   obtain ⟨p, info, fields, roots, found, len, pre, root, ready, bounded, big⟩ := h
   cases Option.some.inj (read.symm.trans found)
-  have kept := pre.stepOfFit projection inc ready (.root root) fits
+  have kept := pre.stepOfReady projection inc ready (.root root)
   have parent : t.read x = some (.heap p) := by
     rw [inc.preserves_read, State.read_write_of_name_ne _ _ _ _ distinct, found]
   cases projection with
@@ -109,14 +108,9 @@ theorem step (h : Retaining x arity i drops s) {v obj : Runtime.Value} {check : 
     | taggedChecked => exact ⟨p, info, fields, roots, parent, len, kept, root, ready', later⟩
     | @heap obj child _ _ _ lookup =>
       have reached : Reaches (s.write y (.heap child)) roots child :=
-        .field (.root root) pre.lookup rfl rfl (List.mem_of_getElem? field)
-      refine ⟨p, info, fields, _, parent, len, kept, ?_, ready'.increment (count := 1)
-        reached lookup ?_, later⟩
-      · exact List.mem_append_right _ root
-      · intro n single
-        have room := fits child obj lookup
-        rw [single] at room
-        exact room
+        .field (.root root) pre.lookup (.inr ⟨_, rfl⟩) rfl (List.mem_of_getElem? field)
+      exact ⟨p, info, fields, _, parent, len, kept, List.mem_append_right _ root,
+        ready'.increment (count := 1) reached lookup, later⟩
 
 end Retaining
 
@@ -212,10 +206,10 @@ theorem BodyModule.retainedProjectionIncWithBase
   refine LocatedEntryRelation.countedIncRecursiveWith (certified := certified)
     (headroom := headroom) (nextFact := post) includes checkedProgramInput header
     directTarget functionNames (by decide) ?_ extraKeeps (nextRecursive nextChecked)
-  rintro _ _ _ ⟨s, obj, v, h, read, projection, rfl⟩ readValue inc fits
+  rintro _ _ _ ⟨s, obj, v, h, read, projection, rfl⟩ readValue inc _
   rw [State.read_write, ite_eq_left rfl] at readValue
   cases Option.some.inj readValue
-  exact transport (h.step fresh read projection inc fits)
+  exact transport (h.step fresh read projection inc)
 
 /-- Specialization to the primitives used for checking the body. -/
 theorem BodyModule.retainedProjectionInc

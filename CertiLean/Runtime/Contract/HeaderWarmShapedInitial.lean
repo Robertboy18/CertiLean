@@ -31,6 +31,9 @@ Runtime/Contract/HeaderWarmShapedGround.lean.
   caller world, memory and source state, with no premise about that world.
 * `OnceStatics.warm_of_coldStores`: storing the value of each cold once cell of a table into its
   slot and the state 1 into its cell makes the table warm and leaves every other block unchanged.
+* `OnceStatics.warm_of_coldObjectStores`: allocating a fresh non-constructor object (a string, a
+  big number) for each cold once cell of a table and storing its pointer into the slot makes the
+  table warm in a world related to a source state holding the objects.
 * `HeaderWarmShapedCellInitialRuns`, `HeaderContractWarmShapedCallRefines.cellInitialRuns`: the
   run from the entry world at the initial memory with the values of a table of once cells stored,
   for a table that passes `OnceStatics.cellsDefinedCheck`, and the claim with no ground statics.
@@ -170,6 +173,123 @@ theorem readBack_of_isObject {allocation : BlockAllocation} {value : SourceValue
     Memory.decode (slotChunk value) (Memory.encode (slotChunk value) target) = target := by
   rw [slotChunk_of_isObject isObject]
   exact decode_encode_int64_of_object related.representation isObject
+
+/-- A table that is cold at the values `value` is cold at every values `other` with the same slot
+chunks at its cells: a cold cell reads no stored value, only the writable slot of its chunk. -/
+theorem ColdOrWarm.ofSlotChunk {input : Clight.ProgramInput} {reserved : Block → Prop}
+    {allocation : BlockAllocation} {memory : Memory.State}
+    {cells : List (Name × Clight.Ident × Clight.Ident)} {value other : Name → SourceValue}
+    (cold : (OnceStatics.mk cells value).ColdOrWarm input (fun _ => none) reserved allocation
+      memory)
+    (same : ∀ entry ∈ cells, slotChunk (other entry.1) = slotChunk (value entry.1)) :
+    (OnceStatics.mk cells other).ColdOrWarm input (fun _ => none) reserved allocation memory := by
+  intro entry member
+  obtain ⟨slot, cell, slotSymbol, slotReserved, cellSymbol, cellReserved, unlocked,
+    coldCase | ⟨_, _, filled, _⟩⟩ := cold entry member
+  · obtain ⟨empty, apart, state, slotWritable, cellWritable⟩ := coldCase
+    refine ⟨slot, cell, slotSymbol, slotReserved, cellSymbol, cellReserved, unlocked,
+      .inl ⟨empty, apart, state, ?_, cellWritable⟩⟩
+    change memory.validAccess (slotChunk (other entry.1)) slot 0 .writable = true
+    rw [same entry member]
+    exact slotWritable
+  · cases filled
+
+/-- For every list `placed` of objects with their source addresses and blocks whose objects are
+those of the names of the table `cells` (`objectOf`), some values give each cell the source address
+of an entry of `placed` holding the object of its name. -/
+theorem exists_placedValues {α : Type} (objectOf : Name → CertiLean.Runtime.HeapObject) :
+    ∀ (cells : List (Name × α))
+      (placed : List (CertiLean.Runtime.HeapObject × SourceAddress × Block)),
+      placed.map Prod.fst = cells.map (fun entry => objectOf entry.1) →
+      ∃ stored : Name → SourceValue, ∀ entry ∈ cells, ∃ object ∈ placed,
+        object.1 = objectOf entry.1 ∧ stored entry.1 = .heap object.2.1
+  | [], _, _ => ⟨fun _ => .tagged 0, fun _ member => nomatch member⟩
+  | _ :: _, [], objects => nomatch objects
+  | first :: rest, object :: placed, objects => by
+    simp only [List.map_cons, List.cons.injEq] at objects
+    obtain ⟨stored, holds⟩ := exists_placedValues objectOf rest placed objects.2
+    refine ⟨fun name => if name = first.1 then .heap object.2.1 else stored name, ?_⟩
+    intro entry member
+    by_cases same : entry.1 = first.1
+    · exact ⟨object, List.mem_cons_self, by rw [same]; exact objects.1, by simp [same]⟩
+    · rcases List.mem_cons.mp member with rfl | member
+      · exact absurd rfl same
+      · obtain ⟨other, otherMember, otherObject, otherStored⟩ := holds entry member
+        exact ⟨other, List.mem_cons_of_mem _ otherMember, otherObject, by simp [same, otherStored]⟩
+
+/--
+**Storing fresh non-constructor objects into cold once cells makes them warm.** For a table cold
+in `memory` at values with the 64-bit slot chunk of an object (`int64`), whose slot and cell
+identifiers are pairwise distinct (`distinct`), in a world related to the source state `source` at
+reserved blocks that are valid (`reservedValid`), and an object `objectOf` of each name of the
+table that is valid and no constructor: allocating the objects of the cells, one fresh block each
+(`AllocationStateRelation.allocateNonConstructorObjects`), gives a world related at the same
+reserved blocks that extends the allocation, a memory that preserves the existing blocks, and a
+source state that keeps every object of `source`, with values `stored` giving each cell the source
+address of its own object; storing the pointer of each cell's object into its slot and the state 1
+into its cell (`warm_of_coldStores`) then makes the table warm at the stored values, with the
+frontier of the memory with the objects and agreeing with it at every block that is no slot or cell
+block of the table. Every input, every world and every such table: the once cells of initializers
+that return a string or a big number.
+-/
+theorem warm_of_coldObjectStores {input : Clight.ProgramInput}
+    {ids : CertiLean.EmitC.ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
+    {allocation : BlockAllocation} {source : CertiLean.Runtime.State} {memory : Memory.State}
+    {cells : List (Name × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
+    (cold : (OnceStatics.mk cells value).ColdOrWarm input (fun _ => none) reserved allocation
+      memory)
+    (int64 : ∀ entry ∈ cells, slotChunk (value entry.1) = .int64)
+    (distinct : (cells.flatMap fun entry => [entry.2.1, entry.2.2]).Nodup)
+    (relation : AllocationStateRelation ids reserved allocation source memory)
+    (reservedValid : ∀ block, reserved block → memory.validBlock block)
+    (objectOf : Name → CertiLean.Runtime.HeapObject)
+    (valid : ∀ entry ∈ cells, (objectOf entry.1).Valid CertiLean.RuntimeLimits.lean64)
+    (nonConstructor : ∀ entry ∈ cells, ∀ objectFields usizeFields scalarBytes,
+      (objectOf entry.1).payload ≠ .constructor objectFields usizeFields scalarBytes) :
+    ∃ (finalAllocation : BlockAllocation) (finalSource : CertiLean.Runtime.State)
+      (objectMemory : Memory.State) (stored : Name → SourceValue),
+      AllocationStateRelation ids reserved finalAllocation finalSource objectMemory ∧
+      allocation.Extends finalAllocation ∧
+      memory.PreservesExistingBlocks objectMemory ∧
+      (∀ address object, source.heap address = some object →
+        finalSource.heap address = some object) ∧
+      (∀ entry ∈ cells, ∃ address, stored entry.1 = .heap address ∧
+        finalSource.heap address = some (objectOf entry.1)) ∧
+      ∃ warmMemory : Memory.State,
+        (OnceStatics.mk cells stored).Warm input reserved finalAllocation warmMemory ∧
+          warmMemory.nextBlock = objectMemory.nextBlock ∧
+          ∀ block, ¬ CellBlock input cells block → objectMemory.AgreesAt warmMemory block := by
+  obtain ⟨finalAllocation, finalSource, objectMemory, finalRelation, extension, preserves,
+      -, keeps, placed, placedObjects, placedRelated⟩ :=
+    relation.allocateNonConstructorObjects (cells.map fun entry => objectOf entry.1)
+      reservedValid
+      (fun object member => by
+        obtain ⟨entry, entryMember, rfl⟩ := List.mem_map.mp member
+        exact valid entry entryMember)
+      (fun object member => by
+        obtain ⟨entry, entryMember, rfl⟩ := List.mem_map.mp member
+        exact nonConstructor entry entryMember)
+  obtain ⟨stored, storedHeap⟩ := exists_placedValues objectOf cells placed placedObjects
+  have objectsCold :
+      (OnceStatics.mk cells stored).ColdOrWarm input (fun _ => none) reserved finalAllocation
+        objectMemory :=
+    (cold.ofSlotChunk fun entry member => by
+      obtain ⟨_, _, _, isHeap⟩ := storedHeap entry member
+      rw [isHeap, int64 entry member]
+      rfl).transport extension (preserves.preservesReservedBlocks reservedValid)
+  obtain ⟨warmMemory, warm, warmNext, agrees⟩ :=
+    warm_of_coldStores objectsCold distinct fun entry member => by
+      obtain ⟨object, objectMember, -, isHeap⟩ := storedHeap entry member
+      change ∃ target, EmbeddedValueRelation finalAllocation.embedding (stored entry.1) target ∧
+        Memory.decode (slotChunk (stored entry.1))
+          (Memory.encode (slotChunk (stored entry.1)) target) = target
+      rw [isHeap]
+      exact ⟨_, (placedRelated object objectMember).2,
+        readBack_of_isObject (placedRelated object objectMember).2 trivial⟩
+  refine ⟨finalAllocation, finalSource, objectMemory, stored, finalRelation, extension, preserves,
+    keeps, fun entry member => ?_, warmMemory, warm, warmNext, agrees⟩
+  obtain ⟨object, objectMember, isObject, isHeap⟩ := storedHeap entry member
+  exact ⟨object.2.1, isHeap, isObject ▸ (placedRelated object objectMember).1⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics
 

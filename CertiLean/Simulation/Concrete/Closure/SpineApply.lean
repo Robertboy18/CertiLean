@@ -14,16 +14,15 @@ applications `MatchedApplyClosure call`, from a premise on the calls of `call`, 
 relation:
 
 * `Increments.keepsPayloads`: increments keep every object, with its payload.
-* `ReachesWith.of_payloads`: a path survives into a single-threaded state that keeps the payload of
-  every object on it.
+* `ReachesWith.of_payloads`: a path survives into a state of single-threaded or saturated objects
+  that keeps the payload of every object on it.
 * `SynchronousRelease.keepsPayloads`: the release of the front of a ready worklist keeps the
   payload of every object that the rest reaches.
 * `MatchedApplyClosure.keepsFrameShapes`: calls that keep the payloads of what the further values
-  of the caller reach (`CallsKeepFrameShapes`) and take no object whose count has stopped
-  (`CallsTakeCounted`) meet `ApplicationsKeepFrameShapes`. An exclusive application erases its
-  closure, which no further value reaches, and runs the call on its fixed arguments; a shared one
-  increments the fixed arguments, runs the call with the closure among the further values and
-  decrements the closure, which stays allocated.
+  of the caller reach (`CallsKeepFrameShapes`) meet `ApplicationsKeepFrameShapes`. An exclusive
+  application erases its closure, which no further value reaches, and runs the call on its fixed
+  arguments; a shared one increments the fixed arguments, runs the call with the closure among the
+  further values and decrements the closure, which stays allocated.
 * `ReleasingWordCalls.keepsFrameShapes`: calls that release their arguments meet
   `CallsKeepFrameShapes`.
 * `SpineConstructors.applyClosure_erased`: the spine value of an owned local that an application of
@@ -54,11 +53,12 @@ theorem Increments.keepsPayloads {values : List Value} {state final : State}
         · exact ih (by simpa [State.replaceObject, Heap.insert, same] using lookup)
     | scalar => cases first
 
-/-- A path survives into a single-threaded state that keeps, at its address, the payload of every
-object that the worklist reaches there: by induction on the path, each holder is reached in the
-later state, so it stays a single-threaded object with the same fields. -/
+/-- A path survives into a state of single-threaded or saturated objects that keeps, at its
+address, the payload of every object that the worklist reaches there: by induction on the path,
+each holder is reached in the later state, so it stays a single-threaded or saturated object with
+the same fields. -/
 theorem ReachesWith.of_payloads {state later : State} {worklist : List Value} {address : Address}
-    (single : later.SingleThreadedHeap)
+    (single : later.SingleOrStuckHeap)
     (kept : ∀ holder object, Reaches later worklist holder → state.heap holder = some object →
       ∃ object', later.heap holder = some object' ∧ object'.payload = object.payload)
     (reaches : Reaches state worklist address) : Reaches later worklist address := by
@@ -66,12 +66,10 @@ theorem ReachesWith.of_payloads {state later : State} {worklist : List Value} {a
   | root member => exact .root member
   | field _ lookup _ payload member path =>
     obtain ⟨object', lookup', payload'⟩ := kept _ _ path lookup
-    obtain ⟨_, counted⟩ := single _ _ lookup'
-    exact .field path lookup' counted (payload'.trans payload) member
+    exact .field path lookup' (single _ _ lookup') (payload'.trans payload) member
   | closureField _ lookup _ payload member path =>
     obtain ⟨object', lookup', payload'⟩ := kept _ _ path lookup
-    obtain ⟨_, counted⟩ := single _ _ lookup'
-    exact .closureField path lookup' counted (payload'.trans payload) member
+    exact .closureField path lookup' (single _ _ lookup') (payload'.trans payload) member
   | arrayElement flag => cases flag
 
 /-- **A release keeps the payloads of what the rest of a ready worklist reaches.** A synchronous
@@ -124,7 +122,7 @@ decrements the closure, which stays allocated. -/
 theorem MatchedApplyClosure.keepsFrameShapes
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (calls : CallsKeepFrameShapes call) (counted : CallsTakeCounted call) :
+    (calls : CallsKeepFrameShapes call) :
     ApplicationsKeepFrameShapes (MatchedApplyClosure call) := by
   intro _ values state _ result applied rest ready target targetObject reaches lookup
   rcases applied with ⟨⟨address, object, function, fixedArgs, returnState, rfl, closureLookup, one,
@@ -157,14 +155,12 @@ theorem MatchedApplyClosure.keepsFrameShapes
       targetObject path lookup
     exact ⟨object', (CertiLean.Runtime.Heap.erase_other returnState.heap address target
       different).trans returned, samePayload⟩
-  · obtain ⟨references, single⟩ := ready.2.2.1 address object closureLookup
-    have reached : ∀ fixed, CertiLean.Runtime.Value.heap fixed ∈ fixedArgs →
+  · have reached : ∀ fixed, CertiLean.Runtime.Value.heap fixed ∈ fixedArgs →
         CertiLean.Runtime.Reaches state (.heap address :: values ++ rest) fixed :=
-      fun _ member => .closureField (.root (List.mem_cons_self ..)) closureLookup single payload
-        member
-    have incrementedReady := CertiLean.Runtime.ArgumentsReady.increments increments ready
-      reached fun fixed found member lookup' =>
-        counted called fixed found (List.mem_append_left _ member) lookup'
+      fun _ member => .closureField (.root (List.mem_cons_self ..)) closureLookup
+        (ready.2.2.1 address object closureLookup) payload member
+    have incrementedReady :=
+      CertiLean.Runtime.ArgumentsReady.increments increments ready reached
     have frame : CertiLean.Runtime.ArgumentsReady
         ((fixedArgs ++ values) ++ (.heap address :: rest)) incremented true :=
       incrementedReady.perm (List.perm_iff_count.mpr fun _ => by
@@ -196,7 +192,7 @@ theorem ReleasingWordCalls.keepsFrameShapes
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (releasing : ReleasingWordCalls call) : CallsKeepFrameShapes call := by
   intro _ _ state returnState _ called erased _ frame ready target targetObject reaches lookup
-  obtain ⟨-, release, -⟩ := releasing called
+  obtain ⟨release, -⟩ := releasing called
   cases erased with
   | none => exact (release.append frame).keepsPayloads ready reaches lookup
   | some address =>

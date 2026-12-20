@@ -1037,6 +1037,48 @@ def closureRootsScope : String :=
     allocations from the initial ones (ClosureRootsReached entry); under ArgumentsReady entry" ++
     closureReachedFitScope
 
+/-- The condition on the spine parameters under which the closure claims laid out from the initial
+memory run without `ParametersSpines entry` (`spineTreesScope`, `closureSpinesLine`), a hypothesis
+of the claim on the arguments, which the certificate does not prove, so that the report keeps the
+premise `ParametersSpines entry` (`claimForm?`): the argument
+of each spine parameter is the value of one of the laid-out trees that is a spine tree at the
+positions of its spine (`ParametersSpineTrees`, `CertiLean.Runtime.ArgumentTree.Spine`): a boxed
+scalar below `2 ^ 32`, or a constructor object whose fields at those positions, where it has them,
+are again spine trees. -/
+def spineTreesCondition : String :=
+  "the argument of each spine parameter is the value of one of those trees that is a boxed scalar \
+    below 2^32 or a constructor object whose fields at the spine positions, where present, are \
+    again such trees (ParametersSpineTrees)"
+
+/-- The start of `closureSpinesRootsScope` and `closureContractsSpinesLayoutScope`: the call runs
+without `ArgumentsReady entry` and `ParametersSpines entry` when the kept arguments are laid out as
+trees from the initial memory (`InitialLayout`) and the arguments of the spine parameters are spine
+trees among them (`spineTreesCondition`, `InitialLayout.parametersSpines`), from every memory
+reached from the initial memory with that source state (`ClosureEntryReached`). -/
+def spineTreesScope : String :=
+  s!", without ArgumentsReady entry and ParametersSpines entry when the kept arguments are laid \
+    out as trees of emitted constructor and closure allocations from the initial memory \
+    (InitialLayout) and {spineTreesCondition}, from every memory reached from the initial memory \
+    by emitted closure placements and constructor objects with that source state \
+    (ClosureEntryReached), "
+
+/-- The end of the runtime scope of `EndToEnd.ModuleEntryClosureSpinesRootsRefines`
+(`claimForm?`): `spineTreesScope` where `CountsFit entry` holds
+(`ModuleEntryClosureSpinesReachedRefines.rootsRefines`); otherwise, under
+`ParametersSpines entry`, `closureRootsScope`. -/
+def closureSpinesRootsScope : String :=
+  spineTreesScope ++ "where CountsFit entry holds; under ParametersSpines entry" ++
+    closureRootsScope
+
+/-- The end of the runtime scope of `EndToEnd.ModuleEntryClosureContractsLayoutRefines` with spine
+parameters (`claimForm?`): `spineTreesScope` at the entry world and heap of that memory, where
+`CountsFit entry` and `MpzTied caller` hold
+(`ModuleEntryClosureContractsReachedRefines.layoutRefines`); otherwise, under
+`ParametersSpines entry`, `closureContractsLayoutScope`. -/
+def closureContractsSpinesLayoutScope : String :=
+  spineTreesScope ++ "at the entry world and heap of that memory, where CountsFit entry and \
+    MpzTied caller hold; under ParametersSpines entry" ++ closureContractsLayoutScope
+
 /-- The runtime scope of `EndToEnd.IntArithCallRefines`, `IntArithOnceCallRefines`,
 `IntArithModuleCallRefines` and `IntArithOnceModuleCallRefines`, and of
 `ContractOnceClosedCellRuns` and `ContractOnceClosedCellRunsAt` over the `Int` arithmetic runtime
@@ -1163,6 +1205,27 @@ def contractReachedScope? (runtime : Expr) : Option String :=
       | _ => none
   | _ => none
 
+/-- The runtimes of a runtime map of the initializers of once cells (`Name → BlockAllocation → Heap →
+Runtime.Interface`, `NestedCells.nameMap`): under its binder of the name, `if c = n₁ then e₁ else …`
+gives each `eᵢ` and those of the rest, any other body itself. -/
+private partial def cellRuntimes (map : Expr) : List Expr :=
+  let rec body : Expr → Expr
+    | .lam _ _ inner _ => body inner
+    | .mdata _ inner => body inner
+    | other => other
+  let inner := body map
+  if inner.isAppOfArity ``ite 5 then inner.getArg! 3 :: cellRuntimes (inner.getArg! 4)
+  else [inner]
+
+/-- The scope of the runtimes of the initializers of a claim from the once cells stored
+(`EndToEnd.OnceNestedCellRuns`, `CountedNestedCellRuns`), at their runtime map `initRuntime`: the
+scope of each runtime of the map (`cellRuntimes`) as for a counted contract claim
+(`contractReachedScope?`), once each, after ", the initializers at "; `none` when a runtime has no
+such scope. -/
+def initializersScope? (initRuntime : Expr) : Option String := do
+  let scopes ← (cellRuntimes initRuntime).mapM contractReachedScope?
+  return ", the initializers at " ++ " and at ".intercalate scopes.eraseDups
+
 /-- The scope of the claim of a simple ground declaration (`ToClight.GroundRefines`): the static
 object graph of its global in the initial memory of the program, and every run of its body in the
 closed source semantics of the recording over the modeled externs. -/
@@ -1248,11 +1311,14 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   `ContractOnceShapedModuleCallRefinesOver.staticReachedRuns`); the scope of the counted contract
   claim at `runtime` (`contractReachedScope?`) then `staticReachedScope`. A runtime map or a premise
   of no such form is unclassified.
-- `CountedClosedCellRuns` at a runtime map `runtime` and a premise `pre` on the arguments (that
-  claim at a memory reached from an initial world with statics by the stores of the once cells,
-  where the tables are warm at the values the initializers of the cells return): the premises of
+- `CountedClosedCellRuns` and `CountedNestedCellRuns` at a runtime map `runtime` and a premise `pre`
+  on the arguments, the last one (that claim at a memory reached from an initial world with statics
+  by the stores of the once cells, where the tables are warm at the values the initializers of the
+  cells return, those that read cells included): the premises of
   `pre` as for `CountedStaticReachedRuns`, and no caller premise; the scope of the counted
-  contract claim at `runtime` (`contractReachedScope?`) then `cellsReachedScope`.
+  contract claim at `runtime` (`contractReachedScope?`) then `cellsReachedScope`, and for
+  `CountedNestedCellRuns` then the scopes of the runtimes of the initializers at its runtime map
+  `initRuntime`, the third argument (`initializersScope?`).
 - `ShapedCallRefines`, `ShapedModuleCallRefines`: `ParametersShaped entry`;
   `FieldShapedCallRefines` also `ParametersClaimed entry`; `CountedShapedCallRefines`,
   `CountedShapedModuleCallRefines` also `CountsReady entry`; `ScalarShapedCallRefines` also
@@ -1324,7 +1390,11 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   of all arguments, `ModuleEntryClosureContractsLayoutRefines.nilRun`); `<runtime>`, then
   `closureContractsLayoutScope`, which the report prints as the reached memories `InitialLayout`
   (`ReachedMemories.layout` with `MpzTied caller`), and the conditions of the first part at any
-  other memory.
+  other memory. With spines, `ParametersSpines entry` stays a premise: the run at the initial
+  layout takes instead the hypothesis that the arguments of the spine parameters are spine trees
+  of the layout (`ParametersSpineTrees`, from which `InitialLayout.parametersSpines` gives
+  `ParametersSpines entry`), a condition on the arguments that the certificate does not prove;
+  the scope is then `closureContractsSpinesLayoutScope`.
   `ModuleEntryClosureOwnedInitialRefines` (the run from every memory with the counts and the
   closure blocks back to one, and the initial memory of the program has a source state with both):
   those of `ModuleEntryClosureOwnedRefines`, as the caller still needs the counts and the closure
@@ -1355,7 +1425,12 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   memory (`InitialLayout.argumentsReady`); `<runtime>`, then `closureRootsScope`, with the run
   from kept arguments laid out by emitted allocations from the initial memory, which the report
   prints as the reached memories `InitialLayout` (`ReachedMemories.layout`), and the conditions of
-  the first part, the claim of `ModuleEntryClosureOwnedReachedRefines`, at any other memory.
+  the first part, the claim of `ModuleEntryClosureOwnedReachedRefines`, at any other memory; the
+  spine form with the premise `ParametersSpines entry`: its run at the initial layout takes instead
+  the hypothesis that the arguments of the spine parameters are spine trees of the layout
+  (`ParametersSpineTrees`, from which `InitialLayout.parametersSpines` gives
+  `ParametersSpines entry`), a condition on the arguments that the certificate does not prove,
+  with the scope `closureSpinesRootsScope`.
 - `Closing.Replicated.Runs` requires no caller resources. It runs the array, record and
   forwarding initializers and publishes each result before invoking the warm reader.
 - `Closing.TaggedPublication.Runs` checks two initializers and their publication stores from
@@ -1366,7 +1441,12 @@ interface of the statement (`every runtime interface` when the theorem binds it,
 - `GroundCallRefines`: `GroundStatics.Placed caller`; `StaticCallRefines`:
   `StaticValues.Placed caller`; `StaticCallRefinesAt`: `StaticValues.PlacedAt caller` (the global
   of each static holds a value of the IR type of the signature of its name); `OnceCallRefines`:
-  `OnceStatics.Warm caller`; `OnceInitialRefines` with no binder (the claim
+  `OnceStatics.Warm caller`; `OnceNestedCellRuns` (the claim `f.certified.refines_initial_cells`
+  of the once route, from the initial memory with the values of the cells stored, whose
+  initializers read other once cells, each run by its own claim): none; `<dispatcher>, from the
+  initial memory with each once cell holding the value its initializer computes from the cells it
+  reads`, then the scopes of the runtimes of the initializers at its runtime map `initRuntime`,
+  the third argument (`initializersScope?`); `OnceInitialRefines` with no binder (the claim
   `f.certified.refines_initial_closed` of the once route, from the initial memory of the program,
   where the once cells read are cold or warm, at the stored values of its closed terms): none;
   `EndToEnd.onceColdDispatcher, from the initial memory of the program` (with binders, the claim
@@ -1816,11 +1896,18 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         ⟨#[], scope ++ cellsReachedScope ++
           ", for all fresh constructor forests of the declared arity (FreshImage)", none⟩
   | `CertiLean.EndToEnd.CountedClosedCellRuns =>
-      match arguments[13]?.bind prePremises?, arguments[1]? with
+      match arguments.back?.bind prePremises?, arguments[1]? with
       | some premises, some runtime =>
           (contractReachedScope? runtime).map fun scope =>
             ⟨premises, scope ++ cellsReachedScope, none⟩
       | _, _ => none
+  | `CertiLean.EndToEnd.CountedNestedCellRuns =>
+      match arguments.back?.bind prePremises?, arguments[1]?, arguments[2]? with
+      | some premises, some runtime, some initRuntime => do
+          let scope ← contractReachedScope? runtime
+          let initializers ← initializersScope? initRuntime
+          return ⟨premises, scope ++ cellsReachedScope ++ initializers, none⟩
+      | _, _, _ => none
   | `CertiLean.EndToEnd.EntryCountedInitialRuns
   | `CertiLean.EndToEnd.ModuleEntryCountedInitialRunsWith =>
       initialForm body #["empty source heap at the entry"]
@@ -1912,8 +1999,12 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         runtimeText runtime ++ closureContractsReachedScope, none⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureContractsLayoutRefines =>
       arguments[1]?.map fun runtime =>
-        ⟨if arguments[12]?.any (emptyList env) then #[] else #["ParametersSpines entry"],
-          runtimeText runtime ++ closureContractsLayoutScope, some (.layout #["MpzTied caller"])⟩
+        if arguments[12]?.any (emptyList env) then
+          ⟨#[], runtimeText runtime ++ closureContractsLayoutScope,
+            some (.layout #["MpzTied caller"])⟩
+        else
+          ⟨#["ParametersSpines entry"], runtimeText runtime ++ closureContractsSpinesLayoutScope,
+            some (.layout #["MpzTied caller"])⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureOwnedInitialRefines =>
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "CountsFit entry",
           "CountsReady entry", "EmbeddedClosureHeapRelation caller"],
@@ -1949,7 +2040,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
           "roots of a heap reached by closure and constructor placements.", none⟩
   | `CertiLean.EndToEnd.AccumulatorWrapperRefines =>
       arguments[2]?.map fun runtime => ⟨#["ArgumentsReady on forwarded and retained values",
-        "CountsFit for the loop and continuation", "ParametersSpines on forwarded arguments"],
+        "CountsFit for the increments of one iteration", "ParametersSpines on forwarded arguments"],
         runtimeText runtime ++ " The loop returns an owned constructor. The caller may inspect " ++
           "its tag and retain a field under the joint ownership and count conditions.", none⟩
   | `CertiLean.EndToEnd.ScalarWrapperRefines =>
@@ -1962,7 +2053,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
           "ownership, spine and reference count conditions.", none⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureSpinesRootsRefines =>
       arguments[1]?.map fun runtime => ⟨#["ParametersSpines entry"],
-        runtimeText runtime ++ closureRootsScope, some .layout⟩
+        runtimeText runtime ++ closureSpinesRootsScope, some .layout⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureCountedReachedRefines =>
       arguments[1]?.map fun runtime => ⟨#[], runtimeText runtime ++ closureReachedScope, none⟩
   | `CertiLean.EndToEnd.GroundCallRefines => some ⟨#["GroundStatics.Placed caller"], dispatcher,
@@ -1994,6 +2085,10 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       some ⟨#[], s!"{dispatcher}, warm reader after the initializer returns an opaque static \
         pointer from program entry and the cell is published, excluding lock acquisition", none⟩
   | `CertiLean.EndToEnd.OnceCallRefines => some ⟨warm, dispatcher, none⟩
+  | `CertiLean.EndToEnd.OnceNestedCellRuns =>
+      (arguments[2]?.bind initializersScope?).map fun initializers =>
+        ⟨#[], s!"{dispatcher}, from the initial memory with each once cell holding the value its \
+          initializer computes from the cells it reads{initializers}", none⟩
   | `CertiLean.EndToEnd.OnceInitialRefines =>
       if type.consumeMData.isForall then none
       else some ⟨#[], "EndToEnd.onceColdDispatcher, from the initial memory of the program", none⟩
@@ -2328,21 +2423,18 @@ def generatedNames (f : Name) (kernelHeartbeats : Array (String × Nat)) : Array
   kernelHeartbeats.map fun (step, _) => f ++ `certified ++ step.toName
 
 /-- The named premises among the leading hypotheses of the statement `type`, which the head of its
-conclusion does not state: `SelfTailCallsFrom (HeapCountsFit <room>)` for the premise
-`Closing.SelfTailCallsFrom … (Closing.HeapCountsFit room)` of the claim of a self tail body at the
-closure cases (every run of the body makes its calls from heaps whose counts have the room `room`;
-`Closing.Input.CalleeEntryReady.headerEntryClosureTailsRefinesTo`), with `room` when the room is a
-numeral. -/
+conclusion does not state: `ApplicationsReturnConstructors`, and the two premises of the claim of
+a wrapper around an accumulator loop (`CaseWrapperRefines.accumulator`), `ApplicationsKeepCounts`
+(closure applications keep the counts in range) and `SelfTailCallsFrom (HeapCountsFit <room>)` for
+`Closing.SelfTailCallsFrom … (Closing.HeapCountsFit room)` (every run of the loop makes its calls
+from heaps whose counts have the room `room`), with `room` when the room is a numeral. -/
 def namedRunPremises (type : Expr) : Array String := Id.run do
   let mut premises := #[]
   let mut rest := type.consumeMData
   while true do
     let .forallE _ domain body _ := rest | break
     let domain := domain.consumeMData
-    -- The counted closure route pairs readiness with count preservation only
-    -- when the application has a remaining increment budget.
-    if domain.isAppOfArity ``And 2 &&
-        domain.appArg!.isAppOf ``CertiLean.CompCert.V318.Concrete.Runtime.ApplicationsKeepCounts then
+    if domain.isAppOf ``CertiLean.CompCert.V318.Concrete.Runtime.ApplicationsKeepCounts then
       premises := premises.push "ApplicationsKeepCounts"
     -- A branch on the object returned by an application needs a constructor
     -- result. Report the premise only when the checked statement contains it.
@@ -2531,13 +2623,29 @@ def closureRootsLine : String :=
     and from any other memory ArgumentsReady entry, CountsFit entry, CountsReady entry and \
     EmbeddedClosureHeapRelation caller do"
 
+/-- The line of the plain report under a certified function whose claim has the scope
+`closureSpinesRootsScope` or `closureContractsSpinesLayoutScope` (`initialLines`): the run at kept
+arguments laid out from the initial memory without `ParametersSpines entry` when the arguments of
+the spine parameters are spine trees among them, and where `ParametersSpines entry` stays a
+premise. -/
+def closureSpinesLine : String :=
+  s!"  spines: at kept arguments laid out from the initial memory (InitialLayout), the call runs \
+    without ParametersSpines entry when {spineTreesCondition} (InitialLayout.parametersSpines); at \
+    other kept arguments and from any other memory ParametersSpines entry stays a premise of the \
+    call"
+
 /-- The lines of the plain report under a certified function from the runtime scope `scope` of its
 claim (`claimScope`): `closureInitialLine` when the scope ends with `closureInitialScope`,
-`closureRootsLine` when it ends with `closureRootsScope` (which ends with `closureReachedFitScope`,
-so it is tested first), `closureReachedLine` when it ends with `closureReachedScope`,
-`closureReachedFitLine` when it ends with `closureReachedFitScope`, none otherwise. -/
+`closureRootsLine` and `closureSpinesLine` when it ends with `closureSpinesRootsScope`,
+`closureSpinesLine` when it ends with `closureContractsSpinesLayoutScope`, `closureRootsLine` when
+it ends with `closureRootsScope` (which ends with `closureReachedFitScope`, so it is tested first;
+`closureSpinesRootsScope` ends with it, so that one is tested before), `closureReachedLine` when it
+ends with `closureReachedScope`, `closureReachedFitLine` when it ends with
+`closureReachedFitScope`, none otherwise. -/
 def initialLines (scope : String) : Array String :=
   if scope.endsWith closureInitialScope then #[closureInitialLine]
+  else if scope.endsWith closureSpinesRootsScope then #[closureRootsLine, closureSpinesLine]
+  else if scope.endsWith closureContractsSpinesLayoutScope then #[closureSpinesLine]
   else if scope.endsWith closureRootsScope then #[closureRootsLine]
   else if scope.endsWith closureReachedScope then #[closureReachedLine]
   else if scope.endsWith closureReachedFitScope then #[closureReachedFitLine] else #[]

@@ -83,6 +83,17 @@ private partial def returnPath (loop owned borrowed tag : Expr) (room : Nat) (co
     | _ => throwError "unsupported binding on the accumulator path"
   | _ => throwError "unsupported accumulator path"
 
+/-- The largest sum of the increments `inc x n` on a path of the body `code`: the room one
+iteration spends before it returns or restarts. -/
+private partial def pathIncrements (code : Expr) : MetaM Nat := do
+  let head ← Body.kernelWhnf code
+  let mut most := 0
+  for next in ← tailsNext head do
+    most := max most (← pathIncrements next)
+  let (``Code.inc, #[_, _, n, _, _, _, _]) := head.getAppFnArgs | return most
+  let .lit (.natVal count) ← Body.kernelWhnf n | throwError "expected a literal increment"
+  return count + most
+
 /-- Find the loop parameter initialized by the scalar write. The source
 certificate checks the same position at every restart. -/
 private def accumulator (member init args : Expr) : MetaM Expr := do
@@ -95,40 +106,35 @@ private def accumulator (member init args : Expr) : MetaM Expr := do
     if (← tailsName x) == name then return ← mkAppM ``Param.fvarId #[p]
   throwError "no accumulator initialized by the caller"
 
-/-- Replace the source postcondition with the checked loop derivation and
-joint ownership at entry. Reserve the caller's budget across every restart. -/
+/-- Replace the source postcondition with the checked loop derivation and joint ownership at
+entry. The entry room covers the increments of every iteration (`pathIncrements`). The source
+loop adds two premises to the loop's (`xs`): applications that keep the counts in range
+(`ApplicationsKeepCounts`) and self tail calls from heaps with the entry room. -/
 def proveAccumulator (wrapper memberReady applications : Expr) (xs : Array Expr) : TermElabM Expr := do
   let type ← inferType wrapper
-  let #[init, _, _, _, globals, _, budget, _, member, args, _, _, _, _, _, room, _, apply] :=
+  let #[init, _, _, _, globals, _, _, _, member, args, _, _, _, _, _, _, _, apply] :=
       type.getAppArgs | throwError "expected case wrapper"
   let acc ← accumulator member init.getAppArgs[0]! args
   let decl ← mkAppM ``Closing.Input.declaration #[member]
   let body ← mkAppM ``Closing.Input.code #[member]
-  let total ← mkAppM ``Nat.add #[room, budget]
-  let .lit (.natVal entry) ← Body.kernelWhnf total | throwError "expected count room"
+  let entry ← pathIncrements body
   let restrict ← mkAppM ``Closing.SelfTailCallsFrom
     #[apply, globals, decl, body, mkApp (mkConst ``Closing.HeapCountsFit) (mkNatLit entry)]
-  -- Preserve the standard closure premise shape even when only the
-  -- continuation needs the count law.
-  withKeeps true true xs[0]! fun bundled? => do
-  let some bundled := bundled? | throwError "expected closure premises"
+  let keepsCounts := mkApp (mkConst ``ApplicationsKeepCounts)
+    (mkApp (mkConst ``MatchedApplyClosure) xs[0]!)
+  withLocalDeclD `counts keepsCounts fun counts => do
   withLocalDeclD `restart restrict fun more => do
-    let weaker := mkAppN (mkConst ``Closing.SelfTailCallsFrom.dropBudget)
-      #[apply, globals, decl, body, room, budget, more]
-    let keeps := mkProj ``And 0 bundled
-    let original := if (← inferType xs[5]!).isAppOf ``And then bundled else keeps
-    let inner := (wrapper.replaceFVar xs[9]! weaker).replaceFVar xs[5]! original
     let mut proof ← mkAppM ``CaseWrapperRefines.accumulator
-      #[inner, memberReady, applications, keeps, xs[7]!, mkProj ``And 1 bundled, more, acc]
-    for prove in #[mkDecideProof, mkDecideProof, kernelTrueEq "initial accumulator"] do
+      #[wrapper, memberReady, applications, xs[5]!, xs[7]!, counts, more, acc]
+    for prove in #[mkDecideProof, mkDecideProof, mkDecideProof, kernelTrueEq "initial accumulator"] do
       proof := mkApp proof (← prove (← inferType proof).bindingDomain!)
     let #[loop, owned, borrowed, tag, _, _] := (← inferType proof).bindingDomain!.getAppArgs
       | throwError "expected an accumulator path"
     let path ← returnPath loop owned borrowed tag entry body
-    mkLambdaFVars ((xs.set! 5 bundled).set! 9 more) (mkApp proof path)
+    mkLambdaFVars (xs ++ #[counts, more]) (mkApp proof path)
 
-/-- Reuse the checked wrapper theorem. Only the sum of the loop and
-continuation budgets has to be reduced to decide the count bound. -/
+/-- Reuse the checked wrapper theorem at its entry room, the literal that `proveAccumulator`
+computed (`pathIncrements`), which is reduced to decide the count bound. -/
 def accumulatorRoots? (wrapper : Expr) : MetaM (Option Expr) := do
   forallTelescope (← inferType wrapper) fun xs claim => do
     unless claim.isAppOfArity ``AccumulatorWrapperRefines 13 do return none

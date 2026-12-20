@@ -61,12 +61,12 @@ theorem ready : ReleaseReady start [.heap 0] true := by
     · next zero =>
         subst zero
         cases lookup
-        exact .inr ⟨1, rfl, .inr (.inl ⟨rfl, _, _, _, rfl, by decide⟩), by decide⟩
+        exact .inr (.inr ⟨1, rfl, .inr (.inl ⟨rfl, _, _, _, rfl, by decide⟩), by decide⟩)
     · split at lookup
       · next one =>
           subst one
           cases lookup
-          exact .inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩, by decide⟩
+          exact .inr (.inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩, by decide⟩)
       · cases lookup
 
 /-- Without closures the worklist of the closure is not `ReleaseReady`: the closure is counted. -/
@@ -75,9 +75,10 @@ theorem not_ready : ¬ ReleaseReady start [.heap 0] := by
   obtain ⟨object, lookup, counted⟩ := ready 0 (.root (List.mem_singleton_self _))
   simp only [start, ↓reduceIte, Option.some.injEq] at lookup
   subst lookup
-  rcases counted with uncounted | ⟨_, _, ⟨_, _, _, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ |
+  rcases counted with uncounted | stuck | ⟨_, _, ⟨_, _, _, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ |
       ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩, _⟩
   · cases uncounted
+  · cases stuck
   · cases payload
 
 /-- The closure is an `ArgumentsReady` argument with closures: the heap is below its frontier,
@@ -92,10 +93,10 @@ theorem argumentsReady : ArgumentsReady [.heap 0] start true := by
       · cases lookup
   · split at lookup
     · cases lookup
-      exact ⟨1, rfl⟩
+      exact .inr ⟨1, rfl⟩
     · split at lookup
       · cases lookup
-        exact ⟨1, rfl⟩
+        exact .inr ⟨1, rfl⟩
       · cases lookup
   · split at lookup
     · cases lookup

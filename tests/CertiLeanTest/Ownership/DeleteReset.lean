@@ -271,16 +271,18 @@ theorem fieldChain_not_decrementReady :
     obtain ⟨object, lookup, kind⟩ := keptFields 2 (by simp)
     rw [fieldChain_heap_two] at lookup
     cases lookup
-    rcases kind with uncounted | ⟨references, single, below⟩
+    rcases kind with uncounted | stuck | ⟨references, single, below⟩
     · simp [cell] at uncounted
+    · simp [cell] at stuck
     · simp only [cell, RefCount.singleThreaded.injEq] at single
       subst single
       simp at below
   · obtain ⟨_, object, lookup, kind⟩ := release 1 (.root (List.mem_singleton_self _))
     rw [fieldChain_heap_one] at lookup
     cases lookup
-    rcases kind with uncounted | ⟨references, single, _, bound⟩
+    rcases kind with uncounted | stuck | ⟨references, single, _, bound⟩
     · simp [middleCell] at uncounted
+    · simp [middleCell] at stuck
     · simp only [middleCell, RefCount.singleThreaded.injEq] at single
       subst single
       have edge := State.refsTo_le_heapRefsExcept (arrays := false) (cells := []) (address := 1)

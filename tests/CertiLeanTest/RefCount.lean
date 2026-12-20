@@ -1074,15 +1074,16 @@ example : KeptFields (state [.heap 1, .tagged 3] 2) [.heap 1, .tagged 3] := by
   simp only [List.mem_cons, Value.heap.injEq, reduceCtorEq, List.not_mem_nil, or_false]
     at member
   subst member
-  exact ⟨leaf 2, rfl, .inr ⟨2, rfl, by decide⟩⟩
+  exact ⟨leaf 2, rfl, .inr (.inr ⟨2, rfl, by decide⟩)⟩
 
 /-- Two fields naming the leaf of count 2: the second decrement frees it. -/
 example : ¬ KeptFields (state [.heap 1, .heap 1] 2) [.heap 1, .heap 1] := by
   intro kept
   obtain ⟨object, lookup, counted⟩ := kept 1 (List.mem_cons_self ..)
   obtain rfl : leaf 2 = object := Option.some.inj lookup
-  rcases counted with uncounted | ⟨references, single, below⟩
+  rcases counted with uncounted | stuck | ⟨references, single, below⟩
   · cases uncounted
+  · cases stuck
   · cases single
     exact absurd below (by decide)
 
@@ -1091,8 +1092,9 @@ example : ¬ KeptFields (state [.heap 1] 1) [.heap 1] := by
   intro kept
   obtain ⟨object, lookup, counted⟩ := kept 1 (List.mem_cons_self ..)
   obtain rfl : leaf 1 = object := Option.some.inj lookup
-  rcases counted with uncounted | ⟨references, single, below⟩
+  rcases counted with uncounted | stuck | ⟨references, single, below⟩
   · cases uncounted
+  · cases stuck
   · cases single
     exact absurd below (by decide)
 

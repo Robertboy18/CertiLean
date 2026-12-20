@@ -459,7 +459,7 @@ theorem exists_cascadeDrops
             exact notPending (equal ▸ member)
           obtain ⟨⟨rc, count, encodes⟩, _, writable⟩ := counts _ _ fieldLookup
           have fieldValid := relation.runtime.heapBlockValid fieldLookup
-          rcases counted with uncounted | ⟨references, fieldSingle, _, bound⟩
+          rcases counted with uncounted | stuck | ⟨references, fieldSingle, _, bound⟩
           · rw [uncounted] at encodes
             subst encodes
             obtain ⟨later, dropped, laterPending, drops, laterRelation, laterCounts, keeps, agree,
@@ -481,6 +481,27 @@ theorem exists_cascadeDrops
                   .next (by rw [← preservation.load valid]; exact load) fresh
                     (.neverFreed (count.of_preservesExistingBlocks fieldValid preservation)
                       (by decide) (by decide) (by decide))
+                    innerFieldDrops, rest⟩⟩
+          · rw [stuck] at encodes
+            obtain ⟨notAbove, notOne, -, frozen⟩ :=
+              CertiLean.Runtime.RcModel.isDropStopped_frozen encodes
+            obtain ⟨later, dropped, laterPending, drops, laterRelation, laterCounts, keeps, agree,
+                frame, laterLookup, laterAvoids, reads, live, laterReady, laterSingle, run,
+                innerDrops⟩ :=
+              exists_cascadeDrops cascades released tail tailEq relation closureHeap
+                counts lookup ready.tail single
+            exact ⟨later, dropped, laterPending,
+              .next load fresh (.neverFreed count notAbove notOne frozen) drops,
+              laterRelation, laterCounts, keeps, agree, frame, laterLookup, laterAvoids, reads,
+              live, laterReady, laterSingle,
+              fun final finalRun =>
+                .tail (.step (List.Perm.refl _) (.stuck erasedLookup stuck)) (run final finalRun),
+              fun inner preservation =>
+                let ⟨innerDropped, innerFieldDrops, rest⟩ := innerDrops inner preservation
+                ⟨innerDropped,
+                  .next (by rw [← preservation.load valid]; exact load) fresh
+                    (.neverFreed (count.of_preservesExistingBlocks fieldValid preservation)
+                      notAbove notOne frozen)
                     innerFieldDrops, rest⟩⟩
           · rw [fieldSingle] at encodes
             rw [List.cons_append, List.count_cons] at bound
@@ -687,9 +708,11 @@ theorem exists_cascade
       obtain ⟨_, found, foundLookup, counted⟩ := ready address (.root (List.mem_cons_self ..))
       obtain rfl : object = found := Option.some.inj (lookup.symm.trans foundLookup)
       have cascades : object.payload.Cascades closures bigs scalars := by
-        rcases counted with uncounted | ⟨_, _, cascades, _⟩
+        rcases counted with uncounted | stuck | ⟨_, _, cascades, _⟩
         · rw [objectSingle] at uncounted
           cases uncounted
+        · rw [objectSingle] at stuck
+          cases stuck
         · exact cascades
       obtain ⟨children, released⟩ :
           ∃ children, object.payload.synchronousChildren? = some children := by

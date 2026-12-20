@@ -124,8 +124,8 @@ theorem ClosureEntryReached.room_fits {room : Nat} (fits : Nat.blt room (2 ^ 31 
 
 /-- **Reached source states are single-threaded and below their frontier.** Every source state
 reached from the initial memory by emitted closure placements and constructor objects
-(`ClosureEntryReached`) has only single-threaded objects (`State.SingleThreadedHeap`), all below its
-frontier (`State.HeapBelowNext`). For every program and code map. -/
+(`ClosureEntryReached`) has only single-threaded objects, all below its frontier, so it meets
+`State.SingleThreadedHeap` and `State.HeapBelowNext`. For every program and code map. -/
 theorem ClosureEntryReached.singleThreaded_below {program : CheckedProgram}
     {code : Name → Value} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory : Memory.State} (reached : ClosureEntryReached program code allocation state memory) :

@@ -19,7 +19,8 @@ that premise is proved (`InitialLayout.argumentsReady`):
   run of the body that meets the tag, sharing, spine and typing premises on its arguments and
   whose kept arguments are the values of such a layout, the call from every memory reached with
   the source state of that layout (`ClosureContractsReachedRun`), with no premise on the kept
-  arguments;
+  arguments, and the same call with no spine premise when the argument of each spine parameter is
+  the value of a spine tree of that layout (`ParametersSpineTrees`);
 * `ModuleEntryClosureContractsReachedRefines.layoutRefines`: the claim at reached memories gives
   it, for every program, runtime map, function and body;
 * `ModuleEntryClosureContractsLayoutRefines.nilRun`: with no spine parameter the run at a layout
@@ -43,7 +44,9 @@ with contract calls at reached memories (`ModuleEntryClosureContractsReachedRefi
 every source run of `body` that meets the tag, sharing, spine and typing premises on its arguments
 and whose kept arguments are the values of a layout of argument trees that fit from the program's
 initial memory (`InitialLayout`), the Clight call of `function` from every memory reached with the
-source state of that layout (`ClosureContractsReachedRun`), with no premise on the kept arguments.
+source state of that layout (`ClosureContractsReachedRun`), with no premise on the kept arguments;
+and the same call with no spine premise when the argument of each spine parameter is the value of a
+spine tree of that layout (`ParametersSpineTrees`).
 -/
 def ModuleEntryClosureContractsLayoutRefines (program : CheckedProgram)
     (runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface)
@@ -56,7 +59,7 @@ def ModuleEntryClosureContractsLayoutRefines (program : CheckedProgram)
         CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) : Prop :=
   ModuleEntryClosureContractsReachedRefines program runtime projectionIds globals P function
       declaration body code keep tagged shared spines room closures applyClosure ∧
-    ∀ (trees : List CertiLean.Runtime.ArgumentTree), (∀ tree ∈ trees, tree.Fits closures) →
+    (∀ (trees : List CertiLean.Runtime.ArgumentTree), (∀ tree ∈ trees, tree.Fits closures) →
     ∀ state values, InitialLayout program trees state values →
     ∀ arguments entryState result bodyState,
       keptArguments keep declaration.params.toList arguments = values →
@@ -65,6 +68,27 @@ def ModuleEntryClosureContractsLayoutRefines (program : CheckedProgram)
       CertiLean.Runtime.SharedValues (keptArguments shared declaration.params.toList arguments)
           state →
       ParametersSpines spines state declaration.params.toList arguments →
+      ParametersTyped declaration.params.toList arguments →
+      bindParams
+          (CertiLean.Runtime.model
+            ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+          declaration.params.toList arguments (Source.Model.enter state) = some entryState →
+      Exec
+          (CertiLean.Runtime.model
+            ((Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals P))
+          .empty entryState body (.returned result bodyState) →
+      ClosureContractsReachedRun program runtime projectionIds code function
+        (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
+        state (Source.Model.leave state bodyState) result) ∧
+    ∀ (trees : List CertiLean.Runtime.ArgumentTree), (∀ tree ∈ trees, tree.Fits closures) →
+    ∀ state values, InitialLayout program trees state values →
+    ∀ arguments entryState result bodyState,
+      keptArguments keep declaration.params.toList arguments = values →
+      (∀ value ∈ keptArguments tagged declaration.params.toList arguments,
+        ObjectTagDiscriminant state value) →
+      CertiLean.Runtime.SharedValues (keptArguments shared declaration.params.toList arguments)
+          state →
+      ParametersSpineTrees spines trees values declaration.params.toList arguments →
       ParametersTyped declaration.params.toList arguments →
       bindParams
           (CertiLean.Runtime.model
@@ -92,8 +116,9 @@ variable {program : CheckedProgram}
 
 /-- **The closure claim with contract calls at laid-out arguments.** Every closure claim with
 contract calls at reached memories gives the claim at kept arguments laid out from the initial
-memory, with no `ArgumentsReady` premise there, by `InitialLayout.argumentsReady`. For every
-program, runtime map, function and body. -/
+memory, with no `ArgumentsReady` premise there, by `InitialLayout.argumentsReady`, and with no
+`ParametersSpines` premise at spine trees of the layout, by `InitialLayout.parametersSpines`. For
+every program, runtime map, function and body. -/
 theorem ModuleEntryClosureContractsReachedRefines.layoutRefines
     (refines : ModuleEntryClosureContractsReachedRefines program runtime projectionIds globals P
       function declaration body code keep tagged shared spines room closures applyClosure) :
@@ -101,7 +126,10 @@ theorem ModuleEntryClosureContractsReachedRefines.layoutRefines
       declaration body code keep tagged shared spines room closures applyClosure :=
   ⟨refines, fun _ fits _ _ layout _ _ _ _ kept tags sharedValues spined typed bound execution =>
     refines.2 _ _ _ _ _ (kept ▸ layout.argumentsReady fits) tags sharedValues spined typed bound
-      execution⟩
+      execution,
+    fun _ fits _ _ layout _ _ _ _ kept tags sharedValues spined typed bound execution =>
+      refines.2 _ _ _ _ _ (kept ▸ layout.argumentsReady fits) tags sharedValues
+        (layout.parametersSpines spined) typed bound execution⟩
 
 /-- **With no spine parameter the run at a layout has no spine premise.** At `spines = []`,
 `ParametersSpines []` holds of all arguments, so the claim at laid-out arguments runs from the
@@ -132,7 +160,7 @@ theorem ModuleEntryClosureContractsLayoutRefines.nilRun
     ClosureContractsReachedRun program runtime projectionIds code function
       (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
       state (Source.Model.leave state bodyState) result :=
-  refines.2 trees fits state values layout arguments entryState result bodyState kept tags
+  refines.2.1 trees fits state values layout arguments entryState result bodyState kept tags
     sharedValues (fun _ _ _ _ member => nomatch member) typed bound execution
 
 end Claims
