@@ -11,17 +11,18 @@ CertiLean proves, inside Lean's kernel, that the C code Lean 4.37's compiler emi
 compiler's impure LCNF for it, in a Lean transcription of CompCert 3.18's Clight (level 1), and for some functions that
 it computes the Lean definition (level 3). `certilean f` records the impure LCNF, prints its C with an emitter
 the kernel can run, checks that the text is Lean's, lowers it to Clight and adds the theorems under `f.certified`, or
-fails with a phase and a reason. The `Asm/` package (`CertiLeanAsm`) takes checked
-programs down to x86-64 assembly through CompCert4Lean (`CertiLean.computes`, `CertiLean.headline`).
+fails with a phase and a reason. The separate [assembly package](Asm/README.md) proves results about CompCert4Lean's x86-64
+assembly model for supported closed runs. It requires an entry check, translation and a successful compilation
+equation. A library certificate alone does not verify a binary.
 
 ## Commands
 
-Run them from the repository root. They're the whole check; there's no CI.
+Run these from the repository root. The default build excludes tests. The audit imports test modules.
 
 ```bash
 lake build                                 # the library
 lake test                                  # the regression tests
-lake env lean audit/Axioms.lean            # the axiom audit, after lake build CertiLean CertiLeanTest
+lake env lean audit/Axioms.lean             # the axiom audit after lake test
 lake exe certify --json --blockers <Module>  # verdicts, reasons and blocker classes for a module
 ```
 
@@ -33,14 +34,15 @@ change, then the full checks before you hand over.
 
 - No `sorry`, `admit`, `native_decide` or new `axiom`. Every declaration may depend only on `propext`,
   `Classical.choice` and `Quot.sound`; check new theorems with `#assert_axioms`.
-- Never change, weaken or delete an existing theorem statement, a test's pinned output, or a definition listed in
+- Never change, weaken or delete an existing theorem statement or a definition listed in
   [docs/TRUST.md](docs/TRUST.md) (the impure LCNF and runtime semantics, the CompCert 3.18 transcription). If one looks
   wrong, say so in your report and leave it as it is.
 - Never make a proof go through by assuming its conclusion, by adding a premise that the statement didn't have, or by
   proving a weaker statement under the old name. If a proof doesn't go through, leave the open goal and report it.
 - A new library module that no other module imports goes into `CertiLean.lean`, so the audit sees it. A renamed or
   deleted declaration that `audit/Axioms.lean` lists is updated there.
-- When your work makes a pinned rejection in `tests/` go through, replace the expected error with the certified output.
+- Keep tests' pinned outputs unchanged except when a pinned rejection becomes a success. In that case, replace
+  the expected error with the certified output.
 - Don't add CompCert or CompCert4Lean code to the repository. Keep a change's files under their current licenses
   ([NOTICE](NOTICE)).
 

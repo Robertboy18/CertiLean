@@ -61,11 +61,11 @@ info: array: the array route at the inline-closure header states no total; Certi
 #eval verdictOf ``Cursor.curr
 
 /-- `t.slots` with `0` pushed: a projection before `Array.push`, on an array the body does not own.
-Neither search has a case for that push, so the verdict stays the residual hole at it. -/
+The dispatcher leaves the projection open because the owned push fails the read-only check. -/
 def Table.pushZero (t : Table) : Array Nat := t.slots.push 0
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayHeader.Table.pushZero (witness value (rc (rc (value (hole)))), without node checks): let _x.4 := Array.push ◾ _uniq.2 _uniq.3; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayHeader.Table.pushZero (witness hole): let slots.2 := proj[1] t.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLeanTest.Certify.ArrayHeader.Table.pushZero.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ Table.pushZero.certified.holes → CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady Table.pushZero.certified.input.programCertificate Table.pushZero.certified.program (CertiLean.EndToEnd.dispatcher Table.pushZero.certified.program) CertiLean.EndToEnd.dispatcherIds [Table.pushZero.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [Table.pushZero.certified.declaration])) Table.pushZero.certified.input.functions (Table.pushZero.certified.ready.callee Table.pushZero.certified.program (CertiLean.EndToEnd.dispatcher Table.pushZero.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``Table.pushZero

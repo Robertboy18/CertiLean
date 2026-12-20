@@ -308,7 +308,7 @@ theorem natAddSharedApplication :
 bodies of `natPair` and `applyThenId` call it. -/
 @[noinline] def natId (x : Nat) : Nat := x
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean natId
 

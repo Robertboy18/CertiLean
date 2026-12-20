@@ -14,6 +14,7 @@ import CertiLean.Tactic.Certify.NatArithCalls
 import CertiLean.Tactic.Certify.NatAbsCalls
 import CertiLean.Runtime.Contract.Counted
 import CertiLean.Tactic.Certify.ReadDrops
+import CertiLean.Tactic.Certify.Once
 
 /-!
 # The call route of the certification decision
@@ -259,7 +260,16 @@ def callsCandidate? (f : Name) (object : Bool) (evaluation : Evaluation) :
     -- A used tagged argument needs the call graph's runtime-specific rows.
     if signature.scalars.any (·.isSmallNat) then
       let .code body := definition.declaration.value | return none
-      let used := body.collectUsed
+      -- The scalar loop proof rejects tagged parameters (`Calls.computesLoopTheoremAt`).
+      -- Let the tail and recursive routes inspect them instead.
+      if Module.callsItself evaluation index then return none
+      -- Once cells require the initializer-aware module proof.
+      unless (Once.codeReads evaluation.functions body).isEmpty do return none
+      -- Leading ownership operations alone do not consume the Nat value.
+      let rec afterCounts : Code .impure → Code .impure
+        | .inc _ _ _ _ k _ | .dec _ _ _ _ _ k _ => afterCounts k
+        | k => k
+      let used := (afterCounts body).collectUsed
       unless (definition.declaration.params.zip signature.scalars).any
           (fun (p, s) => s.isSmallNat && used.contains p.fvarId) do return none
     return some index
@@ -965,7 +975,7 @@ def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
       (CompCert.V318.Concrete.Runtime.ContractLine.check [] [] selection.code ||
         CompCert.V318.Concrete.Runtime.ContractLine.checkCounted [] [] selection.code ||
         (headerNames.isEmpty && staticNames.isEmpty &&
-          CompCert.V318.Concrete.Runtime.readDropModuleCheckAt true
+          CompCert.V318.Concrete.Runtime.readDropModuleCheckWith true true
             [selection.functionEvaluation.declaration] (selection.code.size + 1))) then
     return none
   -- The array route with `nat`: holes that all call the exported `Nat` runtime functions

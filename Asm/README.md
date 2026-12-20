@@ -3,11 +3,10 @@
 CertiLean connects the Clight programs that CertiLean checks to CompCert4Lean, a Lean port of CompCert
 3.17, and states what the x86-64 assembly that CompCert produces from them computes.
 
-This package and the root package pin Lean 4.37.0 ([upstream revision](../docs/UPSTREAM.md)).
-The dependency and theorem premises below describe the current assembly connection. Migration to
-Meta's Lean CompCert is the selected backend work in [the roadmap](../docs/ROADMAP.md); it has not
-replaced this connection. Acceptance requires the replacement to preserve the existing theorem
-statements, covered inputs and axiom limits, with its compile equation and runtime obligations explicit.
+The [assembly toolchain](lean-toolchain) and [root toolchain](../lean-toolchain) both pin Lean 4.37.0.
+[Lake](lakefile.toml) loads CompCert4Lean from `deps/compcert4lean` with the changes in
+[PORTING.md](PORTING.md). The proof ends at the x86-64 assembly semantics. Printing, assembling,
+linking and running a binary are outside its scope.
 
 ## The theorem
 
@@ -15,8 +14,8 @@ statements, covered inputs and axiom limits, with its compile equation and runti
 `input`, every Lean function `f` whose result is an integer row of at most 32 bits, every argument `a`,
 every list `extra` of fresh definitions and every checked program of the entry program that calls the
 function of `input` on the scalars `enc a`. Suppose the call of the function on `enc a` returns the scalar
-of `f a` for every `a` (`Returns`, the statement of `f.certified.returnsValue` that CertiLean's
-`certilean` proves from the level-3 total), the Boolean check `Computes.check` passes (the function
+of `f a` for every `a` (`Returns`, supplied by `f.certified.returnsValue` for compatible
+level-3 claims), the Boolean check `Computes.check` passes (the function
 is defined, the entry name is new, the parameter types are those of the arguments, the return type is an
 integer type), `extra` is fresh (`Declarations.freshCheck`), the program passes the initial-state check
 (`initialCheck`), its Clight translates to the CompCert4Lean Clight program `q` (`Translate.program`), and

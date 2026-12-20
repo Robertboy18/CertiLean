@@ -9,7 +9,7 @@ open Lean Meta
 
 /-- Follow only the value required by the next elimination. An opaque
 function mentioned in a discarded branch need not block reduction. -/
-private def blockedOn? (decision : Expr) : MetaM (Option Name) := withTransparency .all do
+def blockedOn? (decision : Expr) : MetaM (Option Name) := withTransparency .all do
   let mut e := decision
   for _ in [:32] do
     let h ← whnf e
@@ -32,7 +32,7 @@ private def blockedOn? (decision : Expr) : MetaM (Option Name) := withTransparen
 runs only while printing the error and cannot reject or accept a proof. -/
 def withSourceHint (p inst : Expr) (err : Exception) : Exception := Id.run do
   let .error ref msg := err | return err
-  if msg.hasTag (· == `CertiLean.refuted) then return err
+  if msg.hasTag (fun t => t == `CertiLean.refuted || t == `CertiLean.partialSource) then return err
   let hint := MessageData.ofLazyM (do
     -- This is a cap on pretty printing only, in raw heartbeats.
     let bound (c : Core.Context) := { c with maxHeartbeats :=

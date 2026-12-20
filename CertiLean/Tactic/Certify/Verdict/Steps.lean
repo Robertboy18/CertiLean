@@ -550,9 +550,9 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
   let bytes := nat && !holes.isEmpty && holes.all byteArrayRouteHole
   -- Only propose the release proof for unlinked bodies with owned drops.
   -- The kernel repeats this check when constructing the refinement theorem.
-  let drops := !nat && !header && headers.isEmpty && statics.isEmpty &&
+  let drops := !nat && headers.isEmpty && statics.isEmpty &&
     ArrayHeader.callsArray code && !(CompCert.V318.Concrete.Runtime.countedDecIds code).isEmpty &&
-    CompCert.V318.Concrete.Runtime.readDropModuleCheckAt true [declaration] (code.size + 1)
+    CompCert.V318.Concrete.Runtime.readDropModuleCheckWith true true [declaration] (code.size + 1)
   unless closeResidual?.isNone && !checkedHoles.isEmpty &&
       (headers.isEmpty || !nat && !header && statics.isEmpty) &&
       (statics.isEmpty || !nat && !header && !countedLine && ArrayHeader.callsArray code) &&

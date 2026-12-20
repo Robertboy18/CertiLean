@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.CheckContract
 import Std.Time.Date.Unit.Day
 import Std.Time.Duration
 import Std.Time.Format.Modifier
@@ -155,7 +155,7 @@ def isEmptyRange (start stop : Nat) : Bool := stop - start == 0
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
-certilean isEmptyRange
+check_contract isEmptyRange
 
 /-- The claim of `isEmptyRange` at the module of its definition alone. -/
 example : EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines isEmptyRange.certified.program
@@ -194,7 +194,7 @@ def chooseComparison (left right : Int) : Hue → Bool
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
-certilean chooseComparison
+check_contract chooseComparison
 
 example : EndToEnd.ContractCallRefines chooseComparison.certified.program
     chooseComparison.certified.function chooseComparison.certified.declaration
@@ -204,7 +204,7 @@ example : EndToEnd.ContractCallRefines chooseComparison.certified.program
 def reprPlus (n : Nat) : Nat := (Nat.repr n).length + n
 
 /--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ContractAloneTests.reprPlus (witness rc (hole), without node checks): let _x.2 := Nat.reprFast n.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ContractAloneTests.reprPlus (witness rc (hole), without node checks): let _x.2 := Nat.reprFast n.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness rc (hole) of the member CertiLean.Tactic.ContractAloneTests.reprPlus has holes under the contract profile with node checks: let _x.2 := Nat.reprFast n.1
 -/
 #guard_msgs (drop warning, all) in
 certilean reprPlus

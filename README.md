@@ -160,9 +160,11 @@ can accept a proposition whose negation the kernel proves. No sound tactic can a
 every such native result.
 
 A true goal can still fail if a runtime operation is unsupported or proof search runs out of fuel.
-When source reduction stops at an opaque function, `certified_decide +fast` can name
-it without compiling the decision. This diagnostic follows the value Lean needs to
-inspect and skips unused branches.
+Both modes can identify an opaque function that blocks source reduction. For example,
+Lean 4.37 compiles `Lean.Json.Parser.anyCore` but gives the kernel no unfolding equation
+for this partial definition. The compiler mode checks the value needed after simplification
+and tries a source proof before reporting this blocker. Unused branches can still succeed.
+Use `set_option certified.verbose true` to try the full compiler route in this case.
 
 In compiler mode, symbolic search and replay share one checked recording. When the root and a separate callee both
 allocate closures, the tactic tries [checked replay](CertiLean/EndToEnd/Replay.lean) first.

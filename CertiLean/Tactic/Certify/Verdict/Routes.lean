@@ -550,11 +550,9 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
         | .extern _ => false
       | none => false
     | _ => false
-  -- A body whose module the contract module route takes under `Config.lp64`
-  -- (`ContractModule.candidate` = `some false`) with count steps and a call of `Int.ofNat`
-  -- (`ContractModule.countSteps`, `Calls.natToIntNames`), which that route takes only under
-  -- `Config.lp64` (`ContractModule.certifyWithRoots`), and that the call route may not take
-  -- (`lineAllowed`: the body reaches a definition without a scalar signature).
+  -- A Nat comparison alone can use the inline dispatcher. Keep the LP64
+  -- contract when counted code also needs its Nat runtime table or once cells.
+  -- For Int.ofNat, retain the existing preference for a scalar call proof.
   let lp64Module ← match lp64Compiled? with
     | some (.ok evaluation) =>
       if contractModule? != some false then pure false
@@ -566,8 +564,12 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
             match definition.declaration.value with
             | .code code =>
               let all := code :: bodies
-              if ContractModule.countSteps all &&
-                  all.any (fun body => (Module.codeCalls body).any Calls.natToIntNames.contains)
+              if !ContractModule.countSteps all then pure false
+              else if all.any (fun body =>
+                  !(Once.codeReads evaluation.functions body).isEmpty ||
+                  (Module.codeCalls body).any fun name =>
+                    (Source.Model.NatCallOp.ofName? name).isSome) then pure true
+              else if all.any (fun body => (Module.codeCalls body).any Calls.natToIntNames.contains)
               then lineAllowed evaluation
               else pure false
             | .extern _ => pure false

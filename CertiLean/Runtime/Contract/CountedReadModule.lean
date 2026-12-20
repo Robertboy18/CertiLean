@@ -28,20 +28,24 @@ theorem CountedSuffix.checked {code site : Code .impure} {P : List (Decl .impure
 
 /-- The caller supplies the roots of the selected declaration, with
 multiplicity. A primitive outside the module has no entry obligation. -/
-def readDropPre (P : List (Decl .impure)) (name : Name)
+def readDropPreWith (funded : Bool) (P : List (Decl .impure)) (name : Name)
     (args : List CertiLean.Runtime.Value) (s : CertiLean.Runtime.State) : Prop :=
   ∀ d ∈ P, d.name = name → ∀ code, d.value = .code code →
-    CertiLean.Runtime.ArgumentsReady (keptArguments (readDropParam code) d.params.toList args)
+    let roots := CertiLean.Runtime.ArgumentsReady (keptArguments (readDropParam code) d.params.toList args)
       s false false true
+    if funded then roots ∧ readRoomAt true code s else roots
+
+/-- Existing callers only supply the release budget. -/
+abbrev readDropPre := readDropPreWith false
 
 /-- When the counted check excludes module calls, its sites satisfy the
 module precondition without claiming ownership of any borrowed argument. -/
-theorem CountedSites.readDropPreAt {shared : Bool} {ids : ProjectionHeaderClight.Identifiers}
+theorem CountedSites.readDropPreWith {funded shared : Bool} {ids : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {p : CertiLean.Runtime.Primitives} {code : Code .impure} {P : List (Decl .impure)}
-    (sites : CountedSites ids good p (fun _ _ _ => True) true false (readDropFactAt shared) code false true)
+    (sites : CountedSites ids good p (fun _ _ _ => True) true false (readDropFactWith funded shared) code false true)
     (line : ContractLine.checkCountedWith true [] P code = true) :
-    CountedSites ids good p (readDropPre P) true false (readDropFactAt shared) code false true := by
+    CountedSites ids good p (readDropPreWith funded P) true false (readDropFactWith funded shared) code false true := by
   refine ⟨?_, sites.incs, sites.persistentIncs, sites.arms, sites.decs⟩
   intro d next suffix
   have held := sites.lets suffix
@@ -52,6 +56,15 @@ theorem CountedSites.readDropPreAt {shared : Bool} {ids : ProjectionHeaderClight
   all_goals intro name arguments eq _ _ _ _ decl member named
   all_goals simp [ContractLine.checkCountedWith, eq, ContractLine.checkValue] at atLet
   all_goals exact (atLet.1 decl member named).elim
+
+/-- Lift the conservative sites to the original module precondition. -/
+theorem CountedSites.readDropPreAt {shared : Bool} {ids : ProjectionHeaderClight.Identifiers}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {p : CertiLean.Runtime.Primitives} {code : Code .impure} {P : List (Decl .impure)}
+    (sites : CountedSites ids good p (fun _ _ _ => True) true false (readDropFactAt shared) code false true)
+    (line : ContractLine.checkCountedWith true [] P code = true) :
+    CountedSites ids good p (readDropPre P) true false (readDropFactAt shared) code false true :=
+  CountedSites.readDropPreWith (funded := false) sites line
 
 /-- Specialize the call precondition to one root per occurrence. -/
 theorem CountedSites.readDropPre {ids : ProjectionHeaderClight.Identifiers}
@@ -106,9 +119,9 @@ include keeps headers modelCall literals checkedProgramInput callees
 /-- The ownership proof at each instruction lifts to the module's
 body-refinement obligation. Internal calls would require transferring
 ownership between frames and are excluded by the read check. -/
-theorem DropsKeeps.readDropBodiesAt (shared : Bool)
+theorem DropsKeeps.readDropBodiesWith (funded shared : Bool)
     (checks : ∀ d ∈ P, ∀ code, d.value = .code code →
-      ∃ fuel, readDropBodyCheckAt shared P fuel d.params.toList code = true)
+      ∃ fuel, readDropBodyCheckWith funded shared P fuel d.params.toList code = true)
     (distinct : ∀ d ∈ P, (d.params.toList.map (·.fvarId.name)).Nodup)
     (arrays :
       ∀ R : Source.CallRel (CertiLean.Runtime.model primitives),
@@ -119,7 +132,7 @@ theorem DropsKeeps.readDropBodiesAt (shared : Bool)
         ∀ directContext caller,
           TableCallsRefineAt Source.Model.ArrayOp.table (WithCounts 0 good) program runtime
             projectionIds P primitives directContext caller R) :
-    BodiesRefineOnEntries (readDropPre P) (WithCounts 0 good) program runtime
+    BodiesRefineOnEntries (readDropPreWith funded P) (WithCounts 0 good) program runtime
       projectionIds P primitives.withArrayCalls functions := by
   have bindParams_eq := Source.bindParams_withCall (rt := CertiLean.Runtime.model primitives)
     primitives.withArrayCalls.call
@@ -138,10 +151,23 @@ theorem DropsKeeps.readDropBodiesAt (shared : Bool)
   cases value.symm.trans callee.value
   obtain ⟨fuel, checked⟩ := checks _ member _ callee.value
   have boundAt := (bindParams_eq _ _ _).symm.trans bound
-  have entered := readDropBodyCheckAt.entry checked (distinct _ member)
-    ((bindPrimitives (p := prims) (q := primitives) _ _ _).trans boundAt)
-    (held _ member rfl _ callee.value)
-  simp only [readDropBodyCheckAt, Bool.and_eq_true] at checked
+  -- Binding changes locals only. Transfer headroom through the same heap
+  -- equality used by the ordinary argument ownership proof.
+  have boundPrims := (bindPrimitives (p := prims) (q := primitives) _ _ _).trans boundAt
+  have unique := distinct _ member
+  have budget := held _ member rfl _ callee.value
+  have roots : CertiLean.Runtime.ArgumentsReady
+      (keptArguments (readDropParam callee.code) callee.declaration.params.toList arguments) state false false true := by
+    cases funded
+    · exact budget
+    · exact budget.1
+  have entered := readDropBodyCheckWith.entry checked unique boundPrims roots
+  have entryRoom : readRoomAt funded callee.code boundState := by
+    intro on pos
+    subst funded
+    obtain ⟨_, heap, _⟩ := keptArguments_of_bindParams (readDropParam callee.code) unique boundPrims
+    exact (budget.2 rfl pos).of_heap_eq heap
+  simp only [readDropBodyCheckWith, Bool.and_eq_true] at checked
   obtain ⟨⟨line, readCheck⟩, _⟩ := checked
   have sound : ∀ name, readDropExternal P name = true →
       ∀ args s t v, R name args s t v → t = s := by
@@ -152,7 +178,7 @@ theorem DropsKeeps.readDropBodiesAt (shared : Bool)
     have base := Source.prim_of_closedCall_outside ok.2 (closedAt _ _ _ _ _ called)
     exact readDropName_sound name ok.1 args s t v
       (base.imp_left fun step => by rw [← modelCall]; exact step)
-  have sites := CountedSites.of_readDropCheckAt shared (ids := projectionIds)
+  have sites := CountedSites.of_readDropCheckWith funded shared (ids := projectionIds)
     (primitives := { primitives with call := R }) keeps.decrement keeps.release
     (fun _ _ _ _ h => literals _ _ _ _ h) sound readCheck
   exact keeps.callRunOfSites checkedProgramInput baseContext_eq bodyReady line
@@ -163,8 +189,27 @@ theorem DropsKeeps.readDropBodiesAt (shared : Bool)
       NatCallOp.call_of_withArrayCalls closedAt)
     (fun _ _ _ _ _ _ _ outside called =>
       Source.prim_of_closedCall_outside outside (closedAt _ _ _ _ _ called))
-    (sites.readDropPreAt line) (fun _ => headers) refined entries typed boundAt
-    (fun _ => readDropFactAt.of_ready entered) execution
+    (sites.readDropPreWith line) (fun _ => headers) refined entries typed boundAt
+    (fun _ => readDropFactWith.of_ready entered entryRoom) execution
+
+/-- Specialize the body simulation to modules needing no increment headroom. -/
+theorem DropsKeeps.readDropBodiesAt (shared : Bool)
+    (checks : ∀ d ∈ P, ∀ code, d.value = .code code →
+      ∃ fuel, readDropBodyCheckAt shared P fuel d.params.toList code = true)
+    (distinct : ∀ d ∈ P, (d.params.toList.map (·.fvarId.name)).Nodup)
+    (arrays :
+      ∀ R : Source.CallRel (CertiLean.Runtime.model primitives),
+        (∀ name arguments state finalState result, R name arguments state finalState result →
+          Source.closedCall (rt := CertiLean.Runtime.model primitives) P
+            primitives.withArrayCalls.call
+            Source.Model.enter Source.Model.leave name arguments state finalState result) →
+        ∀ directContext caller,
+          TableCallsRefineAt Source.Model.ArrayOp.table (WithCounts 0 good) program runtime
+            projectionIds P primitives directContext caller R) :
+    BodiesRefineOnEntries (readDropPre P) (WithCounts 0 good) program runtime
+      projectionIds P primitives.withArrayCalls functions :=
+  keeps.readDropBodiesWith headers modelCall literals checkedProgramInput callees false shared
+    checks distinct arrays
 
 /-- Existing occurrence checks remain sufficient for the same module claim. -/
 theorem DropsKeeps.readDropBodies

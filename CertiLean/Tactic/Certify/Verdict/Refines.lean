@@ -282,7 +282,11 @@ def arrayRefines (code : Lean.Compiler.LCNF.Code .impure) (paramsE : Expr) (arra
   let ground ← if let some staticsE := staticsE? then
       Body.kernelTrue (mkApp2 (mkConst ``Closing.Input.groundTableCheck) inputE staticsE)
     else pure false
-  let claimName := if drops then ``ReadDropCallRefines
+  -- Keep the original statement when increments need no additional room.
+  let funded := drops && (arrayHeader || CompCert.V318.Concrete.Runtime.readDropRoom code != 0)
+  let claimName := if drops && arrayHeader then ``HeaderReadDropCallRefines
+    else if funded then ``ReadDropRoomCallRefines
+    else if drops then ``ReadDropCallRefines
     else if staticsE?.isNone then ArrayHeader.claimName arrayCounted arrayHeader
     else if ground then ``ArrayGroundCallRefines else ``ArrayStaticCallRefines
   let claimText := s!"`{claimName.replacePrefix `CertiLean .anonymous}`"
@@ -293,12 +297,17 @@ def arrayRefines (code : Lean.Compiler.LCNF.Code .impure) (paramsE : Expr) (arra
       #[names, ← mkProjection paramsE `name]))
     if drops then
       let unchanged ← mkEqRefl (toExpr false)
-      let proof := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.readDropCallRefinesAt)
+      let idsE ← if arrayHeader then
+          mkProjection (mkConst ``CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers)
+            `projection
+        else pure (mkConst ``dispatcherIds)
+      let room := if funded then " and count headroom for increments before releases" else ""
+      let proof := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.readDropCallRefinesWith)
         #[inputE, entryReadyE, calleeBodyE, namesNodupE, externalsE, notArray,
-          mkConst bodyReadyName, toExpr true, toExpr (code.size + 1), lineE, unchanged]
+          idsE, mkConst bodyReadyName, toExpr funded, toExpr true, toExpr (code.size + 1), lineE, unchanged]
       return ← addTheorem refinesName
         (mkAppN (mkConst claimName) #[programE, functionE, paramsE, codeE]) proof
-        s!"Every terminating run of `{f}` with typed arguments and release-ready roots           (`readDropPre`) has a matching Clight call under the count and payload header invariants."
+        s!"Every terminating run of `{f}` with typed arguments and release-ready roots{room} has a matching Clight call under the count and payload header invariants."
     let excludedE := mkApp (mkConst ``List.nil [0]) (mkConst ``Lean.Name)
     let notOwnedE := mkApp2 (mkConst ``ArrayCall.not_ownedDefined) programE
       (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.false))

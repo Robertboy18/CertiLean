@@ -8,16 +8,17 @@ A compiler can reject unsupported programs. The language it covers must be expli
 CertiLean currently checks individual compilations. A level 1 proof starts at impure
 LCNF, after erasure, optimization and reference counting. A level 3 proof connects
 the Lean definition to Clight for the inputs and runtime in its statement. We still
-need a general proof across the front end, coverage of the runtime operations used by
+need a general proof from Lean source to impure LCNF, coverage of the runtime operations used by
 the program, and a checked back end for the same entry. The
 [trust inventory](TRUST.md) records the remaining assumptions.
 
 ## Track 1: down to assembly, for more programs
 
-`CertiLean.computes` takes a function that certify proves at level (3), with an integer result of at most 32 bits,
-down to x86-64 assembly through CompCert4Lean's correctness theorem. The agreement of our Clight semantics with
-CompCert4Lean's that it rests on (H1, `ClightAgrees`) is proved for every checked program
-(`CertiLean.Lockstep.clightAgrees`), and [Asm/README.md](../Asm/README.md) has the details. What's left:
+[`CertiLean.computes`](../Asm/CertiLeanAsm/Computes.lean) uses a closed Clight return proof
+(`Returns`) for every encoded argument and an integer result of at most 32 bits. For each entry,
+the proof also needs the entry and initial-state checks, translation and a successful CompCert4Lean
+compilation. [The assembly package](../Asm/README.md) proves Clight agreement (H1) for closed runs
+and carries the result to the x86-64 assembly model.
 
 1. **External calls.** H1 is stated for programs without external calls. Extend it to a runtime interface that has
    them, starting with `malloc` and `free`: if `State.malloc` (or `State.mallocFree`) succeeds at agreeing memories,
@@ -73,8 +74,12 @@ single class can cover several calls.
   tracks the references needed by the remaining releases. Mutually exclusive branches
   can share a reference. Two releases on the same path each need one. Once a path has
   no more releases, the checker allows increments, constructor allocation and field
-  stores under the usual counted simulation. An increment before another release
-  still needs a proof that the updated counts support that release.
+  stores under the usual counted simulation. For increments before a release,
+  [the headroom proof](../CertiLean/Runtime/Contract/ReadRoom.lean) adds the counts
+  along a path and takes the maximum across branches. The
+  [call proof](../CertiLean/Tactic/Certify/ReadDrops.lean) works with either set of
+  projection helpers. The next step is to derive the entry bound from the caller
+  and narrow it to objects that the function can increment.
 - **Recursive calls and closures.** `LineModuleWord.lean` now certifies `pickSome` via `CoveredEntryRefines`.
   [The wrapper route](../CertiLean/Tactic/Certify/ClosureForward.lean) checks the emitted
   call and return using the recursive helper's proof. It handles scalar switches in tree
@@ -148,8 +153,9 @@ single class can cover several calls.
 - **Level (3) beyond scalars.** The [tagged result rule](../CertiLean/Tactic/Certify/TotalNatParam.lean)
   uses `Fin.val` or `BitVec.toNat` to recover an entire value from its numeric payload.
   For example, `UInt32.toFin.certified.total` covers every input. A payload that needs a
-  heap allocation still needs a separate proof. Extend this to products, lists, arrays,
-  strings and structures as inputs and results. *Done when*
+  heap allocation still needs a separate proof. The [retained input route](../CertiLean/Tactic/Certify/Retained.lean)
+  handles unary identity functions and single-field constructor projections on supported heap images. Extend coverage of products,
+  lists, arrays, strings and structures as inputs and results. *Done when*
   `fstOf` gets `fstOf.certified.total`.
 - **`Nat` and `Int` beyond the small range.** The big paths of `Nat.add` and `Nat.sub` are stated as contracts
   (`lean_nat_big_add`, `lean_nat_big_sub`) over a model of big numbers (`MpzGhost`), and they're satisfiable there.
@@ -188,19 +194,16 @@ single class can cover several calls.
   own kernel (Lean4Lean, for example).
 - **The semantics of impure LCNF.** A differential check: run an evaluator proved sound for our semantics on recorded
   bodies and compare with what the compiled Lean function returns, in tests with `#guard`.
-- **The lowering to Clight.** Mostly done: CertiLean's front-end forms of `headline` and `computes` start from the C
-  text that Lean's emitter prints, through CompCert's `transf_c_program`, with the reader and the elaboration trusted
-  in place of `ToClight` for the printed functions (`docs/TRUST.md`), and 27 `lean.h` bodies read from the text of
-  `lean.h`. Left: functions with
-  two blocks that declare the same name (the elaboration renames the second declaration as CompCert does, while
-  `ToClight` gives both one variable, so no front-end instance exists yet); and the parts `ToClight` still lowers
-  itself (the `lean.h` helpers outside the excerpt, the entry wrapper, globals and types).
+- **The lowering to Clight.** The [emitted C forms](../Asm/CertiLeanAsm/FrontEnd/Emitted.lean)
+  check the printed function section and read 27 `lean.h` bodies from a verbatim excerpt. They use
+  CompCert4Lean's `transf_c_program` with a trusted C reader and elaborator. Extend the excerpt to
+  helpers such as `once` reads and cover the entry wrapper, external declarations, globals and types
+  still supplied by `ToClight`. Reconcile local names when two blocks declare the same name. The
+  elaborator renames the second declaration while `ToClight` gives both one variable.
 - **The emitter.** Today certify compares our emitter's text with Lean's at run time. A theorem that our emitter's
   text equals `emitCForDecls`'s for every declaration list it accepts would replace the comparison.
 - **The runtime contracts.** A scripted check of each relation against Lean 4.37.0's runtime (running the real
   `libleanrt` function on generated inputs), or a proof against a tested model.
-- **The header bodies.** The front-end forms read 27 `lean.h` bodies from a verbatim excerpt of `lean.h`. The others
-  (the `once` reads, for example), and all of them in the library's own theorems, are still transcribed by hand.
 - **certify's own computations.** Write every certified claim as a Lean file that restates the theorem at its reported
   level and scope, and have a fresh process check it.
 - **Untrusted modules.** Check the certificates in a process that never ran the module's code.

@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.ArrayCounted
+import CertiLean.Tactic.Certify.ReadDrops
+import CertiLean.Simulation.Concrete.Body.RunValidate
 import CertiLean.Runtime.Contract.Header
 import CertiLean.Tactic.Certify.Module
 
@@ -121,7 +123,8 @@ open CertiLean.EmitC
 header (`inline`): `BodyProfile.headerContractOver` at `EndToEnd.headerArrayRuntime input.program
 ghost`, whose data layers are those of `DataRuntimeIncludes.dataRuntime` lifted to the calls of the
 contracts of the table (`DataRuntimeIncludes.lift`), with the callees of the `Array` table of the
-program (`ArrayCallees.ofNodup`), so that its `arrayCall` node checks the calls of the table. -/
+program (`ArrayCallees.ofNodup`), so that its `arrayCall` node checks the calls of the table.
+The external decrement header also permits owned releases after projections. -/
 noncomputable def BodyProfile.headerArray (input : EndToEnd.Closing.Input)
     (inline : input.inlineClosure = true) (globals : GlobalInfo) (ghost : MpzGhost)
     (definitionNamesNodup : (input.program.input.definitions.map Prod.fst).Nodup) :
@@ -130,6 +133,7 @@ noncomputable def BodyProfile.headerArray (input : EndToEnd.Closing.Input)
       (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.headerContractOver input inline globals
       ((DataRuntimeIncludes.dataRuntime _ _ _).lift _) with
+    decrementHeader := some ⟨EndToEnd.inlineDecrementHeader (input.inlineHeader_build_eq inline)⟩
     arrayCallees := some (ArrayCallees.ofNodup input.program definitionNamesNodup) }
 
 end CertiLean.CompCert.V318.Concrete.Runtime
@@ -157,7 +161,7 @@ partial def callsArray : Code .impure → Bool
 
 /-- Whether the body of `f` in the evaluation under `Config.lp64` (`lp64Compiled?`) is a candidate
 of the array route at the inline-closure header: it passes `ContractLine.check []` or
-`ContractLine.checkCounted []`, projects or unboxes an object (`Module.projects`), whose facts
+`ContractLine.checkCounted []` or the owned release check, projects or unboxes an object (`Module.projects`), whose facts
 `BodyProfile.array` lacks, and calls an operation of the `Array` table (`callsArray`). -/
 def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name) : Bool :=
   match lp64Compiled? with
@@ -167,7 +171,8 @@ def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f :
       match definition.declaration.value with
       | .code code =>
         (ContractLine.check [] [definition.declaration] code ||
-            ContractLine.checkCounted [] [definition.declaration] code) &&
+            ContractLine.checkCounted [] [definition.declaration] code ||
+            readDropModuleCheckWith true true [definition.declaration] (code.size + 1)) &&
           Module.projects code && callsArray code
       | _ => false
     | none => false

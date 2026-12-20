@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.CheckContract
 import CertiLean.Runtime.Contract.CalleeTable
 
 /-!
@@ -37,7 +38,7 @@ open CertiLean.EndToEnd
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
-certilean sameInt
+check_contract sameInt
 
 /-- The calls of `sameInt` that run its body refine at the function map that sends `sameInt` to
 its Clight function, under `MpzTied` in the contract runtime of its program, at every entry world

@@ -773,6 +773,8 @@ def claimArray (env : Environment) (refines : Name) : Bool :=
   match env.find? refines with
   | some info => [some `CertiLean.EndToEnd.ArrayCallRefines,
       some `CertiLean.EndToEnd.CountedArrayCallRefines,
+      some `CertiLean.EndToEnd.HeaderReadDropCallRefines,
+      some `CertiLean.EndToEnd.ReadDropRoomCallRefines,
       some `CertiLean.EndToEnd.ReadDropCallRefines,
       some `CertiLean.EndToEnd.ArrayModuleCallRefines,
       some `CertiLean.EndToEnd.CountedArrayModuleCallRefines,
@@ -2232,10 +2234,17 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       some ⟨#[], natCallScope, none⟩
   | `CertiLean.EndToEnd.ByteArrayCallRefines | `CertiLean.EndToEnd.ByteArrayModuleCallRefines =>
       some ⟨#[], byteArrayCallScope, none⟩
-  | `CertiLean.EndToEnd.ReadDropCallRefines =>
-      some ⟨#["ArgumentsReady entry (released parameters)", "CountsReady caller",
-        "PayloadHeaders caller (scalar payloads)", "ReadTie caller"],
-        "EndToEnd.dispatcher with read-only runtime contracts and owned releases", none⟩
+  | `CertiLean.EndToEnd.HeaderReadDropCallRefines
+  | `CertiLean.EndToEnd.ReadDropCallRefines | `CertiLean.EndToEnd.ReadDropRoomCallRefines =>
+      let premises := #["ArgumentsReady entry (released parameters)", "CountsReady caller",
+        "PayloadHeaders caller (scalar payloads)", "ReadTie caller"]
+      let premises := if name != `CertiLean.EndToEnd.ReadDropCallRefines then
+          premises.push "CountsFit entry (increments before releases)"
+        else premises
+      let base := if name == `CertiLean.EndToEnd.HeaderReadDropCallRefines then
+          "DataRuntime with generated projection helpers"
+        else "EndToEnd.dispatcher"
+      some ⟨premises, s!"{base} with read-only runtime contracts and owned releases", none⟩
   | `CertiLean.EndToEnd.CountedArrayCallRefines =>
       some ⟨gatedArrayPremises.push "CountsReady caller", gatedArrayScope, none⟩
   | `CertiLean.EndToEnd.ArrayCallRefinesAt =>

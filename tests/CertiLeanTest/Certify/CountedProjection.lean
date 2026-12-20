@@ -21,7 +21,7 @@ such a body under `Config.lp64InlineClosure` as a module of its own (`Module.mem
 the header program and runtime, and `refines`, stated as `EndToEnd.ModuleEntryCountedRefinesAt` at
 the header program, runtime and projection identifiers and headroom 0
 (`Closing.moduleEntryCountedRefinesAt_linked`): claim level 1 with the premise `CountsReady 0` at
-the entry, and no `total`.
+the entry. `Step.value` also produces a `total` proof. `Window.start` retains only `refines`.
 
 `Step.value` is a copy of `ForInStep.value`, `Window.start` of `Subarray.start` (field 1 of three,
 borrowed parameter).
@@ -73,9 +73,10 @@ structure Window where
   /-- The position after the last. -/
   stop : Nat
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Step.value
+#assert_axioms Step.value.certified.refines Step.value.certified.total
 
 /-- `refines` of `Step.value` is `ModuleEntryCountedRefinesAt` at the program and the runtime of
 the inline-closure header and headroom 0. -/

@@ -45,26 +45,26 @@ def readDropParam (code : Code .impure) (param : Param .impure) : Bool :=
 /-- Validate the body and match every drop to a distinct owned parameter.
 Checking a permutation permits any release order. A duplicate drop cannot
 be justified by testing membership of each local independently. -/
-def readDropBodyCheckAt (shared : Bool) (P : List (Decl .impure)) (fuel : Nat)
+def readDropBodyCheckWith (funded shared : Bool) (P : List (Decl .impure)) (fuel : Nat)
     (params : List (Param .impure)) (code : Code .impure) : Bool :=
   ContractLine.checkCountedWith true [] P code &&
-  readDropCheck (readDropExternal P) fuel code &&
+  readDropCheckWith funded (readDropExternal P) fuel code &&
   (CertiLean.Runtime.consumeOwned (readDropRoots shared code)
     ((params.filter (readDropParam code)).map Param.fvarId)).isSome
 
 /-- Parameter binding writes the supplied arguments into distinct locals.
 The checked consumption order therefore transports the caller's reference
 budget to the pending drops in the callee. -/
-theorem readDropBodyCheckAt.entry {shared : Bool} {P : List (Decl .impure)} {fuel : Nat}
+theorem readDropBodyCheckWith.entry {funded shared : Bool} {P : List (Decl .impure)} {fuel : Nat}
     {params : List (Param .impure)} {code : Code .impure}
     {arguments : List CertiLean.Runtime.Value} {state entry : CertiLean.Runtime.State}
-    (checked : readDropBodyCheckAt shared P fuel params code = true)
+    (checked : readDropBodyCheckWith funded shared P fuel params code = true)
     (distinct : (params.map fun p => p.fvarId.name).Nodup)
     (bound : bindParams (CertiLean.Runtime.model prims) params arguments (enter state) = some entry)
     (ready : CertiLean.Runtime.ArgumentsReady
       (keptArguments (readDropParam code) params arguments) state false false true) :
     CertiLean.Runtime.OwnedLocalsReady (readDropRoots shared code) [] entry false false true := by
-  simp only [readDropBodyCheckAt, Bool.and_eq_true, Option.isSome_iff_exists] at checked
+  simp only [readDropBodyCheckWith, Bool.and_eq_true, Option.isSome_iff_exists] at checked
   obtain ⟨rest, consumed⟩ := checked.2
   obtain ⟨read, heap, next, _⟩ := keptArguments_of_bindParams (readDropParam code) distinct bound
   have all : CertiLean.Runtime.OwnedLocalsReady
@@ -74,6 +74,21 @@ theorem readDropBodyCheckAt.entry {shared : Bool} {P : List (Decl .impure)} {fue
     exact ready.of_heap_eq heap next
   have ordered := all.perm (CertiLean.Runtime.consumeOwned_perm consumed)
   exact readySublist ordered (List.sublist_append_left _ _)
+
+/-- The ordinary checker allows increments only after all releases. -/
+abbrev readDropBodyCheckAt := readDropBodyCheckWith false
+
+/-- Binding preserves the original release budget without any headroom premise. -/
+theorem readDropBodyCheckAt.entry {shared : Bool} {P : List (Decl .impure)} {fuel : Nat}
+    {params : List (Param .impure)} {code : Code .impure}
+    {arguments : List CertiLean.Runtime.Value} {state entry : CertiLean.Runtime.State}
+    (checked : readDropBodyCheckAt shared P fuel params code = true)
+    (distinct : (params.map fun p => p.fvarId.name).Nodup)
+    (bound : bindParams (CertiLean.Runtime.model prims) params arguments (enter state) = some entry)
+    (ready : CertiLean.Runtime.ArgumentsReady
+      (keptArguments (readDropParam code) params arguments) state false false true) :
+    CertiLean.Runtime.OwnedLocalsReady (readDropRoots shared code) [] entry false false true :=
+  readDropBodyCheckWith.entry (funded := false) checked distinct bound ready
 
 /-- The conservative check charges all occurrences, including those in other arms. -/
 def readDropBodyCheck := readDropBodyCheckAt false
@@ -223,7 +238,7 @@ theorem DropsKeeps.readDropCallRunOfCheck
       (nonvoidEntries callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result := by
   have entered := readDropBodyCheck.entry check distinct bound ready
-  simp only [readDropBodyCheck, readDropBodyCheckAt, Bool.and_eq_true] at check
+  simp only [readDropBodyCheck, readDropBodyCheckAt, readDropBodyCheckWith, Bool.and_eq_true] at check
   obtain ⟨⟨line, checked⟩, _⟩ := check
   exact keeps.readDropCallRun checkedProgramInput baseContext_eq bodyReady line closed arrays
     checked headers refined entries parameters bound (fun _ => entered) execution

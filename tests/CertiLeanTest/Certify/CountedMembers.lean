@@ -60,7 +60,7 @@ example : EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines quadOf.ce
 def labelLen (x : Nat) : Nat := (label x).length + x
 
 /--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.CountedMembersTests.labelLen (witness rc (hole), without node checks): let _x.4 := CertiLean.Tactic.CountedMembersTests.label x.3; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.CountedMembersTests.labelLen (witness rc (hole), without node checks): let _x.4 := CertiLean.Tactic.CountedMembersTests.label x.3; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: array: a `let` of a body of the module that the body drops calls an operation of the `Array` table whose result can be a heap address (`immediateBigLets`)
 -/
 #guard_msgs (drop warning, all) in
 certilean labelLen

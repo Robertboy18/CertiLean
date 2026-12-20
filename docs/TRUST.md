@@ -19,11 +19,11 @@ Lean definition
 
 The library's theorems end at the Clight execution. At level (1) their source side is our semantics `Exec` of the
 impure LCNF body that Lean's compiler stored, at level (3) it is the Lean definition itself, and their target side is
-the Clight function in `Concrete.clightModel`. The assembly package carries them on to the x86-64 assembly that
-CompCert4Lean compiles: `CertiLean.computes` from a function's level-(3) theorem, and `CertiLean.headline` from the
-entry check's run of a `main` that calls one function at fixed arguments (`EndToEnd.EntryCheck.check_sound`). The
-agreement of our Clight semantics with CompCert4Lean's that both use (H1, `ClightAgrees`) is proved for every checked
-program (`Asm/README.md`).
+the Clight function in `Concrete.clightModel`. The [assembly package](../Asm/README.md) has two routes to the x86-64 assembly model.
+`CertiLean.computes` needs a closed Clight `Returns` proof for every encoded input, available for compatible
+level-(3) claims. `CertiLean.headline` uses the entry check's run of a `main` at fixed arguments
+(`EndToEnd.EntryCheck.check_sound`). Both use Clight agreement (H1, `ClightAgrees`) for closed runs of
+checked programs and require successful translation and compilation.
 
 ## What is proved for every function that certify accepts
 
@@ -181,7 +181,10 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
 
 - **At the entry.** Some routes state a premise about the state at the call (the report's field `premises`):
   `CountsReady` on the counted route (every object's reference count is in the `m_rc` word of its block),
-  `OnceStatics.Warm` (every listed once cell is already filled), `ParametersShaped` and `HeapBelowNext` on the shaped
+  `ArgumentsReady` for the roots a function may release, and `CountsFit` when
+  [the read checker](../CertiLean/Runtime/Contract/ReadRoom.lean) needs room for
+  increments before a release. This bound applies to the entry heap.
+  Other premises include `OnceStatics.Warm` (every listed once cell is already filled), `ParametersShaped` and `HeapBelowNext` on the shaped
   route (the arguments have the shapes that `f.certified.shapes` claims, and the heap's addresses are below its
   allocation frontier), and `GroundStatics.Placed`. The README counts these functions apart from the ones at level (1)
   with no premise.
@@ -203,14 +206,17 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
 - That the assembly a C compiler makes from the emitted C behaves as the Lean definition says, for any program,
   without premises. The library's theorems stop at our Clight model. The assembly package's theorems reach the
   assembly for programs without external calls and with an integer result, with the compile equation as a premise.
-- That our Clight program is the one CompCert's front end builds from the C file. `ToClight` is our own lowering, no
-  theorem relates the two, and they differ: CompCert's program has other bodies for some inline `lean.h` functions,
-  or treats them as external. A call of a module function before its definition, as in a `mutual` block, is lowered
+- That `ToClight` always produces the same program as CompCert's front end on a whole C file. The
+  [front-end proofs](../Asm/CertiLeanAsm/FrontEnd) check compilation agreement for supported inputs.
+  CompCert may use other bodies for inline `lean.h` functions or treat them as external.
+  A call of a module function before its definition, as in a `mutual` block, is lowered
   with `cc_default`, while CompCert gives it `cc_unproto` and has no step for it.
 - Anything about Lean's compiler passes up to impure LCNF, or about the binary that Lean's usual build makes with its
   own C compiler.
-- The cold path of once cells (the results take `OnceStatics.Warm`), the ground statics at the final memory,
-  closures, calls into another module, `Nat` values from `2 ^ 63` on, and whole modules with their initialization.
+- General correctness of cold initialization, closures, cross-module calls or arbitrary-precision
+  `Nat` operations. Warm reads assume `OnceStatics.Warm`. The [publication chain](../CertiLean/EndToEnd/Closing/Pack/Chain.lean)
+  covers selected initializers and a getter from initial memory. It does not establish correctness of
+  whole modules or concurrent lock acquisition.
 - Memory safety. The ownership lifts of `Source.Ownership` are conditional, and no level-(3) claim or certify route
   rests on the ownership checker, so the checker is not trusted either.
 - certify's size limit (`Tactic.Certify.Size.maxChain`, a chain of at most 300 `let`s on one path) is a measured

@@ -384,7 +384,7 @@ example :
 `lean_uint16_to_nat`. -/
 def finOfHalf (x : UInt16) : Fin UInt16.size := x.toFin
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean finOfHalf
 
@@ -393,7 +393,7 @@ example : finOfHalf.certified.links.map Prod.fst = [``UInt16.toBitVec] := rfl
 /-- A byte as a `BitVec 8`: a call of `UInt8.toBitVec`, whose extern is `lean_uint8_to_nat`. -/
 def bitsOfByte (x : UInt8) : BitVec 8 := x.toBitVec
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean bitsOfByte
 

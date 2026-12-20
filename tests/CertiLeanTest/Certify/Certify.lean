@@ -248,9 +248,10 @@ increment as a hole, and the counted route certifies it (`refines`, stated as
 `EndToEnd.EntryCountedRefines` at headroom 0, although the body increments by 1). -/
 def natIdentity (n : Nat) : Nat := n
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean natIdentity
+#assert_axioms natIdentity.certified.refines natIdentity.certified.total
 
 /-- `refines` of `natIdentity` assumes `CountsReady 0` at the entry: no room for its increment. -/
 example :

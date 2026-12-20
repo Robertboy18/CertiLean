@@ -115,9 +115,10 @@ certilean optionByte
 increment as a hole, and the counted route certifies it. -/
 def keepOption (o : @& Option UInt32) : Option UInt32 := o
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean keepOption
+#assert_axioms keepOption.certified.refines keepOption.certified.total
 
 /-- `some` on the partial application of `Nat.add` to `x`, a closure, which the line route does
 not take; the callee route takes the constructor after the partial application, and the counted

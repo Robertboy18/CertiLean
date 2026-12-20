@@ -48,7 +48,7 @@ with node checks leaves a hole at it or above it, so certify stops before the ke
   calls: the body of CertiLean.Tactic.GroundScopeTests.pickTag has a call of
 lean_string_utf8_byte_size, which the C file declares as an external function: its calls in
 `clightModel program runtime` step through the external calls of the runtime interface, so that its
-result is not determined for every runtime interface; lean_string_utf8_byte_size has no header row
+result is not determined for every runtime interface; lean_string_utf8_byte_size has no header row; the contract module route fails: array: a `let` of a body of the module that the body drops calls an operation of the `Array` table whose result can be a heap address (`immediateBigLets`)
 -/
 #guard_msgs (drop warning, all) in
 certilean pickTag

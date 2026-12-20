@@ -588,11 +588,19 @@ private def sourceProof (p : Expr) (afterReplay := false) : TermElabM Expr := do
   -- Keep the reduced goal across all alternatives. Backtracking to the original
   -- can force a large allocation even when the reduced decision is false.
   let tac ← `(tactic| (try simp only [usizeFull, isizeFull, $rules,*]) <;> ($tac:tactic))
+  -- A closed string calculation can be cheap for the kernel while elaborating
+  -- unrelated word rewrites repeatedly unfolds its parser. Preserve fusion and
+  -- replay order, and keep every fallback if direct reduction gets stuck.
+  let tac ← if !afterReplay && rules.isEmpty &&
+      (p.find? fun e => e matches .lit (.strVal _)).isSome then
+      `(tactic| first | decide +kernel | ($tac:tactic))
+    else pure tac
   -- Replay has already checked the concrete result. For the source equality,
   -- registered cbv lemmas can evaluate abstract operations whose implementation
   -- gets stuck at a platform-dependent word size. Audit the proof as usual.
   let tac ← if afterReplay then `(tactic| first | ($tac:tactic) | cbv) else pure tac
-  let remaining ← Tactic.run goal.mvarId! (Tactic.evalTactic tac)
+  -- Propagate the reduction failure before error recovery can insert a placeholder.
+  let remaining ← Tactic.run goal.mvarId! (Tactic.withoutRecover (Tactic.evalTactic tac))
   unless remaining.isEmpty do throwError "certified_decide: incomplete source proof"
   let proof ← instantiateMVars goal
   let name ← withOptions (Elab.async.set · false) do
@@ -853,6 +861,34 @@ def proveWithRoot (p inst : Expr) : TermElabM (Name × Expr × KernelTime) := do
   let hr ← mkEqRefl (mkApp2 (mkConst ``Decidable.decide) p inst)
   proveEquivalent p inst p inst hr
 
+/-- A partial definition has compiled code but no unfolding equation. Probe only
+the value demanded after fusion. Even when reduction is stuck, the source
+fallback used by replay can close goals by reflexivity or checked rewrites.
+An inconclusive probe leaves the normal certification path available. -/
+private def checkPartialSource (p inst : Expr) : TermElabM Unit := do
+  -- Verbose diagnostics also show the outcome of the compiler checks.
+  if certified.verbose.get (← getOptions) then return
+  -- Raw heartbeats. Limit ordinary reduction to 50, and the fallback to 5000
+  -- only when a partial declaration blocks reduction. Keep the outer limit.
+  let start ← IO.getNumHeartbeats
+  let bound (budget : Nat) (c : Core.Context) :=
+    let cap := start - c.initHeartbeats + budget
+    { c with maxHeartbeats := if c.maxHeartbeats == 0 then cap else min cap c.maxHeartbeats }
+  let some n ← tryCatchRuntimeEx
+      (withTheReader Core.Context (bound 50000) do
+        blockedOn? (mkApp2 (mkConst ``Decidable.decide) p inst))
+      (fun err => if err.isInterrupt then throw err else pure none) | return
+  unless ((← getEnv).find? (Compiler.mkUnsafeRecName n)).any (·.isPartial) do return
+  let saved ← saveState
+  let failed ← tryCatchRuntimeEx (withTheReader Core.Context (bound 5000000) do
+    discard <| sourceProof p (afterReplay := true)
+    pure false) (fun e => if e.isInterrupt then throw e else pure (!e.isRuntime))
+  saved.restore
+  if failed then
+    throwError (MessageData.tagged `CertiLean.partialSource
+      m!"certified_decide: Lean cannot unfold the partial definition `{privateToUserName n}`.\n\
+        Use a total definition or rewrite the goal with a proved equation.")
+
 /-- Try a checked simplification first. Keep the original route available when
 the simpler source expression compiles to unsupported code. -/
 def proveByCertifiedCodeTimed (p inst : Expr) : TermElabM (Expr × KernelTime) := do
@@ -867,6 +903,7 @@ def proveByCertifiedCodeTimed (p inst : Expr) : TermElabM (Expr × KernelTime) :
       throw err
     trace[CertiLean.kernel] "container simplification failed: {err.toMessageData}"
   saved.restore
+  checkPartialSource p inst
   return (← proveWithRoot p inst).2
 
 /-- The proof of `p` (with the instance `inst`) of `proveByCertifiedCodeTimed`. -/

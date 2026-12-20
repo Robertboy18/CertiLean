@@ -4,41 +4,51 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.CheckContract
 
 /-!
-# Tests for the contract route of the `Int` comparisons
+# Integer comparison certificates
 
-The C of a function that compares `Int`s calls the inline `lean_int_dec_eq`, `lean_int_dec_lt` or
-`lean_int_dec_le` of `lean.h` (lean.h:2077-2103, 2124-2128), whose slow paths call the runtime
-functions `lean_int_big_eq`, `lean_int_big_lt` and `lean_int_big_le`, and whose order branches on
-two scalars call `lean_scalar_to_int` (lean.h:1871-1877) and through it `lean_unbox`: the entries
-of the contract registry `Contract.registry`. `certilean` certifies such functions on the
-contract route (the fragment `contract`): for `intEq` (`a == b` on `Int`), `intLt` (`a < b`),
-`intLe` (`a ≤ b`), the instance `instDecidableEqOffset` (the `DecidableEq` of `Int` on a type
-defined as `Int`, whose compiled body is the call of `Int.decEq`, as the `DecidableEq` instances of
-`Std.Time` are) and the comparison `instOrdOffset._aux_1` of the `Ord` of `Int` on that type (the
-calls of `Int.decLt`, then `Int.decEq`, as the `Ord` instances of `Std.Time` are), the generated
-theorem `f.certified.refines` is `EndToEnd.ContractCallRefines` over the generated program,
-function, declaration and body: claim level 1 under the contract scope, for the runtime
-`EndToEnd.contractRuntime` at every entry world and entry heap, from every call world that
-extends the entry world where the ghost `MpzGhost.withWord` reads each MPZ object of the source
-heap (`MpzTied`).
-
-The program of a function that calls `Int.decLt` or `Int.decLe` is assembled with the LP64 header
-(`Closing.Input.inlineClosure` is `false`, the examples below), whose `lean_unbox` is the external
-function that the lowered `lean_scalar_to_int` calls (`Contract.IntSlice`); under the
-inline-closure header that `lean_unbox` is the header's internal function
-(`Contract.NatComparison.UnboxMember`).
+For the three Boolean comparisons, check the default dispatcher theorem on
+pairs of small signed integers. Then request the LP64 contract for those same
+functions. The contract covers the slow paths through the big-integer runtime
+under `MpzTied`, with an external `lean_unbox` for order comparisons. The
+`Offset` instances exercise contract selection through a type alias.
 -/
 namespace CertiLeanTest.Header.IntCompare
+
+open Lean Elab Command
+
+/-- Check the dispatcher's exact source function and input domain. Restore the
+environment so the contract can use the same declaration and certificate names. -/
+local elab "check_int_total " id:ident : command => do
+  let saved ← getEnv
+  try
+    let cert ← CertiLean.Tactic.Certify.certifyCommand (← `(certilean $id))
+    let some total := cert.total? | throwError "missing comparison total"
+    liftTermElabM do
+      let type := (← getConstInfo total).type
+      let expected ← Term.elabTerm (← `(fun a : Subtype CertiLean.Source.Model.IntSmall ×
+          Subtype CertiLean.Source.Model.IntSmall => $id a.1.val a.2.val)) none
+      let (``CertiLean.Source.Claim.TotalCorrect, #[_, _, _, _, _, system, _, _, source]) :=
+        type.getAppFnArgs | throwError "expected total correctness, got {type}"
+      let (``CertiLean.Source.Claim.clightSystem, #[_, runtime, _]) := system.getAppFnArgs
+        | throwError "expected a Clight system, got {system}"
+      unless runtime.isAppOf ``CertiLean.EndToEnd.dispatcher && (← Meta.isDefEq source expected) do
+        throwError "unexpected comparison total {type}"
+  finally
+    setEnv saved
 
 /-- `a == b` on `Int`. -/
 def intEq (a b : Int) : Bool := a == b
 
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+check_int_total intEq
+
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
-certilean intEq
+check_contract intEq
 
 /-- The claim of `intEq`: its Clight function refines its body under the contracts. -/
 theorem intEq_contractCallRefines :
@@ -49,9 +59,13 @@ theorem intEq_contractCallRefines :
 /-- `a < b` on `Int`. -/
 def intLt (a b : Int) : Bool := decide (a < b)
 
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+check_int_total intLt
+
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
-certilean intLt
+check_contract intLt
 
 /-- The claim of `intLt`: its Clight function refines its body under the contracts. -/
 theorem intLt_contractCallRefines :
@@ -65,9 +79,13 @@ example : intLt.certified.input.inlineClosure = false := rfl
 /-- `a ≤ b` on `Int`. -/
 def intLe (a b : Int) : Bool := decide (a ≤ b)
 
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+check_int_total intLe
+
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
-certilean intLe
+check_contract intLe
 
 /-- The claim of `intLe`: its Clight function refines its body under the contracts. -/
 theorem intLe_contractCallRefines :

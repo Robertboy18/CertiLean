@@ -1,0 +1,176 @@
+--- a/src/Lean/Data/Json/Basic.lean
++++ b/src/Lean/Data/Json/Basic.lean
+@@ -195,16 +195,17 @@
+
+ namespace Json
+
+-private partial def beq' : Json → Json → Bool
++/-- Primitive values compare directly. Only containers need recursion. -/
++private def beqWith (nested : Json → Json → Bool) : Json → Json → Bool
+   | null,   null   => true
+   | bool a, bool b => a == b
+   | num a,  num b  => a == b
+   | str a,  str b  => a == b
+   | arr a,  arr b  =>
+-    let _ : BEq Json := ⟨beq'⟩
++    let _ : BEq Json := ⟨nested⟩
+     a == b
+   | obj a,  obj b =>
+-    let _ : BEq Json := ⟨beq'⟩
++    let _ : BEq Json := ⟨nested⟩
+     let szA := a.foldl (init := 0) (fun a _ _ => a + 1)
+     let szB := b.foldl (init := 0) (fun a _ _ => a + 1)
+     szA == szB && a.all fun field fa =>
+@@ -213,8 +214,11 @@
+       | some fb => fa == fb
+   | _,      _      => false
+
++private partial def beq' (a b : Json) : Bool :=
++  beqWith beq' a b
++
+ instance : BEq Json where
+-  beq := private beq'
++  beq := private beqWith beq'
+
+ private partial def hash' : Json → UInt64
+   | null   => 11
+--- a/src/Lean/Data/Json/Parser.lean
++++ b/src/Lean/Data/Json/Parser.lean
+@@ -72,24 +72,39 @@
+       return ⟨val.toUInt32, Or.inr ⟨Nat.not_lt.mp h', Nat.lt_trans val.toFin.isLt (by decide)⟩⟩
+   | _ => fail "illegal \\u escape"
+
+-partial def strCore (acc : String) : Parser String := do
+-  let c ← peek!
+-  if c == '"' then
+-    skip
+-    return acc
+-  else
+-    let c ← any
+-    if c == '\\' then
+-      strCore (acc.push (← escapedChar))
+-    -- as to whether c.val > 0xffff should be split up and encoded with multiple \u,
+-    -- the JSON standard is not definite: both directly printing the character
+-    -- and encoding it with multiple \u is allowed. we choose the former.
+-    else if 0x0020 <= c.val && c.val <= 0x10ffff then
+-      strCore (acc.push c)
+-    else
+-      fail "unexpected character in string"
++/-- Every iteration consumes at least one byte, including escaped characters.
++The final step can only see the closing quote or end of input. -/
++private def strLoop : Nat → String → Parser String
++  | 0, _ => fail "unterminated string"
++  | fuel + 1, acc => do
++    let c ← peek!
++    if c == '"' then
++      skip
++      return acc
++    else
++      let c ← any
++      if c == '\\' then
++        strLoop fuel (acc.push (← escapedChar))
++      -- as to whether c.val > 0xffff should be split up and encoded with multiple \u,
++      -- the JSON standard is not definite: both directly printing the character
++      -- and encoding it with multiple \u is allowed. we choose the former.
++      else if 0x0020 <= c.val && c.val <= 0x10ffff then
++        strLoop fuel (acc.push c)
++      else
++        fail "unexpected character in string"
++
++def strCore (acc : String) : Parser String := fun it =>
++  strLoop (it.1.utf8ByteSize + 1) acc it
+
+ @[inline] def str : Parser String := strCore ""
++
++/-- Parse a string after peeking at the opening quote. Both the root parser
++and nested values use the same escape handling and whitespace rules. -/
++private def stringValue : Parser Json := do
++  skip
++  let s ← str
++  ws
++  return Json.str s
+
+ partial def natCore (acc : Nat) : Parser Nat := do
+   if ← isEof then
+@@ -264,10 +279,7 @@
+         let kvs ← objectCore (depth - 1) ∅
+         return Json.obj kvs
+     else if c == '\"' then
+-      skip
+-      let s ← str
+-      ws
+-      return Json.str s
++      stringValue
+     else if c == 'f' then
+       skipString "false"; ws
+       return Json.bool false
+@@ -288,7 +300,8 @@
+
+ def any : Parser Json := do
+   ws
+-  let res ← anyCore maxDepth
++  -- Keep string inputs independent of the partial recursion for containers.
++  let res ← if (← peek!) == '"' then stringValue else anyCore maxDepth
+   eof
+   return res
+
+--- a/src/Lean/Data/Json/Printer.lean
++++ b/src/Lean/Data/Json/Printer.lean
+@@ -11,6 +11,7 @@
+ import Init.Data.String.Search
+ import Init.Data.UInt.Lemmas
+ import Init.Omega
++import Init.Data.String.Csimp
+
+ public section
+
+@@ -110,7 +111,10 @@
+ end
+
+ def pretty (j : Json) (lineWidth := 80) : String :=
+-  Format.pretty (render j) lineWidth
++  match j with
++  -- Escaped strings have no line breaks or layout choices.
++  | .str s => s.toList.foldl escapeAux "\"" ++ "\""
++  | _ => Format.pretty (render j) lineWidth
+
+ private inductive CompressWorkItemKind where
+   | json
+--- a/src/Std/Internal/Parsec/String.lean
++++ b/src/Std/Internal/Parsec/String.lean
+@@ -128,23 +128,25 @@
+   let c ← any
+   if ('A' ≤ c ∧ c ≤ 'Z') ∨ ('a' ≤ c ∧ c ≤ 'z') then return c else fail s!"ASCII letter expected"
+
+-private def skipWs {s : String} (it : s.Pos) : s.Pos :=
+-  if h : ¬it.IsAtEnd then
+-    let c := it.get h
+-    if c = '\u0009' ∨ c = '\u000a' ∨ c = '\u000d' ∨ c = '\u0020' then
+-      skipWs (it.next h)
++/-- Each skipped whitespace character consumes one byte of the input. -/
++private def skipWs {s : String} : Nat → s.Pos → s.Pos
++  | 0, it => it
++  | fuel + 1, it =>
++    if h : ¬it.IsAtEnd then
++      let c := it.get h
++      if c = '\u0009' ∨ c = '\u000a' ∨ c = '\u000d' ∨ c = '\u0020' then
++        skipWs fuel (it.next h)
++      else
++        it
+     else
+-      it
+-  else
+-   it
+-termination_by it
++      it
+
+ /--
+ Skip whitespace: tabs, newlines, carriage returns, and spaces.
+ -/
+ @[inline]
+ def ws : Parser Unit := fun it =>
+-  .success ⟨_, skipWs it.2⟩ ()
++  .success ⟨_, skipWs it.1.utf8ByteSize it.2⟩ ()
+
+ /--
+ Takes a fixed amount of chars from the iterator.

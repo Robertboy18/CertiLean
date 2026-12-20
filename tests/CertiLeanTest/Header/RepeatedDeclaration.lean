@@ -117,7 +117,7 @@ def rejectsBoolIsScalar (cfg : Config) (record : Recording) : Bool :=
 
 /-! ## A unit under `Config.lp64` -/
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean natEq
 
