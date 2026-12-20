@@ -261,7 +261,7 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
   let others := bodies.drop 2
   -- The member with jumps takes no call, so the module is the member and the wrapper.
   if budget.jumps.isSome && !others.isEmpty then return none
-  let some otherCosts := CoveredRoute.costs? others | return none
+  let some otherCosts := CoveredRoute.moduleCosts? others | return none
   let costs (name : Name) : Nat :=
     if name == memberDefinition.declaration.name then budget.cost else otherCosts name
   let env ← getEnv

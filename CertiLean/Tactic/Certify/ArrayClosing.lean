@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.ArrayCallLet
 import CertiLean.EndToEnd.Closing.Callee
 import CertiLean.Runtime.Contract.Closing
+import CertiLean.Runtime.Contract.ModuleEntries
 
 /-!
 # The claim of a body with `Array` calls
@@ -466,8 +467,7 @@ theorem arrayModuleKnotRunOn
       ClightCallRunAt good program runtime projectionIds function
         (GeneratedValueType · declaration.type) (nonvoidEntries declaration.params.toList arguments)
         state (Source.Model.leave state bodyState) result := by
-  have entries :=
-    callsRefineEntriesOn_closeCalls (pre := pre) (primitives := Source.Model.prims.withArrayCalls)
+  exact closeModuleEntries (pre := pre) (primitives := Source.Model.prims.withArrayCalls)
       (fun name arguments state finalState result call function called => by
         rcases call.2 with prim | ⟨op, named, -⟩
         · exact primitiveRuns.entries (primsCall_outside notExtern) name arguments state
@@ -475,16 +475,7 @@ theorem arrayModuleKnotRunOn
         · change op.name = _ at named
           rw [← named, notArray op] at called
           cases called)
-      length bodies
-  intro arguments state entryState result bodyState typed holds bound execution
-  exact bodies (Source.Model.prims.withArrayCalls.closeCalls P).call
-    (fun _ _ _ _ _ call => call) (CallsRefineOn.ofEntries length entries) entries declaration
-    member code value function mapped arguments state entryState result bodyState typed holds
-    ((Source.bindParams_withCall
-      (rt := CertiLean.Runtime.model
-        (Source.Model.prims.withArrayCalls.withPartialApply (GlobalInfo.ofDecls P)))
-      (Source.Model.prims.withArrayCalls.closeCalls P).call _ _ _).symm.trans bound)
-    execution
+      length bodies member value mapped
 
 /--
 **The claim of the certified bodies of a module with `Array` calls.**

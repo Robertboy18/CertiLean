@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 import CertiLean.Source.Decide
 import CertiLean.Tactic.Decide.Link
+import CertiLean.Tactic.Decide.Fusion
+import CertiLean.Tactic.Decide.Diagnostic
 import CertiLean.EndToEnd.ReplayStack
 import CertiLean.EndToEnd.Evaluation.Assembly
 import CertiLean.Tactic.Certify.Declaration
@@ -16,7 +18,9 @@ import CertiLean.Tactic.Certify.Declaration
 `certified_decide` closes a goal `p` that is a closed proposition with a `Decidable p` instance,
 from the C code that Lean's code generator emits for the decision procedure. It
 
-1. adds the root `<decl>.certified_decide_<n> : Bool := decide p` and compiles it at once, with
+1. chooses a root `decide q` with a checked equality to `decide p`. Usually `q` is `p`.
+   For container observations, `fuseObservations?` can eliminate intermediate allocations.
+   It compiles the root at once, with
    closed-term extraction off (`compiler.extract_closed false`), so that the recorded impure LCNF
    body, the C file and its Clight program compute `decide p` in the body of the root instead of
    reading a `_closed` constant that the module initializer computes;
@@ -384,8 +388,9 @@ def addObservation (root refines : Name) : TermElabM (Name × KernelCost) := do
     let refuted ← withoutModifyingEnv do
       return (← attempt ``Bool.false) matches .ok _
     if refuted then
-      throwError "certified_decide: the proposition is false: the certified program of the root \
-        {root} returns false (the kernel checks its level-3 claim for the constant false)"
+      throwError (MessageData.tagged `CertiLean.refuted m!"certified_decide: the proposition is false: \
+        the certified program of the root \
+        {root} returns false (the kernel checks its level-3 claim for the constant false)")
     throwError "certified_decide: the kernel does not check that the certified program of the root \
       {root} returns true: {reason}"
 
@@ -542,12 +547,9 @@ private theorem usizeFull (r : Std.Rii USize) : r.size = 2 ^ System.Platform.num
 casts, prove the result at both supported word sizes. -/
 private def sourceProof (p : Expr) (afterReplay := false) : TermElabM Expr := do
   let goal ← mkFreshExprSyntheticOpaqueMVar p
+  let rules ← (observationRules p).mapM fun n => `(Lean.Parser.Tactic.simpLemma| ↓ $(mkIdent n):ident)
   let tac ← `(tactic| (
     first
-    | simp only [beq_self_eq_true, usizeFull, isizeFull, List.length_range, List.length_map, Array.size_range,
-        Std.Rcc.length_toList, Std.Rco.length_toList, Std.Rci.length_toList,
-        Std.Roc.length_toList, Std.Roo.length_toList, Std.Roi.length_toList,
-        Std.Ric.length_toList, Std.Rio.length_toList, Std.Rii.length_toList] <;> decide +kernel
     | apply eqOfPrefix
       simp only [Std.Rcc.getElem?_toList_eq, Std.Rco.getElem?_toList_eq, Std.Rci.getElem?_toList_eq,
         Std.Roc.getElem?_toList_eq, Std.Roo.getElem?_toList_eq, Std.Roi.getElem?_toList_eq,
@@ -583,6 +585,9 @@ private def sourceProof (p : Expr) (afterReplay := false) : TermElabM Expr := do
       | inr h => rw [h]; decide +kernel
     | rfl
     | decide +kernel))
+  -- Keep the reduced goal across all alternatives. Backtracking to the original
+  -- can force a large allocation even when the reduced decision is false.
+  let tac ← `(tactic| (try simp only [usizeFull, isizeFull, $rules,*]) <;> ($tac:tactic))
   -- Replay has already checked the concrete result. For the source equality,
   -- registered cbv lemmas can evaluate abstract operations whose implementation
   -- gets stuck at a platform-dependent word size. Audit the proof as usual.
@@ -801,8 +806,8 @@ private def checkedTotals (root : Name) (unlinked : Array (Name × String)) :
     match attempt with
     | .ok (some (total, observed, cost, result)) =>
       unless result do
-        throwError "certified_decide: the proposition is false: the certified program of the \
-          root {root} returns false"
+        throwError (MessageData.tagged `CertiLean.refuted m!"certified_decide: the proposition is false: \
+          the certified program of the root {root} returns false")
       return some (total, observed, cost)
     | .error why =>
       trace[CertiLean.kernel] "closed replay of {root} rejected: {why.reason}"
@@ -826,19 +831,15 @@ private def checkedTotals (root : Name) (unlinked : Array (Name × String)) :
     before.restore
     throwError (← original)
 
-/-- The proof of `p` (with the instance `inst`), with its `KernelTime`: a new root `decide p`
-(`addRoot`), with the compiled functions of other modules that it calls linked into its C file
-(`linkCallees`). `checkedTotals` proves the level-(3) claim and `root.observed`, then
-`Source.Claim.TotalCorrect.of_totalCorrect_true` concludes. The linked declarations are removed
-afterwards (`unlinkCallees`), also when `certify` rejects the root. -/
-def proveWithRoot (p inst : Expr) : TermElabM (Name × Expr × KernelTime) := do
-  let root ← addRoot p inst
+/-- Certify the compiled decision for `q` and use `hr : decide q = decide p`
+to conclude the original goal. Both Clight certificates concern the same root. -/
+private def proveEquivalent (p inst q j hr : Expr) : TermElabM (Name × Expr × KernelTime) := do
+  let root ← addRoot q j
   let (linked, unlinked) ← linkCallees root (certified.linkLimit.get (← getOptions))
   try
     let (total, observed, cost) ← checkedTotals root unlinked
     let totalE ← atRuntime (mkConst total)
     let observedE ← atRuntime (mkConst observed)
-    let hr ← mkEqRefl (mkApp2 (mkConst ``Decidable.decide) p inst)
     let proof ← mkAppOptM ``Source.Claim.TotalCorrect.of_totalCorrect_true
       #[none, none, none, none, none, none, none, none, some p, some inst, some totalE,
         some (mkConst ``Unit.unit), some hr, some observedE]
@@ -846,8 +847,26 @@ def proveWithRoot (p inst : Expr) : TermElabM (Name × Expr × KernelTime) := do
   finally
     unlinkCallees linked
 
-/-- The certified proof and its kernel time, omitting the auxiliary root name. -/
-def proveByCertifiedCodeTimed (p inst : Expr) : TermElabM (Expr × KernelTime) :=
+/-- Keep the exact decision root for clients such as the assembly bridge
+whose return-value certificate must mention the original decision by reduction. -/
+def proveWithRoot (p inst : Expr) : TermElabM (Name × Expr × KernelTime) := do
+  let hr ← mkEqRefl (mkApp2 (mkConst ``Decidable.decide) p inst)
+  proveEquivalent p inst p inst hr
+
+/-- Try a checked simplification first. Keep the original route available when
+the simpler source expression compiles to unsupported code. -/
+def proveByCertifiedCodeTimed (p inst : Expr) : TermElabM (Expr × KernelTime) := do
+  let saved ← saveState
+  try
+    if let some (q, j, hr) ← fuseObservations? p inst then
+      return (← proveEquivalent p inst q j hr).2
+  catch err =>
+    -- An observed false result already refutes the equivalent decision.
+    -- Retrying the original would construct the container just to reject it.
+    if err.isInterrupt || err.isMaxHeartbeat || err.toMessageData.hasTag (· == `CertiLean.refuted) then
+      throw err
+    trace[CertiLean.kernel] "container simplification failed: {err.toMessageData}"
+  saved.restore
   return (← proveWithRoot p inst).2
 
 /-- The proof of `p` (with the instance `inst`) of `proveByCertifiedCodeTimed`. -/
@@ -879,19 +898,21 @@ syntax (name := certifiedDecide) "certified_decide" : tactic
 @[tactic certifiedDecide] def evalCertifiedDecide : Tactic := fun _ => do
   closeMainGoalUsing `certified_decide fun expectedType _ => do
     let (p, inst) ← goalProposition expectedType
-    proveByCertifiedCode p inst
+    tryCatchRuntimeEx (proveByCertifiedCode p inst) fun err => throw (withSourceHint p inst err)
 
 /-- Opt into a direct proof of the closed Lean proposition. This mode checks the
 proof and its transitive axioms, without generating a Clight certificate. -/
 elab "certified_decide" " +fast" : tactic => do
   closeMainGoalUsing `certified_decide fun expectedType _ => do
-    let (p, _) ← goalProposition expectedType
-    try sourceProof p
-    catch err =>
-      if err.isInterrupt || certified.verbose.get (← getOptions) then throw err
+    let (p, inst) ← goalProposition expectedType
+    tryCatchRuntimeEx (sourceProof p) fun err => do
+      if err.isRuntime || certified.verbose.get (← getOptions) then
+        throw (withSourceHint p inst err)
       let detail ← err.toMessageData.toString
-      unless detail.startsWith "Tactic `decide` failed to reduce" do throw err
-      throwError "certified_decide +fast: The kernel could not reduce this decision.\n\
+      unless detail.startsWith "Tactic `decide` failed to reduce" do
+        throw (withSourceHint p inst err)
+      let brief ← addMessageContext m!"certified_decide +fast: The kernel could not reduce this decision.\n\
         Use `set_option certified.verbose true` to see where reduction stopped."
+      throw (withSourceHint p inst (.error (← getRef) brief))
 
 end CertiLean.Tactic.Decide

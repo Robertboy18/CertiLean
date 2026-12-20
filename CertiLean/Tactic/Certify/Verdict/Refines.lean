@@ -267,7 +267,7 @@ with the strings of the statics whose declarations denote one (`Statics.strings?
 and the kernel's checks `Closing.Input.groundReadCheck` and `Closing.Input.groundValueCheck`. When
 the kernel rejects them, the claim at every source address.
 -/
-def arrayRefines (paramsE : Expr) (arrayCounted arrayHeader : Bool)
+def arrayRefines (code : Lean.Compiler.LCNF.Code .impure) (paramsE : Expr) (arrayCounted arrayHeader : Bool)
     (inputE entryReadyE calleeBodyE programE namesNodupE externalsE : Expr) (bodyReadyName : Name)
     (refinesName : Name) (functionE codeE : Expr) (ns f : Name) (statics : Array (Name × String))
     (recordE : Expr) (recording : Recording) (links? : Option (Expr × Expr) := none) :
@@ -275,13 +275,15 @@ def arrayRefines (paramsE : Expr) (arrayCounted arrayHeader : Bool)
   let lineE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
   -- At ground statics: the table that `body_ready` is certified at (`arrayAttempt`).
   let readyBody := (← getConstInfo bodyReadyName).type.consumeMData.getForallBody.consumeMData
+  let drops := readyBody.isAppOf ``CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith
   let staticsE? := if readyBody.isAppOf ``CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt then
       readyBody.getAppArgs.pop.back?.filter (·.consumeMData.isConst)
     else none
   let ground ← if let some staticsE := staticsE? then
       Body.kernelTrue (mkApp2 (mkConst ``Closing.Input.groundTableCheck) inputE staticsE)
     else pure false
-  let claimName := if staticsE?.isNone then ArrayHeader.claimName arrayCounted arrayHeader
+  let claimName := if drops then ``ReadDropCallRefines
+    else if staticsE?.isNone then ArrayHeader.claimName arrayCounted arrayHeader
     else if ground then ``ArrayGroundCallRefines else ``ArrayStaticCallRefines
   let claimText := s!"`{claimName.replacePrefix `CertiLean .anonymous}`"
   let kernel ← inPhase "I (instantiation)" do
@@ -289,6 +291,14 @@ def arrayRefines (paramsE : Expr) (arrayCounted arrayHeader : Bool)
       #[mkConst ``Source.Model.ArrayOp.name, mkConst ``Source.Model.ArrayOp.all]
     let notArray ← mkDecideProof (mkNot (← mkAppM ``Membership.mem
       #[names, ← mkProjection paramsE `name]))
+    if drops then
+      let unchanged ← mkEqRefl (toExpr false)
+      let proof := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.readDropCallRefinesAt)
+        #[inputE, entryReadyE, calleeBodyE, namesNodupE, externalsE, notArray,
+          mkConst bodyReadyName, toExpr true, toExpr (code.size + 1), lineE, unchanged]
+      return ← addTheorem refinesName
+        (mkAppN (mkConst claimName) #[programE, functionE, paramsE, codeE]) proof
+        s!"Every terminating run of `{f}` with typed arguments and release-ready roots           (`readDropPre`) has a matching Clight call under the count and payload header invariants."
     let excludedE := mkApp (mkConst ``List.nil [0]) (mkConst ``Lean.Name)
     let notOwnedE := mkApp2 (mkConst ``ArrayCall.not_ownedDefined) programE
       (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.false))
@@ -482,6 +492,8 @@ def arrayRefines (paramsE : Expr) (arrayCounted arrayHeader : Bool)
         boxed scalar element, or on a heap element at 1 to 65,537 copies, which it \
         increments once less than the size; a call with no copies of a heap element, which \
         releases it in C, has no source step."
+  if drops then
+    return (kernel, s!"{refinesName} covers terminating runs with release-ready arguments")
   let initial := (← getConstInfo refinesName).type.isAppOf ``ArrayGroundStringInitialRuns
   return (kernel, s!"the array route{if arrayHeader then " at the inline-closure header"
     else ""} states no total; {refinesName} holds at the \

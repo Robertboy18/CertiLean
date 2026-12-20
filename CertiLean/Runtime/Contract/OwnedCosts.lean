@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.CountedOwnedClaim
+import CertiLean.Runtime.Contract.CostBounds
 
 /-!
 # The module checks of the owned-locals flow
@@ -131,5 +132,54 @@ theorem OwnedFlow.moduleCostsCheck_sound {P : List (Decl .impure)} {fuel : Nat}
   | none => simp only [OwnedFlow.moduleCostsCheck, found, Bool.false_eq_true] at checked
   | some table =>
       exact ⟨table, rfl, by simpa only [OwnedFlow.moduleCostsCheck, found] using checked⟩
+
+namespace OwnedFlow
+
+/-- Recompute costs from the same declarations, including the borrow flags
+of callees that have not yet been visited. Unknown calls still fail. -/
+private def nextCosts? (P : List (Decl .impure)) (fuel : Nat)
+    (table : List (Name × Nat)) : Option (List (Name × Nat)) :=
+  let flags := flagsOf P (costsOfTable table)
+  P.mapM fun d => do
+    match d.value with
+    | .code code =>
+      let cost ← ownedFlowCheck flags fuel (ownedParameters d) code
+      return (d.name, cost)
+    | .extern _ => return (d.name, 0)
+
+/-- Search from zero headroom. Each round propagates a bound one call
+further. The search is bounded independently of the program's run time.
+An empty table assigns zero to every name. -/
+def inferCosts? (P : List (Decl .impure)) (fuel : Nat) : Option (List (Name × Nat)) :=
+  CostBounds.solve? (fun t => costsCheck P (costsOfTable t) fuel) (nextCosts? P fuel) [] P.length
+
+/-- Every module whose bodies pass at zero headroom is accepted, including
+arbitrary cycles of calls transferring ownership without increments. -/
+theorem inferCosts?_zero {P : List (Decl .impure)} {fuel : Nat}
+    (zero : costsCheck P (fun _ => 0) fuel = true) :
+    inferCosts? P fuel = some [] := by
+  unfold inferCosts?
+  rw [CostBounds.solve?.eq_def]
+  exact ite_eq_left zero
+
+/-- The checked table is independent of the search strategy. In particular,
+`costsCheck_sound` supplies the flow premise of `ownedModuleCallRefinesChecked`. -/
+theorem inferCosts?_checked {P : List (Decl .impure)} {fuel : Nat}
+    {table : List (Name × Nat)} (found : inferCosts? P fuel = some table) :
+    costsCheck P (costsOfTable table) fuel = true := by
+  exact CostBounds.solve?_checked found
+
+/-- Every successful search supplies one consistent signature for all
+members. Each proof covers the actual arguments consumed at every call. -/
+theorem inferCosts?_sound {P : List (Decl .impure)} {fuel : Nat}
+    {table : List (Name × Nat)} (found : inferCosts? P fuel = some table) :
+    ∀ d ∈ P, ∀ code, d.value = .code code →
+      OwnedFlow (flagsOf P (costsOfTable table)) (costsOfTable table d.name)
+        (ownedParameters d) code := by
+  intro d mem code value
+  obtain ⟨_, checked⟩ := costsCheck_sound (inferCosts?_checked found) d mem code value
+  exact ownedFlowCheck_sound checked
+
+end OwnedFlow
 
 end CertiLean.CompCert.V318.Concrete.Runtime

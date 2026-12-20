@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.ReplayHeap
+import CertiLean.Program.Ground.NameHash
 import CertiLean.Runtime.Header.Inline.OfNatDefinitions
 import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
 import CertiLean.Runtime.Contract.NatCall
@@ -95,7 +96,6 @@ theorem buildNat_sound {m m' : Memory.State} {n : Nat} {v : Value}
     cases h
     exact .inr ⟨Nat.le_of_not_lt (by assumption), mpzMemory_sound alloc⟩
 
-
 /-- Propose an argument of a contract domain. The domain must hold for the
 actual argument words and the memory at this call. -/
 abbrev ReadDomain {S K : Type} (family : Family S K) (op : S) :=
@@ -160,19 +160,28 @@ private def arguments (m : Memory.State) : (vs : List Value) →
 
 private def guardCall (fuel : Nat) : (op : Source.Model.NatCallOp) → (ns : List Nat) →
     Option (PLift (op.Guard ns))
-  | .shiftLeft, [_, b] =>
-    if h : b < 2^32 ∧ b ≤ fuel then some ⟨Or.inr h.1⟩ else none
+  | .shiftLeft, [a, b] =>
+    if h : a = 0 ∨ b < 2^32 ∧ b ≤ fuel then some ⟨h.imp_right And.left⟩ else none
   | .pow, [a,b] =>
     if h : b < 2^32 ∧ (a.log2 + 1) * b ≤ fuel then some ⟨h.1⟩ else none
   | .gcd, [_,_] | .log2, [_] => some ⟨trivial⟩
   | .powMod, [_,e,m] => if h : 0 < m ∧ e < 2^32 then some ⟨h⟩ else none
   | _, _ => none
 
+/-- A zero input shifts to zero even outside the bounded shift range.
+Produce zero directly so replay never constructs a power of two for it. -/
+private def callValue (op : Source.Model.NatCallOp) (ns : List Nat) :
+    {n : Nat // n = op.apply ns} :=
+  match op, ns with
+  | .shiftLeft, [0, b] => ⟨0, (Nat.zero_shiftLeft b).symm⟩
+  | op, ns => ⟨op.apply ns, rfl⟩
+
 private def readCall (op : Source.Model.NatCallOp) : ReadDomain NatCall.family op :=
   fun fuel vs m => do
     let ⟨ns, h⟩ ← arguments m vs
     let ⟨valid⟩ ← guardCall fuel op ns
-    return ⟨_, ns, h, valid, rfl⟩
+    let value := callValue op ns
+    return ⟨value.val, ns, h, valid, value.property⟩
 
 def arithmetic (op : NatArith.Slow) : Operation :=
   built NatArith.family op (readArith op) buildNat buildNat_sound
@@ -319,6 +328,23 @@ private def bigIntToNat : Operation where
       else none
     | _, _ => none
 
+/-- A pure two-word operation has one result and leaves the entire heap unchanged.
+The argument pattern excludes all non-word Clight values. -/
+private def binaryWord (op : UInt64 → UInt64 → UInt64) : Operation where
+  rule vs m v m' := ∃ x y, vs = [.long x, .long y] ∧ v = .long (op x y) ∧ m' = m
+  unique := by
+    -- The two input words determine the output word and the final memory.
+    rintro _ _ _ _ _ _ ⟨_, _, rfl, rfl, rfl⟩ ⟨_, _, eq, rfl, rfl⟩
+    cases eq
+    exact ⟨rfl, rfl⟩
+  check _
+    | [.long x, .long y], m => some ⟨(.long (op x y), m), x, y, rfl, rfl, rfl⟩
+    | _, _ => none
+
+/-- Signed arithmetic uses the same deterministic allocator as naturals. -/
+def intArithmetic (op : IntArith.Slow) : Operation :=
+  built IntArith.family op (readInt op) buildInt buildInt_sound
+
 def numericOperation (ef : Clight.ExternalFunction) : Option Operation := do
   if ef = WordNatRuntimeLayer.external then return arithmetic .usizeToNat
   if let some c := NatComparison.all.find? (fun c => decide (ef = c.entry.external)) then
@@ -328,9 +354,14 @@ def numericOperation (ef : Clight.ExternalFunction) : Option Operation := do
   if ef = bigSizeToIntEntry.external then return sizeToInt
   if let some op := IntArith.family.all.find? (fun op =>
       decide (ef = (IntArith.family.entry op).external)) then
-    return built IntArith.family op (readInt op) buildInt buildInt_sound
+    return intArithmetic op
   let ctx := LP64ClightContext.context
   if ef = (NatAbs.family.entry .bigIntToNat).external then return bigIntToNat
+  -- The same lean.h step as the stored hash of a ground Name, at its exact LP64 signature.
+  if ef = ToClight.externalFunction ctx "lean_uint64_mix_hash"
+      (ToClight.externalSignature [ScalarClight.uint64Type, ScalarClight.uint64Type]
+        ScalarClight.uint64Type Clight.defaultCallingConvention) then
+    return binaryWord ToClight.mixHash64
   let signedWrapper (name : String) := ToClight.externalFunction ctx name
     (ToClight.externalSignature [ScalarClight.uint64Type]
       (RuntimeHeaderClight.objectPointerType ctx) Clight.defaultCallingConvention)
@@ -344,5 +375,287 @@ def numericOperation (ef : Clight.ExternalFunction) : Option Operation := do
       then return narrowBig k false
   let op ← NatCall.family.all.find? fun op => decide (ef = (NatCall.family.entry op).external)
   return natCall op
+
+/-- The argument decoder follows any successful semantic read of the word list. -/
+private theorem arguments_complete {m vs ns}
+    (h : List.Forall₂ (fun v n => numbers.natOf m v = some n) vs ns) :
+    arguments m vs = some ⟨ns, h⟩ := by
+  induction h with
+  | nil => rfl
+  | cons read _ ih =>
+    rw [arguments, Option.attach_eq_some _ ⟨_, read⟩]
+    simp only [bind, Option.bind, ih]
+    rfl
+
+/-- Each domain guard has a finite checking budget. The size bounds for
+shifts and powers restrict the evaluator, not the arithmetic relation. -/
+private theorem guardCall_complete {op : Source.Model.NatCallOp} {ns}
+    (h : op.Guard ns) : ∃ bound, ∀ n ≥ bound, guardCall n op ns = some ⟨h⟩ := by
+  unfold Source.Model.NatCallOp.Guard at h
+  split at h
+  · rename_i a b _
+    refine ⟨b, fun n large => ?_⟩
+    simp only [guardCall, dite_eq_left (show a = 0 ∨ b < 2^32 ∧ b ≤ n from
+      h.imp_right fun small => ⟨small, large⟩)]
+  · rename_i a b _
+    exact ⟨(a.log2 + 1) * b, fun n large => by rw [guardCall, dite_eq_left ⟨h, large⟩]⟩
+  · exact ⟨0, fun _ _ => rfl⟩
+  · exact ⟨0, fun _ _ => rfl⟩
+  · exact ⟨0, fun _ _ => by rw [guardCall, dite_eq_left h]⟩
+  · contradiction
+
+/-- Every domain witness fixes the decoded result at all sufficiently large budgets. -/
+private theorem readCall_complete {op : Source.Model.NatCallOp} {vs m n}
+    (h : NatCall.family.Domain op numbers m vs n) :
+    ∃ bound, ∀ fuel ≥ bound, readCall op fuel vs m = some ⟨n, h⟩ := by
+  obtain ⟨ns, reads, guard, rfl⟩ := id h
+  obtain ⟨bound, ok⟩ := guardCall_complete guard
+  refine ⟨bound, fun fuel large => ?_⟩
+  simp only [readCall, arguments_complete reads, Option.bind_eq_bind, Option.bind_some, ok fuel large]
+  exact congrArg some (Subtype.ext (callValue op ns).property)
+
+/-- A represented number is either tagged or a pointer. A call outside the
+two-tagged fast path must therefore match a pointer branch of `slow`. -/
+private theorem slow_complete {x y : Value} (heap : ¬(IsTaggedWord x ∧ IsTaggedWord y))
+    (hx : IsTaggedWord x ∨ ∃ b o, x = .pointer b o)
+    (hy : IsTaggedWord y ∨ ∃ b o, y = .pointer b o) :
+    slow x y = some ⟨heap⟩ := by
+  rcases hx with tagged | ⟨b, o, rfl⟩
+  · rcases hy with tagged' | ⟨b, o, rfl⟩
+    · exact (heap ⟨tagged, tagged'⟩).elim
+    · cases x <;> rfl
+  · rfl
+
+/-- Every successful natural decoder reads a tagged word or an MPZ pointer. -/
+private theorem natOf_shape {g : MpzGhost} {m : Memory.State} {x : Value} {a : Nat}
+    (read : g.natOf m x = some a) :
+    IsTaggedWord x ∨ ∃ b o, x = .pointer b o := by
+  cases x <;> simp only [MpzGhost.natOf] at read <;> try contradiction
+  · split at read
+    · exact .inl (by assumption)
+    · contradiction
+  · exact .inr ⟨_, _, rfl⟩
+
+/-- Natural arithmetic reads all inputs in its contract domain. The guards
+are the contract's own conditions and none of these operations needs fuel. -/
+private theorem readArith_complete {op : NatArith.Slow} {vs m n}
+    (h : NatArith.family.Domain op numbers m vs n) (fuel : Nat) :
+    readArith op fuel vs m = some ⟨n, h⟩ := by
+  cases op with
+  | big f =>
+    obtain ⟨x, y, a, b, rfl, heap, hx, hy, valid, rfl⟩ := id h
+    simp only [readArith, slow_complete heap (natOf_shape hx) (natOf_shape hy),
+      Option.bind_eq_bind, Option.bind_some, Option.attach_eq_some _ ⟨_, hx⟩,
+      Option.attach_eq_some _ ⟨_, hy⟩, dite_eq_left valid]
+    rfl
+  | usizeToNat =>
+    obtain ⟨w, rfl, large, rfl⟩ := id h
+    simp only [readArith, dite_eq_left large]
+  | overflowMul =>
+    obtain ⟨x, y, rfl, smallX, smallY, large, rfl⟩ := id h
+    simp only [readArith, dite_eq_left (And.intro smallX (And.intro smallY large))]
+
+/-- Integer decoding permits only tagged words and MPZ pointers. -/
+private theorem intOf_shape {g : MpzGhost} {m : Memory.State} {x : Value} {a : Int}
+    (read : g.intOf m x = some a) :
+    IsTaggedWord x ∨ ∃ b o, x = .pointer b o := by
+  cases x <;> simp only [MpzGhost.intOf] at read <;> try contradiction
+  · split at read
+    · rename_i tagged
+      exact .inl tagged.1
+    · contradiction
+  · exact .inr ⟨_, _, rfl⟩
+
+/-- Every integer slow path decodes its contract inputs without consuming fuel.
+The signed range in the conversion contract makes the word round trip exact. -/
+private theorem readInt_complete {op : IntArith.Slow} {vs m n}
+    (h : IntArith.family.Domain op numbers m vs n) (fuel : Nat) :
+    readInt op fuel vs m = some ⟨n, h⟩ := by
+  cases op with
+  | big f =>
+    obtain ⟨x, y, a, b, rfl, heap, hx, hy, rfl⟩ := id h
+    simp only [readInt, slow_complete heap (intOf_shape hx) (intOf_shape hy),
+      Option.bind_eq_bind, Option.bind_some, Option.attach_eq_some _ ⟨_, hx⟩,
+      Option.attach_eq_some _ ⟨_, hy⟩]
+    rfl
+  | neg =>
+    obtain ⟨x, a, rfl, heap, hx, rfl⟩ := id h
+    obtain ⟨b, o, rfl⟩ := (intOf_shape hx).resolve_left heap
+    simp only [readInt, Option.attach_eq_some _ ⟨_, hx⟩]
+    rfl
+  | int64ToInt =>
+    obtain ⟨v, rfl, fit, large, rfl⟩ := id h
+    have word : IntArith.int64Word n = (Int64.ofInt n).toUInt64 := by
+      apply UInt64.toNat_inj.mp
+      simp [IntArith.int64Word, Int64.ofInt]
+      omega
+    have signed : (IntArith.int64Word n).toInt64.toInt = n := by
+      rw [word]
+      exact Int64.toInt_ofInt_of_le fit.1 fit.2
+    simp only [readInt, signed, fit, large, not_false_eq_true, and_self, ↓reduceDIte]
+
+/-- Replay eventually reconstructs both the exact value and the final memory. -/
+def Operation.Complete (op : Operation) : Prop :=
+  ∀ {vs m v m'} (h : op.rule vs m v m'), ∃ bound, ∀ fuel ≥ bound,
+    op.check fuel vs m = some ⟨(v, m'), h⟩
+
+/-- The deterministic allocator fixes the output once the reader has decoded the inputs. -/
+private theorem built_complete {S K : Type} {family : Family S K} {op : S}
+    {read : ReadDomain family op}
+    {build : Memory.State → K → Option (Value × Memory.State)}
+    {sound : ∀ {m n v m'}, build m n = some (v,m') → family.Returns numbers m .built n v m'}
+    (reader : ∀ {vs m n} (h : family.Domain op numbers m vs n),
+      ∃ bound, ∀ fuel ≥ bound, read fuel vs m = some ⟨n,h⟩)
+    (fresh : ∀ {vs m v m'}, (built family op read build sound).rule vs m v m' →
+      family.effect op vs = .built) :
+    (built family op read build sound).Complete := by
+  intro vs m v m' step
+  have effect := fresh step
+  obtain ⟨n, domain, _, out⟩ := id step
+  obtain ⟨bound, ok⟩ := reader domain
+  refine ⟨bound, fun fuel large => ?_⟩
+  simp only [built]
+  split
+  · simp only [ok fuel large, bind, Option.bind, Option.attach_eq_some _ ⟨_, out⟩]
+    rfl
+  · contradiction
+
+/-- Every legal guarded natural call can be replayed with enough fuel. -/
+theorem natCall_complete (op : Source.Model.NatCallOp) : (natCall op).Complete :=
+  built_complete readCall_complete (fun _ => rfl)
+
+/-- Retaining a pointer preserves the allocation frontier. A fresh result is
+either a word or occupies a block beyond that frontier. -/
+private theorem fresh_not_retained {m x v m' i w} {P Q : Prop}
+    (h : Retains numbers m x v m')
+    (fresh : (P ∧ v = .long w ∧ m' = m) ∨ (Q ∧ Allocates numbers m i v m')) : False := by
+  obtain ⟨rfl, ⟨b, rfl, _, _, inc⟩, _⟩ := h
+  rcases fresh with ⟨_, bad, _⟩ | ⟨_, alloc⟩
+  · contradiction
+  have same : m'.nextBlock = m.nextBlock := by
+    rcases inc with stored | ⟨_, rfl⟩
+    · exact Memory.State.nextBlock_store stored
+    · rfl
+  have valid := alloc.2.1.freshBlockValid
+  change m.nextBlock.toNat < m'.nextBlock.toNat at valid
+  rw [same] at valid
+  exact Nat.lt_irrefl _ valid
+
+/-- Natural arithmetic replay is complete for its deterministic allocation rule. -/
+theorem arithmetic_complete (op : NatArith.Slow) : (arithmetic op).Complete := by
+  apply built_complete (fun h => ⟨0, fun fuel _ => readArith_complete h fuel⟩)
+  rintro vs m v m' ⟨n, _, ret, out⟩
+  change NatArith.Returns numbers m (op.effect vs) n v m' at ret
+  change op.effect vs = .built
+  cases kind : op.effect vs with
+  | built => rfl
+  | retained x =>
+    rw [kind] at ret
+    exact (fresh_not_retained ret.2 (buildNat_sound out)).elim
+  | consumed x =>
+    unfold NatArith.Slow.effect at kind
+    split at kind <;> try contradiction
+    unfold NatArith.effect at kind
+    split at kind <;> try contradiction
+    unfold Contract.Effect.remainder at kind
+    repeat' first | contradiction | split at kind
+
+/-- Signed arithmetic replay is complete for its deterministic allocation rule. -/
+theorem intArithmetic_complete (op : IntArith.Slow) : (intArithmetic op).Complete := by
+  apply built_complete (fun h => ⟨0, fun fuel _ => readInt_complete h fuel⟩)
+  rintro vs m v m' ⟨n, _, ret, out⟩
+  change IntArith.Returns numbers m (op.effect vs) n v m' at ret
+  change op.effect vs = .built
+  cases kind : op.effect vs with
+  | built => rfl
+  | retained x =>
+    rw [kind] at ret
+    exact (fresh_not_retained ret.2 (buildInt_sound out)).elim
+  | consumed x =>
+    unfold IntArith.Slow.effect at kind
+    split at kind <;> try contradiction
+    unfold IntArith.effect at kind
+    split at kind <;> try contradiction
+    all_goals unfold Contract.Effect.remainder at kind
+    all_goals repeat' first | contradiction | split at kind
+
+/-- A comparison uses the same two possible object shapes for either number domain. -/
+private theorem number_shape {d : NumberDomain} {m x i}
+    (read : d.read numbers m x = some i) :
+    IsTaggedWord x ∨ ∃ b o, x = .pointer b o := by
+  cases d with
+  | int => exact intOf_shape read
+  | nat =>
+    obtain ⟨n, h, _⟩ := Option.map_eq_some_iff.mp read
+    exact natOf_shape h
+
+/-- Both comparison operands are recoverable from their semantic reads. -/
+private theorem comparison_complete (c : NatComparison) : (comparison c).Complete := by
+  rintro _ m _ _ ⟨x, y, a, b, rfl, heap, ha, hb, rfl, rfl⟩
+  refine ⟨0, fun _ _ => ?_⟩
+  simp only [comparison, slow_complete heap (number_shape ha) (number_shape hb),
+    Option.attach_eq_some _ ⟨_, ha⟩, Option.attach_eq_some _ ⟨_, hb⟩, bind, Option.bind]
+  rfl
+
+/-- The size conversion has a fixed pointer and concrete allocation. -/
+private theorem sizeToInt_complete : sizeToInt.Complete := by
+  rintro _ m _ _ ⟨⟨w, rfl, lo, hi, rfl, _⟩, _, eq, alloc⟩
+  cases eq
+  refine ⟨0, fun _ _ => ?_⟩
+  simp only [sizeToInt, dite_eq_left (And.intro lo hi), Option.attach_eq_some _ ⟨_, alloc⟩]
+  rfl
+
+/-- Narrowing preserves the heap and reads exactly the signed or unsigned payload. -/
+private theorem narrowBig_complete (k signed) : (narrowBig k signed).Complete := by
+  rintro _ m _ _ ⟨b, o, i, rfl, read, rfl, rfl⟩
+  refine ⟨0, fun _ _ => ?_⟩
+  simp only [narrowBig, Option.attach_eq_some _ ⟨_, read⟩]
+  rfl
+
+/-- Both signed wrappers replay the same build of the sign-interpreted word. -/
+private theorem signedWordToInt_complete : signedWordToInt.Complete := by
+  rintro _ m _ _ ⟨w, rfl, _, out⟩
+  refine ⟨0, fun _ _ => ?_⟩
+  simp only [signedWordToInt, Option.attach_eq_some _ ⟨_, out⟩]
+  rfl
+
+/-- Pure word operations need no heap work. -/
+private theorem binaryWord_complete (f) : (binaryWord f).Complete := by
+  rintro _ m _ _ ⟨x, y, rfl, rfl, rfl⟩
+  exact ⟨0, fun _ _ => rfl⟩
+
+/-- The consumed integer's release is the only recursive step in the conversion. -/
+private theorem bigIntToNat_complete
+    (drop : ∀ {m m' b} (h : DecRefRuntimeLayer.Release m b m'),
+      ∃ bound, ∀ n ≥ bound, release n m b = some ⟨m', h⟩) : bigIntToNat.Complete := by
+  rintro _ m _ _ ⟨b, n, mid, rfl, ⟨_, i, eq, _, read, pos, rfl⟩, freed, _, out⟩
+  cases eq
+  obtain ⟨bound, ok⟩ := drop freed
+  refine ⟨bound, fun n large => ?_⟩
+  simp only [bigIntToNat, dite_true, Option.attach_eq_some _ ⟨_, read⟩, bind, Option.bind,
+    dite_eq_left pos, ok n large, Option.attach_eq_some _ ⟨_, out⟩]
+  rfl
+
+/-- Numeric dispatch preserves completeness. Release is supplied by the
+reference-count layer so the executable reader stays independent of that proof. -/
+theorem numericOperation_complete_of_release
+    (drop : ∀ {m m' b} (h : DecRefRuntimeLayer.Release m b m'),
+      ∃ bound, ∀ n ≥ bound, release n m b = some ⟨m', h⟩)
+    {ef op} (found : numericOperation ef = some op) : op.Complete := by
+  unfold numericOperation at found
+  simp only [pure, Pure.pure, bind, Option.bind] at found
+  repeat' first
+    | contradiction
+    | (cases found; first
+        | exact arithmetic_complete _
+        | exact comparison_complete _
+        | exact sizeToInt_complete
+        | exact intArithmetic_complete _
+        | exact bigIntToNat_complete drop
+        | exact binaryWord_complete _
+        | exact signedWordToInt_complete
+        | exact narrowBig_complete _ _
+        | exact natCall_complete _)
+    | split at found
 
 end CertiLean.EndToEnd.Replay

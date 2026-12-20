@@ -1,0 +1,112 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+import CertiLean.EndToEnd.Closing.RetainedRoute
+import CertiLean.Tactic.Certify.Total
+
+namespace CertiLean.Tactic.Certify
+
+open Lean Lean.Compiler.LCNF Meta Elab EndToEnd Source.Claim
+
+/-- Form each proof by reflexivity on the small side. The kernel checks against
+the actual recording, including the function lookup and the computed source equation. -/
+private def routeProof (input reached : Expr) (before after : Nat) (tag : Option Nat) (dom enc fn : Expr) : MetaM Expr := do
+  let ty ← inferType reached
+  let some primitives := ty.getAppArgs[3]? | throwError "missing counted primitives"
+  let some ids := ty.getAppArgs[2]? | throwError "missing counted identifiers"
+  let yes ← mkEqRefl (mkConst ``Bool.true)
+  let reached := if tag.isSome then
+      mkAppN (mkConst ``Closing.Input.retainedHeader) #[input, yes, primitives, reached]
+    else reached
+
+  let base := mkAppN (mkConst ``Closing.Input.retainedUnary) #[input, ids, primitives, reached, yes]
+  let .forallE _ lookup _ _ ← inferType base | throwError "entry"
+  let some (_, _, rhs) := lookup.eq? | throwError "entry type"
+  let val := mkAppN base #[← mkEqRefl rhs, toExpr tag, yes, yes, toExpr before,
+    toExpr after, ← mkEqRefl (toExpr (before + (after + 1))),
+    dom, dom, enc, enc, fn]
+  let .forallE _ claim _ _ ← inferType val | throwError "missing computed"
+  let eq ← forallBoundedTelescope claim (some 1) fun xs body => do
+    let some (_, _, rhs) := body.eq? | throwError "not equality"
+    mkLambdaFVars xs (← mkEqRefl rhs)
+  return mkApp val eq
+
+/-- Specialize universe-polymorphic type arguments to Type, the domain of Encoding.
+A binder over Sort u requires u = 1. A binder over Type u requires u = 0. -/
+private def retainedLevels (info : ConstantInfo) : List Level :=
+  let rec sortParameter (name : Name) : Expr → Bool
+    | .forallE _ (.sort (.param u)) body _ => name == u || sortParameter name body
+    | .forallE _ _ body _ => sortParameter name body
+    | _ => false
+  info.levelParams.map fun u => if sortParameter u info.type then .one else .zero
+
+/-- Solve erased equality arguments by reduction on the selected constructor.
+A constructor whose domain check fails is skipped. -/
+private def applyProofs? (fn : Expr) (count : Nat) : MetaM (Option Expr) := do
+  let mut app := fn
+  for _ in [:count] do
+    let .forallE _ dom _ _ ← inferType app | return none
+    let some (_, lhs, rhs) := dom.eq? | return none
+    unless ← isDefEq lhs rhs do return none
+    app := mkApp app (← mkEqRefl rhs)
+  return some app
+
+/-- For an inductive operand, select a unary constructor by checking its erased
+domain proofs and reducing the original function on its payload. -/
+private def projection? (fn dom : Expr) (after : Nat) : MetaM (Option (Nat × Expr × Expr)) := do
+  let .const name levels := dom.getAppFn | return none
+  let .inductInfo ind ← getConstInfo name | return none
+  unless ind.numIndices == 0 && ind.ctors.length > 1 do return none
+  for ctor in ind.ctors do
+    let .ctorInfo ci ← getConstInfo ctor | continue
+    unless ci.numFields == 1 do continue
+    let mk := mkAppN (mkConst ctor levels) dom.getAppArgs
+    let .forallE _ field _ _ ← inferType mk | continue
+    unless ← isDefEq (← inferType field) (mkSort .one) do continue
+    let projected? ← withLocalDeclD `x field fun x => do
+      let some value ← applyProofs? (mkApp fn (mkApp mk x)) after | return none
+      unless ← isDefEq (← inferType value) field do return none
+      unless ← isDefEq value x do return none
+      return some (← mkLambdaFVars #[x] value)
+    if let some projected := projected? then return some (ci.cidx, field, projected)
+  return none
+
+/-- A transparent unary return or a projection selected by erased domain proofs.
+The Lean function and the selected constructor stay in the total statement. -/
+def retainedTotal? (f ns : Name) (params : List (Param .impure)) (code : Code .impure) :
+    MetaM (Option TotalStatement) := do
+  let projecting ← match code with
+    | .inc _ _ true _ (.return _) => pure false
+    | .let decl (.inc _ _ true _ (.return _)) =>
+      let .oproj 0 _ := decl.value | return none
+      pure true
+    | _ => return none
+  let before := (params.takeWhile (·.type.isErased)).length
+  let _ :: tail := params.drop before | return none
+  unless tail.all (·.type.isErased) do return none
+  let reached := ns ++ `refines_reached
+  unless (← getEnv).contains reached do return none
+  let source := specName (← getEnv) f
+  let info ← getConstInfo source
+  let fn := mkConst source (retainedLevels info)
+  forallBoundedTelescope (← inferType fn) (some before) fun erased ty => do
+    unless erased.size == before do return none
+    for arg in erased do
+      unless ← erasedParameter (← inferType arg) do return none
+    let .forallE _ dom cod _ := ty | return none
+    let applied := mkAppN fn erased
+    let (tag, field, spec) ← if projecting then do
+        let some (t, field, proj) ← projection? applied dom tail.length | return none
+        pure (some t, field, proj)
+      else do
+        if cod.hasLooseBVars || !tail.isEmpty then return none
+        unless ← isDefEq (← inferType dom) (mkSort .one) do return none
+        unless ← isDefEq dom cod do return none
+        pure (none, dom, applied)
+    withLocalDeclD `encoding (mkApp (mkConst ``Encoding) field) fun enc => do
+      let term ← routeProof (mkConst (ns ++ `input)) (mkConst reached) before tail.length tag field enc spec
+      let value ← mkLambdaFVars (erased.push enc) term
+      let runtime : TotalRuntime := if projecting then .headerDispatcher else .dispatcher
+      return some { type := ← inferType value, value, scope := ⟨runtime, [.retainedTree], .retainedTree⟩ }
+
+end CertiLean.Tactic.Certify

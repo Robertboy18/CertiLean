@@ -13,6 +13,7 @@ import CertiLean.Tactic.Certify.IntArithCalls
 import CertiLean.Tactic.Certify.NatArithCalls
 import CertiLean.Tactic.Certify.NatAbsCalls
 import CertiLean.Runtime.Contract.Counted
+import CertiLean.Tactic.Certify.ReadDrops
 
 /-!
 # The call route of the certification decision
@@ -63,11 +64,179 @@ def foldedConditional (name : Name) (evaluation : Evaluation) : MetaM Bool := do
     let some body ← unfoldDefinition? (mkApp signature.fn argument).headBeta | return false
     return body.isAppOfArity ``ite 5 && (← literalLeaves signature.res literal body)
 
+/-- Select entry points whose only calls are supported numeric comparisons.
+Other bodies may need a different configuration for their runtime contracts. -/
+def Calls.onlyNumberComparisons (body : CompCert.V318.Clight.Statement)
+    (includeNat := true) : Bool :=
+  match Calls.statementCalls body with
+  | .ok ids => !ids.isEmpty && ids.all fun id =>
+    Calls.contractComparisons.any fun (comparison, clight) =>
+      ((includeNat && (comparison.domain matches .nat)) || (Calls.intDecision? comparison).isSome) &&
+        id == EmitC.LP64ClightContext.sourceIdentifier clight.dec
+  | .error _ => false
+
+/-- The dispatcher also requires inline helpers for an integer-only body. -/
+def Calls.onlyIntComparisons (body : CompCert.V318.Clight.Statement) : Bool :=
+  Calls.onlyNumberComparisons body false
+
+/-- A nonrecursive, single-field structure over a tagged integer has the runtime
+representation of the field. Recover its constructor so the generated statement
+still applies the source function to a value of its declared type. -/
+def numberConstructor? (type : Expr) : MetaM (Option (Expr × Expr)) := do
+  if type.hasFVar || type.hasMVar || type.hasLevelParam then return none
+  let type ← whnf type
+  let .const name levels := type.getAppFn | return none
+  let env ← getEnv
+  let some (.inductInfo info) := env.find? name | return none
+  unless !info.isRec && info.numIndices == 0 && info.numParams == type.getAppNumArgs &&
+      isStructure env name do return none
+  let [ctor] := info.ctors | return none
+  let build := mkAppN (mkConst ctor levels) type.getAppArgs
+  let .forallE _ field result _ ← inferType build | return none
+  unless !result.isForall && (field.isConstOf ``Int || field.isConstOf ``Nat) do return none
+  return some (field, build)
+
+/-- Rebuild the arguments of a comparison from the bounded integers used by
+`intDecDispatcherNodes` and `natDecDispatcherNodes`. The signature check still validates every impure slot. -/
+private def comparisonRoot? (f : Name) (parameters : List (Param .impure)) :
+    MetaM (Option Calls.RootSignature) := do
+  let fn ← Calls.declarationLean f
+  forallTelescope (← inferType fn) fun xs _ => do
+    unless xs.size == parameters.length do return none
+    let types ← xs.mapM inferType
+    if types.any (·.hasFVar) then return none
+    let wrappers ← types.mapM numberConstructor?
+    let inputs := types.zipWith (fun t w => (`x, (w.map Prod.fst).getD t)) wrappers
+    withLocalDeclsDND inputs fun ys => do
+      let args := ys.zipWith (fun y w => (w.map fun (_, build) => mkApp build y).getD y) wrappers
+      let lean ← mkLambdaFVars ys (mkAppN fn args).headBeta
+      let .ok params ← parameterSignatureWith? true lean (← inferType lean) parameters | return none
+      -- Plain naturals already have a bounded signature through the ordinary call route.
+      unless wrappers.any (·.isSome) || params.scalars.any (·.isSmallInt) do return none
+      let .ok signature ← params.scalarSignature? | return none
+      return some { signature, lean, erased := #[], slots := parameters.map fun _ => false }
+
+/-- Follow the sole field of each nonrecursive structure to an integer.
+The result may depend on the argument, as for an indexed typeclass instance. -/
+partial def integerField? (x : Expr) : MetaM (Option Expr) := do
+  let type ← whnf (← inferType x)
+  if type.isConstOf ``Int then return some x
+  -- Subtype has one runtime field. Its other field is a proof.
+  if type.isAppOfArity ``Subtype 2 then return ← integerField? (.proj ``Subtype 0 x)
+  let .const name _ := type.getAppFn | return none
+  let env ← getEnv
+  let some (.inductInfo info) := env.find? name | return none
+  unless !info.isRec && info.numIndices == 0 && info.numParams == type.getAppNumArgs &&
+      isStructure env name && (getStructureFields env name).size == 1 do return none
+  integerField? (.proj name 0 x)
+
+/-- Keep the source proof in the input subtype. An explicit proof occupies an erased
+slot, while a proof inside a structure takes no slot. Both pass the same tagged natural. -/
+private def proofConversion? (f : Name) (params : List (Param .impure)) :
+    MetaM (Option Calls.RootSignature) := do
+  let base := LeanScalar.signedNat
+  let n :: tail := params | return none
+  unless base.fitsImpure n.type do return none
+  let source ← Calls.declarationLean f
+  -- A proof can be a separate erased argument or the second field of
+  -- a subtype or Fin. In the latter case only the data field reaches C.
+  let fn ← match tail with
+    | [h] => if h.type.isErased then pure source else return none
+    | [] => do
+      let .forallE _ dom _ _ ← inferType source | return none
+      let type ← whnf dom
+      let ctor ← if type.isAppOfArity ``Fin 1 then
+          pure (mkApp (mkConst ``Fin.mk) type.appArg!)
+        else if type.isAppOfArity ``Subtype 2 && type.appFn!.appArg!.isConstOf ``Nat then
+          pure (mkApp2 (mkConst ``Subtype.mk [1]) (mkConst ``Nat) type.appArg!)
+        else return none
+      forallTelescope (← inferType ctor) fun args _ =>
+        mkLambdaFVars args (mkApp source (mkAppN ctor args))
+    | _ => return none
+  let .forallE _ dom (.forallE _ pre _ _) _ ← inferType fn | return none
+  unless dom.consumeMData.isConstOf ``Nat do return none
+  let scalar := base.leanType
+  let pred ← withLocalDeclD `n scalar fun x =>
+    mkLambdaFVars #[x] (pre.instantiate1 (LeanScalar.signedNatValue x))
+  unless ← withLocalDeclD `n scalar fun x => isProp (pred.bindingBody!.instantiate1 x) do return none
+  let subtype := mkApp2 (mkConst ``Subtype [1]) scalar pred
+  let projection := mkApp2 (mkConst ``Subtype.val [1]) scalar pred
+  let input : LeanScalar := .wrap subtype (mkApp2 (mkConst ``Subtype.mk [1]) scalar pred) projection base
+  let output := LeanScalar.nonnegativeInt
+  withLocalDeclD `a subtype fun a => do
+    let data := mkApp projection a
+    let value := LeanScalar.signedNatValue data
+    let proof := mkApp3 (mkConst ``Subtype.property [1]) scalar pred a
+    let some i ← integerField? (mkApp2 fn value proof) | return none
+    let expected := mkApp (mkConst ``Int.ofNat) value
+    unless ← isDefEq i expected do return none
+    let answer := mkApp3 (mkConst ``LeanScalar.ofNatResult) data i (← mkEqRefl expected)
+    let lean ← mkLambdaFVars #[a] answer
+    let enc ← mkLambdaFVars #[a] (← mkListLit (mkConst ``CertiLean.Runtime.Scalar) [input.encode a])
+    let res ← withLocalDeclD `b output.leanType fun b => mkLambdaFVars #[b] (output.encode b)
+    let signature : ScalarSignature := ⟨#[input], output, output.leanType, subtype, enc, res, lean⟩
+    return some {signature, lean, erased := #[], slots := params.map (·.type.isErased)}
+
+/-- Select a single conversion, addition, subtraction or negation on a bounded
+domain. For an integer result or a structure wrapping one, the theorem retains
+the source application and a proof that its field fits the represented range. -/
+private def arithmeticRoot? (f : Name) (parameters : List (Param .impure))
+    (body : CompCert.V318.Clight.Statement) : MetaM (Option Calls.RootSignature) := do
+  let .ok [id] := Calls.statementCalls body | return none
+  let matchesId := fun name => id == EmitC.LP64ClightContext.sourceIdentifier name
+  let convert := matchesId EmitC.NatToIntClight.symbol
+  let ops : List EmitC.IntArithClight.Kind := [.neg, .binary .add, .binary .sub]
+  unless convert || ops.any (matchesId ·.symbol) do return none
+  unless ((← getEnv).getModuleIdxFor? f).isSome do return none
+  if convert then
+    if let some root ← proofConversion? f parameters then return some root
+  let input := if convert then LeanScalar.signedNat else LeanScalar.additiveInt
+  let output := if convert then LeanScalar.nonnegativeInt else LeanScalar.smallInt
+  unless parameters.all (input.fitsImpure ·.type) && (parameters.length == 1 ||
+      (!convert && parameters.length == 2)) do return none
+  let fn ← Calls.declarationLean f
+  forallTelescope (← inferType fn) fun xs _ => do
+    unless xs.size == parameters.length do return none
+    let types ← xs.mapM inferType
+    if types.any (·.hasFVar) then return none
+    let fields ← types.mapM numberConstructor?
+    let binders := types.map fun _ => (`x, input.leanType)
+    let some lean ← withLocalDeclsDND binders fun ys => do
+      let values := ys.map (if convert then LeanScalar.signedNatValue else LeanScalar.additiveValue)
+      let mut args := #[]
+      for value in values, type in types, field in fields do
+        let base := (field.map Prod.fst).getD type
+        unless (← whnf base).isConstOf (if convert then ``Nat else ``Int) do return none
+        args := args.push ((field.map fun (_, build) => mkApp build value).getD value)
+      let some i ← integerField? (mkAppN fn args) | return none
+      let answer ← if convert then do
+          let expected := mkApp (mkConst ``Int.ofNat) values[0]!
+          unless ← isDefEq i expected do return none
+          pure (mkApp3 (mkConst ``LeanScalar.ofNatResult) ys[0]! i (← mkEqRefl expected))
+        else do
+          let fits := mkApp (mkConst ``Source.Model.IntSmall) i
+          let some proof ← LeanScalar.additiveBound? fits values | return none
+          pure (mkApp4 (mkConst ``Subtype.mk [1]) (mkConst ``Int)
+            (mkConst ``Source.Model.IntSmall) i proof)
+      return some (← mkLambdaFVars ys answer)
+      | return none
+    let domain ← if xs.size == 1 then pure input.leanType
+      else mkAppM ``Prod #[input.leanType, input.leanType]
+    let (enc, applied) ← withLocalDeclD `a domain fun a => do
+      let parts ← Tactic.Header.tupleComponents a xs.size
+      let arguments ← mkListLit (mkConst ``CertiLean.Runtime.Scalar) (parts.toList.map input.encode)
+      return (← mkLambdaFVars #[a] arguments, ← mkLambdaFVars #[a] (mkAppN lean parts).headBeta)
+    let res ← withLocalDeclD `i output.leanType fun b => mkLambdaFVars #[b] (output.encode b)
+    let signature : ScalarSignature :=
+      ⟨Array.replicate xs.size input, output, output.leanType, domain, enc, res, applied⟩
+    return some { signature, lean, erased := #[], slots := parameters.map fun _ => false }
+
 /-- C: the position of the C definition of `f` in `evaluation` when the call route may take
 its body: the route is not the object-tag route (`object` false), the lowered body has a call or
-a builtin (`Calls.statementCalls`), and `f` has a scalar signature (`scalarSignature?`) without
-a small `Int` parameter (`LeanScalar.intParameter?`; the call route takes such a parameter at
-the functions that its root calls, `Calls.argumentOf`). A single call-free definition returning a
+a builtin (`Calls.statementCalls`), and `f` has a scalar or bounded Nat signature. For
+integer comparison bodies, the dispatcher also takes bounded `Int` and `Nat` inputs and single-field
+wrappers over them (`comparisonRoot?`). Imported arithmetic also admits bounded results
+(`arithmeticRoot?`). A single call-free definition returning a
 fixed-width literal is also a candidate when its encoded source result is not definitionally
 that literal. Candidate selection supplies no proof of the return equation. -/
 def callsCandidate? (f : Name) (object : Bool) (evaluation : Evaluation) :
@@ -77,9 +246,23 @@ def callsCandidate? (f : Name) (object : Bool) (evaluation : Evaluation) :
   let some definition := evaluation.definitions[index]? | return none
   if let .ok [] := Calls.statementCalls definition.lowered.function.body then
     return (← foldedWord? f evaluation).map fun _ => index
-  match ← scalarSignature? f definition.declaration.params.toList with
+  if Calls.onlyNumberComparisons definition.lowered.function.body then
+    if (← comparisonRoot? f definition.declaration.params.toList).isSome then return some index
+  if (← arithmeticRoot? f definition.declaration.params.toList definition.lowered.function.body).isSome then
+    return some index
+  -- Use the same tagged Nat domain as nested calls. The resulting theorem
+  -- quantifies over represented inputs and the scope records the bound.
+  match ← scalarSignatureWith? true f definition.declaration.params.toList with
   | .ok signature =>
-    return if (LeanScalar.intParameter? signature.scalars).isSome then none else some index
+    if (LeanScalar.intParameter? signature.scalars).isSome then return none
+    -- Keep the silent callee proof when the compiled body ignores every Nat.
+    -- A used tagged argument needs the call graph's runtime-specific rows.
+    if signature.scalars.any (·.isSmallNat) then
+      let .code body := definition.declaration.value | return none
+      let used := body.collectUsed
+      unless (definition.declaration.params.zip signature.scalars).any
+          (fun (p, s) => s.isSmallNat && used.contains p.fvarId) do return none
+    return some index
   | .error _ => return none
 
 /-- C: the position of the C definition of `f` in `evaluation` when the call route may give its
@@ -540,7 +723,7 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
     target.signature.scope (if dispatcher then .dispatcher else .every), returnsReason?)
 
 /-- C: `callsTotalOf` for `f`, whose C definition is the definition `index` of `evaluation`: with
-the scalar signature of `f` (`scalarSignature?`), or else with its erased parameters
+the scalar or bounded Nat signature of `f`, or else with its erased parameters
 (`withErasedParameters`) as local variables, which `f.certified.computes` and `f.certified.total`
 (and the theorem `returnsName?`, when it is given) quantify, and the scalar signature of the
 function of its other parameters (`parameterSignatureOf?`). -/
@@ -555,13 +738,23 @@ def callsTotal (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName :
   let total (root? : Option Calls.RootSignature) :=
     callsTotalOf spent f configName evaluation index recordE evaluationE validE checksE fail
       closeResidual? root? returnsName?
-  if let .ok _ ← scalarSignature? f parameters then return ← total none
+  if Calls.onlyNumberComparisons definition.lowered.function.body then
+    if let some root ← comparisonRoot? f parameters then return ← total (some root)
+  if let some root ← arithmeticRoot? f parameters definition.lowered.function.body then
+    return ← total (some root)
+  if let .ok _ ← scalarSignatureWith? true f parameters then return ← total none
   let result ← withErasedParameters f parameters fun erased slots fn type kept => do
     let signature ← match ← parameterSignatureOf? fn type kept with
       | .ok signature => pure signature
       | .error reason => fail reason
     match ← signature.scalarSignature? with
-    | .ok signature => total (some { signature, lean := fn, erased, slots })
+    | .ok signature =>
+      -- After splitting off the erased binders, use the same Boolean result
+      -- convention as `Calls.declarationLean` for the root computation.
+      let lean ← forallTelescope type fun xs result => do
+        unless result.isAppOfArity ``Decidable 1 do return fn
+        mkLambdaFVars xs (mkApp2 (mkConst ``Decidable.decide) result.appArg! (mkAppN fn xs).headBeta)
+      total (some { signature, lean, erased, slots })
     | .error reason => fail reason
   match result with
   | .ok result => return result
@@ -770,7 +963,10 @@ def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
   -- array route.
   if contract && holes.all arrayRouteHole &&
       (CompCert.V318.Concrete.Runtime.ContractLine.check [] [] selection.code ||
-        CompCert.V318.Concrete.Runtime.ContractLine.checkCounted [] [] selection.code) then
+        CompCert.V318.Concrete.Runtime.ContractLine.checkCounted [] [] selection.code ||
+        (headerNames.isEmpty && staticNames.isEmpty &&
+          CompCert.V318.Concrete.Runtime.readDropModuleCheckAt true
+            [selection.functionEvaluation.declaration] (selection.code.size + 1))) then
     return none
   -- The array route with `nat`: holes that all call the exported `Nat` runtime functions
   -- (`natRouteHole`), in a body that passes `ContractLine.check []`, are left to it.

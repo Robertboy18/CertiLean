@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.CallGraph
 import CertiLean.Tactic.Certify.NatToIntCalls
 import CertiLean.Tactic.Header.IntArith
+import CertiLean.Tactic.Header.UIntOfNat
 import CertiLean.Tactic.Header.NatToInt
 import CertiLean.Tactic.Header.EnumTag
 
@@ -35,7 +36,8 @@ adapted `lean_is_scalar`:
   every value);
 * `lean_int8_of_nat`, `lean_int16_of_nat`, `lean_int32_of_nat` and `lean_int64_of_nat`, the C
   functions of `Int8.ofNat`, `Int16.ofNat`, `Int32.ofNat` and `Int64.ofNat`
-  (`Tactic.Header.IntArith.computes_intOfNat_small`, on `n < 2 ^ 63`).
+  (`Tactic.Header.IntArith.computes_intOfNat_small`, on `n < 2 ^ 63`), and their unsigned
+  counterparts (`Tactic.Header.UIntOfNat.computes_uintOfNat_small`, on the same domain).
 
 `dispatcherNodes` gives the call route a header node for each of them that a lowered body calls,
 whose row's theorem takes, by parameter name (`HeaderNode.premises`), the identifiers of its slice,
@@ -479,23 +481,34 @@ def intOfNatKinds : List (Source.ScalarKind × Name) :=
   [(.uint8, ``Int8.ofNat), (.uint16, ``Int16.ofNat), (.uint32, ``Int32.ofNat),
     (.uint64, ``Int64.ofNat)]
 
-/-- The nodes of `lean_int8_of_nat`, `lean_int16_of_nat`, `lean_int32_of_nat` and
-`lean_int64_of_nat` (`intOfNatKinds`) at the dispatcher that a lowered body of `evaluation` calls
-and the lowered file defines as internal functions: each row names the Lean function
-(`Int8.ofNat` to `Int64.ofNat`) and `Tactic.Header.IntArith.computes_intOfNat_small`, at the kind
-(`quoteScalarKind`) and the identifiers that the lowering gives the body
-(`OfNatClight.identifiersOf` over
-`UIntHeaderClight.identifierOf LP64ClightContext.context`, `OfNatClight.intDefinition`), with the
-call targets of the adapted `lean_is_scalar` and of the `lean_unbox` of the inline-closure header
-(`targetProof`) and the `lean_is_scalar` layer of the dispatcher, over `input`, whose program
-`program` has the distinct definition names `namesNodup`. -/
+/-- Signed and unsigned fixed-width conversions have the same scalar and
+unbox premises. Keep each symbol paired with its own computation theorem.
+The platform-sized conversions additionally need a target width proof. -/
+private def ofNatRows (includeUnsigned : Bool) : List (Source.ScalarKind × Name × String × Name) :=
+  intOfNatKinds.flatMap fun (kind, signed) =>
+    let clight := CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind kind
+    let intRow := (kind, signed, clight.intSymbol, ``Tactic.Header.IntArith.computes_intOfNat_small)
+    if includeUnsigned then
+      [intRow, (kind, kind.ofNatName false, clight.symbol,
+        ``Tactic.Header.UIntOfNat.computes_uintOfNat_small)]
+    else [intRow]
+
+/-- Local recordings expose the contract declarations. Imported and linked
+recordings can also use unsigned conversions at the dispatcher. Check the same
+condition before selecting the inline header and before constructing the rows. -/
+private def importedRecording (env : Environment) (evaluation : Evaluation) : Bool :=
+  evaluation.definitions.any fun d => (env.getModuleIdxFor? d.declaration.name).isSome
+
+/-- Attach a proof to each fixed-width conversion found in the lowered program.
+The call site supplies the tagged natural and its smallness proof. -/
 def intOfNatDispatcherNodes (evaluation : Evaluation) (input program namesNodup : Expr) :
     MetaM (List HeaderNode) := do
   let target := targetProof evaluation input namesNodup
   let mut nodes := #[]
-  for (kind, lean) in intOfNatKinds do
+  let imported := importedRecording (← getEnv) evaluation
+  for (kind, lean, symbol, computes) in ofNatRows imported do
     let clight := CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind kind
-    let identifier := LP64ClightContext.sourceIdentifier clight.intSymbol
+    let identifier := LP64ClightContext.sourceIdentifier symbol
     unless bodiesCall evaluation identifier do continue
     let some (.function (.internal function)) := evaluation.lowered.definitions.lookup identifier
       | continue
@@ -503,8 +516,7 @@ def intOfNatDispatcherNodes (evaluation : Evaluation) (input program namesNodup 
       (UIntHeaderClight.identifierOf LP64ClightContext.context)
     nodes := nodes.push {
       identifier, function
-      row := { function := lean, symbol := clight.intSymbol
-               computes := ``Tactic.Header.IntArith.computes_intOfNat_small }
+      row := { function := lean, symbol, computes }
       identifiers := []
       member := ← loweredMember input identifier (.function (.internal function))
       premises := [
@@ -520,19 +532,24 @@ def intOfNatDispatcherNodes (evaluation : Evaluation) (input program namesNodup 
 (`bodiesCallDispatcher`, the route choice of `Tactic.Certify.certifyRecordedCostingWith`):
 `lean_nat_to_int` (`natToIntDispatcherNode?`), the `Int` arithmetic of `IntArithClight.Kind.all`
 with a row of `intArithRow` (`intArithDispatcherNodes`), the conversions of
-`IntArithClight.Signed.all` (`toIntDispatcherNodes`) and `lean_intN_of_nat` of `intOfNatKinds`
+`IntArithClight.Signed.all` (`toIntDispatcherNodes`) and the conversions of `ofNatRows`
 (`intOfNatDispatcherNodes`). -/
-def dispatcherSymbols : List String :=
+private def dispatcherSymbolsFor (includeUnsigned : Bool) : List String :=
   NatToIntClight.symbol ::
     IntArithClight.Kind.all.filterMap (fun kind => (intArithRow kind).map fun _ => kind.symbol) ++
     IntArithClight.Signed.all.map (·.symbol) ++
-    intOfNatKinds.map fun (kind, _) =>
-      (CompCert.V318.Concrete.Runtime.Contract.OfNat.clightKind kind).intSymbol
+    (ofNatRows includeUnsigned).map fun (_, _, symbol, _) => symbol
 
-/-- Whether a lowered body of `evaluation` calls one of `dispatcherSymbols` (`bodiesCall`). -/
-def bodiesCallDispatcher (evaluation : Evaluation) : Bool :=
-  dispatcherSymbols.any fun symbol =>
-    bodiesCall evaluation (LP64ClightContext.sourceIdentifier symbol)
+/-- All dispatcher symbols, including conversions available for imported bodies. -/
+def dispatcherSymbols : List String := dispatcherSymbolsFor true
+
+private def localDispatcherSymbols := dispatcherSymbolsFor false
+
+/-- Skip unsupported rows before the cost of a full inline-header evaluation. -/
+def bodiesCallDispatcher (evaluation : Evaluation) (env? : Option Environment := none) : Bool :=
+  let symbols := if env?.all (importedRecording · evaluation) then
+      dispatcherSymbols else localDispatcherSymbols
+  symbols.any fun symbol => bodiesCall evaluation (LP64ClightContext.sourceIdentifier symbol)
 
 /-- The C symbols of the `dec` wrappers of the `Nat` comparisons of the registry
 (`natDecDispatcherNodes`): `lean_nat_dec_eq`, `lean_nat_dec_lt` and `lean_nat_dec_le`. -/
@@ -627,7 +644,7 @@ file of `evaluation` over `input` (`natToIntDispatcherNode?`, `intDecDispatcherN
 `intOfNatDispatcherNodes`, `decDispatcherNode?`), whose program `program` has the distinct
 definition names `namesNodup`, without a node at an identifier of `headers`; none when `input` is
 filtered or no node of `lean_nat_to_int`, of an `Int` or `Nat` comparison, of an `Int` arithmetic
-function, of a `lean_intN_to_int` or of a `lean_intN_of_nat` is taken. -/
+function, of a `lean_intN_to_int` or of a signed or unsigned conversion from `Nat` is taken. -/
 def dispatcherNodes (evaluation : Evaluation) (input program namesNodup : Expr)
     (headers : List HeaderNode) : MetaM (List HeaderNode × List ExternalNode) := do
   unless ← isDefEq (mkApp (mkConst ``Closing.Input.filtered) input) (mkConst ``Bool.false) do

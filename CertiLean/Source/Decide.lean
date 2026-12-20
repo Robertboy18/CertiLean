@@ -51,6 +51,24 @@ theorem PartialCorrect.eq_true_of_run {Run : X → Y → Prop} {I : Inputs A X}
     (hx : I.Rep a x) (hrun : Run x y) (hy : O.Rep x true y) : r a = true :=
   O.distinguishes x _ _ y (h a x hx y hrun) hy
 
+/-- **Exact decision semantics.** For any input and any of its representations,
+a Boolean answer is Lean's decision exactly when some execution returns it.
+This covers both truth values. Termination supplies the forward direction,
+and the output representation excludes any contrary answer, even when the
+machine has multiple possible executions. This assumes a level 3 certificate
+for the decision procedure, not that certificate search always succeeds. -/
+theorem TotalCorrect.decide_iff_run {S : StepSystem X Q Y} {I : Inputs A X}
+    {O : Outputs X Bool Y} {r : A → Bool} {p : Prop} [Decidable p]
+    (h : TotalCorrect S I O r) {a : A} (hr : r a = decide p)
+    {x : X} (hx : I.Rep a x) (b : Bool) :
+    decide p = b ↔ ∃ y, S.Run x y ∧ O.Rep x b y := by
+  rw [← hr]
+  constructor
+  · rintro rfl
+    exact h.returnsCorrectly a x hx
+  · rintro ⟨y, run, out⟩
+    exact O.distinguishes x _ _ y (h.partialCorrect a x hx y run) out
+
 /-- **Soundness of an observed run.** Level (3) for a Boolean function `r` over the transition
 system `S`, `r a = decide p`, and one execution of `S` from a represented input `x` of `a` that ends
 (`StepSystem.Run`) in an outcome `y` representing `true` prove `p`. -/
@@ -58,7 +76,7 @@ theorem TotalCorrect.of_run_true {S : StepSystem X Q Y} {I : Inputs A X} {O : Ou
     {r : A → Bool} {p : Prop} [Decidable p] (h : TotalCorrect S I O r) {a : A}
     (hr : r a = decide p) {x : X} {y : Y} (hx : I.Rep a x) (hrun : S.Run x y)
     (hy : O.Rep x true y) : p :=
-  of_decide_eq_true (hr ▸ h.partialCorrect.eq_true_of_run hx hrun hy)
+  of_decide_eq_true ((h.decide_iff_run hr hx true).mpr ⟨y, hrun, hy⟩)
 
 /-- A certified observation agrees with Lean's decision for any decidable proposition.
 Both certificates must refer to the same system and representations. -/

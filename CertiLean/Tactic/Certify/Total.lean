@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Header.Claim
+import CertiLean.Tactic.Certify.Arithmetic.Range
 import CertiLean.Source.Claim.ObjectCall
 import CertiLean.Source.Claim.TotalNat
 import CertiLean.Tactic.Certify.CodeName
@@ -33,7 +34,9 @@ object, which the heap boundary relates through its count word alone. A `Nat` re
 readback is `.tagged n` has the statement of `Source.Claim.totalCorrect_of_refines_denote_nat`
 with the output `MemRep.nat`, at every runtime interface and for a Clight body that may call the
 header's `lean_unsigned_to_nat` (the run at the silent runtime `Runtime.Interface.silent` is the
-only execution, `Source.Claim.totalCorrect_of_silentRuns`).
+only execution, `Source.Claim.totalCorrect_of_silentRuns`). For a result type with a single value,
+`Source.Claim.totalCorrect_of_refines_denote_single` uses the same execution argument with the
+constant tag zero. It requires both the readback equation and a proof of uniqueness.
 
 The theorem is `totalCorrect_of_refines_denote`: `Source.Claim.totalCorrect_of_callFree` applied to
 `Source.Claim.returnsCorrectly_of_refines_denote`. The input `a` is the tuple of the arguments
@@ -45,8 +48,8 @@ is injective (`uint8Value_injective`, ..., `Source.Claim.boolValue_injective`,
 structure with one field that of its field under `congrArg` of the constructor and structure eta).
 
 `totalTheorem?` builds the statement and the proof; the kernel checks the call-free body (not
-for a `Nat` result), the types of the encoded arguments, the scoping of the join points and the
-readback equation (each by `Eq.refl`) when `certify` adds the theorem. When the kernel rejects
+for a `Nat` or singleton result), the types of the encoded arguments, the scoping of the join
+points and the readback equation (each by `Eq.refl`) when adding the theorem. When the kernel rejects
 the readback equation by `Eq.refl` (a `USize` result, whose Lean value depends on the opaque
 `System.Platform.numBits`, or a body the compiler simplified, such as `if c then x else x` to
 `x`), `certify` states it again with the right side of each case rewritten by `simp` with the
@@ -90,6 +93,27 @@ open CertiLean.Runtime
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EndToEnd
+
+/-- A body returning the erased word represents the source result at every runtime when
+the source type has just one value. The silent execution fixes the actual return word, while
+uniqueness makes this constant representation distinguish all source results. -/
+theorem totalCorrect_of_refines_denote_single {A B : Type} {program : CheckedProgram}
+    {function : Clight.Function} {parameters : List (Param .impure)} {code : Code .impure}
+    {contract : Primitives → Prop} (refines : Refines program function parameters code contract)
+    (holds : contract literalPrimitives) {enc : A → List CertiLean.Runtime.Scalar}
+    (unique : ∀ b b' : B, b = b') {f : A → B}
+    (typed : ∀ a, (enc a).map Scalar.impureType = parameters.map (·.type))
+    (hscoped : Guard.scopedOk [] code = true)
+    (readback : ∀ a, (Readback.denote literalSummaries code Readback.JoinDen.empty
+      (entryState parameters (enc a))).map Prod.fst = some (.tagged 0))
+    (runtime : Concrete.Runtime.Interface) :
+    TotalCorrect (clightSystem program runtime function)
+      (clightCallInputs program runtime fun a => (enc a).map scalarValue)
+      (clightValueOutputs program runtime (fun _ => MemRep.nat.holds Memory.empty 0)
+        (fun b b' _ _ _ => unique b b')) f := by
+  apply totalCorrect_of_silentRuns
+  exact returnsCorrectly_of_refines_denote_nat (f := fun _ => 0)
+    refines holds typed hscoped readback runtime.silent
 
 /-- **Level 3 at Clight from level 1 and a readback equation, for a call-free body.** A refinement
 whose contract holds for `literalPrimitives`, a call-free Clight body, a body whose join points are
@@ -146,6 +170,13 @@ example : ∀ b b' : UInt16, Concrete.Value.int b.toUInt32 = .int b'.toUInt32 �
 
 example : ∀ b b' : USize, Concrete.Value.long b.toUInt64 = .long b'.toUInt64 → b = b' :=
   usizeValue_injective
+
+/-- A decision's byte determines its value because all decisions for the
+same proposition agree. No proof is reconstructed from the byte. -/
+theorem decisionValue_injective (p : Prop) :
+    ∀ d d' : Decidable p, Concrete.Value.int (@decide p d).toUInt8.toUInt32 =
+      .int (@decide p d').toUInt8.toUInt32 → d = d' :=
+  fun _ _ _ => Subsingleton.elim _ _
 
 /-- Enumeration results as the zero-extended byte of the index `index b`, for an index whose bytes
 have a left inverse `back`. -/
@@ -266,6 +297,8 @@ inductive TotalRuntime where
   /-- `IsScalarRuntimeLayer.extend base` for every `base` without a transition of
   `lean_is_scalar` (`Tactic.Certify.objectTotalTheorem?`). -/
   | isScalarExtension
+  /-- Generated runtime over the empty base with the projection identifiers of the inline header. -/
+  | headerDispatcher
   deriving Repr
 
 /-- How a statement `f.certified.total` represents an argument or the result of `f` at Clight. -/
@@ -287,6 +320,10 @@ inductive TotalRepresentation where
   (`Source.Claim.objectInputs`; on the input image of the arguments `Source.Claim.imageInputs`,
   built by `Concrete.Runtime.objectImage`). -/
   | optionObject
+  /-- A tagged constant or an allocated constructor with the source discriminant. -/
+  | discriminant
+  /-- A tagged value or a recursively encoded constructor tree with a buildable layout. -/
+  | retainedTree
   /-- An `Int` between `-2 ^ 31` and `2 ^ 31` (`Source.Model.IntSmall`) as its scalar object
   `lean_box((unsigned)i)`, the word `taggedWord (Source.Model.intPayload i)`
   (`Tactic.Certify.LeanScalar.smallInt`). -/
@@ -297,6 +334,14 @@ inductive TotalRepresentation where
   /-- A `Float32` as a `float` whose bits `Float32.ofBits` reads as it
   (`Tactic.Header.LeanFloat32.Float32Rep`): several bit patterns of a NaN represent one value. -/
   | float32
+  /-- A tagged integer argument with one bit reserved for the result. -/
+  | additiveInt
+  /-- A nonnegative integer represented by the same object before and after Nat-to-Int. -/
+  | nonnegativeInt
+  /-- A tagged Nat within the nonnegative small Int range. -/
+  | natToInt
+  /-- A tagged natural subject to both the conversion bound and its source predicate. -/
+  | restrictedNatToInt
   deriving BEq, Repr
 
 /-- The scope of a statement `f.certified.total`: its runtime interfaces, and the representations of
@@ -314,15 +359,22 @@ def TotalRuntime.text : TotalRuntime → String
   | .every => "every runtime interface"
   | .dispatcher => "EndToEnd.dispatcher"
   | .generatedRuntime => "GeneratedRuntime"
+  | .headerDispatcher => "GeneratedRuntime over the empty base with inline header identifiers"
   | .isScalarExtension => "IsScalarRuntimeLayer.extend without lean_is_scalar"
 
 /-- A representation as the report prints it. -/
 def TotalRepresentation.text : TotalRepresentation → String
   | .scalar => "scalar"
   | .taggedNat => "tagged Nat < 2^63"
+  | .additiveInt => "tagged Int in [-2^30, 2^30)"
+  | .natToInt => "tagged Nat < 2^31"
+  | .restrictedNatToInt => "tagged Nat < 2^31 satisfying the source precondition"
+  | .nonnegativeInt => "tagged Int in [0, 2^31)"
   | .constructor => "constructor read from the final memory"
   | .single => "lean_box(0) of a type with one value"
   | .optionObject => "Option UInt32 object"
+  | .retainedTree => "buildable encoded object tree"
+  | .discriminant => "constructor discriminant (tagged or heap object)"
   | .smallInt => "small Int scalar object"
   | .float => "double whose bits read as the Float"
   | .float32 => "float whose bits read as the Float32"
@@ -375,7 +427,78 @@ inductive LeanScalar where
   of type `Prop`, such as `Float.Model`, is not one. -/
   | wrap (type constructor projection : Expr) (inner : LeanScalar)
 
+  /-- A decision parameter is represented by its Boolean tag. The input still
+  carries the original evidence, which cannot be reconstructed from a byte. -/
+  | decision (proposition : Expr)
+
 namespace LeanScalar
+
+/-- Build a subtype scalar from the projection that computes its tagged payload.
+The subtype value and proof stay available for the source application and header bounds. -/
+private def taggedSubtype (base predicate : Name) (payload : Expr → Expr) : LeanScalar :=
+  let t := mkConst base
+  let p := mkConst predicate
+  let type := mkApp2 (mkConst ``Subtype [1]) t p
+  let val := mkApp3 (mkConst ``Subtype.val [1]) t p (.bvar 0)
+  let tag := mkApp (mkConst ``CompCert.V318.Concrete.Runtime.taggedWord) (payload val)
+  .wrap type (mkApp2 (mkConst ``Subtype.mk [1]) t p) (.lam `x type tag .default) (.row .uint64)
+
+/-- Match a bounded scalar by its subtype predicate. -/
+private def hasBound (predicate : Name) : LeanScalar → Bool
+  | .wrap type .. => type.isAppOfArity ``Subtype 2 && type.appArg!.isConstOf predicate
+  | _ => false
+
+/-- The argument representation reserves one bit for the additive result. -/
+def additiveInt := taggedSubtype ``Int ``additiveOperand (mkApp (mkConst ``Source.Model.intPayload))
+
+/-- Recover the signed value for an arithmetic row. -/
+def additiveValue (x : Expr) :=
+  mkApp3 (mkConst ``Subtype.val [1]) (mkConst ``Int) (mkConst ``additiveOperand) x
+
+/-- Detect an argument of a bounded addition, subtraction or negation. -/
+def isAdditive := hasBound ``additiveOperand
+
+/-- Reuse the same range proofs for the source projection and the Clight header.
+The application is accepted only if its type is the actual bound being proved. -/
+def additiveBound? (goal : Expr) (parts : Array Expr) : MetaM (Option Expr) := do
+  unless goal.isAppOfArity ``Source.Model.IntSmall 1 &&
+      (parts.size == 1 || parts.size == 2) &&
+      parts.all (fun x => x.isAppOfArity ``Subtype.val 3 &&
+        x.appFn!.appArg!.isConstOf ``additiveOperand) do return none
+  let values := parts.map Expr.appArg!
+  for x in values do
+    let h := mkApp (mkConst ``operandSmall) x
+    if ← isDefEq goal (← inferType h) then return some h
+  let lemmas := if values.size == 1 then [``negSmall] else [``addSmall, ``subSmall]
+  for lemma in lemmas do
+    let h := mkAppN (mkConst lemma) values
+    if ← isDefEq goal (← inferType h) then return some h
+  return none
+
+/-- The natural payload carried by a conversion input. -/
+def signedNatValue (x : Expr) :=
+  mkApp3 (mkConst ``Subtype.val [1]) (mkConst ``Nat) (mkConst ``fitsSigned) x
+
+/-- The conversion argument keeps the tagged natural representation. -/
+def signedNat := taggedSubtype ``Nat ``fitsSigned id
+
+/-- A dependent proof adds a subtype around the bounded natural. -/
+def isRestrictedNat : LeanScalar → Bool
+  | .wrap _ _ _ inner => hasBound ``fitsSigned inner
+  | _ => false
+
+/-- Both input types pass the same tagged natural to the header. -/
+def isSignedNat (s : LeanScalar) : Bool :=
+  hasBound ``fitsSigned s || s.isRestrictedNat
+
+/-- Recover the bounded natural inside a proof-carrying argument. -/
+def signedInput (s : LeanScalar) (x : Expr) : Expr :=
+  match s with
+  | .wrap _ _ projection _ => if s.isRestrictedNat then mkApp projection x else x
+  | _ => x
+
+/-- Encode the result as the tagged word returned by the conversion row. -/
+def nonnegativeInt := taggedSubtype ``Int ``nonnegativeSmall (mkApp (mkConst ``Int.toNat))
 
 /-- The type `{i : Int // Source.Model.IntSmall i}` of the Lean value of a `smallInt`. -/
 def smallIntType : Expr :=
@@ -402,8 +525,8 @@ of a callee of the call route: the structure `{i : Int // IntSmall i}` (`smallIn
 `fun x => taggedWord (intPayload x.val)`, so `encode`, `leanType`, `impureRow` and the casted
 argument of `wrap` (`Calls.castedLemma`) are those of the word; its constructor field is the
 structure's own `Subtype.mk` (on the `Int` and its bound, not on the word): the readers of a
-parameter (`Calls.argumentOf`, the bridge's decoder) test `isSmallInt` before `wrap`, and no
-result is a small `Int` (`ofType?` gives it to no type), so `injective` never reads it. The
+parameter (`Calls.argumentOf`, the bridge's decoder) test `isSmallInt` before `wrap`, and
+`injective` handles bounded arithmetic results by `smallIntTag_injective`. The
 parameter signature gives it to an `Int` parameter whose impure parameter is an object
 (`parameterSignatureOf?`). -/
 def smallInt : LeanScalar :=
@@ -456,8 +579,9 @@ def isSmallNat : LeanScalar → Bool
   | _ => false
 
 /-- Whether a `LeanScalar` is the scalar object of a tagged value, whose impure parameter is an
-object: a `smallInt` or a `smallNat`. -/
-def isTagged (scalar : LeanScalar) : Bool := scalar.isSmallInt || scalar.isSmallNat
+object, including narrower arithmetic domains. -/
+def isTagged (scalar : LeanScalar) : Bool :=
+  scalar.isSmallInt || scalar.isSmallNat || scalar.isSignedNat || scalar.isAdditive
 
 /-- The scalar of a `Nat` result of a callee of the call route: the `Nat` `n` as the `UInt64` word
 `taggedWord n` of its scalar object `lean_box(n)`, the Clight value `scalarValue (.uint64
@@ -479,6 +603,10 @@ argument at a parameter of a callee. -/
 def smallNatBound? (goal : Expr) : MetaM (Option Expr) := do
   unless goal.isAppOfArity ``LT.lt 4 && (goal.getArg! 0).isConstOf ``Nat do return none
   let value := goal.getArg! 2
+  if value.isAppOfArity ``Subtype.val 3 && value.appFn!.appArg!.isConstOf ``fitsSigned &&
+      (← isDefEq (goal.getArg! 3) (mkNatLit (2 ^ 31))) then
+    return some (mkApp3 (mkConst ``Subtype.property [1]) (mkConst ``Nat) (mkConst ``fitsSigned)
+      value.appArg!)
   unless value.isAppOfArity ``Subtype.val 3 && value.appFn!.appArg! == smallNatPredicate do
     return none
   unless ← isDefEq (goal.getArg! 3) (mkNatLit (2 ^ 63)) do return none
@@ -532,7 +660,7 @@ def wrapSignature (f : Name) : MetaM Bool := do
 /-- The row of the impure LCNF parameter of a `LeanScalar`. -/
 def impureRow : LeanScalar → ScalarRow
   | .row r => r
-  | .bool | .enum .. => .uint8
+  | .decision _ | .bool | .enum .. => .uint8
   | .char => .uint32
   | .wrap _ _ _ inner => inner.impureRow
 
@@ -553,15 +681,19 @@ def value (x : Expr) (scalar : LeanScalar) : Expr :=
 def encode (x : Expr) : LeanScalar → Expr
   | .row .usize => mkApp (mkConst ``CertiLean.Runtime.Scalar.usize) (mkApp (mkConst ``USize.toUInt64) x)
   | .row r => mkApp (mkConst r.scalarConstructor) x
+  | .decision p => mkApp (mkConst ``CertiLean.Runtime.Scalar.uint8)
+      (mkApp (mkConst ``Bool.toUInt8) (mkApp2 (mkConst ``Decidable.decide) p x))
   | .bool => mkApp (mkConst ``CertiLean.Runtime.Scalar.uint8) (mkApp (mkConst ``Bool.toUInt8) x)
   | .char => mkApp (mkConst ``CertiLean.Runtime.Scalar.uint32) (mkApp (mkConst ``Char.val) x)
   | .enum type _ => mkApp (mkConst ``CertiLean.Runtime.Scalar.uint8) (enumByte type x)
   | .wrap _ _ projection inner => inner.encode (mkApp projection x)
 
-/-- The `casesOn` of a `Bool` or enumeration and its constructors, for the readback cases. -/
+/-- The eliminator and constructors of a Boolean, enumeration or decision for readback. -/
 def cases? : LeanScalar → Option (Name × List Expr)
   | .bool => some (``Bool.casesOn, [mkConst ``Bool.false, mkConst ``Bool.true])
   | .enum type constructors => some (Name.str type "casesOn", constructors.map mkConst)
+  | .decision p => some (``Decidable.falseTrueCases,
+      [mkApp (mkConst ``Decidable.isFalse) p, mkApp (mkConst ``Decidable.isTrue) p])
   | .row _ | .char | .wrap .. => none
 
 /-- The Lean type of a `LeanScalar` value. -/
@@ -575,10 +707,11 @@ def leanType : LeanScalar → Expr
   | .char => mkConst ``Char
   | .enum type _ => mkConst type
   | .wrap type .. => type
+  | .decision p => mkApp (mkConst ``Decidable) p
 
 end LeanScalar
 
-/-- A proof of the equation `goal`, by `casesOn` on each of `splits` (variables of `Bool` or
+/-- A proof of the equation `goal`, by `casesOn` on each of `splits` (variables of `Bool`, `Decidable p` or
 enumeration type) and the proof `leaf` of the equation at each leaf. -/
 partial def casesProve (leaf : Expr → MetaM Expr) (goal : Expr) :
     List (Expr × Name × List Expr) → MetaM Expr
@@ -586,6 +719,16 @@ partial def casesProve (leaf : Expr → MetaM Expr) (goal : Expr) :
   | (x, casesOn, constructors) :: rest => do
     let motive ← withLocalDeclD `x (← inferType x) fun y =>
       mkLambdaFVars #[y] (goal.replaceFVar x y)
+    -- Decision constructors carry proofs. Keep them local to each branch
+    -- while checking the source equation under the corresponding Boolean tag.
+    if casesOn == ``Decidable.falseTrueCases then
+      let minors ← constructors.mapM fun constructor => do
+        let .forallE _ proofType _ _ ← inferType constructor
+          | throwError "expected a decision constructor"
+        withLocalDeclD `h proofType fun h => do
+          let proof ← casesProve leaf (goal.replaceFVar x (mkApp constructor h)) rest
+          mkLambdaFVars #[h] proof
+      return mkAppN (mkConst casesOn [0]) (#[(← inferType x).appArg!, motive] ++ minors.toArray ++ #[x])
     let minors ← constructors.mapM fun constructor =>
       casesProve leaf (goal.replaceFVar x constructor) rest
     return mkAppN (mkConst casesOn [Level.zero]) (#[motive, x] ++ minors.toArray)
@@ -596,7 +739,7 @@ def reflLeaf (goal : Expr) : MetaM Expr := do
   let .const _ [level] := goal.getAppFn | throwError "not an equation: {goal}"
   return mkApp2 (mkConst ``Eq.refl [level]) type right
 
-/-- A proof of the equation `goal`, by `casesOn` on each of `splits` (variables of `Bool` or
+/-- A proof of the equation `goal`, by `casesOn` on each of `splits` (variables of `Bool`, `Decidable p` or
 enumeration type) and `Eq.refl` of the right side at each leaf. -/
 def casesRefl (goal : Expr) (splits : List (Expr × Name × List Expr)) : MetaM Expr :=
   casesProve reflLeaf goal splits
@@ -708,6 +851,7 @@ def LeanScalar.injective : LeanScalar → MetaM Expr
   | .row .uint32 => return mkConst ``Source.Claim.uint32Value_injective
   | .row .uint64 => return mkConst ``Tactic.Header.longValue_injective
   | .row .usize => return mkConst ``Source.Claim.usizeValue_injective
+  | .decision p => return mkApp (mkConst ``Source.Claim.decisionValue_injective) p
   | .bool => return mkConst ``Source.Claim.boolValue_injective
   | .char => return mkConst ``Source.Claim.charValue_injective
   | .enum type constructors => do
@@ -719,6 +863,8 @@ def LeanScalar.injective : LeanScalar → MetaM Expr
     return mkApp4 (mkConst ``Source.Claim.enumValue_injective) (mkConst type)
       (mkConst (Name.str type "ctorIdx")) back left
   | .wrap type constructor projection inner => do
+    if type == LeanScalar.smallIntType then return mkConst ``LeanScalar.smallIntTag_injective
+    if type == LeanScalar.nonnegativeInt.leanType then return mkConst ``LeanScalar.nonnegativeTag_injective
     let innerE ← inner.injective
     let innerType := inner.leanType
     let (innerLevel, level) := (← getLevel innerType, ← getLevel type)
@@ -806,6 +952,12 @@ def parameterSignatureWith? (taggedNat : Bool) (fn type : Expr) (parameters : Li
       -- `Nat` or `@& Nat`, at the call route only (`taggedNat`)
       if taggedNat && decl.type.consumeMData.isConstOf ``Nat then
         scalars := scalars.push LeanScalar.smallNat
+        continue
+      -- Erased propositions are already in scope. A dependency on a runtime
+      -- parameter would require a dependent input tuple.
+      let type := decl.type.consumeMData
+      if type.isAppOfArity ``Decidable 1 && !xs.any (type.containsFVar ·.fvarId!) then
+        scalars := scalars.push (.decision type.appArg!)
         continue
       let some scalar ← LeanScalar.ofType? decl.type
         | return .error s!"the parameter {decl.userName} has the type {← ppExpr decl.type}, \
@@ -979,16 +1131,46 @@ def charSignature (f : Name) : MetaM Bool := do
   return (info.type.find? (·.isConstOf ``Char)).isSome
 
 /-- The scope of a statement of `f.certified.total` over `runtime` for the scalar signature of `f`:
-each argument is a scalar or a small `Int` (`TotalRepresentation.smallInt`), and the result is a
-scalar. -/
+the argument and output representations retain the exact arithmetic domains. -/
 def ScalarSignature.scope (signature : ScalarSignature) (runtime : TotalRuntime) : TotalScope :=
-  { runtime, output := .scalar
+  { runtime, output :=
+      if signature.resultType == LeanScalar.nonnegativeInt.leanType then .nonnegativeInt
+      else if signature.result.isSmallInt then .smallInt else .scalar
     inputs := signature.scalars.toList.map fun scalar =>
+      if scalar.isAdditive then .additiveInt else
+      if scalar.isRestrictedNat then .restrictedNatToInt else if scalar.isSignedNat then .natToInt else
       if scalar.isSmallInt then .smallInt else if scalar.isSmallNat then .taggedNat else .scalar }
 
+/-- A proof of `∀ b b' : type, b = b'` for a type `type : Type` with one element, or `none` when
+it is not found: `type` is an inductive type without indices with one constructor, and the proof
+is `rfl`, or `cases` on the first element and `rfl` (by the definitional equality of the elements
+of a structure without fields, of proofs and the eta rule of structures). A type with several
+elements, such as a structure with a field of type `Prop`, has none. -/
+def singleValued? (type : Expr) : Elab.TermElabM (Option Expr) := do
+  unless ← isDefEq (← inferType type) (mkSort Level.one) do return none
+  let .const typeName _ := (← whnfD type).getAppFn | return none
+  let .inductInfo info ← getConstInfo typeName | return none
+  unless info.ctors.length == 1 && info.numIndices == 0 do return none
+  let goal ← withLocalDeclD `b type fun b => withLocalDeclD `b' type fun b' => do
+    mkForallFVars #[b, b'] (← mkEq b b')
+  let saved ← saveState
+  try
+    let proof ← Elab.Term.withoutErrToSorry do
+      let proof ← Elab.Term.elabTermEnsuringType
+        (← `(by intro b b'; first | exact rfl | (cases b; exact rfl))) goal
+      Elab.Term.synthesizeSyntheticMVarsNoPostponing
+      instantiateMVars proof
+    if proof.hasExprMVar || proof.hasSorry then
+      saved.restore
+      return none
+    return some proof
+  catch _ =>
+    saved.restore
+    return none
+
 /--
-The statement, proof and scope (every runtime interface, scalar arguments, a scalar or tagged
-`Nat` result) of
+The statement, proof and scope (every runtime interface, scalar arguments, a scalar, tagged
+`Nat` or singleton result) of
 `f.certified.total` (`Source.Claim.totalCorrect_of_refines_denote`) for the certified scalar body
 `code` of `f` with the parameters `parameters` (the constant `paramsE`), the Clight function
 `functionE` of the program `programE`, the fragment `fragmentE` and the refinement `refinesE`, or
@@ -1004,12 +1186,14 @@ side with the representation and readback equations `readbackLemmas`. For a `Nat
 theorem is `Source.Claim.totalCorrect_of_refines_denote_nat`, with the outputs
 `clightValueOutputs programE runtime (MemRep.nat.holds Memory.empty) _` (the tagged value
 `.long (taggedWord n)` with `n < 2 ^ 63`, scope output `.taggedNat`) and the readback equation
-`... = some (.tagged (f a))`; `callFree` is not needed. A signature with a small `Int` parameter
+`... = some (.tagged (f a))`; `callFree` is not needed. For a singleton result
+`Source.Claim.totalCorrect_of_refines_denote_single` checks both uniqueness and a tagged zero
+readback, with scope output `.single`. A signature with a small `Int` parameter
 has none (`LeanScalar.intParameter?`).
 -/
 def totalTheorem? (f : Name) (parameters : List (Param .impure)) (callFree : Bool)
     (programE functionE paramsE codeE fragmentE refinesE : Expr) (normalize : Bool := false) :
-    MetaM (Except String TotalStatement) := do
+    Elab.TermElabM (Except String TotalStatement) := do
   let parameterSignature ← match ← parameterSignature? f parameters with
     | .error reason => return .error reason
     | .ok signature => pure signature
@@ -1017,11 +1201,13 @@ def totalTheorem? (f : Name) (parameters : List (Param .impure)) (callFree : Boo
     return .error reason
   -- A `Nat` result: `Source.Claim.totalCorrect_of_refines_denote_nat`, without `callFree`.
   let natResult := parameterSignature.resultType.isConstOf ``Nat
-  let signature? ← if natResult then pure none else
+  let (signature?, unique?) ← if natResult then pure (none, none) else
     match ← scalarSignature? f parameters with
-    | .error reason => return .error reason
-    | .ok signature => pure (some signature)
-  unless natResult || callFree do return .error "the Clight body has a call or a builtin"
+    | .error reason =>
+      let some unique ← singleValued? parameterSignature.resultType | return .error reason
+      pure (none, some unique)
+    | .ok signature => pure (some signature, none)
+  unless signature?.isNone || callFree do return .error "the Clight body has a call or a builtin"
   let signature := parameterSignature
   let scalars := signature.scalars
   let result := signature.resultType
@@ -1035,13 +1221,18 @@ def totalTheorem? (f : Name) (parameters : List (Param .impure)) (callFree : Boo
   let contractE := mkApp (mkConst ``Fragment.Contract) fragmentE
   let holdsE := mkApp (mkConst ``Fragment.contract_literalPrimitives) fragmentE
   let hbodyE := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
-  let (theoremE, given, scope) ← match signature? with
-    | some scalarSignature =>
+  let (theoremE, given, scope) ← match signature?, unique? with
+    | some scalarSignature, _ =>
       pure (mkConst ``Source.Claim.totalCorrect_of_refines_denote,
         #[inputType, result, programE, functionE, paramsE, codeE, contractE, refinesE, holdsE,
           encE, scalarSignature.res, ← scalarSignature.result.injective, fE, hbodyE],
         scalarSignature.scope .every)
-    | none =>
+    | none, some unique =>
+      pure (mkConst ``Source.Claim.totalCorrect_of_refines_denote_single,
+        #[inputType, result, programE, functionE, paramsE, codeE, contractE, refinesE, holdsE,
+          encE, unique, fE],
+        { runtime := .every, inputs := scalars.toList.map fun _ => .scalar, output := .single })
+    | none, none =>
       pure (mkConst ``Source.Claim.totalCorrect_of_refines_denote_nat,
         #[inputType, programE, functionE, paramsE, codeE, contractE, refinesE, holdsE, encE, fE],
         { runtime := .every, inputs := scalars.toList.map fun _ => .scalar,
@@ -1598,33 +1789,6 @@ def moduleTotalDoc (f ns refinesName : Name) (scope : TotalScope) : String :=
       of the module (with the functions of `lean.h` with a header row that they call, when they \
       are not closed without them) under calls into themselves and the readback equation of the \
       declaration under the closed calls of the module (`Source.Claim.totalCorrect_of_closedBody`)."
-
-/-- A proof of `∀ b b' : type, b = b'` for a type `type : Type` with one element, or `none` when
-it is not found: `type` is an inductive type without indices with one constructor, and the proof
-is `rfl`, or `cases` on the first element and `rfl` (by the definitional equality of the elements
-of a structure without fields, of proofs and the eta rule of structures). A type with several
-elements, such as a structure with a field of type `Prop`, has none. -/
-def singleValued? (type : Expr) : Elab.TermElabM (Option Expr) := do
-  unless ← isDefEq (← inferType type) (mkSort Level.one) do return none
-  let .const typeName _ := (← whnfD type).getAppFn | return none
-  let .inductInfo info ← getConstInfo typeName | return none
-  unless info.ctors.length == 1 && info.numIndices == 0 do return none
-  let goal ← withLocalDeclD `b type fun b => withLocalDeclD `b' type fun b' => do
-    mkForallFVars #[b, b'] (← mkEq b b')
-  let saved ← saveState
-  try
-    let proof ← Elab.Term.withoutErrToSorry do
-      let proof ← Elab.Term.elabTermEnsuringType
-        (← `(by intro b b'; first | exact rfl | (cases b; exact rfl))) goal
-      Elab.Term.synthesizeSyntheticMVarsNoPostponing
-      instantiateMVars proof
-    if proof.hasExprMVar || proof.hasSorry then
-      saved.restore
-      return none
-    return some proof
-  catch _ =>
-    saved.restore
-    return none
 
 /--
 The statement, proof and scope (`EndToEnd.dispatcher`, scalar arguments, and a constructor read

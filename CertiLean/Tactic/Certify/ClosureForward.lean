@@ -135,13 +135,22 @@ private def forwarding? (f : Name) (recording : Recording) : Option (Name × Nat
   let .code body := inner.value | none
   return (target, code.size, body)
 
+/-- A straight-line ownership prefix can prepare a closure before the first case
+split. The tails proof checks each projection, increment and release, and verifies
+that the discriminant is a live parameter of the helper. -/
+private def casesAfterOwnership : Code .impure → Bool
+  | .inc _ _ _ _ k _ | .dec _ _ _ _ _ k _ => casesAfterOwnership k
+  | .let d k => (d.value matches .oproj ..) && casesAfterOwnership k
+  | .cases .. => true
+  | _ => false
+
 /-- The complete route also requires a supported proof for the selected helper. -/
 def candidate? (f : Name) (recording : Recording) : Option (Name × Nat) := do
   let (target, size, body) ← forwarding? f recording
-  -- In addition to loops, check a direct case analysis with closure calls
+  -- In addition to loops, check a case analysis with closure calls
   -- in its arms. The proof below checks the parameter tags and all arms.
   let some (true, recursive) := Counted.tailsShape target body | none
-  guard (recursive || body matches .cases ..)
+  guard (recursive || casesAfterOwnership body)
   return (target, size)
 
 /-- Derive the tree and restart claims from the checked reached theorem.

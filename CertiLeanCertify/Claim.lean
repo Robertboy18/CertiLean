@@ -773,6 +773,7 @@ def claimArray (env : Environment) (refines : Name) : Bool :=
   match env.find? refines with
   | some info => [some `CertiLean.EndToEnd.ArrayCallRefines,
       some `CertiLean.EndToEnd.CountedArrayCallRefines,
+      some `CertiLean.EndToEnd.ReadDropCallRefines,
       some `CertiLean.EndToEnd.ArrayModuleCallRefines,
       some `CertiLean.EndToEnd.CountedArrayModuleCallRefines,
       some `CertiLean.EndToEnd.HeaderArrayCallRefines,
@@ -1980,6 +1981,9 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       some ⟨#[], s!"EndToEnd.arrayRuntime for the array initializer and {dispatcher} for the \
         record initializer, forwarding initializer and reader, from program entry with all \
         three marking walks and releases, excluding lock acquisition", none⟩
+  | `CertiLean.EndToEnd.Closing.Pack.ChainReturns =>
+      some ⟨#[], s!"{dispatcher} with the array push runtime for push stages, from initial \
+        memory through publication stores to the warm getter, excluding lock acquisition", none⟩
   | `CertiLean.EndToEnd.Closing.TaggedPublication.Runs =>
       some ⟨#[], s!"{dispatcher}, warm reader after the tagged literal and forwarding \
         initializers run from program entry and publish both cells, excluding lock acquisition",
@@ -2228,6 +2232,10 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       some ⟨#[], natCallScope, none⟩
   | `CertiLean.EndToEnd.ByteArrayCallRefines | `CertiLean.EndToEnd.ByteArrayModuleCallRefines =>
       some ⟨#[], byteArrayCallScope, none⟩
+  | `CertiLean.EndToEnd.ReadDropCallRefines =>
+      some ⟨#["ArgumentsReady entry (released parameters)", "CountsReady caller",
+        "PayloadHeaders caller (scalar payloads)", "ReadTie caller"],
+        "EndToEnd.dispatcher with read-only runtime contracts and owned releases", none⟩
   | `CertiLean.EndToEnd.CountedArrayCallRefines =>
       some ⟨gatedArrayPremises.push "CountsReady caller", gatedArrayScope, none⟩
   | `CertiLean.EndToEnd.ArrayCallRefinesAt =>

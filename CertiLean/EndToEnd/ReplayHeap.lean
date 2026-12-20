@@ -152,7 +152,7 @@ open CertiLean.Runtime (SpecialTag)
 
 /-- Follow the runtime deletion worklist, including children of different kinds. Each
 successful branch constructs the corresponding dispatcher proof on the actual memory. -/
-private def cascade : Nat → (m : Memory.State) → (todo : List Block) →
+def cascade : Nat → (m : Memory.State) → (todo : List Block) →
     Option { m' // Cascade m todo m' }
   | _, m, [] => some ⟨m, .done⟩
   | 0, _, _ :: _ => none
@@ -187,6 +187,21 @@ private def cascade : Nat → (m : Memory.State) → (todo : List Block) →
         return ⟨last, .scalar (.intro (.inr rfl) (headerField?_sound (h ▸ read)) freed) rest⟩
       else none
 
+/-- The direct cold entry and the cold branch of a decrement use the same
+worklist. Reuse the count already read by the caller. -/
+def cold (fuel : Nat) (m : Memory.State) (b : Block) (rc : Int32)
+    (count : DecRef.CountAt m b Offset.zero rc) : Option {m' // ColdRelease m b m'} := do
+  match h : CertiLean.Runtime.RcModel.decRefCold rc with
+  | none =>
+    let ⟨m', proof⟩ ← cascade fuel m [b]
+    return ⟨m', .released count h proof⟩
+  | some next =>
+    if same : next = rc then
+      return ⟨m, .retained count (same ▸ h)⟩
+    else
+      let ⟨m', store⟩ ← (m.store .int32 b 0 (.int next.toUInt32)).attach
+      return ⟨m', .counted count h same store⟩
+
 def release (fuel : Nat) (m : Memory.State) (b : Block) :
     Option { m' // DecRefRuntimeLayer.Release m b m' } := do
   let ⟨rc, read⟩ ← (countAt? m b).attach
@@ -195,13 +210,9 @@ def release (fuel : Nat) (m : Memory.State) (b : Block) :
     return ⟨m', .decrement_of_lt (countAt?_sound read) above store⟩
   else if zero : rc = 0 then
     return ⟨m, .persistent (countAt?_sound (zero ▸ read))⟩
-  else if cold : CertiLean.Runtime.RcModel.decRefCold rc = none then
-    let ⟨m', proof⟩ ← cascade fuel m [b]
-    let count := countAt?_sound read
-    return ⟨m', .cold count above zero (.released count cold proof)⟩
   else
-    let ⟨(m', _), cold⟩ ← (coldRelease? fuel m b).attach
-    return ⟨m', .cold (countAt?_sound read) above zero (coldRelease?_sound cold)⟩
+    let ⟨m', proof⟩ ← cold fuel m b rc (countAt?_sound read)
+    return ⟨m', .cold (countAt?_sound read) above zero proof⟩
 
 /-- The field loop of `lean_dec_ref_known`, parameterized by the release relation for
 an object field. This lets literal models add leaf releases while keeping the dispatcher's
@@ -299,6 +310,89 @@ private def closure (p : CheckedProgram) (ef : Clight.ExternalFunction) (b : Blo
     else none
   else none
 
+open CertiLean.EmitC.Correspondence (ScalarFieldType)
+
+private inductive Setter
+  | tag
+  | scalar (type : ScalarFieldType)
+
+/-- Look up the field width by the emitted C name. The handler separately
+checks the full external signature before constructing a dispatcher call. -/
+private def setterType : Clight.ExternalFunction → Option Setter
+  | .external name _ =>
+    if name == "lean_ctor_set_tag" then some .tag
+    else if name == ScalarFieldType.uint8.update then some (.scalar .uint8)
+    else if name == ScalarFieldType.uint16.update then some (.scalar .uint16)
+    else if name == ScalarFieldType.uint32.update then some (.scalar .uint32)
+    else if name == ScalarFieldType.uint64.update then some (.scalar .uint64)
+    else if name == ScalarFieldType.float32.update then some (.scalar .float32)
+    else if name == ScalarFieldType.float.update then some (.scalar .float)
+    else none
+  | _ => none
+
+/-- A runtime scalar setter name identifies its field type uniquely. -/
+private theorem setterType_scalar (ty : ScalarFieldType) :
+    setterType (ScalarSetRuntimeLayer.scalarExternal ctx ty) = some (.scalar ty) := by
+  cases ty <;> rfl
+
+/-- Only the scalar setter layer can handle a field or tag setter. Eliminate
+all other dispatcher calls by their names before comparing assignments. -/
+private theorem setterCall {p : CheckedProgram} {m m' : Memory.State}
+    {ef : Clight.ExternalFunction} {args : List Value} {t} {w} {kind : Setter}
+    (key : setterType ef = some kind) (other : (dispatcher p).externalCall ef args m t w m') :
+    ∃ (r : Runtime.Interface) (tr : r.Trace), ScalarSetRuntimeLayer.Call r p ef args m tr w m' := by
+  have isolate {r : Runtime.Interface} {tr : r.Trace}
+      (call : ClosureRuntimeLayer.Call r ef args m tr w m' ∨
+        ConstructorRuntimeLayer.Call r p dispatcherIds ef args m tr w m' ∨
+        ScalarBoxingRuntimeLayer.Call r ef args m tr w m' ∨
+        IsScalarRuntimeLayer.Call r ef args m tr w m' ∨
+        ScalarSetRuntimeLayer.Call r p ef args m tr w m') :
+      ∃ (base : Runtime.Interface) (trace : base.Trace),
+        ScalarSetRuntimeLayer.Call base p ef args m trace w m' := by
+    rcases call with h|h|h|h|h
+    · cases h <;> subst_vars <;> cases key
+    · cases h <;> subst_vars <;> cases key
+    · cases h with
+      | uint32 => subst_vars; cases key
+      | allocating => cases ‹AllocatingBoxedScalar› <;> subst_vars <;> cases key
+    · cases h <;> cases key
+    · exact ⟨_, _, h⟩
+  rcases externalCall_dispatcher_iff.mp other with h|h|h|h|h|h
+  · exact isolate (.inl h)
+  · exact isolate (.inr (.inl h))
+  · exact isolate (.inr (.inr (.inl h)))
+  · exact isolate (.inr (.inr (.inr (.inl h))))
+  · exact isolate (.inr (.inr (.inr (.inr h))))
+  · rcases h.payload with (rfl|rfl|rfl|rfl|rfl|rfl)|rfl|rfl|rfl <;> cases key
+
+/-- The scalar layer uses byte offsets from the constructor payload, including
+for wide values. The external name fixes the access type and the second
+argument fixes the offset, leaving only the checked assignment as a successor. -/
+theorem scalarSetEffect {p : CheckedProgram} {m out : Memory.State} {b : Block}
+    {i : UInt32} {v : Value} {ef : Clight.ExternalFunction} (ty : ScalarFieldType)
+    (ext : ef = ScalarSetRuntimeLayer.scalarExternal ctx ty)
+    (write : Memory.assign p.composites (ScalarSetHeaderClight.clightValueType ty) m b
+      (ScalarSetRuntimeLayer.scalarOffset i.toNat) .full v out) :
+    Effect (dispatcher p) ef [.pointer b Offset.zero, .int i, v] m (.undefined, out) := by
+  refine ⟨⟨(), externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inr (.inl
+    (.scalar ty i.toNat_lt ext (by simp [constructorNaturalValue]) rfl rfl write))))))⟩, ?_⟩
+  intro t w m' other
+  have key : setterType ef = some (.scalar ty) := ext.symm ▸ setterType_scalar ty
+  obtain ⟨r, tr, h⟩ := setterCall key other
+  cases h with
+  | scalar field fit eq args _ result stored =>
+    rw [eq, setterType_scalar] at key
+    cases key
+    simp only [constructorNaturalValue, List.cons.injEq, Value.pointer.injEq,
+      Value.int.injEq, and_true] at args
+    obtain ⟨rfl, hi, rfl⟩ := args
+    have heq := congrArg UInt32.toNat hi
+    rw [UInt32.toNat_ofNat_of_lt' fit] at heq
+    rw [heq] at write
+    exact ⟨result, Option.some.inj (stored.symm.trans write)⟩
+  | usize _ eq => rw [eq] at key; cases key
+  | setTag _ _ args => cases args
+
 /-- The constructor tag setter is already a dispatcher call. Its two arguments
 exclude the other scalar setters, and the packed-header assignment determines
 the complete successor memory. -/
@@ -311,39 +405,13 @@ theorem setTagEffect {p : CheckedProgram} {m out : Memory.State} {b : Block} {ta
   refine ⟨⟨(), externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inr
     (.inl (.setTag fit rfl rfl rfl rfl write))))))⟩, ?_⟩
   intro t v m' other
-  let args := [Value.pointer b Offset.zero, Value.int tag]
-  let ef := ScalarSetRuntimeLayer.setTagExternal ctx
-  have unique {r : Runtime.Interface} {tr : r.Trace}
-      (call : ClosureRuntimeLayer.Call r ef args m tr v m' ∨
-        ConstructorRuntimeLayer.Call r p dispatcherIds ef args m tr v m' ∨
-        ScalarBoxingRuntimeLayer.Call r ef args m tr v m' ∨
-        IsScalarRuntimeLayer.Call r ef args m tr v m' ∨
-        ScalarSetRuntimeLayer.Call r p ef args m tr v m') :
-      v = Value.undefined ∧ m' = out := by
-    unfold ef args at call
-    rcases call with h|h|h|h|h
-    · cases h <;> distinct_externals
-    · cases h <;> distinct_externals
-    · cases h with
-      | uint32 => distinct_externals
-      | allocating => cases ‹AllocatingBoxedScalar› <;> distinct_externals
-    · generalize he : ScalarSetRuntimeLayer.setTagExternal ctx = e at h
-      generalize ha : [Value.pointer b Offset.zero, Value.int tag] = vs at h
-      cases h <;> distinct_externals
-    · cases h with
-      | scalar _ _ _ args | usize _ _ args => cases args
-      | setTag _ _ args _ result stored =>
-        cases args
-        exact ⟨result, Option.some.inj (stored.symm.trans write)⟩
-  rcases externalCall_dispatcher_iff.mp other with h|h|h|h|h|h
-  · exact unique (.inl h)
-  · exact unique (.inr (.inl h))
-  · exact unique (.inr (.inr (.inl h)))
-  · exact unique (.inr (.inr (.inr (.inl h))))
-  · exact unique (.inr (.inr (.inr (.inr h))))
-  · have := h.payload
-    unfold RefCountRuntimeLayer.Payload at this
-    distinct_externals
+  have key : setterType (ScalarSetRuntimeLayer.setTagExternal ctx) = some .tag := rfl
+  obtain ⟨r, tr, h⟩ := setterCall key other
+  cases h with
+  | scalar _ _ _ args | usize _ _ args => cases args
+  | setTag _ _ args _ result stored =>
+    cases args
+    exact ⟨result, Option.some.inj (stored.symm.trans write)⟩
 
 /-- Check the exact external signature and memory transition at each call. The fuel also
 bounds the worklist of the reference-count deletion loop. -/
@@ -369,6 +437,15 @@ def heap (p : CheckedProgram) (fuel : Nat) : Handler (dispatcher p)
         return ⟨(.undefined, m'), dispatched (.inl (.inr (.inr (.inl ext))))
           (externalCall_dispatcher_iff.mpr (.inr (.inl (.setter i.toNat_lt ext
             (by simp [z, constructorNaturalValue]) rfl rfl h))))⟩
+      else none
+    else if let some (.scalar ty) := setterType ef then
+      if ok : ef = ScalarSetRuntimeLayer.scalarExternal ctx ty ∧ o = Offset.zero then
+        let ⟨m', write⟩ ← (Memory.assignLocation p.composites
+          (ScalarSetHeaderClight.clightValueType ty) m b (ScalarSetRuntimeLayer.scalarOffset i.toNat)
+          .full v).attach
+        return ⟨(.undefined, m'), by
+          rw [ok.2]
+          exact scalarSetEffect ty ok.1 write⟩
       else none
     else closure p ef b o i v m
   | ef, [.pointer b o, .long n], m => do
@@ -451,6 +528,15 @@ def heap (p : CheckedProgram) (fuel : Nat) : Handler (dispatcher p)
           exact externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inr (.inr
             (.heapDec ext h)))))))⟩
       else none
+    else if ext : ef = unaryExternal ctx "lean_dec_ref_cold" then
+      if z : o = Offset.zero then
+        let ⟨rc, read⟩ ← (countAt? m b).attach
+        let ⟨m', proof⟩ ← cold fuel m b rc (countAt?_sound read)
+        return ⟨(.undefined, m'), dispatched (.inl (.inl (.inr (.inr (.inr (.inr (.inl ext))))))) (by
+          subst ef o
+          exact externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inr (.inr
+            (.decRefCold proof)))))))⟩
+      else none
     else none
   | ef, [.int v], m => do
     if ext : ef = ScalarBoxing.boxExternal ctx .uint32 then
@@ -474,6 +560,11 @@ def heap (p : CheckedProgram) (fuel : Nat) : Handler (dispatcher p)
           subst ef
           exact externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inr (.inr
             (.taggedDec odd)))))))⟩
+      else if ext : ef = unaryExternal ctx "lean_del_object" then
+        return ⟨(.undefined, m), dispatched (.inl (.inl (.inr (.inr (.inr (.inr (.inr ext))))))) (by
+          subst ef
+          exact externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inr (.inr
+            (.taggedDel odd)))))))⟩
       else none
     else none
   | _, _, _ => none

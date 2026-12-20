@@ -42,6 +42,132 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.EmitC.RuntimeRefinement
 
+/-- Lift per-site facts to a full Clight call. This separates the simulation
+of the body and the caller frame from the method used to infer ownership.
+Scalar releases require allocator headers at every related memory. -/
+theorem DropsKeeps.callRunOfSites
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives} {functions : Name → Option Clight.Function}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (keeps : DropsKeeps projectionIds good)
+    (checkedProgramInput : program.input = certified.program)
+    {callee : GeneratedCallee program runtime}
+    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
+    {drops : Bool}
+    (bodyReady :
+      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+        true [] [] false drops callee.code)
+    {checked : List (Decl .impure)} {excluded : List Name}
+    (line : ContractLine.checkCountedWith drops excluded checked callee.code = true)
+    {R : Source.CallRel (CertiLean.Runtime.model primitives)}
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        @Source.closedCall (CertiLean.Runtime.model primitives) P
+          primitives.withArrayCalls.withNatCalls.call Source.Model.enter Source.Model.leave
+          name arguments state finalState result)
+    (arrays :
+      TableCallsRefineAt Source.Model.ArrayOp.table (WithCounts 0 good) program runtime
+        projectionIds P primitives callee.directContext callee.lowered.function R)
+    (nats :
+      NatCallsRefineAt (WithCounts 0 good) program runtime projectionIds P primitives
+        callee.directContext callee.lowered.function R)
+    (rows :
+      ∀ ⦃name arguments state finalState result⦄ ⦃function : Clight.Function⦄,
+        functions name = some function → (∀ d ∈ P, d.name ≠ name) →
+          R name arguments state finalState result →
+            primitives.withArrayCalls.call name arguments state finalState result)
+    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    {facts : Code .impure → Option (CertiLean.Runtime.State → Prop)}
+    {scalars : Bool}
+    (sites : CountedSites projectionIds good { primitives with call := R } pre drops false
+      facts callee.code false scalars)
+    (headers : scalars = true → ∀ {allocation source memory}, good allocation source memory →
+      PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory)
+    (refined :
+      CallsRefineOn pre (WithCounts 0 good) program runtime projectionIds P functions R)
+    (entries :
+      CallsRefineWith
+        (fun name function resultTyped arguments state finalState result =>
+          pre name arguments state →
+            EntriesRun (ClightCallRunAt (WithCounts 0 good) program
+              runtime projectionIds) P name function resultTyped arguments state finalState result)
+        P functions R)
+    {arguments : List CertiLean.Runtime.Value}
+    {state entryState bodyState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (parameters : ParametersTyped callee.declaration.params.toList arguments)
+    (bound :
+      bindParams (CertiLean.Runtime.model primitives) callee.declaration.params.toList arguments
+        (Source.Model.enter state) = some entryState)
+    (entered : state.HeapBelowNext → InvariantHolds (facts callee.code) entryState)
+    (execution :
+      Exec (Source.withCall (CertiLean.Runtime.model primitives) R) .empty entryState callee.code
+        (.returned result bodyState)) :
+    ClightCallRunAt (WithCounts 0 good) program runtime projectionIds
+      callee.lowered.function (GeneratedValueType · callee.declaration.type)
+      (nonvoidEntries callee.declaration.params.toList arguments) state
+      (Source.Model.leave state bodyState) result := by
+  have boundHeap : entryState.heap = state.heap :=
+    (CertiLean.Runtime.State.heap_next_of_bindParams bound).1
+  have boundCall :=
+    (Source.bindParams_withCall (rt := CertiLean.Runtime.model primitives) R _ _ _).trans bound
+  have closedExacts :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := CertiLean.Runtime.model primitives) P
+          (primitives.withArrayCalls.withNatCalls.withTable Source.Model.ExactOp.table).call
+          Source.Model.enter Source.Model.leave name arguments state finalState result :=
+    fun _ _ _ _ _ called =>
+      Source.closedCall_of_le (fun _ _ _ _ _ withNats => Or.inl withNats)
+        (closed _ _ _ _ _ called)
+  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+    temporary relation holds reservedValid related casted
+  exact
+    ClightCallRunAt.of_locatedRecursiveOn_warm callee (primitives := { primitives with call := R })
+      (warm := fun _ _ _ => True)
+      (invariant := facts callee.code)
+      (fun _ _ _ _ _ _ _ _ _ =>
+        CalleeBodyReadyWith.countedFramedLocatedRecursiveOnSites checkedProgramInput
+          baseContext_eq (facts := facts)
+          (fun _ _ _ _ _ called =>
+            Source.closedCall_of_le (fun _ _ _ _ _ withExacts => Or.inl withExacts)
+              (closedExacts _ _ _ _ _ called))
+          keeps.keeps keeps.increment keeps.replaceStore keeps.preserveTarget
+          (within := fun _ _ _ => True) refined.and_true arrays nats
+          (TableCallsRefineAt.of_closedCall
+            (fun op _ _ _ _ withNats =>
+              Source.Model.ExactOp.call_of_withNatCalls (op := op) rfl withNats)
+            closed)
+          (TableCallsRefineAt.of_closedCall
+            (fun op _ _ _ _ withExacts =>
+              Source.Model.ByteArrayOp.call_of_withExacts (op := op) rfl withExacts)
+            closedExacts)
+          rows bodyReady line
+          (entries.imp fun _ _ _ _ _ _ _ ran held =>
+            (ran held.1).imp fun _ run => run.of_good (fun _ _ _ holds => holds.1)
+              fun _ _ _ holds => ⟨holds, trivial⟩)
+          sites
+          callee.returnTypesReady
+          (StaticValues.placed_nil _ (fun _ => .erased) _ _ _) (fun _ static => nomatch static)
+          (value := fun _ => .erased) (fun _ cell => nomatch cell) (fun cell => nomatch cell)
+          (fun _ cell => nomatch cell) (by intros; trivial) (by intros; trivial)
+          (by intros; trivial) (scalarHeaders := headers))
+      boundCall
+      (SourceStateTyped.of_bindParams callee.parameterTypes parameters
+        (SourceStateTyped.enter callee.directContext state) bound)
+      (fun _ _ _ relation _ => entered relation.sourceWellFormed.heapBelowNext)
+      (fun _ _ _ _ _ relation both extension preserved =>
+        ⟨both.1.of_bindParams relation bound extension preserved,
+          keeps.keeps.heap (keeps.keeps.preserve both.2 relation extension preserved) boundHeap⟩)
+      execution (fun _ _ both => ⟨both.1, keeps.keeps.heap both.2 rfl⟩) reserved allocation memory
+      argumentValues caller callerLocals callerTemps continuation temporary relation holds
+      reservedValid trivial related casted
+
 /--
 **The call of a body with checked drops refines at the owned-locals flow.**
 
@@ -161,62 +287,10 @@ theorem DropsKeeps.ownedCallRun
     ClightCallRunAt (WithCounts 0 good) program runtime projectionIds
       callee.lowered.function (GeneratedValueType · callee.declaration.type)
       (nonvoidEntries callee.declaration.params.toList arguments) state
-      (Source.Model.leave state bodyState) result := by
-  have boundHeap : entryState.heap = state.heap :=
-    (CertiLean.Runtime.State.heap_next_of_bindParams bound).1
-  have boundCall :=
-    (Source.bindParams_withCall (rt := CertiLean.Runtime.model primitives) R _ _ _).trans bound
-  have closedExacts :
-      ∀ name arguments state finalState result, R name arguments state finalState result →
-        Source.closedCall (rt := CertiLean.Runtime.model primitives) P
-          (primitives.withArrayCalls.withNatCalls.withTable Source.Model.ExactOp.table).call
-          Source.Model.enter Source.Model.leave name arguments state finalState result :=
-    fun _ _ _ _ _ called =>
-      Source.closedCall_of_le (fun _ _ _ _ _ withNats => Or.inl withNats)
-        (closed _ _ _ _ _ called)
-  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary relation holds reservedValid related casted
-  exact
-    ClightCallRunAt.of_locatedRecursiveOn_warm callee (primitives := { primitives with call := R })
-      (warm := fun _ _ _ => True)
-      (invariant := some (OwnedFlow.Holds signature context frame callee.code))
-      (fun _ _ _ _ _ _ _ _ _ =>
-        CalleeBodyReadyWith.countedFramedLocatedRecursiveOnSites checkedProgramInput
-          baseContext_eq (facts := fun code => some (OwnedFlow.Holds signature context frame code))
-          (fun _ _ _ _ _ called =>
-            Source.closedCall_of_le (fun _ _ _ _ _ withExacts => Or.inl withExacts)
-              (closedExacts _ _ _ _ _ called))
-          keeps.keeps keeps.increment keeps.replaceStore keeps.preserveTarget
-          (within := fun _ _ _ => True) refined.and_true arrays nats
-          (TableCallsRefineAt.of_closedCall
-            (fun op _ _ _ _ withNats =>
-              Source.Model.ExactOp.call_of_withNatCalls (op := op) rfl withNats)
-            closed)
-          (TableCallsRefineAt.of_closedCall
-            (fun op _ _ _ _ withExacts =>
-              Source.Model.ByteArrayOp.call_of_withExacts (op := op) rfl withExacts)
-            closedExacts)
-          rows bodyReady line
-          (entries.imp fun _ _ _ _ _ _ _ ran held =>
-            (ran held.1).imp fun _ run => run.of_good (fun _ _ _ holds => holds.1)
-              fun _ _ _ holds => ⟨holds, trivial⟩)
-          (CountedSites.of_ownedFlow keeps.decrement keeps.release contract boxed resultScalar
-            objectTypes callPre)
-          callee.returnTypesReady
-          (StaticValues.placed_nil _ (fun _ => .erased) _ _ _) (fun _ static => nomatch static)
-          (value := fun _ => .erased) (fun _ cell => nomatch cell) (fun cell => nomatch cell)
-          (fun _ cell => nomatch cell) (by intros; trivial) (by intros; trivial)
-          (by intros; trivial))
-      boundCall
-      (SourceStateTyped.of_bindParams callee.parameterTypes parameters
-        (SourceStateTyped.enter callee.directContext state) bound)
-      (fun _ _ _ relation _ => entered relation.sourceWellFormed.heapBelowNext)
-      (fun _ _ _ _ _ relation both extension preserved =>
-        ⟨both.1.of_bindParams relation bound extension preserved,
-          keeps.keeps.heap (keeps.keeps.preserve both.2 relation extension preserved) boundHeap⟩)
-      execution (fun _ _ both => ⟨both.1, keeps.keeps.heap both.2 rfl⟩) reserved allocation memory
-      argumentValues caller callerLocals callerTemps continuation temporary relation holds
-      reservedValid trivial related casted
+      (Source.Model.leave state bodyState) result :=
+  keeps.callRunOfSites checkedProgramInput baseContext_eq bodyReady line closed arrays nats rows
+    (CountedSites.of_ownedFlow keeps.decrement keeps.release contract boxed resultScalar
+      objectTypes callPre) nofun refined entries parameters bound entered execution
 
 /-- **The call of a body with checked drops refines when `ownedFlowCheck` accepts it.**
 `DropsKeeps.ownedCallRun` with its entry fact from the check: when `ownedFlowCheck signature fuel`

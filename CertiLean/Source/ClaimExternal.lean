@@ -264,6 +264,52 @@ theorem totalCorrect_of_externalCallsClosed {A B : Type} {program : CheckedProgr
   totalCorrect_of_externalCallsClosed_values closed functional hfunction stop
     (fun _ _ _ h => h) h
 
+/-- A direct callee can resolve only through a global of the same name when it is
+absent from every frame. Thus a call on an unreachable branch need not have a
+declaration. This proves closure of actual calls only. Termination still requires
+an independent execution witness. -/
+theorem externalCallsClosed_of_resolved {program : CheckedProgram}
+    {runtime : Concrete.Runtime.Interface} {S : Clight.Function → Prop}
+    {E : Clight.ExternalFunction → Prop} {callee : Clight.Expr → Bool}
+    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
+    (body : ∀ {function : Clight.Function}, S function →
+      function.body.callsWithin callee = true)
+    (direct : ∀ {expression : Clight.Expr}, callee expression = true →
+      ∃ identifier type, expression = .variable identifier type ∧
+        (∀ {function : Clight.Function}, S function →
+          identifier ∉ (function.parameters ++ function.variables).map Prod.fst) ∧
+        (identifier ∈ program.input.definitions.map Prod.fst → ∃ fundef,
+          type = ClightSemantics.fundefType fundef ∧
+          (identifier, .function fundef) ∈ program.input.definitions ∧
+          ((∃ function', fundef = .internal function' ∧ S function') ∨
+            ∃ external argumentTypes resultType convention,
+              fundef = .external external argumentTypes resultType convention ∧ E external))) :
+    ClightSemantics.ExternalCallsClosed (clightModel program runtime)
+      (Clight1FunctionEntry program runtime) S E callee where
+  body := body
+  resolves := by
+    intro function locals temps memory expression value found hS hlocals hcallee heval hfind
+    obtain ⟨identifier, type, rfl, absent, resolve⟩ := direct hcallee
+    obtain ⟨_, _, _, _, entry⟩ := hlocals
+    have hlocal : locals identifier = none :=
+      ClightSemantics.FunctionEntry1.localAbsent entry (absent hS)
+    have laws := (globalEnvironmentAtEveryMemory program runtime).atMemory memory
+    cases heval with
+    | lvalue hl hd =>
+      cases hl with
+      | «local» hlookup => rw [hlocal] at hlookup; cases hlookup
+      | global _ hsymbol =>
+        have mem := Global.ofDefinitions_findSymbol_some_implies_name_mem
+          program.input.publicNames program.input.definitions identifier _ hsymbol
+        obtain ⟨fundef, rfl, member, kind⟩ := resolve mem
+        have resolution := laws.functionDefinitionResolution namesNodup identifier fundef member
+        cases Option.some.inj (hsymbol.symm.trans resolution.symbol)
+        cases (stepFunctional program runtime).dereference_unique hd
+          (laws.fundefDereference fundef resolution.block)
+        cases Option.some.inj (hfind.symm.trans
+          ((laws.findFunctionAtZero _).trans resolution.functionPointer))
+        exact kind
+
 /-- **Closure under internal and external calls from the function table.** In
 `clightModel program runtime` with the Clight1 entry, `S` is closed under calls into itself and
 into `E` with `callee` when the definition names of the program are distinct, the bodies of the
@@ -287,27 +333,11 @@ theorem externalCallsClosed_of_definitions {program : CheckedProgram}
         ∀ {function : Clight.Function}, S function →
           identifier ∉ (function.parameters ++ function.variables).map Prod.fst) :
     ClightSemantics.ExternalCallsClosed (clightModel program runtime)
-      (Clight1FunctionEntry program runtime) S E callee where
-  body := body
-  resolves := by
-    intro function locals temps memory expression value found hS hlocals hcallee heval hfind
-    obtain ⟨identifier, fundef, rfl, member, kind, absent⟩ := direct hcallee
-    obtain ⟨_, _, _, _, entry⟩ := hlocals
-    have hlocal : locals identifier = none :=
-      ClightSemantics.FunctionEntry1.localAbsent entry (absent hS)
-    have laws := (globalEnvironmentAtEveryMemory program runtime).atMemory memory
-    have resolution := laws.functionDefinitionResolution namesNodup identifier fundef member
-    cases heval with
-    | lvalue hl hd =>
-      cases hl with
-      | «local» hlookup => rw [hlocal] at hlookup; cases hlookup
-      | global _ hsymbol =>
-        cases Option.some.inj (hsymbol.symm.trans resolution.symbol)
-        cases (stepFunctional program runtime).dereference_unique hd
-          (laws.fundefDereference fundef resolution.block)
-        cases Option.some.inj (hfind.symm.trans
-          ((laws.findFunctionAtZero _).trans resolution.functionPointer))
-        exact kind
+      (Clight1FunctionEntry program runtime) S E callee := by
+  refine externalCallsClosed_of_resolved namesNodup body ?_
+  intro expression accepted
+  obtain ⟨identifier, fundef, rfl, member, kind, absent⟩ := direct accepted
+  exact ⟨identifier, _, rfl, absent, fun _ => ⟨fundef, rfl, member, kind⟩⟩
 
 /-- The function definition of the source name `name` in `program`. -/
 def namedFundef (program : CheckedProgram) (name : String) : Option Clight.Fundef :=

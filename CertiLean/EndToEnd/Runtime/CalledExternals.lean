@@ -21,12 +21,11 @@ internal functions of a program, instead of listing it by hand:
   at those callee identifiers;
 * `Source.Claim.callsClosedCheck program functions`: the Boolean check, which the kernel
   evaluates, that each identifier of `functions` defines an internal function whose calls are
-  direct calls of a callee of `calleesOf` at the type of its definition, an internal one at an
-  identifier of `functions` or an external one (`calledCallee`), and whose parameters and locals
-  avoid those callees;
+  direct and not shadowed by parameters or locals. A resolved callee must have its declared
+  type and be external or internal to `functions`. An undeclared global cannot resolve;
 * `Source.Claim.externalCallsClosed_of_callsClosedCheck`: then the internal functions of
   `functions` (`DefinedFunctions`) are closed under calls into themselves and into
-  `CalledExternals` at every runtime interface (`externalCallsClosed_of_definitions`);
+  `CalledExternals` at every runtime interface (`externalCallsClosed_of_resolved`);
 * `Source.Claim.calledExternalsCheck program functions allowed`: the Boolean check that every
   external function of `CalledExternals` is in the list `allowed`
   (`Source.Claim.mem_of_calledExternalsCheck`);
@@ -91,8 +90,10 @@ def CalledExternals (program : CheckedProgram) (functions : List Clight.Ident)
       some (.function (.external external argumentTypes resultType convention))
 
 /-- The callee predicate of `functions`: a variable whose identifier is a callee of
-`calleesOf program functions`, at the type of its function definition in `program`, which is an
-external function or an internal function at an identifier of `functions`. -/
+`calleesOf program functions`. Each declared target must be a function of the right type,
+either external or internal to `functions`. A missing declaration cannot resolve because
+`callsClosedCheck` also excludes shadowing by parameters and locals. This check concerns
+determinism alone. A total claim must separately prove an execution on every input. -/
 def calledCallee (program : CheckedProgram) (functions : List Clight.Ident) :
     Clight.Expr → Bool
   | .variable identifier type =>
@@ -103,6 +104,7 @@ def calledCallee (program : CheckedProgram) (functions : List Clight.Ident) :
           match fundef with
           | .internal _ => functions.contains identifier
           | .external .. => true
+      | none => true
       | _ => false
   | _ => false
 
@@ -123,7 +125,7 @@ def callsClosedCheck (program : CheckedProgram) (functions : List Clight.Ident) 
 the internal functions that `program` defines at the identifiers of `functions` are closed under
 calls into themselves and into the external functions that their bodies call (`CalledExternals`),
 with the callee predicate `calledCallee program functions`
-(`externalCallsClosed_of_definitions`), at every runtime interface. -/
+(`externalCallsClosed_of_resolved`), at every runtime interface. -/
 theorem externalCallsClosed_of_callsClosedCheck {program : CheckedProgram}
     {runtime : Concrete.Runtime.Interface} {functions : List Clight.Ident}
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
@@ -147,25 +149,31 @@ theorem externalCallsClosed_of_callsClosedCheck {program : CheckedProgram}
     have := h.2 callee hcallee
     rw [hc] at this
     cases this
-  refine externalCallsClosed_of_definitions namesNodup (fun h => (internal h).1) ?_
+  refine externalCallsClosed_of_resolved namesNodup (fun h => (internal h).1) ?_
   intro expression h
   cases expression with
   | «variable» identifier type =>
     simp only [calledCallee, Bool.and_eq_true] at h
     obtain ⟨hcallee, htype⟩ := h
     have hcallee : identifier ∈ calleesOf program functions := by simpa using hcallee
+    refine ⟨identifier, type, rfl, fun hS => (internal hS).2 identifier hcallee, ?_⟩
+    intro present
     split at htype
     · rename_i fundef hfundef
       simp only [Bool.and_eq_true] at htype
       cases eq_of_typeBeq htype.1
-      refine ⟨identifier, fundef, rfl, EndToEnd.mem_of_lookup hfundef, ?_,
-        fun hS => (internal hS).2 identifier hcallee⟩
+      refine ⟨fundef, rfl, EndToEnd.mem_of_lookup hfundef, ?_⟩
       cases fundef with
       | internal function =>
         exact .inl ⟨function, rfl, identifier, by simpa using htype.2, hfundef⟩
       | external external argumentTypes resultType convention =>
         exact .inr ⟨external, argumentTypes, resultType, convention, rfl,
           identifier, hcallee, argumentTypes, resultType, convention, hfundef⟩
+    · -- Evaluation of an unshadowed global entails membership in the program.
+      rename_i missing
+      obtain ⟨entry, member, rfl⟩ := List.mem_map.mp present
+      have h := List.lookup_eq_none_iff.mp missing entry member
+      simp at h
     · cases htype
   | _ => cases h
 

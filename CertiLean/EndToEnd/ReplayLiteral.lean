@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.ReplayArray
 import CertiLean.EndToEnd.ReplayNat
+import CertiLean.EndToEnd.ReplayName
 import CertiLean.Runtime.Contract.StringDecEq
 import CertiLean.Runtime.Contract.StringByte
 import CertiLean.Runtime.Contract.StringAppend
@@ -288,10 +289,80 @@ private def orderingCode : Ordering → UInt32
   | .eq => 1
   | .gt => 2
 
-/-- Exclusive append in Lean 4.37. On growth the new capacity is the old capacity
+/-- Lean 4.37's lean_copy_string_nonlinear for an unmarked string. The original
+payload includes its NUL. Allocation preserves the old logical lengths until
+the suffix is written. Reject overflow of both mk_capacity and the allocation. -/
+private def copyString (m : Memory.State) (a : Block) (s : String) (capacity : Nat) :
+    Option Memory.State := do
+  guard (stringDataOffset + capacity < UInt64.size)
+  let size := s.utf8ByteSize + 1
+  let dst := m.nextBlock
+  let cells ← m.loadBytes a stringDataOffset size
+  let mem ← m.malloc (stringDataOffset + capacity : Nat)
+  let mem ← mem.store .int32 dst 0 (.int Word32.one)
+  let mem ← mem.store .int32 dst 4 (.int stringHeaderWord)
+  let mem ← mem.store .int64 dst 8 (.long (UInt64.ofNat size))
+  let mem ← mem.store .int64 dst 16 (.long (UInt64.ofNat capacity))
+  let mem ← mem.store .int64 dst 24 (.long (UInt64.ofNat s.length))
+  mem.storeBytes dst stringDataOffset cells
+
+/-- A copy consumes one reference to the old string. The suffix operation
+is the existing in-place contract on the fresh, exclusive block. -/
+private def SharedAppend (m : Memory.State) (a b : Block) (s t : String)
+    (out : Value × Memory.State) : Prop :=
+  ∃ copied ready,
+    copyString m a s (2 * (s.utf8ByteSize + t.utf8ByteSize + 1)) = some copied ∧
+    DecRefRuntimeLayer.Release copied a ready ∧
+    StringAppendInPlace [.pointer m.nextBlock Offset.zero, .pointer b Offset.zero]
+      ready out.1 out.2 ∧ stringRep.holds out.2 (s ++ t) out.1
+
+/-- Specialize the representation theorem to the two strings checked after
+release. This also covers an alias between the original and the suffix. -/
+private theorem copiedResult {m out : Memory.State} {a b : Block} {s t : String} {v : Value}
+    (left : stringRep.holds m s (.pointer a Offset.zero))
+    (right : stringRep.holds m t (.pointer b Offset.zero))
+    (call : StringAppendInPlace [.pointer a Offset.zero, .pointer b Offset.zero] m v out) :
+    stringRep.holds out (s ++ t) v := by
+  obtain ⟨_, _, _, _, eq, _, l, r, _, result, _⟩ := call.result_rep
+  cases eq
+  cases stringRep.functional _ _ _ _ left l
+  cases stringRep.functional _ _ _ _ right r
+  exact result
+
+/-- The nonexclusive path uses the ordinary release checker. Counts zero
+and above one in the single-threaded range need no recursive release fuel.
+Recheck both objects after release before invoking the in-place rule. -/
+private def sharedAppend (m : Memory.State) (a b : Block) (s t : String) :
+    Option { out // SharedAppend m a b s t out } := do
+  let dst := m.nextBlock
+  let needed := s.utf8ByteSize + t.utf8ByteSize + 1
+  let ⟨copied, copy⟩ ← (copyString m a s (2 * needed)).attach
+  let ⟨ready, drop⟩ ← release 0 copied a
+  let ⟨x, hx⟩ ← stringAt ready dst
+  let ⟨y, hy⟩ ← stringAt ready b
+  let ⟨.long cap, capacity⟩ ← (ready.load .int64 dst 16).attach | none
+  if h : x = s ∧ y = t ∧ dst ≠ b ∧ ready.load .int32 dst 0 = some (.int Word32.one) ∧
+      needed ≤ cap.toNat ∧ stringDataOffset + needed < UInt64.size then
+    let ⟨out, write⟩ ← (stringAppendMemory ready dst b s.utf8ByteSize t.utf8ByteSize
+      (s.length + t.length)).attach
+    return ⟨(.pointer dst Offset.zero, out), by
+      obtain ⟨rfl, rfl, neq, rc, room, fit⟩ := h
+      have call : StringAppendInPlace [.pointer dst Offset.zero, .pointer b Offset.zero]
+          ready (.pointer dst Offset.zero) out :=
+        ⟨dst, b, x, y, cap, rfl, neq, hx, hy, rc, capacity, room, fit,
+          by simpa only [String.length_append] using write, rfl⟩
+      exact ⟨copied, ready, copy, drop, call, copiedResult hx hy call⟩⟩
+  else none
+
+/-- Shared inputs are copied before appending. On exclusive growth the capacity is the old capacity
 plus the required size. Copy the original bytes including NUL before freeing the block. -/
 private def appendString : StringStep := fun a b s t args m => do
-  guard (args.isEmpty ∧ a ≠ b ∧ m.load .int32 a 0 = some (.int Word32.one))
+  guard args.isEmpty
+  let .int rc ← m.load .int32 a 0 | none
+  if rc ≠ Word32.one then
+    guard (rc.toNat < 2 ^ 31 ∧ a.toNat < m.nextBlock.toNat ∧ b.toNat < m.nextBlock.toNat)
+    return (← sharedAppend m a b s t).val
+  guard (a ≠ b)
   let .long cap ← m.load .int64 a 16 | none
   let size := s.utf8ByteSize + 1
   let needed := size + t.utf8ByteSize
@@ -330,9 +401,42 @@ def stringPush : Operation where
       else none
     | _, _ => none
 
-private def pushExternal :=
+/-- Byte offset of the first occurrence, or the end offset when absent.
+Counting bytes of the prefix keeps the model reducible in the kernel. -/
+private def positionByte (s : String) (c : Char) : Nat :=
+  (String.ofList (s.toList.takeWhile (· != c))).utf8ByteSize
+
+/-- Model the UTF-8 byte offset returned by the string search external.
+The entry owns the string, so the transition also consumes one reference. -/
+private def positionOf : Operation where
+  rule vs m v out := ∃ (b : Block) (s : String) (c : Char),
+    vs = [.pointer b Offset.zero, .int c.val] ∧
+    stringRep.holds m s (.pointer b Offset.zero) ∧
+    positionByte s c < Source.Model.bound ∧
+    v = .long (taggedWord (positionByte s c)) ∧
+    DecRefRuntimeLayer.Release m b out
+  unique := by
+    rintro _ _ _ _ _ _ ⟨a, s, c, rfl, hs, _, rfl, h⟩ ⟨b, t, d, eq, ht, _, rfl, h'⟩
+    cases c
+    cases d
+    cases eq
+    cases stringRep.functional _ _ _ _ hs ht
+    exact ⟨rfl, h.functional h'⟩
+  check _
+    | [.pointer b o, .int w], m => do
+      let c := Char.ofNat w.toNat
+      let ⟨s, hs⟩ ← stringAt m b
+      let pos := positionByte s c
+      if ok : o = Offset.zero ∧ w = c.val ∧ pos < Source.Model.bound then
+        let ⟨out, drop⟩ ← release 2 m b
+        return ⟨(.long (taggedWord pos), out), b, s, c, by rw [ok.1, ok.2.1],
+          hs, ok.2.2, rfl, drop⟩
+      else none
+    | _, _ => none
+
+private def stringCharExternal (name : String) :=
   let ptr := RuntimeHeaderClight.objectPointerType LP64ClightContext.context
-  ToClight.externalFunction LP64ClightContext.context "lean_string_push"
+  ToClight.externalFunction LP64ClightContext.context name
     (ToClight.externalSignature [ptr, ScalarClight.uint32Type] ptr Clight.defaultCallingConvention)
 
 private def stringComparisonExternal (name : String) (arity : Nat) :=
@@ -467,7 +571,7 @@ private def platformBitsExternal :=
   ToClight.externalFunction LP64ClightContext.context "lean_system_platform_nbits"
     (ToClight.externalSignature [obj] obj Clight.defaultCallingConvention)
 
-private def operation (ef : Clight.ExternalFunction) : Option Operation :=
+private def nonNumericOperation (ef : Clight.ExternalFunction) : Option Operation :=
   if ef = LiteralCallExecution.stringExternal LP64ClightContext.context then some stringAlloc
   else if ef = stringUtf8ByteSizeEntry.external then some (measure String.utf8ByteSize)
   else if ef = stringLengthEntry.external then some (measure String.length)
@@ -482,6 +586,8 @@ private def operation (ef : Clight.ExternalFunction) : Option Operation :=
   else if ef = hashExternal "lean_string_hash" then some (stringHash false)
   else if ef = hashExternal "lean_slice_hash" then some (stringHash true)
   else if ef = stringDecEqEntry.external then some stringEquality
+  else if ef = stringComparisonExternal "lean_name_eq" 2 then
+    some (nameEquality fun m b => (stringAt m b).map Subtype.val)
   else if ef = LiteralCallExecution.cstrExternal LP64ClightContext.context then some decimalNat
   else if ef = stringAppendEntry.external then some (stringPair appendString)
   else if ef = stringComparisonExternal "lean_string_dec_lt" 2 then
@@ -494,9 +600,13 @@ private def operation (ef : Clight.ExternalFunction) : Option Operation :=
     some (stringPair (stringCmp (fun o => if o = .lt then 1 else 0) true))
   else if ef = stringComparisonExternal "lean_string_memcmp_compare" 5 then
     some (stringPair (stringCmp orderingCode true))
-  else if ef = pushExternal then some stringPush
+  else if ef = stringCharExternal "lean_string_push" then some stringPush
+  else if ef = stringCharExternal "lean_string_posof" then some positionOf
   else if ef = platformBitsExternal then some platformBits
-  else wideBoxOperation ef <|> arrayOperation ef <|> numericOperation ef
+  else wideBoxOperation ef <|> arrayOperation ef
+
+private def operation (ef : Clight.ExternalFunction) : Option Operation :=
+  nonNumericOperation ef <|> numericOperation ef
 
 /-- The dispatcher with the literal models at their declared Clight signatures. -/
 def literalRuntime (p : CheckedProgram) : Runtime.Interface where
@@ -529,5 +639,49 @@ def literals (p : CheckedProgram) (fuel : Nat) : Handler (literalRuntime p) := f
         exact ⟨t, by simpa only [literalRuntime, h] using call⟩
       · intro t v m' other
         exact effect.unique (t := t) (by simpa only [literalRuntime, h] using other)⟩
+
+/-- A call outside the literal table inherits the heap checker's certificate. -/
+theorem literals_of_heap {p : CheckedProgram} {fuel ef vs m}
+    (ordinary : operation ef = none) (ok : (heap p fuel ef vs m).isSome = true) :
+    (literals p fuel ef vs m).isSome = true := by
+  obtain ⟨out, found⟩ := Option.isSome_iff_exists.mp ok
+  rw [literals]
+  split <;> rename_i eq <;> rw [ordinary] at eq <;> cases eq
+  rw [found]
+  rfl
+
+/-- The literal table selects either a numeric operation or the ordinary
+heap handler here. Check the priority of the actual table before admitting
+a numeric signature, since the same name could otherwise be shadowed. -/
+def numericOrHeap (ef : Clight.ExternalFunction) : Bool :=
+  (nonNumericOperation ef).isNone
+
+/-- Lift the numeric and ordinary completeness proofs through literal dispatch.
+The proof of the ordinary branch is only required when no numeric row applies. -/
+theorem literals_complete_of_numeric {p : CheckedProgram} {ef vs m t v m'}
+    (selected : numericOrHeap ef = true)
+    (numeric : ∀ op, numericOperation ef = some op → op.Complete)
+    (ordinary : numericOperation ef = none → (dispatcher p).externalCall ef vs m t v m' →
+      ∃ bound, ∀ n ≥ bound, (heap p n ef vs m).isSome = true)
+    (call : (literalRuntime p).externalCall ef vs m t v m') :
+    ∃ bound, ∀ n ≥ bound, (literals p n ef vs m).isSome = true := by
+  have eq : operation ef = numericOperation ef := by
+    have absent : nonNumericOperation ef = none := Option.isNone_iff_eq_none.mp selected
+    rw [operation, absent]
+    rfl
+  cases found : numericOperation ef with
+  | none =>
+    have missing := eq.trans found
+    obtain ⟨bound, ok⟩ := ordinary found (by simpa only [literalRuntime, missing] using call)
+    exact ⟨bound, fun n large => literals_of_heap missing (ok n large)⟩
+  | some op =>
+    have hit := eq.trans found
+    have rule : op.rule vs m v m' := by simpa only [literalRuntime, hit] using call
+    obtain ⟨bound, ok⟩ := numeric op found rule
+    refine ⟨bound, fun n large => ?_⟩
+    rw [literals]
+    split <;> rename_i h <;> rw [hit] at h <;> cases h
+    rw [ok n large]
+    rfl
 
 end CertiLean.EndToEnd.Replay

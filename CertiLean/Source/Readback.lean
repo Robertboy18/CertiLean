@@ -13,8 +13,8 @@ import CertiLean.Source.Model
 `denote σ c J s` is the result of the impure code `c` from the state `s` of a runtime model `rt`,
 as a partial function: `some (r, s')` when `c` returns `r` in the state `s'`. It interprets `let`
 of a literal or of a full application, `cases`, `return`, join-point declarations and jumps (the
-fragment of `Source.CodeInFragment`), and `let` of a constructor or of a boxing, and is `none` on
-every other form. Callees, literals, constructors and boxings are open: they are the fields of
+fragment of `Source.CodeInFragment`), and `let` of an erased value, a constructor or a boxing.
+Other forms yield `none`. Callees, literals, constructors and boxings are open: they are the fields of
 `Summaries`, parameters of the denotation; the constructors and boxings answer nothing by default,
 and each carries its proof that it answers only steps of `rt`. A join point is a
 local function, the closure of its body over the join points of its definition site (`JoinDen`).
@@ -84,7 +84,8 @@ def evalArgs? (rt : RuntimeModel) (s : rt.State) : List (Arg .impure) → Option
 
 /-- The post-state and value of a `let` value: a literal by `σ.literal`, a full application by
 `σ.call` on the argument values, a constructor by `σ.ctor` on the argument values, a boxing by
-`σ.box` on the value of the local, every other form `none`. -/
+`σ.box` on the value of the local, an erased binding by `rt.erased` without changing the state,
+and every other form by `none`. -/
 def evalLet? (σ : Summaries rt) (s : rt.State) : LetValue .impure → Option (rt.State × rt.Value)
   | .lit l => σ.literal l s
   | .fap f args _ =>
@@ -99,7 +100,8 @@ def evalLet? (σ : Summaries rt) (s : rt.State) : LetValue .impure → Option (r
     match rt.read s x with
     | some v => σ.box ty v s
     | none => none
-  | .erased | .fvar .. | .oproj .. | .uproj .. | .sproj .. | .pap .. | .reset ..
+  | .erased => some (s, rt.erased)
+  | .fvar .. | .oproj .. | .uproj .. | .sproj .. | .pap .. | .reset ..
   | .reuse .. | .unbox .. | .isShared .. => none
 
 /-- A join-point denotation: the join points in scope as functions from argument values and the
@@ -307,6 +309,10 @@ theorem evalLet?_sound {σ : Summaries rt} {c : CallRel rt}
     {s s' : rt.State} {ty : Expr} {lv : LetValue .impure} {v : rt.Value}
     (h : evalLet? σ s lv = some (s', v)) : EvalLet (withCall rt c) s ty lv s' v := by
   cases lv with
+  | erased =>
+    -- Erasure returns the model's distinguished value and preserves the state.
+    cases h
+    exact .erased
   | lit l => exact .literal (hlit _ _ _ _ h)
   | fap f args _ =>
     simp only [evalLet?] at h

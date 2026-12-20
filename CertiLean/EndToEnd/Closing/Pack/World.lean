@@ -1,0 +1,94 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+import CertiLean.EndToEnd.Closing.Pack.Publication
+import CertiLean.EndToEnd.Closing.StaticPublication
+
+/-! Preserve static pointers and reserved blocks across initializer calls. -/
+
+namespace CertiLean.EndToEnd.Closing.Pack
+
+open Lean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Runtime CertiLean.EmitC CertiLean.EmitC.Simulation
+open CertiLean.Source.Ownership.Invariant
+
+/-- The relation retained between calls, including every static pointer
+needed later and the locations of all slots in the chain. -/
+structure World (program : CheckedProgram) (pointers : Pointers) (cells : Cells)
+    (address : Name → SourceAddress) (reserved : Block → Prop) (initial : Memory.State)
+    (w : BlockAllocation) (s : CertiLean.Runtime.State) (m : Memory.State) : Prop where
+  initialized : Global.initialMemory program.input = some initial
+  placed : (GroundStatics.mk pointers address).Placed program.input reserved w m
+  reserve : ∀ b, OnceStatics.CellBlock program.input (cells.map fun e => (e.1, e.2.2)) b → reserved b
+  separate : ∀ c ∈ cells, ∀ p ∈ pointers, p.1 ≠ c.1 ∧ c.2.2.1 ≠ p.2 ∧ c.2.2.2 ≠ p.2
+  valid : ∀ b, reserved b → m.validBlock b
+  access : Access program reserved initial m
+  relation : AllocationStateRelation dispatcherIds reserved w s m
+  counts : CountsReady 0 w s m
+  persistent : ∀ a o, s.heap a = some o → o.header.references = .uncounted
+  roots : ∀ e ∈ pointers, ∃ o, s.heap (address e.1) = some o
+
+variable {program : CheckedProgram} {pointers : Pointers} {cells : Cells}
+  {address : Name → SourceAddress} {reserved : Block → Prop} {initial m n : Memory.State}
+  {w u : BlockAllocation} {s t : CertiLean.Runtime.State} {input : Input}
+
+/-- Extend the common world over one publication. The same source
+addresses still identify the registered ground pointers. -/
+theorem World.advance (world : World program pointers cells address reserved initial w s m)
+    {c : Name × Expr × Clight.Ident × Clight.Ident} (mem : c ∈ cells)
+    (change : Transition program reserved c.2.2.1 c.2.2.2 initial m n w u s t)
+    (valid : ∀ b, reserved b → n.validBlock b)
+    (rel : AllocationStateRelation dispatcherIds reserved u t n)
+    (counts : CountsReady 0 u t n)
+    (all : ∀ a o, t.heap a = some o → o.header.references = .uncounted) :
+    World program pointers cells address reserved initial u t n := by
+  refine ⟨world.initialized, ?_, world.reserve, world.separate, valid, change.access, rel, counts, all, ?_⟩
+  · intro p member
+    obtain ⟨b, sym, rb, below, load⟩ := world.placed p member
+    obtain ⟨-, slot, cell⟩ := world.separate c mem p member
+    have inject := (Global.ofProgram_symbolsDistinct program.input).injective
+    have frame := change.frame b rb p.2 sym
+      (fun eq => slot (inject _ _ _ eq sym)) (fun eq => cell (inject _ _ _ eq sym))
+    refine ⟨b, sym, rb, Nat.lt_of_lt_of_le below change.extendsWorld.sourceBound, ?_⟩
+    rw [← frame.load, change.extendsWorld.toBlock_eq below]
+    exact load
+  · intro p h
+    obtain ⟨o, lookup⟩ := world.roots p h
+    exact ⟨o, change.objects _ _ lookup⟩
+
+/-- Pull the local tables of an initializer out of a larger world.
+Its cell values can be the results of earlier stages. -/
+theorem World.inputs (world : World input.program pointers cells address reserved initial w s m)
+    {members : List Input} {read : input.ObjectColdRead} {ps : Pointers} {cs : Cells}
+    (inCells : read.entry ∈ cells) (sub : ∀ p ∈ ps, p ∈ pointers)
+    (checked : Input.tableObjectsCheck members ps = true)
+    (v : Name → SourceValue) (static : ∀ p ∈ ps, v p.1 = .heap (address p.1))
+    (typed : ∀ e ∈ cs, GeneratedValueType (v e.1) e.2.1)
+    (present : ∀ e ∈ cs, s.Persistent (v e.1) ∧ PresentValue s (v e.1))
+    (warm : (OnceStatics.mk (cs.map fun e => (e.1, e.2.2)) v).Warm input.program.input reserved w m) :
+    MemberInputs input members read ps cs v reserved w s m := by
+  have mem := List.mem_map_of_mem (f := fun e : Name × Expr × Clight.Ident × Clight.Ident =>
+    (e.1, e.2.2)) inCells
+  refine ⟨world.valid, fun b h => world.reserve b ⟨_, mem, .inl h⟩,
+    fun b h => world.reserve b ⟨_, mem, .inr h⟩, world.relation, world.counts,
+    world.persistent, typed, ?_, ?_, warm⟩
+  · intro name found
+    rcases List.mem_append.mp found with left | right
+    · obtain ⟨p, h, rfl⟩ := List.mem_map.mp left
+      rw [static p h]
+      obtain ⟨o, eq⟩ := world.roots p (sub p h)
+      refine ⟨?_, Option.isSome_iff_exists.mpr ⟨o, eq⟩⟩
+      intro a e
+      cases e
+      exact ⟨o, eq, world.persistent _ _ eq⟩
+    · obtain ⟨e, h, rfl⟩ := List.mem_map.mp right
+      exact present e h
+  · have placed : (StaticValues.mk ps v).Placed input.program.input reserved w m := by
+      intro p h
+      have held := GroundStatics.placed_iff.mp world.placed p (sub p h)
+      dsimp only
+      rw [static p h]
+      exact held
+    exact fun member h => placed.placedAt (Input.of_tableObjectsCheck checked member h)
+
+end CertiLean.EndToEnd.Closing.Pack

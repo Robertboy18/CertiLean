@@ -232,11 +232,11 @@ theorem ClosureCasesReadyOn.mono_after
   | decrementShared decrementRefinement header includes member nextReady nextReady_ih =>
       intro weaken
       exact .decrementShared decrementRefinement header includes member (nextReady_ih weaken)
-  | apply allowed header value_eq size_eq objectType bounded argumentTypes arguments_eq perm fresh
+  | applyErased allowed header value_eq size_eq objectType bounded argumentTypes erasedBox arguments_eq perm fresh
       outside kindedOutside spinesFresh unshared keeps keepsUnreached keepsShapes rooms nextReady
       nextReady_ih =>
       intro weaken
-      exact .apply allowed header value_eq size_eq objectType bounded argumentTypes arguments_eq
+      exact .applyErased allowed header value_eq size_eq objectType bounded argumentTypes erasedBox arguments_eq
         perm fresh outside kindedOutside spinesFresh unshared keeps keepsUnreached keepsShapes rooms
         (nextReady_ih weaken)
   | applyCases allowed header value_eq size_eq objectType bounded argumentTypes erasedBox

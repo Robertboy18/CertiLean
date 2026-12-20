@@ -132,6 +132,12 @@ program**, with the same inputs, outputs and runtime. Every execution terminates
 [`TotalCorrect.decide_eq`](CertiLean/Source/Decide.lean) gives `decide p = b` by uniqueness.
 When `b` is `true`, this proves `p`.
 
+Before compilation, the tactic can [simplify container operations](CertiLean/Tactic/Decide/Fusion.lean).
+For example, it replaces the length of a range's list with the range's size. Lean checks
+`decide q = decide p` for the simplified proposition `q` and the original `p`. The Clight
+proofs cover the code emitted for `q`. They say nothing about the loop that would build
+the list. The assembly entry point keeps the original root.
+
 Use plain `certified_decide` to check what the compiler emitted. If you only need a
 proof of the Lean proposition, `certified_decide +fast` tries rewriting and kernel
 reduction directly. It audits the proof’s axioms, skips compilation and produces no
@@ -149,8 +155,16 @@ to see the full compiler diagnostics and the functions that could not be linked.
 The equality above applies whenever we have the two certificates. A successful native run alone
 cannot supply them. For example, [`implemented_by`](https://lean-lang.org/doc/reference/latest/Definitions/Recursive-Definitions/)
 lets compiled code use a replacement whose agreement with the Lean definition needs a separate proof.
+If the definition returns `false` and its replacement returns `true`, compiled evaluation
+can accept a proposition whose negation the kernel proves. No sound tactic can accept
+every such native result.
+
 A true goal can still fail if a runtime operation is unsupported or proof search runs out of fuel.
-Both routes reuse the same checked recording. When the root and a separate callee both
+When source reduction stops at an opaque function, `certified_decide +fast` can name
+it without compiling the decision. This diagnostic follows the value Lean needs to
+inspect and skips unused branches.
+
+In compiler mode, symbolic search and replay share one checked recording. When the root and a separate callee both
 allocate closures, the tactic tries [checked replay](CertiLean/EndToEnd/Replay.lean) first.
 Otherwise it starts with the usual level 3 routes.
 The kernel checks the entry, steps and returned value. The claim covers every call continuation
@@ -180,7 +194,7 @@ On December 19 we checked the same **11,717 Init and Std names** on Lean 4.37.0.
 Of the green entries, 1,459 list additional memory premises. The count measures function
 certificates within their stated scope. Assembly correctness requires a separate proof.
 
-In a separate run, `certified_decide` proved **112 of 124** closed goals from Lean’s tests.
+In a separate run, `certified_decide` proved **116 of 124** closed goals from Lean’s tests.
 For example, it proved `#[0, 1, 2].allDiff = true`. Certifying the implementation of
 `Array.allDiff` for arbitrary inputs remains open.
 

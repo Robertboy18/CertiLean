@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Evaluation.ObjectIndexPrefix
+import CertiLean.EndToEnd.Evaluation.ObjectIndexTotal
 import CertiLean.Tactic.Certify.HeaderRoute
 import CertiLean.Tactic.Certify.CodeName
 
@@ -97,5 +98,71 @@ def objectIndexRoute (spec root : Name) : DecisionM Certified := do
   return {
     fragment := "objectIndex", refines, returns? := none, axioms
     kernelHeartbeats := #[("refines", kernel.heartbeats)], costs := #[cost] }
+
+/-- Build a discriminant from the inductive declaration's constructor
+ordinals. The kernel checks agreement with the safe definition separately. -/
+private def constructorShape (x : Expr) : MetaM Expr := do
+  let goal ← mkFreshExprSyntheticOpaqueMVar (mkConst ``ObjectIndexTarget.Discriminant)
+  for branch in ← goal.mvarId!.cases x.fvarId! do
+    let some ctor := branch.ctorName | throwError "missing constructor"
+    let info ← getConstInfoCtor ctor
+    let n := mkRawNatLit info.cidx
+    let fits ← mkDecideProof (← mkAppM ``LT.lt #[n, mkConst ``UInt32.size])
+    branch.mvarId.assign (mkApp2 (mkConst ``ObjectIndexTarget.Discriminant.mk) n fits)
+  mkLambdaFVars #[x] (← instantiateMVars goal)
+
+/-- Certify the safe index on every represented constructor and every call
+continuation. Parameters, indices and universes stay universally quantified. -/
+def addObjectTotal (spec ns : Name) : TermElabM KernelCost := do
+  let prepared := mkCIdent (ns ++ `objectIndex)
+  let closure := mkCIdent (ns ++ `objectIndexClosure)
+  let name := ns ++ `total
+  let lemma ← elabClosed name (← `(($prepared).total ($closure).checks ($closure).matched
+    (($prepared).callGraph ($closure).checks (by decide +kernel) (by decide +kernel))))
+  let info ← getConstInfo spec
+  let fn := mkConst spec (info.levelParams.map Level.param)
+  let proof ← forallTelescope (← inferType fn) fun xs _ => do
+    let some x := xs.back? | throwError "missing input to {spec}"
+    let shape ← constructorShape x
+    let goal ← mkFreshExprSyntheticOpaqueMVar (← mkEq
+      (mkApp (mkConst ``ObjectIndexTarget.Discriminant.index) (mkApp shape x)) (mkAppN fn xs))
+    for branch in ← goal.mvarId!.cases x.fvarId! do branch.mvarId.refl
+    let same ← instantiateMVars goal
+    let type ← inferType x
+    if (← getLevel type) == Level.one then
+      let agree ← mkLambdaFVars #[x] same
+      let args := xs.pop
+      mkLambdaFVars args (mkApp4 lemma type shape (mkAppN fn args) agree)
+    else
+      -- Inputs lives in Type 0. Quantify the source value outside the claim
+      -- and keep every memory, representation and continuation inside it.
+      let unit := mkConst ``Unit
+      let fixed := fun e => mkLambda `u .default unit e
+      mkLambdaFVars xs (mkApp4 lemma unit (fixed (mkApp shape x)) (fixed (mkAppN fn xs)) (fixed same))
+  if proof.hasMVar then throwError "unresolved metavariables in {name}"
+  addTheorem name (← inferType proof) proof s!"The compiled constructor index returns the tagged result of {spec}."
+
+/-- Upgrade an imported object-index recording after its refinement has
+passed the kernel. Unsupported call graphs or index eliminators leave
+the independently checked refinement available with the reason for the gap. -/
+def objectIndexTotal (spec : Name) (result : Certified) : DecisionM Certified := do
+  let ns := spec ++ `certified
+  let total := ns ++ `total
+  let mark ← Mark.now
+  let original ← getEnv
+  let cost ← tryCatchThe Exception (some <$> addObjectTotal spec ns) fun error => do
+    if error.isInterrupt || error.isRuntime then throw error
+    setEnv original
+    trace[CertiLean.kernel] "constructor index {spec}: {error.toMessageData}"
+    return none
+  let some checked := cost | return { result with
+    totalReason? := some "the source discriminant or the closed call graph could not be certified" }
+  let step ← StepCost.since mark "objectIndexTotal" [total] checked
+  let axioms ← auditedAxioms [result.refines, total]
+  return { result with
+    total? := some total, totalReason? := none, axioms
+    totalScope? := some { runtime := .dispatcher, inputs := [.discriminant], output := .taggedNat }
+    kernelHeartbeats := result.kernelHeartbeats.push ("total", checked.heartbeats)
+    costs := result.costs.push step }
 
 end CertiLean.Tactic.Certify

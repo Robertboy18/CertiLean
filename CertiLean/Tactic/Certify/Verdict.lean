@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Tactic.Certify.Retained
 import CertiLean.Tactic.Certify.KeptMembers
 import CertiLean.Tactic.Certify.OnceInitNested
 import CertiLean.Tactic.Certify.StaticPublication
@@ -1265,8 +1266,28 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
     push (← StepCost.since mark "counted" (outcome.theorems.toList.map (·.1))
       { heartbeats := outcome.theorems.foldl (· + ·.2) 0 })
     mark ← Mark.now
-    totalReason? := some s!"the counted route states no total; \
-      {Counted.countedName refinesName outcome.theorems} has the premise {outcome.premise}"
+    if totalReason?.isNone then
+      let attempt : TermElabM (Option (KernelCost × TotalScope)) :=
+        tryFresh (do
+          let some t ← retainedTotal? f ns parameters code | return none
+          let doc := s!"Every represented call of `{f}` on the checked input tree returns its Lean \
+            result in {t.scope.runtime.text}. Erased parameters use tagged zero. The result image is \
+            read from the final memory after the increment."
+          return some (← addTheorem totalName t.type t.value doc, t.scope))
+          fun error => do
+            if error.isInterrupt || error.isRuntime then throw error
+            trace[Meta.debug] "retained argument: {error.toMessageData}"
+            pure none
+      if let some (cost, scope) ← attempt then
+        total? := some totalName
+        totalScope? := some scope
+        totalKernel := cost
+        kernelHeartbeats := kernelHeartbeats.push ("total", cost.heartbeats)
+        push (← StepCost.since mark "total" [totalName] cost)
+        mark ← Mark.now
+    if total?.isNone then
+      totalReason? := some s!"the counted route states no total; \
+        {Counted.countedName refinesName outcome.theorems} has the premise {outcome.premise}"
   else if let some outcome := run? then
     kernelHeartbeats := kernelHeartbeats ++ outcome.theorems.map fun (name, heartbeats) =>
       ((name.replacePrefix ns .anonymous).toString, heartbeats)
@@ -1718,7 +1739,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
         (Once.premise refinesName names refinesCold? cold.failure? (staticsName?.map (·.1))
           (staticsName?.any (·.2)) counted (refinesCold?.any (Once.objectCold (← getEnv))))
     else if let some externalsE := arrayExternals? then
-      let (kernel, reason) ← Verdict.arrayRefines paramsE arrayCounted arrayHeader inputE
+      let (kernel, reason) ← Verdict.arrayRefines code paramsE arrayCounted arrayHeader inputE
         entryReadyE calleeBodyE programE namesNodupE externalsE bodyReadyName refinesName functionE
         codeE ns f (Verdict.closedReads evaluation recording code) recordE recording
         (if headers.isEmpty then none
@@ -2450,7 +2471,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   let mut publication? : Option Name := none
   if onceClaim?.isNone then
     if let some (names, _, .proved _, none, false) := onceRead? then
-      if let some (name, kernel) ← Once.staticPublication? ns evaluation recording
+      if let some (name, kernel) ← Once.staticPublication? ns f evaluation recording
           recordE evaluationE (mkConst validName) (mkConst checksName) names then
         -- A builder still expects its earlier warm cells and static pointers.
         -- Keep it as an audited corollary until those inputs have been discharged.
@@ -2494,10 +2515,19 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- A supplied object image proves what the reader does after publication.
   -- Keep this separate from the primary verdict, which also tracks the initializer.
   if principal == refinesName then
-    let published? ← if let some ([_], _, _, none, false) := onceRead? then
+    -- The primary proof is already checked. A resource limit while specializing
+    -- its image must leave that proof and its environment intact.
+    let before ← getEnv
+    let attempt : TermElabM (Option (Name × KernelCost)) := tryCatchRuntimeEx (do
+      if let some ([_], _, _, none, false) := onceRead? then
         Once.addPublished? ns
       else if groundFallback?.isSome then Once.addGroundPublished? ns
-      else pure none
+      else pure none) fun error => do
+        setEnv before
+        if error.isInterrupt then throw error
+        trace[CertiLean.kernel] "no published image for {ns}: {error.toMessageData}"
+        return none
+    let published? ← liftM attempt
     if let some (name, kernel) := published? then
       kernelHeartbeats := kernelHeartbeats.push ("refines_published", kernel.heartbeats)
       push (← StepCost.since mark "published" [name] kernel)
@@ -2519,7 +2549,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
     publicationHelper? := match onceRead? with
       | some ([cell], _, .proved _, none, false) =>
         if principal == refinesName && total?.isNone then
-          Once.missingPublicationHelper? evaluation cell
+          Once.missingPublicationHelper? evaluation cell code
         else none
       | _ => none
     returns?, returnsAtCalls?, returnsValue?, returnsReason?, total?, totalScope?, totalReason?,

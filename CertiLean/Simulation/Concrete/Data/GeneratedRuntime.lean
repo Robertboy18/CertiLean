@@ -209,7 +209,7 @@ private theorem closure_not_payload (payload : Payload external)
     cases call <;> distinct_externals
 
 /-- The external function of a scalar-boxing call of a payload is `lean_box_uint32`. -/
-private theorem scalarBoxing_external (payload : Payload external)
+theorem scalarBoxing_external (payload : Payload external)
     (call : ScalarBoxingRuntimeLayer.Call base external arguments memory trace result
       finalMemory) :
     external = ScalarBoxing.boxExternal LP64ClightContext.context .uint32 := by
@@ -244,7 +244,7 @@ private theorem isScalar_external
 
 /-- A call of a payload in the generated runtime is a constructor call, a scalar boxing, a scalar
 test or a reference-count call, when `base` has no transition for it. -/
-private theorem call_cases (excludes : ExcludesOn base) (payload : Payload external)
+theorem call_cases (excludes : ExcludesOn base) (payload : Payload external)
     (call :
       (GeneratedRuntime base program ids).externalCall external arguments memory trace result
         finalMemory) :

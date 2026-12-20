@@ -367,8 +367,11 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
 def certifyRecorded (f : Name) (recording : Recording) (counts : List (Option Nat))
     (optionParameter : Bool) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
     (noTotal? : Option String := none) :
-    DecisionM Certified :=
-  certifyRecordedWithMembers f recording counts optionParameter closeResidual? noTotal? []
+    DecisionM Certified := do
+  let result ← certifyRecordedWithMembers f recording counts optionParameter closeResidual? noTotal? []
+  if result.fragment == "objectIndex" && noTotal?.isNone then
+    return ← objectIndexTotal (specName (← getEnv) f) result
+  return result
 
 /--
 The constants under `f.certified` that `certifyDeclaration f` adds, in the order

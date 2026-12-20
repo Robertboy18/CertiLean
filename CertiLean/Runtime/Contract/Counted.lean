@@ -357,7 +357,7 @@ theorem CallsRefineOn.and_true
         ⟨finalHolds, trivial⟩, valueRelated, resultTyped⟩⟩
 
 /--
-`CountedDropReady projectionIds good invariant objectId bigs closures`: the premises of a
+`CountedDropReady projectionIds good invariant objectId bigs closures scalars`: the premises of a
 nonpersistent single decrement of the local `objectId` on the contract route with count steps, where the
 decrement may be the last reference. The invariant `good` is kept by count writes
 (`KeepsDecrement`) and by the erasure of a heap object with the free of its block
@@ -380,7 +380,7 @@ def CountedDropReady (projectionIds : ProjectionHeaderClight.Identifiers)
     (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
     (invariant : Option (CertiLean.Runtime.State → Prop)) (objectId : FVarId)
     (bigs : Bool := false) (after : Option (CertiLean.Runtime.State → Prop) := invariant)
-    (closures : Bool := false) : Prop :=
+    (closures scalars : Bool := false) : Prop :=
   KeepsDecrement good ∧ KeepsRelease good ∧
     (∀ {reservedBlocks : Block → Prop} {allocation : BlockAllocation}
       {source : CertiLean.Runtime.State} {memory : Memory.State}
@@ -391,11 +391,11 @@ def CountedDropReady (projectionIds : ProjectionHeaderClight.Identifiers)
             object.header.references.Final →
               (∃ heapFields, Freeable allocation source memory heapFields address object) ∨
                 object.header.references = .singleThreaded 1 ∧
-                  CertiLean.Runtime.ReleaseReady source [.heap address] closures) ∧
+                  CertiLean.Runtime.ReleaseReady source [.heap address] closures false scalars) ∧
     (∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
       {memory : Memory.State},
       InvariantHolds invariant source → good allocation source memory →
-        DecrementReadyAt objectId allocation source memory closures [] bigs) ∧
+        DecrementReadyAt objectId allocation source memory closures [] bigs scalars) ∧
     (∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
       {check : Bool},
       InvariantHolds invariant source → source.read objectId = some value →
@@ -441,13 +441,13 @@ cascade only adds a case (`ReleaseReady.closures_true`). -/
 theorem CountedDropReady.closures_true {projectionIds : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {invariant : Option (CertiLean.Runtime.State → Prop)} {objectId : FVarId}
-    {bigs closures : Bool} {after : Option (CertiLean.Runtime.State → Prop)}
-    (ready : CountedDropReady projectionIds good invariant objectId bigs after closures)
+    {bigs closures scalars : Bool} {after : Option (CertiLean.Runtime.State → Prop)}
+    (ready : CountedDropReady projectionIds good invariant objectId bigs after closures scalars)
     (closureHeap :
       ∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
         {memory : Memory.State}, good allocation source memory →
           ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory) :
-    CountedDropReady projectionIds good invariant objectId bigs after true := by
+    CountedDropReady projectionIds good invariant objectId bigs after true scalars := by
   obtain ⟨keepsDecrement, keepsRelease, freeable, live, decKeeps, _⟩ := ready
   refine ⟨keepsDecrement, keepsRelease, ?_, ?_, decKeeps, fun _ => closureHeap⟩
   · intro _ _ _ _ _ _ relation holds goodHolds read lookup final
@@ -664,14 +664,15 @@ code at that node and the fact of its continuation (every `CountedSuffix` of `co
 is a `CountedLetSite`; a nonpersistent increment steps from its fact to the fact of its
 continuation; the facts of a persistent increment and of a `cases` block are facts of their
 continuation and arms; at `drops = true` a nonpersistent decrement is `CountedDropReady` from its
-fact to the fact of its continuation, with the flag `closures` of its release cascade.
+fact to the fact of its continuation, with the flag `closures` of its release cascade. With `scalars` enabled the cascade
+may also release strings and scalar arrays. The body proof takes their headers from `good`.
 -/
 structure CountedSites (projectionIds : ProjectionHeaderClight.Identifiers)
     (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
     (primitives : CertiLean.Runtime.Primitives)
     (pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop)
     (drops bigs : Bool) (facts : Code .impure → Option (CertiLean.Runtime.State → Prop))
-    (code : Code .impure) (closures : Bool := false) : Prop where
+    (code : Code .impure) (closures scalars : Bool := false) : Prop where
   lets :
     ∀ {declaration : LetDecl .impure} {next : Code .impure},
       CountedSuffix code (.let declaration next) →
@@ -706,18 +707,18 @@ structure CountedSites (projectionIds : ProjectionHeaderClight.Identifiers)
         CountedSuffix code (.dec objectId count check false objects next h) →
           CountedDropReady projectionIds good
             (facts (.dec objectId count check false objects next h)) objectId bigs (facts next)
-            closures
+            closures scalars
 
 /-- The sites of a code are sites of every `CountedSuffix` of it. -/
 theorem CountedSites.sub {projectionIds : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {primitives : CertiLean.Runtime.Primitives}
     {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
-    {drops bigs closures : Bool}
+    {drops bigs closures scalars : Bool}
     {facts : Code .impure → Option (CertiLean.Runtime.State → Prop)} {code sub : Code .impure}
-    (sites : CountedSites projectionIds good primitives pre drops bigs facts code closures)
+    (sites : CountedSites projectionIds good primitives pre drops bigs facts code closures scalars)
     (suffix : CountedSuffix code sub) :
-    CountedSites projectionIds good primitives pre drops bigs facts sub closures :=
+    CountedSites projectionIds good primitives pre drops bigs facts sub closures scalars :=
   ⟨fun found => sites.lets (suffix.trans found), fun found => sites.incs (suffix.trans found),
     fun found => sites.persistentIncs (suffix.trans found),
     fun found => sites.arms (suffix.trans found),
@@ -732,7 +733,7 @@ theorem CountedSites.of_invariant {projectionIds : ProjectionHeaderClight.Identi
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {primitives : CertiLean.Runtime.Primitives}
     {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
-    {drops bigs closures : Bool} {invariant : Option (CertiLean.Runtime.State → Prop)}
+    {drops bigs closures scalars : Bool} {invariant : Option (CertiLean.Runtime.State → Prop)}
     {code : Code .impure}
     (incKeeps :
       ∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
@@ -766,9 +767,10 @@ theorem CountedSites.of_invariant {projectionIds : ProjectionHeaderClight.Identi
                 pre name values source)
     (decs :
       drops = true → ∀ objectId ∈ countedDecIds code,
-        CountedDropReady projectionIds good invariant objectId bigs (closures := closures)) :
+        CountedDropReady projectionIds good invariant objectId bigs
+          (closures := closures) (scalars := scalars)) :
     CountedSites projectionIds good primitives pre drops bigs (fun _ => invariant) code
-      closures := by
+      closures scalars := by
   constructor
   · intro declaration next found
     have member := found.countedLets_subset (declaration := declaration)
@@ -798,14 +800,14 @@ theorem CountedSites.closures_true {projectionIds : ProjectionHeaderClight.Ident
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {primitives : CertiLean.Runtime.Primitives}
     {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
-    {drops bigs closures : Bool}
+    {drops bigs closures scalars : Bool}
     {facts : Code .impure → Option (CertiLean.Runtime.State → Prop)} {code : Code .impure}
-    (sites : CountedSites projectionIds good primitives pre drops bigs facts code closures)
+    (sites : CountedSites projectionIds good primitives pre drops bigs facts code closures scalars)
     (closureHeap :
       ∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
         {memory : Memory.State}, good allocation source memory →
           ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory) :
-    CountedSites projectionIds good primitives pre drops bigs facts code true :=
+    CountedSites projectionIds good primitives pre drops bigs facts code true scalars :=
   ⟨sites.lets, sites.incs, sites.persistentIncs, sites.arms,
     fun dropping => fun found => (sites.decs dropping found).closures_true closureHeap⟩
 
@@ -941,10 +943,10 @@ theorem countedFramedLocatedRecursiveOnSites
                   WithCounts 0 good allocation state memory ∧ within allocation state memory)
                 program runtime projectionIds) P name
               function resultTyped arguments state finalState result) P functions R)
-    {bigs closures : Bool}
+    {bigs closures scalars : Bool}
     (sites :
       CountedSites projectionIds good { primitives with call := R } pre drops bigs facts code
-        closures)
+        closures scalars)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -1014,7 +1016,12 @@ theorem countedFramedLocatedRecursiveOnSites
               (ResultRelationAt (WithCounts 0 good) program runtime
                 { primitives with call := R } projectionIds continuation.callContinuation
                 targetLocals rootAllocation)) :=
-      by exact fun allowed => absurd allowed Bool.false_ne_true) :
+      by exact fun allowed => absurd allowed Bool.false_ne_true)
+    (scalarHeaders :
+      scalars = true → ∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
+        {memory : Memory.State}, good allocation source memory →
+          PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory := by
+      nofun) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (facts code) program runtime
       { primitives with call := R } projectionIds callee.directContext callee.lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
@@ -1492,7 +1499,7 @@ theorem countedFramedLocatedRecursiveOnSites
           ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ checkedProgramInput
           release includes objectLayout namesNodup callee.functionNames freeable decKeeps
           keepsDecrement keepsRelease keepsPreserve closureHeap
-          (LocatedRecursiveWith.counted_of_withCounts next))
+          (LocatedRecursiveWith.counted_of_withCounts next) scalarHeaders)
   | @mixedDec objectId next base ids allowed _ runtime_eq includes site helper decrementRefinement _ nextRecursive =>
       subst allowed runtime_eq
       obtain ⟨keepsDecrement, keepsRelease, freeable, _, decKeeps, closureHeap⟩ :=
@@ -1507,13 +1514,13 @@ theorem countedFramedLocatedRecursiveOnSites
           ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ checkedProgramInput
           (.external site helper) includes namesNodup callee.functionNames freeable decKeeps
           keepsDecrement keepsRelease keepsPreserve closureHeap
-          (LocatedRecursiveWith.counted_of_withCounts next))
+          (LocatedRecursiveWith.counted_of_withCounts next) scalarHeaders)
   | @externalDec objectId check next allowed _ includes header decrementRefinement _
       nextRecursive =>
       subst allowed
       obtain ⟨keepsDecrement, keepsRelease, _, live, decKeeps, closureHeap⟩ :=
         sites.decs rfl .refl
-      have next := nextRecursive (by simp [ContractLine.checkCountedWith] at line; exact line.2)
+      have next := nextRecursive (by simpa [ContractLine.checkCountedWith] using line)
         (sites.sub (.decNext .refl)) returnsReady.decrement_next
         (executionContinuation := executionContinuation)
       exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
@@ -1525,7 +1532,7 @@ theorem countedFramedLocatedRecursiveOnSites
           includes ⟨decrementRefinement.decrement, decrementRefinement.delete⟩
           checkedProgramInput header callee.functionNames decKeeps keepsDecrement keepsRelease
           keepsPreserve closureHeap
-          (LocatedRecursiveWith.counted_of_withCounts next))
+          (LocatedRecursiveWith.counted_of_withCounts next) scalarHeaders)
   | ordinaryMemberCall call found internal notTail parameterTypes variables declared mask
       resultType caller other _ nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
@@ -1802,10 +1809,11 @@ theorem countedFramedLocatedRecursiveOnDrops
               EvalArgs (CertiLean.Runtime.model { primitives with call := R }) source
                 arguments.toList values →
                 pre name values source)
-    {bigs closures : Bool}
+    {bigs closures scalars : Bool}
     (decs :
       drops = true → ∀ objectId ∈ countedDecIds code,
-        CountedDropReady projectionIds good invariant objectId bigs (closures := closures))
+        CountedDropReady projectionIds good invariant objectId bigs
+          (closures := closures) (scalars := scalars))
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -1874,7 +1882,12 @@ theorem countedFramedLocatedRecursiveOnDrops
               (ResultRelationAt (WithCounts 0 good) program runtime
                 { primitives with call := R } projectionIds continuation.callContinuation
                 targetLocals rootAllocation)) :=
-      by exact fun allowed => absurd allowed Bool.false_ne_true) :
+      by exact fun allowed => absurd allowed Bool.false_ne_true)
+    (scalarHeaders :
+      scalars = true → ∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
+        {memory : Memory.State}, good allocation source memory →
+          PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory := by
+      nofun) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) invariant program runtime
       { primitives with call := R } projectionIds callee.directContext callee.lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
@@ -1888,7 +1901,7 @@ theorem countedFramedLocatedRecursiveOnDrops
     bytes rows ready line entries
     (CountedSites.of_invariant incKeeps scalarKeeps usizeKeeps lets callsPre decs) returnsReady
     placed reads valueTyped filled onceReads withinExisting withinAssign withinEntry
-    (fun allowed _ _ => restarts allowed)
+    (fun allowed _ _ => restarts allowed) scalarHeaders
 
 /--
 **The body simulation of the contract route with count steps, on the states of an invariant.**

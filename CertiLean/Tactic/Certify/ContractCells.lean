@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Header.IntBuilderFresh
+import CertiLean.Tactic.Certify.Arithmetic.TotalRoute
 import CertiLean.Runtime.Contract.TablesCellInitial
 import CertiLean.Tactic.Certify.DropsInitialClaim
 import CertiLean.Tactic.Certify.WarmModule
@@ -106,12 +107,16 @@ meaning, an initializer that the call route rejects, a rejection by the kernel).
 def bounded {α : Type} (f : Name) (attempt : TermElabM α) : TermElabM (Option α) := do
   let env ← getEnv
   let now ← IO.getNumHeartbeats
-  let used := now - (← readThe Core.Context).initHeartbeats
+  let ctx ← readThe Core.Context
+  let used := now - ctx.initHeartbeats
+  -- Zero disables the limit in Lean. Skip optional work if halving would round to zero.
+  if ctx.maxHeartbeats != 0 && ctx.maxHeartbeats - used < 2 then return none
   let halved (ctx : Core.Context) : Core.Context :=
     if ctx.maxHeartbeats == 0 then ctx
     else { ctx with initHeartbeats := now, maxHeartbeats := (ctx.maxHeartbeats - used) / 2 }
   tryCatchRuntimeEx (some <$> withTheReader Core.Context halved attempt) fun e => do
     setEnv env
+    if e.isInterrupt then throw e
     trace[CertiLean.kernel] "no closed cells claim of {f}: {e.toMessageData}"
     pure none
 
@@ -190,7 +195,26 @@ def add (hooks : Module.Hooks) (context : Module.Context) (reads : List Once.Rea
   -- initializer that calls a contract, as `lean_nat_to_int` under the LP64 header), at the
   -- runtime interfaces of the claim.
   if let some heartbeats ← bounded context.f (attempt none) then
-    return #[(closedName, heartbeats)]
+    let claims := #[(closedName, heartbeats)]
+    -- A failed source equation or unexpected body leaves the checked warm claim intact.
+    let some (some extra) ← bounded context.f (Lean.Elab.Term.withoutErrToSorry do
+        let some (type, proof) ← Scale.build? context closedName | return none
+        let name := ns ++ `returns_warm
+        let cost ← hooks.addTheorem name type proof
+          s!"In one warm memory of the program of `{context.f}`, each input in the tagged \
+             range for this operation has a Clight execution returning the projected source result. \
+             This is an existence claim under the contract runtime."
+        return some (name, cost)) | return claims
+    let claims := claims.push extra
+    -- A warm execution remains available when the dispatcher cannot rule out other outcomes.
+    let some (some strong) ← bounded context.f (do
+        let some proof ← Scale.totalProof? context inputE reads extra.1 | return none
+        let name := ns ++ `total_warm
+        let cost ← hooks.addTheorem name (← inferType proof) proof
+          s!"From the same initialized memory for every input in the tagged domain, all \
+             executions of `{context.f}` at the dispatcher terminate and return the Lean result."
+        return some (name, cost)) | return claims
+    return claims.push strong
   return match ← bounded context.f (attempt (some runtimeE)) with
     | some heartbeats => #[(closedName, heartbeats)]
     | none => #[]

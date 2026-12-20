@@ -222,7 +222,7 @@ private partial def borrowRoots (owned code : Expr) : MetaM (Option Expr) := do
     match v.getAppFnArgs with
     | (``LetValue.oproj, _) => borrowRoots owned next
     | (``LetValue.fvar, #[_, closure, args]) =>
-      return some (← ownedErase owned (closure :: (← argumentLocals args))).1
+      return some (← ownedErase owned (closure :: (← argumentLocals args (skipErased := true)))).1
     | _ => return none
   | _ => return none
 
@@ -263,7 +263,7 @@ private partial def tailsPath (setup : TailsSetup) (owned borrowed : Expr) (room
       links ← mkAppM ``List.cons #[← mkAppM ``Prod.mk #[child, parent], links]
       locals ← mkAppM ``List.cons #[child, locals]
     let projection := tracked == ``BorrowPrefix.projection
-    let call := tracked == ``BorrowPrefix.apply
+    let call := tracked == ``BorrowPrefix.applyErased
     let drop := tracked == ``BorrowPrefix.decrementOwned || tracked == ``BorrowPrefix.decrementOwnedKnown
     let inputs := #[owned, borrowed, roomIndex, path.links] ++
       (if projection then #[links] else #[]) ++ args
@@ -363,14 +363,16 @@ private partial def tailsPath (setup : TailsSetup) (owned borrowed : Expr) (room
           mkDecideProof, mkDecideProof, mkDecideProof, mkDecideProof, reflOfEquation]
         owned borrowed' room next active add
     | (``LetValue.fvar, #[_, closure, arguments]) =>
-      let consumed ← argumentLocals arguments
+      -- Every argument occupies a slot in the header, but erased slots own no locals.
+      let consumed ← argumentLocals arguments (skipErased := true)
+      let size := (← Body.listElements (← mkAppM ``Array.toList #[arguments])).size
       let (rest, perm) ← ownedErase owned (closure :: consumed)
-      let (arityE, header, argumentTypes) ← applyHeader setup.built consumed.length
+      let (arityE, header, argumentTypes) ← applyHeader setup.built size
       let (keeps, rooms) ← applyKeeps setup.keeps room false
       let args := #[closure, arguments, arityE, ← mkListLit (mkConst ``FVarId) consumed, rest]
       let inputs : Array (Expr → MetaM Expr) :=
         #[reflOfEquation, header, reflOfEquation, reflOfEquation, reflOfEquation, mkDecideProof,
-          argumentTypes]
+          argumentTypes, erasedBoxProof setup.built]
       let frame : Array (Expr → MetaM Expr) :=
         #[reflOfEquation, given perm, mkDecideProof, mkDecideProof, mkDecideProof,
           mkDecideProof, reflOfEquation, given keeps, given setup.keepsUnreached,
@@ -387,10 +389,10 @@ private partial def tailsPath (setup : TailsSetup) (owned borrowed : Expr) (room
             let alternatives ← mkAppM ``Array.toList #[alts]
             let block ← letReady ``ClosureCasesReadyOn.applyCases parameters
               (lists ++ #[declaration, name, result, alternatives] ++ args) #[]
-              (inputs ++ #[erasedBoxProof setup.built] ++ frame ++ #[given setup.returnsConstructors])
+              (inputs ++ frame ++ #[given setup.returnsConstructors])
               setup.layer
             return ← tailsCasesReady block 3 (← arms alternatives owners nilE)
-      advance ``ClosureCasesReadyOn.apply ``BorrowPrefix.apply (#[declaration, next] ++ args)
+      advance ``ClosureCasesReadyOn.applyErased ``BorrowPrefix.applyErased (#[declaration, next] ++ args)
         #[] (inputs ++ frame) owners nilE room next
     | (``LetValue.ctor, #[_, info, arguments, _]) =>
       let allowed := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)

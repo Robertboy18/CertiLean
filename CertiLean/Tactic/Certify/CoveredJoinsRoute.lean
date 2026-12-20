@@ -20,7 +20,7 @@ on parameters may declare the reset blocks of Lean's `expandResetReuse` and that
 `checkCoveredJoins` is certified by `Closing.Input.coveredJoinsMembersRefinesAt` (at
 `boxes = false`) when the other definitions it reaches are the members of its module
 (`Module.members?`) and candidates of the covered route (`CoveredRoute.candidate`, at the costs
-`CoveredRoute.costs?`; `members?`), and otherwise by `Closing.Input.coveredJoinsEntryRefines`, which
+`CoveredRoute.moduleCosts?`; `members?`), and otherwise by `Closing.Input.coveredJoinsEntryRefines`, which
 takes no call: the claim `CoveredJoinsEntryRefines` at the inline-closure header, at the layouts of
 all the constructors of the inductive types of the parameters that its `cases` are on (the claims of
 the join route, `JoinShaped.claims?`), or, with no such `cases`, of the parameters whose fields it
@@ -276,7 +276,7 @@ partial def touchesScalars : Code .impure → Bool
 
 /-- The other members of the module of the definition `index` of `evaluation`
 (`Module.members?`, in its order), their declarations, their names and impure bodies, and their
-costs (`CoveredRoute.costs?`), when `index` reaches other definitions and their bodies are a
+costs (`CoveredRoute.moduleCosts?`), when `index` reaches other definitions and their bodies are a
 candidate of the covered route (`CoveredRoute.candidate`, calls of the other members only);
 `none` otherwise. -/
 def members? (evaluation : Evaluation) (index : Nat) :
@@ -286,8 +286,7 @@ def members? (evaluation : Evaluation) (index : Nat) :
   let bodies ← declarations.mapM fun declaration => match declaration.value with
     | .code code => some (declaration.name, code)
     | .extern _ => none
-  guard (CoveredRoute.candidate bodies)
-  return (others, declarations, bodies, ← CoveredRoute.costs? bodies)
+  return (others, declarations, bodies, ← CoveredRoute.candidateCosts? bodies)
 
 /-- The call check of the budget search at the members `members` of the module, in the emitter
 context `context`, at the costs `costs`: a `let` of a full application of a member on locals that

@@ -25,8 +25,8 @@ the scalars ends, and every outcome is the word of the value of the function.
   compiler folds to one `lean_uint16_dec_lt x x`) and `sizeEq : Nat → Bool` (`(200 : USize) == 7`):
   a `total` in every runtime interface, by the readback equation rewritten with
   `Tactic.Certify.comparisonLemmas` (`Tactic.Certify.comparedLeaf`);
-* `natZero : Nat → Bool` (`n == 0`, which calls `lean_nat_dec_eq`): no `total`, with the reason
-  of the callee route (its refinement is not of the callee or line route).
+* `natZero : Nat → Bool` (`n == 0`, which calls `lean_nat_dec_eq`) has a dispatcher
+  total on the tagged domain.
 -/
 
 namespace CertiLeanTest.Certify.TotalNatParam
@@ -111,19 +111,7 @@ certilean sizeEq
 /-- Whether a natural number is `0`: the body compares the `Nat` by `lean_nat_dec_eq`. -/
 def natZero (n : Nat) : Bool := n == 0
 
--- `natZero` has no `total`, and the reason of the callee route at its `Nat` parameter: its Clight
--- function calls `lean_nat_dec_eq`, and its refinement is not of the callee or line route.
-/--
-info: the callee route, a Nat parameter or result: the refinement is not of the callee or line route (the route at every runtime interface takes `Closing.Input.CalleeReady.callRefines` or `Closing.Input.LineCalleeReady.callRefines` of a body validation, or their forms `callRefines_linked`)
--/
-#guard_msgs (drop warning, all) in
-#eval show Lean.Elab.Command.CommandElabM Unit from do
-  let saved ← Lean.getEnv
-  let result ← Lean.Elab.Command.liftTermElabM
-    (Tactic.Certify.certifyDeclaration ``natZero).run
-  Lean.setEnv saved
-  match result with
-  | .ok certified => Lean.logInfo m!"{certified.totalReason?.getD "a total"}"
-  | .error rejection => Lean.logInfo m!"{rejection.phase}: {rejection.reason}"
+certilean natZero
+#check @natZero.certified.total
 
 end CertiLeanTest.Certify.TotalNatParam

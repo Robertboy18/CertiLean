@@ -12,18 +12,18 @@ import CertiLean.Source.Claim.ImmediateCall
 
 The callee route of `certilean` (`Tactic.Certify.Verdict`) states `f.certified.total` for a
 function `f` whose parameters, if any, are `Bool`s, unsigned integers, enumerations or natural
-numbers and whose result is such a scalar, a natural number or the one value of a type with one
-value (`singleValued?`), with a `Nat` parameter at a scalar result (`calleeNatTotalTheorem?`):
-level 3 at Clight in every runtime interface `runtime`, on the immediate arguments of `f`
+numbers and whose result is such a scalar, a natural number, a finite index, a bit vector or the
+one value of a type with one value (`singleValued?`). Scalar results need a `Nat` parameter here.
+The claim is level 3 at Clight in every runtime interface `runtime`, on the immediate arguments of `f`
 (`Source.Claim.Immediate`), a `Nat` below `2 ^ 63` as the tagged word `lean_box(n)`, with the
-Clight value of a scalar result, the tagged word `lean_box(n)` of a `Nat` result `n < 2 ^ 63`
+Clight value of a scalar result, the tagged word `lean_box(n)` of a numeric payload `n < 2 ^ 63`
 (`Source.Claim.MemRep.nat`), or `lean_box(0)` for a result with one value (`MemRep.nat` at `0`).
 
 The proof is `Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates` (a scalar result),
 `Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates` (a `Nat` result) or
-`Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates` at `index := fun _ => 0`
-(a result with one value), over the
-links of the refinement of the callee or line route: the run of the call in the silent runtime
+`Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates` with `Fin.val`, `BitVec.toNat`
+or a constant zero index for a result with one value. Each uses the links of the callee or
+line refinement. The run of the call in the silent runtime
 interface `runtime.silent` (`Concrete.Runtime.Interface.silent`, no external call) is the one
 execution in `runtime`, so the Clight function may call header functions such as
 `lean_unsigned_to_nat`, whose large branch (`lean_usize_to_nat` calling the external
@@ -64,6 +64,8 @@ inductive ImmediateResult where
   | scalar (scalar : LeanScalar)
   /-- A `Nat`, returned tagged as `lean_box(n)`. -/
   | nat
+  /-- An injective natural payload, checked against the actual tagged result. -/
+  | indexed (index injective : Expr)
   /-- The one value of a type with one value, returned as `lean_box(0)`; `unique` is the proof of
   `∀ b b', b = b'` (`singleValued?`). -/
   | single (unique : Expr)
@@ -71,8 +73,8 @@ inductive ImmediateResult where
 /-- The parameters of a function `f` without level parameters whose parameters are `LeanScalar`s
 or `Nat`s and whose result does not depend on them, with the impure parameters `parameters`: for
 each parameter its `LeanScalar` (`none` for a `Nat`, whose impure parameter is not a scalar row),
-the result (`ImmediateResult`: a `LeanScalar`, a `Nat`, or the one value of a type with one value,
-`singleValued?`) and the result type; or `none` when `f` is not such a function, its result is
+the result (`ImmediateResult`: a `LeanScalar`, a `Nat`, a `Fin`, a `BitVec`, or the one value
+of a type with one value, `singleValued?`) and the result type; or `none` when `f` is not such a function, its result is
 a `LeanScalar` and no parameter is a `Nat`, or it has no parameter and a `Nat` result. -/
 def natParameters? (f : Name) (parameters : List (Param .impure)) :
     Elab.TermElabM (Option (Array (Option LeanScalar) × ImmediateResult × Expr)) := do
@@ -93,6 +95,14 @@ def natParameters? (f : Name) (parameters : List (Param .impure)) :
         kinds := kinds.push (some scalar)
     let kind? : Option ImmediateResult ← if result.isConstOf ``Nat then
         pure (if xs.isEmpty then none else some .nat)
+      -- Only erase a wrapper when equality of its numeric payload determines
+      -- the entire Lean value. Readback still checks the size and the actual code.
+      else if result.isAppOfArity ``Fin 1 then
+        pure (some (.indexed (mkApp (mkConst ``Fin.val) result.appArg!)
+          (mkApp (mkConst ``Fin.ext) result.appArg!)))
+      else if result.isAppOfArity ``BitVec 1 then
+        pure (some (.indexed (mkApp (mkConst ``BitVec.toNat) result.appArg!)
+          (mkApp (mkConst ``BitVec.eq_of_toNat_eq) result.appArg!)))
       else match ← LeanScalar.ofType? result with
         | some scalar => pure (if kinds.any Option.isNone then some (.scalar scalar) else none)
         | none => return (← singleValued? result).map fun unique => (kinds, .single unique, result)
@@ -245,13 +255,14 @@ def calleeNatTotalTheorem? (f : Name) (parameters : List (Param .impure))
       ← mkLambdaFVars #[a] (← mkAppM ``List.map #[mkConst ``scalarValue,
         ← mkListLit (mkConst ``CertiLean.Runtime.Scalar) scalars]),
       ← mkLambdaFVars #[a] (mkAppN (mkConst (specName (← getEnv) f)) values.toArray))
-  -- a scalar result: its encoding and the injectivity of its Clight value; a result with one
-  -- value: the index `fun _ => 0` and its injectivity
+  -- Pair each encoding with its injectivity proof. Ordinary naturals already
+  -- use the identity encoding in the specialized theorem.
   let resultE? : Option (Expr × Expr) ← match result with
     | .scalar scalar => do
       let resE ← withLocalDeclD `b resultType fun b => mkLambdaFVars #[b] (scalar.encode b)
       pure (some (resE, ← scalar.injective))
     | .nat => pure none
+    | .indexed index injective => pure (some (index, injective))
     | .single unique => do
       let zero := mkNatLit 0
       let same ← mkEq zero zero
@@ -262,7 +273,7 @@ def calleeNatTotalTheorem? (f : Name) (parameters : List (Param .impure))
   let theoremE := mkConst <| match result with
     | .scalar _ => ``Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates
     | .nat => ``Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates
-    | .single _ => ``Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates
+    | .indexed .. | .single _ => ``Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates
   let trueEq := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
   let inputProgramE := mkApp (mkConst ``Closing.Input.program) inputE
   let inputFunctionE := mkApp (mkConst ``Closing.Input.function) inputE
@@ -361,7 +372,7 @@ def calleeNatTotalTheorem? (f : Name) (parameters : List (Param .impure))
     let proof ← mkLambdaFVars #[runtime] value
     let output := match result with
       | .scalar _ => .scalar
-      | .nat => .taggedNat
+      | .nat | .indexed .. => .taggedNat
       | .single _ => .single
     let scope : TotalScope := { runtime := .every, inputs, output }
     return .ok (some ⟨statement, proof, scope⟩)
@@ -375,9 +386,9 @@ def calleeNatTotalDoc (f ns refinesName : Name) (scope : TotalScope) (normalize 
   let rewritten := if normalize then ", after rewriting its right side with \
     `Tactic.Certify.readbackLemmas` or `Tactic.Certify.comparisonLemmas`" else ""
   let (outcome, theoremName) := match scope.output with
-    | .taggedNat => (s!"the tagged word `lean_box(n)` (`Source.Claim.MemRep.nat`) of the value \
+    | .taggedNat => (s!"the tagged word `lean_box(n)` (`Source.Claim.MemRep.nat`) of the payload \
         `n` of `{f}` on `a`, with `n < 2 ^ 63`",
-        "Closing.Input.CalleeEntryReady.totalCorrect_of_silentNatImmediates")
+        "Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates")
     | .single => (s!"`lean_box(0)`, the word `.long (taggedWord 0)`, for the one value of the \
         result type of `{f}` (`Source.Claim.MemRep.nat` at `0`)",
         "Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates")

@@ -1,0 +1,82 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+import CertiLean.Tactic.Header.WarmBinary.Execute
+import CertiLean.Tactic.Certify.Arithmetic.WarmResult
+import CertiLean.EndToEnd.Closing.Once
+
+namespace CertiLean.Tactic.Certify.Scale
+open Lean Lean.Compiler.LCNF
+open CertiLean.CompCert.V318 Concrete Concrete.Laws Concrete.Runtime
+open CertiLean.EmitC CertiLean.EmitC.Simulation
+open CertiLean.EndToEnd CertiLean.Source CertiLean.Source.Model CertiLean.Source.Claim
+open CertiLean.Tactic.Header WarmBinary IntArithRun
+
+/-- The signed operation selected by the compiled call. -/
+def Op.header : Op → IntArithClight.Kind
+  | .mul => .binary .mul
+  | .tdiv => .division .tdiv
+  | .ediv => .division .ediv
+
+/-- The small operands and bounded result keep all calls on the scalar path. -/
+theorem Op.computes {p : CheckedProgram} (op : Op)
+    (slice : SliceCore p op.header)
+    (unbox : (LP64ClightContext.sourceIdentifier NatCompareClight.unboxName,
+      NatArithRun.unboxDefinition true) ∈ p.input.definitions)
+    {x c : Int} (input : IntSmall x) (factor : IntSmall c) (output : IntSmall (op.apply x c)) :
+    CertiLean.Runtime.Header.Inline.Computes p (dispatcher p) (lp64Function op.header)
+      [.long (taggedWord (intPayload x)), .long (taggedWord (intPayload c))]
+      (.long (taggedWord (intPayload (op.apply x c)))) := by
+  have scalar := (dataRuntimeIncludes_dispatcher p).isScalar
+  cases op <;> first
+    | exact SliceCore.computesBinary slice unbox scalar input factor output
+    | exact SliceCore.computesDivision slice unbox scalar input factor output
+
+/-- The entire wrapper terminates and returns the Lean result on every input in
+its domain, in a single warm memory satisfying the checked initialization claim. -/
+def WarmTotal (p : CheckedProgram)
+    (ds : List (Decl .impure)) (inits : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
+    (values : Name → SourceValue) (fn : Clight.Function) (op : Op) (c : Int) (f : Int → Int) : Prop :=
+  FromInitialized p ds inits cells values op c f fun memory _ _ bounds =>
+      TotalCorrect (clightSystem p (dispatcher p) fn)
+        (fixedCallInputs p (dispatcher p) memory (fun x : Subtype (op.inputs c) =>
+          [.long (taggedWord (intPayload x.val))]))
+        (clightOutputs p (dispatcher p) (fun y : Subtype IntSmall => .long (taggedWord (intPayload y.val)))
+          LeanScalar.smallIntTag_injective)
+        (fun x => ⟨f x.val, (bounds x).2⟩)
+
+/-- Reuse the certified initialization witness, then prove the wrapper again in
+the dispatcher. Determinism there rules out all other outcomes and divergence. -/
+theorem total {base : MpzGhost → Runtime.Interface} {p : CheckedProgram}
+    {ds inits cells values fn op c f}
+    (init : WarmReturns base p ds inits cells values fn op c f)
+    (s : Site) (name : Name)
+    (member : (name, s.slot, s.cell) ∈ cells.map fun e => (e.1, e.2.2))
+    (stored : values name = .tagged (intPayload c))
+    (slice : SliceCore p op.header)
+    (unbox : (LP64ClightContext.sourceIdentifier NatCompareClight.unboxName,
+      NatArithRun.unboxDefinition true) ∈ p.input.definitions)
+    (ready : Ready p fn (lp64Function op.header) s (lp64OnceIds "lean_obj_once" "lean_obj_once_cold"))
+    (det : ∀ x : ClightCall p (dispatcher p), x.continuation = .stop →
+      (clightSystem p (dispatcher p) fn).Deterministic x) :
+    WarmTotal p ds inits cells values fn op c f := by
+  obtain ⟨pos, factor, same, cellsInit, initial, start, memory, alloc, objects, addr,
+    world, frontier, agrees, warm, bounds, _⟩ := init
+  refine ⟨pos, factor, same, cellsInit, initial, start, memory, alloc, objects, addr,
+    world, frontier, agrees, warm, bounds, ReturnsCorrectly.totalCorrect ?_ ?_⟩
+  · intro a x hx
+    apply det
+    change x = _ at hx
+    rw [hx]
+  apply returnsCorrectly_of_fixedCalls
+  intro x
+  obtain ⟨small, result⟩ := bounds x
+  rw [same] at result
+  have run := op.computes slice unbox small factor result
+  obtain ⟨_, _, steps⟩ := ready.execute warm member stored slice.namesNodup start frontier run
+  refine ⟨_, _, _, steps, ?_⟩
+  change Value.long _ = Value.long (taggedWord (intPayload (f x.val)))
+  rw [same]
+
+end CertiLean.Tactic.Certify.Scale

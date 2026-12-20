@@ -769,10 +769,46 @@ structure DeclCNamesReady
       (FunctionContext.forDeclaration baseContext declaration)
       declaration.value
 
+/-- Internalized sections retain the raw binder behind each emitted name.
+Check agreement before mangling, then transport that equality through the
+actual name renderer. On a mismatch fall back to comparing the C names. -/
+private def checkRawLet (context : Direct.Context) (binder : FVarId → Option Name)
+    (names : ∀ x, context.localName x = (binder x).map Direct.binderName)
+    (d : LetDecl .impure) : Except CheckError (PLift (LetResolverReady context d)) :=
+  match hb : binder d.fvarId with
+  | none => checkLetResolver context d
+  | some raw =>
+    if h : Utf8.Name.bytesEq raw d.binderName then
+      match hd : Direct.ofImpureType d.type, ht : context.localType d.fvarId with
+      | .ok ty, some t =>
+        match he : Direct.ofImpureType t with
+        | .error _ => checkLetResolver context d
+        | .ok other =>
+          if e : other = ty then
+            .ok ⟨⟨ty, hd, by
+              simp [Direct.Context.local, names, hb, ht, he, e, Utf8.Name.bytesEq_iff.mp h]
+              rfl⟩⟩
+          else checkLetResolver context d
+      | _, _ => checkLetResolver context d
+    else checkLetResolver context d
+
+/-- Peel the straight-line prefix using the original fuel. The complete
+checker still handles every suffix, including branches and joins. -/
+private def checkPrefix (context : Direct.Context) (binder : FVarId → Option Name)
+    (names : ∀ x, context.localName x = (binder x).map Direct.binderName) :
+    Nat → (code : Code .impure) → Except CheckError (PLift (CodeCNamesReady context code))
+  | n + 1, .let d k => do
+    let ⟨hd⟩ ← checkRawLet context binder names d
+    let ⟨hk⟩ ← checkPrefix context binder names n k
+    return ⟨.letDecl hd hk⟩
+  | n, code => checkCodeWithFuel n context code
+
 /-- Check the parameters, the boxed-entry parameters and, for a code body, the code of one declaration, returning a
 `DeclCNamesReady` proof. -/
-def checkDecl
+private def checkDeclWith
     (baseContext : Direct.Context)
+    (check : (ctx : Direct.Context) → (∀ x, ctx.localName x = baseContext.localName x) →
+      Nat → (k : Code .impure) → Except CheckError (PLift (CodeCNamesReady ctx k)))
     (declaration : Decl .impure) :
     Except CheckError
       (PLift (DeclCNamesReady baseContext declaration)) := do
@@ -792,15 +828,18 @@ def checkDecl
       }⟩
   | .code code =>
       let ⟨ready⟩ ←
-        checkCodeWithFuel (codeFuel code + 1)
-          context
-          code
+        check context (fun _ => rfl) (codeFuel code + 1) code
       return ⟨{
         parameters := parametersReady
         boxedParameters := boxedParametersReady
         value := by
           simpa [DeclValueCNamesReady, hvalue] using ready
       }⟩
+
+/-- The context-only entry point retains the ordinary resolver. -/
+def checkDecl (baseContext : Direct.Context) (declaration : Decl .impure) :
+    Except CheckError (PLift (DeclCNamesReady baseContext declaration)) :=
+  checkDeclWith baseContext (fun ctx _ n => checkCodeWithFuel n ctx) declaration
 
 /-- Emitted C-name readiness (`DeclCNamesReady`) for every declaration of a list. -/
 def DeclarationsCNamesReady
@@ -834,9 +873,10 @@ def checkFunctionSection
     (runtime : Resolve.RuntimeBoundary) :
     Except CheckError
       (PLift (FunctionSectionCNamesReady resolved runtime)) :=
-  checkDeclarations
-    (resolved.context runtime)
-    resolved.internalized.declarations.toList
+  let locals := resolved.internalized.locals.index
+  let binder := fun x => Resolve.localBinderName? (locals.table x) x
+  Readiness.checkEvery (checkDeclWith (resolved.context runtime)
+    (fun ctx names => checkPrefix ctx binder names)) resolved.internalized.declarations.toList
 
 /-- Select one declaration's proof from a complete section certificate. -/
 theorem FunctionSectionCNamesReady.declaration

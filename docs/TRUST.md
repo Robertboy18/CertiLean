@@ -82,7 +82,27 @@ copies the old bytes, frees the old allocation and uses `stringAppendMemory` for
 [Character push](../CertiLean/Runtime/Contract/StringPush.lean) accepts a Unicode scalar
 and a string with count one. It checks capacity, writes the scalar's UTF-8 bytes and
 terminator and updates both lengths. `StringPush.result_rep` proves the resulting string
-for in-place writes and growth. Shared append and shared push remain outside the model.
+for in-place writes and growth. Shared push remains outside the model.
+
+For a persistent or single-threaded shared string, append follows
+[Lean 4.37's copy path](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/object.cpp#L2196-L2254).
+The checker requires an unmarked header. It copies the left string including its terminator
+into a fresh allocation with twice the final byte size including NUL, checks the release
+of the original reference, then validates both strings in the resulting memory.
+The in-place append theorem on the fresh destination proves the result represents the
+concatenation, even when the original arguments alias. Negative counts are unsupported.
+
+For `lean_string_posof`, replay models the byte length of the prefix before the first
+matching Unicode scalar, or the entire string when absent. It checks the string in
+memory, the character, the tagged result bound and the release of one reference.
+Agreement with the exported search implementation remains a runtime assumption.
+
+[Name replay](../CertiLean/EndToEnd/ReplayName.lean) reads each prefix, component and
+cached hash from the LP64 heap. It checks the hash and compares the decoded names
+structurally. The checker proves its byte comparison agrees with that equality.
+Agreement of the `lean_name_eq` and `lean_uint64_mix_hash` models with their runtime
+implementations remains an assumption.
+
 String and slice hashes use the runtime's
 64-bit hash on the selected UTF-8 bytes. Replay checks the canonical decimal representation of large
 natural literals. The [numeric model](../CertiLean/EndToEnd/ReplayNat.lean) gives large signed

@@ -19,6 +19,7 @@ import CertiLean.EndToEnd.Closing.ClosureKeepsReady
 import CertiLean.EndToEnd.Closing.ClosureReached
 import CertiLean.EndToEnd.Closing.ClosureSharedReached
 import CertiLean.EndToEnd.Closing.ClosureSharedRelease
+import CertiLean.EndToEnd.Closing.CoalesceRC
 import CertiLean.EndToEnd.Closing.ClosureStaticReached
 import CertiLean.EndToEnd.Closing.ClosureTailsCall
 import CertiLean.EndToEnd.Closing.ClosureTailsHeader
@@ -36,6 +37,7 @@ import CertiLean.EndToEnd.Closing.StaticsReached
 import CertiLean.EndToEnd.Closing.ReadReached
 import CertiLean.EndToEnd.Closing.ScalarShapedInitial
 import CertiLean.EndToEnd.Closing.CountedReachedInitial
+import CertiLean.EndToEnd.Closing.RetainedTotal
 import CertiLean.Simulation.Init.DirectLocals
 import CertiLean.EndToEnd.Closing.WarmCall
 import CertiLean.EndToEnd.Closing.JoinedCalls
@@ -75,6 +77,7 @@ import CertiLean.EndToEnd.WrapOf.IncludesFor
 import CertiLean.Passes.Boxing.Checker
 import CertiLean.Passes.Boxing.Pass
 import CertiLean.Passes.CoalesceRC
+import CertiLean.Passes.CoalesceRC.Release
 import CertiLean.Passes.ElimDead.ObjectReadiness
 import CertiLean.Runtime.Contract.ArrayEmpty
 import CertiLean.Runtime.Contract.ArrayPop
@@ -92,6 +95,7 @@ import CertiLean.Runtime.Contract.CountedDrops
 import CertiLean.Runtime.Contract.CountedDropsTail
 import CertiLean.Runtime.Contract.CountedDropsMembers
 import CertiLean.Runtime.Contract.CountedDropsModuleTails
+import CertiLean.Tactic.Certify.ReadDrops
 import CertiLean.Runtime.Contract.CountedReturnAt
 import CertiLean.Runtime.Contract.PayloadHeaderDrops
 import CertiLean.Runtime.Contract.CountedShaped
@@ -214,6 +218,7 @@ import CertiLean.Source.Claim.ArrayCall
 import CertiLean.Source.Claim.ArrayToList
 import CertiLean.Source.Claim.ArrayToListStep
 import CertiLean.Source.Claim.ExactCall
+import CertiLean.Source.Claim.Retained.Bounds
 import CertiLean.Source.Classify
 import CertiLean.Source.Closed.Transfer
 import CertiLean.Source.ColorCode
@@ -256,11 +261,14 @@ import CertiLean.Tactic.Certify.ByteArrayClosing
 import CertiLean.Tactic.Certify.ExactClosing
 import CertiLean.Tactic.Certify.PathsBig
 import CertiLean.Tactic.Certify.TaggedCall
+import CertiLean.Tactic.Certify.StringRelease
 import CertiLean.Tactic.Certify.StringWritable
 import CertiLean.Tactic.Certify.ThunkTie
 import CertiLean.Tactic.Certify.ThunkCall
 import CertiLean.Tactic.Coverage
 import CertiLean.Tactic.Certify.Linked
+import CertiLean.EndToEnd.Replay.Completeness
+import CertiLean.EndToEnd.Replay.Dispatcher
 import CertiLean.Tactic.Decide
 import CertiLean.Tactic.Header.ArrayFget
 import CertiLean.Tactic.Header.ArraySize
@@ -274,6 +282,7 @@ import CertiLean.Tactic.Header.NatAbsRoute
 import CertiLean.Tactic.Header.NatRemainder
 import CertiLean.Tactic.Header.IntRemainder
 import CertiLean.Tactic.Header.IntArithCounted
+import CertiLean.Tactic.Header.IntArithSmall
 import CertiLean.Tactic.Header.IntArithOnceModule
 import CertiLean.Tactic.Header.IntArithMarkedTables
 import CertiLean.Tactic.Header.NatArithOnceModule

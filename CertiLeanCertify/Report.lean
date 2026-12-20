@@ -267,6 +267,8 @@ structure Entry where
   The plain report names it after the source claim and the JSON report lists it in the field
   `theorems`. -/
   reached? : Option Name := none
+  /-- Total correctness at the dispatcher from one shared initialized memory. -/
+  warmTotal? : Option Name := none
   /-- The cold claim of a certified function of the once route, `f.certified.refines_cold`, with the
   last component of the name of its head and the premises of its statement (`claimCold?`), none
   otherwise; the JSON report has the theorem and the premises in the field `coldClaim`. -/
@@ -400,6 +402,9 @@ def Entry.line (entry : Entry) : String :=
           | some total => if total == certified.refines then "" else s!", {nameText total}"
           | none => ""}\
         {match certified.totalScope? with | some scope => s!" [{scope.text}]" | none => ""}\
+        {match entry.warmTotal? with
+          | some warm => s!", {nameText warm} [initialized memory, tagged arithmetic]"
+          | none => ""}\
         {returnsAtCalls} \
         (fragment {certified.fragment}{headerText entry.headerRow?}){failure}{csimp}{linked}"
   | .rejected rejection =>
@@ -440,6 +445,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
     (entry.implementation?.map fun code => ("implementationNameComponents", nameComponents code)).toList ++
     claimFields entry.premises entry.domains entry.bridge? entry.classified ++
     layoutFields entry.layouts ++ parameterFields entry.parameterLayouts ++
+    (entry.warmTotal?.map fun warm => ("warmTotal", toJson warm.toString)).toList ++
     (entry.coldClaim?.map fun (cold, _, premises) => ("coldClaim",
       Json.mkObj [("theorem", toJson cold.toString), ("premises", toJson premises)])).toList ++
     (entry.initialClaim?.map fun (initial, premises) => ("initialClaim",

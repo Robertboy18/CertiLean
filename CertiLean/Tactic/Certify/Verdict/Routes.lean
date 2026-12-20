@@ -580,7 +580,12 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   let dispatcherHeader ← match lp64Compiled? with
     | some (.ok evaluation) =>
       if routed || contractHeader || contractModuleHeader || natClosure then pure false
-      else if Calls.bodiesCallDispatcher evaluation || natDec then
+      -- Integer comparisons need the inline scalar helpers of the dispatcher,
+      -- even when the module contract has already covered the body.
+      else if (evaluation.definitions.find? (·.declaration.name == f)).any
+          (fun d => Calls.onlyIntComparisons d.lowered.function.body) then
+        pure (← candidate? evaluation).isSome
+      else if Calls.bodiesCallDispatcher evaluation (some (← getEnv)) || natDec then
         pure ((← candidate? evaluation).any fun index =>
           contractModule?.isNone || (natDec && !lp64Module) ||
             (evaluation.definitions[index]?).any (·.declaration.params.isEmpty))

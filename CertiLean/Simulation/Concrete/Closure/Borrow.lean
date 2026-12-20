@@ -155,6 +155,56 @@ theorem release {x : FVarId} {v : CertiLean.Runtime.Value} {remaining : List Cer
 
 /-- An application may consume the closure and its argument locals, but not the caller's
 remaining roots. Their payloads justify using the borrowed fields after binding the result. -/
+theorem applyClosure_erased
+    {apply : CertiLean.Runtime.Value → List CertiLean.Runtime.Value → State → State →
+      CertiLean.Runtime.Value → Prop}
+    {consumed : List FVarId} {closure resultId : FVarId}
+    {fn result : CertiLean.Runtime.Value} {values extra : List CertiLean.Runtime.Value}
+    (before : BorrowedFrom links s) (ready : OwnedLocalsReady owned borrowed s true)
+    (live : LiveSpines spines owned borrowed s)
+    (keeps : ApplicationsKeepReady apply) (shapes : spines ≠ [] ∨ links ≠ [] → ApplicationsKeepFrameShapes apply)
+    (perm : owned.Perm (closure :: consumed ++ rest))
+    (read : s.read closure = some fn) (reads : values.Perm (consumed.filterMap s.read ++ extra))
+    (erased : ∀ value ∈ extra, value = .erased)
+    (call : apply fn values s t result) (kept : ∀ x, t.read x = s.read x)
+    (fresh : ∀ x ∈ rest, x.name ≠ resultId.name)
+    (outside : ∀ p ∈ spines, p.1.name ≠ resultId.name)
+    (valid : ∀ p ∈ links, p.1 ∈ borrowed ∧ p.2 ∈ rest ∧ p.1.name ≠ resultId.name) :
+    OwnedLocalsReady (resultId :: rest) (links.map Prod.fst) (t.write resultId result) true ∧
+    LiveSpines spines (resultId :: rest) (links.map Prod.fst) (t.write resultId result) := by
+  have after := OwnedLocalsReady.applyClosure_erased keeps ready perm read reads erased
+    call kept fresh
+  by_cases need : spines ≠ [] ∨ links ≠ []
+  case neg =>
+    have none : spines = [] := Classical.byContradiction fun h => need (.inl h)
+    have empty : links = [] := Classical.byContradiction fun h => need (.inr h)
+    subst none empty
+    exact ⟨after, fun _ _ member => nomatch member⟩
+  have shapes := shapes need
+  have args : ArgumentsReady (fn :: values ++ rest.filterMap s.read) s true := by
+    refine ⟨?_, ready.2.1, ready.2.2.1, ready.2.2.2.1⟩
+    -- Erased arguments are boxed scalars. Insert them without any heap ownership,
+    -- then permute the arguments back to their actual call order.
+    have unnamed : ∀ address, CertiLean.Runtime.Value.heap address ∉ extra :=
+      fun _ member => nomatch erased _ member
+    apply ReleaseReady.perm (ready.1.append_unnamed unnamed)
+    have front := perm.filterMap s.read
+    rw [List.filterMap_append, List.filterMap_cons_some read, List.cons_append] at front
+    rw [List.cons_append]
+    refine (front.append_left extra).trans (List.perm_middle.trans (List.Perm.cons _ ?_))
+    rw [← List.append_assoc]
+    exact (List.perm_append_comm.trans reads.symm).append_right _
+  have still : ∀ x, x.name ≠ resultId.name → (t.write resultId result).read x = s.read x :=
+    fun x ne => (State.read_write_of_name_ne _ _ _ _ ne).trans (kept x)
+  obtain ⟨loans, survivors⟩ := frame before live ready.2.2.1
+    (live.applyClosure_erased shapes ready perm read reads erased
+      call kept (fun _ _ h => outside _ h)) after.2.2.1
+    (fun p h => ⟨(valid p h).1, (valid p h).2.1⟩)
+    (fun p h => ⟨still _ (valid p h).2.2, still _ (fresh _ (valid p h).2.1)⟩)
+    (fun a obj path lookup => shapes call _ args a obj path lookup)
+  exact ⟨loans.restore (fun p h => List.mem_cons_of_mem _ (valid p h).2.1) after, survivors⟩
+
+/-- An application with only local arguments is the empty-erasure case. -/
 theorem applyClosure
     {apply : CertiLean.Runtime.Value → List CertiLean.Runtime.Value → State → State →
       CertiLean.Runtime.Value → Prop}
@@ -170,29 +220,9 @@ theorem applyClosure
     (outside : ∀ p ∈ spines, p.1.name ≠ resultId.name)
     (valid : ∀ p ∈ links, p.1 ∈ borrowed ∧ p.2 ∈ rest ∧ p.1.name ≠ resultId.name) :
     OwnedLocalsReady (resultId :: rest) (links.map Prod.fst) (t.write resultId result) true ∧
-    LiveSpines spines (resultId :: rest) (links.map Prod.fst) (t.write resultId result) := by
-  have after := OwnedLocalsReady.applyClosure keeps ready perm read reads call kept fresh
-  by_cases need : spines ≠ [] ∨ links ≠ []
-  case neg =>
-    have none : spines = [] := Classical.byContradiction fun h => need (.inl h)
-    have empty : links = [] := Classical.byContradiction fun h => need (.inr h)
-    subst none empty
-    exact ⟨after, fun _ _ member => nomatch member⟩
-  have shapes := shapes need
-  have args : ArgumentsReady (fn :: values ++ rest.filterMap s.read) s true := by
-    refine ⟨?_, ready.2.1, ready.2.2.1, ready.2.2.2.1⟩
-    have front := perm.filterMap s.read
-    rw [List.filterMap_append, List.filterMap_cons_some read, reads] at front
-    exact ReleaseReady.perm ready.1 front
-  have still : ∀ x, x.name ≠ resultId.name → (t.write resultId result).read x = s.read x :=
-    fun x ne => (State.read_write_of_name_ne _ _ _ _ ne).trans (kept x)
-  obtain ⟨loans, survivors⟩ := frame before live ready.2.2.1
-    (live.applyClosure_erased (extra := []) shapes ready perm read (by simp [reads]) nofun
-      call kept (fun _ _ h => outside _ h)) after.2.2.1
-    (fun p h => ⟨(valid p h).1, (valid p h).2.1⟩)
-    (fun p h => ⟨still _ (valid p h).2.2, still _ (fresh _ (valid p h).2.1)⟩)
-    (fun a obj path lookup => shapes call _ args a obj path lookup)
-  exact ⟨loans.restore (fun p h => List.mem_cons_of_mem _ (valid p h).2.1) after, survivors⟩
+    LiveSpines spines (resultId :: rest) (links.map Prod.fst) (t.write resultId result) :=
+  before.applyClosure_erased (extra := []) ready live keeps shapes perm read
+    (by simp [reads]) nofun call kept fresh outside valid
 
 end BorrowedFrom
 end CertiLean.CompCert.V318.Concrete.Runtime

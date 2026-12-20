@@ -113,7 +113,7 @@ inductive BorrowPrefix
   | done {links : List (FVarId × FVarId)} :
       BorrowPrefix runtimeHeader program runtime projectionIds primitives callee applies kinded spines
           tagged shared finalOwned finalBorrowed finalRoom final finalOwned finalBorrowed finalRoom links final
-  | apply
+  | applyErased
       {owned borrowed : List FVarId} {room : Nat} {links : List (FVarId × FVarId)}
       {declaration : LetDecl .impure} {next : Code .impure} {closure : FVarId}
       {arguments : Array (Arg .impure)} {arity : ClosureApplicationHeaderClight.FixedArity}
@@ -130,7 +130,11 @@ inductive BorrowPrefix
         CallArgumentTypes callee.directContext (.fvar closure :: arguments.toList)
           (List.replicate (arity.value + 1)
             (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)))
-      (arguments_eq : arguments.toList = consumed.map .fvar)
+      (erasedBox :
+        Arg.erased ∈ arguments.toList →
+          Nonempty
+            (Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
+      (arguments_eq : arguments.toList.filter (· != .erased) = consumed.map .fvar)
       (perm : owned.Perm (closure :: consumed ++ rest))
       (fresh : ∀ other ∈ rest, other.name ≠ declaration.fvarId.name)
       (outside : ∀ other ∈ tagged, other.name ≠ declaration.fvarId.name)
@@ -229,6 +233,58 @@ inductive BorrowPrefix
           tagged shared finalOwned finalBorrowed finalRoom final
           owned borrowed room links (.let declaration next)
 
+/-- The original borrowing rule for applications with only local arguments.
+Its argument equation excludes erased slots and preserves every consumed local. -/
+theorem BorrowPrefix.apply
+    {runtimeHeader : Program.HeaderBoundary}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {primitives : Runtime.Primitives}
+    {callee : GeneratedCallee program runtime} {applies : Bool}
+    {kinded : List FVarId} {spines : List (FVarId × List Nat)}
+    {tagged shared finalOwned finalBorrowed : List FVarId}
+    {finalRoom : Nat} {final : Code .impure}
+    {owned borrowed : List FVarId} {room : Nat} {links : List (FVarId × FVarId)}
+    {declaration : LetDecl .impure} {next : Code .impure} {closure : FVarId}
+    {arguments : Array (Arg .impure)} {arity : ClosureApplicationHeaderClight.FixedArity}
+    {consumed rest : List FVarId}
+    (allowed : applies = true)
+    (header :
+      ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate LP64ClightContext.context
+        runtimeHeader arity)
+    (value_eq : declaration.value = .fvar closure arguments)
+    (size_eq : arguments.size = arity.value)
+    (objectType : Direct.ofImpureType declaration.type = .ok Surface.CType.leanObjectPointer)
+    (bounded : arguments.size ≤ callee.directContext.closureMaxArgs)
+    (argumentTypes :
+      CallArgumentTypes callee.directContext (.fvar closure :: arguments.toList)
+        (List.replicate (arity.value + 1)
+          (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)))
+    (arguments_eq : arguments.toList = consumed.map .fvar)
+    (perm : owned.Perm (closure :: consumed ++ rest))
+    (fresh : ∀ other ∈ rest, other.name ≠ declaration.fvarId.name)
+    (outside : ∀ other ∈ tagged, other.name ≠ declaration.fvarId.name)
+    (kindedOutside : ∀ other ∈ kinded, other.name ≠ declaration.fvarId.name)
+    (spinesFresh : ∀ entry ∈ spines, entry.1.name ≠ declaration.fvarId.name)
+    (unshared : shared = [])
+    (keeps : CertiLean.Runtime.ApplicationsKeepReady primitives.applyClosure)
+    (keepsUnreached : ApplicationsKeepUnreached primitives.applyClosure)
+    (keepsShapes : spines ≠ [] ∨ links ≠ [] → ApplicationsKeepFrameShapes primitives.applyClosure)
+    (rooms : ApplicationsKeepRoom room primitives.applyClosure)
+    (valid : ∀ p ∈ links, p.1 ∈ borrowed ∧ p.2 ∈ rest ∧ p.1.name ≠ declaration.fvarId.name)
+    (tail :
+      BorrowPrefix runtimeHeader program runtime projectionIds primitives callee applies kinded spines
+        tagged shared finalOwned finalBorrowed finalRoom final
+        (declaration.fvarId :: rest) (links.map Prod.fst) room [] next) :
+    BorrowPrefix runtimeHeader program runtime projectionIds primitives callee applies kinded spines
+        tagged shared finalOwned finalBorrowed finalRoom final
+        owned borrowed room links (.let declaration next) :=
+  BorrowPrefix.applyErased allowed header value_eq size_eq objectType bounded argumentTypes
+    (by simp [arguments_eq])
+    (by rw [arguments_eq, List.filter_map]
+        exact congrArg _ (List.filter_eq_self.mpr fun _ _ => rfl))
+    perm fresh outside kindedOutside spinesFresh unshared keeps keepsUnreached keepsShapes
+    rooms valid tail
+
 /--
 `ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee paps
 applies kinded tails spines contracts owned borrowed room tagged shared code`: when `tails` is
@@ -243,11 +299,11 @@ point (`armsJoins`) and are certified by
 reference keeps alive, at a runtime with the reference-count layer, in front of a code certified by
 `ClosureCasesReadyOn … tagged (shared.erase x)` (`decrementShared`), or, when `applies` is
 `true` (`allowed`) and `shared` is empty (`unshared`), `code` is a closure application
-`let y := f y₁ … yₙ` with no erased argument and the fields of `ClosureOwnedBodyReady.apply`
+`let y := f y₁ … yₙ` with the arguments of `ClosureOwnedBodyReady.apply`
 (`owned` a permutation of `f :: [y₁, …, yₙ] ++ rest`), whose result `y` is not a local of `tagged`
 (`outside`), for primitives whose closure applications also keep the objects that their worklist
 does not reach (`Runtime.ApplicationsKeepUnreached`), in front of a code certified by
-`ClosureCasesReadyOn … (y :: rest) [] room tagged []` (`apply`), or the same closure application,
+`ClosureCasesReadyOn … (y :: rest) [] room tagged []` (`applyErased`), or the same closure application,
 where erased arguments may occur beside `y₁ … yₙ` (`erasedBox`, as in
 `ClosureOwnedBodyReady.apply`), for primitives whose closure applications return constructor values
 (`ApplicationsReturnConstructors`), at a runtime with the object-tag layer, in front of a `cases` on
@@ -391,7 +447,7 @@ inductive ClosureCasesReadyOn
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
         paps applies kinded tails spines contracts owned borrowed room tagged shared
         (.dec objectId 1 check false none next) after exits
-  | apply
+  | applyErased
       {exits : Bool} {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
       {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
       {declaration : LetDecl .impure} {next : Code .impure} {closure : FVarId}
@@ -409,7 +465,11 @@ inductive ClosureCasesReadyOn
         CallArgumentTypes callee.directContext (.fvar closure :: arguments.toList)
           (List.replicate (arity.value + 1)
             (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)))
-      (arguments_eq : arguments.toList = consumed.map .fvar)
+      (erasedBox :
+        Arg.erased ∈ arguments.toList →
+          Nonempty
+            (Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
+      (arguments_eq : arguments.toList.filter (· != .erased) = consumed.map .fvar)
       (perm : owned.Perm (closure :: consumed ++ rest))
       (fresh : ∀ other ∈ rest, other.name ≠ declaration.fvarId.name)
       (outside : ∀ other ∈ tagged, other.name ≠ declaration.fvarId.name)
@@ -928,6 +988,72 @@ inductive ClosureCasesReadyOn
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
         paps applies kinded tails spines contracts owned borrowed room tagged shared code after exits
 
+/-- The original closure rule for applications with only local arguments.
+Its argument equation excludes erased slots and preserves every consumed local. -/
+theorem ClosureCasesReadyOn.apply
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Decl .impure)}
+    {primitives : Runtime.Primitives}
+    {functions : Name → Option Clight.Function}
+    {callee : GeneratedCallee program runtime} {paps : List Name} {applies : Bool}
+    {kinded : List FVarId} {tails : Bool} {spines : List (FVarId × List Nat)}
+    {contracts : Name → Option Clight.Function}
+    {exits : Bool} {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
+    {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
+    {declaration : LetDecl .impure} {next : Code .impure} {closure : FVarId}
+    {arguments : Array (Arg .impure)} {arity : ClosureApplicationHeaderClight.FixedArity}
+    {consumed rest : List FVarId}
+    (allowed : applies = true)
+    (header :
+      ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate LP64ClightContext.context
+        runtimeHeader arity)
+    (value_eq : declaration.value = .fvar closure arguments)
+    (size_eq : arguments.size = arity.value)
+    (objectType : Direct.ofImpureType declaration.type = .ok Surface.CType.leanObjectPointer)
+    (bounded : arguments.size ≤ callee.directContext.closureMaxArgs)
+    (argumentTypes :
+      CallArgumentTypes callee.directContext (.fvar closure :: arguments.toList)
+        (List.replicate (arity.value + 1)
+          (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)))
+    (arguments_eq : arguments.toList = consumed.map .fvar)
+    (perm : owned.Perm (closure :: consumed ++ rest))
+    (fresh : ∀ other ∈ rest, other.name ≠ declaration.fvarId.name)
+    (outside : ∀ other ∈ tagged, other.name ≠ declaration.fvarId.name)
+    (kindedOutside : ∀ other ∈ kinded, other.name ≠ declaration.fvarId.name)
+    (spinesFresh : ∀ entry ∈ spines, entry.1.name ≠ declaration.fvarId.name)
+    (unshared : shared = [])
+    (keeps : CertiLean.Runtime.ApplicationsKeepReady primitives.applyClosure)
+    (keepsUnreached : ApplicationsKeepUnreached primitives.applyClosure)
+    (keepsShapes : spines ≠ [] → ApplicationsKeepFrameShapes primitives.applyClosure)
+    (rooms : ApplicationsKeepRoom room primitives.applyClosure)
+    (nextReady :
+      ClosureCasesReadyOn certified program runtime projectionIds P primitives functions
+        callee paps applies kinded tails spines contracts (declaration.fvarId :: rest) [] room
+        tagged []
+        next after exits) :
+    ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
+      paps applies kinded tails spines contracts owned borrowed room tagged shared
+      (.let declaration next)
+      after exits :=
+  ClosureCasesReadyOn.applyErased allowed header value_eq size_eq objectType bounded argumentTypes
+    (by simp [arguments_eq])
+    (by rw [arguments_eq, List.filter_map]
+        exact congrArg _ (List.filter_eq_self.mpr fun _ _ => rfl))
+    perm fresh outside kindedOutside spinesFresh unshared keeps keepsUnreached keepsShapes
+    rooms nextReady
+
 /-- `ClosureCasesReadyWith … applies` is `ClosureCasesReadyOn … applies [] false []`: the
 certificates with no `cases` on a discriminant of any kind, no self tail call and no spine. -/
 abbrev ClosureCasesReadyWith
@@ -1435,9 +1561,9 @@ private theorem runPrefix
   | done =>
       intro rv ra rb lu _ _ _ _ _ located counts holds
       exact finish returnsReady sharedClosures rv ra rb lu located counts holds.1
-  | @apply owned borrowed room links declaration next closure arguments arity consumed
+  | @applyErased owned borrowed room links declaration next closure arguments arity consumed
       rest
-      allowed header value_eq size_eq objectType bounded argumentTypes arguments_eq perm fresh
+      allowed header value_eq size_eq objectType bounded argumentTypes erasedBox arguments_eq perm fresh
       outside kindedOutside spinesFresh unshared keeps keepsUnreached keepsShapes rooms valid _
       nextRecursive =>
       subst unshared
@@ -1448,15 +1574,9 @@ private theorem runPrefix
           CallArgumentsSetups { primitives with call := R } program runtime projectionIds
             callee.directContext targetLocals (.fvar closure :: arguments.toList)
             (List.replicate (arity.value + 1)
-              (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) := by
-        refine AllocationRemainingFVarReads.callArgumentsSetups_of_variables argumentTypes ?_
-        intro argument member same
-        subst same
-        rcases List.mem_cons.mp member with head | tail
-        · cases head
-        · rw [arguments_eq] at tail
-          obtain ⟨_, _, same⟩ := List.mem_map.mp tail
-          cases same
+              (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)) :=
+        closureApplicationArgumentsSetups checkedProgramInput compatibility
+          functionAllocation argumentTypes erasedBox
       exact
         ClosureCountedRecursiveWith.closureApplicationLet header value_eq size_eq
           objectType (by cases next <;> simp [Direct.isTailCall, value_eq])
@@ -1478,15 +1598,15 @@ private theorem runPrefix
           (fun ⟨holds, loans⟩ _ step => by
             rw [value_eq] at step
             obtain ⟨closureValue, values, read, evaluation, applied⟩ := step.closureApply_inv
-            rw [arguments_eq] at evaluation
+            -- Keep the erased slots in the call while consuming only the locals.
+            obtain ⟨_, reads, erased⟩ := evaluation.perm_erased arguments_eq
             have ready := holds.1.1.closures_true
-            have reads := (CertiLean.EvalArgs.filterMap_read evaluation).symm
             have kept := (applicationsWith _ _ _ _ _ applied).1
-            obtain ⟨after, shapes⟩ := loans.applyClosure ready holds.2.2.2.2.2 keeps keepsShapes
-              perm read reads applied kept fresh spinesFresh valid
+            obtain ⟨after, shapes⟩ := loans.applyClosure_erased ready holds.2.2.2.2.2 keeps keepsShapes
+              perm read reads erased applied kept fresh spinesFresh valid
             exact ⟨⟨after,
               fun fits => (rooms applied holds.1.2 (fits.of_heap_eq rfl)).write _ _⟩,
-              TaggedApart.applyClosure keepsUnreached ready perm read reads applied kept fresh
+              TaggedApart.applyClosure_erased keepsUnreached ready perm read reads erased applied kept fresh
                 outside (holds.2.2.2.1 allowed),
               (holds.2.2.2.2.1.of_reads kept).write kindedOutside,
               shapes⟩)
@@ -1959,14 +2079,14 @@ theorem
           decrements releases preserves
           (nextRecursive (closures := false) returnsReady.decrement_next
             (fun freed => nomatch freed) leaf tailExtra)
-  | @apply _ _ owned borrowed room tagged shared declaration next closure arguments arity consumed
+  | @applyErased _ _ owned borrowed room tagged shared declaration next closure arguments arity consumed
       rest
-      allowed header value_eq size_eq objectType bounded argumentTypes arguments_eq perm fresh
+      allowed header value_eq size_eq objectType bounded argumentTypes erasedBox arguments_eq perm fresh
       outside kindedOutside spinesFresh unshared keeps keepsUnreached keepsShapes rooms _
       nextRecursive =>
       subst unshared
-      exact through (.apply allowed header value_eq size_eq objectType bounded argumentTypes
-        arguments_eq perm fresh outside kindedOutside spinesFresh rfl keeps keepsUnreached
+      exact through (.applyErased allowed header value_eq size_eq objectType bounded argumentTypes
+        erasedBox arguments_eq perm fresh outside kindedOutside spinesFresh rfl keeps keepsUnreached
         (fun need => keepsShapes (need.resolve_right fun h => h rfl)) rooms
         (fun _ h => nomatch h) .done) returnsReady sharedClosures
         (fun ready shared => nextRecursive ready shared leaf tailExtra)

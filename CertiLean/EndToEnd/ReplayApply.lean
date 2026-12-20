@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.ReplayLiteral
+import CertiLean.EndToEnd.ReplayFrames
 import CertiLean.EndToEnd.ReplayMark
 import CertiLean.EndToEnd.Evaluation
 import CertiLean.Simulation.Concrete.Body.OnceCold
@@ -226,6 +227,37 @@ private theorem ordinary {ef vs m out} (key : application? ef vs = none)
     · intro t v m' h
       exact ih.unique (t := t) (by simpa only [layer, key] using h)
 
+/-- Ordinary tagged calls retain the dispatcher semantics at each application depth. -/
+private theorem scalarTier (p : CheckedProgram) (n : Nat) : Stack.ScalarTest (tier p n) := by
+  constructor
+  · intro w m m' t v odd h
+    have claim : (dispatcher p).externalCall AdaptedHeader.isScalar [.long w] m () (.int 1) m :=
+      externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inl (.tagged odd)))))
+    have effect : Effect (literalRuntime p) AdaptedHeader.isScalar [.long w] m (.int 1, m) :=
+      ⟨⟨(), claim⟩, fun other => (externalsFunctional_dispatcher_payloadRelease p p
+        (.inl (.inr (.inr (.inr (.inl rfl))))) other claim).2⟩
+    exact ((ordinary rfl effect n).unique h).2.symm
+  · intro w m m' t v odd h
+    have claim : (dispatcher p).externalCall Stack.decExternal [.long w] m () .undefined m :=
+      externalCall_dispatcher_iff.mpr (.inr (.inr (.inr (.inr (.inr (.taggedDec odd))))))
+    have effect : Effect (literalRuntime p) Stack.decExternal [.long w] m (.undefined, m) :=
+      ⟨⟨(), claim⟩, fun other => (externalsFunctional_dispatcher_payloadRelease p p
+        (.inr (.inl rfl)) other claim).2⟩
+    exact ((ordinary rfl effect n).unique h).2.symm
+
+/-- Reuse proven caller rows inside a closure without changing the charge of one
+round per exposed statement. The returned path still uses the original model. -/
+private def executeClosure (ops : Stack.ScalarTest base) (handler : Handler base) :
+    Nat → (q : State M) → Stack.Frames (Stack.mem q) → Option { out // Returned q out }
+  | _, .returning v .stop m, _ => some ⟨(v, m), finished v m⟩
+  | 0, _, _ => none
+  | n+1, q, frames => do
+    let ⟨q', h⟩ ← next handler (expose q)
+    let cursor := Stack.reuse ops q frames q' h
+    let ⟨out, rest⟩ ← executeClosure ops handler n cursor.state cursor.frames
+    return ⟨out, of_expose (P := fun s => Returned s out) advance
+      (advance h (cursor.exactState ▸ rest))⟩
+
 private def applyLayer (p : CheckedProgram) (fuel nLayers : Nat)
     (handler : Handler (tier p nLayers)) : Handler (tier p (nLayers+1)) :=
   fun ef vs m => do
@@ -248,8 +280,8 @@ private def applyLayer (p : CheckedProgram) (fuel nLayers : Nat)
         let ⟨.internal f, find⟩ ← ((clightModel p (tier p nLayers)).findFunction callee).attach | none
         if ty : typeBeq (functionType f) (calleeFunctionType (n + xs.length)) then
           let ⟨mid, inc⟩ ← prepare m rc fixed
-          let ⟨(v, ret), run⟩ ← execute (p := p) handler fuel
-            (.calling (.internal f) (fixed ++ xs) .stop mid)
+          let ⟨(v, ret), run⟩ ← executeClosure (p := p) (scalarTier p nLayers) handler fuel
+            (.calling (.internal f) (fixed ++ xs) .stop mid) .empty
           let ⟨final, drop⟩ ← finish fuel ret b rc
           return ⟨(v, final), by
             obtain ⟨rfl, ext, len, fit, arity, eq⟩ := h
@@ -462,6 +494,16 @@ private def onceHandlers (p : CheckedProgram) (fuel : Nat) : (n : Nat) → Handl
 
 def applicationRuntime (p : CheckedProgram) := onceTier p 8
 
+/-- Initializer layers forward the two tagged operations unchanged, so the
+same frame optimizations apply at the root and inside closure replay. -/
+theorem applicationScalarTest (p : CheckedProgram) :
+    Stack.ScalarTest (applicationRuntime p) := by
+  constructor
+  · intro w m m' t v odd h
+    exact (scalarTier p 8).read odd h
+  · intro w m m' t v odd h
+    exact (scalarTier p 8).drop odd h
+
 def applications (p : CheckedProgram) (fuel : Nat) : Handler (applicationRuntime p) :=
   onceHandlers p fuel 8
 
@@ -494,5 +536,70 @@ def localStart (p : CheckedProgram) (e : Evaluation) (id : Clight.Ident) (fuel :
         changed := true
   guard (found && changed)
   return m
+
+/-- The application and initialization layers forward ordinary calls directly
+to literal replay, keeping the same memory and runtime budget. -/
+theorem applications_of_literals {p : CheckedProgram} {fuel ef vs m}
+    (ordinary : application? ef vs = none) (notOnce : ef ≠ onceExternal)
+    (ok : (literals p fuel ef vs m).isSome = true) :
+    (applications p fuel ef vs m).isSome = true := by
+  obtain ⟨out, found⟩ := Option.isSome_iff_exists.mp ok
+  rw [applications, onceHandlers]
+  dsimp only
+  erw [dite_eq_right notOnce]
+  rw [handlers, applyLayer]
+  dsimp only
+  split <;> rename_i eq <;> rw [ordinary] at eq <;> cases eq
+  rw [found]
+  rfl
+
+/-- An external delegated to literal replay for every possible argument list.
+Check the finite family of fixed-arity closure entry points once per signature. -/
+def ordinarySignature (ef : Clight.ExternalFunction) : Bool :=
+  decide (ef ≠ onceExternal) &&
+    (List.range (RuntimeHeaderClight.closureMaxArgs + 1)).all fun n =>
+      if h : 0 < n ∧ n ≤ RuntimeHeaderClight.closureMaxArgs then
+        decide (ef ≠ applyExternal LP64ClightContext.context ⟨n, h.1, h.2⟩)
+      else true
+
+/-- Removing the initializer and closure layers preserves an ordinary call.
+Completeness at the base therefore suffices for the cached replay handler. -/
+theorem applications_complete_of_ordinary {ef vs m t v m'}
+    (ok : ordinarySignature ef = true)
+    (baseCheck : ∀ tr, (literalRuntime p).externalCall ef vs m tr v m' →
+      ∃ bound, ∀ n ≥ bound, (literals p n ef vs m).isSome = true)
+    (call : (applicationRuntime p).externalCall ef vs m t v m') :
+    ∃ bound, ∀ n ≥ bound, (applications p n ef vs m).isSome = true := by
+  obtain ⟨other, all⟩ := Bool.and_eq_true_iff.mp ok
+  have notInit : ef ≠ onceExternal := of_decide_eq_true other
+  have key : application? ef vs = none := by
+    unfold application?
+    dsimp only
+    split
+    · rename_i h
+      have test := List.all_eq_true.mp all _ (List.mem_range.mpr (Nat.lt_succ_of_le h.2))
+      rw [dite_eq_left h] at test
+      rw [ite_eq_right (of_decide_eq_true test)]
+    · rfl
+  have init : ∀ n, ∀ tr, (onceTier p n).externalCall ef vs m tr v m' →
+      ∃ tr, (tier p 8).externalCall ef vs m tr v m' := by
+    intro n
+    induction n with
+    | zero => exact fun tr h => ⟨tr, h⟩
+    | succ n ih =>
+      intro tr h
+      exact ih tr (by simpa only [onceTier, onceLayer, notInit, ↓reduceIte] using h)
+  have app : ∀ n, ∀ tr, (tier p n).externalCall ef vs m tr v m' →
+      ∃ tr, (literalRuntime p).externalCall ef vs m tr v m' := by
+    intro n
+    induction n with
+    | zero => exact fun tr h => ⟨tr, h⟩
+    | succ n ih =>
+      intro tr h
+      exact ih tr (by simpa only [tier, layer, key] using h)
+  obtain ⟨tr, step⟩ := init 8 t call
+  obtain ⟨tr, step⟩ := app 8 tr step
+  obtain ⟨bound, check⟩ := baseCheck tr step
+  exact ⟨bound, fun n large => applications_of_literals key notInit (check n large)⟩
 
 end CertiLean.EndToEnd.Replay

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.CoveredWrapper
+import CertiLean.Runtime.Contract.CostBounds
 import CertiLean.Tactic.Body.Search
 import CertiLean.Tactic.Certify.Counted
 
@@ -26,7 +27,8 @@ calls; a body with calls of other members of its C file needs the inputs of all 
 
 `fuel` and `budget` compute, on a body, the fuel with which `checkCoveredBody` reaches every
 `return` and the budget its increments and calls take, for a route that chooses them from the body;
-`costs?` the costs of the members of a module, callees first, and `none` on recursive members;
+`costs?` the costs of the members of a module, callees first, and `moduleCosts?` also tries
+checked iteration on recursive members;
 `candidate` whether the bodies of a module have only nodes the check takes and have costs.
 
 `certify?` is the covered route of `certilean`: for the module of a function whose bodies are
@@ -96,6 +98,20 @@ def costs? (bodies : List (Name × Code .impure)) : Option (Name → Nat) := Id.
     pending := waiting
   if pending.isEmpty then some fun name => (costs.lookup name).getD 0 else none
 
+/-- Keep the callee-first search for acyclic modules. On a cycle, propagate
+the maximum over the branches from zero. A base case can raise the bound
+even when recursive calls add nothing. The body validator still checks
+the proposed bound at every member before a theorem can be added. -/
+def moduleCosts? (bodies : List (Name × Code .impure)) : Option (Name → Nat) := do
+  if let some costs := costs? bodies then return costs
+  let lookup (table : CostBounds.Table) (name : Name) := (table.lookup name).getD 0
+  let check (table : CostBounds.Table) := bodies.all fun (name, code) =>
+    budget (lookup table) code == lookup table name
+  let step (table : CostBounds.Table) := some (bodies.map fun (name, code) =>
+    (name, budget (lookup table) code))
+  let table ← CostBounds.solve? check step [] bodies.length
+  return lookup table
+
 /-- Whether every node of a body is one that `checkCoveredBody` takes, read without the types and
 the owned locals: a `let` of a projection, an unboxing, a literal, a value that lowers to
 `lean_box(index)` (`boxedScalarLet`), a constructor with fields or scalar data of locals or a full
@@ -124,11 +140,15 @@ partial def nodesTaken (members : Name → Bool) : Code .impure → Bool
   | .return _ => true
   | _ => false
 
-/-- Whether the bodies of the members of a module are candidates of the covered route: every node
-of every body is taken (`nodesTaken`, calls of members only) and the costs exist (`costs?`). -/
+/-- Check the supported nodes once and retain the inferred costs for
+the proof generator. Calls must name members of this module. -/
+def candidateCosts? (bodies : List (Name × Code .impure)) : Option (Name → Nat) := do
+  guard (bodies.all fun (_, code) => nodesTaken (fun name => bodies.any (·.1 == name)) code)
+  moduleCosts? bodies
+
+/-- Whether every member uses supported nodes and has a finite candidate bound. -/
 def candidate (bodies : List (Name × Code .impure)) : Bool :=
-  bodies.all (fun (_, code) => nodesTaken (fun name => bodies.any (·.1 == name)) code) &&
-    (costs? bodies).isSome
+  (candidateCosts? bodies).isSome
 
 /-- The names and impure bodies of the members of the module of the definition `index` of
 `evaluation` (`Module.members?` with `alone`: `index` first, then the definitions it reaches by
@@ -206,6 +226,13 @@ def casesWrapper : List (Name × Code .impure) → Bool
       | .fap callee _ => result == declaration.fvarId && callee == second
       | _ => false
   | _ => false
+
+/-- The specialized cases proofs omit their entry from the call table.
+A call to that entry requires the full module proof instead. -/
+private def callsEntry : List (Name × Code .impure) → Bool
+  | [] => false
+  | bodies@((entry, _) :: _) =>
+    bodies.any fun (_, code) => (Module.codeCalls code).contains entry
 
 /-- Whether the definition `index` of `evaluation` begins with a `cases` on a parameter of object
 type (`Direct.isObjectType`). -/
@@ -380,19 +407,19 @@ structure Outcome where
 line readinesses of the other members (`Module.addMembers` with the inline-closure header), and
 `refinesName`, the claim `CoveredEntryRefines` of `f` at its cost in the module of the members
 (`refinesTerms`, at the call table with one target per member over `Closing.moduleFunctions`, the
-costs `costs?` and per member the `fuel` and the `budget` of its body). `none`, with the environment
+costs `moduleCosts?` and per member the `fuel` and the `budget` of its body). `none`, with the environment
 and the messages restored, when the bodies are not a `candidate`, a member is not of the line
 route or the kernel rejects a check, also at a resource limit. A first body that is a wrapper of
 the second member, which begins with object `cases` on a parameter (`casesWrapper`,
 `objectCasesTop`), gets the claim of `casesWrapperTerms`; with `cases`, and always at a module of
 one member, a first body that begins with a `cases` (`casesTop`) gets the claim of `casesTerms`;
-otherwise a module of several members gets the claim of `refinesTerms`. -/
+when a call needs an omitted entry, `refinesTerms` keeps all members in the call table. -/
 def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Name)
     (cases : Bool := false) : TermElabM (Option Outcome) := do
   let some index := context.members.head? | return none
   let some bodies := bodies? context.evaluation index | return none
-  let some costs := costs? bodies | return none
-  unless candidate bodies && bodies.length == context.members.length do return none
+  unless bodies.length == context.members.length do return none
+  let some costs := candidateCosts? bodies | return none
   let env ← getEnv
   let messages := (← getThe Core.State).messages
   tryCatchRuntimeEx (do
@@ -424,8 +451,9 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
       `(($(quote name), $(quote (costs name))))
     let costsStx ← `(fun name => (List.lookup name [$entries,*]).getD 0)
     let wrapper := casesWrapper bodies &&
-      (context.members[1]?.map (objectCasesTop context.evaluation)).getD false
-    let cases := wrapper || casesTop bodies && (cases || bodies.length == 1)
+      (context.members[1]?.map (objectCasesTop context.evaluation)).getD false &&
+      !callsEntry bodies && !callsEntry bodies.tail
+    let cases := wrapper || casesTop bodies && (cases || bodies.length == 1) && !callsEntry bodies
     let (typeStx, valueStx) ← if wrapper then do
         let member := bodies[1]!
         liftMacroM <| casesWrapperTerms (ident inlineName)

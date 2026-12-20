@@ -14,6 +14,12 @@ The snapshot predates the final static byte and reference counting changes in th
 | No certificate | 137 | 626 | 5,559 | 247 |
 | **Total** | **4,068** | **1,689** | **5,564** | **396** |
 
+**564 of the 11,717 entries have a level 3 theorem** connecting the Lean definition
+to Clight execution. Of these, 440 take arguments and 124 are closed. The runtime
+scope is every interface for 541 entries and `EndToEnd.dispatcher` for 23.
+These counts use the `total` and `level3Scope` fields of the module reports.
+The other 3,504 green entries have no such theorem in this snapshot.
+
 Run `lake exe certify --json --blockers <Module>` for the listed current module.
 Match by name and count each original entry once. We excluded 6,373 extra results.
 A certified entry with listed premises or an unclassified claim counts as conditional.
@@ -73,14 +79,15 @@ Compare the scope of each new theorem with the original before counting a gain.
    checks the file with a recompiled `tagByte`. Plain `certilean callTag` still requires support for
    the external call in the original file, including type and runtime mapping checks.
 
-   On Lean 4.37.0, `certilean f with_imports` produced audited refinement proofs for 26 of
-   34 imported callers in `Std.Time.Timestamp` and `Std.Time.WallTime`. Each namespace has
+   On Lean 4.37.0, `certilean f with_imports` produced audited refinement proofs for **34 of
+   34** callers in `Std.Time.Timestamp` and `Std.Time.WallTime`. Each namespace has
    `add` and `sub` for days, duration, hours, milliseconds, minutes, nanoseconds, seconds
    and weeks, plus one conversion (`ofMillisecondsSinceUnixEpoch` and `ofMilliseconds`,
-   respectively). The eight failures were the millisecond and nanosecond additions and
-   subtractions. Their code retains both fields of a returned pair and drops the pair.
-   The 26 certificates cover C with `Duration.ofNanoseconds` recompiled into the file.
-   They have runtime premises and do not change the published counts.
+   respectively). The eight millisecond and nanosecond additions and subtractions also
+   passed the [reached-memory check](../CertiLean/Tactic/Header/IntBuilderReached.lean).
+   Their code retains both fields of a returned pair and drops the pair. These proofs
+   cover C with `Duration.ofNanoseconds` recompiled into the file. They have runtime
+   premises and do not change the full census.
 3. **Tree queries.** 532 of the 794 import-only rows are in tree maps and sets. The nine `contains`
    wrappers illustrate the dependency. The [inner operation](https://github.com/leanprover/lean4/blob/v4.37.0/src/Std/Data/DTreeMap/Internal/Queries.lean#L46-L53)
    inspects the tree, calls a comparator and recurses. `Std.DTreeMap.Internal.Impl.contains`,
@@ -118,6 +125,15 @@ produced a nested claim and three a static claim. Another 686 produced other
 refinements, including 637 `OnceCallRefines`. The checker rejected 56 rows and
 33 timed out. These initialization claims keep the runtime and memory conditions
 in their statements.
+
+### Targeted initialization checks on Lean 4.37.0
+
+We selected 178 distinct conditional readers whose initializer dependencies matched a
+single chain with an array push. Across development builds, `certilean f with_imports`
+produced `f.certified.refines_published_chain` for all 178. Each theorem passed the
+three-axiom check and the claim reporter listed no remaining warm-cell premise.
+These checks start at initial memory and cover publication and the final read.
+They exclude lock acquisition. This sample overlaps the census and leaves its totals unchanged.
 
 ## Reproduce the count
 
@@ -175,18 +191,28 @@ allowing only `propext`, `Classical.choice` and `Quot.sound`.
 
 | Upstream file | Proved | Total |
 | --- | ---: | ---: |
-| `rangePolymorphic` | 72 | 75 |
+| `rangePolymorphic` | 75 | 75 |
 | `sint_conversions` | 20 | 20 |
-| `array_isEqvAux` | 10 | 11 |
+| `array_isEqvAux` | 11 | 11 |
 | `1985` | 0 | 8 |
 | `trivial_uint`, `string_slice`, `11773` | 10 | 10 |
-| **Total** | **112** | **124** |
+| **Total** | **116** | **124** |
 
-The same inputs yielded 101 proofs before the replay changes. All eleven gains were in
-`rangePolymorphic`. Six JSON parsing goals exhausted the heartbeat budget, and two JSON
-printing goals hit the limit of 300 consecutive `let` bindings. Three range goals and one
-array goal still lacked a complete execution proof. The sample is weighted toward ranges
-and gives no estimate of success across all Lean libraries.
+[Checked simplification](../CertiLean/Tactic/Decide/Fusion.lean) accounts for four gains.
+Three decisions use a range's size in place of the length of its list. A fourth uses
+`ReflBEq` to prove that an array compares equal to itself without building a million
+elements. Lean checks that both decision procedures return the same Boolean. The
+Clight certificates cover the simplified program.
+
+All eight open goals involve JSON. The six parser goals exhausted 500,000
+heartbeats. The two printing goals encountered 517 consecutive `let` bindings
+in the escape table, above the checker's limit of 300. There is also a separate
+source obligation. Reduction reaches the opaque function `Lean.Json.Parser.anyCore`
+for parsing and `Std.Format.be` for printing. A replay of compiled code alone
+would leave that obligation open.
+
+The sample is weighted toward ranges and gives no estimate of success across
+all Lean libraries.
 
 The [tactic](../CertiLean/Tactic/Decide.lean) disables closed-term extraction for the Boolean root.
 It can recompile imported bodies from stored mono declarations. It checks signatures. The claim

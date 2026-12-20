@@ -8,6 +8,8 @@ import CertiLean.Tactic.Certify.Declaration
 import CertiLean.Tactic.Decide.Link
 import CertiLean.Tactic.Certify.ImportedIdentity
 import CertiLean.Tactic.Certify.Record
+import CertiLean.EndToEnd.Closing.StoredReader
+import CertiLean.Tactic.Certify.PublicationPath
 
 /-!
 # Recordings and certificates of imported declarations
@@ -20,7 +22,7 @@ the second when `f` is imported (the elaborator below, `Certify`). Lean keeps
 the impure LCNF declarations of a module only while that module compiles (the extension
 `impureExt` is not persistent), so they cannot be read from the `.olean` of `M`. The recording
 therefore elaborates the source of `M` again, as a separate compilation of `M` would (its own
-imports, its main module and its package, asynchronous elaboration off), and runs `recordingFor`
+imports, its main module and its package, with the CLI elaboration mode), and runs `recordingFor`
 in the environment after the last command of `M`.
 
 The kernel checks every statement made about the recording (an entry check, a translation): such
@@ -117,10 +119,13 @@ def source? (m : Name) : IO (Option System.FilePath) := do
 
 /-- The environment after the last command of the module `m`, elaborated from the source text
 `input` of the file `path` with its imports, the main module `m`, the package `package?` and
-asynchronous elaboration off, and the messages of the elaboration. -/
+asynchronous elaboration as in the Lean CLI, and the messages of the elaboration. -/
 def elaborate (m : Name) (package? : Option PkgId) (path : System.FilePath) (input : String) :
     IO (Environment × MessageLog) := do
-  let options := Elab.async.set {} false
+  -- The CLI elaborates asynchronously. Changing this option can renumber
+  -- generated matchers and proofs, changing the kernel value of their caller.
+  -- IO.processCommands gathers diagnostics from the nested snapshot tasks.
+  let options := Elab.async.set {} true
   let inputCtx := Parser.mkInputContext input path.toString
   let (header, parserState, messages) ← Parser.parseHeader inputCtx
   let header : HeaderSyntax := header
@@ -190,6 +195,26 @@ def moduleOf (requested : Array Name) : CoreM ModuleIdx := do
       throwError "record_imported: {n} has no compiled code in {m}"
   return idx
 
+/-- A closed getter may need just one imported initializer helper. Link that
+body alone when the original recording identifies a linear publication chain.
+The new recording still has to pass the bridge and all proof checks. -/
+private def linkImports (root : Name) (limit : Nat) (source : Environment)
+    (recording : Recording) : CoreM (Array Decide.Linked) := do
+  let fallback := Decide.linkRequired root limit (some source)
+  if limit == 0 then return ← fallback
+  let some defn := recording.localDeclarations.find? (·.name == root) | return ← fallback
+  unless defn.params.isEmpty do return ← fallback
+  let .code body@(.let d _) := defn.value | return ← fallback
+  let .fap cell _ := d.value | return ← fallback
+  unless readsStored cell body do return ← fallback
+  let .ok ev := evaluate Config.lp64 recording | return ← fallback
+  let some idx := ev.definitions.findIdx? (·.declaration.name == root) | return ← fallback
+  let some body := WarmModule.codeAt ev idx | return ← fallback
+  let some (leaf :: _) := Once.publicationPath? ev body | return ← fallback
+  let .helper name none := leaf.kind | return ← fallback
+  let .ok linked ← Decide.linkCallee name (some source) true | return ← fallback
+  return #[linked]
+
 /-- The recording of the declarations `requested` of one imported module `M`, closed under the
 local declarations they use: `recordingFor requested` in the environment of `M` elaborated from
 the source text `input` of the file `path` (`elaborate`, Lean's default options), after the
@@ -236,7 +261,7 @@ def recordImportedFrom (requested : Array Name) (path : System.FilePath) (input 
   -- The caller passed all source and build checks before linking. Only the isolated
   -- environment gains bodies. The bridge must check the new C file independently.
   let ((recording, callees), _) ← (withOptions (fun _ => Elab.async.set {} false) do
-      let linked ← Decide.linkRequired root limit (some env)
+      let linked ← linkImports root limit env recording
       let recording ← recordingFor requested
       if let .error message ← bridgeCheck recording then
         throwError "record_imported: linked bridge check fails on {path}: {message}"

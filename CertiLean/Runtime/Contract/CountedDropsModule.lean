@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Runtime.Contract.ModuleEntries
 import CertiLean.Runtime.Contract.BigResults
 import CertiLean.Runtime.Contract.CountedModule
 
@@ -155,16 +156,9 @@ theorem countedDropsModuleCallRefinesAt_of {primitives : CertiLean.Runtime.Primi
     obtain ⟨callee, rfl, _, functionLookup, _⟩ := callees entry entryHeap d member
     cases Option.some.inj (functionLookup.symm.trans mapped)
     exact callee.parameters_length
-  have entries := callsRefineEntriesOn_closeCalls (primitiveEntries entry entryHeap) length
-    (refined entry entryHeap)
-  exact refined entry entryHeap (primitives.closeCalls P).call (fun _ _ _ _ _ call => call)
-    (CallsRefineOn.ofEntries length entries) entries
-    declaration member code value function mapped arguments state entryState result bodyState
-    typed big
-    ((Source.bindParams_withCall
-      (rt := CertiLean.Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))
-      (primitives.closeCalls P).call _ _ _).symm.trans bound)
-    execution
+  exact closeModuleEntries (primitiveEntries entry entryHeap) length
+    (refined entry entryHeap) member value mapped arguments state entryState result bodyState
+    typed big bound execution
 
 /--
 **The members of a module with checked drops refine from big arguments at the dropped

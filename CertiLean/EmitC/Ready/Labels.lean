@@ -914,6 +914,35 @@ private def generatedLabelsUniqueDecidable
 
 end ByteComparisons
 
+/-- A linear block ending in a return has no case or join-point labels. -/
+private def linear : Code .impure → Bool
+  | .let _ next => linear next
+  | .return _ => true
+  | _ => false
+
+open GeneratedLabelReadiness in
+/-- A tail call may end a block early, but neither it nor the continuation
+of a straight-line let can introduce a label. -/
+private theorem noLabels (context : Direct.Context) (code : Code .impure)
+    (h : linear code = true) :
+    Code.basicBlockLabels context code = [] ∧ Code.joinPointLabels context code = [] := by
+  cases code with
+  | «return» _ => simp only [Code.basicBlockLabels, Code.joinPointLabels, and_self]
+  | «let» d tail =>
+    have ih := noLabels context tail h
+    simp only [Code.basicBlockLabels, Code.joinPointLabels, ih.1, ih.2, ite_self, and_self]
+  | _ => cases h
+
+open GeneratedLabelReadiness in
+/-- Short-circuit the well-founded label inventory only on a body with a
+structural proof that both source-order lists are empty. -/
+private theorem linearUnique {context : Direct.Context} {code : Code .impure}
+    (h : linear code = true) : Code.GeneratedLabelsUnique context code := by
+  have lists := noLabels context code h
+  unfold Code.GeneratedLabelsUnique
+  rw [Code.emittedLabels, lists.1, lists.2]
+  exact List.nodup_nil
+
 /-- Check one exact internalized declaration and retain the kernel proof. -/
 def checkDeclaration
     (baseContext : Direct.Context)
@@ -926,6 +955,9 @@ def checkDeclaration
         simp [DeclarationLabelsUnique, hvalue]⟩
   | code code =>
       let context := declarationContext baseContext declaration
+      by_cases line : linear code = true
+      · exact .ok ⟨by
+          simpa [DeclarationLabelsUnique, hvalue, context] using linearUnique (context := context) line⟩
       letI := generatedLabelsUniqueDecidable context code
       if unique :
           GeneratedLabelReadiness.Code.GeneratedLabelsUnique

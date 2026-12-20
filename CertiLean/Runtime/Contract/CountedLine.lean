@@ -11,7 +11,7 @@ import CertiLean.Simulation.Concrete.Data.ScalarSet
 
 * `ContractLine.checkCountedWith drops`: whether a body is made of `let`s whose values pass
   `ContractLine.checkValue`, increments, scalar setters, `cases` whose arms pass the test,
-  `return`s and `unreachable`s, and, at `drops = true`, checked decrements of one reference;
+  `return`s and `unreachable`s, and, at `drops = true`, generic decrements of one reference;
   `ContractLine.checkCounted` is the test at `drops = false`;
 * `ContractLine.countedLets`: the `let` declarations of such a body, in order;
 * the arms of a `cases` pass the test and their `let`s are `let`s of the body
@@ -34,8 +34,9 @@ mutual
 /-- Whether a body is made of `let`s whose values pass `ContractLine.checkValue excluded P`,
 increments (persistent or not, of any count), scalar setters (`sset`, `uset`), `cases`
 whose arms pass the test, `return`s and
-`unreachable`s, and, when `drops` is `true`, checked decrements `dec x 1 true false` of one
-reference. -/
+`unreachable`s, and, when `drops` is `true`, generic decrements `dec x 1 check false none`.
+The body certificate selects the implementation. Its external rule handles both
+`lean_dec` and `lean_dec_ref`, while the internal helper requires a checked decrement. -/
 def ContractLine.checkCountedWith (drops : Bool) (excluded : List Name) (P : List (Decl .impure)) :
     Code .impure → Bool
   | .return _ | .unreach _ => true
@@ -45,8 +46,8 @@ def ContractLine.checkCountedWith (drops : Bool) (excluded : List Name) (P : Lis
   | .inc _ _ _ _ next _ => ContractLine.checkCountedWith drops excluded P next
   | .sset _ _ _ _ _ next _ => ContractLine.checkCountedWith drops excluded P next
   | .uset _ _ _ next _ => ContractLine.checkCountedWith drops excluded P next
-  | .dec _ count check persistent objects next _ =>
-      (drops && (count == 1 && check && !persistent && objects.isNone)) &&
+  | .dec _ count _ persistent objects next _ =>
+      (drops && (count == 1 && !persistent && objects.isNone)) &&
         ContractLine.checkCountedWith drops excluded P next
   | .cases (.mk _ _ _ ⟨alternatives⟩) =>
       ContractLine.checkCountedWithAlternativeList drops excluded P alternatives

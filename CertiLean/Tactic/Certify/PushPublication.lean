@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.EndToEnd.Closing.Pack.PushStage
 import CertiLean.Tactic.Certify.ArrayPersistent.PushCheck
 import CertiLean.Tactic.Certify.Initializer
+import CertiLean.Tactic.Certify.PublicationInputs
+import CertiLean.Tactic.Certify.PublicationPath
 
 /-! # Generating a publication proof for a two-read array initializer
 
@@ -72,11 +74,33 @@ private def checkPushForAll (init ready table item array builder : Expr) : MetaM
     let args ← pushEquations head #[runtime, init, table, item, array, ready, builder] 5
     mkLambdaFVars #[runtime] (mkAppN head args)
 
-/-- Check a publication at a caller’s read of a known generated array initializer.
-Return the proof name and the combined kernel cost. The read and table remain available
-for composing this stage with subsequent initializers. -/
-def certifyPushStage (ns : Name) (evaluation : Evaluation) (input init ready : Expr)
-    (caller initializer : Nat) : TermElabM (Name × Nat) := do
+/-- An already checked initializer and its immediate caller in the same evaluation.
+The caller supplies the read of the once cell being published. -/
+structure PushJob where
+  ns : Name
+  input : Expr
+  init : Expr
+  ready : Expr
+  caller : Nat
+  initializer : Nat
+
+/-- Keep each expensive reduction of the program shared between the slot, table
+and call checks. Projection of the result still gives the original claim. -/
+private structure Bundle (input init : Closing.Input) (item array : Name) where
+  read : input.ObjectColdRead
+  table : ArrayCall.PersistentPush.Table init.program
+  builder : Builder item array init.code
+  stage : Closing.Pack.PushStage input init read table item array
+
+private structure Pending where
+  job : PushJob
+  item : Expr
+  array : Expr
+  type : Expr
+  term : Expr
+
+private def prepare (evaluation : Evaluation) (job : PushJob) : TermElabM Pending := do
+  let ⟨_, input, init, ready, caller, initializer⟩ := job
   let some body := WarmModule.codeAt evaluation caller | throwError "missing caller"
   let some code := WarmModule.codeAt evaluation initializer | throwError "missing initializer"
   let some defn := evaluation.definitions[initializer]? | throwError "missing definition"
@@ -85,19 +109,11 @@ def certifyPushStage (ns : Name) (evaluation : Evaluation) (input init ready : E
   let .fap array _ := e.value | throwError "expected an array"
   let item := toExpr item
   let array := toExpr array
-  let read := mkConst (ns ++ `read)
-  let table := mkConst (ns ++ `table)
-  let call ← pushRead evaluation.functions input init defn.declaration.name body
+  let read ← pushRead evaluation.functions input init defn.declaration.name body
     (mkApp (mkConst ``Closing.Input.code) input)
-  addDefinition read.constName (mkApp (mkConst ``Closing.Input.ObjectColdRead) input) call
-    s!"The read of the once cell of `{defn.declaration.name}`."
-  let tables ← pushReads evaluation.functions code init
-  addDefinition table.constName (← inferType tables) tables
-    s!"The static and once targets of `{defn.declaration.name}`."
+  let table ← pushReads evaluation.functions code init
   let codeE := mkApp (mkConst ``Closing.Input.code) init
-  let shape := mkConst (ns ++ `builder)
-  let source ← addTheorem shape.constName (mkApp3 (mkConst ``Builder) item array codeE)
-    (← pushBuilder item array codeE) "The source code of the persistent push builder."
+  let shape ← pushBuilder item array codeE
   let checked ← checkPushForAll init ready table item array shape
   let head := mkConst ``Closing.Pack.PushStage.of_checked
   let args ← pushEquations head #[input, read, init, table, item, array] 3
@@ -106,10 +122,46 @@ def certifyPushStage (ns : Name) (evaluation : Evaluation) (input init ready : E
     let goal ← nextBinder head args
     let some keys := goal.getAppArgs[3]? | throwError "expected table membership"
     args := args.push (mkApp3 (mkConst ``keyMem) name keys (← mkEqRefl (mkConst ``Bool.true)))
-  let ty := mkAppN (mkConst ``Closing.Pack.PushStage) #[input, init, read, table, item, array]
-  let proof := ns ++ `stage
-  let stage ← addTheorem proof ty (mkAppN head args)
-    s!"The copying push of `{defn.declaration.name}` runs and publishes a reusable array."
-  return (proof, source.heartbeats + stage.heartbeats)
+  let keys := #[input, init, item, array]
+  let type := mkAppN (mkConst ``Bundle) keys
+  let term := mkAppN (mkConst ``Bundle.mk) (keys ++ #[read, table, shape, mkAppN head args])
+  return ⟨job, item, array, type, term⟩
+
+private def exportStage (p : Pending) (bundle : Expr) : TermElabM Name := do
+  let ⟨⟨ns, input, init, _, _, _⟩, item, array, _, _⟩ := p
+  let field := fun name => mkAppN (mkConst name) #[input, init, item, array, bundle]
+  for (key, projection, doc) in [
+      (`read, ``Bundle.read, "The consuming function’s once read."),
+      (`table, ``Bundle.table, "The initializer’s static and once targets.")] do
+    let term := field projection
+    addDefinition (ns ++ key) (← inferType term) term doc
+  let code := mkApp (mkConst ``Closing.Input.code) init
+  let _ ← addTheorem (ns ++ `builder) (mkApp3 (mkConst ``Builder) item array code)
+    (field ``Bundle.builder) "The source code of the persistent push builder."
+  let ty := mkAppN (mkConst ``Closing.Pack.PushStage)
+    #[input, init, mkConst (ns ++ `read), mkConst (ns ++ `table), item, array]
+  let _ ← addTheorem (ns ++ `stage) ty (field ``Bundle.stage)
+    "The copying push runs and publishes a reusable array."
+  return ns ++ `stage
+
+/-- Construct each push using its readiness proof, then check it in the
+same batch as the constructor reads. Return those reads in caller order. -/
+def certifyStageInputs (batch : Name) (evaluation : Evaluation) (jobs : Array PushJob)
+    (ready : Array PublicationFact) (reads : Array (Expr × Expr)) : TermElabM (Array Expr) := do
+  let stages ← jobs.mapM (prepare evaluation)
+  let (objects, bundles) ← checkStageInputs batch ready reads (stages.map fun p => (p.type, p.term))
+  for stage in stages, bundle in bundles do
+    let _ ← exportStage stage bundle
+  return objects
+
+/-- Check one push in isolation, with the same theorem names as a batch. -/
+def certifyPushStage (ns : Name) (evaluation : Evaluation) (input init ready : Expr)
+    (caller initializer : Nat) : TermElabM (Name × Nat) := do
+  let (name, cost) ← withHeartbeats do
+    let stage ← prepare evaluation ⟨ns, input, init, ready, caller, initializer⟩
+    let key := ns ++ `pushCertificates
+    addDefinition key stage.type stage.term "The checked array initializer."
+    exportStage stage (mkConst key)
+  return (name, cost / 1000)
 
 end CertiLean.Tactic.Certify.Once

@@ -115,6 +115,7 @@ def calledCalleeKey (program : CheckedProgram) (functions callees : List Clight.
           match fundef with
           | .internal _ => containsKey identifier.toNat functions
           | .external .. => true
+      | none => true
       | _ => false
   | _ => false
 

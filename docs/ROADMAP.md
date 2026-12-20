@@ -1,11 +1,16 @@
 # Roadmap
 
-Most of CertiLean is still open, and there's far more of it than one person can do. So here is the work that's left,
-in four tracks, written so that you (or your coding agent) can pick something up. Every item says what exists and what's
-left, and most say how you know it's done: a theorem that would build, a premise that would disappear from a statement, or a
-test whose pinned rejection would turn into a certified verdict. If you're new, start with
-[the good first tasks](#good-first-tasks). [AGENTS.md](../AGENTS.md) has the rules for coding agents, and
-[CONTRIBUTING.md](../CONTRIBUTING.md) the same rules for people.
+The goal is a verified compiler for Lean. For every program in a specified source
+language, successful compilation should preserve its observable behavior on every
+valid input. For a total function, that includes termination and the value returned.
+A compiler can reject unsupported programs. The language it covers must be explicit.
+
+CertiLean currently checks individual compilations. A level 1 proof starts at impure
+LCNF, after erasure, optimization and reference counting. A level 3 proof connects
+the Lean definition to Clight for the inputs and runtime in its statement. We still
+need a general proof across the front end, coverage of the runtime operations used by
+the program, and a checked back end for the same entry. The
+[trust inventory](TRUST.md) records the remaining assumptions.
 
 ## Track 1: down to assembly, for more programs
 
@@ -47,6 +52,14 @@ Start with the functions that share one premise or one set of blocker classes. C
 with `lake exe certify --json --blockers <Module>`. A blocker is a diagnostic for the module route and a
 single class can cover several calls.
 
+- **Reference counting.** The [increment validator](../CertiLean/Passes/CoalesceRC/Increments.lean)
+  checks that the pass output matches a proved transformation. It combines increments of a local
+  within runs in case arms and recursive join bodies, even when other locals alias it.
+  [The transfer rules](../CertiLean/EndToEnd/Closing/CoalesceRC.lean) carry a Clight refinement
+  back through a module of mutually recursive callees. A [separate rule](../CertiLean/Passes/CoalesceRC/Release.lean)
+  combines increments across a release when the retained object has room for the sum.
+  Known-layout releases also require distinct parent and child addresses. Automating those
+  checks, moving increments across calls and merging decrements remain open.
 - **A census.** [The script](../audit/corpus/census.py) recounts the published pages and summarizes raw
   reports separately. Publish the per-module reports and the inclusion rules so the selection can also be audited.
 - **Calls into other modules.** The tests in `tests/CertiLeanTest/Certify/LinkImportCall.lean` prove the
@@ -56,7 +69,13 @@ single class can cover several calls.
 - **Arithmetic and other externs.** `NatArith.lean` and `IntArith.lean` now certify `mulOf` on naturals and
   `negOf` on integers under runtime contracts. Extend the coverage of external calls and prove the
   remaining runtime contracts. Check the scope reported for callers that combine arithmetic with once reads.
-- **Reference counting.** `LineModuleWord.lean` now certifies `pickSome` via `CoveredEntryRefines`.
+- **Owned reads and releases.** The [read checker](../CertiLean/Runtime/Contract/CountedReadDrops.lean)
+  tracks the references needed by the remaining releases. Mutually exclusive branches
+  can share a reference. Two releases on the same path each need one. Once a path has
+  no more releases, the checker allows increments, constructor allocation and field
+  stores under the usual counted simulation. An increment before another release
+  still needs a proof that the updated counts support that release.
+- **Recursive calls and closures.** `LineModuleWord.lean` now certifies `pickSome` via `CoveredEntryRefines`.
   [The wrapper route](../CertiLean/Tactic/Certify/ClosureForward.lean) checks the emitted
   call and return using the recursive helper's proof. It handles scalar switches in tree
   searches, [borrowed projections](../CertiLean/Simulation/Concrete/Closure/Borrow.lean)
@@ -90,8 +109,12 @@ single class can cover several calls.
   a constructor tag below 244. [Clearing the count](../CertiLean/Tactic/Certify/ArrayPersistent.lean)
   preserves the array fields, slots and permissions. The same module proves that the
   array traversal reads exactly the occupied slots and pushes related elements in
-  runtime order. Cold calls still need a runtime rule connecting these operations
-  to the persistence walk.
+  runtime order. The [chain proof](../CertiLean/EndToEnd/Closing/Pack/Chain.lean)
+  starts in the program’s initial memory. It follows a constructor initializer,
+  subsequent constructor builds and array pushes through their publication stores,
+  then checks the getter in the resulting memory. Each stage can read one earlier
+  cell and static inputs. The proof uses the array push runtime for pushes and
+  the dispatcher elsewhere. Multiple earlier cells and lock acquisition remain open.
 - **Join points and jumps on the validator routes.** The framed steps exist. *Done when* the `jp` and `jmp` exemptions
   of the coverage inventory (`tests/CertiLeanTest/Coverage/Inventory.lean`) are gone.
 - **Object fields.** The inline header certifies `fstOf` with zero increment headroom
@@ -122,7 +145,11 @@ single class can cover several calls.
   `CertiLean/Tactic/Certify/Size.lean`). A cheaper kernel evaluation would raise the bound; *done when* `sum300`
   (`tests/CertiLeanTest/Certify/Size.lean`) is recorded.
 - **Emitter, resolver and lowering refusals.** Once the census says which occur, cover them.
-- **Level (3) beyond scalars.** Products, lists, arrays, strings and structures as inputs and results. *Done when*
+- **Level (3) beyond scalars.** The [tagged result rule](../CertiLean/Tactic/Certify/TotalNatParam.lean)
+  uses `Fin.val` or `BitVec.toNat` to recover an entire value from its numeric payload.
+  For example, `UInt32.toFin.certified.total` covers every input. A payload that needs a
+  heap allocation still needs a separate proof. Extend this to products, lists, arrays,
+  strings and structures as inputs and results. *Done when*
   `fstOf` gets `fstOf.certified.total`.
 - **`Nat` and `Int` beyond the small range.** The big paths of `Nat.add` and `Nat.sub` are stated as contracts
   (`lean_nat_big_add`, `lean_nat_big_sub`) over a model of big numbers (`MpzGhost`), and they're satisfiable there.

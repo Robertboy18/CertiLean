@@ -14,13 +14,10 @@ import CertiLeanTest.Certify.Verdict
 (`Source.Model.ArrayOp.utf8ByteSize`) with the contract row `Contract.stringUtf8ByteSizeEntry`.
 On a borrowed string the array route takes a body that reads the size and builds a constructor
 from the string and the size: `certifyImported` certifies `String.sliceFrom` (the read and a
-`String.Slice` constructor) and `String.isEmpty` (the read and a comparison with zero) on it. On
-an owned string the body drops the string after the read (`dec s`, not persistent, which frees
-the string when it holds the last reference): `sizeOwned` and `emptyOwned`, whose exported
-parameters are owned, and `String.Internal.isEmptyImpl` keep a hole at the read, since no route
-of the array table takes a decrement of a string object (the routes with checked drops take
-decrements of big numbers only, `State.DropsBig`). A route that frees a string object after the
-read changes these three pins. Each pin is one example of the route of every body of its shape.
+`String.Slice` constructor) and `String.isEmpty` (the read and a comparison with zero) on it.
+An owned argument must be released after the read. The array route proves
+`sizeOwned` under the caller's ownership and heap conditions. The comparison in
+`emptyOwned` and `String.Internal.isEmptyImpl` uses the contract module route.
 -/
 
 namespace CertiLeanTest.Certify.StringSizeDrop
@@ -44,13 +41,13 @@ of `Nat.decEq`. -/
 def emptyOwned (s : String) : Bool := s.utf8ByteSize == 0
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.StringSizeDrop.sizeOwned (witness hole, without node checks): let _x.2 := String.utf8ByteSize s.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+info: array: CertiLeanTest.Certify.StringSizeDrop.sizeOwned.certified.refines covers terminating runs with release-ready arguments
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``sizeOwned
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.StringSizeDrop.emptyOwned (witness hole, without node checks): let _x.2 := String.utf8ByteSize s.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+info: contract: the contract module route at the reads of the `Array` table states no total; CertiLeanTest.Certify.StringSizeDrop.emptyOwned.certified.refines holds at the source model with the `Array` calls under the counts, the contracts of the registry comparisons, of the table and of the Nat arithmetic and the read tie (`EndToEnd.CountedContractArrayModuleCallRefines`)
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``emptyOwned
@@ -64,7 +61,7 @@ info: G (residual): callee: the body validator leaves 1 hole in the body of Cert
 #eval importedVerdict ``String.isEmpty
 
 /--
-info: "G (residual): callee: the body validator leaves 1 hole in the body of String.Internal.isEmptyImpl (witness hole, without node checks): let _x.2 := String.utf8ByteSize s.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation"
+info: "certified contract"
 -/
 #guard_msgs (drop warning, all) in
 #eval importedVerdict ``String.Internal.isEmptyImpl

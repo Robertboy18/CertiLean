@@ -878,6 +878,7 @@ partial def argumentOf (scalar : LeanScalar) (entry : Entry) : MetaM Expr := do
       | .row r, .row r' => r == r'
       | .bool, .bool | .char, .char => true
       | .enum type _, .enum type' _ => type == type'
+      | .decision p, .decision q => p == q
       | .wrap type .., .wrap type' .. => type == type'
       | _, _ => false
     if same then return lean
@@ -940,6 +941,8 @@ def castedLemma (program runtime : Expr) (scalar : LeanScalar) (x : Expr) : Expr
   | .row .uint32 => castedAt ``UIntWidth.uint32 x
   | .row .uint64 => castedAt ``UIntWidth.uint64 x
   | .row .usize => castedAt ``UIntWidth.uint64 (mkApp (mkConst ``USize.toUInt64) x)
+  | .decision p => castedAt ``UIntWidth.uint8
+      (mkApp (mkConst ``Bool.toUInt8) (mkApp2 (mkConst ``Decidable.decide) p x))
   | .bool => castedAt ``UIntWidth.uint8 (mkApp (mkConst ``Bool.toUInt8) x)
   | .char => castedAt ``UIntWidth.uint32 (mkApp (mkConst ``Char.val) x)
   | .enum type _ => castedAt ``UIntWidth.uint8 (enumByte type x)
@@ -1164,7 +1167,9 @@ partial def headerApplication (context : Context) (header : HeaderNode) (proof t
     outsideDerivation m!"{header.row.computes} assumes System.Platform.numBits = 64 (a row of 64-bit \
       targets only), which the kernel does not decide"
   else if (← isProp domain) then
-    if let some bound := LeanScalar.smallIntBound? domain then
+    if let some bound ← LeanScalar.additiveBound? domain parts then
+      next bound identifiers entries parts
+    else if let some bound := LeanScalar.smallIntBound? domain then
       next bound identifiers entries parts
     else if let some bound ← LeanScalar.smallNatBound? domain then
       next bound identifiers entries parts
@@ -1182,7 +1187,9 @@ partial def headerApplication (context : Context) (header : HeaderNode) (proof t
       | throwError "the call of {header.row.symbol} has fewer arguments than \
           {header.row.computes}"
     let some i := (match entry.lean? with
-        | some (scalar, x) => if scalar.isSmallInt then some (LeanScalar.smallIntValue x) else none
+        | some (scalar, x) =>
+          if scalar.isSmallInt then some (LeanScalar.smallIntValue x)
+          else if scalar.isAdditive then some (LeanScalar.additiveValue x) else none
         | none => none) <|> taggedInt? entry.value
       | outsideDerivation m!"the argument of the Int parameter {name} of {header.row.computes} is not the \
           scalar object of a known Int"
@@ -1228,7 +1235,7 @@ def decodeArgument (scalar : LeanScalar) (e : Expr) : Expr :=
   match scalar with
   | .row .usize | .bool | .char => e.appArg!.appArg!
   | .row _ => e.appArg!
-  | .enum .. => e.appArg!.appArg!.appArg!
+  | .decision _ | .enum .. => e.appArg!.appArg!.appArg!
   | .wrap _ _ _ inner => (decodeArgument inner e).appArg!
 
 /-- Unwrapped, platform-independent unsigned scalar rows. -/
@@ -1998,7 +2005,10 @@ def Node.parameterEntries (node : Node) (parts : List Expr) :
   (node.function.parameters.zip (node.slotsOf parts)).map fun ((x, type), slot) =>
     match slot with
     | some (scalar, lean) =>
-      let value := if scalar.isSmallNat then
+      let value := if scalar.isSignedNat then
+          mkApp (mkConst ``Concrete.Value.long) (mkApp
+            (mkConst ``Concrete.Runtime.taggedWord) (LeanScalar.signedNatValue (scalar.signedInput lean)))
+        else if scalar.isSmallNat then
           mkApp (mkConst ``Concrete.Value.long) (mkApp
             (mkConst ``Concrete.Runtime.taggedWord) (LeanScalar.smallNatValue lean))
         else mkApp (mkConst ``scalarValue) (scalar.encode lean)

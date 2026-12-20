@@ -548,20 +548,25 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
     TermElabM (Option (Except String (KernelCost × Expr × Bool))) := do
   let statics := closedReads evaluation recording code
   let bytes := nat && !holes.isEmpty && holes.all byteArrayRouteHole
+  -- Only propose the release proof for unlinked bodies with owned drops.
+  -- The kernel repeats this check when constructing the refinement theorem.
+  let drops := !nat && !header && headers.isEmpty && statics.isEmpty &&
+    ArrayHeader.callsArray code && !(CompCert.V318.Concrete.Runtime.countedDecIds code).isEmpty &&
+    CompCert.V318.Concrete.Runtime.readDropModuleCheckAt true [declaration] (code.size + 1)
   unless closeResidual?.isNone && !checkedHoles.isEmpty &&
       (headers.isEmpty || !nat && !header && statics.isEmpty) &&
       (statics.isEmpty || !nat && !header && !countedLine && ArrayHeader.callsArray code) &&
       cellReads.isEmpty && !contractHeader &&
       holes.all (fun hole => if nat then natRouteHole hole || bytes else
         header || arrayRouteHole hole || arrayStaticHole statics hole ||
-        countedLine && ContractHeader.countStep hole) &&
+        drops && (hole matches .dec ..) || (countedLine || drops) && ContractHeader.countStep hole) &&
       (CompCert.V318.Concrete.Runtime.ContractLine.check [] [declaration] code ||
-        !nat && countedLine) do
+        !nat && countedLine || drops) do
     return none
   let env ← getEnv
   try
     let counted ← if nat then pure false else do
-      pure (countedLine || (← Body.kernelTrue (mkApp2
+      pure (drops || countedLine || (← Body.kernelTrue (mkApp2
         (mkConst ``Tactic.Certify.ArrayCall.definesOps)
         (mkConst ``Tactic.Certify.ArrayCall.ownedOp) programE)))
     if !statics.isEmpty && counted then
@@ -613,7 +618,7 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
             (mkAppN (mkConst profileName) #[programE, globalsE, ghost, namesNodupE])
       let arrayContext := { context with
         profile := arrayProfileE, module := moduleE, callee := arrayCalleeE, checkNodes := true,
-        counted }
+        counted, drops }
       let (arrayWitness, arrayHoles) ← (Body.search arrayContext codeE).run #[]
       unless arrayHoles.isEmpty do
         let holeTexts := (arrayWitness.holes code).map (codeText names)
@@ -621,7 +626,11 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
           {if holeTexts.length == 1 then "1 hole" else s!"{holeTexts.length} holes"} \
           (witness {Body.witnessFormat arrayWitness}): {"; ".intercalate holeTexts}"
       let witnessE ← Body.witnessExpr arrayWitness
-      let valid ← if counted then
+      let valid ← if drops then
+          mkAppM ``CompCert.V318.Concrete.Runtime.BodyModule.validateAtWith
+            #[arrayProfileE, moduleE, declarations, arrayCalleeE, toExpr true, toExpr true,
+              witnessE, codeE]
+        else if counted then
           mkAppM ``CompCert.V318.Concrete.Runtime.BodyModule.validateAt
             #[arrayProfileE, moduleE, declarations, arrayCalleeE, mkConst ``Bool.true,
               witnessE, codeE]
@@ -631,7 +640,13 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
       let validEq ← mkEq valid (mkConst ``Bool.true)
       let noPointers ← mkListLit
         (← mkAppM ``Prod #[mkConst ``Name, mkConst ``CompCert.V318.Clight.Ident]) []
-      let type ← if counted || staticsE?.isSome then
+      let type ← if drops then
+          mkAppM ``CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith
+            #[certificateE, programE, arrayRuntimeE, idsE, declarations, primitivesE,
+              functionsE, arrayCalleeE, toExpr true, noPointers,
+              ← mkAppM ``CompCert.V318.Concrete.Runtime.BodyModule.cells #[moduleE],
+              toExpr false, toExpr true, codeE]
+        else if counted || staticsE?.isSome then
           mkAppM ``CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt
             #[certificateE, programE, arrayRuntimeE, idsE,
               declarations, primitivesE, functionsE, arrayCalleeE, toExpr counted,
@@ -642,7 +657,8 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
               declarations, primitivesE, functionsE, arrayCalleeE, codeE]
       let goal ← mkFreshExprMVar type
       Body.applyWith goal.mvarId!
-        (if counted then ``CompCert.V318.Concrete.Runtime.BodyModule.validateAt_sound
+        (if drops then ``CompCert.V318.Concrete.Runtime.BodyModule.validateAtWith_sound
+          else if counted then ``CompCert.V318.Concrete.Runtime.BodyModule.validateAt_sound
           else ``CompCert.V318.Concrete.Runtime.BodyModule.validate_sound)
         #[← mkExpectedTypeHint
           (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
@@ -655,7 +671,8 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
       else if nat then natExternals programE else arrayExternals programE namesNodupE
     discard <| addResidual #[] witnessText
     let kernel ← addTheorem bodyReadyName type value
-      (s!"The body `{ns ++ `code}` of `{f}` is certified over the generated callee of \
+      (if drops then s!"The body of `{f}` passes `BodyModule.validateAtWith` with reference counts and releases enabled for every ghost."
+       else s!"The body `{ns ++ `code}` of `{f}` is certified over the generated callee of \
         its declaration ({if counted then "`CalleeBodyReadyAt` at `counted = true`"
           else if staticsE?.isSome then s!"`CalleeBodyReadyAt` at the ground statics \
             `{ns ++ `statics}`" else "`CalleeBodyReady`"}), at every ghost `ghost`, for the \
@@ -1248,6 +1265,10 @@ def totalAttempt (f : Name) (parameters : List (Param Purity.impure))
             `a` (`Source.Claim.MemRep.nat`)", s!"From `{refinesName}` and {readback}: the \
             run at the runtime interface without external calls is the only execution \
             (`Source.Claim.totalCorrect_of_refines_denote_nat`).")
+          else if scope.output == .single then
+          ("`lean_box(0)`, representing the unique source result", s!"From `{refinesName}`, \
+            {readback} and uniqueness of the result \
+            (`Source.Claim.totalCorrect_of_refines_denote_single`).")
           else (s!"the Clight value of the scalar of `{f}` on `a`", s!"From \
             `{refinesName}`, {readback} and the call-free Clight body \
             (`Source.Claim.totalCorrect_of_refines_denote`).")

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Runtime.Contract.ModuleEntries
 import CertiLean.Runtime.Contract.CountedOwnedRun
 
 /-!
@@ -614,8 +615,7 @@ theorem DropsKeeps.ownedModuleCallRefinesAt
     ⟨Source.Model.prims_decrementRefinement.decrement,
       Source.Model.prims_decrementRefinement.delete⟩
     primitive flowsChecked callsTyped natFunctions arrays nats
-  have entries :=
-    callsRefineEntriesOn_closeCalls (primitives := Source.Model.prims.withArrayCalls.withNatCalls)
+  exact closeModuleEntries (primitives := Source.Model.prims.withArrayCalls.withNatCalls)
       (fun name arguments state finalState result typedCall function found => by
         rcases typedCall.2 with (prim | ⟨op, named, -⟩) | ⟨op, named, -⟩
         · exact primitiveRuns.entries (primsCall_outside notExtern) name arguments state
@@ -626,15 +626,6 @@ theorem DropsKeeps.ownedModuleCallRefinesAt
         · change op.name = _ at named
           rw [← named, natFunctions op] at found
           cases found)
-      length bodies
-  intro arguments state entryState result bodyState typed holds bound execution
-  exact bodies (Source.Model.prims.withArrayCalls.withNatCalls.closeCalls P).call
-    (fun _ _ _ _ _ call => call) (CallsRefineOn.ofEntries length entries) entries declaration
-    member code value function mapped arguments state entryState result bodyState typed holds
-    ((Source.bindParams_withCall
-      (rt := CertiLean.Runtime.model
-        ((Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).withArrayCalls.withNatCalls))
-      (Source.Model.prims.withArrayCalls.withNatCalls.closeCalls P).call _ _ _).symm.trans bound)
-    execution
+      length bodies member value mapped
 
 end CertiLean.CompCert.V318.Concrete.Runtime

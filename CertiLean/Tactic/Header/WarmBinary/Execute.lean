@@ -1,0 +1,91 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+import CertiLean.Tactic.Header.WarmBinary.Suffix
+import CertiLean.Simulation.Concrete.Body.OnceReadTagged
+
+namespace CertiLean.Tactic.Header.WarmBinary
+open CertiLean.CompCert.V318 ClightSemantics Concrete Concrete.Laws Concrete.Runtime
+open CertiLean.Runtime.Header.Inline
+open CertiLean.EmitC CertiLean.EmitC.Simulation
+
+/-- The wrapper's entry label and the three global names in its once read. -/
+structure Site extends Layout where
+  label : Clight.Ident
+  slot : Clight.Ident
+  cell : Clight.Ident
+  init : Clight.Ident
+
+def Site.body (s : Site) (ids : OnceHeaderClight.Identifiers) (callee : Clight.Function) :=
+  Clight.Statement.label s.label (.sequence
+    (.sequence (.sequence .skip (typedOnceReadCall ids (OnceHeaderClight.objectPointerType ids)
+      s.slot s.cell s.init s.first)) (save s.saved s.first))
+    (suffix s.toLayout callee))
+
+/-- Static checks for entering a unary wrapper, reading a global once cell
+and invoking the selected binary function. -/
+structure Ready (p : CheckedProgram) (fn callee : Clight.Function)
+    (s : Site) (ids : OnceHeaderClight.Identifiers) : Prop where
+  params : fn.parameters = [(s.arg, ptr)]
+  vars : fn.variables = [(s.saved, ptr), (s.result, ptr)]
+  ret : fn.returnType = ptr
+  body : fn.body = s.body ids callee
+  unique : ((fn.parameters ++ fn.variables).map Prod.fst).Nodup
+  absent : ∀ id ∈ [ids.once, s.slot, s.cell, s.init],
+    id ∉ (fn.parameters ++ fn.variables).map Prod.fst
+  target : CallTarget p fn s.callee callee
+  types : callee.parameters.map Prod.snd = [ptr, ptr]
+  separated : [ids.slotParameter, ids.cellParameter, ids.initParameter].Nodup
+  offset : FieldLayout.structFieldOffset p.composites ids.cell.composite ids.cell.state =
+    some (Offset.zero, .full)
+  once : (ids.once, .function (.internal (OnceHeaderClight.clight1Function ids))) ∈ p.input.definitions
+  symbol : ((Global.ofProgram p.input).findSymbol s.init).isSome = true
+
+/-- Enter the actual function, read the already initialized constant, then run
+the two assignments and the arithmetic call in the same caller frame. -/
+theorem Ready.execute {p : CheckedProgram} {fn callee : Clight.Function}
+    {s : Site} {ids : OnceHeaderClight.Identifiers} (ready : Ready p fn callee s ids)
+    {r : Runtime.Interface} {initial memory : Memory.State}
+    {statics : OnceStatics} {reserved : Block → Prop} {allocation : BlockAllocation}
+    {name : Lean.Name} {payload : Nat} {a c : UInt64}
+    (warm : statics.Warm p.input reserved allocation memory)
+    (member : (name, s.slot, s.cell) ∈ statics.cells)
+    (stored : statics.value name = .tagged payload)
+    (names : (p.input.definitions.map Prod.fst).Nodup)
+    (initialized : Global.initialMemory p.input = some initial)
+    (frontier : memory.nextBlock = initial.nextBlock)
+    (compute : Computes p r callee [.long a, .long (taggedWord payload)] (.long c)) :
+    ∃ t m, Steps (clightModel p r) (Clight1FunctionEntry p r)
+      (.calling (.internal fn) [.long a] .stop memory) t (.returning (.long c) .stop m) := by
+  have byValue : ∀ x ∈ fn.parameters, ByValueType x.2 := by
+    rw [ready.params]
+    intro x h
+    obtain rfl := List.mem_singleton.mp h
+    exact .pointer _ _
+  have casted : ParametersCasted (clightModel p r) fn.parameters [.long a] := by
+    rw [ready.params]
+    exact ⟨fun _ => rfl, trivial⟩
+  obtain ⟨locals, temps, entered, entry⟩ := functionEntry_nonempty p r fn [.long a] memory
+    ready.unique byValue (by rw [ready.params]; rfl)
+  have frame := FrameMemory.ofFunctionEntry entry byValue casted member_of_declaredParameterValue?
+  obtain ⟨block, symbol⟩ := Option.isSome_iff_exists.mp ready.symbol
+  obtain ⟨after, kept, read⟩ := warm.taggedStatement (runtime := r) (caller := fn)
+    (temporary := s.first) (temps := temps) (locals := locals) member stored names initialized
+    frontier frame.preserves ready.separated ready.offset ready.once symbol
+    (fun id h => FunctionEntry1.localAbsent entry (ready.absent id h))
+  have sep : s.arg ≠ s.saved := by
+    have h := ready.unique
+    simp [ready.params, ready.vars] at h
+    exact h.1.1
+  obtain ⟨final, _, finish⟩ := (suffix_returns s.toLayout ready.params ready.vars ready.ret
+    sep ready.target ready.types _ _ _ compute temps).steps entry (frame.preserved kept)
+  obtain ⟨_, rest⟩ := finish .stop
+  obtain ⟨_, first⟩ := read (pendingContinuation [save s.saved s.first, suffix s.toLayout callee] .stop)
+  have bodyRun : ∃ t, Steps (clightModel p r) (Clight1FunctionEntry p r)
+      (.executing fn fn.body .stop locals temps entered) t (.returning (.long c) .stop final) := by
+    rw [ready.body]
+    exact ⟨_, .cons .label (.cons .sequence (.cons .sequence (first.trans rest)))⟩
+  obtain ⟨_, bodySteps⟩ := bodyRun
+  exact ⟨_, final, Steps.internal_function _ _ _ _ _ _ _ _ _ entry bodySteps⟩
+
+end CertiLean.Tactic.Header.WarmBinary

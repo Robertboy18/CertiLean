@@ -51,15 +51,16 @@ holds for every program, state and object. -/
 theorem CountedDropReady.of_readyAt {projectionIds : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {invariant after : Option (CertiLean.Runtime.State → Prop)} {objectId : FVarId}
+    {scalars : Bool}
     (keepsDecrement : KeepsDecrement good) (keepsRelease : KeepsRelease good)
     (ready : ∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
         {memory : Memory.State}, InvariantHolds invariant source → good allocation source memory →
-          DecrementReadyAt objectId allocation source memory)
+          DecrementReadyAt objectId allocation source memory (scalars := scalars))
     (decKeeps : ∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
         {check : Bool}, InvariantHolds invariant source → source.read objectId = some value →
           CertiLean.Runtime.ReferenceDecrement value 1 check false none source later →
             InvariantHolds after later) :
-    CountedDropReady projectionIds good invariant objectId (after := after) :=
+    CountedDropReady projectionIds good invariant objectId (after := after) (scalars := scalars) :=
   ⟨keepsDecrement, keepsRelease,
     fun relation holds goodHolds read lookup final =>
       (ready holds goodHolds read lookup final).elim
@@ -81,14 +82,35 @@ at an owned local of `OwnedLocalsReady` by `DecrementReady.of_ownedLocalsReady`)
 theorem CountedDropReady.of_decrementReady {projectionIds : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {invariant after : Option (CertiLean.Runtime.State → Prop)} {objectId : FVarId}
+    {scalars : Bool}
     (keepsDecrement : KeepsDecrement good) (keepsRelease : KeepsRelease good)
     (ready : ∀ {source : CertiLean.Runtime.State}, InvariantHolds invariant source →
-        DecrementReady objectId source)
+        DecrementReady objectId source (scalars := scalars))
     (decKeeps : ∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
         {check : Bool}, InvariantHolds invariant source → source.read objectId = some value →
           CertiLean.Runtime.ReferenceDecrement value 1 check false none source later →
             InvariantHolds after later) :
-    CountedDropReady projectionIds good invariant objectId (after := after) :=
+    CountedDropReady projectionIds good invariant objectId (after := after) (scalars := scalars) :=
   .of_readyAt keepsDecrement keepsRelease (fun holds _ => (@ready _ holds).readyAt _ _) decKeeps
+
+/-- Consume the head of the owned locals at a counted site. Both a checked
+tagged drop and a heap release preserve ownership of the tail. The scalar
+flag follows the source invariant through both decrement implementations. -/
+theorem CountedDropReady.of_ownedHead {projectionIds : ProjectionHeaderClight.Identifiers}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {id : FVarId} {owned borrowed : List FVarId} {scalars : Bool}
+    (keepsDecrement : KeepsDecrement good) (keepsRelease : KeepsRelease good) :
+    CountedDropReady projectionIds good
+      (some fun s => CertiLean.Runtime.OwnedLocalsReady (id :: owned) borrowed s false false scalars)
+      id (after := some fun s => CertiLean.Runtime.OwnedLocalsReady owned [] s false false scalars)
+      (scalars := scalars) := by
+  refine .of_decrementReady keepsDecrement keepsRelease
+    (fun ready => DecrementReady.of_ownedLocalsReady (owned := id :: owned) (borrowed := borrowed)
+      ready (.head _)) ?_
+  intro source later value check ready read step
+  change CertiLean.Runtime.OwnedLocalsReady (id :: owned) borrowed source false false scalars at ready
+  cases step with
+  | taggedChecked payload => exact ready.release read (.tail (.tagged payload [] _) (.refl [] _))
+  | genericHeap _ release => exact ready.release read release
 
 end CertiLean.CompCert.V318.Concrete.Runtime

@@ -173,7 +173,7 @@ def onceReads (functions : Resolve.FunctionTable) (bodies : List (Name × Code .
 
 /-- Whether certify takes the definition `index` of `evaluation` by the covered route after
 reads of the kind `persistent`: the bodies of its module (`CoveredRoute.bodies?`) pass
-`readsTaken persistent` at calls of members, have costs (`CoveredRoute.costs?`) and they read a
+`readsTaken persistent` at calls of members, have costs (`CoveredRoute.moduleCosts?`) and they read a
 ground static or, when `persistent`, a once cell. -/
 def takesAt (persistent : Bool) (evaluation : Evaluation) (index : Nat) : Bool :=
   match CoveredRoute.bodies? evaluation index with
@@ -181,7 +181,7 @@ def takesAt (persistent : Bool) (evaluation : Evaluation) (index : Nat) : Bool :
       bodies.all (fun (_, code) =>
           readsTaken persistent evaluation.functions (fun name => bodies.any (·.1 == name)) [] []
             code) &&
-        (CoveredRoute.costs? bodies).isSome &&
+        (CoveredRoute.moduleCosts? bodies).isSome &&
         (!(statics evaluation.functions bodies).isEmpty ||
           persistent && !(onceReads evaluation.functions bodies).isEmpty)
   | none => false
@@ -335,7 +335,7 @@ header), and `refinesName`, the claim of `refinesTerms` of that kind at the call
 target per member over `Closing.moduleFunctions`, the ground statics of the bodies (`statics`,
 `Statics.staticsExpr`) and, with owned reads, the once targets of their once reads (`onceReads`,
 `Once.targetE` carried to the header program by `OnceTarget.cast` at
-`Closing.Input.program_eq_headerProgram`), the costs `CoveredRoute.costs?` and per member the
+`Closing.Input.program_eq_headerProgram`), the costs `CoveredRoute.moduleCosts?` and per member the
 `CoveredRoute.fuel` and `CoveredRoute.budget` of its body. `none`, with the environment and the
 messages restored, when the route does not take the bodies, a member is not of the line route or
 the kernel rejects a check, also at a resource limit. With owned reads, also the claim from the
@@ -344,7 +344,7 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
     TermElabM (Option CoveredRoute.Outcome) := do
   let some index := context.members.head? | return none
   let some bodies := CoveredRoute.bodies? context.evaluation index | return none
-  let some costs := CoveredRoute.costs? bodies | return none
+  let some costs := CoveredRoute.moduleCosts? bodies | return none
   unless takes context.evaluation index && bodies.length == context.members.length do
     return none
   let persistent := !takesAt false context.evaluation index

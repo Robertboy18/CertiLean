@@ -1,6 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+import CertiLean.Tactic.Certify.PublicationChain
 import CertiLean.Tactic.Certify.TaggedPublication
 import CertiLean.Tactic.Certify.ArrayPublication
 import CertiLean.EndToEnd.Closing.Pack.Publication
@@ -147,8 +148,10 @@ def addStaticPublication (root : Name) (evaluation : Evaluation) (recording : Re
     return (root ++ `refines_published_static, { claim with heartbeats := cost + claim.heartbeats })
 
 /-- Keep the ordinary certificates if the initializer does not fit or any kernel check fails.
-Spend at most half of the remaining budget on this optional specialization. -/
-def staticPublication? (root : Name) (evaluation : Evaluation) (recording : Recording)
+Reserve half of the remaining budget for ordinary readers. A complete chain
+discharges the other publication obligations itself, leaving one eighth for
+the caller’s final checks. Both paths respect the original command limit. -/
+def staticPublication? (root f : Name) (evaluation : Evaluation) (recording : Recording)
     (recordE evaluationE validE checksE : Expr) (names : List Name) :
     TermElabM (Option (Name × KernelCost)) := do
   let [cell] := names | return none
@@ -158,23 +161,35 @@ def staticPublication? (root : Name) (evaluation : Evaluation) (recording : Reco
   let core ← readThe Core.Context
   if core.maxHeartbeats != 0 && core.maxHeartbeats ≤ now - core.initHeartbeats + 1 then
     return none
-  let bounded (ctx : Core.Context) : Core.Context :=
+  let bounded (chain : Bool) (ctx : Core.Context) : Core.Context :=
     if ctx.maxHeartbeats == 0 then ctx
-    else { ctx with
-      initHeartbeats := now
-      maxHeartbeats := (ctx.maxHeartbeats - (now - core.initHeartbeats)) / 2 }
-  tryCatchRuntimeEx (do
-    let pair ← withTheReader Core.Context bounded <|
-      addStaticPublication root evaluation recording recordE evaluationE validE checksE cell
+    else
+      let remaining := ctx.maxHeartbeats - (now - core.initHeartbeats)
+      { ctx with initHeartbeats := now
+                 maxHeartbeats := if chain then remaining * 7 / 8 else remaining / 2 }
+  let attempt (chain : Bool) (action : TermElabM (Name × KernelCost)) := tryCatchRuntimeEx (do
+    let pair ← withTheReader Core.Context (bounded chain) action
     return some pair)
     fun e => do
       setEnv env
+      if e.isInterrupt then throw e
       trace[CertiLean.kernel] "no static publication of {cell}: {e.toMessageData}"
       return none
+  -- Both deadlines start at the same instant. If the chain fails early, the
+  -- single-stage route can use what remains of its ordinary allowance.
+  if let some index := evaluation.definitions.findIdx? (·.declaration.name == f) then
+    if let some nodes := (WarmModule.codeAt evaluation index).bind (publicationPath? evaluation) then
+      unless nodes.any (fun n => match n.kind with | .helper _ none => true | _ => false) do
+        if let some proof ← attempt true (certifyChain root evaluation recording nodes.toArray index) then
+          return some proof
+  attempt false (addStaticPublication root evaluation recording recordE evaluationE validE checksE cell)
 
-/-- Ask for linking only if the cell body is a forwarding call and the
-helper body is absent. A successful link still needs both body certificates. -/
-def missingPublicationHelper? (evaluation : Evaluation) (cell : Name) : Option Name := do
+/-- Request the absent helper of a forwarder or of the first constructor in a chain.
+The linked run must still certify the complete publication. -/
+def missingPublicationHelper? (evaluation : Evaluation) (cell : Name)
+    (body : Code .impure) : Option Name := do
+  if let some (leaf :: _) := publicationPath? evaluation body then
+    if let .helper fn none := leaf.kind then return fn
   let i ← evaluation.definitions.findIdx? (·.declaration.name == cell)
   let helper ← Closing.forwardErased? (← WarmModule.codeAt evaluation i)
   guard (!evaluation.definitions.any (·.declaration.name == helper))

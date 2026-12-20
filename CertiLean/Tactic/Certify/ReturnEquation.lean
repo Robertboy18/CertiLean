@@ -513,6 +513,30 @@ def equation (rewritten : Rewritten) (lean : Expr) : MetaM Expr := do
 
 end Rewritten
 
+/-- Compare the fields of a single-field constructor with the constructor
+equality decided by the source. Use the generated injectivity theorem so
+neither decision procedure needs to reduce on an open variable. -/
+private def constructorDecision? (lean application : Expr) : MetaM (Option Expr) := do
+  let lhs := lean.headBeta
+  let rhs := application.headBeta
+  unless lhs.isAppOfArity ``Decidable.decide 2 && rhs.isAppOfArity ``Decidable.decide 2 do
+    return none
+  let p := lhs.getArg! 0
+  let q := rhs.getArg! 0
+  let some (_, a, b) := q.eq? | return none
+  let some (_, x, y) := p.eq? | return none
+  let .const ctor us := a.getAppFn | return none
+  let some (.ctorInfo info) := (← getEnv).find? ctor | return none
+  unless info.numFields == 1 && a.isApp && b.isApp && a.appFn! == b.appFn! &&
+      a.appArg! == x && b.appArg! == y do return none
+  let inj := mkInjectiveEqTheoremNameFor ctor
+  unless (← getEnv).contains inj do return none
+  let eq := mkApp (mkAppN (mkConst inj us) a.getAppArgs) y
+  unless ← isDefEq (← inferType eq) (← mkEq q p) do return none
+  let iff := mkApp3 (mkConst ``Iff.of_eq) p q (← mkEqSymm eq)
+  let congr := mkApp4 (mkConst ``decide_eq_decide) p q lhs.appArg! rhs.appArg!
+  return some (← mkAppM ``Iff.mpr #[congr, iff])
+
 /-- A proof of `lean = application`, where `application` is `f parts` for a function `f` (or a
 projection of it, `(f parts).val`), with the truth values `hypotheses` of the conditions in a
 branch (`conditionSplit?`, `returnSplit?`): `Rewritten.equation` of the body of `f`
@@ -522,6 +546,7 @@ simprocs (`zeta`, `iota`, ground literal arithmetic, `if` on decided conditions;
 `match` by `matchStep`, `returnMethods`), and what is left is closed by `Eq.refl`, an equation of
 `USize` terms otherwise by `simp` with `usizeLemmas`. -/
 def returnEquation (lean application : Expr) (hypotheses : List Expr := []) : MetaM Expr := do
+  if let some proof ← constructorDecision? lean application then return proof
   (← (← Rewritten.start application).assume hypotheses).equation lean
 
 /-- The body of the returned application `application` of a split context, rewritten under the
