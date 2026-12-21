@@ -1,0 +1,66 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+/-!
+# Which linked publication retries of a module run
+
+The linked retries of the publications of one module share a budget of heartbeats
+(`--publication-budget`). A retry tends to cost more the more declarations its function reads, and
+one that fails can cost its whole allowance. Without a reserve, a few large functions that fail
+early in the module can spend the budget before a small one that would be proved gets its turn.
+
+So a third of the budget (rounded down) is added as a reserve. Once the budget is spent, a function
+still gets a retry, from the reserve, when it reads fewer declarations than every function whose
+retry failed, or when none failed (`Retries.allowance?`). What the earlier retries spent over the
+budget comes out of the reserve. A module that stays within its budget runs the same retries, with
+the same allowances, as without the reserve. The number of declarations is a heuristic for the cost;
+it decides which retries run, never a verdict. This module is about a finite budget: without one
+(`--publication-budget 0`), certify runs every retry and does not ask it.
+-/
+
+namespace CertiLeanCertify
+
+/-- The linked publication retries of a module so far. -/
+structure Retries where
+  /-- The heartbeats they spent. -/
+  spent : Nat := 0
+  /-- How many ran. -/
+  ran : Nat := 0
+  /-- How many were not run. -/
+  skipped : Nat := 0
+  /-- The fewest declarations read by a function whose retry did not publish it; `none` when every
+  retry published. -/
+  failed? : Option Nat := none
+  deriving Repr, BEq, DecidableEq
+
+namespace Retries
+
+/-- The heartbeats, in thousands, left for the retry of a function that reads `size` declarations,
+under a finite budget of `budget` thousand: what is left of the budget, or, once that is spent and
+when `size` is less than that of every failed retry, what is left of the budget and its reserve, a
+third of it. What was spent is rounded down to a thousand. `none` when the retry does not run. -/
+def allowance? (retries : Retries) (budget size : Nat) : Option Nat :=
+  let spent := retries.spent / 1000
+  let limit := if spent < budget then budget
+    else if retries.failed?.all (size < ·) then budget + budget / 3
+    else 0
+  if spent < limit then some (limit - spent) else none
+
+/-- `retries` after one more, of a function that reads `size` declarations, which spent
+`heartbeats` and published the function or not. -/
+def add (retries : Retries) (size heartbeats : Nat) (published : Bool) : Retries :=
+  { retries with
+    spent := retries.spent + heartbeats
+    ran := retries.ran + 1
+    failed? := if published then retries.failed?
+      else some (retries.failed?.elim size (min size)) }
+
+/-- `retries` after one that did not run. -/
+def skip (retries : Retries) : Retries := { retries with skipped := retries.skipped + 1 }
+
+end Retries
+
+end CertiLeanCertify

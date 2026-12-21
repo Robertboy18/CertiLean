@@ -10,6 +10,7 @@ import CertiLeanCertify.Blockers
 import CertiLeanCertify.Claim
 import CertiLeanCertify.Controlled
 import CertiLeanCertify.Extern
+import CertiLeanCertify.PublicationRetries
 import CertiLeanCertify.Residual
 import CertiLeanCertify.Statement
 import CertiLeanCertify.TrustPolicy
@@ -66,21 +67,23 @@ steps of the second decision of a publication, and the attempts of a decision wi
 one allowance from its start: twice that limit, or less when less is left of the budget of
 heartbeats that the retries of publications of one module share (`--publication-budget <n>`, in
 thousands, default 6000000, 0 for no limit). A retry runs only while the module has spent less than
-the budget, a step of it starts only while it has spent less than its allowance, and it ends at the
-first check of heartbeats that finds the allowance spent. The allowance is therefore not a strict
-bound: a retry can go over it by the work of its last step up to that check, by the kernel's check
-of a declaration, which runs under its own limit (the option `maxHeartbeats`), and by up to two
-failed forms of a `kernel_eval` equation, each what was left of the allowance when the equation
-began plus its own work up to the check that stopped it, since the next form counts without them.
-The module goes over the budget by what its last retry goes over its allowance. One retry in `Init.Data.List.Basic` spent 421,478
-thousand against an allowance of 400,000. The standard error gets the heartbeats spent and the
-retries not run. The
-second verdict is kept only when it certifies (under `--timings`, the standard error gets `certify:
-<f> with the linked functions of other modules: <phase>: <reason>` when it rejects), and the JSON
-object of the function then lists the linked functions and constants in the field
-`linkedCallees` and its bridge
-comparison is `linked` (`BridgeComparison.linked`): its certificates are about the C file of the
-function with the bodies of the linked functions, which certify certifies as functions of that file,
+the budget, or from a reserve of a third of the budget once it is spent, when the function reads
+fewer declarations of the module than every function whose retry failed (`Retries.allowance?`). A
+step of a retry starts only while it has spent less than its allowance, and it ends at the first
+check of heartbeats that finds the allowance spent. The allowance is therefore not a strict bound: a
+retry can go over it by the work of its last step up to that check, by the kernel's check of a
+declaration, which runs under its own limit (the option `maxHeartbeats`), and by up to two failed
+forms of a `kernel_eval` equation, each what was left of the allowance when the equation began plus
+its own work up to the check that stopped it, since the next form counts without them. The module
+goes over the budget and its reserve by at most what its last retry goes over its allowance and less
+than a thousand heartbeats of rounding; what an earlier retry spent over its own comes out of the
+rest. One retry in `Init.Data.List.Basic` spent 421,478 thousand against an allowance of 400,000.
+The standard error gets the heartbeats spent and the retries not run. The second verdict is kept
+only when it certifies (under `--timings`, the standard error gets `certify: <f> with the linked
+functions of other modules: <phase>: <reason>` when it rejects), and the JSON object of the function
+then lists the linked functions and constants in the field `linkedCallees` and its bridge comparison
+is `linked` (`BridgeComparison.linked`): its certificates are about the C file of the function with
+the bodies of the linked functions, which certify certifies as functions of that file,
 as it does the functions of the module that the function calls. No check compares those bodies with
 the C code that the modules of the callees compiled (an `.olean` stores no impure body), so such a
 certificate says nothing about the object code of those modules.
@@ -362,16 +365,19 @@ structure Arguments where
   module documentation says. -/
   linkedHeartbeats : Nat := 200000
   /-- The heartbeats, in thousands, that the linked retries of the publications of certified
-  functions share in one module (`--publication-budget <n>`; 0 is no limit). A retry runs only
-  while the module has spent less, and all its steps share an allowance of at most what is left
-  (`Context.start`); a retry that is not run or that spends it keeps the function's first verdict.
-  The allowance is checked where Lean checks heartbeats, so a retry can go over it by the work of
-  its last step up to such a check, by the kernel's check of a declaration (under the option
-  `maxHeartbeats` alone) and by up to two failed forms of a `kernel_eval` equation, each what was
-  left when the equation began plus its own work up to the check that stopped it; the module goes
-  over the budget by what its last retry goes over its allowance. One retry over a push tree of 27
-  cells took about 350,000 (172 s); at that rate the default is about 3,000 s of one core, an
-  estimate and not a bound on time, plus that overrun. -/
+  functions share in one module (`--publication-budget <n>`; 0 is no limit). A retry runs only while
+  the module has spent less, or, for a function that reads fewer declarations of the module than
+  every one whose retry failed, from a reserve of a third of the budget (`Retries.allowance?`), and
+  all its steps share an allowance of at most what is left (`Context.start`); a retry that is not
+  run or that a limit stops leaves the function its first verdict. The allowance is checked where
+  Lean checks heartbeats, so a retry can go over it by the work of its last step up to such a check,
+  by the kernel's check of a declaration (under the option `maxHeartbeats` alone) and by up to two
+  failed forms of a `kernel_eval` equation, each what was left when the equation began plus its own
+  work up to the check that stopped it; the module goes over the budget and its reserve by at most
+  what its last retry goes over its allowance and less than a thousand heartbeats of rounding. One
+  retry over a push tree of 27 cells took about 350,000 (172 s); at that rate the default is about
+  3,000 s of one core and its reserve about 1,000 s more, an estimate and not a bound on time, plus
+  that overrun. -/
   publicationBudget : Nat := 6000000
 
 /-- Read the command line. -/
@@ -1546,9 +1552,8 @@ def run (arguments : Arguments) : IO UInt32 := do
       certifying := some (← batchGround context moduleEnv provenance certificates copied
         arguments.groundBatch arguments.timings plain env)
   let mut entries : Array Entry := #[]
-  -- The heartbeats that the linked publication retries of the module spent, and how many of them
-  -- ran and were not run (`publicationBudget`).
-  let publications ← IO.mkRef ((0, 0, 0) : Nat × Nat × Nat)
+  -- The linked publication retries of the module (`publicationBudget`).
+  let publications ← IO.mkRef ({} : Retries)
   for name in plain ++ named do
     -- Lean gives the anonymous name to a definition declared under a name that ends in `_hyg`.
     if name.isAnonymous then
@@ -1607,11 +1612,14 @@ def run (arguments : Arguments) : IO UInt32 := do
         | .rejected _ => false
         | .certified c => c.publicationHelper?.any (others.contains ·) ||
             c.publicationImports.any (others.contains ·)
-      let (spent, ran, skipped) ← publications.get
-      let left := arguments.publicationBudget - spent / 1000
-      let fits := arguments.publicationBudget == 0 || left > 0
+      let size ← if publication then
+          pure (← context.run moduleEnv (Compiler.LCNF.collectUsedDecls #[name])).1.1.size
+        else pure 0
+      let left? := (← publications.get).allowance? arguments.publicationBudget size
+      let left := left?.getD 0
+      let fits := arguments.publicationBudget == 0 || left?.isSome
       if publication && !fits then
-        publications.set (spent, ran, skipped + 1)
+        publications.modify (·.skip)
         if arguments.timings then
           IO.eprintln s!"certify: {name} keeps its first verdict: the publication budget is spent"
       let tryLink := match verdict with
@@ -1655,12 +1663,11 @@ def run (arguments : Arguments) : IO UInt32 := do
               let some reason ← decisionLimit? error | throw error
               if arguments.timings then IO.eprintln s!"certify: {name} linked retry reached a limit: {reason}"
               pure none
-          if publication then
-            let used := (← IO.getNumHeartbeats) - retryStarted
-            publications.modify fun (spent, ran, skipped) => (spent + used, ran + 1, skipped)
+          let used := (← IO.getNumHeartbeats) - retryStarted
           let accepted := second.filter fun (result, _) => match result with
             | .certified c => acceptLink c
             | .rejected _ => false
+          if publication then publications.modify (·.add size used accepted.isSome)
           match accepted with
           | some (result, linkedEnv) => pure (result, linkedEnv, ← linkedRef.get)
           | none =>
@@ -1870,7 +1877,7 @@ def run (arguments : Arguments) : IO UInt32 := do
           the module"
         costs := #[] } }
   entries := entries.qsort (nameLt ·.name ·.name)
-  let (spent, ran, skipped) ← publications.get
+  let { spent, ran, skipped, .. } ← publications.get
   if ran + skipped > 0 then
     IO.eprintln s!"certify: {arguments.module}: {ran} linked publication retries in \
       {spent / 1000} thousand heartbeats (budget {arguments.publicationBudget}), {skipped} not run"
