@@ -14,10 +14,14 @@ Changes made in this copy:
   closing examples proved with `native_decide`, are re-proved with their
   upstream statements by `omega`, `decide` and `grind`, using integer
   readings of counts added here;
+* the closing examples are not in this file but in `CertiLeanTest.RefCount`;
+* the upstream theorems `decRef_spec` and `frozen_shared_count_stays_shared`,
+  and the derived `DecidableEq` instance of `Op`, are left out;
 * some upstream `private` theorems are public;
 * `isExclusive`, a model of `lean_is_exclusive`, is added;
+* docstrings are added to some declarations;
 * `mvcgen` is kept as upstream writes it, so the deprecation linter for its
-  syntax (Lean 4.35 prefers the experimental `vcgen`) is turned off here.
+  syntax (Lean 4.37 deprecates `mvcgen` in favor of `vcgen`) is turned off here.
 -/
 import Std.Tactic.Do
 
@@ -70,11 +74,11 @@ The description above announces a last section that runs interleavings of the ha
 adjustment. The upstream file at {lit}`v4.35.0` has no such section: it ends with the section on
 sequences of adjustments and the examples.
 
-Every upstream definition and theorem is here under its upstream name and statement, and no proof
-uses {lit}`bv_decide` or {lit}`native_decide`. These keep their upstream proofs:
-{lit}`incRefHugeMt_id`, {lit}`incRefN_eq`, {lit}`decRef_spec`,
-{lit}`frozen_shared_count_stays_shared`, {lit}`toNatClampNeg_add`, {lit}`toNatClampNeg_toInt64`,
-{lit}`incRefN_spec_nat`, {lit}`tracks_step`, {lit}`run_spec` and {lit}`run_never_frees`. The others
+The upstream theorems {lit}`decRef_spec` and {lit}`frozen_shared_count_stays_shared` are left out,
+and {lit}`Op` does not derive {lit}`DecidableEq`. The other upstream definitions and theorems are
+here under their upstream names and statements, and no proof uses {lit}`bv_decide` or
+{lit}`native_decide`. These keep their upstream proofs: {lit}`incRefHugeMt_id`, {lit}`incRefN_eq`,
+{lit}`toNatClampNeg_add`, {lit}`toNatClampNeg_toInt64`, {lit}`incRefN_spec_nat`, {lit}`tracks_step`, {lit}`run_spec` and {lit}`run_never_frees`. The others
 read counts as integers ({lit}`toNat_toUInt32`, {lit}`toInt_refCount` and the lemmas next to them)
 and conclude with {lit}`omega`; the two loop proofs keep upstream's {lit}`mvcgen` invariants. The
 examples in {lit}`CertiLeanTest.RefCount` read their {name}`USize` amounts as numbers and then use {lit}`decide`.
@@ -94,9 +98,11 @@ abbrev LEAN_RC_INC_MAX : USize := 0x10000
 /-- {lit}`#define LEAN_RC_STUCK_ST (INT_MIN + (int)LEAN_RC_INC_MAX)` -/
 abbrev LEAN_RC_STUCK_ST : Int32 := Int32.minValue + LEAN_RC_INC_MAX.toUInt32.toInt32
 
+/-- {name}`LEAN_RC_INC_MAX` is {lit}`0x10000` as a natural number, on either word size. -/
 theorem toNat_LEAN_RC_INC_MAX : LEAN_RC_INC_MAX.toNat = 0x10000 := by
   cases System.Platform.numBits_eq <;> simp [LEAN_RC_INC_MAX, USize.toNat_ofNat, *]
 
+/-- {name}`LEAN_RC_INC_MAX` converted to {name}`UInt32` is {lit}`0x10000`. -/
 theorem toUInt32_LEAN_RC_INC_MAX : LEAN_RC_INC_MAX.toUInt32 = 0x10000 := by
   apply UInt32.toNat_inj.mp
   rw [USize.toNat_toUInt32, toNat_LEAN_RC_INC_MAX]
@@ -117,22 +123,29 @@ comparison or an adjustment of a count into a statement about {name}`Int` or {na
 {lit}`omega` decides.
 -/
 
+/-- {name}`LEAN_RC_STICKY` read as an integer is {lit}`-0x70000000`. -/
 theorem toInt_LEAN_RC_STICKY : LEAN_RC_STICKY.toInt = -0x70000000 := by decide
 
+/-- {name}`LEAN_RC_STICKY_DROP` read as an integer is {lit}`-0x60000000`. -/
 theorem toInt_LEAN_RC_STICKY_DROP : LEAN_RC_STICKY_DROP.toInt = -0x60000000 := by decide
 
+/-- {name}`LEAN_RC_STUCK_ST` read as an integer is {lit}`-0x7fff0000`. -/
 theorem toInt_LEAN_RC_STUCK_ST : LEAN_RC_STUCK_ST.toInt = -0x7fff0000 := by
   rw [LEAN_RC_STUCK_ST_eq]; decide
 
+/-- The unsigned reading of {name}`LEAN_RC_STICKY` is {lit}`0x90000000`. -/
 theorem toNat_toUInt32_LEAN_RC_STICKY : LEAN_RC_STICKY.toUInt32.toNat = 0x90000000 := by
   decide
 
+/-- The unsigned reading of {name}`LEAN_RC_STICKY_DROP` is {lit}`0xA0000000`. -/
 theorem toNat_toUInt32_LEAN_RC_STICKY_DROP :
     LEAN_RC_STICKY_DROP.toUInt32.toNat = 0xA0000000 := by
   decide
 
+/-- Two counts are equal exactly when their integer readings are. -/
 theorem toInt_eq_iff (a b : Int32) : a = b ↔ a.toInt = b.toInt := Int32.toInt_inj.symm
 
+/-- The count {lit}`-1` reads as the integer {lit}`-1`. -/
 theorem toInt_neg_one : (-1 : Int32).toInt = -1 := rfl
 
 /-- The unsigned reading of a count: its value, or its value plus {lit}`2^32` when negative. -/
@@ -195,28 +208,38 @@ theorem isUnstuckMt_unsigned (rc : Int32) :
     toNat_toUInt32_LEAN_RC_STICKY, Int32.toInt_zero]
   split at hn <;> omega
 
+/-- {name}`isMt` read as integers: the count is negative. -/
 theorem isMt_iff (rc : Int32) : isMt rc = true ↔ rc.toInt < 0 := by
   simp only [isMt, decide_eq_true_eq, Int32.lt_iff_toInt_lt, Int32.toInt_zero]
 
+/-- {name}`isSt` read as integers: the count is positive. -/
 theorem isSt_iff (rc : Int32) : isSt rc = true ↔ 0 < rc.toInt := by
   simp only [isSt, GT.gt, decide_eq_true_eq, Int32.lt_iff_toInt_lt, Int32.toInt_zero]
 
+/-- {name}`isStuck` read as integers: the count is at most {lit}`-0x70000000`. -/
 theorem isStuck_iff (rc : Int32) : isStuck rc = true ↔ rc.toInt ≤ -0x70000000 := by
   simp only [isStuck, decide_eq_true_eq, Int32.le_iff_toInt_le, toInt_LEAN_RC_STICKY]
 
+/-- {name}`isStuckSt` read as integers: the count is at most {lit}`-0x7fff0000`. -/
 theorem isStuckSt_iff (rc : Int32) : isStuckSt rc = true ↔ rc.toInt ≤ -0x7fff0000 := by
   simp only [isStuckSt, decide_eq_true_eq]
   rw [Int32.le_iff_toInt_le, toInt_LEAN_RC_STUCK_ST]
 
+/-- {name}`isPersistent` read as integers: the count is zero. -/
 theorem isPersistent_iff (rc : Int32) : isPersistent rc = true ↔ rc.toInt = 0 := by
   simp only [isPersistent, beq_iff_eq, toInt_eq_iff, Int32.toInt_zero]
 
+/-- {name}`isUnstuckMt` read as integers: the count lies strictly between {lit}`-0x70000000` and
+zero. -/
 theorem isUnstuckMt_iff (rc : Int32) :
     isUnstuckMt rc = true ↔ -0x70000000 < rc.toInt ∧ rc.toInt < 0 := by
   simp only [isUnstuckMt, Bool.and_eq_true, Bool.not_eq_true', isMt_iff]
   rw [Bool.eq_false_iff, ne_eq, isStuck_iff]
   omega
 
+/-- The unsigned comparison of {lit}`lean_is_unstuck_mt` read as integers: the unsigned reading of a
+count lies above that of {name}`LEAN_RC_STICKY` exactly when the count lies strictly between
+{lit}`-0x70000000` and zero. -/
 theorem gt_sticky_iff (rc : Int32) :
     rc.toUInt32 > LEAN_RC_STICKY.toUInt32 ↔ -0x70000000 < rc.toInt ∧ rc.toInt < 0 := by
   rw [← isUnstuckMt_iff, ← isUnstuckMt_unsigned]
@@ -230,6 +253,7 @@ theorem toInt_sub_chunk {rc : Int32} {c : USize} (hrc : -0x70000000 < rc.toInt)
   rw [Int32.toInt_sub, toInt_toInt32_toUInt32 c (by omega)]
   exact Int.bmod_eq_of_le (by omega) (by omega)
 
+/-- An amount at most {name}`LEAN_RC_INC_MAX` is at most {lit}`0x10000` as a natural number. -/
 theorem toNat_le_of_le_inc_max {c : USize} (h : c ≤ LEAN_RC_INC_MAX) : c.toNat ≤ 0x10000 := by
   rw [USize.le_iff_toNat_le, toNat_LEAN_RC_INC_MAX] at h
   exact h
@@ -445,6 +469,7 @@ abbrev incRefN (rc : Int32) (n : USize) : Int32 := Id.run do
     rc := rc - n.toUInt32.toInt32
   return rc
 
+/-- {name}`incRefN` as nested conditionals. -/
 theorem incRefN_eq (rc : Int32) (n : USize) :
     incRefN rc n =
       (if n > LEAN_RC_INC_MAX then incRefHugeN rc n
@@ -666,6 +691,7 @@ abbrev decRef (rc : Int32) : Option Int32 :=
   else if rc != 0 then decRefCold rc
   else some rc
 
+/-- {name}`isDropStopped` read as integers: the count is at most {lit}`-0x60000000`. -/
 theorem isDropStopped_iff (rc : Int32) : isDropStopped rc = true ↔ rc.toInt ≤ -0x60000000 := by
   simp only [isDropStopped, decide_eq_true_eq]
   rw [Int32.le_iff_toInt_le, toInt_LEAN_RC_STICKY_DROP]
@@ -807,6 +833,7 @@ theorem isNeverFreed_iff (rc : Int32) :
     decide_eq_true_eq, Int32.le_iff_toInt_le, toInt_LEAN_RC_STICKY_DROP, toInt_eq_iff,
     Int32.toInt_zero]
 
+/-- A nonzero count above {lit}`-0x60000000` is not in the never-freed range. -/
 theorem isNeverFreed_eq_false {rc : Int32} (h1 : rc.toInt ≠ 0) (h2 : -0x60000000 < rc.toInt) :
     isNeverFreed rc = false := by
   rw [Bool.eq_false_iff, ne_eq, isNeverFreed_iff]; omega
@@ -1181,11 +1208,15 @@ theorem toNat_ofNat_usize {k : Nat} (hk : k < 2 ^ 32) : (OfNat.ofNat k : USize).
   apply Nat.mod_eq_of_lt
   cases System.Platform.numBits_eq <;> simp_all <;> omega
 
+/-- A numeral amount below {lit}`2^32` converts to the same numeral in {name}`UInt32`, on either
+word size. -/
 theorem toUInt32_ofNat_usize {k : Nat} (hk : k < 2 ^ 32) :
     (OfNat.ofNat k : USize).toUInt32 = OfNat.ofNat k := by
   apply UInt32.toNat_inj.mp
   rw [USize.toNat_toUInt32, toNat_ofNat_usize hk, UInt32.toNat_ofNat, Nat.mod_eq_of_lt hk]
 
+/-- An increment by a numeral amount of at most {lit}`0x10000` takes the inline path of
+{name}`incRefN`, with the amount as a {name}`UInt32` numeral. -/
 theorem incRefN_ofNat (rc : Int32) {k : Nat} (hk : k ≤ 0x10000) :
     incRefN rc (OfNat.ofNat k) =
       if isSt rc then rc + (OfNat.ofNat k : UInt32).toInt32

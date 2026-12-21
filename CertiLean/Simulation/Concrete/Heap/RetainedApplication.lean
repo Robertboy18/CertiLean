@@ -6,6 +6,33 @@ Authors: Robert Joseph George
 import CertiLean.Simulation.Concrete.Heap.CountedMemberStep
 import CertiLean.Simulation.Concrete.Heap.IntBuilderCall
 
+/-!
+# The call of a numeric module member followed by retained fields
+
+`IntBuilder.continuation temp body` is `body`, preceded by the checked release `dec y` when
+`temp = some y`.
+
+`BodyModule.retainedPresentApplication` proves `LocatedRecursiveWith` for
+`.let declaration (IntBuilder.continuation temp body)` at the precondition
+`IntBuilder.Before temp drops (fields.length + fields.length)`, with the frame, joins, source
+result and result relation of the premise `nextRecursive` for the suffix `next`. The `let` is a
+call that passes `BodyModule.checkPresentCallAt` with a `CountedLetCall` certificate from
+`IntBuilder.Before` to `IntBuilder.After` (`site`), and `Retaining.split?` splits `body` into the
+retained fields `fields` and `next`. The other premises: the program is the certified one at
+the LP64 target, `primitives` has the decrement and delete of `base`, the calls refine
+(`entries`) and the root memory is warm (`rootWarm`), the fields pass `Retaining.check` and `body`
+passes `checkAtWith`, the optional release and the holes of `next` are `CalleeBodyReadyWith`, and
+the invariant `extra` meets `ties`, `TieKeeps`, `DropsKeeps` and `KeepsLetAssign`. The room
+covers two increments per field, one in the builder and one when the field is retained. The proof
+composes `BodyModule.countedPresentStep` for the call, `CalleeBodyReadyWith.countedDropStep` for
+the optional release, and `BodyModule.retainedFieldsOnDropsWithBase` with
+`LocatedRecursiveWith.withCountsOfFit` for the fields.
+
+`BodyModule.retainedApplication` is the same rule at the premise `BodyModule.checkMemberCall`,
+which adds to `checkPresentCallAt` that the caller is a declaration of `P` and that the called
+name is not the caller's name.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean

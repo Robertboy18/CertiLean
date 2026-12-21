@@ -10,7 +10,7 @@ import Lean.Setup
 # `Name.toString` on plain names, in the kernel
 
 The C file header written by Lean's emitter prints the module name and every
-import with `toString`. Lean 4.35's `Name.toString` decides for each string
+import with `toString`. Lean 4.37's `Name.toString` decides for each string
 component whether to escape it with `«»`. That decision calls the `partial`
 function `needsNoEscapeAsciiRest`, and the escape flag itself depends on the
 opaque `String.Internal.contains`, so the kernel cannot evaluate `toString` on a
@@ -42,6 +42,11 @@ def plain : Name → Bool
   | .str parent s => plain parent && plainPart s
   | .num parent _ => plain parent
 
+/--
+For a `plainPart` component `s`, `Name.escapePart s` (with `force := false`) returns `s`
+unescaped: the second disjunct of `needsNoEscape` holds, whatever the partial
+`needsNoEscapeAsciiRest` returns.
+-/
 theorem escapePart_eq {s : String} (part : plainPart s = true) :
     Name.escapePart s = some s := by
   simp only [plainPart, Bool.and_eq_true, decide_eq_true_eq] at part

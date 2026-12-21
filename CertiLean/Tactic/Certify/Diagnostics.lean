@@ -488,6 +488,16 @@ def contractCallee? : Code .impure → Option Name
     | _ => none
   | _ => none
 
+/-- Whether a body has a `let` that `contractCallee?` names (a comparison of the contract registry,
+an `ofNat`, `ofInt` or `ofBitVec` extern, or another constant with the C function of one of them),
+in its spine (through count steps and scalar setters) or in an arm of one of its `cases` blocks. -/
+partial def callsRegistry : Code .impure → Bool
+  | code@(.let _ next) => (contractCallee? code).isSome || callsRegistry next
+  | .cases cases => cases.alts.any fun alternative => callsRegistry alternative.getCode
+  | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ | .sset _ _ _ _ _ next _ | .uset _ _ _ next _ =>
+      callsRegistry next
+  | _ => false
+
 /--
 The reason for the holes `holes` of the body search when each calls a comparison of the
 contract registry or an `ofNat` or `ofInt` extern, in a body that the contract route does not

@@ -8,6 +8,19 @@ import CertiLean.Tactic.Certify.ByteIndexProof
 import CertiLean.Tactic.Certify.HeaderRoute
 import CertiLean.Source.Claim.TotalNat
 
+/-!
+# The byte-enumeration index route of `certify`
+
+For the constructor index `spec` of a closed fieldless enumeration passed as a byte, implemented by
+`root` (taken in `Tactic.Certify.Declaration` when the other routes reject the root and its body
+does not box the index), `byteIndexRoute` adds the theorems of `addByteIndexReturns` under
+`spec.certified` and `spec.certified.total`, the level-(3) claim at every runtime on the
+represented inputs with a tagged `Nat` output (`Source.Claim.totalCorrect_of_byteIndexReturns`).
+Its principal claim is `spec.certified.refines`, under `Source.Model.ByteTagSound`.
+`byteIndexRecordRoute` adds only the recording constants and `refines` (`addByteIndexRefines`),
+with no claim about the Lean function of the same name.
+-/
+
 namespace CertiLean.Tactic.Certify
 
 open Lean Meta CertiLean.EndToEnd

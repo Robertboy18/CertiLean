@@ -67,14 +67,14 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- The owned call node of a callee that is one `cases` block and its arguments after the section
 parameters (`values`, those of `ClosureOwnedBodyReady.papCallNodeCases`): when `refinesAt?` is
-some, `ClosureOwnedBodyReady.papCallNodeCasesAt` with the last index `after` after the room and
-`refinesAt` after `refines`. -/
+some, `ClosureOwnedBodyReady.papCallNodeCasesAt` with the last index `after` after the borrowed
+locals and `refinesAt` after `refines`. -/
 def casesNode {β : Type} (after : β) (refinesAt? : Option β) (values : Array β) :
     Name × Array β :=
   match refinesAt? with
   | some refinesAt => (``ClosureOwnedBodyReady.papCallNodeCasesAt,
-    (values.extract 0 8).push after ++ (values.extract 8 9).push refinesAt ++
-      values.extract 9 values.size)
+    (values.extract 0 7).push after ++ (values.extract 7 8).push refinesAt ++
+      values.extract 8 values.size)
   | none => (``ClosureOwnedBodyReady.papCallNodeCases, values)
 
 /-- The owned call node of a callee whose body is a tree of `cases` blocks and its arguments after
@@ -86,21 +86,21 @@ def pathsNode {β : Type} (after : β) (refinesAt? : Option β) (tags : β) (val
     Name × Array β :=
   match refinesAt? with
   | some refinesAt => (``ClosureOwnedBodyReady.papCallNodeTaggedAt,
-    ((values.extract 0 7).push after ++ (values.extract 8 9).push refinesAt ++
-      values.extract 9 17 ++ values.extract 18 22 ++ values.extract 23 24).push tags)
+    ((values.extract 0 6).push after ++ (values.extract 7 8).push refinesAt ++
+      values.extract 8 15 ++ values.extract 16 19 ++ values.extract 20 21).push tags)
   | none => (``ClosureOwnedBodyReady.papCallNodePaths, values)
 
 /-- The owned call node with pointers of a callee with partial applications and its arguments
 after the section parameters, from those of `ClosureOwnedBodyReady.papCallNode` (`values`): when
 `refinesAt?` is some, `ClosureOwnedBodyReady.papCallNodeTaggedAt` at no tagged parameter
-(`untagged`), with the last index `after` after the room, `refinesAt` after `refines`, and the
-premises `notPrimitive` and `tags` last. -/
+(`untagged`), with the last index `after` after the borrowed locals, `refinesAt` after `refines`,
+and the premises `notPrimitive` and `tags` last. -/
 def papNode {β : Type} (after : β) (refinesAt? : Option β) (untagged notPrimitive tags : β)
     (values : Array β) : Name × Array β :=
   match refinesAt? with
   | some refinesAt => (``ClosureOwnedBodyReady.papCallNodeTaggedAt,
-    (values.extract 0 7).push after ++ (values.extract 7 8).push refinesAt ++
-      (values.extract 8 11).push untagged ++ values.extract 11 19 ++ #[notPrimitive, tags])
+    (values.extract 0 6).push after ++ (values.extract 6 7).push refinesAt ++
+      (values.extract 7 10).push untagged ++ values.extract 10 16 ++ #[notPrimitive, tags])
   | none => (``ClosureOwnedBodyReady.papCallNode, values)
 
 /-- The selection `fun _ => false` of no parameter, at its type `type`. -/
@@ -204,8 +204,8 @@ def casesAt (after proof : Expr) : MetaM Expr := do
   reindex after (unfoldCases (← getEnv) proof)
 
 /-- `ClosureCasesReadyWith … applies … code` of the certificate `proof` of `ClosureOwnedBodyReady`
-at the section parameters `parameters` and the indices `indices` (owned, borrowed, room, tagged,
-shared, code): `ClosureCasesReadyWith.owned` at the default last index, or when `pointed`
+at the section parameters `parameters` and the indices `indices` (owned, borrowed, tagged, shared,
+code): `ClosureCasesReadyWith.owned` at the default last index, or when `pointed`
 `ClosureCasesReadyOn.owned` at the last index `after` (no kinded local, no tail, no spine, no
 contract function) of `proof` at `after` (`reindex`). When `cases`, `proof` is the certificate of a
 `cases` block, `ClosureCasesReadyWith.objectCases`, itself, or when `pointed` the same at `after`
@@ -243,14 +243,14 @@ def withRefinesAt {β : Type} (type? : Option Expr) (k : Option Expr → Term.Te
 
 /-- The arguments of `ClosureOwnedBodyReady.ofCheckCall` after the section parameters
 (`values`), as those of `ClosureOwnedBodyReady.ofCheckCallAt` when `refinesAt?` is some: the
-last index `after` after the room, `refinesAt` after `refines` and `callerBase` (by `reflexive`)
-after `baseContext_eq`. -/
+last index `after` after the borrowed locals, `refinesAt` after `refines` and `callerBase` (by
+`reflexive`) after `baseContext_eq`. -/
 def pointedValues {β : Type} (after : β) (refinesAt? : Option β) (reflexive : β)
     (values : Array β) : Array β :=
   match refinesAt? with
   | some refinesAt =>
-    (values.extract 0 11).push after ++ (values.extract 11 14).push refinesAt ++
-      (values.extract 14 20).push reflexive ++ values.extract 20 values.size
+    (values.extract 0 10).push after ++ (values.extract 10 13).push refinesAt ++
+      (values.extract 13 18).push reflexive ++ values.extract 18 values.size
   | none => values
 
 /-- The last index `fun callee => PointedClosureRelation program runtime callee.directContext` of

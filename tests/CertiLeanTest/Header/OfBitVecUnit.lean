@@ -31,7 +31,7 @@ The LP64 header declares `lean_dec` external.
 
 These tests cover the one example `identity` and the LP64 configuration.
 
-Scope: the OfBitVec development models lean.h:2156's sequence (the borrowed conversion, then
+Scope: the OfBitVec development models lean.h:2254's sequence (the borrowed conversion, then
 `lean_dec`, then the scalar) and restricts itself to tagged inputs below `2^63`, with no claim for
 the heap-backed decrement case. The last tests check, by the interpreter, which definitions the
 lowering (`ToClight.headerDefinitions`) adds for a unit that declares `lean_uint8_of_nat_mk`.

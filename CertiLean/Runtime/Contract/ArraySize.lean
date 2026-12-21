@@ -9,7 +9,7 @@ import CertiLean.Source.Claim.ArrayRep
 /-!
 # The contract of `lean_array_get_size`
 
-`Array.size` is `lean_array_get_size` (lean.h:1058-1060), a static inline function of `lean.h`
+`Array.size` is `lean_array_get_size` (lean.h:1086-1088), a static inline function of `lean.h`
 whose body the LP64 header does not hold, so a program that calls it through its prototype calls
 an external. This module states its calls as a contract, in the style of `Contract.Entry`: on a
 pointer to an array object whose size is below the bound of the scalar objects, the call leaves
@@ -23,7 +23,7 @@ the memory unchanged and returns the scalar object of the size (`lean_box(m_size
 * The contract row of `arraySizeEntry` for `Array.size` (`@[contract_row]`), from which the table
   of the `Array` calls is generated.
 * `ArrayUsize`, `arrayUsizeEntry`, `arrayUsizeModel`, `arrayUsize_model`: the same for
-  `size_t lean_array_size(b_lean_obj_arg a)` (lean.h:1012), the unboxed size behind `Array.usize`,
+  `size_t lean_array_size(b_lean_obj_arg a)` (lean.h:1040), the unboxed size behind `Array.usize`,
   whose result is `m_size` itself; its contract row is for `Array.usize`.
 -/
 

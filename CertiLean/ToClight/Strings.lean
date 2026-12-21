@@ -150,8 +150,8 @@ theorem registerString_result_mem
     (value, identifier) ∈ finalState.stringTable.entries := by
   rw [registerString, Utf8.beq_eq] at lowered
   -- The predicate names the instance of `registerString`'s comparison after `Utf8.beq_eq`, `instBEqOfDecidableEq`
-  -- over `instDecidableEqString`: `==` on strings would name `String.instLinearOrderPackage` at Lean 4.36, and
-  -- `of_decide_eq_true` below needs no `LawfulBEq String` instance (Lean 4.36 derives that one from the same package).
+  -- over `instDecidableEqString`: `==` on strings would name `String.instLinearOrderPackage` at Lean 4.37, and
+  -- `of_decide_eq_true` below needs no `LawfulBEq String` instance (Lean 4.37 derives that one from the same package).
   cases hfind :
       initialState.stringTable.entries.find?
         (fun entry => @BEq.beq String instBEqOfDecidableEq entry.1 value) with

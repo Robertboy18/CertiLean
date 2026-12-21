@@ -70,6 +70,29 @@ theorem forwardedSpines.sound {primitives : CertiLean.Runtime.Primitives}
     refine ⟨(p, .fvar x), zipped, ?_⟩
     exact List.mem_filterMap.mpr ⟨(p.fvarId, indices), selected, by simp⟩
 
+/-- Spine values at the requirements pulled back to the wrapper's parameters supply the callee
+spines after the scalar writes and the argument permutation, for either kind of wrapper. -/
+theorem forwardedSpines.of_parameters {prim : CertiLean.Runtime.Primitives}
+    {init : ForwardScalars} {params targets : List (Param .impure)}
+    {args : Array (Arg .impure)} {spines : List (FVarId × List Nat)}
+    {state entry : CertiLean.Runtime.State} {arguments forwarded : List CertiLean.Runtime.Value}
+    (checked : (decide (params.map fun p => p.fvarId.name).Nodup && init.bounded) = true)
+    (spined : ParametersSpines (forwardedSpines targets args.toList spines) state params arguments)
+    (bound : bindParams (CertiLean.Runtime.model prim) params arguments
+      (Source.Model.enter state) = some entry)
+    (evaluated : Source.Readback.evalArgs? (CertiLean.Runtime.model prim) (init.frame entry)
+      args.toList = some forwarded) :
+    ParametersSpines spines state targets forwarded := by
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at checked
+  obtain ⟨nodup, fits⟩ := checked
+  have holds := LocalsSpines.of_bindParams (primitives := prim)
+    (start := Source.Model.enter state) nodup (fun _ _ _ _ => rfl) spined rfl bound
+  have forwardedHolds := forwardedSpines.sound (ForwardScalars.localsSpines fits holds)
+    (Source.Readback.evalArgs?_sound evaluated)
+  intro p v pair indices selected
+  exact (forwardedHolds p v pair indices selected).of_heap_eq
+    (((init.heap_next entry).1.trans (CertiLean.Runtime.State.heap_next_of_bindParams bound).1).symm)
+
 /-- A checked input layout supplies the callee spines after the scalar
 writes and the argument permutation, for either kind of wrapper. -/
 theorem forwardedSpines.of_layout {prim : CertiLean.Runtime.Primitives}
@@ -86,18 +109,9 @@ theorem forwardedSpines.of_layout {prim : CertiLean.Runtime.Primitives}
       (Source.Model.enter (CertiLean.Runtime.ArgumentTree.layoutAll start trees).1) = some entry)
     (evaluated : Source.Readback.evalArgs? (CertiLean.Runtime.model prim) (init.frame entry)
       args.toList = some forwarded) :
-    ParametersSpines spines (CertiLean.Runtime.ArgumentTree.layoutAll start trees).1 targets forwarded := by
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at checked
-  obtain ⟨nodup, fits⟩ := checked
-  have initial := CertiLean.Runtime.ArgumentTree.parametersSpines shape start
-  have holds := LocalsSpines.of_bindParams (primitives := prim)
-    (start := Source.Model.enter (CertiLean.Runtime.ArgumentTree.layoutAll start trees).1)
-    nodup (fun _ _ _ _ => rfl) initial rfl bound
-  have spined := forwardedSpines.sound (ForwardScalars.localsSpines fits holds)
-    (Source.Readback.evalArgs?_sound evaluated)
-  intro p v pair indices selected
-  exact (spined p v pair indices selected).of_heap_eq
-    (((init.heap_next entry).1.trans (CertiLean.Runtime.State.heap_next_of_bindParams bound).1).symm)
+    ParametersSpines spines (CertiLean.Runtime.ArgumentTree.layoutAll start trees).1 targets forwarded :=
+  forwardedSpines.of_parameters checked
+    (CertiLean.Runtime.ArgumentTree.parametersSpines shape start) bound evaluated
 
 /-- The wrapper accepts shape evidence on the input trees in caller order.
 The static map from callee positions to locals allows permutations and repeated

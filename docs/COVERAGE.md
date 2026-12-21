@@ -134,6 +134,8 @@ produced `f.certified.refines_published_chain` for all 178. Each theorem passed 
 three-axiom check and the claim reporter listed no remaining warm-cell premise.
 These checks start at initial memory and cover publication and the final read.
 They exclude lock acquisition. This sample overlaps the census and leaves its totals unchanged.
+certify also orders initializers whose dependencies form a graph rather than one chain (each after the cells it
+reads); such readers are not in this sample.
 
 ## Reproduce the count
 
@@ -183,39 +185,66 @@ in the pinned runtime. Evaluating `mixHash 1 1` gives `3904241366544532200`, whe
 `3`. That evaluation is a diagnostic only. The [current suite](../tests/CertiLeanTest/Decide)
 also checks which theorems the generated proofs use. This comparison contributes no rows to the Init and Std census.
 
-A separate check used 124 single-line examples of the form `example : … := by native_decide`
+A separate check used the 124 single-line examples of the form `example : … := by native_decide`
 from seven [Lean 4.37.0 test files](https://github.com/leanprover/lean4/tree/8ace68f13a4e75a6379035dc8cb6366221ca8c1d/tests/elab).
-Each proposition ran in isolation with ordinary `certified_decide`, a 500,000 heartbeat budget
-and a recursion depth limit of 4,000. A pass required successful elaboration and an axiom check
-allowing only `propext`, `Classical.choice` and `Quot.sound`.
+[`audit/decide`](../audit/decide/README.md) holds the goals and the runner. Each goal ran in a
+Lean process of its own with ordinary `certified_decide`, at the default maxHeartbeats 200000
+and a recursion depth limit of 4,000. A goal counts as proved when Lean reports no error and the
+theorem depends on no axiom other than `propext`, `Classical.choice` and `Quot.sound`. The route
+is read from the proof term. The [result table](../audit/decide/results.md) is written by the
+runner.
 
-| Upstream file | Proved | Total |
-| --- | ---: | ---: |
-| `rangePolymorphic` | 75 | 75 |
-| `sint_conversions` | 20 | 20 |
-| `array_isEqvAux` | 11 | 11 |
-| `1985` | 0 | 8 |
-| `trivial_uint`, `string_slice`, `11773` | 10 | 10 |
-| **Total** | **116** | **124** |
+| Upstream file | Goals | Proved | Run route | Kernel route | Heartbeat limit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `rangePolymorphic` | 75 | 49 | 0 | 49 | 26 |
+| `sint_conversions` | 20 | 20 | 12 | 8 | 0 |
+| `array_isEqvAux` | 11 | 11 | 0 | 11 | 0 |
+| `1985` | 8 | 0 (impossible) | 0 | 0 | 0 |
+| `trivial_uint`, `string_slice`, `11773` | 10 | 10 | 4 | 6 | 0 |
+| **Total** | **124** | **90** | **16** | **74** | **26** |
 
-[Checked simplification](../CertiLean/Tactic/Decide/Fusion.lean) accounts for four gains.
-Three decisions use a range's size in place of the length of its list. A fourth uses
+The 26 range goals at the heartbeat limit are labeled as such in the corpus, with the first line
+of Lean's error: 23 reach the proof checking limit and three time out in `isDefEq`. At
+maxHeartbeats 500000, `certified_decide` proves each of them on the kernel route.
+
+On the run route, `certify` proves the decision function correct for every input, and the
+kernel checks one run of its C function on the literals of the goal. The kernel does not
+evaluate `decide p`. Of the 74 goals on the kernel route, 30 have no literal of `UInt8` to
+`UInt64` or `Int8` to `Int64`. They use `Nat` or `Int` numbers, strings, unbounded ranges, named
+bounds such as `Int16.maxValue`, or `USize` and `ISize`, whose width Lean leaves to the
+platform. The other 44 have such literals, but their decision
+function has no level-3 certificate yet. For example, the ranges build a closure, the `ISize`
+conversions call `ISize.ofNat`, and the `ByteArray` fold allocates an array.
+`certified_decide +verbose` gives the reason for each goal.
+
+Three of the proofs depend on [checked simplification](../CertiLean/Tactic/Decide/Fusion.lean).
+Two decisions use a range's size in place of the length of its list. A third uses
 `ReflBEq` to prove that an array compares equal to itself without building a million
 elements. Lean checks that both decision procedures return the same Boolean. The
-Clight certificates cover the simplified program.
+Clight certificates cover the simplified program. The `Int8` range-size goal,
+`(*...* : Std.Rii Int8).toList.length = 256`, reaches the heartbeat limit.
 
-All eight open goals involve JSON. The six parser goals exhausted 500,000
-heartbeats. The two printing goals encountered 517 consecutive `let` bindings
-in the escape table, above the checker's limit of 300. There is also a separate
-source obligation. Reduction reaches the opaque function `Lean.Json.Parser.anyCore`
-for parsing and `Std.Format.be` for printing. A replay of compiled code alone
-would leave that obligation open.
+**The eight `1985` goals are impossible to verify in stock Lean.** `Json.parse` runs the
+partial definition `Lean.Json.Parser.anyCore`, and `Json.pretty` runs the partial definition
+`Std.Format.be`. Lean 4.37 compiles a partial definition, but the kernel sees an opaque
+constant with no unfolding equation. No proof in stock Lean determines its result. For each
+goal, `certified_decide` reports the partial definition, and the runner checks these
+goals as expected failures. [A proposed change to the Lean sources](../contrib/lean-4.37-json/README.md)
+gives the kernel equations for these functions. With that change, `decide +kernel` proves
+the eight goals.
 
 The sample is weighted toward ranges and gives no estimate of success across
 all Lean libraries.
 
 The [tactic](../CertiLean/Tactic/Decide.lean) disables closed-term extraction for the Boolean root.
-It can recompile imported bodies from stored mono declarations. It checks signatures. The claim
+It can recompile imported bodies and constants from stored mono declarations. It checks signatures.
+A recompiled declaration (a function, a constant, or a closed term of either) is a static value
+in this file only when it is one in its own module's C. Lean makes a declaration static only when
+the static values it reads were compiled before it in the same module, and no module records which
+values are static. So before a linked function the linker compiles only constants of the
+function's own module, and it refuses a link when one of its declarations would be static here
+while reading a static value of another module. A refused link is a link failure. The converse
+is not checked: a declaration that is static in its module can be a once cell here. The claim
 concerns the recompiled bodies in this file, with no comparison to another module's binary.
 
 - The [closure route](../CertiLean/Tactic/Certify/ClosureRoute.lean) follows branches on a receiver's
@@ -238,18 +267,20 @@ concerns the recompiled bodies in this file, with no comparison to another modul
   to eight layers deep. The checker can [mark](../CertiLean/EndToEnd/ReplayMark.lean)
   freshly allocated constructors, including shared fields, before publishing the result.
 
-The default `certified.replayFuel` is 4,096. Each outer replay round checks one
+A checked run has 4,096 outer replay rounds by default. Each round checks one
 transition together with up to three steps for returning to the caller and entering
 the next statement. [The expansion proof](../CertiLean/EndToEnd/Replay.lean)
 bounds the underlying run by four transitions per round. Conversely,
 `Replay.rounds_complete` proves that every successful run of the single-step
 checker succeeds with the same number of rounds and the same result.
-Nested runtime applications and worklists keep their original fuel value. Direct users of `Replay.check` count
-individual Clight transitions.
+Nested runtime applications and worklists have a separate budget, also 4,096 by default.
+Direct users of `Replay.check` count individual Clight transitions.
 
-For a longer execution, put `set_option certified.replayFuel 8192 in` before the theorem.
-For a larger call graph, `set_option certified.linkLimit 128 in` raises the default of 64
-import attempts. Increasing either limit still requires a proof of every executed step.
+For a longer execution, write `certified_decide (rounds := 8192)`, and `(runtime := n)` for
+the budget of the runtime handlers. For a larger call graph, `(links := 128)` raises the
+default of 64 linked functions of other modules. `set_option certified.replayFuel`,
+`certified.runtimeFuel` and `certified.linkLimit` change the defaults. Increasing a limit
+still requires a proof of every executed step.
 When a body check leaves a hole, the tactic tries replay before certifying callees individually
 for the error message.
 

@@ -37,6 +37,8 @@ def HeapObject.initialClosure
   }
   payload := .closure function arity fixedArgs
 
+/-- The initial closure is valid under any `limits` when it has fewer fixed arguments than its
+arity and every fixed argument is an object value. -/
 theorem HeapObject.initialClosure_valid
     (function : Name) (arity : Nat) (fixedArgs : List Value)
     (harity : fixedArgs.length < arity)
@@ -52,6 +54,7 @@ def State.allocateClosure
     State × Value :=
   state.allocate (HeapObject.initialClosure function arity fixedArgs)
 
+/-- After `State.allocateClosure`, the old `state.next` holds the initial closure. -/
 @[simp]
 theorem State.allocateClosure_lookup
     (state : State) (function : Name) (arity : Nat)
@@ -76,12 +79,14 @@ structure PartialApplication
   argumentsObjectValues :
     allObjectValues fixedArgs
 
+/-- The state after a partial application is the state of `State.allocateClosure`. -/
 theorem PartialApplication.state_eq
     (application :
       PartialApplication function arity fixedArgs state state' result) :
     state' = (state.allocateClosure function arity fixedArgs).1 := by
   exact congrArg Prod.fst application.allocation.symm
 
+/-- The result of a partial application is the heap address `state.next` of the new closure. -/
 theorem PartialApplication.result_eq
     (application :
       PartialApplication function arity fixedArgs state state' result) :

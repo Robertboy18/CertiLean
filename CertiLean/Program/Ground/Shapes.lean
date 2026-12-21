@@ -275,6 +275,9 @@ theorem shapeTable_getElem? (items : List Surface.ExternalItem) (position : Nat)
       | _ => none := by
   simp only [shapeTable, List.getElem?_map]
 
+/-- If decoding a word with `GroundValue.ofField? valueOf` agrees with decoding its shape word
+(`ShapeWord.ofWord items`) with `ShapeWord.value? valueAt`, for every word, then the two decodings of a list of words
+agree. -/
 theorem mapM_map_ofWord {items : List Surface.ExternalItem} {valueOf : String → Option GroundValue}
     {valueAt : Nat → Option GroundValue}
     (agrees : ∀ word, GroundValue.ofField? valueOf word =

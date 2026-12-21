@@ -7,6 +7,19 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Evaluation.WordAllocation
 import CertiLean.Simulation.Concrete.State
 
+/-! # Relating the allocated natural to the source
+
+`GeneratedFunctionStateRelation.allocateMPZAtLast` extends a generated function state relation by
+pairing a fresh source MPZ object with the last valid block of a later memory, when that memory
+preserves the existing blocks and the block lies at or above the old frontier. With it,
+`largeWordRelatedReturn` shows, for a recording linked with the 64-bit `clight1` configuration
+whose file demands the word boundary, at a runtime that includes `WordNatRuntimeLayer.Call`, for a
+word at or above `2 ^ 63` and from a source state and a memory related by
+`GeneratedFunctionStateRelation`, that the source evaluation of the literal and the 8-step run of
+the linked wrapper end in an extended world where the states stay related and the returned
+pointer is related to the source value.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation
 
 open CertiLean.EmitC
@@ -31,36 +44,3 @@ theorem allocateMPZAtLast {ids : ProjectionHeaderClight.Identifiers} {composites
   exact ⟨middle.extend, extension.trans middle.extend_extends, paired, result⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime.GeneratedFunctionStateRelation
-
-namespace CertiLean.EndToEnd.Config.WordLinked
-
-open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete CertiLean.EmitC Concrete.Laws
-
-local notation "ctx" => LP64ClightContext.context
-local notation "wordBody" => UIntHeaderClight.uint64ToNatFunction LP64ClightContext.sourceIdentifier
-
-/-- At the explicit word allocator, the source literal and the actual linked wrapper return related pointers. -/
-theorem largeWordRelatedReturn {initializers : List String} {main : Clight.Ident} {e : Evaluation} {r : Recording}
-    (linked : WordLinked (Config.mk ctx rfl HeaderStage.clight1 initializers main) e)
-    (valid : e.Valid (Config.mk ctx rfl HeaderStage.clight1 initializers main) r)
-    (needed : WordBoundary.demanded (e.fileUnit (Config.mk ctx rfl HeaderStage.clight1 initializers main)) = true)
-    (runtime : Concrete.Runtime.Interface) (allocator : Concrete.Runtime.Includes Concrete.Runtime.WordNatRuntimeLayer.Call runtime)
-    {word : UInt64} (large : 2 ^ 63 ≤ word.toNat) (memory : Memory.State)
-    (continuation : ClightSemantics.Continuation (clightModel linked.program runtime))
-    {ids : ProjectionHeaderClight.Identifiers} {locals : ClightSemantics.LocalEnvironmentData Block}
-    {world : Concrete.Runtime.BlockAllocation} {source : CertiLean.Runtime.State}
-    (relation : Concrete.Runtime.GeneratedFunctionStateRelation ids linked.program.composites locals world source memory) :
-    ∃ block finalMemory later evaluated sourceValue,
-      CertiLean.Runtime.LiteralEvaluation RuntimeLimits.lean64 (.nat word.toNat) source evaluated sourceValue ∧
-      ClightSemantics.Steps (clightModel linked.program runtime) (Clight1FunctionEntry linked.program runtime)
-        (.calling (.internal wordBody) [.long word] continuation memory) (List.replicate 8 runtime.emptyTrace)
-        (.returning (.pointer block Offset.zero) continuation.callContinuation finalMemory) ∧
-      memory.PreservesExistingBlocks finalMemory ∧ world.Extends later ∧
-      Concrete.Runtime.GeneratedFunctionStateRelation ids linked.program.composites locals later evaluated finalMemory ∧
-      later.ValueRelation sourceValue (.pointer block Offset.zero) := by
-  obtain ⟨block, finalMemory, run, preserved, bound, newValid, last⟩ :=
-    linked.largeWordReturns valid needed runtime allocator large memory continuation
-  obtain ⟨later, ext, paired, value⟩ := relation.allocateMPZAtLast word.toNat preserved bound newValid last
-  exact ⟨block, finalMemory, later, _, _, .natMPZ large, run, preserved, ext, paired, value⟩
-
-end CertiLean.EndToEnd.Config.WordLinked

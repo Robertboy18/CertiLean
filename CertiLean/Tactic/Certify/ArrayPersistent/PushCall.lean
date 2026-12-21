@@ -47,7 +47,7 @@ def primitives (stored : Name → Option SourceValue) (a : SourceAddress) (cap :
 variable {stored : Name → Option SourceValue} {a : SourceAddress} {cap : Nat} {vs : List SourceValue}
   {name : Name} {args : List SourceValue} {s t : CertiLean.Runtime.State} {r : SourceValue}
   {program : CheckedProgram} {runtime : Runtime.Interface} {ghost : MpzGhost}
-  {ids : ProjectionHeaderClight.Identifiers}
+  {ids : ProjectionHeaderClight.Identifiers} {e : Entry}
 
 /-- A stored read returns its designated value and leaves the source state unchanged. -/
 theorem Step.reads (step : Step stored a cap vs name args s t r)
@@ -72,7 +72,7 @@ theorem Step.call (includes : ContractLayer.IncludesOf [arrayPushCopyEntry] runt
     {P : List (Decl .impure)} (outside : ∀ d ∈ P, d.name ≠ ``Array.push)
     {types : List Clight.CType} :
     (∀ i, t.read i = s.read i) ∧
-    FundefCallRunWith (Before a cap vs) After program runtime ids
+    FundefCallRunWith (Before e a cap vs) (After e) program runtime ids
       (ArrayCall.callee .push) types (ModuleResultTyped P ``Array.push)
       (presentBy [true, false, false] args) s t r := by
   cases step with
@@ -92,7 +92,8 @@ theorem Step.call (includes : ContractLayer.IncludesOf [arrayPushCopyEntry] runt
       (before.image relation).push relation before.counts valid all object word fits
     have external := includes.call (.entry (List.mem_singleton_self _) rfl rfl run)
     exact ⟨_, n, next, _, .cons (.externalFunction external) (.single .returnState), ext,
-      frame.preservesReservedBlocks valid, post.relation, ⟨post.counts, post.kinds⟩, value,
+      frame.preservesReservedBlocks valid, post.relation,
+      ⟨post.counts, post.kinds, before.kept.push relation ext frame⟩, value,
       fun ⟨d, member, same⟩ => absurd same (outside d member)⟩
 
 end CertiLean.Tactic.Certify.ArrayCall.PersistentPush

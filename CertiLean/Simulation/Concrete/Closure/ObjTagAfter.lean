@@ -74,13 +74,13 @@ theorem ClosureOwnedBodyReady.mono_after
     (weaken :
       ∀ code allocation state memory,
         after code allocation state memory → weaker code allocation state memory)
-    {owned borrowed : List FVarId} {room : Nat} {body : Code .impure}
+    {owned borrowed : List FVarId} {body : Code .impure}
     {nats : Name → Option Clight.Function}
     (ready :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room body after nats) :
+        paps owned borrowed body after nats) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-      paps owned borrowed room body weaker nats := by
+      paps owned borrowed body weaker nats := by
   revert weaken
   induction ready with
   | closure ready =>
@@ -129,10 +129,10 @@ theorem ClosureOwnedBodyReady.mono_after
       exact .box includes scalarBoxHeader boxingRefinement littleEndian valueShape tagged fresh
         (nextReady_ih weaken)
   | apply header value_eq size_eq objectType bounded argumentTypes erasedBox arguments_eq perm fresh
-      keeps rooms nextReady nextReady_ih =>
+      keeps nextReady nextReady_ih =>
       intro weaken
       exact .apply header value_eq size_eq objectType bounded argumentTypes erasedBox arguments_eq
-        perm fresh keeps rooms (nextReady_ih weaken)
+        perm fresh keeps (nextReady_ih weaken)
   | ownedPapCall call notTail variables runs nextReady leaf =>
       intro weaken
       exact .ownedPapCall call notTail variables
@@ -145,13 +145,13 @@ theorem ClosureOwnedBodyReady.mono_after
       intro weaken
       exact .natural literalHeader literalRefinement valueShape range objectType fresh
         (nextReady_ih weaken)
-  | natArithApply call lowering notTail variables grows runs freshOwned freshBorrowed roomFits
+  | natArithApply call lowering notTail variables grows runs freshOwned freshBorrowed
       header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm arguments_eq
-      perm fresh keeps rooms nextReady nextReady_ih =>
+      perm fresh keeps nextReady nextReady_ih =>
       intro weaken
       exact .natArithApply call lowering notTail variables grows runs freshOwned freshBorrowed
-        roomFits header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm
-        arguments_eq perm fresh keeps rooms (nextReady_ih weaken)
+        header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm
+        arguments_eq perm fresh keeps (nextReady_ih weaken)
 
 
 /-- A code certified by `ClosureBigCasesReadyOn … after` is certified at every `weaker` fact that
@@ -162,12 +162,12 @@ theorem ClosureBigCasesReadyOn.mono_after
       ∀ code allocation state memory,
         after code allocation state memory → weaker code allocation state memory)
     {contracts : Name → Option Clight.Function} {big : FVarId} {owned borrowed : List FVarId}
-    {room : Nat} {tagged : List FVarId} {body : Code .impure}
+    {tagged : List FVarId} {body : Code .impure}
     (ready :
       ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps contracts big owned borrowed room tagged body after) :
+        paps contracts big owned borrowed tagged body after) :
     ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
-      paps contracts big owned borrowed room tagged body weaker := by
+      paps contracts big owned borrowed tagged body weaker := by
   revert weaken
   induction ready with
   | objectCases member layer discriminantObject armsJoins armsReady armsReady_ih =>
@@ -188,10 +188,10 @@ theorem ClosureBigCasesReadyOn.mono_after
       exact .projection projectionIds_eq certificate composites_eq valueShape objectType source
         fresh outside bigFresh (nextReady_ih weaken)
   | applyBig header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm
-      arguments_eq perm fresh keeps rooms nextReady =>
+      arguments_eq perm fresh keeps nextReady =>
       intro weaken
       exact .applyBig header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm
-        arguments_eq perm fresh keeps rooms (ClosureOwnedBodyReady.mono_after weaken nextReady)
+        arguments_eq perm fresh keeps (ClosureOwnedBodyReady.mono_after weaken nextReady)
   | decrementOwnedKnown decrementRefinement header includes fit member keptTagged keptOwned
       nextReady nextReady_ih =>
       intro weaken
@@ -206,14 +206,14 @@ theorem ClosureCasesReadyOn.mono_after
       ∀ code allocation state memory,
         after code allocation state memory → weaker code allocation state memory)
     {applies : Bool} {kinded : List FVarId} {tails : Bool} {spines : List (FVarId × List Nat)}
-    {contracts : Name → Option Clight.Function} {owned borrowed : List FVarId} {room : Nat}
+    {contracts : Name → Option Clight.Function} {owned borrowed : List FVarId}
     {tagged shared : List FVarId}
     {body : Code .impure}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines contracts owned borrowed room tagged shared body after) :
+        paps applies kinded tails spines contracts owned borrowed tagged shared body after) :
     ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-      paps applies kinded tails spines contracts owned borrowed room tagged shared body weaker := by
+      paps applies kinded tails spines contracts owned borrowed tagged shared body weaker := by
   generalize he : false = exits at ready ⊢
   clear he
   revert weaken
@@ -230,19 +230,19 @@ theorem ClosureCasesReadyOn.mono_after
       intro weaken
       exact .decrementShared decrementRefinement header includes member (nextReady_ih weaken)
   | applyErased allowed header value_eq size_eq objectType bounded argumentTypes erasedBox arguments_eq perm fresh
-      outside kindedOutside spinesFresh unshared keeps keepsUnreached keepsShapes rooms nextReady
+      outside kindedOutside spinesFresh unshared keeps keepsUnreached keepsShapes nextReady
       nextReady_ih =>
       intro weaken
       exact .applyErased allowed header value_eq size_eq objectType bounded argumentTypes erasedBox arguments_eq
-        perm fresh outside kindedOutside spinesFresh unshared keeps keepsUnreached keepsShapes rooms
+        perm fresh outside kindedOutside spinesFresh unshared keeps keepsUnreached keepsShapes
         (nextReady_ih weaken)
   | applyCases allowed header value_eq size_eq objectType bounded argumentTypes erasedBox
       arguments_eq perm fresh outside kindedOutside spinesFresh unshared keeps keepsUnreached
-      keepsShapes rooms returnsConstructors layer resultObject armsJoins armsReady armsReady_ih =>
+      keepsShapes returnsConstructors layer resultObject armsJoins armsReady armsReady_ih =>
       intro weaken
       exact .applyCases allowed header value_eq size_eq objectType bounded argumentTypes erasedBox
         arguments_eq perm fresh outside kindedOutside spinesFresh unshared keeps keepsUnreached
-        keepsShapes rooms returnsConstructors layer resultObject armsJoins
+        keepsShapes returnsConstructors layer resultObject armsJoins
         (fun alternative member => armsReady_ih alternative member weaken)
   | increment includes header small source nextReady nextReady_ih =>
       intro weaken
@@ -283,10 +283,10 @@ theorem ClosureCasesReadyOn.mono_after
       intro weaken
       exact .selfTail allowed site header passed moved
   | constructorOwned allowed includes setterHeader valueShape reference arguments_eq perm fresh
-      spinesFresh noKinds roomFits _ ih =>
+      spinesFresh noKinds _ ih =>
       intro weaken
       exact .constructorOwned allowed includes setterHeader valueShape reference arguments_eq
-        perm fresh spinesFresh noKinds roomFits (ih weaken)
+        perm fresh spinesFresh noKinds (ih weaken)
   | returnConstructor allowed includes setterHeader valueShape reference =>
       intro _
       exact .returnConstructor allowed includes setterHeader valueShape reference
@@ -316,10 +316,10 @@ theorem ClosureCasesReadyOn.mono_after
       exact .natural literalHeader literalRefinement valueShape range objectType fresh outside
         kindedOutside sharedFresh spinesOutside (nextReady_ih weaken)
   | natArith untailed call undeclared lowering notTail variables grows runs freshOwned
-      freshBorrowed freshTagged roomFits nextReady =>
+      freshBorrowed freshTagged nextReady =>
       intro weaken
       exact .natArith untailed call undeclared lowering notTail variables grows runs freshOwned
-        freshBorrowed freshTagged roomFits (ClosureBigCasesReadyOn.mono_after weaken nextReady)
+        freshBorrowed freshTagged (ClosureBigCasesReadyOn.mono_after weaken nextReady)
   | forget keptTagged nextReady nextReady_ih =>
       intro weaken
       exact .forget keptTagged (nextReady_ih weaken)

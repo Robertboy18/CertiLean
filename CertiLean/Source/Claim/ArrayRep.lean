@@ -11,12 +11,12 @@ import CertiLean.Runtime.Header.Constants
 /-!
 # Array objects in memory
 
-The LP64 layout of `lean_array_object` (lean.h:206-211): the header at 0 (`m_rc` at 0, the
+The LP64 layout of `lean_array_object` (lean.h:224-229): the header at 0 (`m_rc` at 0, the
 carrier of `m_cs_sz`, `m_other` and `m_tag` at 4), `m_size` at 8, `m_capacity` at 16 and the
 element pointers `m_data` from `arrayDataOffset = 24`, one 8-byte slot each.
 
 * `ArrayFields memory block size capacity`: a header carrier with `m_tag = LeanArray` and
-  `m_other = 0`, as `lean_alloc_array` sets them (lean.h:1005-1011), and any `m_cs_sz`, which the
+  `m_other = 0`, as `lean_alloc_array` sets them (lean.h:1033-1039), and any `m_cs_sz`, which the
   allocator sets; `m_size = size`, `m_capacity = capacity`, `size ≤ capacity`, and the object size
   `24 + 8 * capacity` fits in 64 bits. `ArrayFields.size_eq` and `ArrayFields.capacity_eq`: the
   fields determine the size and the capacity.
@@ -38,7 +38,7 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 
-/-- `sizeof(lean_array_object)` on LP64 (lean.h:206-211), the offset of `m_data`. -/
+/-- `sizeof(lean_array_object)` on LP64 (lean.h:224-229), the offset of `m_data`. -/
 def arrayDataOffset : Nat := 24
 
 /-- The fields of the array object at offset 0 of `block`: at 4 a carrier with `m_other = 0` and
@@ -124,14 +124,14 @@ theorem arrayRep_nil {B : Type} (E : MemRep B) {memory : Memory.State} {block : 
     fun _ h => absurd h (Nat.not_lt_zero _)⟩
 
 /-- `sizeof(lean_array_object) + sizeof(void*) * capacity`, the byte size that `lean_alloc_array`
-requests (lean.h:1006). -/
+requests (lean.h:1034). -/
 def arrayAllocationBytes (capacity : Nat) : Int := ((arrayDataOffset + 8 * capacity : Nat) : Int)
 
-/-- A model of the memory after `lean_alloc_array 0 capacity` (lean.h:1005-1011), the array of
+/-- A model of the memory after `lean_alloc_array 0 capacity` (lean.h:1033-1039), the array of
 `lean_mk_empty_array_with_capacity`: CompCert's `malloc` of `arrayAllocationBytes capacity` bytes
 (which, like `lean_alloc_small_object` without `LEAN_MIMALLOC`, keeps the size in the word at
 `-8`), then `m_rc = 1` at 0, the carrier with `m_cs_sz = 0`, `m_other = 0` and
-`m_tag = LeanArray` at 4 (`lean_set_st_header`, lean.h:792-800), `m_size = 0` at 8 and
+`m_tag = LeanArray` at 4 (`lean_set_st_header`, lean.h:820-828), `m_size = 0` at 8 and
 `m_capacity = capacity` at 16. -/
 def arrayAllocationMemory (memory : Memory.State) (capacity : Nat) : Option Memory.State :=
   (memory.malloc (arrayAllocationBytes capacity)).bind fun allocated =>

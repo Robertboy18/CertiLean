@@ -4,6 +4,26 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.EndToEnd.Closing.GroundPublished
 import CertiLean.Tactic.Certify.Decision
 
+/-!
+# The published-image claims of the once and ground routes
+
+Both functions add `ns.refines_published`, which states what the reader `f` does once a value is
+published, for any well-formed constructor image given as an input. The initializer that computes
+the value is outside the claim.
+
+* `addPublished?` handles a once cell. It needs the cell table `ns.cells` to have one entry. It
+  applies `OnceImageRuns.of_checked` to `ns.refines`; in that lemma the image is allocated above the
+  global frontier, marked persistent and published. Its two premises must hold by kernel conversion.
+  It then applies `OnceImageRuns.getter` (the reader returns the root) when the three premises of
+  that lemma also hold by kernel conversion. Otherwise it keeps the run of `of_checked`.
+* `addGroundPublished?` handles a ground static. It needs `ns.refines` to state a
+  `GroundCallRefines` and `ns.statics` to have one entry. It applies `GroundImageReturns.of_checked`;
+  there the graph's root is stored in the slot and marked, and the reader then returns the root.
+
+Each returns `none` when the constants do not have this shape or a premise of `of_checked` does not
+hold by kernel conversion.
+-/
+
 namespace CertiLean.Tactic.Certify.Once
 open Lean Meta Elab CertiLean.EndToEnd
 

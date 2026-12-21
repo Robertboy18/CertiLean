@@ -5,11 +5,13 @@ import CertiLean.EndToEnd.Closing.TaggedPublication
 import CertiLean.Source.Claim.ArrayCall
 
 /-!
-# Source executions that build a replicated array and a record containing it
+# Source execution that builds a replicated array
 
-Each execution starts after the previous object has been marked persistent. Only the newly
-allocated object has a positive count. This supplies the source runs of the two checked
-initializer calls and the inputs to their marking walks.
+The first of two source executions of checked initializer calls: from the empty source state,
+`Array.replicate` of a scalar constructor allocates an array at address 0, the only object, with a
+positive count (`literal`), and `lean_mark_persistent` of it gives the state in which the second
+execution starts (`markArray`, `arrayPersistent`). The second execution, which builds a record
+containing the array, is in `CertiLean.Tactic.Certify.ArrayPersistent.Wrapped`.
 -/
 
 namespace CertiLean.EndToEnd.Closing.Replicated
@@ -22,9 +24,12 @@ open TaggedPublication
 /-- Values used by the source literal and the publication walk. -/
 def elements (n tag : Nat) : List SourceValue := List.replicate n (.tagged tag)
 
+/-- The state after allocating, in the empty source state `source`, the array object of capacity `n` holding
+`elements n tag`, with count `singleThreaded 1`, at address 0. -/
 def allocated (n tag : Nat) :=
   (source.allocate (Source.Model.arrayObject n (elements n tag))).1
 
+/-- `allocated n tag` with the array at address 0 replaced by the same array with count `uncounted`. -/
 def marked (n tag : Nat) :=
   (allocated n tag).replaceObject 0
     ((Source.Model.arrayObject n (elements n tag)).withReferences .uncounted)
@@ -38,6 +43,8 @@ private theorem skipTags (n tag : Nat) (state : CertiLean.Runtime.State) :
     rw [List.replicate_succ]
     exact .tail (.tagged _ _ _) ih
 
+/-- `lean_mark_persistent` of the array at address 0 takes `allocated n tag` to `marked n tag`: it marks the
+array and then pops its `n` tagged elements. -/
 theorem markArray (n tag : Nat) :
     CertiLean.Runtime.MarkPersistent (.heap 0) (allocated n tag) (marked n tag) := by
   refine .tail (.mark (object := Source.Model.arrayObject n (elements n tag))
@@ -45,11 +52,13 @@ theorem markArray (n tag : Nat) :
   rw [List.append_nil, elements, List.reverse_replicate]
   exact skipTags n tag _
 
+/-- In `marked n tag`, address 0 holds an object with count `uncounted`. -/
 theorem arrayPersistent (n tag : Nat) : (marked n tag).Persistent (.heap 0) := by
   intro a eq
   cases eq
   exact ⟨_, rfl, rfl⟩
 
+/-- Every object of the heap of `allocated n tag` is an array object. -/
 theorem arrayKinds (n tag : Nat) {a o} (lookup : (allocated n tag).heap a = some o) :
     ∃ size cap fields, o.payload = .array size cap fields := by
   simp [allocated, source, GroundStatics.initialSource, GroundStatics.initialSourceOf,
@@ -64,6 +73,9 @@ def Literal (input : Input) (n tag : Nat) : Prop :=
     .empty (Source.Model.enter source) input.code (.returned (.heap 0) final) ∧
     Source.Model.leave source final = allocated n tag
 
+/-- If `input.code` is `let first := info []` for a scalar constructor `info`, then `let size := n` for a `Nat`
+literal `n`, then `let result := Array.replicate _ size first`, then `return result`, where `first` and `size` have
+distinct names and `24 + 8 * n < 2 ^ 64`, then `Literal input n info.cidx` holds. -/
 theorem literal (input : Input) (first size result : LetDecl .impure) (info : CtorInfo) (n : Nat)
     (code : input.code = .let first (.let size (.let result (.return result.fvarId))))
     (value : first.value = .ctor info #[])

@@ -175,6 +175,8 @@ theorem lower_codeBlock_success
 def RetainsVariables (initialState finalState : State) : Prop :=
   ∀ item, item ∈ initialState.variables → item ∈ finalState.variables
 
+/-- Retaining every automatic-variable pair is a lowering relation: it is reflexive and transitive, and a fresh
+temporary leaves the variable list unchanged. -/
 instance RetainsVariables.loweringRelation : LoweringRelation RetainsVariables where
   refl _ _ member := member
   trans first second item member := second item (first item member)
@@ -186,6 +188,8 @@ def RetainsLocals (initialState finalState : State) : Prop :=
     findLocal? name initialState.locals = some binding →
       findLocal? name finalState.locals = some binding
 
+/-- Retaining every successful local lookup is a lowering relation: it is reflexive and transitive, and a fresh
+temporary leaves the local-binding stack unchanged. -/
 instance RetainsLocals.loweringRelation : LoweringRelation RetainsLocals where
   refl _ _ _ resolved := resolved
   trans first second name binding resolved := second name binding (first name binding resolved)
@@ -679,9 +683,11 @@ preserves. -/
 class DeclareClosed (relation : State → State → Prop) : Prop where
   declare : ∀ binding : LocalBinding, PreservesRelation relation (addDeclaredLocal binding)
 
+/-- Restoring the initial local-binding stack gives a state with that stack. -/
 instance SameLocals.restoreClosed : RestoreClosed SameLocals where
   restore _ := rfl
 
+/-- Restoring the local-binding stack leaves the automatic-variable list unchanged. -/
 instance SameVariables.restoreClosed : RestoreClosed SameVariables where
   restore preserves := preserves
 
@@ -710,9 +716,9 @@ section DeclareClosed
 variable [DeclareClosed relation]
 
 /--
-Every successful statement, switch-arm, and statement-list lowering
-preserves every lowering relation closed under local declarations, restoring the local stack and
-string registration.
+`lowerStatement context statement` preserves every lowering relation closed under local declarations,
+restoring the local stack and string registration. The proof also covers the nested switch-arm and
+statement-list lowerings.
 -/
 theorem lowerStatement_preservesRelation
     (context : Context)
@@ -979,30 +985,38 @@ theorem DeclarationFreeArms.lowering_preservesRelation
 
 end
 
+/-- String registration leaves the automatic-variable list unchanged, so it keeps every pair. -/
 instance RetainsVariables.registerClosed (context : Context) : RegisterClosed context RetainsVariables where
   register _ _ _ _ _ member := member
 
+/-- Restoring the local-binding stack leaves the automatic-variable list unchanged, so it keeps every pair. -/
 instance RetainsVariables.restoreClosed : RestoreClosed RetainsVariables where
   restore preserves := preserves
 
+/-- Every local declaration `addDeclaredLocal binding` keeps each automatic-variable pair accumulated before it
+(`addDeclaredLocal_preservesVariable`). -/
 instance RetainsVariables.declareClosed : DeclareClosed RetainsVariables where
   declare binding initialState result finalState lowered item member :=
     addDeclaredLocal_preservesVariable binding initialState result finalState item lowered member
 
+/-- String registration leaves the local-binding stack unchanged, so every successful local lookup still succeeds
+with the same binding. -/
 instance RetainsLocals.registerClosed (context : Context) : RegisterClosed context RetainsLocals where
   register _ _ _ _ _ _ resolved := resolved
 
+/-- Restoring the initial local-binding stack keeps every local lookup that succeeded in the initial state. -/
 instance RetainsLocals.restoreClosed : RestoreClosed RetainsLocals where
   restore _ _ _ resolved := resolved
 
+/-- Every local declaration `addDeclaredLocal binding` keeps each local lookup that succeeded before it, with the
+same binding (`addDeclaredLocal_preservesLocal`). -/
 instance RetainsLocals.declareClosed : DeclareClosed RetainsLocals where
   declare binding initialState result finalState lowered name existing resolved :=
     addDeclaredLocal_preservesLocal binding initialState result finalState name existing lowered resolved
 
 /--
-Every successful statement, switch-arm, and statement-list lowering preserves
-each local binding that was resolvable before it began. Automatic
-declarations may extend the stack; scoped blocks restore the saved stack.
+Every successful `lowerStatement context statement` preserves each local binding that was resolvable
+before it began. Automatic declarations may extend the stack; scoped blocks restore the saved stack.
 -/
 theorem lowerStatement_preservesLocal (context : Context)
     (statement : Surface.Statement) :
@@ -1047,8 +1061,8 @@ theorem DeclarationFreeArms.lowering_preservesLocals
   free.lowering_preservesRelation (relation := SameLocals) context
 
 /--
-Every successful statement, switch-arm, and statement-list lowering preserves
-each automatic-variable pair accumulated before it began.
+Every successful `lowerStatement context statement` preserves each automatic-variable pair
+accumulated before it began.
 -/
 theorem lowerStatement_preservesVariable (context : Context)
     (statement : Surface.Statement) :

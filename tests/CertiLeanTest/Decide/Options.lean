@@ -1,0 +1,160 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLean.Tactic.Decide
+import CertiLeanTest.Decide.LinkedCallees
+
+/-!
+# Tests for the options and the failure reasons of `certified_decide`
+
+* Without options, `certified_decide` proves `(7 : UInt64) + 1 = 8` on the run route: the proof is
+  `EndToEnd.Replay.of_checkRounds` applied to the level-(3) claim of the decision function and to
+  the checked run `root.certified.run`. `+verbose` says which route proved the goal and gives the
+  same proof.
+* `(rounds := 1)`: the run does not return within one replay round, so `certified_decide` proves
+  the goal on the kernel route (`TotalCorrect.of_totalCorrect_true`); `+verbose` gives the reason.
+* At `maxHeartbeats 12000`, the run route of a goal with 16 literals reaches the heartbeat limit
+  (it needs more than 20000), and the kernel route, whose budget does not count the run route's,
+  proves the goal (it needs less than 8000).
+* `+fast` proves the goal by rewriting and kernel reduction, with no certificate of C code: its
+  proof uses no constant of a `certified` namespace. On `wind 3 = 3`, where `wind` is a partial
+  definition, it fails with a short message, or with the reason under `+verbose`.
+* `wind 3 = 3` is rejected: Lean cannot unfold a partial definition.
+* `(links := 0)`: the root of `flipTwice true = true` calls a function of another module, which is
+  not linked, so `certify` rejects the root; under `+verbose` the reason names the limit.
+* A goal with a metavariable is rejected, and the metavariable stays an open goal; a universe
+  polymorphic goal is rejected.
+* `+complete` needs `CertiLeanMeta.Decision`, which this file does not import.
+-/
+
+namespace CertiLean.Tactic.DecideTests.Options
+
+open Lean
+open CertiLean.Tactic.DecideTests.Linked
+
+theorem run_fact : (7 : UInt64) + 1 = 8 := by certified_decide
+
+/--
+info: certified_decide: proved from the level-3 claim of the decision function and a checked run of its C code
+-/
+#guard_msgs in
+theorem run_verbose : (7 : UInt64) + 1 = 8 := by certified_decide +verbose
+
+#guard_msgs in
+theorem fuel_fact : (7 : UInt64) + 1 = 8 := by certified_decide (rounds := 1)
+
+/--
+info: certified_decide: proved by the kernel route, where the kernel evaluates the decision; the run route: replay did not return within 1 rounds (option `rounds`)
+-/
+#guard_msgs in
+example : (7 : UInt64) + 1 = 8 := by certified_decide +verbose (rounds := 1)
+
+/--
+info: certified_decide: proved by the kernel route, where the kernel evaluates the decision; the run route: Lean reached the heartbeat limit (option `maxHeartbeats`)
+-/
+#guard_msgs in
+set_option maxHeartbeats 12000 in
+theorem beats_fact :
+    (1 : UInt64) + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16 = 136 := by
+  certified_decide +verbose
+
+theorem fast_fact : (7 : UInt64) + 1 = 8 := by certified_decide +fast
+
+-- The routes of the proofs: `+verbose` changes the messages only, `(rounds := 1)` and the
+-- heartbeat limit leave the kernel route, and `+fast` uses no certificate.
+run_meta do
+  for (fact, run) in [(``run_fact, true), (``run_verbose, true), (``fuel_fact, false),
+      (``beats_fact, false)] do
+    let .thmInfo info ← getConstInfo fact | throwError "{fact} is not a theorem"
+    let root := fact ++ `certified_decide_1_1
+    let (lemma, witness) := if run then (``EndToEnd.Replay.of_checkRounds, root ++ `certified ++ `run)
+      else (``Source.Claim.TotalCorrect.of_totalCorrect_true, root ++ `observed)
+    unless info.value.getAppFn.isConstOf lemma do
+      throwError "the proof of {fact} is not an application of {lemma}"
+    for used in [root ++ `certified ++ `total, witness] do
+      unless info.value.getUsedConstants.contains used do
+        throwError "the proof of {fact} does not use {used}"
+  let .thmInfo info ← getConstInfo ``fast_fact | throwError "fast_fact is not a theorem"
+  if let some c := info.value.getUsedConstants.find? (·.components.contains `certified) then
+    throwError "the proof of fast_fact uses the certificate {c}"
+
+/-- info: 'CertiLean.Tactic.DecideTests.Options.run_fact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms run_fact
+
+partial def wind (x : UInt32) : UInt32 := if x == 0 then 0 else wind (x - 1) + 1
+
+/--
+error: certified_decide: Lean cannot unfold the partial definition `CertiLean.Tactic.DecideTests.Options.wind`.
+Use a total definition or rewrite the goal with a proved equation.
+-/
+#guard_msgs in
+example : wind 3 = 3 := by certified_decide
+
+/--
+error: certified_decide +fast: rewriting and kernel reduction do not prove the proposition.
+For details, use `certified_decide +fast +verbose`.
+Lean needs a source equation for the opaque function `CertiLean.Tactic.DecideTests.Options.wind`.
+-/
+#guard_msgs in
+example : wind 3 = 3 := by certified_decide +fast
+
+/--
+error: certified_decide +fast: Tactic `decide` failed to reduce
+  @decide (wind 3 = 3) (instDecidableEqUInt32 (wind 3) 3)
+to `true` or `false`.
+
+Reduction got stuck at
+  (↑(wind 3).toBitVec.toFin).beq ↑(UInt32.toBitVec 3).toFin
+Lean needs a source equation for the opaque function `CertiLean.Tactic.DecideTests.Options.wind`.
+-/
+#guard_msgs in
+example : wind 3 = 3 := by certified_decide +fast +verbose
+
+/--
+error: certified_decide: certify rejects the root CertiLean.Tactic.DecideTests.Options._example.certified_decide_1: S (selection): no fragment accepts the body of CertiLean.Tactic.DecideTests.Options._example.certified_decide_1:…
+closed replay of the root: replay has no checked transition at round 7, at the external call lp_certiLean_CertiLean_Tactic_DecideTests_Linked_flipTwice
+the run route: the proposition has no fixed-width integer literal to make a parameter
+For details, use `certified_decide +verbose`.
+-/
+#guard_msgs in
+example : flipTwice true = true := by certified_decide (links := 0)
+
+/--
+not linked into the C file, each function of another module that the root calls:
+CertiLean.Tactic.DecideTests.Linked.flipTwice (the root calls more than 0 functions of other
+modules)
+-/
+#guard_msgs (substring := true, whitespace := lax) in
+example : flipTwice true = true := by certified_decide +verbose (links := 0)
+
+/--
+error: certified_decide: the proposition has metavariables:
+  ?w = 3
+---
+error: unsolved goals
+case w
+⊢ UInt8
+-/
+#guard_msgs in
+example : ∃ x : UInt8, x = 3 := by
+  refine ⟨?w, ?h⟩
+  case h => certified_decide
+
+/--
+error: certified_decide: the proposition is universe polymorphic:
+  { down := 1 }.down = 1
+-/
+#guard_msgs in
+theorem universes.{u} : (ULift.up.{u} 1 : ULift Nat).down = 1 := by certified_decide
+
+/--
+error: certified_decide +complete needs the x86-64 certificates of `CertiLeanMeta.Decision`; import it
+-/
+#guard_msgs in
+example : (7 : UInt64) + 1 = 8 := by certified_decide +complete
+
+end CertiLean.Tactic.DecideTests.Options

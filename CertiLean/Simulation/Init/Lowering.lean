@@ -429,9 +429,9 @@ theorem SelectedOccurrence.phaseSection_eq
 /--
 The selected occurrence retains the complete successful
 phase-section inputs and the literal generated action sequence. The selected
-phase is never the compile-time phase, so the action sequence starts with the
-runtime-initializer call that Lean 4.35 moved from generated `main` into the
-module initializer.
+phase is never the compile-time phase, so the third action, after the test and
+the setting of the `initialized` flag, is the runtime-initializer call that
+Lean 4.37 emits in the module initializer, not in generated `main`.
 -/
 structure PhaseBodyShape
     {moduleName : Name}
@@ -1251,8 +1251,8 @@ noncomputable def LoweringData.phaseBody
 
 /--
 The third action in every runtime-phase or all-phase initializer is the exact
-no-argument Clight call to the runtime initializer that Lean 4.35 moved from
-generated `main` into the module initializer. Its lowering allocates no new
+no-argument Clight call to the runtime initializer that Lean 4.37 emits in the
+module initializer, not in generated `main`. Its lowering allocates no new
 lowering-state resources.
 -/
 structure RuntimeInitializationLoweringData

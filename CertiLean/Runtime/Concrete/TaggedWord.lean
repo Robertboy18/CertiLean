@@ -6,6 +6,23 @@ Authors: Robert Joseph George
 
 import CertiLean.CompCert.V318.Concrete.Value
 
+/-!
+# The LP64 tagged word of `lean_box`
+
+Lean 4.37's `lean.h` defines `lean_box(n)` as `(lean_object*)(((size_t)(n) << 1) | 1)`. This
+module defines the 64-bit words of that computation:
+
+* `taggedWord payload`: the word `2 * payload + 1` modulo `2 ^ 64`;
+* `boxShiftedWord` and `boxTaggedWord`: the shift left by one and the bitwise or with one in the
+  word operations of the CompCert model (`FixedWidth.shiftLeft`, `FixedWord.bitOr`);
+* `Clight1Literal.widenedUInt32`: the unsigned extension of a 32-bit word to 64 bits, the
+  conversion of an `unsigned` argument to `size_t`.
+
+`Clight1Literal.boxTaggedWord_eq_taggedWord` proves `boxTaggedWord n = taggedWord n.toNat` for
+every 64-bit word `n`, and `widenedUInt32_eq_ofNat` and `widenedUInt32_toNat` that the extension
+keeps the natural value. Every word here is 64 bits wide, so the module covers the LP64 layout only.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- LP64 word produced by `lean_box payload`. -/

@@ -11,11 +11,12 @@ import CertiLean.Tactic.Header.NatRemainder
 # `lean_int_mod` and `lean_int_emod` on a big integer by the tagged zero: the retained call
 
 On a big first argument and the tagged zero, the Clight1 remainders `lean_int_mod` and
-`lean_int_emod` (`IntArithClight.Division.function` at `.tmod` and `.emod`, lean.h:2011-2075) call
-their slow paths `lean_int_big_mod` and `lean_int_big_emod`, which return that argument itself
-after one more reference (`Contract.Effect.remainder`, `lean_inc(a1); return a1;`). The store of
-the count changes a block of the memory, so `IntArithBig.CallReturnsInt` does not state this
-call; `NatRemainder.CallRetainsNat`, which names no contract, does. Here:
+`lean_int_emod` (`IntArithClight.Division.function` at `.tmod` and `.emod`, lean.h:2076-2098 and
+:2143-2173) call their slow paths `lean_int_big_mod` and `lean_int_big_emod`, which return that
+argument itself after one more reference
+(`Contract.Effect.remainder`, `lean_inc(a1); return a1;`). The store of the count changes a block
+of the memory, so `IntArithBig.CallReturnsInt` does not state this call;
+`NatRemainder.CallRetainsNat`, which names no contract, does. Here:
 
 * `intRemainder_callRetains`: the Clight1 function of either remainder on a heap object by the
   tagged zero, under the contract of its slow path, in every program with these call targets

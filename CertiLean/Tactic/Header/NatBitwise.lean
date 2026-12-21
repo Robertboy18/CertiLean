@@ -11,7 +11,7 @@ import CertiLean.Tactic.Header.NatArithBig
 # `lean_nat_land` and `lean_nat_lor`: the small path and the calls under the contracts
 
 The Clight1 `lean_nat_land` and `lean_nat_lor` (`NatArithClight.TaggedBitwise.function`,
-lean.h:1780-1786 and :1788-1794, behind the externs `Nat.land` and `Nat.lor`), for both
+lean.h:1853-1859 and :1861-1867, behind the externs `Nat.land` and `Nat.lor`), for both
 operations at once:
 
 * `TaggedBitwise.fastPath_tagged`: the `size_t` `&` and `|` of the tagged words of `a < 2 ^ 63`
@@ -79,7 +79,7 @@ variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
 /-- **`lean_nat_land` and `lean_nat_lor` on two small `Nat`s.** In every program whose
 `lean_is_scalar` at `ids.isScalar` is the adapted external (`ExternalTarget`), at every runtime
 that includes the adapted `lean_is_scalar`, the Clight1 `lean_nat_land` or `lean_nat_lor` (`op`,
-`NatArithClight.TaggedBitwise.function`, lean.h:1780-1786, :1788-1794) over the `lean_object *`
+`NatArithClight.TaggedBitwise.function`, lean.h:1853-1859, :1861-1867) over the `lean_object *`
 of `headerIds` has an execution returning, on the tagged words of every `a < 2 ^ 63` and
 `b < 2 ^ 63`, the tagged word of `a &&& b` or `a ||| b` (`op.contract.apply a b`), when its
 parameters `a1` and `a2` differ. Its slow path is not called. The statement is `Computes`: for

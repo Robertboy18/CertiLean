@@ -33,6 +33,7 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 
+/-- The source heap objects: `CertiLean.Runtime.HeapObject`. -/
 abbrev SourceHeapObject := CertiLean.Runtime.HeapObject
 
 /-- Readable layout of a constructor's tag and object fields. -/
@@ -507,7 +508,7 @@ with `objectFields` object fields, `usizeFields` `size_t` fields and `scalarByte
 * `persistent`: the object is persistent (`references = .uncounted`, stored as `m_rc = 0`, which
   `lean_inc_ref` and `lean_dec_ref` of `lean.h` neither write nor free), the block has readable
   current permission on its `constructorBlockBytes …` bytes and its `m_rc` word is not writable:
-  the permissions `Genv.init_mem` gives the `static const lean_ctor_object` that Lean 4.35 emits
+  the permissions `Genv.init_mem` gives the `static const lean_ctor_object` that Lean 4.37 emits
   for a ground constant (readable, never freeable).
 
 Only the `heap` case gives the permission a deallocation or a store needs; a counted block is a

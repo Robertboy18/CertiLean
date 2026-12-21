@@ -156,12 +156,16 @@ def emitLiteralValue (context : Context) :
           ← natLiteral context value.utf8ByteSize,
           ← natLiteral context value.length]
 
+/-- A natural-number literal below `2 ^ 32` is emitted as `lean_unsigned_to_nat` of its `unsigned` integer
+literal. -/
 theorem emitLiteralValue_nat_unsigned (context : Context) {value : Nat} (small : value < UInt32.size) :
     emitLiteralValue context (.nat value) = (do
       return runtimeCallWithPrototype "lean_unsigned_to_nat" .leanObjectPointer unsignedToNatParameterTypes
         [← integerLiteral context value .unsigned]) := by
   rw [emitLiteralValue, ite_eq_left small]
 
+/-- A natural-number literal in `[2 ^ 32, 2 ^ 64)` is emitted as `lean_uint64_to_nat` of its `unsigned long long`
+integer literal. -/
 theorem emitLiteralValue_nat_uint64 (context : Context) {value : Nat}
     (notSmall : ¬ value < UInt32.size) (fitsWord : value < UInt64.size) :
     emitLiteralValue context (.nat value) = (do
@@ -169,37 +173,14 @@ theorem emitLiteralValue_nat_uint64 (context : Context) {value : Nat}
         [← integerLiteral context value .unsignedLongLong]) := by
   rw [emitLiteralValue, ite_eq_right notSmall, ite_eq_left fitsWord]
 
+/-- A natural-number literal of at least `2 ^ 64` is emitted, without failure, as `lean_cstr_to_nat` of the string
+literal of its decimal digits. -/
 theorem emitLiteralValue_nat_decimal (context : Context) {value : Nat} (large : ¬ value < UInt64.size) :
     emitLiteralValue context (.nat value) = .ok (runtimeCallWithPrototype "lean_cstr_to_nat"
       .leanObjectPointer (cstrToNatParameterTypes context) [.string (toString value) context.target.charSignedness]) := by
   have notSmall : ¬ value < UInt32.size := fun small => large (Nat.lt_trans small (by decide))
   rw [emitLiteralValue, ite_eq_right notSmall, ite_eq_right large]
   rfl
-
-theorem emitLiteralValue_nat_decimal_iff (context : Context) {value : Nat} :
-    emitLiteralValue context (.nat value) = .ok (runtimeCallWithPrototype "lean_cstr_to_nat"
-      .leanObjectPointer (cstrToNatParameterTypes context)
-      [.string (toString value) context.target.charSignedness]) ↔ ¬ value < UInt64.size := by
-  refine ⟨?_, emitLiteralValue_nat_decimal context⟩
-  intro emitted fitsWord
-  let callee (expression : Surface.Expr) := match expression with
-    | .call (.global name _) _ _ => name
-    | _ => ""
-  by_cases small : value < UInt32.size
-  · rw [emitLiteralValue_nat_unsigned context small] at emitted
-    cases argument : integerLiteral context value .unsigned with
-    | error failure => rw [argument] at emitted; cases emitted
-    | ok expression =>
-      rw [argument] at emitted
-      exact (by decide : "lean_unsigned_to_nat" ≠ "lean_cstr_to_nat")
-        (congrArg callee (Except.ok.inj emitted))
-  · rw [emitLiteralValue_nat_uint64 context small fitsWord] at emitted
-    cases argument : integerLiteral context value .unsignedLongLong with
-    | error failure => rw [argument] at emitted; cases emitted
-    | ok expression =>
-      rw [argument] at emitted
-      exact (by decide : "lean_uint64_to_nat" ≠ "lean_cstr_to_nat")
-        (congrArg callee (Except.ok.inj emitted))
 
 /-- The assignment of the literal `literal` (`emitLiteralValue`) to the binder of `decl`. -/
 def emitLiteral (context : Context) (decl : LetDecl .impure)
@@ -551,6 +532,10 @@ def switchReplacesFinal
 
 mutual
 
+  /-- The uninitialized automatic declarations at the top of the code block `code`: one per let binder and one per
+  parameter of each join point, along the instruction sequence of `code`, skipping `del`, `dec`, `inc`, `setTag`,
+  `sset`, `uset` and `oset` and stopping at a self tail call (`isTailCall`, whose binder is not declared), `cases`,
+  `return`, `jmp` or `unreach`. It does not enter join-point bodies. -/
   def declareVariables (context : Context)
       (code : Code .impure) : Except Error (List SStatement) := do
     match code with
@@ -587,6 +572,9 @@ mutual
   termination_by 6 * sizeOf code
   decreasing_by all_goals decreasing_tactic
 
+  /-- The arms of the `switch` over `alternatives`: one per alternative, labelled by its constructor index, or
+  `none` (the `default` arm) for a default alternative and, when `replaceFinal` holds, for a final constructor
+  alternative; each arm's body is the `emitCode` block of the alternative. -/
   def emitSwitchArms (context : Context) :
       Bool → List (Alt .impure) →
         Except Error (List (Option Nat × List SStatement))
@@ -623,6 +611,9 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- The statement of a case split on `tag`: for two alternatives whose first is a constructor of index `i` and whose
+  second is a constructor or the default, `if (tag == i)` with the two code blocks as branches; otherwise a `switch`
+  on `tag` with the arms of `emitSwitchArms` at `switchReplacesFinal alternatives`. -/
   def emitCaseAlternatives (context : Context) (tag : SExpr) :
       List (Alt .impure) → Except Error SStatement
     | .ctorAlt info thenCode :: .ctorAlt _ elseCode :: [] => do
@@ -654,6 +645,7 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- The statement of `cases`: `emitCaseAlternatives` of its alternatives on the `emitTag` of its discriminant. -/
   def emitCases (context : Context) :
       Cases .impure → Except Error SStatement
     | .mk _ _ discriminant ⟨alternatives⟩ => do
@@ -667,6 +659,11 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- The statements of the basic block of `code`, in order: the statements of each instruction (join-point
+  declarations, persistent `inc` and `dec` emit nothing), ending with the self tail call (`emitTailCall`), the
+  `cases` statement, `return x;`, the parameter assignments and `goto` of a `jmp`, or
+  `lean_internal_panic_unreachable()`. A `jmp` fails if its join point is unknown or its argument count differs from
+  the join point's parameter count. -/
   def emitBasicBlock (context : Context)
       (code : Code .impure) : Except Error (List SStatement) := do
     match code with
@@ -750,6 +747,8 @@ mutual
   termination_by 6 * sizeOf code + 4
   decreasing_by all_goals decreasing_tactic
 
+  /-- The labelled statements of the join points declared along the instruction sequence of `code`: for each `jp`,
+  a label of its binder name on its `emitCode` block, in order. It does not enter the bodies of `cases`. -/
   def emitJoinPoints (context : Context)
       (code : Code .impure) : Except Error (List SStatement) := do
     match code with

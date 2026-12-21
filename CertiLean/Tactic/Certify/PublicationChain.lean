@@ -6,8 +6,9 @@ import CertiLean.Tactic.Certify.PushPublication
 
 /-! # Composing initializer calls through the final getter
 
-Share each input across adjacent stages. The checked prefix carries the heap relation,
-published cells and array capacity through the actual sequence of calls.
+A stage may read any cell published at an earlier stage. The checked prefix carries the heap
+relation, the published cells and the images of the arrays of the current run of pushes through
+the actual sequence of calls.
 -/
 
 namespace CertiLean.Tactic.Certify.Once
@@ -56,18 +57,18 @@ private def prepareBuilder (root f : Name) (ev : Evaluation) (record : Recording
   return (← pending.get).push ⟨name, ← inferType proof, proof,
     "The linked initializer returns one fresh object and publishes its pointer."⟩
 
-/-- Build the concrete once reads for the shared stage input check. -/
-private def builderReads (ev : Evaluation) (jobs : Array (Name × Expr × Nat)) :
+/-- Build the concrete once reads of the constructor results, each in the body of its first
+consumer, for the shared stage input check. -/
+private def builderReads (ev : Evaluation) (jobs : Array (Name × Expr × Nat × Name)) :
     TermElabM (Array (Expr × Expr)) := do
-  jobs.mapM fun (ns, input, callerIndex) => do
+  jobs.mapM fun (ns, input, callerIndex, name) => do
     let some code := WarmModule.codeAt ev callerIndex | throwError "consumer body unavailable"
-    let some (read, expr, _, _) ← headObjectRead? ev.functions code (mkApp (mkConst ``Closing.Input.code) input)
-      | throwError "expected an object read at the head of the consumer"
-    let obj ← objectReadAt input expr read (mkConst (ns ++ `function))
+    let obj ← namedObjectRead ev.functions input (mkConst (ns ++ `input)) name code
+      (mkApp (mkConst ``Closing.Input.code) input)
     pure (← inferType obj, obj)
 
-/-- Produce the checked inputs once and share them between adjacent
-initializer certificates. -/
+/-- Produce the checked inputs once and share them between the initializer certificates.
+Each stage's once read is the one of its first consumer, the getter for the last stage. -/
 private def stages (root batch : Name) (ev : Evaluation) (record : Recording)
     (nodes : Array PublicationNode) (index : Nat) : TermElabM (Array Expr × Array PublicationFact) := do
   let f := fun i : Nat => Name.num (batch ++ `member) i
@@ -80,7 +81,8 @@ private def stages (root batch : Name) (ev : Evaluation) (record : Recording)
   let mut results := #[]
   for h : i in [:nodes.size] do
     let node := nodes[i]
-    let caller := (nodes[i+1]?.map (·.index)).getD index
+    let consumer := (nodes.extract (i + 1) nodes.size).find? (·.cells.contains node.name)
+    let caller := (consumer.map (·.index)).getD index
     let input := mkConst ((if caller == index then root else key caller) ++ `input)
     let ns := key node.index
     if let .push .. := node.kind then
@@ -90,7 +92,7 @@ private def stages (root batch : Name) (ev : Evaluation) (record : Recording)
     else
       constructors := constructors.push (node, input, caller)
     results := results.push (mkConst (ns ++ `stage))
-  let data ← builderReads ev (constructors.map fun (n, x, j) => (key n.index, x, j))
+  let data ← builderReads ev (constructors.map fun (n, x, j) => (key n.index, x, j, n.name))
   let reads ← certifyStageInputs batch ev calls ready data
   let mut builders := #[]
   for (node, input, _) in constructors, obj in reads do
@@ -113,61 +115,75 @@ private def atIndex (items : Array Expr) (idx : Nat) : MetaM Expr := do
 private def eqArg (ctor : Expr) (args : Array Expr) : MetaM (Array Expr) := do
   return args.push (← mkEqRefl (← nextBinder ctor args).appArg!)
 
-/-- Thread one initialized world through a chain of published objects and its getter. -/
+/-- Thread one initialized world through the published objects, in the order of `nodes`, and
+its getter. Each stage consumes cells published earlier; the array of a push is a cell published
+by the current run of pushes or the static empty array, and a chain without pushes reads no static
+array. -/
 private def compose (root : Name) (fuelLimit : Nat) (nodes : Array PublicationNode) (stages : Array Expr) : TermElabM PublicationFact := do
   unless !stages.isEmpty && stages.size == nodes.size do throwError "incomplete publication chain"
   let args ← stages.mapM fun st => do pure (← inferType st).getAppArgs
   let entries := args.map fun a => mkApp2 (mkConst ``Closing.Input.ObjectColdRead.entry) a[0]! a[2]!
   let cs ← mkListLit (← inferType entries[0]!) entries.toList
   let allNames := (nodes.flatMap (·.statics)).toList.eraseDups
-  let some pair := allNames.find? (fun p => nodes.any (fun n => match n.kind with
+  -- A static array of a push is the empty array. A chain of constructors needs none.
+  let pair? := allNames.find? (fun p => nodes.any (fun n => match n.kind with
     | .push _ array => array == p.1
-    | _ => false)) | throwError "no static empty array"
-  let names := pair :: allNames.erase pair
+    | _ => false))
+  let names := match pair? with
+    | some pair => pair :: allNames.erase pair
+    | none => allNames
   let ns := toExpr names
-  let empty := toExpr pair.1
+  let empty := toExpr (pair?.map (·.1))
   let ps := mkApp (mkConst ``Closing.Pack.ids) ns
   let yes ← mkEqRefl (mkConst ``Bool.true)
   let sub := fun p => mkApp3 (mkConst ``Closing.Pack.subset) p ps yes
   let a := args[0]!
   let fuel := toExpr fuelLimit
-  let boot := mkAppN (mkConst ``Shared.start) #[a[0]!,ns,cs,empty,toExpr pair.2,fuel,
-    ← atIndex (names.toArray.map toExpr) 0,yes,yes,
+  let program := mkApp (mkConst ``Closing.Input.program) a[0]!
+  let boot := mkAppN (mkConst ``Shared.start) #[a[0]!,ns,cs,toExpr pair?,fuel,yes,yes,yes,
     mkApp4 (mkConst ``Closing.Pack.ground) a[0]! ns fuel yes,yes,yes]
-  let first := mkAppN (mkConst ``Fresh.start) #[a[0]!,a[2]!,ps,a[4]!,cs,empty,a[1]!,a[3]!,stages[0]!,
-    boot,← atIndex entries 0,sub a[4]!,yes]
+  let start := mkAppN (mkConst ``Prefix.start) #[program,ps,cs,empty,boot]
   let value ← withLocalDeclD `ghost (mkConst ``MpzGhost) fun ghost => do
-    let mut proof := first
-    let mut capacity := 0
-    for h : i in [1:nodes.size] do
+    let mut proof := start
+    -- The arrays of the current run of pushes and their capacities, as `capacityAt` reads them.
+    let mut arrays : List (Name × Nat) := []
+    for h : i in [:nodes.size] do
       let a := args[i]!
+      -- `Prefix program ps cs empty done arrays path`
       let b := (← inferType proof).getAppArgs
       let mem ← atIndex entries i
-      let prior ← atIndex entries (i-1)
       if let .push _ array := nodes[i].kind then
+        let some cap := match arrays.find? (·.1 == array) with
+            | some e => some e.2
+            | none => if pair?.map (·.1) == some array then some 0 else none
+          | throwError "the array of {nodes[i].name} is neither an array of the current run of \
+              pushes nor the empty array"
         let ctor := mkConst ``Prefix.push
-        let cap := if array == pair.1 then 0 else capacity
-        capacity := Contract.expandedCapacity cap
         let ptrs ← mkAppM ``BodyModule.statics #[a[3]!]
-        let mut xs ← eqArg ctor #[a[0]!,b[0]!,a[2]!,b[1]!,ps,cs,empty,a[1]!,b[6]!,b[5]!,proof]
-        xs ← eqArg ctor (xs ++ #[a[3]!,a[4]!,a[5]!,stages[i]!])
-        xs ← eqArg ctor (xs ++ #[mem,prior,sub ptrs,yes])
-        xs ← eqArg ctor (xs.push (toExpr cap))
+        let mut xs ← eqArg ctor #[b[0]!,b[1]!,b[2]!,b[3]!,b[4]!,b[5]!,a[1]!,b[6]!,a[0]!,a[2]!,proof]
+        xs ← eqArg ctor (xs ++ #[a[3]!,a[4]!,a[5]!,stages[i]!,mem,sub ptrs,yes,yes,yes,yes,toExpr cap])
         proof := mkAppN ctor (xs ++ #[← mkDecideProof (← nextBinder ctor xs),ghost])
+        arrays := (nodes[i].name, Contract.expandedCapacity cap) :: arrays
       else
         let ctor := mkConst ``Prefix.pack
-        let xs ← eqArg ctor #[a[0]!,b[0]!,a[2]!,b[1]!,ps,a[4]!,cs,empty,a[1]!,a[3]!,b[6]!,b[5]!,proof]
-        proof := mkAppN ctor (← eqArg ctor (xs ++ #[stages[i]!,mem,prior,sub a[4]!,yes]))
+        let xs ← eqArg ctor #[b[0]!,b[1]!,a[4]!,b[2]!,b[3]!,b[4]!,b[5]!,a[1]!,a[3]!,b[6]!,
+          a[0]!,a[2]!,a[5]!,proof]
+        proof := mkAppN ctor (xs ++ #[stages[i]!,mem,sub a[4]!,yes,yes,yes])
+        arrays := []
+    let a := args.back!
     let b := (← inferType proof).getAppArgs
+    -- The getter reads the cell published last.
+    let #[ty, cell, rest] := b[4]!.getAppArgs | throwError "expected the published cells"
     let ctor := mkConst ``Prefix.finish
-    let mut xs := #[b[0]!,b[1]!,ps,cs,empty,b[6]!,b[5]!,proof]
+    let mut xs ← eqArg ctor #[a[0]!,a[2]!,b[0]!,b[1]!,b[2]!,b[3]!,b[4]!,b[5]!,b[6]!,proof]
+    xs := xs.push (mkApp3 (mkConst ``List.mem_cons_self [.zero]) ty cell rest)
     for _ in [:4] do xs ← eqArg ctor xs
     mkLambdaFVars #[ghost] (mkAppN ctor (xs.push (mkConst (root ++ `refines))))
   let name := root ++ `refines_published_chain
   return ⟨name, ← inferType value, value,
     "The initialized program publishes a sequence of objects and the getter returns the final object."⟩
 
-/-- Check a linear chain of initializers ending at the current getter. Count the
+/-- Check a publication order of initializers ending at the current getter. Count the
 complete cost of both batches, including their exported declarations. -/
 def certifyChain (root : Name) (ev : Evaluation) (record : Recording)
     (nodes : Array PublicationNode) (index : Nat) : TermElabM (Name × KernelCost) := do

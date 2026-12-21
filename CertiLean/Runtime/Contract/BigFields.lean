@@ -13,7 +13,8 @@ binds to a field of a constructor object. This module proves, for every program,
 (not one example), when such a projection evaluates to a big number:
 
 * `HeapObject.HeapField`, `State.BigFieldsAt`: the heap addresses among the object fields of a
-  constructor object, and the addresses whose object has big numbers (`State.BigAt`) there;
+  constructor object, and the addresses whose object has big numbers (`State.BigAt`) there, which
+  is `State.DeepBigAt` at depth `1`;
 * `FieldsKept`, `FieldsKeptBelow`: a step keeps the heap fields of the objects that it leaves (below
   the allocation frontier); a release (`FieldsKept.of_payloads`), an erasure, the release of a
   constructor field (`ConstructorReleaseField.fieldsKept`) and every reference decrement
@@ -40,12 +41,21 @@ def HeapObject.HeapField (object : HeapObject) (field : Address) : Prop :=
   ∃ (fields : List Value) (usizes : List UInt64) (bytes : List UInt8),
     object.payload = .constructor fields usizes bytes ∧ Value.heap field ∈ fields
 
+/-- `state.DeepBigAt depth address`: at depth `0`, `state.BigAt address`; at depth `depth + 1`,
+`address` lies below the allocation frontier `state.next` and every heap field
+(`HeapObject.HeapField`) of the object of `state` at `address` is `state.DeepBigAt depth`. -/
+def State.DeepBigAt (state : State) : Nat → Address → Prop
+  | 0, address => state.BigAt address
+  | depth + 1, address =>
+      address < state.next ∧
+        ∀ ⦃object : HeapObject⦄, state.heap address = some object →
+          ∀ ⦃field : Address⦄, object.HeapField field → state.DeepBigAt depth field
+
 /-- `state.BigFieldsAt address`: `address` lies below the allocation frontier `state.next`, and
-every heap field (`HeapObject.HeapField`) of the object of `state` at `address` is `State.BigAt`. -/
-def State.BigFieldsAt (state : State) (address : Address) : Prop :=
-  address < state.next ∧
-    ∀ ⦃object : HeapObject⦄, state.heap address = some object →
-      ∀ ⦃field : Address⦄, object.HeapField field → state.BigAt field
+every heap field (`HeapObject.HeapField`) of the object of `state` at `address` is `State.BigAt`:
+`State.DeepBigAt` at depth `1`. -/
+abbrev State.BigFieldsAt (state : State) (address : Address) : Prop :=
+  state.DeepBigAt 1 address
 
 /-- A field of the constructor object at a `State.BigFieldsAt` address that is a heap address is
 `State.BigAt`. -/

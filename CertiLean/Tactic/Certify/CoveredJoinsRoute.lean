@@ -75,7 +75,7 @@ earlier search accepts keeps its claim.
   for the field layouts of the field claims of the join route;
 * `members?` and `memberCall`: the other members of the module and the call check of the budget
   search at them;
-* `Budget`, `budgetWith?`, `budget?`, `scalarBudgetWith?`, `scalarBudget?`, `touchesScalars` and
+* `Budget`, `budgetWith?`, `scalarBudgetWith?`, `touchesScalars` and
   `candidate?`: the least budget at which the check accepts the body of a candidate of the join
   route, and whether the check is `checkScalarCasesWith … true` (or `checkScalarCasesOn` at nested
   field layouts), run before the kernel steps;
@@ -191,13 +191,6 @@ def budgetWith? (context : Direct.Context) (declaration : Decl .impure) (code : 
       (fieldLayoutsOf fields) owned [] (fuel code) code
   if check most then (List.range (most + 1)).find? check else none
 
-/-- `budgetWith?` with the call check that accepts no call, at most the number of nodes of
-`code`. -/
-def budget? (context : Direct.Context) (declaration : Decl .impure) (code : Code .impure)
-    (claims : List (FVarId × Name × List CtorInfo)) (fields : List (FVarId × ObjectShape)) :
-    Option Nat :=
-  budgetWith? context declaration code claims fields (fun _ _ => none) code.size
-
 /-- The least budget `b` at most `most` at which `checkScalarCasesOn` at `resetCalls = true` and
 `arms = true` accepts the body `code` of `declaration` in the emitter context `context` (its reset
 blocks may hold boxed scalar `let`s, releases and the arms of a join point), with the call check
@@ -218,13 +211,6 @@ def scalarBudgetWith? (context : Direct.Context) (declaration : Decl .impure)
     checkScalarCasesOnAt boxes context call true budget shaped (layoutsOf claims)
       (fieldLayoutsOf fields) owned [] (fuel code) code true
   if check most then (List.range (most + 1)).find? check else none
-
-/-- `scalarBudgetWith?` with the call check that accepts no call, at most the number of nodes of
-`code`. -/
-def scalarBudget? (context : Direct.Context) (declaration : Decl .impure) (code : Code .impure)
-    (claims : List (FVarId × Name × List CtorInfo)) (fields : List (FVarId × ObjectShape)) :
-    Option Nat :=
-  scalarBudgetWith? context declaration code claims fields (fun _ _ => none) code.size
 
 /-- The budget of the route for a body: the least budget at which its check accepts it, and
 whether that check is `checkScalarCasesWith … true`. -/
@@ -310,8 +296,8 @@ the field claims `fields`, in the emitter context of its declaration in `recordi
 when it reaches other definitions that are candidates of the covered route (`members?`), the least
 budget at their call check (`memberCall`), at most the number of nodes times one more than the
 largest cost of a member, of `budgetWith?` and, when it finds none, of `scalarBudgetWith?` (`scalar`
-holds, with no field claim); else `budget?`, and when it finds none, `scalarBudget?` (`scalar`
-holds, with no field claim). When `budgetWith?` finds a budget `b`, the body reads or stores a
+holds, with no field claim); else the same two searches at the call check that accepts no call, at
+most the number of nodes. When `budgetWith?` finds a budget `b`, the body reads or stores a
 scalar field (`touchesScalars`) and the search has no field claim, `scalarBudgetWith?` at most `b`
 is asked first, so that such a body gets the claim whose world also relates the scalar fields of the
 heap (`CoveredScalarJoinsEntryRefines`) at no larger cost. When these find none and `nested` is not

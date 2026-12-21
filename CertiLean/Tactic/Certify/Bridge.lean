@@ -184,6 +184,7 @@ and C emitter compute what the `Recording` constant `r` records.
 -/
 syntax (name := checkBridgeCmd) "check_bridge " ident : command
 
+/-- Elaborates `check_bridge r`: resolves `r` to one constant and runs `checkBridge` on it. -/
 @[command_elab checkBridgeCmd] def elabCheckBridge : CommandElab := fun stx => do
   match stx with
   | `(check_bridge $id) =>

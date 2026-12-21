@@ -58,7 +58,7 @@ to `arguments`, which `targets` maps to the lowered function of `target` (`looku
 emitter of `callee` calls as an ordinary C function (`ordinary`) and which passes the call check
 of `module` before `next` (`checked`), and let the arguments at the parameters that `keep`
 selects be owned locals `passed` of the caller of distinct names (`kept`, `sub`, `nodup`). Then
-`.let declaration next` is certified by `ClosureOwnedBodyReady … paps owned borrowed room` once a
+`.let declaration next` is certified by `ClosureOwnedBodyReady … paps owned borrowed` once a
 call node `node` certifies it from the call `call` of the check, not a tail call, of erased-free
 arguments, of the name and lowered function of `target`, with the types of the parameters of
 `target`, the counts of the kept arguments bounded by those of the owned locals, and the type of
@@ -71,7 +71,7 @@ theorem ofCheckCallWith {header : Program.HeaderBoundary}
     {profile : BodyProfile program runtime projectionIds header primitives}
     {targets : Name → Option Clight.Function} {module : BodyModule program targets}
     {index : Nat} {declaration : LetDecl .impure} {next : Code .impure}
-    {owned borrowed : List FVarId} {room : Nat}
+    {owned borrowed : List FVarId}
     (checked : module.checkCall profile P callee index declaration next = true)
     (ordinary : ordinaryCall callee.directContext declaration.value = true)
     (target : GeneratedCallee program runtime) (keep : Param .impure → Bool)
@@ -100,9 +100,9 @@ theorem ofCheckCallWith {header : Program.HeaderBoundary}
         (∀ value, GeneratedValueType value target.declaration.type →
           GeneratedValueType value declaration.type) →
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps owned borrowed room (.let declaration next) after) :
+          callee paps owned borrowed (.let declaration next) after) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-      paps owned borrowed room (.let declaration next) after :=
+      paps owned borrowed (.let declaration next) after :=
   BodyModule.checkCall_elim checked
     (fun call parameterTypes variables resultType => by
       have values := call.value_eq.symm.trans value
@@ -134,13 +134,13 @@ to `arguments`, which `targets` maps to the lowered function of `target` (`looku
 emitter of `callee` calls as an ordinary C function (`ordinary`) and which passes the call check
 of `module` before `next` (`checked`). Let the body of `target` be certified by
 `ClosureCasesReady … target []` on the parameters that `keep` selects as owned locals, no borrowed
-local, the room `targetRoom ≤ room` and no tagged and no shared parameter (`ready`), and let the
+local and no tagged and no shared parameter (`ready`), and let the
 arguments at these parameters be owned locals `passed` of the caller of distinct names (`kept`,
 `sub`, `nodup`). Then, when the closed calls of `P` are `ClosureOwnedCallsRefine` at every code
 map whose closure applications refine (`refines`; `ClosureOwnedCallsRefine.of_closedCall` gives it
 for a module) and `next` is certified by `CalleeBodyReadyAt … counted []` (`nextReady`) and
 passes the setter check of closure bodies (`ClosureLeafReady`, `leaf`),
-`.let declaration next` is certified by `ClosureOwnedBodyReady … paps owned borrowed room`, by its
+`.let declaration next` is certified by `ClosureOwnedBodyReady … paps owned borrowed`, by its
 owned call node (`ClosureOwnedBodyReady.ownedCall`) with the runs of
 `ClosureOwnedCallsRefine.ownedCallRun`.
 For every program, runtime, module, callee and body.
@@ -149,7 +149,7 @@ theorem ofCheckCall {header : Program.HeaderBoundary}
     {profile : BodyProfile program runtime projectionIds header primitives}
     {targets : Name → Option Clight.Function} {module : BodyModule program targets}
     {index : Nat} {declaration : LetDecl .impure} {next : Code .impure} {counted : Bool}
-    {owned borrowed : List FVarId} {room : Nat}
+    {owned borrowed : List FVarId}
     (checked : module.checkCall profile P callee index declaration next = true)
     (ordinary : ordinaryCall callee.directContext declaration.value = true)
     (refines :
@@ -163,13 +163,13 @@ theorem ofCheckCall {header : Program.HeaderBoundary}
           code []
           (Source.closedCall (rt := Runtime.model primitives) P primitives.call
             Source.Model.enter Source.Model.leave))
-    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool) {targetRoom : Nat}
+    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool)
     (member : target.declaration ∈ P)
     (paramsNodup : (target.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
     (baseContext_eq : target.baseContext = resolved.context runtimeBoundary)
     (ready :
       ClosureCasesReady certified program runtime projectionIds P primitives functions target []
-        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] targetRoom [] []
+        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] [] []
         target.code)
     {arguments : Array (Arg .impure)} {passed : List FVarId}
     (value : declaration.value = .fap target.declaration.name arguments)
@@ -178,18 +178,17 @@ theorem ofCheckCall {header : Program.HeaderBoundary}
       keptArguments keep target.declaration.params.toList arguments.toList =
         passed.map Arg.fvar)
     (nodup : (passed.map FVarId.name).Nodup) (sub : ∀ fvarId ∈ passed, fvarId ∈ owned)
-    (roomFit : targetRoom ≤ room)
     (nextReady :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] next)
     (leaf : ClosureLeafReady primitives next) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-      paps owned borrowed room (.let declaration next) :=
+      paps owned borrowed (.let declaration next) :=
   ofCheckCallWith checked ordinary target keep member value lookup kept nodup sub
     fun call notTail variables name_eq function_eq parameterTypes fewer resultType =>
       .ownedCall call notTail variables
         (ClosureOwnedCallsRefine.ownedCallRun refines target keep member paramsNodup
-          baseContext_eq ready name_eq function_eq parameterTypes fewer roomFit resultType)
+          baseContext_eq ready name_eq function_eq parameterTypes fewer resultType)
         nextReady leaf
 
 end ClosureOwnedBodyReady

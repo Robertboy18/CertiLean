@@ -10,7 +10,7 @@ import CertiLean.Simulation.Concrete.Main.DecRef
 /-!
 # Constructor statics: their source objects at the initial memory
 
-Lean 4.35 emits a ground constructor closed term such as `(3, 4)` as a
+Lean 4.37 emits a ground constructor closed term such as `(3, 4)` as a
 `static const lean_ctor_object` value static whose words are its fields, and a pointer global
 that holds its address. `Certificate.persistentConstructor?_headerRelation` gives the header of
 such a static in the initial memory. This module states that the block of such a static

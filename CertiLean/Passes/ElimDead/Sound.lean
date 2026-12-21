@@ -1171,9 +1171,11 @@ mutual
   Validate semantic resources beyond the purely observational fragment.
 
   Retained instructions compose their continuation resources directly, so an
-  identity jump may occur beneath any retained straight-line prefix. Locally
-  eliminated instructions still use the stronger observational validator until
-  their control-flow environment theorem is available.
+  identity jump may occur beneath any retained straight-line prefix. Erased lets
+  and erased object-field, machine-word and scalar-byte writes use the stronger
+  observational validator (`DeadCodeTrace.ObservedCertificate.checkConcreteResources`),
+  an erased join uses `DeadCodeTrace.EnvFreeCertificate.checkResources`, and
+  retained joins are rejected.
   -/
   def DeadCodeTrace.checkSemanticResources
       (primitives : Primitives) :
@@ -1235,6 +1237,8 @@ mutual
         return .cases
           (← DeadAltsTrace.checkSemanticResources primitives halts)
 
+  /-- Validate the semantic resources of the trace of one case alternative, at the primitives
+  `primitives.withConcreteReferenceEffects`, from those of its code (`DeadCodeTrace.checkSemanticResources`). -/
   def DeadAltTrace.checkSemanticResources
       (primitives : Primitives) :
       {start finish : UsedLocalDecls} →
@@ -1250,6 +1254,8 @@ mutual
         return .default
           (← DeadCodeTrace.checkSemanticResources primitives hcode)
 
+  /-- Validate the semantic resources of the trace of a case-alternative list, alternative by alternative, failing
+  when one of them fails. -/
   def DeadAltsTrace.checkSemanticResources
       (primitives : Primitives) :
       {start finish : UsedLocalDecls} →

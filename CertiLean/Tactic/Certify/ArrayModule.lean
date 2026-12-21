@@ -40,8 +40,8 @@ such call (`SelfTail.tailHoles`, `BodyModule.checkAt_sound_selfTails`), and the 
 `Closing.countedArraySelfTailMembersCallRunAt`, with one `SelfTailCallee` per such member.
 
 * `Closing.MembersLinked` bundles the facts on the members and their function map that the claims
-  share (the `lean.h` links, the bodies, the names), `Closing.MembersLinked.ofModule` gives them at
-  no link and `Closing.MembersLinked.names` the premises on names they give.
+  share (the `lean.h` links, the bodies, the names), and `Closing.MembersLinked.names` gives the
+  premises on names they give.
 * `Closing.arrayMembersCallRunAt` and `Closing.countedArrayMembersCallRunAt` are these claims at
   the inputs of the members, at every runtime that includes the contracts of the table and every
   projection naming, from the certified bodies of the members at every ghost and the facts that
@@ -98,8 +98,7 @@ members claims of the array module route share: `functions` is `moduleFunctions 
 a list `links` of `lean.h` rows and conversions (`same`, `Header.ExternLink`, `linked`) that names no
 operation of the `Array` table (`notLinked`, decided by the kernel), every member's declaration has
 the body `member.code` (`values`), and no member is named by a modeled extern (`notExtern`) or by an
-operation of the table (`notArray`). `MembersLinked.ofModule` gives them at `links := []`, where
-`functions` is `moduleFunctions members`. -/
+operation of the table (`notArray`). -/
 structure MembersLinked (members : List Input) (functions : Name → Option Clight.Function) where
   /-- The `lean.h` rows and conversions linked after the members. -/
   links : List (Name × Clight.Function)
@@ -110,23 +109,6 @@ structure MembersLinked (members : List Input) (functions : Name → Option Clig
   notArray : ∀ member ∈ members,
     member.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name
   notLinked : (Source.Model.ArrayOp.all.all fun op => (links.lookup op.name).isNone) = true
-
-/-- `MembersLinked` at no link: the function map `moduleFunctions members` of inputs with their
-bodies (`values`), none of which is named by a modeled extern (`notExtern`) or by an operation of the
-`Array` table (`notArray`). -/
-def MembersLinked.ofModule {members : List Input}
-    (values : ∀ member ∈ members, member.declaration.value = .code member.code)
-    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
-    (notArray : ∀ member ∈ members,
-      member.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name) :
-    MembersLinked members (moduleFunctions members) where
-  links := []
-  same := by funext name; cases moduleFunctions members name <;> rfl
-  linked := fun _ member => nomatch member
-  values := values
-  notExtern := notExtern
-  notArray := notArray
-  notLinked := by decide
 
 /-- The premises on the names of the module that `arrayModuleCallRunAt_linked` and
 `countedArrayModuleCallRunAt_linked` take, from `MembersLinked members functions`: no declaration of

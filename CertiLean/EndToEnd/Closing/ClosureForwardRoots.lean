@@ -23,6 +23,32 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
+/-- On reached heaps with the kept arguments as roots, under the premise `pre` on the caller's
+state, the arguments and the forwarded values. The loop has no tagged or shared selectors. -/
+def ClosureWrapperRootsUnder (init : ForwardScalars) (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
+    (ids : ProjectionHeaderClight.Identifiers) (globals : GlobalInfo)
+    (input member : Closing.Input) (args : Array (Arg .impure)) (code : Name → Value)
+    (keep : Param .impure → Bool) (closures : Bool)
+    (applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
+      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (pre : CertiLean.Runtime.State → List CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
+      Prop) : Prop :=
+  let prim := (Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals
+    [member.declaration]
+  ∀ arguments state entryState result bodyState forwarded,
+    ParametersTyped input.declaration.params.toList arguments →
+    bindParams (CertiLean.Runtime.model prim) input.declaration.params.toList arguments
+      (Source.Model.enter state) = some entryState →
+    Source.Readback.evalArgs? (CertiLean.Runtime.model prim) (init.frame entryState) args.toList =
+      some forwarded →
+    pre state arguments forwarded →
+    Exec (CertiLean.Runtime.model prim) .empty entryState input.code (.returned result bodyState) →
+    ClosureRootsRun program runtime ids code closures input.function
+      (GeneratedValueType · input.declaration.type)
+      (nonvoidEntries input.declaration.params.toList arguments)
+      (keptArguments keep member.declaration.params.toList forwarded) state
+      (Source.Model.leave state bodyState) result
+
 /-- On reached heaps with the kept arguments as roots, the caller supplies
 the spine facts about the forwarded values. The loop has no tagged or shared selectors. -/
 def ClosureWrapperRootsRefines (init : ForwardScalars) (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
@@ -32,21 +58,9 @@ def ClosureWrapperRootsRefines (init : ForwardScalars) (program : CheckedProgram
     (closures : Bool)
     (applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
       CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) : Prop :=
-  let prim := (Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals
-    [member.declaration]
-  ∀ arguments state entryState result bodyState forwarded,
-    ParametersTyped input.declaration.params.toList arguments →
-    bindParams (CertiLean.Runtime.model prim) input.declaration.params.toList arguments
-      (Source.Model.enter state) = some entryState →
-    Source.Readback.evalArgs? (CertiLean.Runtime.model prim) (init.frame entryState) args.toList =
-      some forwarded →
-    ParametersSpines spines state member.declaration.params.toList forwarded →
-    Exec (CertiLean.Runtime.model prim) .empty entryState input.code (.returned result bodyState) →
-    ClosureRootsRun program runtime ids code closures input.function
-      (GeneratedValueType · input.declaration.type)
-      (nonvoidEntries input.declaration.params.toList arguments)
-      (keptArguments keep member.declaration.params.toList forwarded) state
-      (Source.Model.leave state bodyState) result
+  ClosureWrapperRootsUnder init program runtime ids globals input member args code keep closures
+    applyClosure fun state _ forwarded =>
+      ParametersSpines spines state member.declaration.params.toList forwarded
 
 variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
     {ids : ProjectionHeaderClight.Identifiers} {globals : GlobalInfo}

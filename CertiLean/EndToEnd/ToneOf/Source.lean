@@ -12,7 +12,7 @@ import CertiLean.Tactic.Kernel
 
 `tone : Color → UInt32` maps the three constructors of the enumeration `Color`
 to `10`, `20` and `30`, and `toneOf c := tone c` calls it. `tone` is marked
-`@[noinline]`, so Lean 4.35's code generator keeps the call: it represents
+`@[noinline]`, so Lean 4.37's code generator keeps the call: it represents
 `Color` by its constructor index as a `UInt8` and stores the impure LCNF
 
 ```
@@ -51,9 +51,10 @@ compute for the two-declaration call `emitCForDecls Source #[tone, toneOf]`:
 `check_bridge recording` at the end of the file runs the real compiler,
 preparation and emitter in this module's environment and fails the build unless
 they compute the recorded declarations, environment answers, closure-arity limit
-and C text. The certificate module defines `output`, the C text of the
-transparent emitter on these data, and checks with `#guard` that the transparent
-emitter on the recording returns it. The kernel-checked certificates in
+and C text. The certificate module adds `output`, the C text of these data, by
+`certilean_certificate`, and the kernel checks that the transparent emitter on
+the recording produces its function section and initialization text (`emit_eq`,
+`initializationText_eq`). The kernel-checked certificates in
 `EndToEnd.ToneOf.Certificate` are stated over the recorded data.
 -/
 

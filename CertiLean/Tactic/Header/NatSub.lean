@@ -12,7 +12,7 @@ import CertiLean.Tactic.Header.UnboxCall
 # The execution of `lean_nat_sub` on two small `Nat`s
 
 `computes_natSub_small` states that the Clight1 `lean_nat_sub`
-(`NatSubClight.clight1NatSubFunction`, lean.h:1665-1676, behind the extern `Nat.sub`), run by the
+(`NatSubClight.clight1NatSubFunction`, lean.h:1738-1749, behind the extern `Nat.sub`), run by the
 concrete model on the tagged words `taggedWord a` and `taggedWord b` of every `a < 2 ^ 63` and
 `b < 2 ^ 63` (the scalar objects of `a` and `b`), has an execution returning `taggedWord (a - b)`,
 the scalar object of the truncated difference, in both branches of `n1 < n2`: `lean_box(0)` when
@@ -53,7 +53,7 @@ variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
 inline header's body or the contract header's external (`Unbox.UnboxCall`) and whose `lean_box` at
 `ids.box` is the Clight1 `lean_box` of LP64 (`CallTarget`), over the `lean_object *` of `headerIds`
 and of LP64 (`boxPointer`), at every runtime that includes the adapted `lean_is_scalar`, the Clight1
-`lean_nat_sub` (`NatSubClight.clight1NatSubFunction`, lean.h:1665-1676) has an execution returning,
+`lean_nat_sub` (`NatSubClight.clight1NatSubFunction`, lean.h:1738-1749) has an execution returning,
 on the tagged words of every `a < 2 ^ 63` and `b < 2 ^ 63`, the tagged word of `a - b`, when its
 parameters `a1` and `a2` and its locals `n1` and `n2` differ. Its slow path `lean_nat_big_sub` is
 not called. The statement is `Computes`: for every initial memory there exists a final memory

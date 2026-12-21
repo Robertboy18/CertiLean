@@ -13,8 +13,9 @@ The runtime semantics of freeing objects. `Payload.synchronousChildren?` lists t
 children that `lean_del_core` releases synchronously, excluding tasks, promises and
 external objects, and `RefCount.Final`, `Heap.erase` and `State.eraseObject` describe
 final release. `SynchronousReleaseStep` and `SynchronousRelease` model the deletion
-worklist of `lean_dec_ref_cold` and preserve well-formedness, the synchronous-heap
-fragment, locals and the allocation frontier.
+worklist of `lean_dec_ref_cold` and preserve well-formedness and `HeapBelowNext`;
+`SynchronousRelease` also preserves the locals and `next`, and one step also preserves the
+synchronous-heap fragment.
 
 `ConstructorReleaseField` and `ConstructorReleaseFields` release constructor fields as
 `lean_ctor_release` does. `ResetEvaluation` and `ReuseEvaluation` give the concrete
@@ -22,7 +23,9 @@ semantics of reset and reuse, installed by `Primitives.withConcreteReset` and
 `Primitives.withConcreteReuse`. `PersistentDecrementIdentity` states the source
 obligation for an omitted persistent decrement. `DeleteObject` models `lean_del_object`
 and `ReferenceDecrement` the decrements selected by the emitter;
-`Primitives.withConcreteReferenceEffects` installs both and satisfies that identity.
+`Primitives.withConcreteReferenceEffects` installs both. The only case of `ReferenceDecrement`
+with the persistent flag, `ReferenceDecrement.persistent`, keeps the state, which is what that
+identity asks; no theorem of this module states the identity for it.
 -/
 
 namespace CertiLean.Runtime
@@ -46,6 +49,7 @@ def Payload.synchronousChildren? : Payload → Option (List Value)
   | .ref value => some [value]
   | .promise _ | .task _ | .external _ _ | .structArray | .reserved => none
 
+/-- If every value of `value :: values` is an object value, so is every value of `values`. -/
 theorem allObjectValues_of_cons
     (value : Value) (values : List Value)
     (hvalues : allObjectValues (value :: values)) :
@@ -58,23 +62,29 @@ inductive RefCount.Final : RefCount → Prop where
   | singleThreaded : Final (.singleThreaded 1)
   | multiThreaded : Final (.multiThreaded 1)
 
+/-- The heap `heap` with no object at `address`; the other addresses keep their objects. -/
 def Heap.erase (heap : Heap) (address : Address) : Heap :=
   fun candidate => if candidate = address then none else heap candidate
 
+/-- The erased address holds no object. -/
 @[simp]
 theorem Heap.erase_self (heap : Heap) (address : Address) :
     heap.erase address address = none := by
   simp [Heap.erase]
 
+/-- Erasing `address` leaves the object at every other address unchanged. -/
 theorem Heap.erase_other
     (heap : Heap) (address candidate : Address)
     (haddress : candidate ≠ address) :
     heap.erase address candidate = heap candidate := by
   simp [Heap.erase, haddress]
 
+/-- The state `state` with the object at `address` erased from its heap; the locals and `next`
+are unchanged. -/
 def State.eraseObject (state : State) (address : Address) : State :=
   { state with heap := state.heap.erase address }
 
+/-- Erasing one object keeps a state well formed under `limits`. -/
 theorem State.eraseObject_wellFormed
     (state : State) (address : Address)
     (hstate : state.WellFormed limits) :
@@ -125,6 +135,7 @@ inductive SynchronousReleaseStep :
       SynchronousReleaseStep (.heap address :: rest) state
         (children ++ rest) (state.eraseObject address)
 
+/-- One synchronous release step keeps a state well formed under `limits`. -/
 theorem SynchronousReleaseStep.preserves_wellFormed
     (worklist worklist' : List Value) (state state' : State)
     (hstep : SynchronousReleaseStep worklist state worklist' state')
@@ -153,6 +164,7 @@ inductive SynchronousRelease :
       (hrest : SynchronousRelease worklist' state' worklist'' state'') :
       SynchronousRelease worklist state worklist'' state''
 
+/-- A synchronous release, of any number of steps, keeps a state well formed under `limits`. -/
 theorem SynchronousRelease.preserves_wellFormed
     (worklist worklist' : List Value) (state state' : State)
     (hrelease : SynchronousRelease worklist state worklist' state')
@@ -368,7 +380,7 @@ theorem ConstructorReleaseField.preserves_wellFormed
           _ _ _ (hreleased.validObjects _ _ hlookupReleased)
           hpayloadReleased (by trivial))
 
-/-- Releasing one constructor field changes only the heap. -/
+/-- Releasing one constructor field leaves every local unchanged. -/
 theorem ConstructorReleaseField.preserves_read
     (hfield :
       ConstructorReleaseField address index state state')
@@ -429,7 +441,7 @@ theorem ConstructorReleaseFields.preserves_wellFormed
   | succ hfield _ ih =>
       exact ih <| hfield.preserves_wellFormed hstate
 
-/-- Releasing a constructor-field prefix changes only the heap. -/
+/-- Releasing a constructor-field prefix leaves every local unchanged. -/
 theorem ConstructorReleaseFields.preserves_read
     (hfields :
       ConstructorReleaseFields address start count state state')
@@ -493,7 +505,7 @@ theorem ResetEvaluation.preserves_wellFormed
   | shared _ _ hrelease =>
       exact hrelease.preserves_wellFormed _ _ _ _ hstate
 
-/-- Concrete reset execution changes only the heap. -/
+/-- Concrete reset execution leaves every local unchanged. -/
 theorem ResetEvaluation.preserves_read
     (hevaluation :
       ResetEvaluation fieldCount value state state' result)
@@ -581,6 +593,9 @@ inductive ReuseEvaluation :
           object.withReuse info updateHeader objectFields)
         (.heap address)
 
+/-- In-place reuse of a valid constructor object stays valid under `limits` when the previous
+object fields, the new object fields, the `USize` fields and the scalar bytes have the sizes that
+`info` declares, `CtorReady limits info` holds, and every new object field is an object value. -/
 theorem HeapObject.withReuse_valid
     (object : HeapObject) (info : CtorInfo) (updateHeader : Bool)
     (objectFields previousFields : List Value)
@@ -613,6 +628,7 @@ theorem HeapObject.withReuse_valid
         by simpa [husize, hscalar] using hscalars,
         hobjects⟩
 
+/-- Concrete reuse execution leaves every local unchanged. -/
 theorem ReuseEvaluation.preserves_read
     (hevaluation :
       ReuseEvaluation resetValue info updateHeader objectFields
@@ -623,6 +639,7 @@ theorem ReuseEvaluation.preserves_read
   | allocate | inplace =>
       rfl
 
+/-- Concrete reuse execution preserves the heap frontier invariant. -/
 theorem ReuseEvaluation.preserves_heapBelowNext
     (hevaluation :
       ReuseEvaluation resetValue info updateHeader objectFields
@@ -638,6 +655,8 @@ theorem ReuseEvaluation.preserves_heapBelowNext
       exact
         State.replaceObject_heapBelowNext state _ _ _ hstate hlookup
 
+/-- Concrete reuse execution keeps a state well formed under `limits` when `CtorReady limits info`
+holds and every new object field is an object value. -/
 theorem ReuseEvaluation.preserves_wellFormed
     (hevaluation :
       ReuseEvaluation resetValue info updateHeader objectFields
@@ -659,6 +678,7 @@ theorem ReuseEvaluation.preserves_wellFormed
           _ _ _ _ _ _ _ (hstate.validObjects _ _ hlookup)
           hpayload hpreviousSize hsize husize hscalar hready hobjects
 
+/-- Replace only reuse by the concrete runtime relation `ReuseEvaluation`. -/
 def Primitives.withConcreteReuse (primitives : Primitives) : Primitives :=
   { primitives with reuse := ReuseEvaluation }
 
@@ -781,7 +801,7 @@ inductive ReferenceDecrement :
       ReferenceDecrement (.heap address) count check false
         (some objectCount) state (released.eraseObject address)
 
-/-- Concrete reference decrement changes only the heap. -/
+/-- Concrete reference decrement leaves every local unchanged. -/
 theorem ReferenceDecrement.preserves_read
     (hdecrement :
       ReferenceDecrement value count check isPersistent knownObjects

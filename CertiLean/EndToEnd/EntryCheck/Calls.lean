@@ -28,8 +28,10 @@ statement `s`, followed by `pending`, from the variables `var` and the temporari
 list, the first pair at an identifier giving its value), with the scalar operations of the
 concrete model at `Scalar.noValidPointer composites` (no pointer is valid) and the memory `()`,
 and returns the value of the `return` it reaches: a call `t = g(args)` evaluates the arguments,
-checks the entry of `g` on them (`entered`: distinct parameter and variable names, scalar
-parameter types, as many values, each canonical for its type) and runs the body of `g`. The
+checks the frame of `g` on them (`nestedFrame?`: `entered`, that is distinct parameter and
+variable names, scalar parameter types, as many values, each canonical for its type, with the
+reader `parameterValue?`; or else the same with by-value parameter types, read at their declared
+types by `declaredParameterValue?`) and runs the body of `g`. The
 `fuel` bounds the depth of the recursion, not the number of steps: every recursive call of
 `runStmt` takes one unit, and at a call the body of `g` and the rest of the caller each get the
 whole remaining fuel. `none` when it runs out or a form is outside the scope.
@@ -89,6 +91,8 @@ def noValidPointer (composites : CompositeEnvironment) : Context Unit where
   composites := composites
   validPointer := fun _ _ _ => false
 
+/-- A `some` value of `cast` at `noValidPointer context.composites` and the memory `()` is its value
+at `context` in every memory. -/
 theorem cast_of_noValidPointer {Memory : Type} (context : Context Memory) (memory : Memory)
     {value : Value} {source target : Clight.CType} {result : Value}
     (h : cast (noValidPointer context.composites) value source target () = some result) :
@@ -96,6 +100,8 @@ theorem cast_of_noValidPointer {Memory : Type} (context : Context Memory) (memor
   unfold cast at h ⊢
   split at h <;> (try split at h) <;> simp_all [Context.weakValidPointer, noValidPointer]
 
+/-- A `some` truth value of `boolValue` at `noValidPointer context.composites` and the memory `()`
+is its value at `context` in every memory. -/
 theorem boolValue_of_noValidPointer {Memory : Type} (context : Context Memory) (memory : Memory)
     {value : Value} {type : Clight.CType} {result : Bool}
     (h : boolValue (noValidPointer context.composites) value type () = some result) :
@@ -103,6 +109,8 @@ theorem boolValue_of_noValidPointer {Memory : Type} (context : Context Memory) (
   unfold boolValue at h ⊢
   split at h <;> (try split at h) <;> simp_all [Context.weakValidPointer, noValidPointer]
 
+/-- A `some` value of `unary` at `noValidPointer context.composites` and the memory `()` is its
+value at `context` in every memory. -/
 theorem unary_of_noValidPointer {Memory : Type} (context : Context Memory) (memory : Memory)
     {operation : Clight.UnaryOperation} {value : Value} {type : Clight.CType} {result : Value}
     (h : unary (noValidPointer context.composites) operation value type () = some result) :
@@ -112,6 +120,8 @@ theorem unary_of_noValidPointer {Memory : Type} (context : Context Memory) (memo
     exact ⟨truth, boolValue_of_noValidPointer context memory h, rfl⟩
   all_goals exact h
 
+/-- A `some` answer of `pointerCompare` at `noValidPointer context.composites` and the memory `()`
+is its answer at `context` in every memory. -/
 theorem pointerCompare_of_noValidPointer {Memory : Type} (context : Context Memory)
     (memory : Memory) {comparison : Comparison} {left right : Value} {result : Bool}
     (h : pointerCompare (noValidPointer context.composites) () comparison left right =
@@ -121,6 +131,8 @@ theorem pointerCompare_of_noValidPointer {Memory : Type} (context : Context Memo
   split at h <;> (try split at h) <;> (try split at h) <;>
     simp_all [Context.weakValidPointer, noValidPointer]
 
+/-- A `some` value of `binaryArithmetic` at `noValidPointer context.composites` and the memory `()`
+is its value at `context` in every memory. -/
 theorem binaryArithmetic_of_noValidPointer {Memory : Type} (context : Context Memory)
     (memory : Memory) {operation : Clight.BinaryOperation} {left right : Value}
     {leftType rightType : Clight.CType} {result : Value}
@@ -135,6 +147,8 @@ theorem binaryArithmetic_of_noValidPointer {Memory : Type} (context : Context Me
     exact h
   · simp at h
 
+/-- A `some` value of `add` at `noValidPointer context.composites` and the memory `()` is its value
+at `context` in every memory. -/
 theorem add_of_noValidPointer {Memory : Type} (context : Context Memory) (memory : Memory)
     {left right : Value} {leftType rightType : Clight.CType} {result : Value}
     (h : add (noValidPointer context.composites) left leftType right rightType () =
@@ -144,6 +158,8 @@ theorem add_of_noValidPointer {Memory : Type} (context : Context Memory) (memory
   split at h
   all_goals first | exact h | exact binaryArithmetic_of_noValidPointer context memory h
 
+/-- A `some` value of `subtract` at `noValidPointer context.composites` and the memory `()` is its
+value at `context` in every memory. -/
 theorem subtract_of_noValidPointer {Memory : Type} (context : Context Memory) (memory : Memory)
     {left right : Value} {leftType rightType : Clight.CType} {result : Value}
     (h : subtract (noValidPointer context.composites) left leftType right rightType () =
@@ -153,6 +169,9 @@ theorem subtract_of_noValidPointer {Memory : Type} (context : Context Memory) (m
   split at h
   all_goals first | exact h | exact binaryArithmetic_of_noValidPointer context memory h
 
+/-- A `some` value of a pointer comparison (`pointerCompare` mapped through `valueOfBool`) at
+`noValidPointer context.composites` and the memory `()` is its value at `context` in every
+memory. -/
 theorem comparePointers_of_noValidPointer {Memory : Type} (context : Context Memory)
     (memory : Memory) {comparison : Comparison} {left right : Value} {result : Value}
     (h : (pointerCompare (noValidPointer context.composites) () comparison left right).map
@@ -162,6 +181,8 @@ theorem comparePointers_of_noValidPointer {Memory : Type} (context : Context Mem
   rw [pointerCompare_of_noValidPointer context memory compared]
   rfl
 
+/-- A `some` value of `compare` at `noValidPointer context.composites` and the memory `()` is its
+value at `context` in every memory. -/
 theorem compare_of_noValidPointer {Memory : Type} (context : Context Memory) (memory : Memory)
     {comparison : Comparison} {left right : Value} {leftType rightType : Clight.CType}
     {result : Value}
@@ -175,6 +196,9 @@ theorem compare_of_noValidPointer {Memory : Type} (context : Context Memory) (me
     | exact binaryArithmetic_of_noValidPointer context memory h
     | simp at h
 
+/-- A `some` value of `binary` at `noValidPointer context.composites` and the memory `()` is its
+value at `context` in every memory (every binary operation: through `add`, `subtract`,
+`binaryArithmetic` and `compare`, and the shifts through `shift`, which reads neither). -/
 theorem binary_of_noValidPointer {Memory : Type} (context : Context Memory) (memory : Memory)
     {operation : Clight.BinaryOperation} {left right : Value} {leftType rightType : Clight.CType}
     {result : Value}
@@ -387,11 +411,17 @@ def nestedFrame? (composites : CompositeEnvironment) (function : Clight.Function
     some (declaredParameterValue? function.parameters arguments)
   else none
 
+/-- At a function `entered` on `arguments` (scalar parameter types), `nestedFrame?` gives the scalar
+reader `parameterValue?`. -/
 theorem nestedFrame?_of_entered {composites function arguments}
     (checked : entered composites function arguments = true) :
     nestedFrame? composites function arguments = some (parameterValue? function.parameters arguments) := by
   simp only [nestedFrame?, checked, ite_true]
 
+/-- A function whose frame `nestedFrame?` gives the reader `reader` on `arguments`, and whose body
+`CallsReturn` `result` from every temporaries with that reader and no pending statement, `Computes`
+`result`: by `computes_of_entered` at the scalar reader and by `computes_of_callsReturn_reader` at
+the reader `declaredParameterValue?`. -/
 theorem computes_of_nestedFrame {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
     {function : Clight.Function} {arguments : List Value} {reader result}
     (frame : nestedFrame? program.composites function arguments = some reader)
@@ -910,13 +940,20 @@ def nonPointer : Value → Bool
   | .pointer .. => false
   | _ => true
 
+/-- `nonPointer` is `false` at a pointer. -/
 @[simp] theorem nonPointer_pointer (block : Block) (offset : Offset) :
     nonPointer (.pointer block offset) = false := rfl
+/-- The undefined value is no pointer. -/
 @[simp] theorem nonPointer_undefined : nonPointer .undefined = true := rfl
+/-- An `int` value is no pointer. -/
 @[simp] theorem nonPointer_int (bits : UInt32) : nonPointer (.int bits) = true := rfl
+/-- A `long` value is no pointer. -/
 @[simp] theorem nonPointer_long (bits : UInt64) : nonPointer (.long bits) = true := rfl
+/-- A `float` value is no pointer. -/
 @[simp] theorem nonPointer_float (bits : UInt64) : nonPointer (.float bits) = true := rfl
+/-- A `single` value is no pointer. -/
 @[simp] theorem nonPointer_single (bits : UInt32) : nonPointer (.single bits) = true := rfl
+/-- The value of a Boolean (`valueOfBool`) is no pointer. -/
 @[simp] theorem nonPointer_valueOfBool (truth : Bool) : nonPointer (valueOfBool truth) = true := by
   cases truth <;> rfl
 
@@ -951,6 +988,8 @@ theorem boolValue_eq_noValidPointer {value : Value} (hv : nonPointer value = tru
   generalize classifyBool type = c
   cases c <;> cases value <;> simp_all
 
+/-- A `some` result of `boolValue` mapped through a function `f` whose values are no pointer is no
+pointer. -/
 theorem nonPointer_of_boolValue_map {value : Value} {type : Clight.CType} {result : Value}
     {f : Bool → Value} (hf : ∀ b, nonPointer (f b) = true)
     (h : (boolValue context value type memory).map f = some result) : nonPointer result = true := by
@@ -975,6 +1014,8 @@ theorem nonPointer_of_unary {value result : Value} {operation : Clight.UnaryOper
     simp only [unary, notInt, negative, absFloat] at h
     split at h <;> simp only [Option.some.injEq, reduceCtorEq] at h <;> (try subst h) <;> rfl
 
+/-- At values that are no pointer, `binaryArithmetic` at `context` and `memory` is
+`binaryArithmetic` at `noValidPointer context.composites` and `()`. -/
 theorem binaryArithmetic_eq_noValidPointer {left right : Value} (hl : nonPointer left = true)
     (hr : nonPointer right = true) (operation : Clight.BinaryOperation)
     (leftType rightType : Clight.CType) :
@@ -1004,6 +1045,7 @@ theorem nonPointer_of_evaluateFloat {Word Model : Type} [FloatModel Model] [Floa
     simp only [evaluateFloat, Option.map_eq_some_iff, Option.some.injEq] at h <;>
     (try obtain ⟨_, _, rfl⟩ := h) <;> (try subst h) <;> simp_all
 
+/-- A `binaryArithmetic` value is no pointer. -/
 theorem nonPointer_of_binaryArithmetic {operation : Clight.BinaryOperation} {left right : Value}
     {leftType rightType : Clight.CType} {result : Value}
     (h : binaryArithmetic context operation left leftType right rightType memory = some result) :
@@ -1019,12 +1061,16 @@ theorem nonPointer_of_binaryArithmetic {operation : Clight.BinaryOperation} {lef
     · cases h
   · cases h
 
+/-- At values that are no pointer, `pointerCompare` at `context` and `memory` is `pointerCompare` at
+`noValidPointer context.composites` and `()`. -/
 theorem pointerCompare_eq_noValidPointer {left right : Value} (hl : nonPointer left = true)
     (hr : nonPointer right = true) (comparison : Comparison) :
     pointerCompare context memory comparison left right =
       pointerCompare (noValidPointer context.composites) () comparison left right := by
   cases left <;> cases right <;> simp_all [pointerCompare]
 
+/-- At values that are no pointer, `add` at `context` and `memory` is `add` at
+`noValidPointer context.composites` and `()`. -/
 theorem add_eq_noValidPointer {left right : Value} (hl : nonPointer left = true)
     (hr : nonPointer right = true) (leftType rightType : Clight.CType) :
     add context left leftType right rightType memory =
@@ -1037,6 +1083,7 @@ theorem add_eq_noValidPointer {left right : Value} (hl : nonPointer left = true)
   · cases left <;> cases right <;> simp_all [addPointerLong, Context.sizeOf, noValidPointer]
   · exact binaryArithmetic_eq_noValidPointer context memory hl hr _ _ _
 
+/-- An `add` of values that are no pointer is no pointer. -/
 theorem nonPointer_of_add {left right : Value} (hl : nonPointer left = true)
     (hr : nonPointer right = true) {leftType rightType : Clight.CType} {result : Value}
     (h : add context left leftType right rightType memory = some result) :
@@ -1047,6 +1094,8 @@ theorem nonPointer_of_add {left right : Value} (hl : nonPointer left = true)
   all_goals
     cases left <;> cases right <;> simp_all [addPointerInt, addPointerLong] <;> subst h <;> rfl
 
+/-- At values that are no pointer, `subtract` at `context` and `memory` is `subtract` at
+`noValidPointer context.composites` and `()`. -/
 theorem subtract_eq_noValidPointer {left right : Value} (hl : nonPointer left = true)
     (hr : nonPointer right = true) (leftType rightType : Clight.CType) :
     subtract context left leftType right rightType memory =
@@ -1058,6 +1107,7 @@ theorem subtract_eq_noValidPointer {left right : Value} (hl : nonPointer left = 
   · cases left <;> cases right <;> simp_all [subtractPointerLong, Context.sizeOf, noValidPointer]
   · exact binaryArithmetic_eq_noValidPointer context memory hl hr _ _ _
 
+/-- A `subtract` of values that are no pointer is no pointer. -/
 theorem nonPointer_of_subtract {left right : Value} (hl : nonPointer left = true)
     (hr : nonPointer right = true) {leftType rightType : Clight.CType} {result : Value}
     (h : subtract context left leftType right rightType memory = some result) :
@@ -1069,6 +1119,8 @@ theorem nonPointer_of_subtract {left right : Value} (hl : nonPointer left = true
     cases left <;> cases right <;> simp_all [subtractPointerInt, subtractPointerLong,
       subtractPointers] <;> subst h <;> rfl
 
+/-- At values that are no pointer, `compare` at `context` and `memory` is `compare` at
+`noValidPointer context.composites` and `()`. -/
 theorem compare_eq_noValidPointer {left right : Value} (hl : nonPointer left = true)
     (hr : nonPointer right = true) (comparison : Comparison) (leftType rightType : Clight.CType) :
     compare context comparison left leftType right rightType memory =
@@ -1085,6 +1137,7 @@ theorem compare_eq_noValidPointer {left right : Value} (hl : nonPointer left = t
   · cases left <;> simp_all [pointerCompare_eq_noValidPointer context memory hl hr]
   · exact binaryArithmetic_eq_noValidPointer context memory hl hr _ _ _
 
+/-- A `compare` value is no pointer. -/
 theorem nonPointer_of_compare {comparison : Comparison} {left right : Value}
     {leftType rightType : Clight.CType} {result : Value}
     (h : compare context comparison left leftType right rightType memory = some result) :
@@ -1179,6 +1232,8 @@ theorem statementSize_sequenceOfLabeledStatements :
     simp [sequenceOfLabeledStatements, statementSize, labeledSize,
       statementSize_sequenceOfLabeledStatements tail]
 
+/-- The labeled statements that `selectSwitchDefault` selects (from the `default` label, `.nil` when
+there is no `default`) are no larger (`labeledSize`) than the labeled statements. -/
 theorem labeledSize_selectSwitchDefault :
     ∀ cases : Clight.LabeledStatements, labeledSize (selectSwitchDefault cases) ≤ labeledSize cases
   | .nil => by simp [selectSwitchDefault]
@@ -1188,6 +1243,8 @@ theorem labeledSize_selectSwitchDefault :
     have := labeledSize_selectSwitchDefault tail
     omega
 
+/-- The labeled statements from the case that `selectSwitchCase value` selects are no larger than
+the labeled statements. -/
 theorem labeledSize_selectSwitchCase {value : Int} :
     ∀ {cases selected : Clight.LabeledStatements}, selectSwitchCase value cases = some selected →
       labeledSize selected ≤ labeledSize cases
@@ -1329,6 +1386,8 @@ def casesCheck (check : Clight.Statement → Bool) : Clight.LabeledStatements �
   | .cons label statement tail =>
     check (sequenceOfLabeledStatements (.cons label statement tail)) && casesCheck check tail
 
+/-- When `casesCheck check` holds at `cases`, the statements from the case that
+`selectSwitchCase value` selects pass `check`. -/
 theorem casesCheck_selectSwitchCase {check : Clight.Statement → Bool} {value : Int} :
     ∀ {cases selected : Clight.LabeledStatements}, casesCheck check cases = true →
       selectSwitchCase value cases = some selected →
@@ -1345,6 +1404,8 @@ theorem casesCheck_selectSwitchCase {check : Clight.Statement → Bool} {value :
     · cases h; exact hcheck.1
     · exact casesCheck_selectSwitchCase hcheck.2 h
 
+/-- When `casesCheck check` holds at `cases` and `cases` has a `default` label, the statements from
+that label (`selectSwitchDefault`) pass `check`. -/
 theorem casesCheck_selectSwitchDefault {check : Clight.Statement → Bool} :
     ∀ {cases : Clight.LabeledStatements}, casesCheck check cases = true →
       hasDefault cases = true →
@@ -1496,6 +1557,7 @@ theorem evalAt_of_evalExpr {program : CheckedProgram} {runtime : Concrete.Runtim
     | lvalue l _ => cases l
   | dereference | addressOf | field | sizeOf | alignOf => intro v hreads _; cases hreads
 
+/-- `x.bind f = some w` when `x = some a` and `f a = some w`. -/
 theorem bind_eq_some_of {α β : Type} {x : Option α} {f : α → Option β} {a : α} {w : β}
     (hx : x = some a) (hf : f a = some w) : x.bind f = some w := by
   subst hx; exact hf

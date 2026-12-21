@@ -10,7 +10,7 @@ import CertiLean.Program.InitMem.Preserved
 /-!
 # Ground statics in the initial memory of a certified program
 
-Lean 4.35 prints a ground string `x` as a static `lean_string_object` `l_x_value`, initialized
+Lean 4.37 prints a ground string `x` as a static `lean_string_object` `l_x_value`, initialized
 with the designated fields of `lean.h` and the literal in its flexible array member, and a pointer
 `l_x = (const lean_object*)&l_x_value`. `ToClight` lowers `l_x_value` to the byte initializers of
 `StringObject.bytes` (`lp64ClightContext_groundStringObject`). This module carries those bytes
@@ -179,7 +179,7 @@ theorem lp64ClightContext_lowerGlobalDefinition_byteGlobal
 /--
 Every `lean_string_object` global of the translation unit of an LP64 complete-program
 certificate whose initializer `StringObject.ofInitializer?` reads (the ground string static
-`l_x_value` of Lean 4.35) has a valid block in the initial memory of the certified program, named
+`l_x_value` of Lean 4.37) has a valid block in the initial memory of the certified program, named
 by the identifier of its name, that holds the bytes `StringObject.bytes` from offset 0, readable.
 -/
 theorem Certificate.groundStringObject_bytesReadback
@@ -326,7 +326,7 @@ theorem Certificate.addressGlobal_load
   exact ⟨lowered.1, block, target, identifier_eq, symbol, valid, symbolTarget, load⟩
 
 /--
-The ground string of Lean 4.35 in the initial memory of an LP64 complete-program certificate: if
+The ground string of Lean 4.37 in the initial memory of an LP64 complete-program certificate: if
 the translation unit has a pointer global `l_x` whose initializer `constantWord` reads as the
 address of a `lean_string_object` global `l_x_value` of the unit whose initializer
 `StringObject.ofInitializer?` reads, then the block of `l_x` holds, readable as a 64-bit word at

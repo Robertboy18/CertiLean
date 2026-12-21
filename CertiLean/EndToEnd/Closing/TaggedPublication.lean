@@ -23,9 +23,11 @@ open CertiLean.EmitC.Simulation
 
 namespace TaggedPublication
 
+/-- `block` is the block of some global symbol of `program` (`Global.ofProgram`). -/
 def globals (program : CheckedProgram) (block : Block) : Prop :=
   ∃ id, (Global.ofProgram program.input).findSymbol id = some block
 
+/-- The source state with no locals and an empty heap (`initialSource` with next address 0). -/
 def source := GroundStatics.initialSource 0 fun _ => ""
 
 variable {input : Input} {program : CheckedProgram} {n : Nat}
@@ -41,6 +43,9 @@ def Writable (program : CheckedProgram) (slotId cellId : Clight.Ident) (memory :
     memory.validAccess .int32 cell 0 .writable = true ∧
     memory.validAccess .int32 cell 4 .writable = true
 
+/-- In the initial memory of `input`, the slot and cell of a cold object read `read` are
+`Writable` when its entry `(read.name, read.slot, read.cell)` passes `cellsDefinedCheck` over the
+lowered definitions of `input`. -/
 theorem writable (read : input.ObjectColdRead)
     (initialized : Global.initialMemory input.program.input = some initial)
     (cells : OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions
@@ -60,6 +65,8 @@ def Keeps (program : CheckedProgram) (initial memory : Memory.State) : Prop :=
   ∀ b, globals program b → memory.validBlock b ∧
     ∀ c i, memory.validAccess c b i .writable = initial.validAccess c b i .writable
 
+/-- `Keeps program initial` passes from `memory` to `later` when `later` preserves the blocks of
+`globals program` (`PreservesReservedBlocks`). -/
 theorem Keeps.call (kept : Keeps program initial memory) {later : Memory.State}
     (frame : memory.PreservesReservedBlocks (globals program) later) :
     Keeps program initial later := by
@@ -79,6 +86,11 @@ def Stores (program : CheckedProgram) (slotId cellId : Clight.Ident)
     published.store .int32 cell 4 (.int 0) = some released ∧
     released.load .int64 slot 0 = some (.long (taggedWord n))
 
+/-- Publishing a tagged result `n` succeeds from a memory that `Keeps` the initial permissions,
+given `Writable` slot and cell, an `AllocationStateRelation` of `source` and the memory at the
+blocks of `globals program`, and the value relation of `.tagged n`. The resulting memory
+`released` meets `Stores`, still `Keeps` the permissions and the allocation relation with
+`source`, and makes the once static `name` warm with `.tagged n`. -/
 theorem publish (name : Name) {slotId cellId : Clight.Ident}
     (permissions : Writable program slotId cellId initial)
     (kept : Keeps program initial memory)

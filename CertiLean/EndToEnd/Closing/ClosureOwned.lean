@@ -391,7 +391,7 @@ theorem moduleEntryClosureSpinesRefinesAt_closed {applies : Bool}
           ClosureCasesReadyOn input.programCertificate program runtime projectionIds P
             ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
             functions callee paps applies [] false spines contracts
-            ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+            ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
             ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
             ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code ∧
             ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
@@ -423,7 +423,8 @@ theorem moduleEntryClosureSpinesRefinesAt_closed {applies : Bool}
     callee applicationsWith preserves decrements releases erases frees increments letAssigns heaps
     baseContext_eq codePointers keep tagged shared (fun _ => false)
     (by rw [none_eq]; exact bodyReady) (fun nonempty => absurd none_eq nonempty)
-    ready fits tags (by rw [keptArguments_false typed]; exact fun _ member => nomatch member) spined
+    ready (fits.mono (Nat.zero_le _)) tags
+    (by rw [keptArguments_false typed]; exact fun _ member => nomatch member) spined
     (fun allowed => by
       rw [show tagged = fun _ => false from funext (untagged allowed), keptArguments_false typed]
       intro _ member
@@ -487,7 +488,7 @@ theorem moduleEntryClosureSpinesRefines_closed {applies : Bool} {spines : List (
           ClosureCasesReadyOn input.programCertificate program runtime projectionIds P
             ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
             functions callee paps applies [] false spines (fun _ => none)
-            ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+            ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
             ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
             ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code ∧
             ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
@@ -520,7 +521,7 @@ applications of `applyClosure` that refine the external call of `lean_apply_n` a
 headroom 0 (`applications`) with object results (`resultsObjects`), and a generated callee of
 `declaration`, emitted in the context of the function section of `input` and lowered to
 `function`, whose body `body` (`value`) is certified by `ClosureCasesReady … paps` on the owned
-parameters that `keep` selects, no borrowed local, the room `room` and the parameters that `tagged`
+parameters that `keep` selects, no borrowed local and the parameters that `tagged`
 and `shared` select, with `code` at the emitted C functions of the partially applied functions
 `paps` (`entry`), under parameters with distinct names (`paramsNodup`): `function` refines `body`
 under the closed calls of `P` (`ModuleEntryClosureOwnedRefines … keep tagged shared room closures
@@ -570,7 +571,7 @@ theorem moduleEntryClosureOwnedRefines_closed {input : Input} {program : Checked
           ClosureCasesReady input.programCertificate program runtime projectionIds P
             ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
             functions callee paps
-            ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+            ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
             ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
             ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code ∧
             ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}
@@ -603,7 +604,7 @@ the locals of the caller (`reads`) and return objects (`results`), for members a
 `paps` of partially applied functions that `code` maps to the blocks of their emitted C functions
 (`pointers`), and the body `input.code` certified by `ClosureCasesReady … paps` over the
 generated callee `ready.callee body` on the owned parameters that `keep` selects, no borrowed
-local, the room `room` and the parameters that `tagged` and `shared` select (`bodyReady`), under
+local and the parameters that `tagged` and `shared` select (`bodyReady`), under
 parameters with distinct names (`paramsNodup`): `input.function` refines `input.code`
 (`ModuleEntryClosureOwnedRefines … keep tagged shared room closures (MatchedApplyClosure call)`),
 at every `closures` that is `false` when `shared` selects a parameter (`sharedClosures`). The
@@ -679,7 +680,7 @@ theorem Input.CalleeEntryReady.headerEntryClosureOwnedPapRefines {input : Input}
         (ready.callee body (input.headerProgram inline)
           (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
             (input.headerRuntime inline)))
-        paps ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        paps ((input.declaration.params.toList.filter keep).map Param.fvarId) []
         ((input.declaration.params.toList.filter tagged).map Param.fvarId)
         ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code)
     (guarded : CertiLean.Runtime.declsGuarded false (members.map Input.declaration) = true) :
@@ -712,8 +713,8 @@ generated-main projection identifiers, the links `links` of `lean.h` names to Cl
 locals of the caller (`reads`) and return objects (`results`), for members as in
 `LineCalleeReady.entryClosureCountedRefines` (`memberCallees`, `notExtern`, `nodup`) and the body
 `input.code` certified by `ClosureCasesReadyOn … [] applies [] false spines` over the generated
-callee `ready.callee` on the owned parameters that `keep` selects, no borrowed local, the room
-`room` and the parameters that `tagged` and `shared` select (`bodyReady`), under parameters with
+callee `ready.callee` on the owned parameters that `keep` selects, no borrowed local and
+the parameters that `tagged` and `shared` select (`bodyReady`), under parameters with
 distinct names (`paramsNodup`) and the premise that `tagged` selects no parameter at `applies =
 true` (`untagged`): `input.function` refines `input.code` (`ModuleEntryClosureSpinesRefines … keep
 tagged shared spines room closures (MatchedApplyClosure call)`), at every `closures` that is `false`
@@ -778,7 +779,7 @@ theorem Input.LineCalleeReady.headerEntryClosureSpinesRefines {input : Input}
           (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
             (input.headerRuntime inline)))
         [] applies [] false spines (fun _ => none)
-        ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        ((input.declaration.params.toList.filter keep).map Param.fvarId) []
         ((input.declaration.params.toList.filter tagged).map Param.fvarId)
         ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code)
     (guarded : CertiLean.Runtime.declsGuarded false (members.map Input.declaration) = true) :

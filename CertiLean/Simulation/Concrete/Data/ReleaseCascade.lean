@@ -68,7 +68,7 @@ generated function, on every heap where `ReleaseReadyExcept cells` holds for som
 (`ReleaseReady` for `DecRef.exists_decRefCascadeExecution`) (claim level (1)). The loop of
 `lean_dec_ref_cold` is an external function: its behavior here is the contract
 `RefCountRuntimeLayer.ColdRelease` of the reference-count runtime layer, a model of the loop of
-Lean 4.35 `object.cpp`; the C++ implementation itself is not verified.
+Lean 4.37 `object.cpp`; the C++ implementation itself is not verified.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

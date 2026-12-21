@@ -9,18 +9,22 @@ import CertiLean.Runtime.Header.Basic
 /-!
 # External runtime helpers
 
-One row per external `lean.h` function called by generated code: closure
+The `lean.h` functions called by generated code that the reconstructed header declares
+as Clight external functions (`lean.h` defines many of them `static inline`): closure
 application, deletion, generated-main operations, literals, object-field and scalar
 setters, ownership increments and decrements, partial applications, `lean_run_main`,
 scalar boxing, the constructor-tag and machine-word setters, and the unreachable
-panic. Each row records the CompCert-facing declaration and its membership in the
-complete reconstructed header.
+panic. Each section other than the object-field one records the CompCert-facing
+declarations, for most of them a proof that they are entries of
+`RuntimeHeaderClight.externalSpecs`, and the certificate type of their declaration in a
+header. The object-field section only names `lean_ctor_set` and restates the internal
+`lean_box`, which the scalar boxing section also uses.
 -/
 
 /-!
 ## Closure application in the reconstructed Lean runtime header
 
-The pinned Lean 4.35.0 runtime header declares `lean_apply_1` through
+The pinned Lean 4.37.0 runtime header declares `lean_apply_1` through
 `lean_apply_16` and the array-taking `lean_apply_m`. This module isolates
 their exact CompCert-facing declarations and proves that every fixed arity in
 the supported interval selects a declaration retained by the reconstructed
@@ -111,6 +115,8 @@ theorem fixedSpec_mem_smallSpecs
       (RuntimeHeaderClight.closureApplySmallSpec context)
       (by omega)
 
+/-- The declaration `fixedSpec context arity` of every supported fixed arity is an entry of the
+fixed runtime-header table `RuntimeHeaderClight.externalSpecs context`. -/
 theorem fixedSpec_mem_externalSpecs
     (context : ToClight.Context)
     (arity : FixedArity) :
@@ -119,24 +125,12 @@ theorem fixedSpec_mem_externalSpecs
   have member := fixedSpec_mem_smallSpecs context arity
   simp [RuntimeHeaderClight.externalSpecs, member]
 
-/-- Reconstructed-header specification of `lean_apply_m`. -/
-def manySpec
-    (context : ToClight.Context) :
-    RuntimeHeaderClight.ExternalSpec :=
-  RuntimeHeaderClight.closureApplyManySpec context
-
 abbrev FixedHeaderBoundaryCertificate
     (context : ToClight.Context)
     (header : Program.HeaderBoundary)
     (arity : FixedArity) :=
   RuntimeHeaderClight.ExternalBoundaryCertificate
     context header (fixedSpec context arity)
-
-abbrev ManyHeaderBoundaryCertificate
-    (context : ToClight.Context)
-    (header : Program.HeaderBoundary) :=
-  RuntimeHeaderClight.ExternalBoundaryCertificate
-    context header (manySpec context)
 
 end CertiLean.EmitC.ClosureApplicationHeaderClight
 
@@ -153,9 +147,13 @@ namespace CertiLean.EmitC.DeleteHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The C name `lean_del_object`. -/
 def name : String :=
   "lean_del_object"
 
+/-- The external declaration of `lean_del_object`: one `lean_object *` parameter and result
+`void`. `lean.h` defines it `static inline` (it frees a non-scalar object with
+`lean_free_object`); the header declares it as a named external function. -/
 def spec (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   ⟨name, [RuntimeHeaderClight.objectPointerType context], .void⟩
@@ -255,6 +253,8 @@ def Operation.fundef
     (operation : Operation) : Clight.Fundef :=
   RuntimeHeaderClight.externalFundef context (operation.spec context)
 
+/-- The fundef of an operation is the external function `operation.external context` with the
+operation's parameter and result types under the default calling convention. -/
 theorem Operation.fundef_eq_external
     (context : ToClight.Context)
     (operation : Operation) :
@@ -264,6 +264,7 @@ theorem Operation.fundef_eq_external
         Clight.defaultCallingConvention := by
   rfl
 
+/-- The Clight type of the fundef of an operation is `operation.functionType context`. -/
 theorem Operation.fundef_type
     (context : ToClight.Context)
     (operation : Operation) :
@@ -313,14 +314,18 @@ namespace CertiLean.EmitC.LiteralHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The C name `lean_cstr_to_nat`. -/
 def cstrToNatName : String :=
   "lean_cstr_to_nat"
 
+/-- The C name `lean_mk_string_unchecked`. -/
 def mkStringUncheckedName : String :=
   "lean_mk_string_unchecked"
 
 export CertiLean.EmitC.LiteralInlineClight (bigUSizeToNatName)
 
+/-- The external declaration of `lean_cstr_to_nat`: one parameter of the Clight type `char *`
+(`char const *` in `lean.h`) and result `lean_object *`. -/
 def cstrToNatSpec
     (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
@@ -328,6 +333,9 @@ def cstrToNatSpec
     [RuntimeHeaderClight.charPointerType context],
     RuntimeHeaderClight.objectPointerType context⟩
 
+/-- The external declaration of `lean_mk_string_unchecked`: parameters of the Clight types
+`char *`, `size_t` and `size_t` (`char const * s, size_t sz, size_t len` in `lean.h`) and result
+`lean_object *`. -/
 def mkStringUncheckedSpec
     (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
@@ -337,6 +345,8 @@ def mkStringUncheckedSpec
       InitializationHeaderClight.sizeType context],
     RuntimeHeaderClight.objectPointerType context⟩
 
+/-- The external declaration of `lean_big_usize_to_nat`: one `size_t` parameter and result
+`lean_object *`. -/
 def bigUSizeToNatSpec
     (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
@@ -371,18 +381,21 @@ theorem bigUSizeToNatSpec_mem_externalSpecs
       RuntimeHeaderClight.externalSpecs context := by
   mem_by_index
 
+/-- The certificate that `header` declares `lean_cstr_to_nat` (`cstrToNatSpec`). -/
 abbrev CstrToNatBoundaryCertificate
     (context : ToClight.Context)
     (header : Program.HeaderBoundary) :=
   RuntimeHeaderClight.ExternalBoundaryCertificate
     context header (cstrToNatSpec context)
 
+/-- The certificate that `header` declares `lean_mk_string_unchecked` (`mkStringUncheckedSpec`). -/
 abbrev MkStringUncheckedBoundaryCertificate
     (context : ToClight.Context)
     (header : Program.HeaderBoundary) :=
   RuntimeHeaderClight.ExternalBoundaryCertificate
     context header (mkStringUncheckedSpec context)
 
+/-- The certificate that `header` declares `lean_big_usize_to_nat` (`bigUSizeToNatSpec`). -/
 abbrev BigUSizeToNatBoundaryCertificate
     (context : ToClight.Context)
     (header : Program.HeaderBoundary) :=
@@ -423,17 +436,12 @@ end CertiLean.EmitC.LiteralHeaderClight
 ## Object-field mutation in the reconstructed Lean runtime header
 
 An erased argument of the LCNF object-field instruction is emitted
-as `lean_box(0)` before the enclosing `lean_ctor_set` call. This module keeps
-the two declarations together:
+as `lean_box(0)` before the enclosing `lean_ctor_set` call. This section names
+the two functions and restates, in this namespace, the identifiers, Clight type and
+internal Clight body of `lean_box` from `BoxHeaderClight`. The external declaration
+of `lean_ctor_set` in the header is `InitializationHeaderClight.ctorSetFundef`.
 
-* the exact internal Clight body of `lean_box`;
-* the exact external Clight declaration of `lean_ctor_set`;
-* their shared identifier assignment and membership in the reconstructed
-  runtime header.
-
-Later modules handle deterministic lowering and execution. Keeping this
-boundary independent prevents those proofs from replacing either declaration
-with an approximate prototype or body.
+Later modules handle deterministic lowering and execution.
 -/
 
 namespace CertiLean.EmitC.ObjectSetHeaderClight
@@ -441,19 +449,26 @@ namespace CertiLean.EmitC.ObjectSetHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The C name `lean_box` (`BoxHeaderClight.boxName`). -/
 def boxName : String :=
   BoxHeaderClight.boxName
 
+/-- The C name `lean_ctor_set`. -/
 def setterName : String :=
   "lean_ctor_set"
 
+/-- The identifiers of `BoxHeaderClight.Identifiers`, which include `lean_box` and its
+parameter. -/
 abbrev Identifiers :=
   BoxHeaderClight.Identifiers
 
+/-- The Clight function type `lean_object *(size_t)` of `lean_box`
+(`BoxHeaderClight.boxFunctionType`). -/
 def boxFunctionType
     (context : ToClight.Context) : Clight.CType :=
   BoxHeaderClight.boxFunctionType context
 
+/-- The internal Clight body of `lean_box` (`BoxHeaderClight.boxFunction`). -/
 def boxFunction
     (context : ToClight.Context)
     (ids : Identifiers) : Clight.Function :=
@@ -481,11 +496,16 @@ namespace CertiLean.EmitC.OwnershipDecrementHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The external declaration of the function `name` with one `lean_object *` parameter and
+result `void`. -/
 def oneArgumentSpec
     (context : ToClight.Context)
     (name : String) : RuntimeHeaderClight.ExternalSpec :=
   ⟨name, [RuntimeHeaderClight.objectPointerType context], .void⟩
 
+/-- The external declaration of `lean_dec_ref_known`: parameters `lean_object *` and `unsigned`
+(`objs` in `lean.h`, the number of object fields released when the object is exclusive) and
+result `void`. -/
 def knownLayoutSpec
     (context : ToClight.Context) : RuntimeHeaderClight.ExternalSpec :=
   ⟨"lean_dec_ref_known",
@@ -493,44 +513,56 @@ def knownLayoutSpec
       RuntimeHeaderClight.uint32Type],
     .void⟩
 
+/-- The external declaration of `lean_dec`, the decrement that skips scalars
+(`lean_object *` to `void`). -/
 def decSpec (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   oneArgumentSpec context "lean_dec"
 
+/-- The external declaration of `lean_dec_ref`, the decrement of a non-scalar object
+(`lean_object *` to `void`). -/
 def decRefSpec (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   oneArgumentSpec context "lean_dec_ref"
 
+/-- `decSpec context` (`lean_dec`) is an entry of `RuntimeHeaderClight.externalSpecs context`. -/
 theorem decSpec_mem_externalSpecs
     (context : ToClight.Context) :
     decSpec context ∈ RuntimeHeaderClight.externalSpecs context := by
   unfold decSpec oneArgumentSpec RuntimeHeaderClight.externalSpecs
   simp
 
+/-- `decRefSpec context` (`lean_dec_ref`) is an entry of
+`RuntimeHeaderClight.externalSpecs context`. -/
 theorem decRefSpec_mem_externalSpecs
     (context : ToClight.Context) :
     decRefSpec context ∈ RuntimeHeaderClight.externalSpecs context := by
   unfold decRefSpec oneArgumentSpec RuntimeHeaderClight.externalSpecs
   simp
 
+/-- `knownLayoutSpec context` (`lean_dec_ref_known`) is an entry of
+`RuntimeHeaderClight.externalSpecs context`. -/
 theorem knownLayoutSpec_mem_externalSpecs
     (context : ToClight.Context) :
     knownLayoutSpec context ∈ RuntimeHeaderClight.externalSpecs context := by
   unfold knownLayoutSpec RuntimeHeaderClight.externalSpecs
   simp
 
+/-- The certificate that `header` declares `lean_dec` (`decSpec`). -/
 abbrev DecCertificate
     (context : ToClight.Context)
     (header : Program.HeaderBoundary) :=
   RuntimeHeaderClight.ExternalBoundaryCertificate
     context header (decSpec context)
 
+/-- The certificate that `header` declares `lean_dec_ref` (`decRefSpec`). -/
 abbrev DecRefCertificate
     (context : ToClight.Context)
     (header : Program.HeaderBoundary) :=
   RuntimeHeaderClight.ExternalBoundaryCertificate
     context header (decRefSpec context)
 
+/-- The certificate that `header` declares `lean_dec_ref_known` (`knownLayoutSpec`). -/
 abbrev KnownLayoutCertificate
     (context : ToClight.Context)
     (header : Program.HeaderBoundary) :=
@@ -567,36 +599,47 @@ open CertiLean.EmitC
 
 export CertiLean.EmitC.ToClight (Result)
 
+/-- The Clight type `lean_object *` of the context (`RuntimeHeaderClight.objectPointerType`). -/
 def objectPointerType (context : ToClight.Context) : Clight.CType :=
   RuntimeHeaderClight.objectPointerType context
 
+/-- The external declaration of the function `name` with one `lean_object *` parameter and
+result `void`. -/
 def oneArgumentSpec
     (context : ToClight.Context)
     (name : String) : RuntimeHeaderClight.ExternalSpec :=
   ⟨name, [objectPointerType context], .void⟩
 
+/-- The external declaration of the function `name` with parameters `lean_object *` and
+`size_t` and result `void`, the shape of `lean_inc_n` and `lean_inc_ref_n`. -/
 def countedSpec
     (context : ToClight.Context)
     (name : String) : RuntimeHeaderClight.ExternalSpec :=
   ⟨name, [objectPointerType context, InitializationHeaderClight.sizeType context], .void⟩
 
+/-- The external declaration of `lean_inc`, the increment by one that skips scalars. -/
 def incSpec (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   oneArgumentSpec context "lean_inc"
 
+/-- The external declaration of `lean_inc_ref`, the increment by one of a non-scalar object. -/
 def incRefSpec (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   oneArgumentSpec context "lean_inc_ref"
 
+/-- The external declaration of `lean_inc_n`, the increment by `n` that skips scalars. -/
 def incNSpec (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   countedSpec context "lean_inc_n"
 
+/-- The external declaration of `lean_inc_ref_n`, the increment by `n` of a non-scalar
+object. -/
 def incRefNSpec (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   countedSpec context "lean_inc_ref_n"
 
-/-- The unchecked increment specification occurs at its exact header slot. -/
+/-- `incSpec context` (`lean_inc`, the checked increment that skips scalars) is an entry of
+`RuntimeHeaderClight.externalSpecs context`. -/
 theorem incSpec_mem_externalSpecs
     (context : ToClight.Context) :
     incSpec context ∈ RuntimeHeaderClight.externalSpecs context := by
@@ -604,7 +647,8 @@ theorem incSpec_mem_externalSpecs
     objectPointerType
   simp
 
-/-- The checked increment specification occurs at its exact header slot. -/
+/-- `incRefSpec context` (`lean_inc_ref`, the unchecked increment of a non-scalar object) is an
+entry of `RuntimeHeaderClight.externalSpecs context`. -/
 theorem incRefSpec_mem_externalSpecs
     (context : ToClight.Context) :
     incRefSpec context ∈ RuntimeHeaderClight.externalSpecs context := by
@@ -612,7 +656,8 @@ theorem incRefSpec_mem_externalSpecs
     objectPointerType
   simp
 
-/-- The counted unchecked increment occurs at its exact header slot. -/
+/-- `incNSpec context` (`lean_inc_n`, the checked increment by `n`) is an entry of
+`RuntimeHeaderClight.externalSpecs context`. -/
 theorem incNSpec_mem_externalSpecs
     (context : ToClight.Context) :
     incNSpec context ∈ RuntimeHeaderClight.externalSpecs context := by
@@ -620,7 +665,8 @@ theorem incNSpec_mem_externalSpecs
     objectPointerType
   simp
 
-/-- The counted checked increment occurs at its exact header slot. -/
+/-- `incRefNSpec context` (`lean_inc_ref_n`, the unchecked increment by `n` of a non-scalar
+object) is an entry of `RuntimeHeaderClight.externalSpecs context`. -/
 theorem incRefNSpec_mem_externalSpecs
     (context : ToClight.Context) :
     incRefNSpec context ∈ RuntimeHeaderClight.externalSpecs context := by
@@ -741,50 +787,67 @@ namespace CertiLean.EmitC.PartialApplicationHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The C name `lean_alloc_closure`. -/
 def allocationName : String :=
   "lean_alloc_closure"
 
+/-- The C name `lean_closure_set`. -/
 def setterName : String :=
   "lean_closure_set"
 
+/-- The Clight parameter types `void *`, `unsigned`, `unsigned` of `lean_alloc_closure` (`fun`,
+`arity` and `num_fixed` in `lean.h`). -/
 def allocationParameters : List Clight.CType :=
   [RuntimeHeaderClight.voidPointerType,
     RuntimeHeaderClight.uint32Type,
     RuntimeHeaderClight.uint32Type]
 
+/-- The external declaration of `lean_alloc_closure`
+(`RuntimeHeaderClight.closureAllocationSpec`). -/
 def allocationSpec
     (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   RuntimeHeaderClight.closureAllocationSpec context
 
+/-- The external declaration of `lean_closure_set` (`RuntimeHeaderClight.closureSetSpec`). -/
 def setterSpec
     (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   RuntimeHeaderClight.closureSetSpec context
 
+/-- The Clight function type `lean_object *(void *, unsigned, unsigned)` of
+`lean_alloc_closure`. -/
 def allocationFunctionType
     (context : ToClight.Context) : Clight.CType :=
   .function allocationParameters
     (RuntimeHeaderClight.objectPointerType context)
     Clight.defaultCallingConvention
 
+/-- The Clight function type `void (lean_object *, unsigned, lean_object *)` of
+`lean_closure_set`. -/
 def setterFunctionType
     (context : ToClight.Context) : Clight.CType :=
   .function (RuntimeHeaderClight.objectSetParameters context) .void
     Clight.defaultCallingConvention
 
+/-- `allocationSpec context` (`lean_alloc_closure`) is an entry of
+`RuntimeHeaderClight.externalSpecs context`. -/
 theorem allocationSpec_mem_externalSpecs
     (context : ToClight.Context) :
     allocationSpec context ∈
       RuntimeHeaderClight.externalSpecs context := by
   simp [allocationSpec, RuntimeHeaderClight.externalSpecs]
 
+/-- `setterSpec context` (`lean_closure_set`) is an entry of
+`RuntimeHeaderClight.externalSpecs context`. -/
 theorem setterSpec_mem_externalSpecs
     (context : ToClight.Context) :
     setterSpec context ∈
       RuntimeHeaderClight.externalSpecs context := by
   simp [setterSpec, RuntimeHeaderClight.externalSpecs]
 
+/-- The declarations of `lean_alloc_closure` and `lean_closure_set` in `header`: an
+`ExternalBoundaryCertificate` for each. -/
 structure HeaderBoundaryCertificate
     (context : ToClight.Context)
     (header : Program.HeaderBoundary) : Type where
@@ -797,6 +860,7 @@ structure HeaderBoundaryCertificate
 
 namespace HeaderBoundaryCertificate
 
+/-- The identifier of `lean_alloc_closure` recorded by the certificate. -/
 def allocationIdentifier
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -804,6 +868,7 @@ def allocationIdentifier
     Clight.Ident :=
   certificate.allocation.identifier
 
+/-- The identifier of `lean_closure_set` recorded by the certificate. -/
 def setterIdentifier
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -811,6 +876,7 @@ def setterIdentifier
     Clight.Ident :=
   certificate.setter.identifier
 
+/-- The context assigns `certificate.allocationIdentifier` to the name `lean_alloc_closure`. -/
 theorem allocationIdentifier_eq
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -822,6 +888,7 @@ theorem allocationIdentifier_eq
     allocationIdentifier] using
       certificate.allocation.identifier_eq
 
+/-- The context assigns `certificate.setterIdentifier` to the name `lean_closure_set`. -/
 theorem setterIdentifier_eq
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -832,6 +899,8 @@ theorem setterIdentifier_eq
     RuntimeHeaderClight.closureSetSpec,
     setterIdentifier] using certificate.setter.identifier_eq
 
+/-- `header.definitions` contains the external fundef of `allocationSpec context` at
+`certificate.allocationIdentifier`. -/
 theorem allocationMember
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -842,6 +911,8 @@ theorem allocationMember
   simpa [allocationIdentifier] using
     certificate.allocation.member
 
+/-- `header.definitions` contains the external fundef of `setterSpec context` at
+`certificate.setterIdentifier`. -/
 theorem setterMember
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -887,9 +958,13 @@ namespace CertiLean.EmitC.RunMainHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The C name `lean_run_main`. -/
 def name : String :=
   "lean_run_main"
 
+/-- The external declaration of `lean_run_main`, as `lean.h` declares it: parameters of the Clight
+types `lean_object *(*)(int, char **)` (`main_fn`), `int` (`argc`) and `char **` (`argv`), and
+result `lean_object *`. -/
 def spec (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   ⟨name,
@@ -898,6 +973,8 @@ def spec (context : ToClight.Context) :
       RuntimeHeaderClight.argumentVectorType context],
     RuntimeHeaderClight.objectPointerType context⟩
 
+/-- The Clight external function of `lean_run_main`: `ToClight.externalFunction` of its name at
+the signature of `spec context` under the default calling convention. -/
 def external (context : ToClight.Context) :
     Clight.ExternalFunction :=
   ToClight.externalFunction context name
@@ -905,6 +982,8 @@ def external (context : ToClight.Context) :
       (spec context).arguments (spec context).result
       Clight.defaultCallingConvention)
 
+/-- The external fundef of `spec context` is `external context` with the parameter and result
+types of `spec context` under the default calling convention. -/
 theorem fundef_eq_external
     (context : ToClight.Context) :
     RuntimeHeaderClight.externalFundef context (spec context) =
@@ -1053,6 +1132,7 @@ def unboxSpec
     unboxParameters context type,
     unboxResult context type⟩
 
+/-- The certificate that `header` declares the unboxing helper of `type` (`unboxSpec`). -/
 abbrev UnboxHeaderBoundaryCertificate
     (context : ToClight.Context)
     (header : Program.HeaderBoundary)
@@ -1119,11 +1199,14 @@ def spec
     RuntimeHeaderClight.ExternalSpec :=
   ⟨type.update, clightParameters context type, .void⟩
 
+/-- The Clight external fundef of the scalar setter of `type`. -/
 def fundef
     (context : ToClight.Context)
     (type : Correspondence.ScalarFieldType) : Clight.Fundef :=
   RuntimeHeaderClight.externalFundef context (spec context type)
 
+/-- The Clight type of `fundef context type` is `void (lean_object *, unsigned, T)` for the value
+type `T = clightValueType type`, under the default calling convention. -/
 theorem fundef_type
     (context : ToClight.Context)
     (type : Correspondence.ScalarFieldType) :
@@ -1141,6 +1224,7 @@ theorem spec_mem_externalSpecs
     spec context type ∈ RuntimeHeaderClight.externalSpecs context := by
   cases type <;> mem_by_index
 
+/-- The certificate that `header` declares the scalar setter of `type` (`spec`). -/
 abbrev HeaderBoundaryCertificate
     (context : ToClight.Context)
     (header : Program.HeaderBoundary)
@@ -1164,9 +1248,12 @@ namespace CertiLean.EmitC.SetTagHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The C name `lean_ctor_set_tag`. -/
 def name : String :=
   "lean_ctor_set_tag"
 
+/-- The external declaration of `lean_ctor_set_tag`: parameters `lean_object *` and `uint8_t`
+and result `void`. -/
 def spec (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   ⟨name,
@@ -1192,9 +1279,12 @@ namespace CertiLean.EmitC.USizeSetHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The C name `lean_ctor_set_usize`. -/
 def name : String :=
   "lean_ctor_set_usize"
 
+/-- The external declaration of `lean_ctor_set_usize`: parameters `lean_object *`, `unsigned`
+and `size_t` and result `void`. -/
 def spec (context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   ⟨name,
@@ -1224,9 +1314,12 @@ namespace CertiLean.EmitC.UnreachableHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The C name `lean_internal_panic_unreachable`. -/
 def name : String :=
   "lean_internal_panic_unreachable"
 
+/-- The external declaration of `lean_internal_panic_unreachable`: no parameters and result
+`void`; it does not depend on the context. -/
 def spec (_context : ToClight.Context) :
     RuntimeHeaderClight.ExternalSpec :=
   ⟨name, [], .void⟩

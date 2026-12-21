@@ -12,7 +12,7 @@ import CertiLean.Tactic.Certify.Certify
 Many functions of Lean 4.35's `Std.Time` project a field of a structure and then divide or
 multiply it by a closed integer, such as `Std.Time.Duration.toDays` (the seconds of a duration,
 then `Int.tdiv` by `86400`): the compiler extracts the integer literal as a closed term, which the
-body reads through its once cell (`lean_obj_once`, lean.h:3516-3521). The projection needs the
+body reads through its once cell (`lean_obj_once`, lean.h:3821-3826). The projection needs the
 inline-closure header (`lean_ctor_get` and the header's `lean_unbox`), where `certilean`
 decides such a body on the contract route at once reads
 (`Tactic.Certify.ContractOnce`): `f.certified.body_ready` is certified at the table

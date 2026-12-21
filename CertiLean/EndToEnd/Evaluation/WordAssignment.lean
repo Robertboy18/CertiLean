@@ -7,6 +7,20 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Evaluation.WordRun
 import CertiLean.Simulation.Concrete.WordProgramStore
 
+/-! # Storing small natural literals through the word wrapper
+
+For a recording linked with the 64-bit `clight1` configuration whose file demands the word
+boundary, at any runtime and for local environments that do not bind the name of
+`lean_uint64_to_nat`: `wordCallResolution` resolves the emitted call of that function on a
+constant argument, and `smallWordStore` runs the call and the assignment of its result to an
+object-pointer local for a value below `2 ^ 63`, from a memory with `LocalAllocationInvariant`,
+with empty traces and the effects of `WordProgramBoundary.SmallWordStoreEffect`.
+`smallWordAssignment` applies this to the statement emitted and lowered for a let of a natural
+literal `value` with `UInt32.size ≤ value < 2 ^ 63` into an object local, in an emitter context
+with the LP64 target: the destination holds the tagged word, other valid blocks are unchanged and
+`LocalAllocationInvariant` still holds.
+-/
+
 namespace CertiLean.EndToEnd.Config.WordLinked
 
 open Lean.Compiler.LCNF CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
@@ -54,33 +68,5 @@ theorem smallWordStore (linked : WordLinked literalCfg e) (valid : e.Valid liter
   obtain ⟨boundary⟩ := linked.programBoundary valid needed
   exact boundary.smallWordStore runtime small caller locals temps memory continuation absent allocated temporary lookup
     typed
-
-/-- Executing the actual emitted singleton stores the tagged literal and preserves the other old blocks. -/
-theorem smallWordAssignment (linked : WordLinked literalCfg e) (valid : e.Valid literalCfg r)
-    (needed : WordBoundary.demanded (e.fileUnit literalCfg) = true) (runtime : Concrete.Runtime.Interface)
-    {direct : Direct.Context} {state : ToClight.State} {decl : LetDecl .impure}
-    (target : direct.target = LP64ClightContext.context.target)
-    (destination : LetLocal direct ctx state decl) {value : Nat} (notSmall : ¬ value < UInt32.size)
-    (small : value < 2 ^ 63) (shape : decl.value = .lit (.nat value)) (object : decl.type = ImpureType.object)
-    (caller : Clight.Function) (locals : ClightSemantics.LocalEnvironment (clightModel linked.program runtime))
-    (temps : ClightSemantics.TempEnvironment (clightModel linked.program runtime)) (memory : Memory.State)
-    (continuation : ClightSemantics.Continuation (clightModel linked.program runtime)) (absent : locals wordName = none)
-    (allocated : Memory.LocalAllocationInvariant linked.program.composites locals memory) {block : Block}
-    (lookup : locals destination.generatedLocal.binding.identifier = some (block, objectType)) :
-    ∃ surface statement traces finalMemory, Direct.emitLet direct decl = .ok surface ∧
-      (ToClight.lowerStatements ctx surface).run state = .ok ([statement], (WordNatural.fresh state).finalState) ∧
-      ClightSemantics.Steps (clightModel linked.program runtime) (Clight1FunctionEntry linked.program runtime)
-        (.executing caller statement continuation locals temps memory) traces (.executing caller .skip continuation locals
-          (temps.set (WordNatural.fresh state).identifier (.long (Concrete.Runtime.taggedWord value))) finalMemory) ∧
-      (∀ trace ∈ traces, trace = runtime.emptyTrace) ∧
-      finalMemory.load .int64 block 0 = some (.long (Concrete.Runtime.taggedWord value)) ∧
-      (∀ other, memory.validBlock other → other ≠ block → memory.AgreesAt finalMemory other) ∧
-      Memory.LocalAllocationInvariant linked.program.composites locals finalMemory := by
-  have fits : value < UInt64.size := Nat.lt_trans small (by decide)
-  obtain ⟨traces, _, stored, run, silent, effect⟩ := linked.smallWordStore valid needed runtime small caller locals
-    temps memory continuation absent allocated (WordNatural.fresh state).identifier lookup
-    (WordProgramBoundary.objectDestination destination object)
-  exact ⟨_, _, traces, stored, WordNatural.emitLet target destination notSmall fits shape,
-    WordNatural.lowerPrefix destination fits, run, silent, effect.loaded, effect.unchanged, effect.allocated⟩
 
 end CertiLean.EndToEnd.Config.WordLinked

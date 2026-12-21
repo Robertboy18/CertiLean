@@ -46,6 +46,7 @@ def Positive.toNat : Positive → Nat
   | .bit0 rest => 2 * rest.toNat
   | .bit1 rest => 2 * rest.toNat + 1
 
+/-- `Positive.toNat` is never zero. -/
 theorem Positive.toNat_pos (value : Positive) :
     0 < value.toNat := by
   induction value <;> simp_all [Positive.toNat]
@@ -100,6 +101,10 @@ theorem Positive.toNat_injective :
           congr
           exact inductionHypothesis restEqual
 
+/--
+Identifiers of variables, temporaries, functions, labels and composites: positives, as in
+CompCert.
+-/
 abbrev Ident := Positive
 
 /-- The signedness of a C integer type: `signed` or `unsigned`. -/
@@ -108,6 +113,7 @@ inductive Signedness where
   | unsigned
   deriving Repr, DecidableEq
 
+/-- The size of a C integer type other than `long`: 8, 16 or 32 bits, or `_Bool` (`ibool`). -/
 inductive IntSize where
   | i8
   | i16
@@ -115,26 +121,43 @@ inductive IntSize where
   | ibool
   deriving Repr, DecidableEq
 
+/-- The size of a C floating type: 32-bit `float` (`f32`) or 64-bit `double` (`f64`). -/
 inductive FloatSize where
   | f32
   | f64
   deriving Repr, DecidableEq
 
+/--
+Type attributes: the `volatile` qualifier and an optional `_Alignas`, where `alignAs = some n`
+requests alignment `2 ^ n`.
+-/
 structure Attr where
   volatile : Bool := false
   alignAs : Option Nat := none
   deriving Repr, DecidableEq
 
+/-- The empty attribute set: not volatile, no `_Alignas`. -/
 def noAttr : Attr := {}
 
+/--
+The calling-convention flags of a function type: `varArg` (`some` for a variadic function),
+`unprototyped`, and `structReturn`.
+-/
 structure CallingConvention where
   varArg : Option Int := none
   unprototyped : Bool := false
   structReturn : Bool := false
   deriving Repr, DecidableEq
 
+/-- The calling convention with all flags off: not variadic, prototyped, no struct return. -/
 def defaultCallingConvention : CallingConvention := {}
 
+/--
+The C types of Clight (`cfrontend/Ctypes.v`): `void`, integer types other than `long` with size and
+signedness, `long`, floating types, pointers, arrays with a length, function types with argument
+types, result type and calling convention, and struct and union types named by identifier. Every
+constructor except `void` and `function` carries attributes.
+-/
 inductive CType where
   | void
   | int (size : IntSize) (signedness : Signedness) (attr : Attr)
@@ -150,6 +173,10 @@ inductive CType where
   | union (name : Ident) (attr : Attr)
   deriving Repr
 
+/--
+The Clight unary operators: boolean not (`!`), bitwise not (`~`), negation, and floating-point
+absolute value.
+-/
 inductive UnaryOperation where
   | notBool
   | notInt
@@ -157,6 +184,10 @@ inductive UnaryOperation where
   | absFloat
   deriving Repr
 
+/--
+The Clight binary operators: the arithmetic operators, the bitwise and/or/xor, the two shifts, and the
+six comparisons.
+-/
 inductive BinaryOperation where
   | add
   | sub
@@ -200,6 +231,10 @@ inductive Expr where
   | alignOf (measuredType resultType : CType)
   deriving Repr
 
+/--
+The type annotation of an expression: the `CType` stored in its constructor (for `sizeOf` and
+`alignOf`, the result type).
+-/
 def Expr.typeOf : Expr → CType
   | .constInt _ type
   | .constFloat _ type
@@ -216,6 +251,10 @@ def Expr.typeOf : Expr → CType
   | .sizeOf _ type
   | .alignOf _ type => type
 
+/--
+The machine value types used in annotation and debug builtins: 32-bit integer (`int`), 64-bit
+float (`float`), 64-bit integer (`long`), 32-bit float (`single`), and `any32`/`any64`.
+-/
 inductive LowType where
   | int
   | float
@@ -224,6 +263,11 @@ inductive LowType where
   | any32
   | any64
 
+/--
+The argument and result types of an external-function `Signature`: `bool`, signed and unsigned
+8- and 16-bit integers, 32-bit `int`, `float`, `long`, `single`, `pointer`, `any32`, `any64`, and
+`void`.
+-/
 inductive ExternalType where
   | bool
   | int8Signed
@@ -239,11 +283,19 @@ inductive ExternalType where
   | any64
   | void
 
+/--
+The signature of an external function: argument types, result type, and calling convention
+(by default `defaultCallingConvention`).
+-/
 structure Signature where
   arguments : List ExternalType
   result : ExternalType
   callingConvention : CallingConvention := defaultCallingConvention
 
+/--
+The memory chunks of loads and stores: `bool`, signed and unsigned 8- and 16-bit integers, 32- and
+64-bit integers, 32- and 64-bit floats, and `any32`/`any64`.
+-/
 inductive MemoryChunk where
   | bool
   | int8Signed
@@ -257,6 +309,11 @@ inductive MemoryChunk where
   | any32
   | any64
 
+/--
+The targets of an external call or builtin: named external functions, builtins and runtime
+functions with their signatures, volatile loads and stores of a chunk, `malloc`, `free`, `memcpy` with
+size and alignment, annotations, inline assembly, and debug information.
+-/
 inductive ExternalFunction where
   | external (name : String) (signature : Signature)
   | builtin (name : String) (signature : Signature)
@@ -285,6 +342,11 @@ inductive ExternalFunction where
 
 mutual
 
+  /--
+  Clight statements (`cfrontend/Clight.v`): `skip`, assignment through an lvalue, assignment of a
+  temporary, function call, builtin call, sequence, conditional, `loop body increment` (an infinite loop
+  that runs `increment` after each `body`), `break`, `continue`, `return`, `switch`, label, and `goto`.
+  -/
   inductive Statement where
     | skip
     | assign (left right : Expr)
@@ -310,6 +372,10 @@ mutual
     | label (name : Ident) (body : Statement)
     | goto (name : Ident)
 
+  /--
+  The cases of a `switch`: a list of bodies, each labeled `some n` (`case n:`) or `none`
+  (`default:`).
+  -/
   inductive LabeledStatements where
     | nil
     | cons
@@ -319,12 +385,19 @@ mutual
 
 end
 
-/-- CompCert 3.18 `SimplExpr.makeseq`: left-associated with an initial skip. -/
+/--
+Left-associated sequencing from an accumulator: `makeSeqFrom s [a, b]` is
+`sequence (sequence s a) b`. `makeSeq` (CompCert 3.18 `SimplExpr.makeseq`) starts it from `skip`.
+-/
 def Statement.makeSeqFrom : Statement → List Statement → Statement
   | result, [] => result
   | result, head :: tail =>
       makeSeqFrom (.sequence result head) tail
 
+/--
+CompCert 3.18 `SimplExpr.makeseq`: `makeSeqFrom` started from `skip`, so `makeSeq [a, b]` is
+`sequence (sequence skip a) b`.
+-/
 def Statement.makeSeq (statements : List Statement) : Statement :=
   makeSeqFrom .skip statements
 
@@ -353,7 +426,7 @@ theorem Statement.makeSeqFrom_ne_skip_of_nonempty
               (.sequence initial statement)
               (by simp)
 
-/-- `makeSeq` over a nonempty statement list is executable. -/
+/-- `makeSeq` of a nonempty statement list is not `skip`. -/
 theorem Statement.makeSeq_ne_skip_of_nonempty
     (statements : List Statement)
     (hnonempty : statements ≠ []) :
@@ -370,10 +443,15 @@ def Statement.sourceSequence (left right : Statement) : Statement :=
   | result, .skip => result
   | _, _ => .sequence left right
 
+/--
+Right-associated sequencing of a statement list with `sourceSequence`, which drops the entries
+that are `skip`; the empty list gives `skip`.
+-/
 def Statement.sourceSeq : List Statement → Statement
   | [] => .skip
   | head :: tail => sourceSequence head (sourceSeq tail)
 
+/-- `sourceSeq` of a one-element list is that statement. -/
 @[simp]
 theorem Statement.sourceSeq_singleton
     (statement : Statement) :
@@ -381,6 +459,7 @@ theorem Statement.sourceSeq_singleton
   cases statement <;>
     rfl
 
+/-- `sourceSequence left right` is `skip` exactly when `left` and `right` are both `skip`. -/
 theorem Statement.sourceSequence_eq_skip_iff
     (left right : Statement) :
     Statement.sourceSequence left right = .skip ↔
@@ -508,6 +587,10 @@ theorem Statement.sourceSeq_append_label_ne_skip
             (statements ++ [.label identifier body]))).mp sequenceSkip |>.2
       exact inductionHypothesis tailSkip
 
+/--
+A Clight internal function: return type, calling convention, parameters, local variables (which
+live in memory), temporaries, and body.
+-/
 structure Function where
   returnType : CType
   callingConvention : CallingConvention
@@ -516,6 +599,10 @@ structure Function where
   temporaries : List (Ident × CType)
   body : Statement
 
+/--
+A function definition: an internal `Function`, or an external function with its argument types,
+result type and calling convention.
+-/
 inductive Fundef where
   | internal (function : Function)
   | external
@@ -524,6 +611,11 @@ inductive Fundef where
       (result : CType)
       (callingConvention : CallingConvention)
 
+/--
+The initializer items of a global variable: integer and floating constants by bit pattern (8- and
+16-bit values held in a `UInt32`), `space n` (n zero bytes), and `addressOf name offset` (the address
+of a global plus a byte offset).
+-/
 inductive InitData where
   | int8 (bits : UInt32)
   | int16 (bits : UInt32)
@@ -534,20 +626,30 @@ inductive InitData where
   | space (bytes : Int)
   | addressOf (name : Ident) (offset : Int)
 
+/--
+A global variable: its information `info` (the C type, in a Clight program), its initializers, and
+its `readonly` and `volatile` flags.
+-/
 structure GlobVar (Info : Type) where
   info : Info
   initializers : List InitData
   readonly : Bool
   volatile : Bool
 
+/-- A global definition of a Clight program: a function or a variable. -/
 inductive GlobDef where
   | function (definition : Fundef)
   | variable (definition : GlobVar CType)
 
+/-- Whether a composite type is a `struct` or a `union`. -/
 inductive StructOrUnion where
   | struct
   | union
 
+/--
+A member of a struct or union: a plain field with its type, or a bit field with its integer size,
+signedness, attributes, width, and padding flag.
+-/
 inductive Member where
   | plain (name : Ident) (type : CType)
   | bitfield
@@ -558,6 +660,7 @@ inductive Member where
       (width : Int)
       (padding : Bool)
 
+/-- The definition of a struct or union: its name, kind, members, and attributes. -/
 structure CompositeDefinition where
   name : Ident
   kind : StructOrUnion
@@ -593,6 +696,7 @@ def positiveAdvance (value : Positive) : Nat → Positive
   | 0 => value
   | offset + 1 => positiveSucc (positiveAdvance value offset)
 
+/-- `positiveSucc` adds one to the natural-number value. -/
 theorem positiveSucc_toNat (value : Positive) :
     (positiveSucc value).toNat = value.toNat + 1 := by
   induction value with
@@ -604,6 +708,7 @@ theorem positiveSucc_toNat (value : Positive) :
       simp only [positiveSucc, Positive.toNat, inductionHypothesis]
       omega
 
+/-- `positiveAdvance value offset` has natural-number value `value.toNat + offset`. -/
 theorem positiveAdvance_toNat
     (value : Positive)
     (offset : Nat) :
@@ -617,6 +722,7 @@ theorem positiveAdvance_toNat
         inductionHypothesis]
       omega
 
+/-- For a fixed start `value`, `positiveAdvance value` is injective in the offset. -/
 theorem positiveAdvance_injective
     (value : Positive) :
     Function.Injective (positiveAdvance value) := by

@@ -529,7 +529,7 @@ def intOfNatDispatcherNodes (evaluation : Evaluation) (input program namesNodup 
   return nodes.toList
 
 /-- The C symbols at which a call in a lowered body puts the body at the dispatcher
-(`bodiesCallDispatcher`, the route choice of `Tactic.Certify.certifyRecordedCostingWith`):
+(`bodiesCallDispatcher`, the route choice of `Tactic.Certify.certifyRecordedCostingWithRoots`):
 `lean_nat_to_int` (`natToIntDispatcherNode?`), the `Int` arithmetic of `IntArithClight.Kind.all`
 with a row of `intArithRow` (`intArithDispatcherNodes`), the conversions of
 `IntArithClight.Signed.all` (`toIntDispatcherNodes`) and the conversions of `ofNatRows`
@@ -558,7 +558,7 @@ def natDecSymbols : List String :=
     if comparison.domain matches .nat then some clight.dec else none
 
 /-- Whether a lowered body of `evaluation` calls one of `natDecSymbols` (`bodiesCall`), the route
-choice of `Tactic.Certify.certifyRecordedCostingWith` for a body that the closure route does not
+choice of `Tactic.Certify.certifyRecordedCostingWithRoots` for a body that the closure route does not
 take. -/
 def bodiesCallNatDec (evaluation : Evaluation) : Bool :=
   natDecSymbols.any fun symbol =>

@@ -224,7 +224,7 @@ def slow (x : UInt32) : UInt32 := x
 def fast (x : UInt32) : UInt32 := x
 
 /--
-error: certilean: R (record): implemented_by CertiLean.Tactic.CertifyTests.slow, and no bridge lemma (replacement = definition) is proved
+error: certilean: R (record): implemented_by CertiLean.Tactic.CertifyTests.slow: Lean's compiler emits no code for CertiLean.Tactic.CertifyTests.fast and runs the code of CertiLean.Tactic.CertifyTests.slow at each of its calls
 -/
 #guard_msgs (drop warning, all) in
 certilean fast

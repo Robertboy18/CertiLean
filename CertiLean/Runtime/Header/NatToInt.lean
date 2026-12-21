@@ -49,6 +49,8 @@ def sliceIdentifiers : Identifiers where
   boundTemporary := .bit0 (.bit0 (.bit0 .one))
   isScalarTemporary := .bit1 (.bit0 (.bit0 .one))
 
+/-- At `sliceIdentifiers`, the parameter and the local `v` differ from each other and from the
+four temporaries (`Identifiers.Separated`), by decision. -/
 theorem sliceIdentifiers_separated : sliceIdentifiers.Separated := by
   constructor <;> decide
 

@@ -19,10 +19,10 @@ relation and proves it for the closed calls of a module:
 * `ClosureOwnedCallsRefine certified program runtime projectionIds P primitives functions code
   paps calls`: for every generated callee of a declaration of `P`, emitted in the context of the
   function section, whose body is certified by `ClosureCasesReady … paps` on the parameters that
-  `keep` selects as owned locals, the room `room` and the parameters that `tagged` and `shared`
+  `keep` selects as owned locals and the parameters that `tagged` and `shared`
   select, every call of `calls` at its name on arguments of its parameter types, from a state
   whose arguments of the parameters that `keep` selects are `Runtime.ArgumentsReady`, whose counts
-  have room for `room`, whose arguments of the parameters that `tagged` selects are constructor
+  are in their range, whose arguments of the parameters that `tagged` selects are constructor
   values and whose arguments of the parameters that `shared` selects are `SharedValues`, keeps the
   caller's reads and is a call run of the callee's lowered function from headroom 0 to headroom 0
   from the callers whose memory relates the closure objects of the source heap to their blocks by
@@ -37,8 +37,7 @@ relation and proves it for the closed calls of a module:
   `ClosureOwnedBodyReady.ownedCall` from the `ClosureOwnedCallsRefine` of every code map whose
   closure applications refine, at a callee certified by `ClosureCasesReady` with no partially
   applied function, no tagged and no shared parameter: the caller passes values that its owned
-  locals read at most as often to the owned parameters (`OwnedLocalsReady.argumentsReady`), from a
-  room at least the callee's;
+  locals read at most as often to the owned parameters (`OwnedLocalsReady.argumentsReady`);
 * `keptArguments_evalArgs`, `keptArguments_count_le`: when the argument expressions of the
   parameters that `keep` selects are distinct owned locals of the caller, the values that these
   parameters receive occur at most as often among the reads of the owned locals: the premise
@@ -68,10 +67,10 @@ For every generated callee `callee` whose declaration is a declaration of `P` wi
 parameter names, emitted in the context of the function section of `certified`, at which `code`
 maps every function of `paps` to the block of its emitted C function, and whose body is certified
 by `ClosureCasesReady … paps` on the owned locals of the parameters that `keep` selects, no
-borrowed local, the room `room` and the locals of the parameters that `tagged` and `shared` select,
+borrowed local and the locals of the parameters that `tagged` and `shared` select,
 every call of `calls` at the callee's name on arguments of its parameter types, from a state where
-the arguments that `keep` selects are `Runtime.ArgumentsReady` at `closures`, the counts have room
-for `room`, the arguments that `tagged` selects are constructor values and the arguments that
+the arguments that `keep` selects are `Runtime.ArgumentsReady` at `closures`, the counts are in their
+range, the arguments that `tagged` selects are constructor values and the arguments that
 `shared` selects are `SharedValues`, where `closures` is `false` when `shared` selects a parameter,
 keeps the caller's reads and is a `CountedClightCallRunAboveTo` of the callee's
 lowered function from headroom 0 to headroom 0 at the closure heap relation of `code`, whose
@@ -92,7 +91,7 @@ def ClosureOwnedCallsRefine
     (code : Name → Value) (paps : List Name)
     (calls : Source.CallRel (Runtime.model primitives)) : Prop :=
   ∀ (callee : GeneratedCallee program runtime) (keep tagged shared : Param .impure → Bool)
-    {room : Nat} {closures : Bool},
+    {closures : Bool},
     callee.declaration ∈ P →
     (callee.declaration.params.toList.map fun param => param.fvarId.name).Nodup →
     callee.baseContext = resolved.context runtimeBoundary →
@@ -102,7 +101,7 @@ def ClosureOwnedCallsRefine
       block, (clightModel program runtime).findSymbol source.identifier = some block →
         code f = .pointer block Offset.zero) →
     ClosureCasesReady certified program runtime projectionIds P primitives functions callee paps
-      ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+      ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
       ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
       ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code →
     ∀ {arguments : List Runtime.Value} {state finalState : Runtime.State}
@@ -111,7 +110,7 @@ def ClosureOwnedCallsRefine
       ParametersTyped callee.declaration.params.toList arguments →
       CertiLean.Runtime.ArgumentsReady
         (keptArguments keep callee.declaration.params.toList arguments) state closures →
-      CountsFit room state →
+      CountsFit 0 state →
       (∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
         ObjectTagDiscriminant state value) →
       CertiLean.Runtime.SharedValues
@@ -256,7 +255,7 @@ theorem of_closedCall
       paps
       (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
         Source.Model.leave) := by
-  intro callee keep tagged shared room closures member paramsNodup baseContext_eq codePointers
+  intro callee keep tagged shared closures member paramsNodup baseContext_eq codePointers
     ready arguments state finalState result call typed entry fits tags sharedArguments
     sharedClosures
   rcases Source.closedCall_cases call with
@@ -285,11 +284,11 @@ applications refine the external call of `lean_apply_n` at headroom 0 and return
 (`refines`; `of_closedCall` gives it for the closed calls of a module), and `target` a generated
 callee of a declaration of `P` with distinct parameter names, emitted in the context of the
 function section, whose body is certified by `ClosureCasesReady … target []` on the parameters that
-`keep` selects as owned locals, no borrowed local, the room `room` and no tagged and no shared
+`keep` selects as owned locals, no borrowed local and no tagged and no shared
 parameter. Then a call of `calls` at the name of `target` (`name_eq`), on the values of arguments
 `arguments` that have its parameter types in the caller's context `directContext`
 (`parameterTypes`), from a state where the caller's owned locals `owned` and borrowed locals
-`borrowed` are `OwnedLocalsReady` and the counts have room for `callerRoom ≥ room` (`roomFit`),
+`borrowed` are `OwnedLocalsReady` and the counts are in their range,
 when each value that the parameters selected by `keep` receive occurs at most as often among the
 reads of `owned` (`fewer`), keeps the caller's reads and is a `CountedClightCallRunAboveTo` of the
 callee's lowered function (`function_eq`) from headroom 0 to headroom 0 at the closure heap relation
@@ -316,15 +315,15 @@ theorem ownedCallRun
             result.IsObject) →
         ClosureOwnedCallsRefine certified program runtime projectionIds P primitives functions
           code [] calls)
-    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool) {room : Nat}
+    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool)
     (member : target.declaration ∈ P)
     (paramsNodup : (target.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
     (baseContext_eq : target.baseContext = resolved.context runtimeBoundary)
     (ready :
       ClosureCasesReady certified program runtime projectionIds P primitives functions target []
-        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] room [] []
+        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] [] []
         target.code)
-    {directContext : Direct.Context} {owned borrowed : List FVarId} {callerRoom : Nat}
+    {directContext : Direct.Context} {owned borrowed : List FVarId}
     {name : Name} {arguments : List (Arg .impure)} {function : Clight.Function} {type : Expr}
     (name_eq : target.declaration.name = name)
     (function_eq : target.lowered.function = function)
@@ -336,7 +335,6 @@ theorem ownedCallRun
         ParametersTyped target.declaration.params.toList values →
         ∀ value, (keptArguments keep target.declaration.params.toList values).count value ≤
           (owned.filterMap sourceState.read).count value)
-    (roomFit : room ≤ callerRoom)
     (resultType :
       ∀ value, GeneratedValueType value target.declaration.type → GeneratedValueType value type) :
     ∀ {code : Name → Value},
@@ -348,7 +346,7 @@ theorem ownedCallRun
       ∀ {sourceState evaluatedState : Runtime.State} {values : List Runtime.Value}
         {result : Runtime.Value},
         CertiLean.Runtime.OwnedLocalsReady owned borrowed sourceState true →
-        CountsFit callerRoom sourceState →
+        CountsFit 0 sourceState →
         SourceStateTyped directContext sourceState →
         EvalArgs (Runtime.model primitives) sourceState arguments values →
         calls name values sourceState evaluatedState result →
@@ -367,7 +365,7 @@ theorem ownedCallRun
     simp
   have readyAt :
       ClosureCasesReady certified program runtime projectionIds P primitives functions target []
-        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        ((target.declaration.params.toList.filter keep).map Param.fvarId) []
         ((target.declaration.params.toList.filter fun _ => false).map Param.fvarId)
         ((target.declaration.params.toList.filter fun _ => false).map Param.fvarId)
         target.code := by
@@ -376,7 +374,7 @@ theorem ownedCallRun
   obtain ⟨reads, run⟩ :=
     refines applications resultsObjects target keep (fun _ => false) (fun _ => false) member
       paramsNodup baseContext_eq (fun member => nomatch member) readyAt call typed
-      (holds.argumentsReady (fewer evaluation typed)) (fits.mono roomFit)
+      (holds.argumentsReady (fewer evaluation typed)) fits
       (by rw [keptArguments_false typed]; exact fun _ member => nomatch member)
       (by rw [keptArguments_false typed]; intro _ member; exact nomatch member)
       (fun _ _ => rfl)

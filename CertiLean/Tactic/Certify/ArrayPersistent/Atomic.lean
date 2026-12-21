@@ -3,6 +3,19 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.ArrayPersistent.Cold
 
+/-!
+# Strings in the walk of `lean_mark_persistent`
+
+A string object takes the `atom` branch of the memory walk of `lean_mark_persistent`: a represented
+string has the header word `stringHeaderWord` at offset 4, whose tag is an `AtomTag`
+(`stringHeader`), so a string object of a heap tied by `StringCall.StringTie` is `Traversable`
+(`Traversable.string`). `markLiteral`: from a generated C string literal holding `text` with
+`stringDataOffset + (text.utf8ByteSize + 1) < UInt64.size`, the string object that
+`stringAllocationMemory` allocates at the next block (which no global's symbol names) is marked in
+one step, still represents `text` after the walk, and a second walk from it takes the zero-count
+branch without a store.
+-/
+
 namespace CertiLean.Tactic.Certify.ArrayCall
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.Source.Claim CertiLean.EmitC

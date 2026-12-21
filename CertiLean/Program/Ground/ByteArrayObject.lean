@@ -9,7 +9,7 @@ import CertiLean.Program.Ground.Constructor
 /-!
 # Byte array statics in the initial memory of a certified program
 
-Lean 4.35 prints a simple ground declaration `x` whose value is a byte array literal (the
+Lean 4.37 prints a simple ground declaration `x` whose value is a byte array literal (the
 `ByteArray.mk` of an `Array.mkEmpty` and `Array.push` chain of `UInt8` literals,
 `SimpleGroundExpr.byteArray`) as a static `lean_sarray_object` `l_x_value`: the header
 `{m_rc, m_cs_sz, m_other, m_tag}`, `m_size`, `m_capacity` and the bytes of `m_data`. `ToClight`
@@ -76,7 +76,7 @@ open CertiLean.CompCert.V318.Concrete.Global
 open CertiLean.EmitC
 
 /--
-The byte array statics of Lean 4.35 in the initial memory of an LP64 complete-program
+The byte array statics of Lean 4.37 in the initial memory of an LP64 complete-program
 certificate: every `lean_sarray_object` global of the translation unit whose initializer
 `GroundObject.ofInitializer?` reads as the header `header`, `m_size = size`,
 `m_capacity = capacity` and the bytes `bytes` of `m_data` has a valid block in the initial

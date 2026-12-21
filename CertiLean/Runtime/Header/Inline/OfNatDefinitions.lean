@@ -62,7 +62,7 @@ branch calls the external `lean_intN_of_big_int` (lean.h:2499, :2640, :2780, :29
   (`intNames kind`).
 
 The section `lean_intN_of_int` holds the same for the externs `Int8.ofInt`, …, `ISize.ofInt`
-(`lean_int8_of_int`, …, `lean_isize_of_int`, lean.h:2500-3063), whose scalar branch calls
+(`lean_int8_of_int`, …, `lean_isize_of_int`, lean.h:2500-3073), whose scalar branch calls
 `lean_scalar_to_int64` (lean.h:1961) instead of `lean_unbox` (`Inner`, `ofIntInner`): their table
 definitions `ofIntDefinition kind`, that of `lean_scalar_to_int64` (`scalarToInt64Definition`).
 

@@ -56,6 +56,8 @@ def subtractReferenceCount (ids : CtorReleaseHeaderClight.Identifiers) : Clight.
     (.binary .sub (referenceCount ids) (subtrahendArgument ids)
       CtorReleaseHeaderClight.signedIntType)
 
+/-- The body of the Clight1 `lean_internal_get_rc` is `return o->m_rc;`, with `o` read from its
+block. -/
 @[simp]
 theorem getRcFunction_body (ids : CtorReleaseHeaderClight.Identifiers) :
     (DataRuntimeHeaderClight.getRcFunction ids).body =
@@ -71,6 +73,8 @@ theorem getRcFunction_body (ids : CtorReleaseHeaderClight.Identifiers) :
     ObjectHeaderIdentifiers.objectArgument,
     referenceCount, objectArgument]
 
+/-- If `o` and `sub` are different identifiers, the body of the Clight1 `lean_internal_sub_rc` is
+`o->m_rc = o->m_rc - sub;` (`subtractReferenceCount`). -/
 theorem subRcFunction_body (ids : CtorReleaseHeaderClight.Identifiers)
     (distinct : ids.projection.objectParameter ≠ ids.subParameter) :
     (DataRuntimeHeaderClight.subRcFunction ids).body =
@@ -118,6 +122,8 @@ structure ReferenceCountRead
       (model.addOffset objectOffset fieldDelta) fieldBitfield
       referenceCountValue
 
+/-- Given a `ReferenceCountRead`, `*o` evaluates by reference to the object pointer
+`pointerValue objectBlock objectOffset`, in any temporaries. -/
 theorem ReferenceCountRead.objectDereference
     {model : ClightSemantics.Model}
     {ids : CtorReleaseHeaderClight.Identifiers}
@@ -139,6 +145,8 @@ theorem ReferenceCountRead.objectDereference
       (read.parameter.evaluation (temps := temps))
   exact .lvalue (.dereference argument) read.objectByReference
 
+/-- Given a `ReferenceCountRead`, the l-value `o->m_rc` is at the block `objectBlock` and the offset
+`addOffset objectOffset fieldDelta`, with the bit field `fieldBitfield`, in any temporaries. -/
 theorem ReferenceCountRead.lvalue
     {model : ClightSemantics.Model}
     {ids : CtorReleaseHeaderClight.Identifiers}
@@ -155,6 +163,8 @@ theorem ReferenceCountRead.lvalue
       read.fieldBitfield :=
   .structField read.objectDereference rfl read.fieldOffset
 
+/-- Given a `ReferenceCountRead`, `o->m_rc` evaluates to `referenceCountValue`, in any
+temporaries. -/
 theorem ReferenceCountRead.evaluation
     {model : ClightSemantics.Model}
     {ids : CtorReleaseHeaderClight.Identifiers}
@@ -192,6 +202,8 @@ structure GetRcExecution
     model.freeLocals (model.blocksOfLocals locals) bodyMemory
       finalMemory
 
+/-- A `GetRcExecution` as the `UnaryReturnExecution` of the Clight1 `lean_internal_get_rc`, whose
+return expression `o->m_rc` evaluates to `referenceCountValue`. -/
 def GetRcExecution.toUnaryReturn
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -298,6 +310,9 @@ theorem SubRcExecution.step
       execution.subtrahend.evaluation execution.subtraction)
     execution.cast execution.assign
 
+/-- If `o` and `sub` are different identifiers, a call `lean_internal_sub_rc(o, sub)` runs in four
+empty-trace steps from its call state to the caller's continuation, with the caller's temporaries
+unchanged and the memory `finalMemory`. -/
 theorem SubRcExecution.steps
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -422,12 +437,15 @@ theorem decRefFunction_body (ids : CtorReleaseHeaderClight.Identifiers)
     getRcCall, subRcCall, decRefColdCall, decRefElse, outerBranch,
     objectArgument, Ne.symm secondDistinct, Ne.symm callDistinct]
 
+/-- The function type of the Clight1 `lean_internal_get_rc` is `int (lean_object *)`. -/
 theorem getRcFunction_type (ids : CtorReleaseHeaderClight.Identifiers) :
     ClightSemantics.functionType
         (DataRuntimeHeaderClight.getRcFunction ids) =
       ids.projection.unaryFunctionType CtorReleaseHeaderClight.signedIntType :=
   rfl
 
+/-- The function type of the Clight1 `lean_internal_sub_rc` is `subRcFunctionType`, that is
+`void (lean_object *, int)`. -/
 theorem subRcFunction_type (ids : CtorReleaseHeaderClight.Identifiers) :
     ClightSemantics.functionType
         (DataRuntimeHeaderClight.subRcFunction ids) =
@@ -516,6 +534,8 @@ variable
     {decision : Bool}
     {initialMemory entryMemory countMemory : model.Memory}
 
+/-- Once the first count read has stored `countValue` in `_t'2`, the outer test `_t'2 > 1` evaluates
+to `comparisonValue`. -/
 theorem conditionEvaluation
     (execution :
       DecRefPrefixExecution model functionEntry ids objectValue
@@ -609,6 +629,9 @@ def decRefDecrementTraces
         ((model.emptyTrace :: subRcTraces) ++
           [model.emptyTrace, model.emptyTrace]))
 
+/-- A call `lean_dec_ref(o)` on the `count > 1` path runs from its call state to the caller's
+continuation, with the caller's temporaries unchanged and the traces `decRefDecrementTraces` of its
+`lean_internal_get_rc` and `lean_internal_sub_rc` calls. -/
 theorem DecRefDecrementExecution.steps
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -736,6 +759,8 @@ variable
     {initialMemory entryMemory countMemory innerCountMemory :
       model.Memory}
 
+/-- After both count reads (`afterInnerCount`), the inner test `_t'1 != 0` evaluates to
+`innerComparisonValue`. -/
 theorem conditionEvaluation
     (execution :
       InnerTestExecution model functionEntry ids objectValue
@@ -818,6 +843,9 @@ def decRefZeroTraces
             model.emptyTrace :: model.emptyTrace ::
               [model.emptyTrace, model.emptyTrace]))
 
+/-- A call `lean_dec_ref(o)` on which both tests fail runs from its call state to the caller's
+continuation, with the caller's temporaries unchanged and the traces `decRefZeroTraces` of its two
+count reads. -/
 theorem DecRefZeroExecution.steps
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -879,6 +907,8 @@ def DecRefZeroExecution.callee
   execute := fun caller continuation =>
     execution.steps caller callerLocals callerTemps continuation
 
+/-- An external function with the parameter types `[lean_object *]` and the result `void` has the
+function type `void (lean_object *)`. -/
 theorem externalUnaryVoid_type
     (ids : CtorReleaseHeaderClight.Identifiers)
     (external : Clight.ExternalFunction) :
@@ -949,6 +979,9 @@ def decRefColdTraces
               ([model.emptyTrace, externalTrace, model.emptyTrace] ++
                 [model.emptyTrace, model.emptyTrace])))
 
+/-- A call `lean_dec_ref(o)` on the cold path runs through both count reads and the external call
+`lean_dec_ref_cold(o)` to the caller's continuation, with the caller's temporaries unchanged and the
+traces `decRefColdTraces`, which include the trace of the external call. -/
 theorem DecRefColdExecution.steps
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}

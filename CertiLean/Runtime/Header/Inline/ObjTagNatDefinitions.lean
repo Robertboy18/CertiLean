@@ -94,10 +94,9 @@ end CertiLean.EmitC.ObjectTagNatClight
 
 namespace CertiLean.EmitC.Surface.HeaderFunction
 
+/-- The Clight definition of each modeled `lean.h` function: `ObjectTagNatClight.definition` for
+`objectTagNat`. -/
 def definition : HeaderFunction → UIntHeaderClight.Definition
   | .objectTagNat => ObjectTagNatClight.definition
-
-theorem definition_symbol (row : HeaderFunction) : row.definition.symbol = row.symbol := by
-  cases row <;> rfl
 
 end CertiLean.EmitC.Surface.HeaderFunction

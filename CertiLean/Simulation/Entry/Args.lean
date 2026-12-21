@@ -315,9 +315,9 @@ Initialized boxed arguments, writable pointer locals, and the
 lowering construct all memory transitions for the generated unpack prefix.
 
 The only block-separation premise says that the incoming argument array is not
-one of the freshly allocated function-local blocks. The pinned CompCert audit
-supplies store availability and preservation after each recursively generated
-assignment.
+one of the freshly allocated function-local blocks. The pointer-memory laws
+`pointerMemoryLaws` supply store availability and preservation after each
+recursively generated assignment.
 -/
 theorem GeneratedBoxedArgumentDestinationLocals.existsStoreResources
     {directContext : Direct.Context}

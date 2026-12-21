@@ -10,9 +10,9 @@ import CertiLean.Runtime.Contract.IntArith
 # The contract of `lean_int_big_div_exact`
 
 `Int.divExact x y h` (`@[extern "lean_int_div_exact"]`, `x / y` under the proof `h : y ∣ x`, which
-the compiler erases) calls the inline `lean_int_div_exact` (lean.h:1954-1976 of Lean 4.35.0). Its
+the compiler erases) calls the inline `lean_int_div_exact` (lean.h:2052-2074 of Lean 4.37.0). Its
 text is that of `lean_int_div` except for the slow path: on two arguments that are not both
-tagged words it calls the runtime function `lean_int_big_div_exact` (lean.h:1833). On two tagged
+tagged words it calls the runtime function `lean_int_big_div_exact` (lean.h:1930). On two tagged
 words it runs the fast path of `lean_int_div`, whose `int64_t` quotient of `-2 ^ 31` by `-1` goes
 to `lean_big_int64_to_int`, the member `int64ToInt` of `Contract.IntArith.family`.
 
@@ -44,8 +44,8 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 open CertiLean.Source.Model (intPayload)
 
-/-- The runtime function that `lean_int_div_exact` (lean.h:1954-1976) calls when its arguments
-are not both tagged words: `lean_int_big_div_exact` (lean.h:1833). -/
+/-- The runtime function that `lean_int_div_exact` (lean.h:2052-2074) calls when its arguments
+are not both tagged words: `lean_int_big_div_exact` (lean.h:1930). -/
 inductive Slow
   | intBigDivExact
 
@@ -110,7 +110,7 @@ attribute [contract_family_of domain_exists called_by Slow.all Slow.source] fami
 
 -- The second row of `Contract.IntArith.family`: on two tagged words `lean_int_div_exact` runs the
 -- fast path of `lean_int_div`, whose quotient `2 ^ 31` of `-2 ^ 31` by `-1` goes to
--- `lean_big_int64_to_int` (lean.h:1845) through `lean_int64_to_int` (lean.h:1856-1861).
+-- `lean_big_int64_to_int` (lean.h:1943) through `lean_int64_to_int` (lean.h:1954-1959).
 attribute [contract_family_of IntArith.domain_exists called_by Slow.all Slow.source] IntArith.family
 
 /-- The contracts of the runtime functions that `lean_int_div_exact` calls, generated from the

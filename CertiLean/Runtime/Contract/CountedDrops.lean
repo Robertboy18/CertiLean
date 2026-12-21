@@ -52,8 +52,6 @@ big-number parameters with checked decrements `lean_dec(x)`:
   `drops`, refine from the calls of such a precondition (`BodiesRefineOn`), at
   `countedBigArguments P` among others;
 * `Primitives.KeepsBig.withPartialApply`: the concrete partial application keeps the big numbers;
-  `callsRefineOn_closeCalls`: the knot `moduleCallRunOn_of_closedCall` at the closed calls of a
-  module (`Primitives.closeCalls`);
 * `countedBigLets P names drops`: the test of the `let`s of a body that evaluate to big numbers
   at the locals of `drops` (`countedBigLets_sound`): a destination that no local of `drops` names,
   a value of `bigLetValue P`, or a call of a name of `names`;
@@ -1299,28 +1297,6 @@ theorem DropsKeeps.dropsBodiesRefineOnNats
     (bigLets R closedAt _ member _ callee.value) refined entries
     (dropsPre.calls _ member _ callee.value) typed ((bindParams_eq _ _ _).symm.trans bound)
     (dropsPre.big _ member _ callee.value held) execution
-
-/-- **The call knot from the calls of a precondition, at the closed calls of a module.** If the
-typed primitive calls refine under `good` from the calls of `pre` and so do the bodies of `P` over
-the partial applications of `P` (`BodiesRefineOn`), every typed closed call of `P`
-(`Primitives.closeCalls`) refines under `good` from the calls of `pre`: it is
-`moduleCallRunOn_of_closedCall` at each call. -/
-theorem callsRefineOn_closeCalls
-    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
-    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : CertiLean.Runtime.Primitives} {functions : Name → Option Clight.Function}
-    (primitiveRuns :
-      CallsRefineOn pre good program runtime projectionIds P functions primitives.call)
-    (bodies :
-      BodiesRefineOn pre good program runtime projectionIds P
-        (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions) :
-    CallsRefineOn pre good program runtime projectionIds P functions
-      (primitives.closeCalls P).call :=
-  fun _ _ _ _ _ call =>
-    moduleCallRunOn_of_closedCall
-      (primitives := primitives.withPartialApply (GlobalInfo.ofDecls P)) primitiveRuns bodies call
 
 namespace CalleeBodyReadyWith
 

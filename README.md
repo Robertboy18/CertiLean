@@ -39,7 +39,7 @@ that the entry agrees with the CertiLean call.
 - **The library:** `import CertiLean`. The library uses Lean 4.37.0 and nothing else (no Mathlib).
 - **Optional assembly packages:** [`Asm/`](Asm/README.md) and [`MetaAsm/`](MetaAsm/README.md).
 - **The site:** [robertboy18.github.io/CertiLean](https://robertboy18.github.io/CertiLean/), with a progress page for
-  every function of Init and Std.
+  every function of Init and Std, built by [`scripts/site`](scripts/site/README.md).
 
 ## How it works
 
@@ -112,25 +112,48 @@ Every result is at one of three levels, and we count them separately (`CertiLean
 
 | Entry point | Proof path |
 | --- | --- |
-| `certified_decide +fast` | Lean decision → rewriting and kernel reduction → proof of the proposition |
+| `certified_decide +fast` | Lean decision → rewriting and kernel reduction → proof of the proposition, with no claim about C code |
 | `certified_decide` | Lean decision → compiler → emitted C → Clight certificates → proof of the proposition |
-| [`certified_decide [complete=true]`](MetaAsm/README.md) | Clight decision → supplied C entry and checked compilation → proposition and x86-64 exit status 1 |
+| [`certified_decide +complete`](MetaAsm/README.md) | Clight decision → supplied C entry and checked compilation → proposition and x86-64 exit status 1 |
 | [`CertiLean.computes`](Asm/README.md) | Supported Lean function → level 3 proof → Clight agreement → CompCert → x86-64 assembly behavior |
 
 The ordinary build skips both [assembly packages](#down-to-assembly). In `MetaAsm/`,
-import `CertiLeanMeta.Decision` to enable `[complete=true]`. The tactic requires a
+import `CertiLeanMeta.Decision` to enable `+complete`. The tactic requires a
 scalar return proof and a `MetaAsm.Entry` instance for the exact generated input.
-It fails if either is missing. Generating that entry automatically remains open.
+It fails if either is missing. The repository has no `Entry` instance yet, and generating
+one automatically remains open.
 
 For a closed proposition `p`, the decision procedures start with `decide p`. In Lean 4.37.0,
 [`native_decide`](https://github.com/leanprover/lean4/blob/8ace68f13a4e75a6379035dc8cb6366221ca8c1d/src/Lean/Meta/Native.lean#L37-L87)
 runs compiled code. On success it adds an axiom stating that the expression evaluates to `true`.
 
-[`certified_decide`](CertiLean/Tactic/Decide.lean) proves two claims about **the same Clight
-program**, with the same inputs, outputs and runtime. Every execution terminates and computes
-`decide p`. Every execution also terminates and returns the observed Boolean `b`.
-[`TotalCorrect.decide_eq`](CertiLean/Source/Decide.lean) gives `decide p = b` by uniqueness.
-When `b` is `true`, this proves `p`.
+[`certified_decide`](CertiLean/Tactic/Decide.lean) proves `p` from two Clight claims, on one of
+two routes.
+
+- **Run route.** The fixed-width integer literals of `p` (`UInt8` to `UInt64`, `Int8` to `Int64`)
+  become the parameters of a decision function `g`, so that `g` on the literals is `decide p`
+  by unfolding. `certify` proves that the C function of `g` terminates and computes `g` for
+  every input. The kernel checks one run of that C function on the literals, from the initial
+  memory of the program, which returns `true`.
+  [`Replay.of_checkRounds`](CertiLean/EndToEnd/Replay.lean) gives `p`. The kernel does not
+  evaluate `decide p`. A run that returns `false` refutes `p`.
+- **Kernel route.** When `p` has no such literal, `g` has no level-3 certificate, or the run
+  fails (stuck, out of rounds or heartbeats, no Boolean result, rejected by the kernel), the root
+  is `decide p` itself, and both claims are about its Clight program, with the same inputs,
+  outputs and runtime. Every execution terminates and computes `decide p`. Every execution also
+  terminates and returns the observed Boolean `b`: the kernel evaluates the recorded LCNF body
+  of the root, and `certify` carries the result to the Clight program.
+  [`TotalCorrect.decide_eq`](CertiLean/Source/Decide.lean) gives `decide p = b` by
+  uniqueness. When `b` is `true`, this proves `p`. After a failed run route, the kernel route
+  gets a heartbeat budget of its own, so one call can spend up to about twice `maxHeartbeats`,
+  and about three times when the kernel route also retries the last compiler passes.
+
+`certified_decide +verbose` names the route of each proof and, when the run route gives none,
+the reason: the fixed-width literals are missing, `certify` rejects `g` (with its phase), the run
+needs more than `rounds` rounds or the heartbeat limit, it calls an unsupported external
+function, or it returns no Boolean. `(rounds := n)`, `(runtime := n)` and `(links := n)` raise
+the replay rounds, the budget of the runtime handlers and the number of linked functions of
+other modules.
 
 Before compilation, the tactic can [simplify container operations](CertiLean/Tactic/Decide/Fusion.lean).
 For example, it replaces the length of a range's list with the range's size. Lean checks
@@ -149,8 +172,8 @@ loop than native code spends running it. Lean erases proof arguments when
 compiling a function that uses the theorem. Calling that function later
 doesn't run the checker again. The same holds for a proof about assembly.
 
-If certification fails, put `set_option certified.verbose true in` before the theorem
-to see the full compiler diagnostics and the functions that could not be linked.
+If certification fails, `certified_decide +verbose` shows the full compiler diagnostics and
+the functions that could not be linked.
 
 The equality above applies whenever we have the two certificates. A successful native run alone
 cannot supply them. For example, [`implemented_by`](https://lean-lang.org/doc/reference/latest/Definitions/Recursive-Definitions/)
@@ -160,11 +183,11 @@ can accept a proposition whose negation the kernel proves. No sound tactic can a
 every such native result.
 
 A true goal can still fail if a runtime operation is unsupported or proof search runs out of fuel.
-Both modes can identify an opaque function that blocks source reduction. For example,
-Lean 4.37 compiles `Lean.Json.Parser.anyCore` but gives the kernel no unfolding equation
-for this partial definition. The compiler mode checks the value needed after simplification
-and tries a source proof before reporting this blocker. Unused branches can still succeed.
-Use `set_option certified.verbose true` to try the full compiler route in this case.
+A goal whose decision needs the value of a partial definition can't be proved in stock Lean.
+For example, Lean 4.37 compiles `Lean.Json.Parser.anyCore` but gives the kernel no unfolding equation
+for this partial definition. Both modes name the partial definition. The compiler mode checks
+the value needed after simplification and tries a source proof before reporting it, so a
+partial definition in an unused branch doesn't block the proof.
 
 In compiler mode, symbolic search and replay share one checked recording. When the root and a separate callee both
 allocate closures, the tactic tries [checked replay](CertiLean/EndToEnd/Replay.lean) first.
@@ -196,9 +219,13 @@ On December 19 we checked the same **11,717 Init and Std names** on Lean 4.37.0.
 Of the green entries, 1,459 list additional memory premises. The count measures function
 certificates within their stated scope. Assembly correctness requires a separate proof.
 
-In a separate run, `certified_decide` proved **116 of 124** closed goals from Lean’s tests.
-For example, it proved `#[0, 1, 2].allDiff = true`. Certifying the implementation of
-`Array.allDiff` for arbitrary inputs remains open.
+In a separate run at the default maxHeartbeats 200000, `certified_decide` proved **90 of 124**
+closed goals from Lean’s tests ([audit/decide](audit/decide/results.md)). 16 proofs take the run
+route and 74 the kernel route. For example, it proved `#[0, 1, 2].allDiff = true` on the kernel
+route. Certifying the implementation of `Array.allDiff` for arbitrary inputs remains open.
+26 range goals reach the heartbeat limit; at maxHeartbeats 500000 `certified_decide` proves them
+on the kernel route. The other eight goals are impossible to verify in stock Lean, because they
+reduce to partial definitions (`Lean.Json.Parser.anyCore`, `Std.Format.be`).
 
 ## Down to assembly
 

@@ -22,23 +22,23 @@ rule itself:
   `RcModel.incRefN rc n = rc` (persistent and stuck counts, which the C does
   not write);
 * `lean_inc` and `lean_inc_n` on a tagged scalar word leave memory unchanged;
-* an amount above `LEAN_RC_INC_MAX` (`lean.h:679`) takes `lean_inc_ref_huge_n`
-  (`lean.h:691`, called at `lean.h:699-702`), which `RcModel.incRefN` models by
+* an amount above `LEAN_RC_INC_MAX` (`lean.h:699`) takes `lean_inc_ref_huge_n`
+  (`lean.h:711`, called at `lean.h:719-722`), which `RcModel.incRefN` models by
   `RcModel.incRefHugeN`, so the heap increment rule covers it; it is not an
   external of the generated program;
-* `lean_dec_ref` (`lean.h:721-727`) has the effect `DecRefRuntimeLayer.Release`:
+* `lean_dec_ref` (`lean.h:741-747`) has the effect `DecRefRuntimeLayer.Release`:
   above a count of 1 it stores the count minus 1, at a nonzero count of at
   most 1 it is `lean_dec_ref_cold` (`ColdRelease`), and at count 0 (a
-  persistent object) it leaves memory unchanged; `lean_dec` (`lean.h:730`) on a
+  persistent object) it leaves memory unchanged; `lean_dec` (`lean.h:750`) on a
   tagged scalar word leaves memory unchanged and on an object is
   `lean_dec_ref`; `lean_dec_ref` on a tagged scalar word has no rule (the C
   reads its count); on a count that a drop keeps (`RcModel.decRef rc = some rc'`)
   the effect is the store of `rc'`, or no write when `rc' = rc`
   (`Release.of_decRef`, `exists_release_of_decRef`);
-* `lean_del_object` (`lean.h:591-595`) on a tagged scalar word leaves memory
+* `lean_del_object` (`lean.h:611-615`) on a tagged scalar word leaves memory
   unchanged, and on a constructor is `lean_free_object`, which frees the block
   without reading a field (`ConstructorFree`);
-* `lean_dec_ref_cold` is `ColdRelease`, the Lean 4.35 `object.cpp` release
+* `lean_dec_ref_cold` is `ColdRelease`, the Lean 4.37 `object.cpp` release
   under the worklist condition (below): a never-freed count is kept, a thread-shared count is incremented
   atomically, and a count that reaches zero runs the deletion loop
   (`Cascade`), which applies `lean_del_core` to the most recent block of the
@@ -82,14 +82,14 @@ that link as `C`'s count,
 corrupting the worklist; that field names the queued `C`, so it is not
 `fieldFresh` and no `FieldDrops` covers the root.
 
-Increments are total: on the inline path Lean 4.35 `lean_internal_add_rc` adds in unsigned
-arithmetic (`lean.h:390-404`), so a single-threaded count past `INT_MAX` wraps to a word in
+Increments are total: on the inline path Lean 4.37 `lean_internal_add_rc` adds in unsigned
+arithmetic (`lean.h:408-422`), so a single-threaded count past `INT_MAX` wraps to a word in
 `[INT_MIN, INT_MIN + LEAN_RC_INC_MAX)`, inside the sticky range at or below `LEAN_RC_STICKY`
-(`lean.h:651`), and `IncrementMemory` stores that word (`RcModel.incRefN`) for every count.
+(`lean.h:671`), and `IncrementMemory` stores that word (`RcModel.incRefN`) for every count.
 One fact stays outside the layer:
 
 * `lean_del_core` on objects other than constructors and big numbers (`m_tag`
-  above `LeanMaxCtorTag`, which is 243 in Lean 4.35 `lean.h` and
+  above `LeanMaxCtorTag`, which is 243 in Lean 4.37 `lean.h` and
   `RuntimeLimits.lean64.maxCtorTag` here, other than 250, `LeanMPZ`; 244 is
   `LeanPromise`) has no rule, so a release reaching such an object has no
   transition; likewise `lean_del_object` on an object other than a
@@ -138,7 +138,7 @@ def IncrementMemory (memory : Memory.State) (block : Block) (n : USize)
         (RcModel.incRefN rc n = rc ∧ finalMemory = memory))
 
 /--
-`dec(c, todo)` of Lean 4.35 `object.cpp`, which `lean_del_core` runs on each object field word
+`dec(c, todo)` of Lean 4.37 `object.cpp`, which `lean_del_core` runs on each object field word
 `c` with the deletion worklist `todo` (most recent block first), from `memory` to `later` and
 `laterTodo`:
 
@@ -233,7 +233,7 @@ inductive FieldDrops (block : Block) :
       FieldDrops block index (count + 1) memory todo later laterTodo
 
 /--
-`lean_del_core` of Lean 4.35 `object.cpp` on a constructor block (`m_tag ≤ LeanMaxCtorTag`,
+`lean_del_core` of Lean 4.37 `object.cpp` on a constructor block (`m_tag ≤ LeanMaxCtorTag`,
 which is 243 in `lean.h`, `RuntimeLimits.lean64.maxCtorTag`), with the worklist `todo`: `dec`
 on each of its `m_other` object fields in order, then `lean_free_small_object`, which frees the
 block.  The field count `objectFields` is the value of the 8-bit `m_other` field, which
@@ -264,8 +264,8 @@ inductive ConstructorRelease (memory : Memory.State) (block : Block) (todo : Lis
       ConstructorRelease memory block todo finalMemory laterTodo
 
 /--
-`lean_del_core` of Lean 4.35 `object.cpp` on a big number (`m_tag` is `LeanMPZ`, 250,
-`SpecialTag.encode .mpz`): the machine code of the 4.35 `libleanrt.a` sends `m_tag` 250 to
+`lean_del_core` of Lean 4.37 `object.cpp` on a big number (`m_tag` is `LeanMPZ`, 250,
+`SpecialTag.encode .mpz`): the machine code of the 4.37 `libleanrt.a` sends `m_tag` 250 to
 `lean_del_core_other`, whose entry for it runs `mpz::~mpz` on the value at byte 8, which
 releases the GMP limbs, then `mi_free` on the block, and returns the worklist unchanged (a big
 number names no object). The limbs lie outside the Clight memory (no Clight block holds them),
@@ -281,12 +281,12 @@ inductive MpzRelease (memory : Memory.State) (block : Block) : Memory.State → 
       MpzRelease memory block finalMemory
 
 /--
-`lean_del_core` of Lean 4.35 `object.cpp` on a string (`m_tag` is `LeanString`, 249,
+`lean_del_core` of Lean 4.37 `object.cpp` on a string (`m_tag` is `LeanString`, 249,
 `SpecialTag.encode .string`) or a scalar array (`m_tag` is `LeanScalarArray`, 248,
-`SpecialTag.encode .scalarArray`): the machine code of the 4.35 `libleanrt.a` sends these tags to
-`lean_del_core_other`, whose jump table entries for them (`lean_del_core_other.s:a21c-a224` for a
-string, `a336-a346` for a scalar array) compute the size of the block from its capacity and call
-`mi_free_size` on the block (`a3b3`), and return the worklist unchanged (such an object names no
+`SpecialTag.encode .scalarArray`): the machine code of the 4.37 `libleanrt.a` sends these tags to
+`lean_del_core_other`, whose jump table entries for them (`lean_del_core_other.s:a73c-a744` for a
+string, `a856-a866` for a scalar array) compute the size of the block from its capacity and call
+`mi_free_size` on the block (`a8d3`), and return the worklist unchanged (such an object names no
 object). The rule frees the block by CompCert's `free` (`Memory.State.mallocFree`) and reads no
 field, as `MpzRelease` does.
 -/
@@ -301,13 +301,13 @@ inductive ScalarRelease (memory : Memory.State) (block : Block) : Memory.State �
       ScalarRelease memory block finalMemory
 
 /--
-`lean_del_core` of Lean 4.35 `object.cpp` on a closure (`m_tag` is `LeanClosure`, 245,
-`SpecialTag.encode .closure`), with the worklist `todo`: the machine code of the 4.35
+`lean_del_core` of Lean 4.37 `object.cpp` on a closure (`m_tag` is `LeanClosure`, 245,
+`SpecialTag.encode .closure`), with the worklist `todo`: the machine code of the 4.37
 `libleanrt.a` sends `m_tag` 245 to `lean_del_core_other`, whose jump table entry for it
-(`lean_del_core_other.s:a229-a287`) reads the 16-bit `m_num_fixed` at byte 18, runs `dec` on each
+(`lean_del_core_other.s:a749-a7a7`) reads the 16-bit `m_num_fixed` at byte 18, runs `dec` on each
 of the `m_num_fixed` fixed arguments `m_objs[i]` at byte `24 + 8 * i` in order (the `dec` of a
 constructor field, `FieldDrop`: these are the 8-byte words from word 3 on, so `FieldDrops` from
-index 2), then (`a3a0-a3b3`) calls `mi_free_size`, which releases the block as CompCert's `free`
+index 2), then (`a8c0-a8d3`) calls `mi_free_size`, which releases the block as CompCert's `free`
 does (`Memory.State.mallocFree`), and returns the new worklist head. The function pointer at
 byte 8 and the arity at byte 16 are not read.
 -/
@@ -325,15 +325,15 @@ inductive ClosureRelease (memory : Memory.State) (block : Block) (todo : List Bl
       ClosureRelease memory block todo finalMemory laterTodo
 
 /--
-`lean_del_core` of Lean 4.35 `object.cpp` on an array (`m_tag` is `LeanArray`, 246,
-`SpecialTag.encode .array`), with the worklist `todo`: the machine code of the 4.35 `libleanrt.a`
+`lean_del_core` of Lean 4.37 `object.cpp` on an array (`m_tag` is `LeanArray`, 246,
+`SpecialTag.encode .array`), with the worklist `todo`: the machine code of the 4.37 `libleanrt.a`
 sends `m_tag` 246 to `lean_del_core_other`, whose jump table entry for it
-(`lean_del_core_other.s:a2a5-a311`) reads `m_size`, the 64-bit word at byte 8, runs `dec` on each
+(`lean_del_core_other.s:a7c5-a831`) reads `m_size`, the 64-bit word at byte 8, runs `dec` on each
 of the `m_size` elements `m_data[i]` at byte `24 + 8 * i` in order (the `dec` of a constructor
 field, `FieldDrop`, with the same pushes: the 8-byte words from word 3 on, so `FieldDrops` from
-index 2), then (`a3b3`) calls `mi_free_size`, which releases the block as CompCert's `free` does
+index 2), then (`a8d3`) calls `mi_free_size`, which releases the block as CompCert's `free` does
 (`Memory.State.mallocFree`), and returns the new worklist head. The capacity at byte 16 only
-gives the size argument of `mi_free_size`. The entry of the 4.37 `libleanrt.a` is the same code.
+gives the size argument of `mi_free_size`.
 -/
 inductive ArrayRelease (memory : Memory.State) (block : Block) (todo : List Block) :
     Memory.State → List Block → Prop
@@ -383,7 +383,7 @@ inductive Cascade : Memory.State → List Block → Memory.State → Prop
       Cascade memory (block :: todo) finalMemory
 
 /--
-The memory effect of `lean_dec_ref_cold(o)` of Lean 4.35 `object.cpp` on the object at
+The memory effect of `lean_dec_ref_cold(o)` of Lean 4.37 `object.cpp` on the object at
 `block`, whose count is `rc`:
 
 * `retained`: `RcModel.decRefCold rc = some rc`, the count is never freed
@@ -428,16 +428,16 @@ inductive ColdRelease (memory : Memory.State) (block : Block) :
       ColdRelease memory block finalMemory
 
 /--
-The memory effect of `lean_free_object(o)` of Lean 4.35 `object.cpp` on a constructor at `block`,
-which `lean_del_object(o)` (`lean.h:591-595`) calls on an object that is not a scalar: the tag
+The memory effect of `lean_free_object(o)` of Lean 4.37 `object.cpp` on a constructor at `block`,
+which `lean_del_object(o)` (`lean.h:611-615`) calls on an object that is not a scalar: the tag
 `m_tag` at bits 24..31 of the header word at byte 4 is at most `LeanMaxCtorTag` (243,
 `RuntimeLimits.lean64.maxCtorTag`), and CompCert's `free` (`Memory.State.mallocFree`,
 `extcall_free_sem`) frees the block with the size word that `malloc` stored at byte `-8`, without
 reading a field.
 
-For every tag outside 245..250 the machine code of `lean_free_object` in the 4.35 `libleanrt.a`
-(offset `3b0`) tail-calls `mi_free(o)`, which is
-`lean_free_small_object` (`lean.h:576-584`), the release of the whole allocation. Objects of the
+For every tag outside 245..250 the machine code of `lean_free_object` in the 4.37 `libleanrt.a`
+(offset `440`) tail-calls `mi_free(o)`, which is
+`lean_free_small_object` (`lean.h:594-603`), the release of the whole allocation. Objects of the
 other kinds (promises at tag 244, closures, arrays, scalar arrays, strings, big numbers, thunks,
 tasks, references, external objects) have no rule.
 -/
@@ -461,7 +461,7 @@ open CertiLean.EmitC
 open CertiLean.Runtime
 
 /--
-The memory effect of `lean_dec_ref(o)` (`lean.h:721-727` of Lean 4.35) on the
+The memory effect of `lean_dec_ref(o)` (`lean.h:741-747` of Lean 4.37) on the
 object at `block`, whose `m_rc` field holds `rc`:
 
 * `decrement`: `rc > 1`, stated `¬ rc ≤ 1` (`Release.decrement_of_lt` is the rule with
@@ -579,10 +579,10 @@ def knownExternal (context : ToClight.Context) : Clight.ExternalFunction :=
 
 /--
 `KnownDrops block index count memory finalMemory`: the loop of `lean_dec_ref_known` on an
-exclusive object (`lean.h:850-853` of Lean 4.35), `lean_dec(lean_ctor_get(o, i))` on the `count`
+exclusive object (`lean.h:878-881` of Lean 4.37), `lean_dec(lean_ctor_get(o, i))` on the `count`
 object fields of the constructor at `block` from field `index` on, in order, each read as the
 8-byte word at byte `8 + 8 * index` of the memory left by the previous one: a tagged scalar word
-is skipped (`lean.h:730`), an object has the effect of `lean_dec_ref`
+is skipped (`lean.h:750`), an object has the effect of `lean_dec_ref`
 (`DecRefRuntimeLayer.Release`).
 -/
 inductive KnownDrops (block : Block) : Nat → Nat → Memory.State → Memory.State → Prop
@@ -645,8 +645,8 @@ inductive Call (base : Runtime.Interface) :
       Call base (unaryExternal LP64ClightContext.context "lean_dec_ref_cold")
         [.pointer block Offset.zero] memory base.emptyTrace .undefined
         finalMemory
-  /-- `lean_del_object` on a tagged scalar word (`lean_is_scalar`, `lean.h:348`) does nothing
-  (`lean.h:591-595`). -/
+  /-- `lean_del_object` on a tagged scalar word (`lean_is_scalar`, `lean.h:366`) does nothing
+  (`lean.h:611-615`). -/
   | taggedDel
       {memory : Memory.State}
       {word : UInt64}
@@ -661,8 +661,8 @@ inductive Call (base : Runtime.Interface) :
       Call base (unaryExternal LP64ClightContext.context "lean_del_object")
         [.pointer block Offset.zero] memory base.emptyTrace .undefined
         finalMemory
-  /-- `lean_dec` on a tagged scalar word (`lean_is_scalar`, `lean.h:348`) does nothing
-  (`lean.h:730`). -/
+  /-- `lean_dec` on a tagged scalar word (`lean_is_scalar`, `lean.h:366`) does nothing
+  (`lean.h:750`). -/
   | taggedDec
       {memory : Memory.State}
       {word : UInt64}
@@ -670,7 +670,7 @@ inductive Call (base : Runtime.Interface) :
       Call base (unaryExternal LP64ClightContext.context "lean_dec")
         [.long word] memory base.emptyTrace .undefined memory
   /-- `lean_dec` and `lean_dec_ref` on an object have the effect of `lean_dec_ref`
-  (`DecRefRuntimeLayer.Release`, `lean.h:721-727,730`). -/
+  (`DecRefRuntimeLayer.Release`, `lean.h:741-747,750`). -/
   | heapDec
       {external : Clight.ExternalFunction}
       {memory finalMemory : Memory.State}
@@ -682,7 +682,7 @@ inductive Call (base : Runtime.Interface) :
       Call base external [.pointer block Offset.zero] memory base.emptyTrace
         .undefined finalMemory
   /-- `lean_dec_ref_known(o, n)` on an object that is not exclusive (its count is not 1,
-  `lean_is_exclusive`, `lean.h:759-764`) is `lean_dec_ref(o)` (`lean.h:855-857`). -/
+  `lean_is_exclusive`, `lean.h:783-789`) is `lean_dec_ref(o)` (`lean.h:883-885`). -/
   | heapDecKnownShared
       {memory finalMemory : Memory.State}
       {block : Block}
@@ -695,7 +695,7 @@ inductive Call (base : Runtime.Interface) :
         [.pointer block Offset.zero, .int objects] memory base.emptyTrace .undefined finalMemory
   /-- `lean_dec_ref_known(o, n)` on an exclusive constructor (count 1) runs `lean_dec` on its
   first `n` object fields (`KnownDrops`) and then `lean_free_object(o)` (`ConstructorFree`,
-  `lean.h:850-854`). -/
+  `lean.h:878-882`). -/
   | heapDecKnownExclusive
       {memory dropped finalMemory : Memory.State}
       {block : Block}
@@ -836,7 +836,8 @@ theorem FieldDrops.of_tagged {block : Block} {memory : Memory.State} {todo : Lis
             exact ⟨word, by rw [← read, Nat.add_assoc, Nat.add_comm 1 offset], odd⟩))
 
 /--
-`dec` on a heap field follows `RcModel.decRef`, the drop of `tests/elab/rc_model.lean`: it pushes
+`dec` on a heap field follows `RcModel.decRef`, the drop of Lean's reference-count model
+(`Runtime.RefCount.Machine`, a copy of `tests/elab/rc_model.lean` of Lean 4.35.0): it pushes
 the block onto the worklist exactly when `RcModel.decRef rc = none`, and otherwise leaves the
 worklist as it was and the field holding the count `RcModel.decRef` returns.
 -/

@@ -75,22 +75,6 @@ theorem allocate_nameObject_withAllocated {heap : Heap} {state state' : CertiLea
     ((withAllocated_next below heap _).trans (CertiLean.Runtime.State.allocate_lookup _ _))
     rfl rfl (SourceFields.mono (sub_withAllocated sub _) fieldsGround)
 
-/-- The allocation of a name object with the tag `tag`, ground fields and the hash `hash` keeps the
-locals and every object of the heap, keeps the heap below the next address and returns the
-constructor `tag` of the ground fields and the words of `hash`. -/
-theorem allocate_nameObject {state state' : CertiLean.Runtime.State} {result : Value}
-    (below : state.HeapBelowNext) {tag : Nat} {fields : List Value} {objects : List GroundValue}
-    (fieldsGround : SourceFields functions state.heap fields objects) {hash : UInt64}
-    (step : (state', result) = state.allocate (nameObject tag fields hash)) :
-    state'.locals = state.locals ∧
-      (∀ address object, state.heap address = some object →
-        state'.heap address = some object) ∧
-      state'.HeapBelowNext ∧
-      SourceGround functions state'.heap result (.constructor tag objects (hashWords hash)) := by
-  obtain ⟨locals_eq, grows, below', source⟩ :=
-    allocate_nameObject_withAllocated (fun _ _ lookup => lookup) below fieldsGround step
-  exact ⟨locals_eq, grows, below', source.mono (withAllocated_le (fun _ _ lookup => lookup) grows)⟩
-
 /-- **A `Name.str` step.** A `NameStrStep` on a prefix that is the ground value `preGround` and a
 string that is `.string text` in a heap `heap` whose objects the state has, from a state whose heap
 lies below its next address, keeps the locals and every object of the heap, keeps the heap below
@@ -304,13 +288,6 @@ theorem nameStepsIn_withByteArrayCalls {p : Primitives} (names : NameStepsIn fun
   intro name grounds ground found heap state sub values state' result fields call below
   exact names found sub fields (withByteArrayCalls_nameCall (nameCall?_mem found) call) below
 
-/-- The step of `ByteArray.mk` added to calls with `NameSteps` keeps `NameSteps`: `ByteArray.mk`
-builds no `Name`. -/
-theorem nameSteps_withByteArrayCalls {p : Primitives} (names : NameSteps functions p.call) :
-    NameSteps functions p.withByteArrayCalls.call := by
-  intro name grounds ground found values state state' result fields call below
-  exact names found fields (withByteArrayCalls_nameCall (nameCall?_mem found) call) below
-
 /-- The modeled externs with the `Array` calls, the calls that build a `Name` and the step of
 `ByteArray.mk` have `ArraySteps`. -/
 theorem arraySteps_withByteArrayCalls_prims :
@@ -333,11 +310,5 @@ theorem nameStepsIn_withByteArrayCalls_prims :
     NameStepsIn functions
       Source.Model.prims.withArrayCalls.withNameCalls.withByteArrayCalls.call :=
   nameStepsIn_withByteArrayCalls nameStepsIn_prims
-
-/-- The modeled externs with the `Array` calls, the calls that build a `Name` and the step of
-`ByteArray.mk` have `NameSteps`. -/
-theorem nameSteps_withByteArrayCalls_prims :
-    NameSteps functions Source.Model.prims.withArrayCalls.withNameCalls.withByteArrayCalls.call :=
-  NameStepsIn.nameSteps nameStepsIn_withByteArrayCalls_prims
 
 end CertiLean.EmitC.ToClight

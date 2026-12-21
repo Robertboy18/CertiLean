@@ -9,6 +9,23 @@ import CertiLean.Runtime.Header.Inline.ByteTagCaller
 import CertiLean.Runtime.Header.Inline.OriginalDec
 import CertiLean.Runtime.Header.Inline.OriginalObjectTagNat
 
+/-!
+# The byte caller over the original internal helpers
+
+`ByteTagCaller.OriginalBindings` collects what the byte caller `function caller` needs in one
+program: the premises `ObjectTagNatClight.ImmediateSlice` of the internal `lean_is_scalar`,
+`lean_unbox`, `lean_obj_tag` and `lean_box` on a 64-bit target, the wrapper `lean_obj_tag_nat` as
+the callee `tag`, the Clight1 `lean_dec` as the callee `dec`, `LocalNames caller`, and the
+identifier equalities and separations between the caller, the tag slice and the release slice.
+
+`ByteTagCaller.original_steps`: under these bindings, for every byte `byte`, runtime interface
+and continuation, the call of the byte caller on `byte` returns `taggedWord byte.toNat` in 71
+silent steps and keeps every existing block. It instantiates `ByteTagCaller.steps` with the runs of
+`Clight1.InitializationHeader.box_word_steps` (2 steps), `ObjectTagNatClight.immediate_steps`
+(31 steps) and `Clight1Execution.RefCount.dec_odd_word_steps` (9 steps); all callees are internal,
+so no behavior of an external runtime call is assumed.
+-/
+
 namespace CertiLean.EmitC.ByteTagCaller
 
 open CertiLean.CompCert.V318

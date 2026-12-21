@@ -31,7 +31,7 @@ attributes `@[header_row]`, one command per type for the three comparisons of th
 `Tactic.Header.Generate` (`decEq`, `decLt`, `decLe`).
 
 The comparisons of `ISize`, `lean_isize_dec_eq`, `_dec_lt` and `_dec_le` (`lean.h` lines
-3048-3067), have the body of `lean_int64_dec_*`: `ptrdiff_t` is `long` and `size_t` is
+3178-3197), have the body of `lean_int64_dec_*`: `ptrdiff_t` is `long` and `size_t` is
 `unsigned long` on the LP64 targets. `lean.h` passes an `ISize` as the `size_t` of its bits,
 `.long a.toUSize.toUInt64`. On 64-bit targets (`System.Platform.numBits = 64`) this word is the
 `uint64_t` of `a.toInt64` (`ISize.toUSize_toUInt64`), and `ISize.toInt64` preserves equality and

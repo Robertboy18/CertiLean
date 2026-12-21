@@ -294,7 +294,7 @@ def checkResetBlockAt (boxes : Bool) (context : Direct.Context)
                 (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).isPerm live &&
                 restOwned.all (· != z.fvarId) &&
                 decide (sw.masked.length + cost ≤ budget) &&
-                emitsNoJoins context reuseJoin.value &&
+                JoinBodyReady.joinFreeArm context reuseJoin.value &&
                 checkCoveredBody context call fuel (budget - sw.masked.length - cost)
                   (z.fvarId :: restOwned)
                   (bif resetCalls then ScalarSetChain.strip z.fvarId reuseJoin.value
@@ -337,9 +337,9 @@ def checkResetDecisionBlockAt (boxes : Bool) (context : Direct.Context)
         chainBlockChecked context sw token.fvarId flag.fvarId [] owned next &&
         checkResetDecision boxes context call token.fvarId flag.fvarId sw.masked
           (fun live room => checkHeldReuseLeaf context fuel sw token.fvarId flag.fvarId indices
-            (fun param rest tail => emitsNoJoins context tail && checkCoveredBody context call fuel
+            (fun param rest tail => JoinBodyReady.joinFreeArm context tail && checkCoveredBody context call fuel
               room (param :: rest) (ScalarSetChain.strip param tail)) live)
-          (fun live room body => emitsNoJoins context body &&
+          (fun live room body => JoinBodyReady.joinFreeArm context body &&
             checkCoveredBody context call fuel room live body)
           fuel [] (sw.masked ++ owned) (budget - sw.masked.length) decl.value
   | _, _ => false
@@ -360,7 +360,7 @@ def checkResetArmsBlockAt (boxes : Bool) (context : Direct.Context)
       keepJoin.params.toList.isEmpty && deleteJoin.params.toList.isEmpty &&
         keepJoin.fvarId != deleteJoin.fvarId &&
         checkResetArms context token.fvarId keepJoin.fvarId deleteJoin.fvarId fuel arms &&
-        emitsNoJoins context deleteJoin.value &&
+        JoinBodyReady.joinFreeArm context deleteJoin.value &&
         checkCoveredBody context call fuel (budget - masked.length) (masked ++ owned)
           deleteJoin.value &&
         checkResetBlockAt boxes context call true budget fuel x owned masked indices pending
@@ -486,7 +486,7 @@ def checkResetNested (context : Direct.Context)
                 (innerZ.fvarId :: innerRest) &&
               restOwned.all (· != z.fvarId) &&
               decide (sw.masked.length + 1 ≤ budget) &&
-              emitsNoJoins context reuseJoin.value &&
+              JoinBodyReady.joinFreeArm context reuseJoin.value &&
               checkCoveredBody context call fuel (budget - sw.masked.length - 1)
                 (z.fvarId :: restOwned) reuseJoin.value
           | _, _ => false
@@ -660,7 +660,7 @@ def checkResetHolderWith (context : Direct.Context)
                   (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).isPerm live &&
                   restOwned.all (· != z.fvarId) &&
                   decide (sw.masked.length + inner.masked.length + cost + innerCost ≤ budget) &&
-                  emitsNoJoins context reuseJoin.value &&
+                  JoinBodyReady.joinFreeArm context reuseJoin.value &&
                   checkCoveredBody context call fuel
                     (budget - sw.masked.length - inner.masked.length - cost - innerCost)
                     (z.fvarId :: restOwned)
@@ -737,7 +737,7 @@ def checkResetChainWith (context : Direct.Context)
             (sw.masked ++ owned).isPerm (inner.origin :: (sw.masked ++ owned).erase peek.origin) &&
             layouts.all (·.objectFields == count) &&
             decide (sw.masked.length + innerTotal ≤ budget) &&
-            emitsNoJoins context body &&
+            JoinBodyReady.joinFreeArm context body &&
             checkCoveredBody context call fuel (budget - sw.masked.length - innerTotal) bodyHeld
               body
         | _, _ => false
@@ -828,7 +828,7 @@ def checkCoveredJoinsWithDelete (deletion boxes : Bool) (context : Direct.Contex
         | .cases (.mk _ _ discriminant ⟨alternatives⟩) =>
             ((whole || owned.elem discriminant) &&
               (resetCalls || !caseAlternativesUseSwitch alternatives) &&
-              objectTyped context discriminant &&
+              JoinBodyReady.objectCheck context discriminant &&
               alternatives.all fun alternative =>
                 checkCoveredJoinsWithDelete deletion boxes context call resetCalls whole budget shaped layoutsOf
                   fieldLayoutsOf owned (selectedBy discriminant alternative ++ selected) fuel
@@ -891,7 +891,7 @@ def checkCoveredJoinsWithDelete (deletion boxes : Bool) (context : Direct.Contex
                   | none => false
               | none => false
         | _ => false) ||
-        (emitsNoJoins context code &&
+        (JoinBodyReady.joinFreeArm context code &&
           bif whole then checkCoveredCases context call budget owned shaped (fuel + 1) code
           else checkCoveredBody context call (fuel + 1) budget owned code)
 

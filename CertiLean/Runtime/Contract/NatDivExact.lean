@@ -10,10 +10,10 @@ import CertiLean.Runtime.Contract.NatArith
 # The contract of `lean_nat_big_div_exact`
 
 `Nat.divExact x y h` (`@[extern "lean_nat_div_exact"]`, `x / y` under the proof `h : y ∣ x`, which
-the compiler erases) calls the inline `lean_nat_div_exact` (lean.h:1707-1719 of Lean 4.35.0). Its
+the compiler erases) calls the inline `lean_nat_div_exact` (lean.h:1780-1792 of Lean 4.37.0). Its
 text is that of `lean_nat_div` except for the slow path: on two arguments that are not both
-tagged words it calls the runtime function `lean_nat_big_div_exact` (lean.h:1623), which
-"assumes that a1 % a2 = 0" (lean.h:1707).
+tagged words it calls the runtime function `lean_nat_big_div_exact` (lean.h:1696), which
+"assumes that a1 % a2 = 0" (lean.h:1780).
 
 * `Slow`, `family`: the contract of `lean_nat_big_div_exact` as a `Contract.Family` of its own,
   apart from `Contract.NatArith.family`, so that only the claims of functions that call
@@ -35,8 +35,8 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 
-/-- The runtime function that `lean_nat_div_exact` (lean.h:1707-1719) calls when its arguments
-are not both tagged words: `lean_nat_big_div_exact` (lean.h:1623). -/
+/-- The runtime function that `lean_nat_div_exact` (lean.h:1780-1792) calls when its arguments
+are not both tagged words: `lean_nat_big_div_exact` (lean.h:1696). -/
 inductive Slow
   | bigDivExact
 

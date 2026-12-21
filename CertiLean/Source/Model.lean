@@ -41,7 +41,7 @@ applications, `reset` and `reuse` empty.
 * `IntRep`: the representation of `Int`, a small `Int` (`IntSmall`, from `INT_MIN` to `INT_MAX`)
   tagged with its payload `lean_box((unsigned)i)` (`intPayload`, read back by `intOfPayload` as
   `lean_scalar_to_int` reads it), every other one an MPZ object.
-* `IntOfNatResult`: the result of `Int.ofNat` (`lean_nat_to_int`, lean.h:1879-1889), which
+* `IntOfNatResult`: the result of `Int.ofNat` (`lean_nat_to_int`, lean.h:1977-1987), which
   consumes its argument: the argument itself, or one fresh MPZ object for a tagged `Nat` above
   `INT_MAX` (`IntOfNatResult.frame`, `IntOfNatResult.unique`).
 * `IntResult`: the result of an `Int`-valued extern with value `i` that builds it, for every
@@ -65,10 +65,10 @@ applications, `reset` and `reuse` empty.
   arithmetic of `IntOp` on represented arguments by one constructor over the table
   (`Prim.intArith`: the `IntOp.Result` of `IntOp.eval`; `Prim.intArith_inv`, `intArith_contract`),
   `USize.toNat` on a
-  word below `2 ^ 63` (`Prim.usizeToNat`, the small branch of `lean_usize_to_nat`, lean.h:1635:
+  word below `2 ^ 63` (`Prim.usizeToNat`, the small branch of `lean_usize_to_nat`, lean.h:1708:
   the tagged `Nat`; a larger word has no step, so every claim over a source run is silent about
   `USize.toNat` of a word of `2 ^ 63` or more), `UInt64.toNat` on a word below `2 ^ 63`
-  (`Prim.uint64ToNat`, the small branch of `lean_uint64_to_nat`, lean.h:1644, likewise silent
+  (`Prim.uint64ToNat`, the small branch of `lean_uint64_to_nat`, lean.h:1717, likewise silent
   about a larger word), `UInt8.toNat`, `UInt16.toNat` and `UInt32.toNat`
   on every word, by one constructor over the narrow kinds (`Prim.uintToNat`,
   `ScalarKind.narrowToNat?`: the tagged `Nat` of the word, below `2 ^ 32`; its premises are the
@@ -221,17 +221,18 @@ theorem natLiteral_exists (s : State) (n : Nat) :
   · exact ⟨_, _, .natMPZ (Nat.le_of_not_lt hn)⟩
 
 /-- The `Int`s that `lean.h` boxes on 64-bit platforms: `LEAN_MIN_SMALL_INT ≤ i ≤
-LEAN_MAX_SMALL_INT`, that is `INT_MIN ≤ i ≤ INT_MAX` (lean.h:1826-1827). -/
+LEAN_MAX_SMALL_INT`, that is `INT_MIN ≤ i ≤ INT_MAX` (lean.h:1923-1924). -/
 def IntSmall (i : Int) : Prop := -2 ^ 31 ≤ i ∧ i < 2 ^ 31
 
+/-- `IntSmall` is decidable: it is a conjunction of two `Int` comparisons. -/
 instance : DecidablePred IntSmall := fun _ => instDecidableAnd
 
 /-- The payload of a boxed `Int`, `lean_box((unsigned)i)` (`lean_int_to_int`, `lean_int64_to_int`,
-lean.h:1847-1860): the residue of `i` modulo `2^32`. -/
+lean.h:1945-1959): the residue of `i` modulo `2^32`. -/
 def intPayload (i : Int) : Nat := (i % 2 ^ 32).toNat
 
 /-- The `Int` of the payload `n` of a boxed `Int`, `(int)((unsigned)lean_unbox(a))`
-(`lean_scalar_to_int`, lean.h:1870-1876): `n` below `2^31`, otherwise `n - 2^32`. -/
+(`lean_scalar_to_int`, lean.h:1969-1975): `n` below `2^31`, otherwise `n - 2^32`. -/
 def intOfPayload (n : Nat) : Int := if n < 2 ^ 31 then n else n - 2 ^ 32
 
 /-- The payload of a boxed `Int` is below `2^32`. -/
@@ -318,7 +319,7 @@ theorem IntRep.unique {s : State} {i i' : Int} {v : Value} (h : IntRep s i v)
     have := hp.symm.trans hp'
     injection this
 
-/-- The result of `Int.ofNat` (`lean_nat_to_int`, lean.h:1879-1889) on an argument `v` that
+/-- The result of `Int.ofNat` (`lean_nat_to_int`, lean.h:1977-1987) on an argument `v` that
 represents `n` (`NatRep`), which the function consumes: `v` itself with the state kept when `n` is
 below `2^31` (the tagged `Nat` is the tagged `Int`, `return a`) or at least `2^63` (the MPZ object
 of the `Nat` is that of the `Int`, `return a`), otherwise, for a tagged `n` above `INT_MAX`, one
@@ -545,7 +546,7 @@ theorem ofNatNames_facts :
 
 /-- The `ofInt` extern of a kind: `Int8.ofInt`, `Int16.ofInt`, `Int32.ofInt`, `Int64.ofInt` and
 `ISize.ofInt` (`lean_int8_of_int`, `lean_int16_of_int`, `lean_int32_of_int`, `lean_int64_of_int`,
-`lean_isize_of_int`, lean.h:2370, 2511, 2651, 2791, 2933). As for `ScalarKind.ofNatName`, a signed
+`lean_isize_of_int`, lean.h:2500, 2641, 2781, 2921, 3063). As for `ScalarKind.ofNatName`, a signed
 integer has the representation of the unsigned word of its width, so the extern returns a word of
 that kind. -/
 def _root_.CertiLean.Source.ScalarKind.ofIntName : ScalarKind → Name
@@ -587,7 +588,7 @@ theorem ofIntNames_facts :
 /-- The `ofBitVec` extern of a kind: `UInt8.ofBitVec`, `UInt16.ofBitVec`, `UInt32.ofBitVec`,
 `UInt64.ofBitVec` and `USize.ofBitVec`, the constructors of the unsigned words
 (`lean_uint8_of_nat_mk`, `lean_uint16_of_nat_mk`, `lean_uint32_of_nat_mk`,
-`lean_uint64_of_nat_mk`, `lean_usize_of_nat_mk`, lean.h:2156, 2194, 2231, 2269, 2315). The IR
+`lean_uint64_of_nat_mk`, `lean_usize_of_nat_mk`, lean.h:2254, 2292, 2329, 2367, 2445). The IR
 passes the bit vector as its `Nat`, and the C function is
 
     static inline uintN_t lean_uintN_of_nat_mk(lean_obj_arg a) {
@@ -752,7 +753,7 @@ theorem IntOp.facts (op : IntOp) :
 /-- The address of the argument that the step of `op` on the values `vs` returns itself: the
 remainders `Int.tmod` and `Int.emod` on a heap object and the tagged zero, on which
 `lean_int_big_mod` and `lean_int_big_emod` run `lean_inc(a1); return a1;` (object.cpp of
-Lean 4.35.0); `none` for every other operation and argument list. A heap argument of an `Int`
+Lean 4.37.0); `none` for every other operation and argument list. A heap argument of an `Int`
 extern is a big `Int` (`IntRep`), and the tagged zero is the `Int` `0`. -/
 def IntOp.retained? : IntOp → List Value → Option Address
   | .tmod, [.heap a, .tagged 0] | .emod, [.heap a, .tagged 0] => some a
@@ -1135,7 +1136,7 @@ inductive Prim : Name → List Value → State → State → Value → Prop
 /-- The literal semantics, the boxing relations, the modeled externs (`Prim`) and the reference
 effects of the 64-bit little-endian runtime. A `dec` steps by `ReferenceDecrement`, the effect that
 `LCNF.EmitC` selects: nothing when persistent, nothing on a tagged value when checked, otherwise the
-release worklist of `lean_dec_ref` and `lean_dec_ref_cold` (`lean.h:721-730`) on a generic heap
+release worklist of `lean_dec_ref` and `lean_dec_ref_cold` (`lean.h:741-750`) on a generic heap
 object, and `lean_dec_ref_known` on a constructor of known layout. A `del` steps by
 `DeleteObject`, the free of one cell. The partial applications, closure applications, `reset` and
 `reuse` are empty. The closed models answer `call` by the closed relation of a program over these

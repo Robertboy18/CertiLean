@@ -131,6 +131,8 @@ def TargetsMember (program : CheckedProgram) : List (Clight.Ident × Clight.Func
   | target :: targets => (target.1, .function (.internal target.2)) ∈ program.input.definitions ∧
       TargetsMember program targets
 
+/-- Under `TargetsMember program targets`, each member `(identifier, function)` of `targets` is the
+internal definition `function` of `identifier` in `program.input.definitions`. -/
 theorem TargetsMember.mem {program : CheckedProgram} :
     ∀ {targets : List (Clight.Ident × Clight.Function)}, TargetsMember program targets →
       ∀ {target}, target ∈ targets →

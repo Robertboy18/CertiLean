@@ -14,7 +14,7 @@ fields of `b.line` that the update keeps and declares the reset block of `b.line
 `Line` are the bytes `method` and `version`, so the holder block reads them by scalar projections
 (`sproj`) only, with no object field read; `ResetPositions.write_scalar_holder` shows that such a
 read leaves the reset positions of the holder as they are, so the checks of the scalar joins route
-need at least one read of the holder (`HolderScalarReads.ne_nil`), not an object read.
+need at least one read of the holder, not an object read.
 
 * `Builder.uri` sets the natural field `uri` of the line.
 * `Builder.all` also sets both bytes, so the inner block stores them (`sset`).

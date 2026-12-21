@@ -10,7 +10,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # Bodies with `cases` blocks on bytes certified by `certilean`
 
-Lean 4.35's code generator represents `Bool` and an enumeration such as
+Lean 4.37's code generator represents `Bool` and an enumeration such as
 `Color` (the enumeration of `EndToEnd.ToneOf.Source`) by their constructor indices as `UInt8`, and compiles a `match` on
 them to a `cases` block on that byte, which the emitter lowers to a C `if`
 for two alternatives and to a `switch` otherwise. Each `certilean f`

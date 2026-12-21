@@ -10,6 +10,26 @@ import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
 import CertiLean.Runtime.Header.Inline.UnaryCall
 import CertiLean.Tactic.ClightSteps
 
+/-!
+# A byte caller of `lean_box`, a tag function and `lean_dec`
+
+`ByteTagCaller.function layout` is a Clight1 function, over the names of `layout`, with one
+`uint8_t` parameter and two `lean_object *` locals in memory, `saved` and `result`: it calls
+`box` (`lean_object *(size_t)`) on the parameter and stores the result in `saved`, calls `tag`
+(`lean_object *(lean_object *)`) on `saved` and stores the result in `result`, calls `dec`
+(`void (lean_object *)`) on `saved`, and returns `result`. `LocalNames layout` says that the
+parameter and the two locals are distinct and that no callee has one of their names.
+
+`steps` composes the three calls for any callees: for every byte, in a program whose definitions
+have distinct names and under `LocalNames layout`, if `box`, `tag` and `dec` are definitions of
+these types that run (`UnaryCall`) from the widened byte to `savedValue`,
+from `savedValue` to `resultValue`, and from `savedValue` to an undefined result, in `boxCount`,
+`tagCount` and `decCount` silent steps, then the function returns `resultValue` in
+`29 + boxCount + tagCount + decCount` silent steps and keeps every existing block.
+`ByteTagCaller.original_steps`, in the module `OriginalByteTag`, instantiates the callees with
+`lean_box`, `lean_obj_tag_nat` and `lean_dec`.
+-/
+
 namespace CertiLean.EmitC.ByteTagCaller
 
 open CertiLean.CompCert.V318

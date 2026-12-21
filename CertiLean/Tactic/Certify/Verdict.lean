@@ -14,6 +14,7 @@ import CertiLean.Tactic.Certify.CasesInitial
 import CertiLean.Tactic.Certify.ShapedTable
 import CertiLean.Tactic.Certify.ShapedReached
 import CertiLean.Tactic.Certify.WarmReached
+import CertiLean.Tactic.Certify.Assumed
 import CertiLean.Tactic.Certify.Verdict.Claims
 import CertiLean.Tactic.Certify.Verdict.JoinContract
 import CertiLean.Tactic.Certify.Verdict.JoinShaped
@@ -28,7 +29,7 @@ import CertiLean.Tactic.Certify.Verdict.Steps
 `certifyDeclaration f` (`Tactic.Certify.Declaration`) decides whether the C code Lean's emitter
 produces for the declaration `f` of the current module is certified by the closing theorem of
 `EndToEnd.Closing`, and adds the theorems that certify it. It runs the phases of AUTOMATION_PLAN
-5.3, K to A in `certifyRecordedCostingWith` (this module):
+5.3, K to A in `certifyRecordedCostingWithRoots` (this module):
 
 * R (record): the kind of `f` (extern, `implemented_by` or without an impure LCNF
   declaration are reported), and `f.certified.record` unless it exists; a recording with a body whose
@@ -179,8 +180,8 @@ produces for the declaration `f` of the current module is certified by the closi
   is then the same statement as in the automatic case. When the validator
   certifies the body by itself, I adds the same `f.certified.holes`, `[]`, and
   `f.certified.residual`;
-* A (audit): the axioms of every generated theorem are within
-  `propext`, `Classical.choice` and `Quot.sound`;
+* A (audit): the axioms of every generated theorem are within `propext`, `Classical.choice` and
+  `Quot.sound`; then the optional claim under the assumption (`Assumed.add?`), audited alone;
 * V (validation), for the executable on a module with constants named like those the
   certification of `f` adds (`certificateOwner?`, any suffix: `record`, `refines`, `returns`,
   `total`, `residual`, ...): `checkCertificate` accepts each only when it is the constant generated
@@ -207,14 +208,14 @@ names of the certificates (`certificateSuffixes`, `certificateOwner?`) and the f
 declaration's C calls (`headerCallsOf`, `calleesOf`) are in `Tactic.Certify.Declaration`.
 
 The steps of the validator, contract, array, once, ground and total routes that
-`certifyRecordedCostingWith` runs as local closures are definitions of
+`certifyRecordedCostingWithRoots` runs as local closures are definitions of
 `Tactic.Certify.Verdict.Steps` (`addResidual`, `bodyAttempt`, `ground`, `once`, `residualPath`,
 `arrayAttempt`, `contractAttempt`, `totalAttempt`, `moduleAttempt`, `calleeTotalAttempt`), each over
 the values of the decision that it reads.
 
-The route flags of `certifyRecordedCostingWith`, which route may take the body and under which
+The route flags of `certifyRecordedCostingWithRoots`, which route may take the body and under which
 configuration it is evaluated, are `Tactic.Certify.Verdict.RouteFlags`, computed by
-`Tactic.Certify.Verdict.routeFlags` (`Tactic.Certify.Verdict.Routes`); so is phase S on the
+`Tactic.Certify.Verdict.routeFlagsWithRoots` (`Tactic.Certify.Verdict.Routes`); so is phase S on the
 compiled evaluation before the kernel steps (`Tactic.Certify.Verdict.selectCompiled`).
 
 The claims `returns` of the object and of the scalar fragment and the cold claim of the join route
@@ -422,7 +423,7 @@ reaches as call targets), `taken` is set, `f` is evaluated under
 `noTotal?` is `noTotalReason? f` in that environment: when it is
 `some reason`, `f` takes neither the call route nor a total, and `reason` is the
 `totalReason?` of the result. A candidate of the contract module route sets `contractSeen?`, and
-without `contractModule` the body is no candidate of that route (`Verdict.routeFlags`); so for
+without `contractModule` the body is no candidate of that route (`Verdict.routeFlagsWithRoots`); so for
 `intInitSeen?` and `intInit` and the readers of a closed small `Int` literal. `spent`
 collects the nodes of the impure LCNF
 body and the costs of the steps as they finish. On the validator route it adds
@@ -450,9 +451,11 @@ of object `cases` that every route above leaves to the run-check route with `cas
 nonpersistent decrement) sets `runCasesSeen` without `runCases`, and is taken by that route with
 `runCases`. So does a body that the tagged call route may take (`TaggedCall.candidate`: it begins
 with a call of a member of its module whose body begins with object `cases`), which is taken by
-`TaggedCall.certify?` with `runCases` at the inline-closure header. A body that only the shaped
-candidate at `fieldMembers` takes (`Shaped.candidate?`) sets `fieldMembersSeen?` without
-`fieldMembers`, and is taken by the shaped route with `fieldMembers`.
+`TaggedCall.certify?` with `runCases` at the inline-closure header. At a last pass `last?`
+(`Verdict.Last`: the shaped candidate at `fieldMembers`, the contract module route at the
+conversions of the registry, the widened contract route at the reads of the `Array` table) the body
+is decided with that pass; without it, a body that a pass may take marks it in `seen?`
+(`Verdict.routeFlagsWithRoots`, `Verdict.contractArrayOr`).
 -/
 def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bool)
     (callsFailure : IO.Ref (Option Rejection)) (runCases : Bool) (runCasesSeen : IO.Ref Bool)
@@ -461,9 +464,8 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
     (closeResidual? : Option (MVarId → TermElabM Bool) := none)
     (noTotal? : Option String := none) (contractSeen? : Option (IO.Ref Bool) := none)
     (contractModule : Bool := true) (memberRoots : List Name := []) (intInit : Bool := true)
-    (intInitSeen? : Option (IO.Ref Bool) := none) (fieldMembers : Bool := false)
-    (fieldMembersSeen? : Option (IO.Ref Bool) := none) :
-    DecisionM Certified := do
+    (intInitSeen? : Option (IO.Ref Bool) := none) (last? : Option Verdict.Last := none)
+    (seen? : Option Verdict.Last.Seen := none) : DecisionM Certified := do
   if !memberRoots.isEmpty && (optionParameter || closeResidual?.isSome) then
     reject "S (selection)" "with_members requires the contract module route without residuals"
   let push (cost : StepCost) : DecisionM Unit :=
@@ -488,10 +490,9 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   let lp64Compiled? := if (shaped || !memberRoots.isEmpty) && !object && closeResidual?.isNone then
       some (evaluate Config.lp64 recording)
     else none
-  -- The routes that may take the body (`Verdict.routeFlags`).
+  -- The routes that may take the body (`Verdict.routeFlagsWithRoots`).
   let flags ← Verdict.routeFlagsWithRoots lp64Compiled? f candidate? recording casesLast taken spent object
-      lineAllowed runCases contractSeen? contractModule memberRoots intInit intInitSeen?
-      fieldMembers fieldMembersSeen?
+      lineAllowed runCases contractSeen? contractModule memberRoots intInit intInitSeen? last? seen?
   let shapedCandidate? := flags.shapedCandidate?
   -- The wrapper route also takes a body in the place of the callee of a wrapper
   -- (`RouteFlags.topCandidate?`).
@@ -769,7 +770,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
       -- call route's reason, when the call route does not take it, also when the call route stops
       -- at a resource limit (the first line of its message).
       let calls : Except Rejection Certified ← if holeRejection?.isSome then
-          (ExceptT.lift (tryCatchRuntimeEx (withCurrHeartbeats attempt.run) fun error => do
+          (ExceptT.lift (tryCatchRuntimeEx (withFreshHeartbeats attempt.run) fun error => do
             let message := ((← error.toMessageData.toString).splitOn "\n").headD ""
             pure (Except.error
               { rejection with reason := s!"{rejection.reason}\n  calls: stopped: {message}" })) :
@@ -788,7 +789,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
         -- The line route, which `lineAllowed` kept from S because the call route may take
         -- the body, or the join route with call `let`s, which S left to the call route at a body
         -- with a join point, when it takes the body; the call route's rejection otherwise, and as
-        -- the rejection of every later phase (`certifyRecordedCosting`).
+        -- the rejection of every later phase (`certifyRecordedCostingWithMembers`).
         if (← lineAllowed evaluation) && !hasJoinPoint f evaluation then
           throwThe Rejection callsRejection
         setEnv env
@@ -1032,7 +1033,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- calls itself, fails the line test, or reads closed terms with comparisons only
   -- (`ContractModule.moduleAlone`), or at the header reads fields in front of checked drops
   -- (`ContractModule.readsAlone`). A candidate that the route does not take is rejected with the
-  -- route's error, and `certifyRecordedCosting` decides it again without the route.
+  -- route's error, and `certifyRecordedCostingWithMembers` decides it again without the route.
   let contractModuleAttempt? ← match if callee && (line || ContractModule.readsAlone
       contractModuleHeader evaluation index) && moduleCosts?.isNone && contractModule?.isSome &&
       closeResidual?.isNone && !object then
@@ -1132,7 +1133,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
           evaluationBitsEq := evaluationBits_eq } refinesName) : DecisionM _)
     else pure covered?
   -- The shaped route (`Shaped.certify?`), for a candidate (`Shaped.candidate?`); a candidate it
-  -- does not take is rejected, and `certifyRecordedCosting` decides it again under `Config.lp64`.
+  -- does not take is rejected, and `certifyRecordedCostingWithMembers` decides it again under `Config.lp64`.
   -- The environment before the shaped route, for the run-check route below.
   let shapedEnv ← getEnv
   let shaped? : Option Shaped.Outcome ← match shapedCandidate? with
@@ -1210,7 +1211,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
       run?.isNone then
     reject "I (instantiation)" "shaped: the kernel rejects the shaped validator on the body"
   -- A body evaluated under the inline-closure header for the counted route that neither the route
-  -- nor the covered route takes is rejected, and `certifyRecordedCosting` decides it again under
+  -- nor the covered route takes is rejected, and `certifyRecordedCostingWithMembers` decides it again under
   -- `Config.lp64`.
   if countedHeader && counted?.isNone && covered?.isNone && taggedRun?.isNone then
     reject "I (instantiation)" "counted: the kernel rejects the counted validator on the bodies \
@@ -1429,8 +1430,8 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
     let mut contractWarmReason? : Option String := none
     -- The proof of `ArrayCallees.Externals` of the array route.
     let mut arrayExternals? : Option Expr := none
-    -- Links, selection arguments, externals of `Verdict.contractArrayAttempt` (fragment `array`).
-    let mut contractArray? : Option (Expr × Array Expr × Expr) := none
+    -- Links, selection arguments, externals of `Verdict.contractArrayOr` (fragment `array`).
+    let contractArrayFound ← IO.mkRef (none : Option (Expr × Array Expr × Expr))
     -- The proof of `NatExternal.Externals` of the array route with `nat`.
     let mut natExternals? : Option Expr := none
     -- Whether the claim of the array route is counted (`EndToEnd.CountedArrayCallRefines`).
@@ -1623,11 +1624,11 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
               recording cellReads contractHeader holes countedLine declaration code inputE programE
               entryReadyE calleeBodyE globalsE namesNodupE context codeE names moduleE declarations
               primitivesE functionsE addResidual bodyReadyName ns f filtered arrayHeader
-          let contractArrayTry := Verdict.contractArrayAttempt closeResidual? checkedHoles headers
+          let contractArrayOr := Verdict.contractArrayOr closeResidual? checkedHoles headers
               statics cellReads contractHeader arrayHeader holes countedLine coveredContract
               declaration code programE evaluation inputE inline namesNodupE natArithNodes
               linksName ns f entryReadyE calleeBodyE addResidual bodyReadyName globalsE
-              declarations primitivesE codeE filtered
+              declarations primitivesE codeE filtered last? seen? contractArrayFound
           -- The array route with `nat` (`Verdict.arrayAttempt`): the holes are calls of the
           -- exported `Nat` runtime functions (`natRouteHole`); `refines` states `NatCallRefines`.
           let natAttempt := Verdict.arrayAttempt closeResidual? checkedHoles headers evaluation
@@ -1678,13 +1679,10 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
                 setEnv envBefore
                 if let some kept := keptOnce? then
                   reject "G (residual)" kept
-                match ← contractArrayTry with
-                | some (.ok (kernel, linksE, selectionArgs, externalsE)) =>
-                    contractArray? := some (linksE, selectionArgs, externalsE); pure kernel
-                | _ =>
-                    if newShapes then residualPath
-                    else reject "S (selection)" (ContractModule.rejection contractModuleAttempt?
-                      s!"callee: the contract route: {reason}")
+                contractArrayOr false do
+                  if newShapes then residualPath
+                  else reject "S (selection)" (ContractModule.rejection contractModuleAttempt?
+                    s!"callee: the contract route: {reason}")
           else
             if let some reason := keptOnce? then
               reject "G (residual)" reason
@@ -1695,10 +1693,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
                 arrayCounted := counted
                 pure kernel
             | some (.error reason) =>
-              match ← contractArrayTry with
-              | some (.ok (kernel, linksE, selectionArgs, externalsE)) =>
-                  contractArray? := some (linksE, selectionArgs, externalsE); pure kernel
-              | _ => reject "G (residual)" s!"callee: the array route: {reason}"
+              contractArrayOr false (reject "G (residual)" s!"callee: the array route: {reason}")
             | none =>
               match ← natAttempt with
               | some (.ok (kernel, externalsE, _)) =>
@@ -1708,7 +1703,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
               | some (.error reason) =>
                   reject "G (residual)" s!"callee: the array route with the calls of the \
                     exported `Nat` runtime functions: {reason}"
-              | none => residualPath
+              | none => contractArrayOr true residualPath
     kernelHeartbeats := kernelHeartbeats.push ("body_ready", kernel.heartbeats)
     push (← StepCost.since mark "body_ready" [bodyReadyName] kernel)
     mark ← Mark.now
@@ -1824,11 +1819,13 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
           push (← StepCost.since mark "typed" (typed.toList.map (·.1))
             { heartbeats := typed.foldl (· + ·.2) 0 })
           mark ← Mark.now
-    else if let some (linksE, selectionArgs, externalsE) := contractArray? then
+    else if let some (linksE, selectionArgs, externalsE) := ← contractArrayFound.get then
       arrayRoute := true
       let (kernel, reason) ← Verdict.contractArrayRefines (contractHeader || arrayHeader) paramsE
-        inputE entryReadyE calleeBodyE programE namesNodupE linksE selectionArgs externalsE
-        bodyReadyName refinesName functionE codeE ns f
+        inputE entryReadyE calleeBodyE programE namesNodupE linksE
+        (if headers.isEmpty then Calls.externLinksNil
+          else Calls.externLinked headers linksE linkedE)
+        selectionArgs externalsE bodyReadyName refinesName functionE codeE ns f
       totalReason? := some reason
       kernelHeartbeats := kernelHeartbeats.push ("refines", kernel.heartbeats)
       push (← StepCost.since mark "refines" [refinesName] kernel)
@@ -2474,21 +2471,22 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
     ns ++ `refines_static_closed, ns ++ `refines_initial_cells].find? env.contains
   -- The initializer may forward a ground pointer or a tagged word through a helper. Keep both
   -- original claims and report the concrete warm run after the checked publication stores.
-  let mut publication? : Option Name := none
+  let mut publications : Array Name := #[]
   if onceClaim?.isNone then
     if let some (names, _, .proved _, none, false) := onceRead? then
-      if let some (name, kernel) ← Once.staticPublication? ns f evaluation recording
-          recordE evaluationE (mkConst validName) (mkConst checksName) names then
-        -- A builder still expects its earlier warm cells and static pointers.
-        -- Keep it as an audited corollary until those inputs have been discharged.
-        publication? := some name
+      for (name, kernel) in ← Once.staticPublications ns f evaluation recording
+          recordE evaluationE (mkConst validName) (mkConst checksName) names do
+        publications := publications.push name
         kernelHeartbeats := kernelHeartbeats.push (name.getString!, kernel.heartbeats)
         push (← StepCost.since mark "publication" [name] kernel)
         mark ← Mark.now
+  -- A builder still expects its earlier warm cells and static pointers. Keep it, and a
+  -- single-stage claim that a chain extends, as audited corollaries of the last other claim.
+  let publication? := (publications.filter (· != ns ++ `refines_packed)).back?
   let closures? := moduleCosts?.bind fun costs =>
     (costs.find? (·.1 == ns ++ `refines_initial_closures)).map Prod.fst
   let principal := (((shaped?.bind (·.typed?)).map (·.1)) <|> routeTyped?).getD
-    ((closures? <|> publication?.filter (· != ns ++ `refines_packed) <|> onceClaim?).getD refinesName)
+    ((closures? <|> publication? <|> onceClaim?).getD refinesName)
   -- Each claim also from the memories reached from an initial memory, named after its source
   -- claim `n` as `n_reached` (the name the report classifies, `claimTheorem`): a shaped counted
   -- claim from every memory reached from the initial memory (`ShapedReached.add?`), at
@@ -2496,7 +2494,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- reached from an initial world with statics (`WarmReached.add?`) at the principal claim, when
   -- the shaped one does not apply; at scalar parameters also `n_reached_initial`, from the
   -- initial memory of the program (`ShapedReached.withInitial`).
-  let mut reachedNames : Array Name := (publication?.filter (· == ns ++ `refines_packed)).toArray
+  let mut reachedNames : Array Name := publications.filter (some · != publication?)
   for source in #[refinesName] ++ (if principal == refinesName then #[] else #[principal]) do
     let shapedReached? ← ShapedReached.add? (source.appendAfter "_reached") source
     let reached? ← if shapedReached?.isSome || source != closures?.elim principal (fun _ => refinesName) then
@@ -2542,8 +2540,26 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   let theorems := #[refinesName] ++ (if principal == refinesName then #[] else #[principal]) ++
     returns?.toArray ++ callTheorems ++ total?.toArray ++ returnsAtCalls?.toArray ++
     returnsValue?.toArray ++ reachedNames
-  let axioms ← auditedAxioms theorems.toList
+  let mut axioms ← auditedAxioms theorems.toList
   push (← StepCost.since mark "audit" [])
+  -- Optional, after the audited verdict: the claim `m` that the report reads under the assumption,
+  -- `m_assumed` at `Assumed.sources`, audited alone (`Assumed.add?`); a failure only names its reason.
+  mark ← Mark.now
+  let reported := Assumed.reported (← getEnv) principal
+  if Assumed.sources.contains (reported.replacePrefix ns .anonymous) then
+    match ← Assumed.add? (reported.appendAfter "_assumed") reported with
+    | .ok (some (name, kernel, used)) =>
+      kernelHeartbeats :=
+        kernelHeartbeats.push ((name.replacePrefix ns .anonymous).toString, kernel.heartbeats)
+      push (← StepCost.since mark "assumed" [name] kernel)
+      axioms := axioms ++ used.filter (!axioms.contains ·)
+    | .ok none => pure ()
+    | .error reason => push (← StepCost.since mark s!"assumed, not added: {reason}" [])
+  -- The cell of a single-stage publication, which a linked retry can extend.
+  let publishing? := match onceRead? with
+    | some ([cell], _, .proved _, none, false) =>
+      if principal == refinesName && total?.isNone then some cell else none
+    | _ => none
   return {
     fragment := if contractRoute then "contract" else if arrayRoute then "array"
       else if groundStatics?.isSome then "ground"
@@ -2552,28 +2568,11 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
       else if covered?.isSome then "covered"
       else if shaped?.isSome then "shaped" else fragmentText
     refines := principal
-    publicationHelper? := match onceRead? with
-      | some ([cell], _, .proved _, none, false) =>
-        if principal == refinesName && total?.isNone then
-          Once.missingPublicationHelper? evaluation cell code
-        else none
-      | _ => none
+    publicationHelper? := publishing?.bind (Once.missingPublicationHelper? evaluation · code)
+    publicationImports :=
+      if publishing?.isSome then Once.publicationImports evaluation code else #[]
     returns?, returnsAtCalls?, returnsValue?, returnsReason?, total?, totalScope?, totalReason?,
     groundFallback?,
     axioms, kernelHeartbeats, nodes := code.size, costs := (← spent.get).2 }
-
-/-- The original entry point, with no explicitly requested members. -/
-def certifyRecordedCostingWith (shaped : Bool) (taken casesLast : IO.Ref Bool)
-    (callsFailure : IO.Ref (Option Rejection)) (runCases : Bool) (runCasesSeen : IO.Ref Bool)
-    (spent : IO.Ref (Nat × Array StepCost)) (f : Name)
-    (recording : Recording) (counts : List (Option Nat)) (optionParameter : Bool)
-    (closeResidual? : Option (MVarId → TermElabM Bool) := none)
-    (noTotal? : Option String := none) (contractSeen? : Option (IO.Ref Bool) := none)
-    (contractModule : Bool := true) (intInit : Bool := true)
-    (intInitSeen? : Option (IO.Ref Bool) := none) :
-    DecisionM Certified :=
-  certifyRecordedCostingWithRoots shaped taken casesLast callsFailure runCases runCasesSeen spent f
-    recording counts optionParameter closeResidual? noTotal? contractSeen? contractModule [] intInit
-    intInitSeen?
 
 end CertiLean.Tactic.Certify

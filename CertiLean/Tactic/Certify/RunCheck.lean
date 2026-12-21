@@ -87,11 +87,11 @@ def premise (headroom : Nat) (statics : Bool := false) (onces : Bool := false)
     scalar below 2^32 or a constructor object of the heap), and so does every argument" else ""
   if statics then
     s!"CountedArgumentsReady of the arguments in the caller's source state: every object the \
-      arguments reach through the object fields of single-threaded constructors is allocated \
-      and is uncounted or a single-threaded constructor whose count is at least the number of \
-      times the arguments and the object fields of the heap name it, every object of the heap \
-      is uncounted or single-threaded, below the allocation frontier and names only addresses \
-      below it, and every object the arguments reach is single-threaded; the value of every \
+      arguments reach through object fields and fixed arguments is allocated and is saturated or \
+      a single-threaded constructor whose count is at least the number of times the arguments, \
+      the object fields and the fixed arguments of the heap name it, every object of the heap \
+      is uncounted, single-threaded or saturated, below the allocation frontier and names only \
+      addresses below it; the value of every \
       ground static that the body reads is persistent in that state, and the caller's memory \
       places it at the global of the static (StaticValues.PlacedAt), for every choice of these \
       values{if onces then "; the value of every once cell that the body reads has the IR type \
@@ -101,12 +101,12 @@ def premise (headroom : Nat) (statics : Bool := false) (onces : Bool := false)
       reads. The claim is about one thread: the semantics has no interleaving"
   else
   s!"ArgumentsReady of the arguments in the caller's source state: every object the arguments \
-    reach through the object fields of single-threaded constructors is allocated and is \
-    uncounted or a single-threaded constructor whose count is at least the number of times the \
-    arguments and the object fields of the heap name it, and every object of the heap is \
-    single-threaded, below the allocation frontier and names only addresses below it (no \
-    thread-shared counts, closures, arrays, strings, big numbers, thunks, references or tasks \
-    reachable as owned objects){taggedText}; \
+    reach through object fields and fixed arguments is allocated and is saturated or a \
+    single-threaded constructor whose count is at least the number of times the arguments, the \
+    object fields and the fixed arguments of the heap name it, and every object of the heap is \
+    single-threaded or saturated, below the allocation frontier and names only addresses below \
+    it (no uncounted or thread-shared counts, and no closures, arrays, strings, big numbers, \
+    thunks, references or tasks reached as single-threaded objects){taggedText}; \
     and CountsReady {headroom} of the caller's memory: every count \
     of the source heap is encoded in the m_rc word at byte 0 of its block, a writable int32 \
     location, with room for {headroom} increment(s). The claim is about one thread: the \

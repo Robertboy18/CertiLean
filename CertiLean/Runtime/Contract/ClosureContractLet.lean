@@ -89,7 +89,7 @@ theorem ClosureCasesReadyOn.contractLet_of_check
     {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
     {callee : GeneratedCallee program runtime} {paps : List Name} {applies : Bool}
     {kinded : List FVarId} {tails : Bool} {spines : List (FVarId × List Nat)}
-    {contracts : Name → Option Clight.Function} {owned borrowed : List FVarId} {room : Nat}
+    {contracts : Name → Option Clight.Function} {owned borrowed : List FVarId}
     {tagged shared : List FVarId} {declaration : LetDecl .impure} {next : Code .impure}
     {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
     {profileHeader : Program.HeaderBoundary} {base : Runtime.Primitives}
@@ -101,9 +101,9 @@ theorem ClosureCasesReadyOn.contractLet_of_check
     (fresh : ClosureContractLetFresh P owned tagged kinded shared spines declaration = true)
     (nextReady :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded tails spines contracts owned borrowed room tagged shared next after) :
+        paps applies kinded tails spines contracts owned borrowed tagged shared next after) :
     ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-      paps applies kinded tails spines contracts owned borrowed room tagged shared
+      paps applies kinded tails spines contracts owned borrowed tagged shared
       (.let declaration next) after := by
   obtain ⟨contract⟩ := BodyModule.contractCall_sound model checked
   obtain ⟨moduleFree, locals⟩ := ClosureContractLetFresh.sound fresh

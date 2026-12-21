@@ -87,18 +87,18 @@ theorem closureCountedCallRunWith
           PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
           code f = .pointer block Offset.zero)
-    {paps : List Name} (keep tagged shared : Param .impure → Bool) {room : Nat}
+    {paps : List Name} (keep tagged shared : Param .impure → Bool)
     {closures : Bool}
     {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
         paps applies [] false spines (fun _ => none)
-        ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
         ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
         ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code
         after)
     (leaf :
-      ∀ {owned borrowed : List FVarId} {room : Nat} {body : Code .impure}
+      ∀ {owned borrowed : List FVarId} {body : Code .impure}
         {functionContinuation executionContinuation :
           ClightSemantics.Continuation (clightModel program runtime)}
         {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
@@ -106,7 +106,7 @@ theorem closureCountedCallRunWith
         {sourceJoins : JoinEnv} {result : Runtime.Value} {bodyState : Runtime.State}
         {returnType : Expr},
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-            paps owned borrowed room body after →
+            paps owned borrowed body after →
           ReturnTypeReadiness.CodeReady callee.directContext returnType body →
           ClosureCountedRecursive program runtime { primitives with call := R } projectionIds
             callee.directContext callee.lowered functionContinuation executionContinuation
@@ -120,14 +120,14 @@ theorem closureCountedCallRunWith
             code 0
             (fun source =>
               CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-                CountsFit room source)
+                CountsFit 0 source)
             body)
     {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
     {result : Runtime.Value}
     (entry :
       CertiLean.Runtime.ArgumentsReady
         (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
+    (fits : CountsFit 0 state)
     (tags :
       ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
         ObjectTagDiscriminant state value)
@@ -209,7 +209,7 @@ the counts and the closure heap relation at `code`, `codePointers` at every func
 body `callee.code` is certified by `ClosureCasesReadyOn … paps applies [] false spines` at the
 closure heap relation (its owned bodies return to callers whose memory holds the closure blocks of
 the source heap at `code`), on the owned locals of the parameters that `keep` selects, no borrowed
-local, the room `room` and the locals of the parameters that `tagged` and `shared` select, every
+local and the locals of the parameters that `tagged` and `shared` select, every
 terminating run of it, in the model of `primitives` with the calls `R`, entered with arguments of
 the parameter types bound in the frame `Source.Model.enter state` under distinct parameter names,
 to `result` in `bodyState`, is a `CountedClightCallRunAbove` of `callee.lowered.function` from
@@ -259,12 +259,12 @@ theorem closureCountedCallRunAt
           PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
           code f = .pointer block Offset.zero)
-    {paps : List Name} (keep tagged shared : Param .impure → Bool) {room : Nat}
+    {paps : List Name} (keep tagged shared : Param .impure → Bool)
     {closures : Bool}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
         paps applies [] false spines (fun _ => none)
-        ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
         ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
         ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code
         (fun code allocation sourceState memory =>
@@ -274,7 +274,7 @@ theorem closureCountedCallRunAt
     (entry :
       CertiLean.Runtime.ArgumentsReady
         (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
+    (fits : CountsFit 0 state)
     (tags :
       ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
         ObjectTagDiscriminant state value)
@@ -323,7 +323,7 @@ namespace ClosureCasesReady
 `spined` and `apart` are vacuous: under the premises of
 `ClosureOwnedBodyReady.closureCountedRecursiveAt`, when the body `callee.code` is certified by
 `ClosureCasesReady … paps` at the closure heap relation on the owned locals of the parameters that
-`keep` selects, no borrowed local, the room `room` and the locals of the parameters that `tagged`
+`keep` selects, no borrowed local and the locals of the parameters that `tagged`
 and `shared` select, every terminating run of it is a `CountedClightCallRunAbove` of
 `callee.lowered.function` from headroom 0 to headroom 0 at the closure heap relation at `code`, from
 the caller worlds of every `above`, from all the arguments
@@ -376,10 +376,10 @@ theorem closureCountedCallRunAt
           PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
           code f = .pointer block Offset.zero)
-    {paps : List Name} (keep tagged shared : Param .impure → Bool) {room : Nat}
+    {paps : List Name} (keep tagged shared : Param .impure → Bool)
     (ready :
       ClosureCasesReady certified program runtime projectionIds P primitives functions callee paps
-        ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
         ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
         ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code
         (fun code allocation sourceState memory =>
@@ -389,7 +389,7 @@ theorem closureCountedCallRunAt
     (entry :
       CertiLean.Runtime.ArgumentsReady
         (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
+    (fits : CountsFit 0 state)
     (tags :
       ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
         ObjectTagDiscriminant state value)

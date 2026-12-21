@@ -77,6 +77,12 @@ def RecordRuns (input : Input) (read : input.ObjectColdRead)
       Run input.program (dispatcher input.program) read first
         (Reader input read (sealedRecord n tag info k) 1)
 
+/-- `RecordRuns input read middle deep n tag info k` holds when the code of `input` begins with the declaration of
+`read` and that of `middle` with the declaration of `deep`; `middle` and `array` have the program of `input`, are the
+initializers `read.initFunction` and `deep.initFunction`, and take no arguments; the cells of `read` and `deep` are
+defined and the types of their declarations lower to `lean_object*`; `array` runs as `Literal array n tag` with its
+counted-array claim, `middle` as `Wrap middle deep n tag info k` with its module claim; and `ReaderClaim input read`
+holds. -/
 theorem recordDirect (input : Input) (read : input.ObjectColdRead)
     (rest : Code .impure) (shape : input.code = .let read.declaration rest)
     (middle : Input) (deep : middle.ObjectColdRead) (middleTail : Code .impure)

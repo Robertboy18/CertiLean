@@ -52,9 +52,10 @@ layer). The dispatcher does not stack the string layer, so the row's `dispatcher
 The call route takes the first row (`Calls.instructionNodes`: a call of `lean_unsigned_to_nat` is
 a leaf of its call graph, by `Closing.Input.unsignedToNat_mem` and
 `Closing.Input.unsignedToNat_computes`); no route takes another row yet. The rows of the closure
-layers (`lean_alloc_closure`, `lean_closure_set`, `lean_apply_1`) name the Lean 4.35 model of this
-tree; Lean 4.36's `lean_apply_1` releases the closure before the call, which these rows do not
-model.
+layers (`lean_alloc_closure`, `lean_closure_set`, `lean_apply_1`) name the model of this tree, which
+follows Lean 4.35's `lean_apply_1`: it frees or releases the closure after the call. Lean 4.37's
+`lean_apply_1` instead reads the function and the fixed arguments, frees the closure (or runs
+`lean_dec_ref` on it) and then makes the call, which these rows do not model.
 -/
 
 namespace CertiLean.Tactic.Certify.InstructionRows

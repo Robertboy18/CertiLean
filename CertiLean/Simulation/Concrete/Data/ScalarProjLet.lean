@@ -151,9 +151,9 @@ theorem indexCallLowering
 The LP64 context lowers the surface type of a scalar field type to the checked result type of its
 projection.
 -/
-theorem ofType_scalarResultType (fieldType : ScalarFieldType) :
+theorem ofType_clightValueType (fieldType : ScalarFieldType) :
     ToClight.ofType LP64ClightContext.context fieldType.supported.surface =
-      .ok (Projection.scalarResultType fieldType) := by
+      .ok (ScalarSetHeaderClight.clightValueType fieldType) := by
   cases fieldType <;>
     simp [ScalarFieldType.supported, SupportedType.surface, ToClight.ofType,
       ToClight.intType, Pure.pure, Except.pure] <;>
@@ -182,9 +182,9 @@ theorem lowerScalarFunction_generatedMain
         .ok
           (Projection.functionType
             Program.GeneratedMainInlineHeader.identifiers.projection
-            (Projection.scalarResultType fieldType)) := by
+            (ScalarSetHeaderClight.clightValueType fieldType)) := by
     simp [Projection.functionType, ProjectionHeaderClight.getterFunctionType,
-      ToClight.ofType, ofType_scalarResultType,
+      ToClight.ofType, ofType_clightValueType,
       Direct.objectIndexParameterTypes, ToClight.ofTypes,
       ofType_objectPointer_generatedMain,
       Bind.bind, Pure.pure, Except.bind, Except.pure]
@@ -200,7 +200,7 @@ theorem lowerScalarFunction_generatedMain
         Program.GeneratedMainInlineHeader.identifiers.projection fieldType)
       (Projection.functionType
         Program.GeneratedMainInlineHeader.identifiers.projection
-        (Projection.scalarResultType fieldType))
+        (ScalarSetHeaderClight.clightValueType fieldType))
       (by cases fieldType <;> rfl) typeLowering)
 
 /-- The LP64 context lowers `size_t` to the `size_t` type of the projection header. -/
@@ -430,16 +430,16 @@ theorem scalarProjectionLetSimulation
       exact SupportedType.ofImpureType_eq_ok _
     exact Except.ok.inj (destination.typeEmission.symm.trans emitted)
   have destinationType :
-      destination.generatedLocal.binding.type = Projection.scalarResultType fieldType := by
+      destination.generatedLocal.binding.type = ScalarSetHeaderClight.clightValueType fieldType := by
     have translated :
         ToClight.ofType LP64ClightContext.context destination.destinationSurfaceType =
-          .ok (Projection.scalarResultType fieldType) := by
+          .ok (ScalarSetHeaderClight.clightValueType fieldType) := by
       rw [surfaceType]
-      exact ofType_scalarResultType fieldType
+      exact ofType_clightValueType fieldType
     exact Except.ok.inj (destination.generatedLocal.typeTranslation.symm.trans translated)
   let fresh :=
     LP64ClightContext.freshIdentifierSupply.certificate loweringState
-      (Projection.scalarResultType fieldType)
+      (ScalarSetHeaderClight.clightValueType fieldType)
   obtain ⟨surfacePrefix, _, prefixEmission, _, _⟩ :=
     located.entry.emissionReady.ordinaryLet notTail
   have projectionName :
@@ -470,7 +470,7 @@ theorem scalarProjectionLetSimulation
       (by rw [surfaceType]; exact lowerScalarFunction_generatedMain fieldType loweringState)
       (ScalarSet.lowerOffsetExpression directContext LP64ClightContext.context compatibility
         wordIndex offset offsetExpression loweringState offsetEmission)
-      (by rw [surfaceType]; exact ofType_scalarResultType fieldType)
+      (by rw [surfaceType]; exact ofType_clightValueType fieldType)
       (by rw [surfaceType]; exact SupportedType.surface_ne_void _)
       fresh
   have getterAbsent :

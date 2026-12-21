@@ -21,7 +21,7 @@ the contract header at a runtime that includes the contracts of the registry. Th
 external. `computes_natToInt_small` is its instance at the inline header's body.
 
 `computes_natToInt_small` states that the Clight1 `lean_nat_to_int`
-(`NatToIntClight.clight1NatToIntFunction`, lean.h:1879-1889, behind the extern `Int.ofNat`), run by
+(`NatToIntClight.clight1NatToIntFunction`, lean.h:1977-1987, behind the extern `Int.ofNat`), run by
 the concrete model on the tagged word `taggedWord n` of `n < 2 ^ 31` (the scalar object of `n`),
 returns that word, at every runtime that includes the adapted `lean_is_scalar`
 (`IsScalarRuntimeLayer.Includes`) and in every program in which `lean_is_scalar` is that adapted

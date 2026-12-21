@@ -6,6 +6,16 @@ Authors: Robert Joseph George
 
 import CertiLean.Program.Assemble
 
+/-!
+# Inline header bodies in the assembled program
+
+These lemmas follow an inline header body that `ToClight.headerBodies` selects, through
+`ToClight.lowerTranslationUnit` and `Program.assemble`, into the definitions of the program.
+`Program.internal_mem_of_selected_header` gives the identifier of its symbol and states that the
+program defines it as the internal function `row.function (identifierOf context)`.
+`ToClight.wordHeader_selected` proves that a unit that declares `lean_uint64_to_nat` without
+defining it selects the body `UIntHeaderClight.uint64ToNatDefinition`.
+-/
 namespace CertiLean.EmitC
 
 open CertiLean.CompCert.V318
@@ -24,6 +34,7 @@ private theorem image_of_mem_mapM {α β : Type} {f : α → ToClight.Result β}
 
 namespace UIntHeaderClight
 
+/-- When `identifierIn context name` gives `identifier`, `context` maps `name` to `identifier`. -/
 theorem identifier_eq_of_identifierIn {context : ToClight.Context} {name : String}
     {identifier : Clight.Ident} (built : identifierIn context name = .ok identifier) :
     context.identifier name = some identifier := by
@@ -31,6 +42,9 @@ theorem identifier_eq_of_identifierIn {context : ToClight.Context} {name : Strin
   split at built <;> cases built
   assumption
 
+/-- When `headerDefinition context row` gives `entry`, `context` maps the symbol of `row` to
+`entry.1`, `entry.2` is the internal function `row.function (identifierOf context)`, and
+`identifierOf context` agrees with `context` at each name of `row.names`. -/
 theorem resolved_of_headerDefinition {context : ToClight.Context} {row : Definition}
     {entry : Clight.Ident × Clight.GlobDef} (built : headerDefinition context row = .ok entry) :
     context.identifier row.symbol = some entry.1 ∧
@@ -45,6 +59,8 @@ theorem resolved_of_headerDefinition {context : ToClight.Context} {row : Definit
 
 end UIntHeaderClight
 
+/-- A body that `headerBodies unit.items` selects has its `headerDefinition` entry among the
+definitions that `lowerTranslationUnit context unit` gives. -/
 theorem ToClight.headerDefinition_mem_of_selected {context : ToClight.Context}
     {unit : Surface.TranslationUnit} {lowered : ToClight.LoweredTranslationUnit}
     {row : UIntHeaderClight.Definition} (selected : row ∈ ToClight.headerBodies unit.items)
@@ -57,6 +73,9 @@ theorem ToClight.headerDefinition_mem_of_selected {context : ToClight.Context}
   obtain ⟨entry, member, resolved⟩ := image_of_mem_mapM hbodies (List.mem_append_left _ selected)
   exact ⟨entry, by simp [member], resolved⟩
 
+/-- A body that `headerBodies unit.items` selects is defined in the program that
+`Program.assemble` builds from the lowered unit: `context` gives its symbol an identifier `id`,
+and the program defines `id` as the internal function `row.function (identifierOf context)`. -/
 theorem Program.internal_mem_of_selected_header {context : ToClight.Context}
     {header : Program.HeaderBoundary} {unit : Surface.TranslationUnit}
     {lowered : ToClight.LoweredTranslationUnit} {strings : Program.StringGlobalOrder lowered.stringGlobals}
@@ -73,6 +92,8 @@ theorem Program.internal_mem_of_selected_header {context : ToClight.Context}
   subst definition
   exact ⟨id, symbol, Program.assemble_loweredDefinition_mem _ _ _ _ _ _ member assembled⟩
 
+/-- Items that declare `lean_uint64_to_nat` and do not define it select its inline body
+`UIntHeaderClight.uint64ToNatDefinition` (`headerBodies`). -/
 theorem ToClight.wordHeader_selected {items : List Surface.ExternalItem}
     (declared : "lean_uint64_to_nat" ∈ ToClight.functionDeclarationNames items)
     (notDefined : "lean_uint64_to_nat" ∉ ToClight.functionDefinitionNames items) :

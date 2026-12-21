@@ -20,7 +20,7 @@ checks `evaluation_eq : evaluate Config.lp64 recording = .ok evaluation`, and
   certificates for `output`, the C file the transparent emitter produces for
   the module;
 * `unreachableHeader`, the certificate that the shared LP64 header
-  `Config.lp64Facts.header` (the Clight1 slice of Lean 4.35's `lean.h` used by
+  `Config.lp64Facts.header` (the Clight1 slice of Lean 4.37's `lean.h` used by
   generated code) declares `lean_internal_panic_unreachable` externally;
 * `checks`, the checks `evaluate` does not compute: the typed sections
   `sections` render to the initialization text of `recording` (`simp` unfolds
@@ -113,6 +113,7 @@ theorem functionEvaluation_valid :
 
 certilean_certificate definition_eq
 
+/-- `definition` lowers to `lowered` from the empty string table. -/
 theorem lowered_eq :
     ToClight.lowerFunction clightContext definition {} = .ok lowered :=
   functionEvaluation_valid.2

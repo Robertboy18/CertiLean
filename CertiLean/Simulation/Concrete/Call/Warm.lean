@@ -20,8 +20,7 @@ whose calls reach these bodies:
   conjunction;
 * `ClightCallRunWarm warm`: `ClightCallRun` from the caller worlds that satisfy `warm`, of which
   every `ClightCallRun` is an instance (`ClightCallRun.warm`);
-* `ModuleCallRunWarm warm` and `CallsRefineWarm warm`: `ModuleCallRun` and `CallsRefine` at
-  `ClightCallRunWarm warm`, with `CallsRefine.warm`.
+* `CallsRefineWarm warm`: `CallsRefine` at `ClightCallRunWarm warm`, with `CallsRefine.warm`.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -109,21 +108,9 @@ theorem ClightCallRun.warm {program : CheckedProgram} {runtime : Runtime.Interfa
     run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
       temporary relation valid related casted
 
-/-- `ModuleCallRun` at `ClightCallRunWarm warm`: a source call of `name` that `functions` maps to
-a Clight function keeps every local read of the caller, and the mapped function runs it from the
-caller worlds that satisfy `warm`, with a result of the type of a declaration of `P` named `name`
-(`ModuleResultTyped`): `ModuleCallRunWith` at `ClightCallRunWarm warm`. -/
-def ModuleCallRunWarm (warm : (Block → Prop) → BlockAllocation → Memory.State → Prop)
-    (program : CheckedProgram) (runtime : Runtime.Interface)
-    (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
-    (functions : Name → Option Clight.Function) (name : Name)
-    (arguments : List CertiLean.Runtime.Value) (state finalState : CertiLean.Runtime.State)
-    (result : CertiLean.Runtime.Value) : Prop :=
-  ModuleCallRunWith (fun _ => ClightCallRunWarm warm program runtime projectionIds) P functions name
-    arguments state finalState result
-
 /-- `CallsRefine` at `ClightCallRunWarm warm`: every typed call of the call relation `calls` for
-the module `P` (`typedCalls P calls`) is a `ModuleCallRunWarm warm` for `functions`:
+the module `P` (`typedCalls P calls`) is a `ModuleCallRunWith` at `ClightCallRunWarm warm` for
+`functions`:
 `CallsRefineWith` at `ClightCallRunWarm warm`. -/
 def CallsRefineWarm (warm : (Block → Prop) → BlockAllocation → Memory.State → Prop)
     (program : CheckedProgram) (runtime : Runtime.Interface)

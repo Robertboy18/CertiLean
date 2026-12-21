@@ -6,6 +6,21 @@ import CertiLean.Tactic.Certify.Arithmetic.DispatcherRoute
 import CertiLean.Tactic.Certify.Arithmetic.ScaleRoute
 import CertiLean.Tactic.Certify.Once
 
+/-!
+# The dispatcher theorem of the `Int` scaling route
+
+`Scale.totalProof?` proves `Scale.WarmTotal` from the theorem `warm` (the `Scale.WarmReturns` of
+`Scale.build?`) for a root with exactly one once read. It matches the root's lowered Clight
+function against the shape of `WarmBinary.Site.body` (one parameter, two variables, the once read
+of the constant, then the call of the `lean.h` function of the operation) to get the identifiers
+of the site, discharges the fields of `WarmBinary.Ready` (the call target by `Calls.targetProof`,
+the once function by `Calls.dispatcherMember?`, the equations by `rfl` and the other fields by
+`decide`), takes the slice, the `lean_unbox` membership and determinism from `dispatcherProofs?`,
+and applies `Scale.total`. The kernel checks the body of the function against the program, since
+the site records only identifiers. `Tactic.Certify.ContractCells` adds the result as
+`f.certified.total_warm`.
+-/
+
 namespace CertiLean.Tactic.Certify.Scale
 open Lean Meta
 open CertiLean.CompCert.V318

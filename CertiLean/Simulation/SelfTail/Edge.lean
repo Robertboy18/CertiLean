@@ -188,48 +188,6 @@ structure SelfTailDirectResourceLaws
           function parameter initialLoweringState destination targetLocals
           targetTemps targetMemory)
 
-/-- Final exact state and generated lists of the direct self-tail pass. -/
-structure SelfTailDirectResult
-    {primitives : Runtime.Primitives}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    (refinement :
-      ErasedJumpRuntimeRefinement
-        (Runtime.model primitives) model clightContext)
-    (boundary :
-      JumpLocalMemoryBoundary model clightContext)
-    (directContext : Direct.Context)
-    (function : Clight.Function)
-    (parameters : List (Param .impure))
-    (arguments : List (Arg .impure))
-    (sourceValues : List Runtime.Value)
-    (initialLoweringState : ToClight.State)
-    (targetLocals : ClightSemantics.LocalEnvironment model)
-    (initialTemps : ClightSemantics.TempEnvironment model)
-    (initialMemory : model.Memory)
-    (reads :
-      RemainingFVarReads refinement.toJumpRuntimeRefinement directContext
-        initialLoweringState targetLocals initialTemps initialMemory
-        arguments sourceValues) : Type where
-  finalLoweringState : ToClight.State
-  finalTemps : ClightSemantics.TempEnvironment model
-  finalMemory : model.Memory
-  surfaceValues : List Surface.Expr
-  surfaceStatements : List Surface.Statement
-  surfaceValuesEmission :
-    arguments.mapM (Direct.emitArg directContext) = .ok surfaceValues
-  finalStoresAvailable :
-    ClightSemantics.ByValueLocalStoreAvailable
-      model targetLocals finalMemory
-  finalLocalEntry :
-    JumpLocalEntry model clightContext directContext
-      function finalLoweringState targetLocals
-  execution :
-    DirectTailCallStatementExecution refinement boundary directContext
-      targetLocals parameters arguments sourceValues surfaceValues
-      initialLoweringState finalLoweringState initialTemps finalTemps
-      initialMemory finalMemory surfaceStatements reads
-
 /--
 Final direct execution re-indexed to the literal expression and assignment
 lists stored by a successful tail-call decomposition.

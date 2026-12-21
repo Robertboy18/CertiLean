@@ -7,6 +7,32 @@ import CertiLean.Simulation.Concrete.Heap.IntBuilderTarget
 import CertiLean.Simulation.Concrete.Heap.RetainedApplication
 import CertiLean.Runtime.Contract.DropsOnceModule
 
+/-!
+# The call site of an arithmetic constructor builder
+
+A `Site` splits a caller body around a `let` of a call of a builder: the `let`s before it
+(`inputs`), the `call`, an optional checked release `dec y` of a temporary `temp` after it, and the
+`body` after that, which `Retaining.split?` splits into the retained field projections `fields`
+and the suffix `rest`.
+
+* `find? name code` follows the chain of `let`s of `code` to the first one whose value is a full
+  application of `name`, and splits what follows it. It does not compare `Site.code`, which
+  rebuilds the code from the site, with `code`; `Site.callRun` takes that equation as a premise.
+* `Site.drops`: the locals of the nonpersistent `dec`s of `rest` and the locals that its `let`s
+  pass to calls of `P` (`countedDecIds`, `countedCallIds`).
+* `Site.sourceCheck`: the Boolean checks of the source side: that the builder is neither a modeled
+  extern (`Source.primNames`) nor in `reads`, of the builder body (`check`, with no nonpersistent
+  `dec` and no local passed to a call of `P`), of the freshness of names, of the room for
+  increments, of the inputs (`prefixCheck`), of the retained fields (`Retaining.check`) and of the
+  suffix (`ContractLine.checkCountedWith`, `warmBigLets`).
+* `Site.targetCheck`: the Boolean checks of the generated function: `checkBuilderInputs` for the
+  inputs, `checkPresentCallAt` for the call, and `checkAtWith` with `Site.witness` for the
+  continuation, with no holes. The caller need not be in the call table.
+* `Site.returns`: the return-type readiness of `Site.code` passes to `rest`.
+* `Site.continuationReady`: a passing check of the continuation gives the check of `body` and the
+  readiness of the optional release.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder
 open Lean Lean.Compiler.LCNF CertiLean
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
@@ -25,7 +51,8 @@ structure Site where
   rest : Code .impure
 
 /-- Recognize a helper by its name, allowing a checked release before the
-field projections. The reconstructed code is checked against the input. -/
+field projections. The reconstructed code is not compared with the input here;
+`Site.callRun` takes `callee.code = s.code` as a premise. -/
 def find? (name : Name) : Code .impure → Option Site
   | .let d next =>
     if (match d.value with | .fap n _ => n == name | _ => false) then do

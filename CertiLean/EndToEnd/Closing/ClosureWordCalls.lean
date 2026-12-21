@@ -3,7 +3,6 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosureRestartRoom
 import CertiLean.EndToEnd.Closing.ClosureSharedReached
 import CertiLean.Simulation.Concrete.Closure.ObjTagFacts
 import CertiLean.Simulation.Concrete.Closure.SpineApply
@@ -16,6 +15,8 @@ The evaluator can reject unknown names and unsupported argument lists.
 The count bound is on entry to the callee, after any increments of captured
 arguments. A reached heap with a known increment history supplies that bound.
 The source relation does not provide the Clight callee or its code pointer.
+Releases keep the bound, so an application leaves the counts the room below
+`2 ^ 31` that the bound leaves (`BoundedWordCall.returnsRoom`).
 -/
 
 namespace CertiLean.EndToEnd.Closing
@@ -112,7 +113,10 @@ private theorem afterApplication {closure result : Runtime.Value} {args : List R
 /-- Releases preserve the input count bound. The same budget is available
 after either an exclusive or a shared closure application. -/
 theorem returnsRoom {budget : Nat} (small : bound + budget < 2 ^ 31) :
-    ApplicationsReturnRoom budget (MatchedApplyClosure (BoundedWordCall bound evaluate)) := by
+    ∀ ⦃fn : CertiLean.Runtime.Value⦄ ⦃values : List CertiLean.Runtime.Value⦄
+      ⦃state later : CertiLean.Runtime.State⦄ ⦃result : CertiLean.Runtime.Value⦄,
+      MatchedApplyClosure (BoundedWordCall bound evaluate) fn values state later result →
+        CountsFit budget later := by
   intro _ _ _ _ _ applied address object lookup
   obtain ⟨refs, single, le, _⟩ := afterApplication applied address object lookup
   rw [single]

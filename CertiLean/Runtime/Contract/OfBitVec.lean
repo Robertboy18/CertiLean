@@ -12,7 +12,7 @@ import CertiLean.Simulation.Concrete.Data.Decrement
 
 The Clight1 `lean_uint8_of_nat_mk`, `lean_uint16_of_nat_mk`, `lean_uint32_of_nat_mk`,
 `lean_uint64_of_nat_mk` and `lean_usize_of_nat_mk` (`OfNatClight.clight1OfNatMkFunction`,
-lean.h:2156, :2194, :2231, :2269, :2315), the C functions of the externs `UInt8.ofBitVec`, …,
+lean.h:2254, :2292, :2329, :2367, :2445), the C functions of the externs `UInt8.ofBitVec`, …,
 `USize.ofBitVec`, of the form `{ uintN_t r = lean_uintN_of_nat(a); lean_dec(a); return r; }`,
 in the concrete model `clightModel program runtime`, where `runtime` includes the adapted
 `lean_is_scalar` (`IsScalarRuntimeLayer.Includes`) and the contract of `lean_unbox`

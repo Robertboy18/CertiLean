@@ -83,11 +83,13 @@ the report on the theorems of the test modules `Certify.ConstantRead`, `Certify.
   of the caller), and `CountsReady entry` from any other memory; its typed claim
   `allLt5.certified.typed` (`HeaderContractTypedCallRefines`), at the type table whose one type has
   the layouts of all the constructors of `List` with the theorem that they cover its tags,
-  states `ParametersOfTypes entry` in the same scope: no theorem shows
-  that a type table gives exactly the values of the parameters' types, so the report keeps the
-  premise at every table; so do `allLt5AtNil`, the typed claim at a type table whose one type has
-  the layout of `List.nil` alone, and `allLt5AtEmpty`, the typed claim at the empty type table,
-  at which the premise holds of no argument;
+  states `ParametersOfTypes entry` in the same scope, which is the stated assumption
+  `ArgumentsRepresent` at the types of the parameters: the report reads that claim under the
+  assumption (`typed_reached_assumed`) and lists no premise on the arguments; `allLt5AtNil`, the
+  typed claim at a type table whose one type has the layout of `List.nil` alone, and
+  `allLt5AtEmpty`, the typed claim at the empty type table, at which the premise holds of no
+  argument, keep the premise: certify states no claim under the assumption at a table it did not
+  compute;
 * `JoinContractTests.bump`, a join body that calls `Nat.add`, claimed at
   `HeaderNatArithShapedCallRefines`, states the premises of `allLt5.certified.refines` and the scope
   of the assumed big-number contracts and the Nat arithmetic contracts at the generated-main data
@@ -143,22 +145,25 @@ the report on the theorems of the test modules `Certify.ConstantRead`, `Certify.
   `ShapedModuleCallRefines`, states `ParametersShaped entry`; its typed claim
   `Status.bothOk.certified.typed` (`TypedModuleCallRefines`), at the type context that gives its
   parameters the layouts of all the constructors of `Status` with the theorems that they cover the
-  tags of `Status`, states `ParametersRepresent entry`: those theorems give the tags, not that the
-  layouts are those of the values of `Status`; so do `bothOkAtOk`, the typed claim at a type
-  context that gives every local the layout of `Status.ok` alone, and `bothOkAtNullary`, at the
-  layouts of the two constructors of `Status` without fields;
+  tags of `Status`, states `ParametersRepresent entry`, which the report reads under the
+  assumption (`typed_assumed`), with no premise on the arguments; `bothOkAtOk`, the typed claim at
+  a type context that gives every local the layout of `Status.ok` alone, and `bothOkAtNullary`, at
+  the layouts of the two constructors of `Status` without fields, keep the premise;
 * `ShapedTableTests.andAt`, a self tail call down a list of flags, certified on the counted shaped
   route at `CountedShapedCallRefines`, states `ParametersShaped entry` and `CountsReady entry`; its
   typed claim `andAt.certified.typed` (`CountedTableTypedCallRefines`), at the type table whose one
   type has the layouts of all the constructors of `List`, states `ParametersOfTypes entry` and
-  `CountsReady entry`; so do the typed claims of `andAt` at tables or type indices that do not give
-  the values of `List Bool`, with the theorems of the form certify proves for a complete table:
+  `CountsReady entry`, and the report reads its claim at reached memories under the assumption,
+  with no premise on the arguments; the typed claims of `andAt` at tables or type indices that do
+  not give the values of `List Bool` keep both premises, with the theorems of the form certify
+  proves for a complete table:
   `andAtNil` at `nilTable`, `andAtEmpty` at the empty table, `andAtOutside` at the type index `1`
   past the end of `andAt.certified.table` (no layout, so no argument), and `andAtExtraChild` at a
   table that also asks the head of a cons cell to be a list (which excludes `[true]`);
   `ShapedTableTests.andAll`, a wrapper of `andAt` certified on the shaped route of the module at
   `ShapedModuleCallRefines`, states `ParametersShaped entry`; its typed claim `andAll.certified.typed`
-  (`TableTypedModuleCallRefines`) states `ParametersOfTypes entry`;
+  (`TableTypedModuleCallRefines`) states `ParametersOfTypes entry`, read under the assumption
+  (`typed_assumed`);
 * a statement whose head certify does not decode, `Nat.add_comm`, is reported as unclassified (the
   line `  claim: unclassified (...)` and the field `"claim": "unclassified"`), never as a claim
   without premises, and `unclassifiedClaims`, the principal theorems `f.certified.refines`,
@@ -172,6 +177,10 @@ claim (`claimLines`, `claimFields`), as certify prints them: those of `bigWordAg
 `"bridge": "adapted"`, and that of `onceScalar` neither; both state the premise
 `OnceStatics.Warm caller`. `headerBridgeOf` runs the header route of certify on a function and
 gives the comparison that the report states for its verdict (`BridgeComparison.ofVerdict?`).
+
+Each pin of a claim also lists the assumptions of the principal claim and of the claim the report
+reads for it (`claimAssumptions`): `ArgumentsRepresent` at the claims read under the assumption,
+none at the others, so that a report that drops the assumption fails the pin.
 
 The checks are `#guard_msgs` of `#eval`s, evaluated when this module is elaborated.
 -/
@@ -189,13 +198,15 @@ theorem pickPairInitial :
   GroundTests.pickPair_refines.groundConstructorInitialRefines.groundInitialRefines
 
 /-- The premises, the runtime scope and the class at the initial memory of the claim `refines`,
-as the report states them. -/
+and the assumptions of `refines` and of the claim the report reads for it (`claimAssumptions`,
+`claimTheorem`), as the report states them. -/
 def claimText (refines : Name) : CoreM String := do
   let env ← getEnv
   let premises := match claimPremises env refines with
     | some premises => toString premises
     | none => "unclassified"
-  return s!"{premises} | {claimScope env refines} | initial {claimInitial env refines}"
+  return s!"{premises} | {claimScope env refines} | initial {claimInitial env refines} | \
+    assumptions {claimAssumptions env [refines, claimTheorem env refines]}"
 
 /-- The theorem the report classifies for the claim `refines` (`claimTheorem`) and, beside it, the
 claim from the initial memory of the program (`claimReachedInitial?`) with its premises and its
@@ -208,37 +219,37 @@ def selectedText (refines : Name) : CoreM String := do
   return s!"{claimTheorem env refines} | initial-memory claim {initial}"
 
 /--
-info: "#[StaticValues.PlacedAt caller] | EndToEnd.dispatcher | initial false"
+info: "#[StaticValues.PlacedAt caller] | EndToEnd.dispatcher | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ConstantReadTests.bigWordAgain.certified.refines
 
 /--
-info: "#[StaticValues.PlacedAt caller] | EndToEnd.dispatcher | initial false"
+info: "#[StaticValues.PlacedAt caller] | EndToEnd.dispatcher | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ConstantReadTests.windowsAgain.certified.refines
 
 /--
-info: "#[StaticValues.Placed caller] | EndToEnd.dispatcher | initial false"
+info: "#[StaticValues.Placed caller] | EndToEnd.dispatcher | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ConstantReadTests.smallCountAgain.certified.refines
 
 /--
-info: "#[] | EndToEnd.dispatcher at the initial memory | initial true"
+info: "#[] | EndToEnd.dispatcher at the initial memory | initial true | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``pickPairInitial
 
 /--
-info: "#[] | EndToEnd.dispatcher at the initial memory | initial false"
+info: "#[] | EndToEnd.dispatcher at the initial memory | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``GroundTests.pickPair.certified.refines
 
 /--
-info: "#[] | EndToEnd.dispatcher with the assumed Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ArrayTie caller and StringCall.StringTie caller if ArrayCall.StringsDefined program and ThunkCall.ThunkTie caller if ArrayCall.ThunksDefined program | initial false"
+info: "#[] | EndToEnd.dispatcher with the assumed Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ArrayTie caller and StringCall.StringTie caller if ArrayCall.StringsDefined program and ThunkCall.ThunkTie caller if ArrayCall.ThunksDefined program | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ArrayCall.single.certified.refines
@@ -372,37 +383,37 @@ info: "header | some (CertiLeanCertify.BridgeComparison.header) | some (CertiLea
 /-! The claims of the routes whose premises an earlier decoder left out. -/
 
 /--
-info: "#[ParametersShaped entry, ScalarHeapReady caller] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersShaped entry, ScalarHeapReady caller] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ScalarReads.shouldFlatten.certified.refines
 
 /--
-info: "#[ParametersShaped entry, ScalarHeapReady caller] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersShaped entry, ScalarHeapReady caller] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ScalarReads.sizeOr.certified.refines
 
 /--
-info: "#[ParametersShaped entry, ScalarHeapReady caller] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersShaped entry, ScalarHeapReady caller] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ScalarReads.ofAccuracy.certified.refines
 
 /--
-info: "#[ParametersShaped entry, ScalarHeapReady caller] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersShaped entry, ScalarHeapReady caller] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ScalarReads.toCode.certified.refines
 
 /--
-info: "#[ScalarHeapReady caller] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ScalarHeapReady caller] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.ScalarPrefixTests.AccessRight.flags.certified.refines
 
 /--
-info: "#[StaticValues.PlacedAt caller] | EndToEnd.dispatcher | initial false"
+info: "#[StaticValues.PlacedAt caller] | EndToEnd.dispatcher | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ConstantReadTests.addBigWordSucc.certified.refines
@@ -438,49 +449,49 @@ example : ∀ (context : CertiLean.EmitC.Direct.Context) input value reserved al
       allocation memory
 
 /--
-info: "#[OnceStatics.Warm caller] | EndToEnd.dispatcher, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[OnceStatics.Warm caller] | EndToEnd.dispatcher, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.OnceCountedTests.twiceBig.certified.refines
 
 /--
-info: "#[StaticValues.PlacedAt caller, OnceStatics.Warm caller] | EndToEnd.dispatcher, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[StaticValues.PlacedAt caller, OnceStatics.Warm caller] | EndToEnd.dispatcher, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.OnceCountedTests.tripleBig.certified.refines
 
 /--
-info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ContractCountedTests.least.certified.refines
 
 /--
-info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ContractCountedTests.dropLeft.certified.refines
 
 /--
-info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ContractCountedTests.clampInt.certified.refines
 
 /--
-info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ContractTail.allLt5.certified.refines
 
 /--
-info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.JoinContractTests.bump.certified.refines
 
 /--
-info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.JoinContractTests.pickW.certified.refines
@@ -498,13 +509,13 @@ info: "CertiLean.Tactic.JoinContractTests.bump.certified.refines_reached | initi
 #eval selectedText ``CertiLean.Tactic.JoinContractTests.bump.certified.refines
 
 /--
-info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[ParametersShaped entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.JoinContractTests.satW.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ContractTail.allLt5.certified.typed
@@ -521,31 +532,31 @@ def allLt5AtNil :=
     (by decide +kernel) CertiLeanTest.Certify.ContractTail.allLt5.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts | initial false"
+info: "#[ParametersOfTypes entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``allLt5AtNil
 
 /--
-info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ShapedTableTests.andAt.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]"
 -/
 #guard_msgs in
 #eval claimText ``ShapedTableTests.andAt.certified.typed
 
 /--
-info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``ShapedTableTests.andAll.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]"
 -/
 #guard_msgs in
 #eval claimText ``ShapedTableTests.andAll.certified.typed
@@ -558,7 +569,7 @@ def andAtNil :=
     (fun _ => some 0) (by decide +kernel) ShapedTableTests.andAt.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry, CountsReady entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersOfTypes entry, CountsReady entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``andAtNil
@@ -576,7 +587,7 @@ def allLt5AtEmpty :=
     (by decide +kernel) CertiLeanTest.Certify.ContractTail.allLt5.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts | initial false"
+info: "#[ParametersOfTypes entry, CountsReady caller, MpzTied caller] | generated-main data runtime with the assumed big-number contracts | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``allLt5AtEmpty
@@ -587,7 +598,7 @@ def andAtEmpty :=
     (fun _ => some 0) (by decide +kernel) ShapedTableTests.andAt.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry, CountsReady entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersOfTypes entry, CountsReady entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``andAtEmpty
@@ -601,7 +612,7 @@ def andAtOutside :=
     ShapedTableTests.andAt.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry, CountsReady entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersOfTypes entry, CountsReady entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``andAtOutside
@@ -633,43 +644,43 @@ def andAtExtraChild :=
     (fun _ => some 0) (by decide +kernel) ShapedTableTests.andAt.certified.refines
 
 /--
-info: "#[ParametersOfTypes entry, CountsReady entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersOfTypes entry, CountsReady entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``andAtExtraChild
 
 /--
-info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts and the Int arithmetic contracts | initial false"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts and the Int arithmetic contracts | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.IntArith.addOf.certified.refines
 
 /--
-info: "#[] | generated-main data runtime with the assumed big-number contracts and the Int arithmetic contracts | initial false"
+info: "#[] | generated-main data runtime with the assumed big-number contracts and the Int arithmetic contracts | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.IntArith.width.certified.refines
 
 /--
-info: "#[] | EndToEnd.natCallRuntime with the assumed big-number contracts and the contracts of the exported Nat runtime functions, under the MPZ tie at every ghost of the route | initial false"
+info: "#[] | EndToEnd.natCallRuntime with the assumed big-number contracts and the contracts of the exported Nat runtime functions, under the MPZ tie at every ghost of the route | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.NatArith.shlOf.certified.refines
 
 /--
-info: "#[] | EndToEnd.natCallRuntime with the assumed big-number contracts and the contracts of the exported Nat runtime functions, under the MPZ tie at every ghost of the route | initial false"
+info: "#[] | EndToEnd.natCallRuntime with the assumed big-number contracts and the contracts of the exported Nat runtime functions, under the MPZ tie at every ghost of the route | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.NatArith.powOf.certified.refines
 
 /--
-info: "#[] | EndToEnd.byteArrayCallRuntime with the assumed big-number contracts and the contracts of lean_byte_array_size, lean_byte_array_fget, lean_string_validate_utf8, lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at every ghost of the route and the byte array tie | initial false"
+info: "#[] | EndToEnd.byteArrayCallRuntime with the assumed big-number contracts and the contracts of lean_byte_array_size, lean_byte_array_fget, lean_string_validate_utf8, lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at every ghost of the route and the byte array tie | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ByteArrayRoute.byteAt.certified.refines
 
 /--
-info: "#[OnceStatics.Warm caller] | EndToEnd.dispatcher with the assumed big-number contracts and the Int arithmetic contracts | initial false"
+info: "#[OnceStatics.Warm caller] | EndToEnd.dispatcher with the assumed big-number contracts and the Int arithmetic contracts | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``OnceRead.onceKeysThenMul.certified.refines
@@ -692,7 +703,7 @@ info: (#[],
 the parts of `Closing.TablesWarm`. -/
 
 /--
-info: "#[∀ entry ∈ cells _, GeneratedValueType (value entry.1) entry.2.1, ImageUnshared entry, StaticValues.PlacedAt caller, OnceStatics.Warm caller] | the inline-closure header from callers whose arguments a heap image places after the uncounted objects of a caller state (new constructor objects with their object fields, size_t fields and scalar bytes) and whose owned arguments are ImageUnshared: no image object shared between them or with the fields of the heap image, one thread | initial false"
+info: "#[∀ entry ∈ cells _, GeneratedValueType (value entry.1) entry.2.1, ImageUnshared entry, StaticValues.PlacedAt caller, OnceStatics.Warm caller] | the inline-closure header from callers whose arguments a heap image places after the uncounted objects of a caller state (new constructor objects with their object fields, size_t fields and scalar bytes) and whose owned arguments are ImageUnshared: no image object shared between them or with the fields of the heap image, one thread | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Heap.CoveredGroundRead.nameIf.certified.refines
@@ -740,7 +751,7 @@ state and the parts of `Closing.TablesWarm`; the report reads its `refines_reach
 states no `CountsReady entry`. -/
 
 /--
-info: "#[∀ entry ∈ cells _, GeneratedValueType (value entry.1) entry.2.1, Persistent statics entry, Invariant.Entry entry, ChildrenPresent entry, CascadeHeap entry, ArgumentsAllocated entry, ParametersTyped entry, StaticValues.PlacedAt caller, OnceStatics.Warm caller] | the inline-closure header from every caller source state where the owned arguments and a frame have the ownership invariant Entry, one thread, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false"
+info: "#[∀ entry ∈ cells _, GeneratedValueType (value entry.1) entry.2.1, Persistent statics entry, Invariant.Entry entry, ChildrenPresent entry, CascadeHeap entry, ArgumentsAllocated entry, ParametersTyped entry, StaticValues.PlacedAt caller, OnceStatics.Warm caller] | the inline-closure header from every caller source state where the owned arguments and a frame have the ownership invariant Entry, one thread, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Heap.CoveredGroundRead.greetIf.certified.refines
@@ -771,29 +782,30 @@ caller world, beside the premises at its entry; the owned-big claim at the room 
 classified. -/
 
 /--
-info: "#[OwnedLocalsReady entry, DropsBig entry, CountsReady 1 caller, MpzTied caller] | EndToEnd.dispatcher with the assumed big-number contracts | initial false"
+info: "#[OwnedLocalsReady entry, DropsBig entry, CountsReady 1 caller, MpzTied caller] | EndToEnd.dispatcher with the assumed big-number contracts | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.OwnedBigDrops.keepOrCons.certified.owned_big
 
 /--
-info: "unclassified | unclassified statement CertiLean.CompCert.V318.Concrete.Runtime.OwnedBigCallRefinesAtPrims | initial false"
+info: "unclassified | unclassified statement CertiLean.CompCert.V318.Concrete.Runtime.OwnedBigCallRefinesAtPrims | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.OwnedBigDrops.dropCall.certified.owned_big
 
-/-! The typed claim of the shaped route states `ParametersRepresent` at every type context, the
+/-! The typed claim of the shaped route states `ParametersRepresent` at every type context; at the
 one that certify builds (whose layouts are those of all the constructors of the parameter types)
-included; the shaped claim keeps the parameter shapes. -/
+the report reads it under the assumption, at the others it keeps the premise; the shaped claim
+keeps the parameter shapes. -/
 
 /--
-info: "#[ParametersRepresent entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.MemberArguments.Status.bothOk.certified.typed
 
 /--
-info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.MemberArguments.Status.bothOk.certified.refines
@@ -809,7 +821,7 @@ def bothOkAtOk :=
     CertiLeanTest.Certify.MemberArguments.Status.bothOk.certified.refines
 
 /--
-info: "#[ParametersRepresent entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersRepresent entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``bothOkAtOk
@@ -826,7 +838,7 @@ def bothOkAtNullary :=
     (by decide +kernel) CertiLeanTest.Certify.MemberArguments.Status.bothOk.certified.refines
 
 /--
-info: "#[ParametersRepresent entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false"
+info: "#[ParametersRepresent entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``bothOkAtNullary

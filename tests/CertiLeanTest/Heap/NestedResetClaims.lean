@@ -16,7 +16,7 @@ constructor resets the parameter and, inside that reset block, a local read from
 (a nested reset), the covered check needs the field layouts of that field too
 (`CoveredJoinsRoute.resetFields?`). certify now asks the budget search at the claims of the join
 route with those field layouts, after it finds no budget without them, both for a body of its own
-(`Verdict.routeFlags`) and for the member of a wrapper `let y := m xs; return y`
+(`Verdict.routeFlagsWithRoots`) and for the member of a wrapper `let y := m xs; return y`
 (`CoveredJoinsWrapperRoute.candidate?`). The claims are `CoveredJoinsEntryRefines` at the layouts
 and the field layouts of the parameter, from the general theorems of the covered route
 (`Closing.Input.coveredJoinsEntryRefines` and `Closing.Input.coveredJoinsWrapperPresentRefines`),

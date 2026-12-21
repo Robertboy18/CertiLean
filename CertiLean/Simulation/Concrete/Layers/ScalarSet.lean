@@ -9,10 +9,10 @@ import CertiLean.Simulation.Concrete.Layers
 /-!
 # Operational runtime layer for constructor scalar setters
 
-Under `-DLEAN_COMPCERT` the Lean 4.35.0 header declares the constructor
+Under `-DLEAN_COMPCERT` the Lean 4.37.0 header declares the constructor
 scalar setters without bodies, so in the concrete CompCert 3.18 model each
 call is an `EF_external` transition.  This layer gives the three families
-their memory effects, read off `lean.h` 4.35.0:
+their memory effects, read off `lean.h` 4.37.0:
 
 * `lean_ctor_set_<scalar>(o, offset, v)` stores `v` at
   `(uint8_t *)lean_ctor_obj_cptr(o) + offset`, that is at byte

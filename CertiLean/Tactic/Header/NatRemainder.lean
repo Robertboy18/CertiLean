@@ -10,7 +10,7 @@ import CertiLean.Tactic.Header.NatArithRun
 # `lean_nat_mod` on a big number by the tagged zero: the retained call
 
 On a big first argument and the tagged zero, the Clight1 `lean_nat_mod`
-(`NatArithClight.Division.function` at `.mod`, lean.h:1721-1732) calls its slow path
+(`NatArithClight.Division.function` at `.mod`, lean.h:1794-1805) calls its slow path
 `lean_nat_big_mod`, which returns that argument itself after one more reference
 (`Contract.Effect.remainder`, `lean_inc(a1); return a1;`). The store of the count changes a block of
 the memory, so the existing blocks are not preserved and `NatArithBig.CallReturnsNat` does not

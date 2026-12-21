@@ -30,9 +30,10 @@ partial applications writes. The reference count of an object and the capacity o
 part of it.
 
 `groundOf? functions refs locals code` reads a ground value from a body, for the data-only cases of
-Lean 4.35's `compileToSimpleGroundExpr` (`Compiler/LCNF/SimpleGroundExpr.lean`): `let`s of natural
-literals below `2 ^ 63`, string literals, scalar literals, the erased value, calls `c` with no
-argument of the names that `refs` gives a ground value, calls of the functions that build a `Name`
+Lean 4.37's `compileToSimpleGroundExpr` (`Compiler/LCNF/SimpleGroundExpr.lean`): `let`s of natural
+literals below `2 ^ 63` (Lean itself takes those below `2 ^ 31`), string literals, scalar
+literals, the erased value, calls `c` with no argument of the names that `refs` gives a ground
+value, calls of the functions that build a `Name`
 on ground arguments (`nameCall?`), boxes of scalars and constructors without
 fields (`groundLet?`); then a constructor whose object fields are ground, followed by `sset` and
 `uset` of its scalar and `size_t` fields; or an empty array (`Array.mkEmpty`,
@@ -687,15 +688,6 @@ theorem boxGround_of_lookup {heap : Heap} {address : CertiLean.Runtime.Address} 
   | usize value => exact .constructor lookup rfl rfl .nil
   | floatBits bits => exact .constructor lookup rfl rfl .nil
   | float32Bits bits => exact .constructor lookup rfl rfl .nil
-
-/-- The box of a scalar that allocates is `boxGround` of it in the heap after the allocation. -/
-theorem boxGround_allocate (state : CertiLean.Runtime.State) (scalar : Scalar)
-    (small : (∀ value, scalar ≠ .uint8 value) ∧ (∀ value, scalar ≠ .uint16 value) ∧
-      ∀ value, scalar ≠ .uint32 value) :
-    SourceGround functions (state.allocate (HeapObject.initialBoxedScalar .little scalar)).1.heap
-      (state.allocate (HeapObject.initialBoxedScalar .little scalar)).2 (boxGround scalar) := by
-  rw [CertiLean.Runtime.State.allocate_value]
-  exact boxGround_of_lookup (CertiLean.Runtime.State.allocate_lookup _ _) small
 
 /-- The box of a scalar that allocates, from a state whose heap lies below its next address, is
 `boxGround` of it in the objects of every heap `heap` and the object that the allocation adds. -/

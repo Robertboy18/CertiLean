@@ -579,8 +579,8 @@ macro_rules
 /-! ## `ISize` as the 64-bit word -/
 
 /-- A row of `ISize` as the 64-bit word of the LP64 targets, whose `ptrdiff_t` is `long` and
-whose `size_t` is `unsigned long` (`lean.h` lines 2506, 2647, 2787, 2929, 2962-2980 and
-3070-3073): an operation `add`, `sub`, `mul` or `neg` of `signedOperations` at `ISize`
+whose `size_t` is `unsigned long` (`lean.h` lines 2636, 2777, 2917, 3059, 3092-3110 and
+3200-3203): an operation `add`, `sub`, `mul` or `neg` of `signedOperations` at `ISize`
 (`lean_isize_add` …), with the body of `Int64` on the `size_t` bits; the conversion
 `lean_intN_to_isize` of a signed type of the table to `ISize`; or the conversion
 `lean_isize_to_intN` of `ISize` to a signed type of the table, both with the body

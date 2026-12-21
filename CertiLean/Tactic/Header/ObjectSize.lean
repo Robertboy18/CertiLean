@@ -23,7 +23,7 @@ pointer cast:
     static inline lean_obj_res lean_float_array_size(b_lean_obj_arg a) {
         return lean_box(lean_sarray_size(a)); }
 
-(lean.h:750-751, 1012, 1058-1060, 1230, 1290-1292 and 1346-1348). Before `SimplLocals` the three
+(lean.h:774-775, 1040, 1086-1088, 1258, 1318-1320 and 1378-1380). Before `SimplLocals` the three
 have one Clight body, `ArraySizeClight.getSizeFunction`, at the identifiers of their callees
 (`lean_array_size` or `lean_sarray_size`, `lean_to_array` or `lean_to_sarray`, `lean_box`) and of
 their object struct (`lean_array_object` or `lean_sarray_object`, both with `m_size` at byte 8).

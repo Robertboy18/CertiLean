@@ -56,6 +56,10 @@ private theorem dispatched {p : CheckedProgram} {ef : Clight.ExternalFunction}
   ⟨⟨(), call⟩, fun other =>
     (externalsFunctional_dispatcher_payloadRelease p p allowed other call).2⟩
 
+/-- Allocate a constructor object with tag `tag`, `fields` object fields, `usizeFields` `usize`
+fields and `size` scalar bytes, with a proof of `ConstructorAllocationMemory`: `constructorBlockMemory`,
+the count 1 stored at offset 0, then the carrier word at offset 4 stored with the tag and field
+count inserted (`setHeaderTagOther`). `none` when one of these steps fails. -/
 def allocCtor (m : Memory.State) (tag fields size : Nat) (usizeFields : Nat := 0) :
     Option { m' // ConstructorAllocationMemory m m' tag fields usizeFields size } := do
   let ⟨rc, hrc⟩ ← ((constructorBlockMemory m (constructorAllocationBytes fields usizeFields size)).bind
@@ -140,6 +144,9 @@ def wideBoxOperation (ef : Clight.ExternalFunction) : Option Operation :=
       ef = unbox "lean_unbox_usize" (ScalarClight.sizeType ctx) then some unboxWord
   else none
 
+/-- Free the constructor object at `b`, with a proof of `ConstructorFree`: read the `m_tag` field of
+its header and, when the tag is at most `maxCtorTag`, `mallocFree` the block. `none` when the tag
+cannot be read, is larger, or the free fails. -/
 def free (m : Memory.State) (b : Block) :
     Option { m' // ConstructorFree m b m' } := do
   let ⟨tag, read⟩ ← (headerField? m b 24 8).attach
@@ -202,6 +209,10 @@ def cold (fuel : Nat) (m : Memory.State) (b : Block) (rc : Int32)
       let ⟨m', store⟩ ← (m.store .int32 b 0 (.int next.toUInt32)).attach
       return ⟨m', .counted count h same store⟩
 
+/-- The effect of `lean_dec_ref` on the object at `b`, with a proof of `DecRefRuntimeLayer.Release`:
+a count above 1 is decremented and stored, a count of 0 (persistent) leaves the memory unchanged,
+and any other count runs `cold` with `fuel`. `none` when the count cannot be read or a step
+fails. -/
 def release (fuel : Nat) (m : Memory.State) (b : Block) :
     Option { m' // DecRefRuntimeLayer.Release m b m' } := do
   let ⟨rc, read⟩ ← (countAt? m b).attach
@@ -214,11 +225,15 @@ def release (fuel : Nat) (m : Memory.State) (b : Block) :
     let ⟨m', proof⟩ ← cold fuel m b rc (countAt?_sound read)
     return ⟨m', .cold (countAt?_sound read) above zero proof⟩
 
-/-- The field loop of `lean_dec_ref_known`, parameterized by the release relation for
-an object field. This lets literal models add leaf releases while keeping the dispatcher's
-order, field reads, and handling of tagged words. -/
+/-- A release relation for one object field: `drop m b m'` when releasing the object at `b` from
+`m` can give `m'`. -/
 abbrev Drop := Memory.State → Block → Memory.State → Prop
 
+/-- The field loop of `lean_dec_ref_known`, parameterized by the release relation `drop` for an
+object field: `Fields drop b i n m m'` when the `n` object fields of the object at `b` from field
+`i` on, each read as the 8-byte word at byte `8 + 8 * index` of the memory left by the previous
+one, take `m` to `m'`. An odd (tagged scalar) word is skipped and a pointer at offset zero is
+released by `drop`. With `DecRefRuntimeLayer.Release` it is `KnownDrops` (`Fields.known`). -/
 inductive Fields (drop : Drop) (b : Block) : Nat → Nat → Memory.State → Memory.State → Prop
   | done : Fields drop b i 0 m m
   | scalar {m : Memory.State} {word : UInt64}
@@ -229,6 +244,8 @@ inductive Fields (drop : Drop) (b : Block) : Nat → Nat → Memory.State → Me
       (dec : drop m child mid)
       (rest : Fields drop b (i+1) n mid m') : Fields drop b i (n+1) m m'
 
+/-- With `DecRefRuntimeLayer.Release` as the field release, a `Fields` run is a `KnownDrops` run with
+the same fields and memories. -/
 theorem Fields.known {b i n m m'} (h : Fields DecRefRuntimeLayer.Release b i n m m') :
     KnownDrops b i n m m' := by
   induction h with
@@ -236,6 +253,8 @@ theorem Fields.known {b i n m m'} (h : Fields DecRefRuntimeLayer.Release b i n m
   | scalar read odd _ ih => exact .scalar read odd ih
   | heap read dec _ ih => exact .heap read dec ih
 
+/-- When `drop` gives at most one memory for each memory and block, two `Fields drop` runs from
+the same object, fields and memory end in the same memory. -/
 theorem Fields.unique {drop : Drop}
     (det : ∀ {m b m' m''}, drop m b m' → drop m b m'' → m' = m'')
     {b i n m m' m''} (h : Fields drop b i n m m') (h' : Fields drop b i n m m'') :
@@ -254,6 +273,9 @@ theorem Fields.unique {drop : Drop}
       cases det dec dec'
       exact ih rest
 
+/-- Run the field loop for `n` fields of the object at `b` from field `i` on, computing each field
+release with `step`, and return the final memory with a proof of `Fields drop`. `none` when a field
+word is neither odd nor a pointer at offset zero, a load fails, or a `step` returns `none`. -/
 def drops {drop : Drop} (step : ∀ m b, Option {m' // drop m b m'})
     (b : Block) (i : Nat) (m : Memory.State) :
     (n : Nat) → Option { m' // Fields drop b i n m m' }

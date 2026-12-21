@@ -11,7 +11,7 @@ import CertiLean.Tactic.Header.NatDivision
 /-!
 # The execution of `lean_nat_mul`
 
-The Clight1 `lean_nat_mul` (`NatMulClight.function`, lean.h:1678-1692, behind the extern
+The Clight1 `lean_nat_mul` (`NatMulClight.function`, lean.h:1751-1765, behind the extern
 `Nat.mul`) of LP64 (`LEAN_MAX_SMALL_NAT` is `LiteralInlineClight.smallNatLimitExpression`), in every
 program in which `lean_is_scalar` is the adapted external, `lean_unbox` is the inline header's
 body or the contract header's external (`Unbox.UnboxCall`), and, where they are called, `lean_box`
@@ -139,7 +139,7 @@ abbrev mulStop (pointer : Clight.CType) (ids : Identifiers) (a b : Nat)
 whose `lean_is_scalar` at `ids.isScalar` is the adapted external (`ExternalTarget`) and whose
 `lean_unbox` at `ids.unbox` is the inline header's body or the contract header's external
 (`Unbox.UnboxCall`), at every runtime that includes the adapted `lean_is_scalar`, the Clight1
-`lean_nat_mul` of LP64 (`NatMulClight.function`, lean.h:1678-1692), from every temporaries and the
+`lean_nat_mul` of LP64 (`NatMulClight.function`, lean.h:1751-1765), from every temporaries and the
 reader of the parameters `a1` and `a2` as the tagged words of every `a < 2 ^ 63` and `b < 2 ^ 63`,
 reaches a state of `mulStop` (`CallsReach`) when its parameters `a1` and `a2` and its locals `n1`,
 `n2` and `r` differ: both arguments are scalars and `lean_unbox` reads `a` into `n1`; on `a = 0`
@@ -422,7 +422,7 @@ at `ids.unbox` is the inline header's body or the contract header's external (`U
 and whose `lean_box` at `ids.box` is the Clight1 `lean_box` of LP64 (`CallTarget`), over the
 `lean_object *` of `headerIds` and of LP64 (`boxPointer`), at every runtime that includes the
 adapted `lean_is_scalar`, the Clight1 `lean_nat_mul` of LP64 (`NatMulClight.function`,
-lean.h:1678-1692) has an execution returning, on the tagged words of every `a < 2 ^ 63` and
+lean.h:1751-1765) has an execution returning, on the tagged words of every `a < 2 ^ 63` and
 `b < 2 ^ 63` with `a * b < 2 ^ 63`, the tagged word of `a * b`, when its parameters `a1` and `a2`
 and its locals `n1`, `n2` and `r` differ: the run reaches `return a1;` on `a = 0` and
 `return lean_box(r);` otherwise (`reach_natMul`). Neither `lean_nat_overflow_mul` nor

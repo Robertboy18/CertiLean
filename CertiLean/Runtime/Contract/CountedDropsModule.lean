@@ -26,6 +26,10 @@ are `MpzGhost.Framed.countedDropsBigBodiesRefineOn` and the knot is
 * `Closing.Input.countedDropsModuleCallRefinesAt_of`: the knot, at every source primitives: from
   the bodies of `P` refined at `primitives` with the partial applications of `P` and from the
   primitive calls of `primitives`, the members refine.
+* `Closing.Input.countedDropsModuleCallRefinesOverWithBoxes`: the same claim for a module whose
+  `let`s pass `countedBigLetsModuleWithBoxes`, whose `let`s may also box a UInt8, UInt16 or
+  UInt32; `Closing.Input.countedDropsModuleCallRefinesOver` is its instance through
+  `countedBigLetsModuleWithBoxes_of_countedBigLetsModule`.
 * `Closing.Input.countedDropsModuleCallRefinesOverNats`: the claim at the source primitives with the
   calls of the table of the exported `Nat` runtime functions (`Source.Model.prims.withNatCalls`),
   for a module whose function map has no name of the table (`natFunctions`) and whose calls of the
@@ -160,6 +164,58 @@ theorem countedDropsModuleCallRefinesAt_of {primitives : CertiLean.Runtime.Primi
     (refined entry entryHeap) member value mapped arguments state entryState result bodyState
     typed big bound execution
 
+/-- Close the same counted module relation after the box-aware local admissibility test. -/
+theorem countedDropsModuleCallRefinesOverWithBoxes {base : MpzGhost → Runtime.Interface}
+    {ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost}
+    (framed : ∀ entry entryHeap, (ghostOf entry entryHeap).Framed)
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {functions : Name → Option Clight.Function}
+    (primitives :
+      ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
+        CallsRefineOn (countedBigArguments P)
+          (WithCounts 0 (MpzTied (ghostOf entry entryHeap).headed entry)) input.program
+          (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+            (ghostOf entry entryHeap).headed)
+          projectionIds P functions Source.Model.prims.call)
+    {drops : Bool}
+    (callees :
+      ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
+        ∀ d ∈ P,
+          ∃ callee : GeneratedCallee input.program
+              (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+                (ghostOf entry entryHeap).headed),
+            callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
+            functions d.name = some callee.lowered.function ∧
+            CalleeBodyReadyWith input.programCertificate input.program
+              (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+                (ghostOf entry entryHeap).headed) projectionIds P
+              (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) functions callee true
+              [] [] false drops callee.code)
+    {checked : List (Decl .impure)} {excluded : List Name}
+    (lines :
+      ∀ d ∈ P, ∀ code, d.value = .code code →
+        ContractLine.checkCountedWith drops excluded checked code = true)
+    {names : List Name}
+    (bodies :
+      ∀ d ∈ P, d.name ∈ names → ∀ code, d.value = .code code →
+        bigResultBody P names code = true)
+    (bigLets : countedBigLetsModuleWithBoxes P names = true)
+    (notExtern : ∀ d ∈ P, d.name ∉ Source.primNames)
+    {declaration : Decl .impure} (member : declaration ∈ P)
+    {code : Code .impure} (value : declaration.value = .code code) {function : Clight.Function}
+    (mapped : functions declaration.name = some function) :
+    CountedDropsContractModuleCallRefinesOver base ghostOf input.program projectionIds P function
+      declaration code :=
+  countedDropsModuleCallRefinesAt_of (primitives := Source.Model.prims) callees
+    (fun entry entryHeap => (framed entry entryHeap).countedDropsBigBodiesRefineOnWithBoxes
+      (entry := entry) rfl (callees entry entryHeap) lines bodies
+      (countedBigLetsModuleWithBoxes_sound bigLets)
+      (fun _ _ _ _ _ found _ _ value_eq _ inModule _ argument =>
+        mem_countedCallIds found value_eq inModule argument)
+      (countedBigArguments_dropsPre P))
+    (fun entry entryHeap => (primitives entry entryHeap).entries (primsCall_outside notExtern))
+    member value mapped
+
 /--
 **The members of a module with checked drops refine from big arguments at the dropped
 parameters.**
@@ -176,11 +232,10 @@ checked` (`lines`), the bodies of the declarations named in `names` pass `bigRes
 pass `countedBigLetsModule P names` (`bigLets`) and no declaration of `P` has the name of a modeled
 extern (`notExtern`), then the function that `functions` gives the name of a declaration of `P`
 refines its body from arguments that are big numbers at the parameters that it drops or passes to
-a call of `P` (`CountedDropsContractModuleCallRefinesOver`). The bodies are
-`MpzGhost.Framed.countedDropsBigBodiesRefineOn` at the ghost `ghostOf entry entryHeap`, whose tie
-is at its headed ghost, and the knot is `callsRefineEntriesOn_closeCalls`, from the primitive calls,
-which are of names that no declaration of `P` has (`primsCall_outside`). It holds for every
-program and every framed ghost.
+a call of `P` (`CountedDropsContractModuleCallRefinesOver`). It is
+`countedDropsModuleCallRefinesOverWithBoxes`, since a module that passes `countedBigLetsModule`
+passes `countedBigLetsModuleWithBoxes` (`countedBigLetsModuleWithBoxes_of_countedBigLetsModule`).
+It holds for every program and every framed ghost.
 -/
 theorem countedDropsModuleCallRefinesOver {base : MpzGhost → Runtime.Interface}
     {ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost}
@@ -223,15 +278,8 @@ theorem countedDropsModuleCallRefinesOver {base : MpzGhost → Runtime.Interface
     (mapped : functions declaration.name = some function) :
     CountedDropsContractModuleCallRefinesOver base ghostOf input.program projectionIds P function
       declaration code :=
-  countedDropsModuleCallRefinesAt_of (primitives := Source.Model.prims) callees
-    (fun entry entryHeap => (framed entry entryHeap).countedDropsBigBodiesRefineOn
-      (entry := entry) rfl (callees entry entryHeap) lines bodies
-      (countedBigLetsModule_sound bigLets)
-      (fun _ _ _ _ _ found _ _ value_eq _ inModule _ argument =>
-        mem_countedCallIds found value_eq inModule argument)
-      (countedBigArguments_dropsPre P))
-    (fun entry entryHeap => (primitives entry entryHeap).entries (primsCall_outside notExtern))
-    member value mapped
+  countedDropsModuleCallRefinesOverWithBoxes framed primitives callees lines bodies
+    (countedBigLetsModuleWithBoxes_of_countedBigLetsModule bigLets) notExtern member value mapped
 
 /--
 **The members of a module with checked drops and calls of the `Nat` table refine from big

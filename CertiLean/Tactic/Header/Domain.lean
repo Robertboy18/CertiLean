@@ -11,17 +11,17 @@ import CertiLean.Source.Model
 
 The source model (`Source.Model.Prim`) steps some externs only on part of their arguments: a step
 of `USize.toNat` exists only on a word `n` with `n.toNat < smallNatBound lean64`
-(`Prim.usizeToNat`, the small branch of `lean_usize_to_nat`, lean.h:1635; the large branch calls
+(`Prim.usizeToNat`, the small branch of `lean_usize_to_nat`, lean.h:1708; the large branch calls
 the external `lean_big_usize_to_nat`, which the model does not have), and likewise a step of
-`UInt64.toNat` (`Prim.uint64ToNat`, the small branch of `lean_uint64_to_nat`, lean.h:1644, whose
+`UInt64.toNat` (`Prim.uint64ToNat`, the small branch of `lean_uint64_to_nat`, lean.h:1717, whose
 large branch calls `lean_big_uint64_to_nat`), and a step of `UInt8.ofNat`, …, `USize.ofNat` exists
 only on a tagged `n` with `n < smallNatBound lean64` (`Prim.uintOfNat`, the scalar branch of
-`lean_uintN_of_nat`, lean.h:2153-2312, whose large branch calls `lean_uintN_of_big_nat`), and a
+`lean_uintN_of_nat`, lean.h:2251-2443, whose large branch calls `lean_uintN_of_big_nat`), and a
 step of `Int8.ofInt`, …, `ISize.ofInt` exists only on a small `Int` (`Prim.intOfInt`, the scalar
-branch of `lean_intN_of_int`, lean.h:2370-2933, whose large branch calls `lean_intN_of_big_int`),
+branch of `lean_intN_of_int`, lean.h:2500-3073, whose large branch calls `lean_intN_of_big_int`),
 and a step of `UInt8.ofBitVec`, …, `USize.ofBitVec` exists only on a tagged `n` with
 `n < smallNatBound lean64` (`Prim.uintOfBitVec`, the scalar branch of `lean_uintN_of_nat_mk`,
-lean.h:2156-2315, whose large branch calls `lean_uintN_of_big_nat` and `lean_dec_ref`).
+lean.h:2254-2445, whose large branch calls `lean_uintN_of_big_nat` and `lean_dec_ref`).
 A claim over source runs of
 a function that calls such an extern says nothing about a run with a call outside that domain,
 since no source run makes one.

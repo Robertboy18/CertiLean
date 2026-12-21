@@ -11,10 +11,10 @@ import CertiLean.Source.Claim.ArrayRep
 /-!
 # The contract of `lean_array_fswap`
 
-`Array.swap` is `lean_array_fswap` (lean.h:1185), a static inline function of `lean.h` whose body
+`Array.swap` is `lean_array_fswap` (lean.h:1213), a static inline function of `lean.h` whose body
 the LP64 header does not hold, so a program that calls it through its prototype calls an external.
-It is `lean_array_uswap(a, lean_unbox(i), lean_unbox(j))` (lean.h:1176): it makes the array
-exclusive (`lean_ensure_exclusive_array`, lean.h:1125), exchanges the slots `i` and `j` and returns
+It is `lean_array_uswap(a, lean_unbox(i), lean_unbox(j))` (lean.h:1204): it makes the array
+exclusive (`lean_ensure_exclusive_array`, lean.h:1153), exchanges the slots `i` and `j` and returns
 the array; no reference count changes. This module states its calls as a contract, in the style of
 `Contract.Entry`, on the branch that writes in place: on an exclusive array (`m_rc = 1`) and two
 indices below its size, the call stores the old word of slot `j` into slot `i`, then the old word

@@ -6,6 +6,22 @@ import CertiLean.EndToEnd.Closing.Pack.Transition
 import CertiLean.EndToEnd.Closing.GroundString
 import CertiLean.EndToEnd.Closing.StoredReader
 
+/-! # One publication stage of a once initializer
+
+`MemberInputs` states the caller world of a stage: valid reserved blocks including the slot and
+the cell, the state relation with ready counts, an uncounted source heap, typed and persistent
+table values, and warm tables. `compute` runs the initializer with `run?` and the `invoke` handler,
+and `Single` checks that it allocates exactly one object and returns it. `Segment` states that the
+publication run of the stage ends related and warm, with the root persistent, a `Transition` from
+the caller world and a postcondition. `Segment.of_checked` proves it from
+`Publication.ModuleClaim`, the success of `compute` on all inputs, `cellsDefinedCheck` of the slot
+and cell of the cold read, an initializer of the same program that is the cold read's
+`initFunction` and has no parameters, and `after`: the postcondition holds in every related world
+whose reserved blocks are valid, in which the root is persistent and the cell is warm with it.
+`Returns` is the last stage, ending with a getter that returns the root, and `Fresh` an
+intermediate stage with one fresh root; each has an `of_checked` theorem.
+-/
+
 namespace CertiLean.EndToEnd.Closing.Pack
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime
@@ -14,7 +30,11 @@ open CertiLean.Source.Ownership.Invariant
 open CertiLean.Tactic.Certify.ArrayCall
 open CertiLean.CompCert.V318.Concrete.Laws
 
+/-- A table of once cells: for each cell the name of its closed term, its IR type, and the
+identifiers of its value slot and of its once-cell. -/
 abbrev Cells := List (Name × Expr × Clight.Ident × Clight.Ident)
+/-- A table of statics: for each static the name of its declaration and the identifier of its
+`lean_object *` global, as in `StaticValues.pointers`. -/
 abbrev Pointers := List (Name × Clight.Ident)
 
 /-- The input heap may contain static objects and the results of earlier

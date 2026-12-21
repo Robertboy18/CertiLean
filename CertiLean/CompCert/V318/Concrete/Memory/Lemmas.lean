@@ -10,9 +10,11 @@ import CertiLean.CompCert.V318.Concrete.Memory.Basic
 # Lemmas about the concrete memory
 
 Locality of the executable memory operations: agreement on one block transfers
-permissions and loads, allocation leaves earlier blocks unchanged, `free` and
-`free_list` touch only their blocks, internal calls preserve pre-existing blocks,
-typed scalars read back as stored, and stores preserve every permission map.
+permissions, loads and dereferences, allocation leaves earlier blocks unchanged, `free` and
+`free_list` touch only their blocks, `State.PreservesExistingBlocks` is closed under
+allocation and under stores, assignments and frees of blocks that were not valid before,
+canonical typed scalars read back as stored, stores preserve every permission map, and the facts
+about `State.malloc` and `State.mallocFree`.
 -/
 
 /-!
@@ -47,6 +49,7 @@ structure State.AgreesAt
     left.maximumPermission block =
       right.maximumPermission block
 
+/-- Every memory agrees with itself at every block. -/
 theorem State.AgreesAt.refl
     (memory : State)
     (block : Block) :
@@ -55,6 +58,7 @@ theorem State.AgreesAt.refl
   currentPermission := rfl
   maximumPermission := rfl
 
+/-- Agreement at a block is symmetric. -/
 theorem State.AgreesAt.symm
     {left right : State}
     {block : Block}
@@ -64,6 +68,7 @@ theorem State.AgreesAt.symm
   currentPermission := agreement.currentPermission.symm
   maximumPermission := agreement.maximumPermission.symm
 
+/-- Agreement at a block is transitive. -/
 theorem State.AgreesAt.trans
     {first second third : State}
     {block : Block}
@@ -78,6 +83,7 @@ theorem State.AgreesAt.trans
     firstSecond.maximumPermission.trans
       secondThird.maximumPermission
 
+/-- `updateBlock map block value` maps `block` to `value`. -/
 @[simp]
 theorem updateBlock_same
     {α : Type}
@@ -87,6 +93,7 @@ theorem updateBlock_same
     updateBlock map block value block = value := by
   simp [updateBlock]
 
+/-- `updateBlock map updated value` maps every block other than `updated` as `map` does. -/
 @[simp]
 theorem updateBlock_of_ne
     {α : Type}
@@ -97,6 +104,7 @@ theorem updateBlock_of_ne
     updateBlock map updated value queried = map queried := by
   simp [updateBlock, different]
 
+/-- `updateOffset map offset value` maps `offset` to `value`. -/
 @[simp]
 theorem updateOffset_same
     {α : Type}
@@ -106,6 +114,7 @@ theorem updateOffset_same
     updateOffset map offset value offset = value := by
   simp [updateOffset]
 
+/-- `updateOffset map updated value` maps every offset other than `updated` as `map` does. -/
 @[simp]
 theorem updateOffset_of_ne
     {α : Type}
@@ -116,6 +125,7 @@ theorem updateOffset_of_ne
     updateOffset map updated value queried = map queried := by
   simp [updateOffset, different]
 
+/-- `allOffsets` gives the same answer for two predicates that agree at every offset. -/
 theorem allOffsets_congr
     {left right : Int → Bool}
     (equal : ∀ offset, left offset = right offset)
@@ -131,6 +141,10 @@ theorem allOffsets_congr
       rw [equal offset]
       rw [inductionHypothesis]
 
+/--
+If `left` implies `right` at every offset, then `allOffsets right` succeeds wherever
+`allOffsets left` succeeds.
+-/
 theorem allOffsets_true_of_imp
     {left right : Int → Bool}
     (implication :
@@ -203,6 +217,10 @@ theorem allOffsets_eq_true_iff_range
           · rw [castSucc]
             omega
 
+/--
+For `low ≤ high`, `rangePermission` succeeds exactly when `hasPermission` succeeds at every offset
+of `[low, high)`.
+-/
 theorem State.rangePermission_eq_true_iff
     (memory : State)
     (kind : PermissionKind)
@@ -257,6 +275,7 @@ theorem State.rangePermission_of_subrange
   · omega
   · omega
 
+/-- `setCells cells start` leaves every offset below `start` unchanged. -/
 theorem setCells_of_lt
     (cells : List MemValue)
     (contents : Int → MemValue)
@@ -274,6 +293,7 @@ theorem setCells_of_lt
         omega
       simp [updateOffset, different]
 
+/-- `setCells cells start` leaves every offset at or after `start + cells.length` unchanged. -/
 theorem setCells_of_ge
     (cells : List MemValue)
     (contents : Int → MemValue)
@@ -301,6 +321,7 @@ theorem setCells_of_ge
         Int.natCast_nonneg cells.length
       omega
 
+/-- Reading `cells.length` cells at the offset where `setCells` wrote `cells` returns `cells`. -/
 @[simp]
 theorem getCells_setCells
     (cells : List MemValue)
@@ -319,6 +340,10 @@ theorem getCells_setCells
       rw [updateOffset_same]
       rw [inductionHypothesis]
 
+/--
+A read that starts at or after the end of the write `setCells cells writeOffset` returns the old
+cells.
+-/
 theorem getCells_setCells_of_write_before
     (cells : List MemValue)
     (contents : Int → MemValue)
@@ -337,6 +362,10 @@ theorem getCells_setCells_of_write_before
       rw [setCells_of_ge cells contents disjoint]
       rw [inductionHypothesis (readOffset := readOffset + 1) (by omega)]
 
+/--
+A read of `readCount` cells that ends at or before `writeOffset` is unchanged by
+`setCells cells writeOffset`.
+-/
 theorem getCells_setCells_of_read_before
     (cells : List MemValue)
     (contents : Int → MemValue)
@@ -363,6 +392,7 @@ theorem getCells_setCells_of_read_before
       rw [inductionHypothesis (readOffset := readOffset + 1) (by
         omega)]
 
+/-- Memories that agree at `block` have the same current and maximal permissions there. -/
 theorem State.AgreesAt.permissionAt
     {left right : State}
     {block : Block}
@@ -377,6 +407,7 @@ theorem State.AgreesAt.permissionAt
   | current =>
       exact congrFun agreement.currentPermission offset
 
+/-- Memories that agree at `block` answer every `hasPermission` query on `block` alike. -/
 theorem State.AgreesAt.hasPermission
     {left right : State}
     {block : Block}
@@ -389,6 +420,7 @@ theorem State.AgreesAt.hasPermission
   simp only [State.hasPermission]
   rw [agreement.permissionAt kind offset]
 
+/-- Memories that agree at `block` answer every `rangePermission` query on `block` alike. -/
 theorem State.AgreesAt.rangePermission
     {left right : State}
     {block : Block}
@@ -402,6 +434,7 @@ theorem State.AgreesAt.rangePermission
   intro offset
   exact agreement.hasPermission kind offset requested
 
+/-- Memories that agree at `block` answer every `validAccess` query on `block` alike. -/
 theorem State.AgreesAt.validAccess
     {left right : State}
     {block : Block}
@@ -415,6 +448,7 @@ theorem State.AgreesAt.validAccess
   rw [agreement.rangePermission .current
     offset (offset + Int.ofNat (chunkSize chunk)) requested]
 
+/-- Writable permission at an offset implies readable permission there, for either permission kind. -/
 theorem State.hasPermission_readable_of_writable
     (memory : State)
     (kind : PermissionKind)
@@ -432,6 +466,7 @@ theorem State.hasPermission_readable_of_writable
       cases permission <;>
         simp_all [Permission.implies, Permission.rank]
 
+/-- A range with writable permission has readable permission. -/
 theorem State.rangePermission_readable_of_writable
     (memory : State)
     (kind : PermissionKind)
@@ -448,6 +483,7 @@ theorem State.rangePermission_readable_of_writable
       low (high - low).toNat
   exact writable
 
+/-- A typed access valid for writing is valid for reading. -/
 theorem State.validAccess_readable_of_writable
     (memory : State)
     (chunk : Clight.MemoryChunk)
@@ -463,6 +499,7 @@ theorem State.validAccess_readable_of_writable
         (offset + Int.ofNat (chunkSize chunk)) writable.1,
       writable.2⟩
 
+/-- Memories that agree at `block` give the same typed loads from `block`. -/
 theorem State.AgreesAt.load
     {left right : State}
     {block : Block}
@@ -475,6 +512,7 @@ theorem State.AgreesAt.load
   rw [agreement.validAccess chunk offset .readable]
   rw [agreement.contents]
 
+/-- Memories that agree at `block` give the same byte-range loads from `block`. -/
 theorem State.AgreesAt.loadBytes
     {left right : State}
     {block : Block}
@@ -526,6 +564,10 @@ theorem State.eq_of_storeBytes
     exact storedEquation.symm
   · contradiction
 
+/--
+A successful typed store to `storedBlock` leaves every other block unchanged: the memories agree
+there.
+-/
 theorem State.store_agreesAt_of_ne
     {memory stored : State}
     {chunk : Clight.MemoryChunk}
@@ -545,6 +587,10 @@ theorem State.store_agreesAt_of_ne
       maximumPermission := rfl
     }
 
+/--
+A successful byte store to `storedBlock` leaves every other block unchanged: the memories agree
+there.
+-/
 theorem State.storeBytes_agreesAt_of_ne
     {memory stored : State}
     {storedBlock observedBlock : Block}
@@ -749,6 +795,10 @@ theorem assignLocation_store_or_storeBytes
       | _ =>
           simp [assignLocation] at assignedEquation
 
+/--
+A successful `assignLocation` to `assignedBlock` leaves every other block unchanged: the memories
+agree there.
+-/
 theorem assignLocation_agreesAt_of_ne
     {composites : CompositeEnvironment}
     {type : Clight.CType}
@@ -771,6 +821,10 @@ theorem assignLocation_agreesAt_of_ne
   · exact
       State.storeBytes_agreesAt_of_ne different storedEquation
 
+/--
+Memories that agree at `block` give the same `dereferenceLocation` results at `block`, for every
+type, offset and bit-field selector.
+-/
 theorem State.AgreesAt.dereferenceLocation
     {left right : State}
     {block : Block}
@@ -986,8 +1040,8 @@ end CertiLean.CompCert.V318.Concrete.Memory
 
 This module proves the locality and existence facts for the executable
 CompCert 3.18 `Mem.free` and `Mem.free_list` mirrors. Freeing a local interval
-changes only that block's permission maps, and a duplicate-free list of
-individually freeable block ranges can be freed sequentially.
+changes only that block's permission maps, and a list of individually freeable
+ranges in pairwise distinct blocks can be freed sequentially.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Memory
@@ -1122,8 +1176,8 @@ theorem State.nextBlock_freeList
               (memory.nextBlock_free freeEquation)
 
 /--
-A duplicate-free list of ranges can be freed whenever every complete range
-is initially freeable.
+A list of ranges in pairwise distinct blocks can be freed sequentially whenever
+every range is initially freeable.
 -/
 theorem State.freeList_exists_of_rangePermissions
     (memory : State)
@@ -1479,6 +1533,7 @@ namespace CertiLean.CompCert.V318.Concrete.Memory
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
+/-- The low byte of a word, written as one cell and read back, is the word zero-extended from 8 bits. -/
 theorem word_after_one_byte
     (bits : UInt32) :
     UInt32.ofNat
@@ -1488,6 +1543,10 @@ theorem word_after_one_byte
   apply UInt32.toNat.inj
   simp [Word32.cast, Word32.ofBits, FixedWidth.zeroExtend]
 
+/--
+Casting to an 8-bit type of either signedness gives the same result on a word and on its low byte
+written and read back.
+-/
 theorem cast_after_one_byte
     (signedness : Clight.Signedness)
     (bits : UInt32) :
@@ -1501,6 +1560,10 @@ theorem cast_after_one_byte
       FixedWidth.zeroExtend] <;>
     simp [BitVec.setWidth_signExtend_of_le]
 
+/--
+The two low bytes of a word, written as two cells and read back, are the word zero-extended from
+16 bits.
+-/
 theorem word_after_two_bytes
     (bits : UInt32) :
     UInt32.ofNat
@@ -1510,6 +1573,10 @@ theorem word_after_two_bytes
   apply UInt32.toNat.inj
   simp [Word32.cast, Word32.ofBits, FixedWidth.zeroExtend]
 
+/--
+Casting to a 16-bit type of either signedness gives the same result on a word and on its two low
+bytes written and read back.
+-/
 theorem cast_after_two_bytes
     (signedness : Clight.Signedness)
     (bits : UInt32) :
@@ -1523,6 +1590,7 @@ theorem cast_after_two_bytes
       FixedWidth.zeroExtend] <;>
     simp [BitVec.setWidth_signExtend_of_le]
 
+/-- A word that `Word32.cast .ibool` leaves unchanged is 0 or 1. -/
 theorem bool_canonical_cases
     (signedness : Clight.Signedness)
     (bits : UInt32)
@@ -1537,6 +1605,10 @@ theorem bool_canonical_cases
     | exact Or.inl canonical.symm
     | exact Or.inr canonical.symm
 
+/--
+For a word that `Word32.cast .ibool` leaves unchanged, `loadResult .bool` of its low byte written
+and read back is the word itself.
+-/
 theorem loadResult_bool_after_one_byte
     (signedness : Clight.Signedness)
     (bits : UInt32)

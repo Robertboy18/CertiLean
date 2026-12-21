@@ -61,12 +61,12 @@ theorem _root_.CertiLean.EmitC.ToClight.StringObject.countAt_of_bytesReadback
     simp only [ToClight.StringObject.isGround, Bool.and_eq_true, beq_iff_eq,
       decide_eq_true_eq] at ground
     exact ground.1.1.1.1.1.1.1
-  have first : (object.bytes.drop 0).take 4 = ToClight.littleEndianBytes 4 0 := by
+  have first : (object.bytes.drop 0).take 4 = Memory.bytesOfNat 4 0 := by
     rw [List.drop_zero, ToClight.StringObject.bytes, ← zero]
     simp only [List.append_assoc]
-    exact List.take_left' (ToClight.littleEndianBytes_length 4 _)
+    exact List.take_left' (Memory.bytesOfNat_length 4 _)
   have within : 0 + 4 ≤ object.bytes.length := by
-    simp only [ToClight.StringObject.bytes, List.length_append, ToClight.littleEndianBytes_length]
+    simp only [ToClight.StringObject.bytes, List.length_append, Memory.bytesOfNat_length]
     omega
   have loaded := Memory.State.load_of_loadBytes (chunk := .int32)
     (readback.loadBytes_sub (skip := 0) (count := 4) within) rfl
@@ -74,7 +74,6 @@ theorem _root_.CertiLean.EmitC.ToClight.StringObject.countAt_of_bytesReadback
   unfold DecRef.CountAt
   refine loaded.trans ?_
   simp only [Memory.decode, Memory.projectBytes_injectBytes,
-    ToClight.littleEndianBytes_eq_bytesOfNat,
     Memory.natOfBytes_bytesOfNat_of_lt 4 0 (by decide)]
   rfl
 
@@ -134,32 +133,34 @@ theorem Closing.Input.emptyInitialWorld (input : Closing.Input) :
   exact nomatch member
 
 /--
-`EntryCountedInitialRuns program function declaration code globals`: the Clight function `function`
-of the checked program `program` refines the impure LCNF body `code` of the declaration
-`declaration` from the initial memory of the program and the empty source heap. The program has an
-initial memory `memory` with a world `GroundValueInitialWorld` of no statics at some source
-addresses `address`, world `allocation` and objects `objects`. Every terminating run of `code`,
-in the model of `EntryCountedRefines` at the arities `globals`, entered with arguments of the
-parameter types of `declaration` bound in the frame `Source.Model.enter` of the source state
-`GroundStatics.initialSourceOf` of that world (which has no object), to `result` in `bodyState`,
-gives, from argument values related to the arguments that are not void and cast to the parameter
-types of `function`, and from every caller frame, a run of the call of `function` in
+`EntryCountedStaticInitialRuns program function declaration code declarations pointers strings
+globals`: the Clight function `function` of the checked program `program` refines the impure LCNF
+body `code` of the declaration `declaration` from the initial memory of the program and the source
+heap of the statics of the table `pointers`. The program has an initial memory `memory` with a
+world `GroundValueInitialWorld` of the declarations `declarations`, the table `pointers` and the
+strings `strings` at some source addresses `address`, world `allocation` and objects `objects`.
+Every terminating run of `code`, in the model of `EntryCountedRefines` at the arities `globals`,
+entered with arguments of the parameter types of `declaration` bound in the frame
+`Source.Model.enter` of the source state `GroundStatics.initialSourceOf` of that world, to `result`
+in `bodyState`, gives, from argument values related to the arguments that are not void and cast to
+the parameter types of `function`, and from every caller frame, a run of the call of `function` in
 `clightModel program (dispatcher program)` from `memory` to the caller's frame with the result in
-the temporary, in a memory with the contents and permissions of the pointer blocks of the empty
-table, related to `Source.Model.leave` of the state in a world extending `allocation`, with the
-result value related to `result`, which has the generated type of the result type of
-`declaration`.
+the temporary, in a memory with the contents and permissions of the pointer blocks of the table,
+related to `Source.Model.leave` of the state in a world extending `allocation`, with the result
+value related to `result`, which has the generated type of the result type of `declaration`.
 
-Its runs are those of `EntryCountedRefines` at that world. The source heap of that world is
-empty, so every heap argument of such a run is an address with no object.
+The source heap of that world holds the objects of the statics of the table, so an object argument
+of such a run may be the address of a static.
 -/
-def EntryCountedInitialRuns (program : CheckedProgram) (function : Clight.Function)
-    (declaration : Decl .impure) (code : Code .impure)
+def EntryCountedStaticInitialRuns (program : CheckedProgram) (function : Clight.Function)
+    (declaration : Decl .impure) (code : Code .impure) (declarations : List (Decl .impure))
+    (pointers : List (Name × Clight.Ident)) (strings : List (Name × String))
     (globals : GlobalInfo := GlobalInfo.ofDecls [declaration]) : Prop :=
   ∃ memory, Global.initialMemory program.input = some memory ∧
     ∃ (address : Name → SourceAddress) (allocation : BlockAllocation)
       (objects : SourceAddress → CertiLean.Runtime.HeapObject),
-      GroundValueInitialWorld program [] [] [] memory address allocation objects ∧
+      GroundValueInitialWorld program declarations pointers strings memory address allocation
+        objects ∧
       ∀ arguments entryState result bodyState,
         ParametersTyped declaration.params.toList arguments →
         bindParams
@@ -186,13 +187,39 @@ def EntryCountedInitialRuns (program : CheckedProgram) (function : Clight.Functi
           ArgumentsCasted program (dispatcher program) memory
             (function.parameters.map Prod.snd) argumentValues →
           ClightCallReturns program (dispatcher program) dispatcherIds
-              ((GroundStatics.mk [] address).PointerBlock program.input)
-              ((GroundStatics.mk [] address).PointerBlock program.input) function argumentValues
-              caller callerLocals callerTemps continuation temporary memory allocation
-              (GeneratedValueType · declaration.type)
+              ((GroundStatics.mk pointers address).PointerBlock program.input)
+              ((GroundStatics.mk pointers address).PointerBlock program.input) function
+              argumentValues caller callerLocals callerTemps continuation temporary memory
+              allocation (GeneratedValueType · declaration.type)
               (Source.Model.leave
                 (GroundStatics.initialSourceOf allocation.sourceNext objects) bodyState)
               result
+
+/--
+`EntryCountedInitialRuns program function declaration code globals`: the Clight function `function`
+of the checked program `program` refines the impure LCNF body `code` of the declaration
+`declaration` from the initial memory of the program and the empty source heap. The program has an
+initial memory `memory` with a world `GroundValueInitialWorld` of no statics at some source
+addresses `address`, world `allocation` and objects `objects`. Every terminating run of `code`,
+in the model of `EntryCountedRefines` at the arities `globals`, entered with arguments of the
+parameter types of `declaration` bound in the frame `Source.Model.enter` of the source state
+`GroundStatics.initialSourceOf` of that world (which has no object), to `result` in `bodyState`,
+gives, from argument values related to the arguments that are not void and cast to the parameter
+types of `function`, and from every caller frame, a run of the call of `function` in
+`clightModel program (dispatcher program)` from `memory` to the caller's frame with the result in
+the temporary, in a memory with the contents and permissions of the pointer blocks of the empty
+table, related to `Source.Model.leave` of the state in a world extending `allocation`, with the
+result value related to `result`, which has the generated type of the result type of
+`declaration`.
+
+Its runs are those of `EntryCountedRefines` at that world. The source heap of that world is
+empty, so every heap argument of such a run is an address with no object. It is
+`EntryCountedStaticInitialRuns` at the empty table of statics.
+-/
+abbrev EntryCountedInitialRuns (program : CheckedProgram) (function : Clight.Function)
+    (declaration : Decl .impure) (code : Code .impure)
+    (globals : GlobalInfo := GlobalInfo.ofDecls [declaration]) : Prop :=
+  EntryCountedStaticInitialRuns program function declaration code [] [] [] globals
 
 /-- **A counted claim holds from the initial memory and the empty source heap.** From a world of
 no statics at the initial memory of the program, `EntryCountedRefines` at any headroom gives
@@ -273,34 +300,30 @@ theorem GroundValueInitialWorld.allocationStateRelation_ids {program : CheckedPr
   world.2.2.2.2.1.withIds projectionIds
 
 /--
-`ModuleEntryCountedInitialRunsWith program runtime projectionIds globals P function declaration
-code`: the module form of `EntryCountedInitialRuns`. The Clight function `function` of the checked
-program `program` refines the impure LCNF body `code` of the declaration `declaration`, with the
-calls of the module `P` closed at the arities `globals` (`Primitives.closeCallsAt globals P`, as in
-`ModuleEntryCountedRefinesWith`), from the initial memory of the program and the empty source heap.
-The program has an initial memory `memory` with a world `GroundValueInitialWorld` of no statics at
-some source addresses `address`, world `allocation` and objects `objects`. Every terminating run
-of `code` entered with arguments of the parameter types of `declaration` bound in the frame
-`Source.Model.enter` of the source state `GroundStatics.initialSourceOf` of that world, to `result`
-in `bodyState`, gives, from argument values related to the arguments that are not void and cast to
-the parameter types of `function`, and from every caller frame, a run of the call of `function` in
-`clightModel program runtime` from `memory` to the caller's frame with the result in the temporary,
-in a memory with the contents and permissions of the pointer blocks of the empty table, related at
-`projectionIds` to `Source.Model.leave` of the state in a world extending `allocation`, with the
-result value related to `result`, which has the generated type of the result type of
-`declaration`.
+`ModuleEntryCountedStaticInitialRunsWith program runtime projectionIds globals P function
+declaration code declarations pointers strings`: the module form of
+`EntryCountedStaticInitialRuns`. The program has an initial memory `memory` with a world
+`GroundValueInitialWorld` of the declarations `declarations`, the table `pointers` and the strings
+`strings`; every terminating run of `code` in the model with the calls of the module `P` closed at
+the arities `globals`, entered with arguments of the parameter types bound in the frame of the
+source state of that world, gives, from related argument values cast to the parameter types of
+`function` and from every caller frame, a run of the call of `function` in
+`clightModel program runtime` from `memory`, related at `projectionIds` to the state after the
+body in a world extending that of the statics, with the result related.
 
-Its runs are those of `ModuleEntryCountedRefinesWith` at that world. The source heap of that world
-is empty, so every heap argument of such a run is an address with no object.
+Its runs are those of `ModuleEntryCountedRefinesWith` at that world. At the empty table it is
+`ModuleEntryCountedInitialRunsWith` (`moduleEntryCountedStaticInitialRunsWith_nil`).
 -/
-def ModuleEntryCountedInitialRunsWith (program : CheckedProgram)
+def ModuleEntryCountedStaticInitialRunsWith (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
     (globals : GlobalInfo) (P : List (Decl .impure)) (function : Clight.Function)
-    (declaration : Decl .impure) (code : Code .impure) : Prop :=
+    (declaration : Decl .impure) (code : Code .impure) (declarations : List (Decl .impure))
+    (pointers : List (Name × Clight.Ident)) (strings : List (Name × String)) : Prop :=
   ∃ memory, Global.initialMemory program.input = some memory ∧
     ∃ (address : Name → SourceAddress) (allocation : BlockAllocation)
       (objects : SourceAddress → CertiLean.Runtime.HeapObject),
-      GroundValueInitialWorld program [] [] [] memory address allocation objects ∧
+      GroundValueInitialWorld program declarations pointers strings memory address allocation
+        objects ∧
       ∀ arguments entryState result bodyState,
         ParametersTyped declaration.params.toList arguments →
         bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCallsAt globals P))
@@ -319,13 +342,42 @@ def ModuleEntryCountedInitialRunsWith (program : CheckedProgram)
           ArgumentsCasted program runtime memory (function.parameters.map Prod.snd)
             argumentValues →
           ClightCallReturns program runtime projectionIds
-              ((GroundStatics.mk [] address).PointerBlock program.input)
-              ((GroundStatics.mk [] address).PointerBlock program.input) function argumentValues
-              caller callerLocals callerTemps continuation temporary memory allocation
-              (GeneratedValueType · declaration.type)
+              ((GroundStatics.mk pointers address).PointerBlock program.input)
+              ((GroundStatics.mk pointers address).PointerBlock program.input) function
+              argumentValues caller callerLocals callerTemps continuation temporary memory
+              allocation (GeneratedValueType · declaration.type)
               (Source.Model.leave
                 (GroundStatics.initialSourceOf allocation.sourceNext objects) bodyState)
               result
+
+/--
+`ModuleEntryCountedInitialRunsWith program runtime projectionIds globals P function declaration
+code`: the module form of `EntryCountedInitialRuns`. The Clight function `function` of the checked
+program `program` refines the impure LCNF body `code` of the declaration `declaration`, with the
+calls of the module `P` closed at the arities `globals` (`Primitives.closeCallsAt globals P`, as in
+`ModuleEntryCountedRefinesWith`), from the initial memory of the program and the empty source heap.
+The program has an initial memory `memory` with a world `GroundValueInitialWorld` of no statics at
+some source addresses `address`, world `allocation` and objects `objects`. Every terminating run
+of `code` entered with arguments of the parameter types of `declaration` bound in the frame
+`Source.Model.enter` of the source state `GroundStatics.initialSourceOf` of that world, to `result`
+in `bodyState`, gives, from argument values related to the arguments that are not void and cast to
+the parameter types of `function`, and from every caller frame, a run of the call of `function` in
+`clightModel program runtime` from `memory` to the caller's frame with the result in the temporary,
+in a memory with the contents and permissions of the pointer blocks of the empty table, related at
+`projectionIds` to `Source.Model.leave` of the state in a world extending `allocation`, with the
+result value related to `result`, which has the generated type of the result type of
+`declaration`.
+
+Its runs are those of `ModuleEntryCountedRefinesWith` at that world. The source heap of that world
+is empty, so every heap argument of such a run is an address with no object. It is
+`ModuleEntryCountedStaticInitialRunsWith` at the empty table of statics.
+-/
+abbrev ModuleEntryCountedInitialRunsWith (program : CheckedProgram)
+    (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
+    (globals : GlobalInfo) (P : List (Decl .impure)) (function : Clight.Function)
+    (declaration : Decl .impure) (code : Code .impure) : Prop :=
+  ModuleEntryCountedStaticInitialRunsWith program runtime projectionIds globals P function
+    declaration code [] [] []
 
 /-- **A module counted claim holds from the initial memory and the empty source heap.** From a
 world of no statics at the initial memory of the program, `ModuleEntryCountedRefinesWith` at any

@@ -12,7 +12,7 @@ import CertiLean.ToClight.ObjectSizes
 /-!
 # Ground constants in the initial memory of a certified program
 
-A data-only simple ground declaration `x` of Lean 4.35 is printed as static objects: strings
+A data-only simple ground declaration `x` of Lean 4.37 is printed as static objects: strings
 (`lean_string_object`), constructors (`lean_ctor_object`) whose object fields are boxed
 scalars `lean_box(n)` or addresses `&l_y_value` of other statics, and arrays
 (`lean_array_object`) whose elements are such words, closures (`lean_closure_object`) whose fixed
@@ -56,7 +56,8 @@ translation unit itself. What is not proved here: that the value `groundValue?` 
 value of the Lean term `x`. That is the meaning of Lean's `SimpleGroundExpr` of `x`
 (`detectSimpleGround`, the layout of `ctorLayoutExt`), which the transparent emitter prints
 (`Direct.groundValueItems`, checked against Lean's `EmitC` by `check_bridge`); the tests in
-`CertiLeanTest/Program/Ground.lean` check, on recorded 4.35 output, that the reader gives the
+`CertiLeanTest/Program/Ground.lean` check, on the output that Lean 4.37 records when the tests are
+elaborated, that the reader gives the
 value of the Lean term in that layout. For a type with a `GroundLayout` instance
 (`Program.Ground.Layout`, the specification of that layout), the ground route checks it per
 constant in the kernel (`x.certified.groundLayout : GroundLayout.layout x = V`, by `rfl`).
@@ -65,7 +66,7 @@ constant in the kernel (`x.certified.groundLayout : GroundLayout.layout x = V`, 
 namespace CertiLean.EmitC.ToClight
 
 /--
-A Lean value as the static objects of Lean 4.35 lay it out: a boxed scalar `lean_box(value)`,
+A Lean value as the static objects of Lean 4.37 lay it out: a boxed scalar `lean_box(value)`,
 a string with the literal `data`, a constructor with the tag `tag`, the object fields
 `objects` and the 64-bit words `scalarWords` of its `size_t` fields and scalar area, an array
 with the elements `elements`, or a closure of the C function `function` of arity `arity` with the
@@ -158,7 +159,7 @@ reversed lists of their UTF-8 bytes are. -/
   | _ => rfl
 
 /--
-Whether a string object is a ground string of Lean 4.35: `m_rc = 0`, `m_cs_sz = 0`,
+Whether a string object is a ground string of Lean 4.37: `m_rc = 0`, `m_cs_sz = 0`,
 `m_other = 0`, the string tag of `lean.h`, `m_size` and `m_capacity` the UTF-8 size of the
 literal with its zero, `m_length` the number of its characters, and the end `32 + m_size` of the
 object below `2 ^ 64`.
@@ -482,7 +483,7 @@ open CertiLean.EmitC
 open CertiLean.EmitC.ToClight (GroundValue groundValue? pointerGroundValue?)
 
 /--
-The ground statics of Lean 4.35 in the initial memory of an LP64 complete-program certificate:
+The ground statics of Lean 4.37 in the initial memory of an LP64 complete-program certificate:
 for every list `candidates` of items of the certified translation unit (the items of the unit,
 or those at given indices, `ToClight.mem_of_mem_filterMap_getElem?`) and every static `name`
 whose value `groundValue?` reads from `candidates` (a ground string, a constructor whose
@@ -894,7 +895,7 @@ where
     · exact fieldsRepresent_of_mapM inductionHypothesis objects 24 values words values_eq
 
 /--
-The ground constants of Lean 4.35 in the initial memory of an LP64 complete-program certificate:
+The ground constants of Lean 4.37 in the initial memory of an LP64 complete-program certificate:
 for every list `candidates` of items of the certified translation unit and every pointer global
 `name` (the pointer `l_x` of a simple ground declaration `x`) whose value `pointerGroundValue?`
 reads from `candidates`, the block of `name` holds,

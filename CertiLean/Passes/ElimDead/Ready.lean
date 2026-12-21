@@ -289,7 +289,9 @@ mutual
   Build the inspectable environment-safe certificate for a trace.
 
   Retained joins are rejected here because they are represented recursively by
-  `ClosedCertificate.keepJoin`.
+  `ClosedCertificate.keepJoin`. Erased object-field, machine-word and scalar-byte
+  writes are rejected too, and a let value that `LetValue.checkStateNeutral` does
+  not accept makes the check fail.
   -/
   def DeadCodeTrace.checkEnvSafeCertificate :
       {start finish : UsedLocalDecls} →
@@ -351,6 +353,8 @@ mutual
         return .delete
           (← DeadCodeTrace.checkEnvSafeCertificate hnext)
 
+  /-- Build the environment-safe certificate for the trace of one alternative from the one of its code
+  (`DeadCodeTrace.checkEnvSafeCertificate`), failing when that fails. -/
   def DeadAltTrace.checkEnvSafeCertificate :
       {start finish : UsedLocalDecls} →
         {source target : Alt .impure} →
@@ -363,6 +367,8 @@ mutual
         return .default
           (← DeadCodeTrace.checkEnvSafeCertificate hcode)
 
+  /-- Build the environment-safe certificate for the trace of a list of alternatives, alternative by alternative,
+  failing when one of them fails. -/
   def DeadAltsTrace.checkEnvSafeCertificate :
       {start finish : UsedLocalDecls} →
         {source target : List (Alt .impure)} →

@@ -3,6 +3,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Source.Claim.Retained.Binding
 
+/-!
+# Source runs of bodies that return a projection of an argument
+
+`retainedResult? params images code` computes the image that `code` returns when the parameters
+`params` hold the images `images`, for one shape of body: zero or more `let y := oproj[index] x`,
+the first one projecting a parameter and each later one the local bound just before, each from a
+constructor image that has a field `index`, then `inc y; return y` of the last local, or of a
+parameter when there is no projection. It is `none` for any other body, and when the `inc` is
+neither checked nor persistent and the image is tagged.
+
+`exec_retainedResult`: when `retainedResult? params images code = some (encoding.image b)`, the
+images are buildable at `depth`, the values `args` are an `EndToEnd.InitialLayout` of their trees
+in `state`, and `bindParams` binds `params` to `args` in `Model.enter state` with the result
+`entry`, then `code` has a run from `entry` under `model primitives` with no joins that returns a
+value representing `b` (`Represent.image encoding`) in `Model.leave state bodyState`.
+-/
+
 namespace CertiLean.Source.Claim
 
 open Lean Lean.Compiler.LCNF CertiLean.Runtime

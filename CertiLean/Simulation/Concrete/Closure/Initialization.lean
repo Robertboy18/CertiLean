@@ -11,7 +11,7 @@ import CertiLean.Simulation.Concrete.Layers.Closure
 /-!
 # Closure initialization through the closure runtime layer
 
-For `let x := pap f a₀ … aₙ₋₁` the 4.35 emitter writes
+For `let x := pap f a₀ … aₙ₋₁` the 4.37 emitter writes
 `x = lean_alloc_closure((void*)f, arity, n); lean_closure_set(x, 0, a₀); …;
 lean_closure_set(x, n - 1, aₙ₋₁);`. This module runs that sequence of external calls in every
 runtime that includes `ClosureRuntimeLayer` (in particular in `EndToEnd.Dispatcher.dispatcher`,

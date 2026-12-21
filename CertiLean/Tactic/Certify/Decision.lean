@@ -156,6 +156,9 @@ structure Certified where
   /-- A missing callee of an erased forwarding initializer. The CLI may
   relink to try to discharge the warm premise. This is only a search hint. -/
   publicationHelper? : Option Name := none
+  /-- The constants of other modules that a publication order reads with no ground value in
+  this file. The CLI may relink to try to discharge the warm premise. A search hint as well. -/
+  publicationImports : Array Name := #[]
   /-- The kind of the principal certificate `refines`: `computes` on the call route, the closure
   route and the header route, `total` at a level-(3) header row, `refines` on every other route. -/
   kind : CertificateKind := .refines
@@ -367,6 +370,16 @@ def graftAudited (source base : Environment) (ns : Name) (claims : List Name) :
 
 /-! ## The phases -/
 
+/-- The reason of `kindRejection` for a function `f` with `@[implemented_by target]` and no
+`@[extern]`. Lean's compiler emits no code for `f` (`Lean.Compiler.LCNF.shouldGenerateCode`) and its
+simplifier replaces each call of `f` by a call of `target` on the same arguments
+(`Lean.Compiler.LCNF.Simp.applyImplementedBy?`), so the code that runs for `f` is `target`'s.
+certify's report replaces the rejection by the claims of the end of the chain of `target` when it
+has an entry for it (`CertiLeanCertify.replaceImplemented`). -/
+def replacedReason (f target : Name) : String :=
+  s!"implemented_by {target}: Lean's compiler emits no code for {f} and runs the code of {target} \
+    at each of its calls"
+
 /-- R: why `f` is not a declaration with an impure LCNF body of this module, or `none`. The
 reason of an extern names its header theorem (`Header.headerTheorem?`) only when a module of the
 header table, `Tactic.Header`, states it: `@[header_row]` registers any theorem whose statement
@@ -384,8 +397,7 @@ def kindRejection (f : Name) : CoreM (Option String) := do
   if isExtern env f then
     return some "extern: implemented by an external function"
   if let some target := Compiler.getImplementedBy? env f then
-    return some s!"implemented_by {target}, and no bridge lemma (replacement = definition) \
-      is proved"
+    return some (replacedReason f target)
   if (← getLocalImpureDecl? f).isNone then
     return some "no impure LCNF declaration in this module (noncomputable, a theorem, \
       or not compiled here)"
@@ -432,13 +444,19 @@ is larger is recorded without the chains of the closed terms it reads
 (`recordDeclaration`), and a recording still larger keeps the rejection before K. -/
 def Once.maxDeclarations : Nat := 96
 
+/-- The bound of `Once.maxDeclarations` for a recording that keeps the chains of its closed terms
+and links compiled functions of other modules, whose declarations it also counts: twice as many. -/
+def Once.maxLinkedDeclarations : Nat := 2 * Once.maxDeclarations
+
 /-- R: the recording of the declaration `f` of the current module, after `kindRejection`; a
 recording with a body over certify's size limit is rejected before any `addDecl`
 (`Size.tooLarge?`). When the declaration and the local declarations it uses are more than
 `Once.maxDeclarations`, the recording leaves the chains of the closed terms they read out
 (`EmitC.Resolve.collectUsedDeclsCut`): it declares those closed terms with their once cells and
-initializers, whose definitions the warm claims of the once route do not read. -/
-def recordDeclarationWithRoots (f : Name) (memberRoots : List Name := []) : DecisionM Recording := do
+initializers, whose definitions the warm claims of the once route do not read. A larger `limit`
+keeps the chains of a larger recording (`Once.maxLinkedDeclarations`). -/
+def recordDeclarationWithRoots (f : Name) (memberRoots : List Name := [])
+    (limit : Nat := Once.maxDeclarations) : DecisionM Recording := do
   let requested := ((f :: memberRoots).eraseDups).toArray
   for name in requested do
     unless memberRoots.isEmpty do
@@ -450,7 +468,7 @@ def recordDeclarationWithRoots (f : Name) (memberRoots : List Name := []) : Deci
   -- `recordingFor`, step by step, retaining every explicitly requested root.
   let (used, _) ← inStep "R (record)" "collectUsedDecls" (collectUsedDecls requested)
   let full := requested ++ (used.map (·.name)).filter (!requested.contains ·)
-  let cut := full.size > Once.maxDeclarations
+  let cut := full.size > limit
   let names ← if cut then do
       let (used, _) ← inStep "R (record)" "collectUsedDeclsCut"
         (EmitC.Resolve.collectUsedDeclsCut requested)
@@ -465,8 +483,8 @@ def recordDeclarationWithRoots (f : Name) (memberRoots : List Name := []) : Deci
   return recording
 
 /-- The original entry point, with no explicitly requested members. -/
-def recordDeclaration (f : Name) : DecisionM Recording :=
-  recordDeclarationWithRoots f []
+def recordDeclaration (f : Name) (limit : Nat := Once.maxDeclarations) : DecisionM Recording :=
+  recordDeclarationWithRoots f [] limit
 
 /--
 The recursion limit (`maxRecDepth`) under which `addRecorded` compiles `f.certified.record` for

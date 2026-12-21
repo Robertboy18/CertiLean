@@ -9,7 +9,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # A one-declaration module: `getOr0` on a borrowed `Option UInt32`
 
-`getOr0` is an ordinary Lean definition. Lean 4.35's code generator compiles
+`getOr0` is an ordinary Lean definition. Lean 4.37's code generator compiles
 it while this module is elaborated. The impure LCNF it stores takes the
 argument as a borrowed `tobj`, cases on it, and in the `some` arm projects
 the field and unboxes it:

@@ -30,8 +30,8 @@ instance : GroundLayout Glyph :=
 /-- A `Char` and a byte. -/
 def glyph : Glyph := ⟨'a', 2⟩
 
-/-- A `Fin 5` (the natural number of its value) and a `Nat`. A numeral `(3 : Fin 5)` would not
-be simple ground. -/
+/-- A `Fin 5` (the natural number of its value) and a `Nat`. `⟨3, h⟩` is simple ground, and so is a
+numeral `(3 : Fin 5)`, whose `3 % 5` Lean 4.37's constant folder folds. -/
 def slot : Fin 5 × Nat := (⟨3, by decide⟩, 1)
 
 /-- A list of glyphs, one with a code point above 127. -/

@@ -10,11 +10,11 @@ import CertiLean.ToClight.Scalar
 /-!
 # The `lean.h` object structures as Clight composites
 
-Lean 4.35's `lean.h` declares the object structures that the emitted C names: `lean_object`
-(`lean.h:161-166`), `lean_ctor_object` (:200-203), `lean_array_object` (:206-211),
-`lean_sarray_object` (:214-219), `lean_string_object` (:221-227), `lean_closure_object`
-(:233-239), `lean_ref_object` (:241-244), `lean_thunk_object` (:246-250), `lean_task_imp`
-(:256-266) and `lean_task_object` (:319-324). This module gives each of them as a Clight
+Lean 4.37's `lean.h` declares the object structures that the emitted C names: `lean_object`
+(`lean.h:179-184`), `lean_ctor_object` (:218-221), `lean_array_object` (:224-229),
+`lean_sarray_object` (:232-237), `lean_string_object` (:239-245), `lean_closure_object`
+(:251-257), `lean_ref_object` (:259-262), `lean_thunk_object` (:264-268), `lean_task_imp`
+(:274-284) and `lean_task_object` (:337-342). This module gives each of them as a Clight
 composite definition (`composites`), with the members, member types and order of `lean.h`:
 
 * a flexible array member `T m[]` is the member `m` of type `T[0]`, as CompCert 3.18's front end
@@ -64,7 +64,7 @@ def structComposite (name : String) (members : List Clight.Member) :
   members := members
   attr := Clight.noAttr
 
-/-- `lean_object` (`lean.h:161-166`): `int m_rc` and the bit fields `m_cs_sz:16`, `m_other:8`, `m_tag:8`. -/
+/-- `lean_object` (`lean.h:179-184`): `int m_rc` and the bit fields `m_cs_sz:16`, `m_other:8`, `m_tag:8`. -/
 def objectComposite : Clight.CompositeDefinition :=
   structComposite identifier "lean_object" [
     .plain (identifier "m_rc") (.int .i32 .signed Clight.noAttr),
@@ -72,13 +72,13 @@ def objectComposite : Clight.CompositeDefinition :=
     .bitfield (identifier "m_other") .i32 .unsigned Clight.noAttr 8 false,
     .bitfield (identifier "m_tag") .i32 .unsigned Clight.noAttr 8 false]
 
-/-- `lean_ctor_object` (`lean.h:200-203`): `m_header` and `lean_object * m_objs[]`. -/
+/-- `lean_ctor_object` (`lean.h:218-221`): `m_header` and `lean_object * m_objs[]`. -/
 def ctorComposite : Clight.CompositeDefinition :=
   structComposite identifier "lean_ctor_object" [
     headerMember identifier,
     flexibleMember identifier "m_objs" (objectPointerType identifier)]
 
-/-- `lean_array_object` (`lean.h:206-211`): `m_header`, `m_size`, `m_capacity`, `m_data[]`. -/
+/-- `lean_array_object` (`lean.h:224-229`): `m_header`, `m_size`, `m_capacity`, `m_data[]`. -/
 def arrayComposite : Clight.CompositeDefinition :=
   structComposite identifier "lean_array_object" [
     headerMember identifier,
@@ -86,7 +86,7 @@ def arrayComposite : Clight.CompositeDefinition :=
     .plain (identifier "m_capacity") ScalarClight.uint64Type,
     flexibleMember identifier "m_data" (objectPointerType identifier)]
 
-/-- `lean_sarray_object` (`lean.h:214-219`): `m_header`, `m_size`, `m_capacity`, `uint8_t m_data[]`. -/
+/-- `lean_sarray_object` (`lean.h:232-237`): `m_header`, `m_size`, `m_capacity`, `uint8_t m_data[]`. -/
 def sarrayComposite : Clight.CompositeDefinition :=
   structComposite identifier "lean_sarray_object" [
     headerMember identifier,
@@ -95,7 +95,7 @@ def sarrayComposite : Clight.CompositeDefinition :=
     flexibleMember identifier "m_data" (.int .i8 .unsigned Clight.noAttr)]
 
 /--
-`lean_string_object` (`lean.h:221-227`): `m_header`, `m_size`, `m_capacity`, `m_length`,
+`lean_string_object` (`lean.h:239-245`): `m_header`, `m_size`, `m_capacity`, `m_length`,
 `char m_data[]`.
 -/
 def stringComposite : Clight.CompositeDefinition :=
@@ -107,7 +107,7 @@ def stringComposite : Clight.CompositeDefinition :=
     flexibleMember identifier "m_data" (.int .i8 .signed Clight.noAttr)]
 
 /--
-`lean_closure_object` (`lean.h:233-239`): `m_header`, `void * m_fun`, `uint16_t m_arity`,
+`lean_closure_object` (`lean.h:251-257`): `m_header`, `void * m_fun`, `uint16_t m_arity`,
 `uint16_t m_num_fixed`, `lean_object * m_objs[]`.
 -/
 def closureComposite : Clight.CompositeDefinition :=
@@ -118,13 +118,13 @@ def closureComposite : Clight.CompositeDefinition :=
     .plain (identifier "m_num_fixed") (.int .i16 .unsigned Clight.noAttr),
     flexibleMember identifier "m_objs" (objectPointerType identifier)]
 
-/-- `lean_ref_object` (`lean.h:241-244`): `m_header` and `lean_object * m_value`. -/
+/-- `lean_ref_object` (`lean.h:259-262`): `m_header` and `lean_object * m_value`. -/
 def refComposite : Clight.CompositeDefinition :=
   structComposite identifier "lean_ref_object" [
     headerMember identifier,
     .plain (identifier "m_value") (objectPointerType identifier)]
 
-/-- `lean_thunk_object` (`lean.h:246-250`): `m_header`, `m_value`, `m_closure`. -/
+/-- `lean_thunk_object` (`lean.h:264-268`): `m_header`, `m_value`, `m_closure`. -/
 def thunkComposite : Clight.CompositeDefinition :=
   structComposite identifier "lean_thunk_object" [
     headerMember identifier,
@@ -132,7 +132,7 @@ def thunkComposite : Clight.CompositeDefinition :=
     .plain (identifier "m_closure") (objectPointerType identifier)]
 
 /--
-`lean_task_imp` (`lean.h:256-266`): `m_closure`, the `struct lean_task *` members `m_head_dep`
+`lean_task_imp` (`lean.h:274-284`): `m_closure`, the `struct lean_task *` members `m_head_dep`
 and `m_next_dep`, `unsigned m_prio` and the `uint8_t` members `m_canceled`, `m_keep_alive`,
 `m_deleted`.
 -/
@@ -148,7 +148,7 @@ def taskImplementationComposite : Clight.CompositeDefinition :=
     .plain (identifier "m_keep_alive") (.int .i8 .unsigned Clight.noAttr),
     .plain (identifier "m_deleted") (.int .i8 .unsigned Clight.noAttr)]
 
-/-- `lean_task_object` (`struct lean_task`, `lean.h:319-324`): `m_header`, `m_value`, `m_imp`. -/
+/-- `lean_task_object` (`struct lean_task`, `lean.h:337-342`): `m_header`, `m_value`, `m_imp`. -/
 def taskComposite : Clight.CompositeDefinition :=
   structComposite identifier "lean_task_object" [
     headerMember identifier,

@@ -511,7 +511,7 @@ def Expr.typeOf : Expr → CType
 private def toDigit (value : Nat) : String :=
   String.singleton value.digitChar
 
-/-- The exact string-literal escaping algorithm in Lean 4.35.0 `LCNF.EmitC`. -/
+/-- The exact string-literal escaping algorithm in Lean 4.37.0 `LCNF.EmitC`. -/
 def quoteString (value : String) : String :=
   let quoted := value.foldl
     (fun quoted character =>
@@ -555,7 +555,7 @@ def Expr.render : Expr → String
 
 /--
 The punctuation of a brace-enclosed initializer list other than the `{a, b}` of
-`Initializer.list`. Lean 4.35's `emitGroundDecl` prints both for the static object
+`Initializer.list`. Lean 4.37's `emitGroundDecl` prints both for the static object
 literals of simple ground declarations.
 -/
 inductive ListLayout where
@@ -689,19 +689,18 @@ inductive HeaderFunction where
   | objectTagNat
   deriving Repr, DecidableEq
 
+/-- The C name of a `lean.h` function: `lean_obj_tag_nat` for `objectTagNat`. -/
 def HeaderFunction.symbol : HeaderFunction → String
   | .objectTagNat => "lean_obj_tag_nat"
 
+/-- The `lean.h` function named `name`, found by comparing UTF-8 bytes: `objectTagNat` for `lean_obj_tag_nat`, and
+`none` for any other name. -/
 def HeaderFunction.lookup (name : String) : Option HeaderFunction :=
   if Utf8.bytes name = utf8_bytes% "lean_obj_tag_nat" then some .objectTagNat else none
 
-theorem HeaderFunction.lookup_eq_some {name : String} {row : HeaderFunction} :
-    lookup name = some row ↔ name = row.symbol := by
-  cases row
-  have literal : (utf8_bytes% "lean_obj_tag_nat") = Utf8.bytes "lean_obj_tag_nat" := by decide +kernel
-  simp [lookup, literal, Utf8.bytes_inj, symbol]
-
-/-- `fromHeader` records the visible definition of a function prototype with no printed storage class. -/
+/-- The linkage of a top-level C item, printed by `Linkage.render`: no specifier (`plain`), `static` (`internal`),
+`LEAN_EXPORT` (`exported`) or `extern` (`external`). `fromHeader` records the visible definition of a function prototype
+with no printed storage class. -/
 inductive Linkage where
   | plain
   | internal
@@ -741,7 +740,7 @@ end ByteComparisons
 
 /--
 Whether a function declaration is a prototype. It is not exactly when it has no parameter and
-the empty clause `()` (`EmptyParameterStyle.unspecified`), as Lean 4.35's EmitC prints
+the empty clause `()` (`EmptyParameterStyle.unspecified`), as Lean 4.37's EmitC prints
 `void lean_initialize();` and `void lean_initialize_runtime_module();` (`emitInitFn`) and the
 declaration of a function all of whose parameters it omits (`emitFnDeclAux`).
 -/
@@ -849,6 +848,10 @@ private theorem Statement.renderCodeDeclarations_tail_size_le
 
 mutual
 
+  /-- The C text of a statement. A `codeBlock` prints its leading automatic declarations without initializer on one
+  line after the `{` and a newline; a `compact` conditional prints `if(c)` with no newline before either branch, a
+  `code` conditional prints `if (c)` and `else` each followed by a newline; a `sequence` prints its statements without
+  braces; a `label` prints `name:` and a newline before its body. -/
   def Statement.render : Statement → String
     | .skip =>
         ";\n"
@@ -896,6 +899,7 @@ mutual
       | simpa [Nat.add_comm] using Nat.lt_succ_of_le
           (Statement.renderCodeDeclarations_tail_size_le body)
 
+  /-- The C text of a list of statements: the concatenation of their renderings. -/
   def Statement.renderAll : List Statement → String
     | [] => ""
     | statement :: statements =>
@@ -903,6 +907,8 @@ mutual
 
   termination_by statements => sizeOf statements
 
+  /-- The C text of the arms of a `switch`: each arm prints `case n:` (or `default: ` for `none`) and a newline,
+  followed by its rendered body statements. -/
   def Statement.renderArms :
       List (Option Nat × List Statement) → String
     | [] =>
@@ -1020,8 +1026,8 @@ after an equals sign if there is one, a semicolon and a newline. -/
   rw [Statement.render.eq_4]
   rfl
 
-/-- The linkage prefix of a top-level C item: empty for `plain`, else `static`, `LEAN_EXPORT` or `extern` followed by a
-space. -/
+/-- The linkage prefix of a top-level C item: empty for `plain` and `fromHeader`, else `static`, `LEAN_EXPORT` or
+`extern` followed by a space. -/
 def Linkage.render : Linkage → String
   | .plain => ""
   | .fromHeader _ => ""
@@ -1029,6 +1035,7 @@ def Linkage.render : Linkage → String
   | .exported => "LEAN_EXPORT "
   | .external => "extern "
 
+/-- The linkage `afterHeader name` of an unadorned prototype renders as the empty prefix, for every `name`. -/
 @[simp] theorem Linkage.afterHeader_render (name : String) : (afterHeader name).render = "" := by
   unfold afterHeader
   split <;> rfl
@@ -1063,6 +1070,10 @@ def GlobalDefinition.render (definition : GlobalDefinition) : String :=
 
 mutual
 
+  /-- The C text of a top-level item: `#include <header>` and a newline; for a conditional, `#if condition`, the then
+  items, `#else` and the else items when there are else items, and `#endif`, each directive on its own line;
+  `#pragma body` and a newline; or the rendering of the function declaration, function definition or global
+  definition. -/
   def ExternalItem.render : ExternalItem → String
     | .include header =>
         "#include <" ++ header ++ ">\n"
@@ -1091,6 +1102,7 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- The C text of a list of top-level items: the concatenation of their renderings. -/
   def ExternalItem.renderAll : List ExternalItem → String
     | [] => ""
     | item :: items =>

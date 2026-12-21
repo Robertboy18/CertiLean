@@ -16,7 +16,7 @@ declaration and the operating-system `main`, which initializes the runtime and
 this module (`initialize_certiLean_CertiLean_EndToEnd_ExitSeven_Source`),
 runs `_lean_main` and returns its `UInt32` result as the exit code.
 
-Lean 4.35's code generator compiles `pure 7` to two impure declarations:
+Lean 4.37's code generator compiles `pure 7` to two impure declarations:
 
 * `main._boxed_const_1`, the closed constant `box 7 : UInt32`; it has no
   parameters, so the module initializer computes and stores it;

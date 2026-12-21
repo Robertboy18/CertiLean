@@ -81,8 +81,8 @@ inductive ConcreteScalarCaseValueRelation
 The odd pointer-sized word used by the pinned `lean_box` definition.
 
 Writing the encoding over naturals keeps the source invariant independent of
-the target word size. The concrete object-value relation below records the
-separate no-wrap condition for a 32-bit target.
+the target word size. `LeanObjectTagClight.taggedScalarObjectValue` takes this
+word modulo 2^64 as the 64-bit model value of a boxed scalar.
 -/
 def taggedObjectWord (payload : Nat) : Nat :=
   2 * payload + 1
@@ -131,6 +131,10 @@ inductive ConcreteCaseTagRelation
         (model.longValue value)
         (.long .unsigned Clight.noAttr)
 
+/--
+A related scalar case value whose source case tag (`Runtime.Value.caseTag?`) is `sourceTag` gives
+the case-tag relation of `sourceTag` at the same Clight value and type.
+-/
 theorem ConcreteScalarCaseValueRelation.tagRelation
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
@@ -173,6 +177,10 @@ theorem ConcreteScalarCaseValueRelation.tagRelation
       cases Option.some.inj htag
       exact .usize64 value hwidth
 
+/--
+A tag `sourceTag < 2 ^ 32` is related to the 32-bit integer `UInt32.ofNat sourceTag` at
+`leanObjTagResultType`, the `unsigned` result type of `lean_obj_tag`.
+-/
 theorem ConcreteCaseTagRelation.ofObjectTagValue
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}

@@ -22,9 +22,9 @@ import CertiLean.EndToEnd.Closing.ClosureSharedReached
 import CertiLean.EndToEnd.Closing.ClosureSharedRelease
 import CertiLean.EndToEnd.Closing.CoalesceRC
 import CertiLean.EndToEnd.Closing.ClosureStaticReached
-import CertiLean.EndToEnd.Closing.ClosureNoCalls
 import CertiLean.EndToEnd.Closing.ClosureTailsCall
 import CertiLean.EndToEnd.Closing.ClosureTailsHeader
+import CertiLean.EndToEnd.Closing.ClosureTailsRoom
 import CertiLean.EndToEnd.Closing.ClosureWordCalls
 import CertiLean.EndToEnd.Closing.CoveredWarm
 import CertiLean.EndToEnd.Closing.ImportCall
@@ -59,9 +59,6 @@ import CertiLean.EndToEnd.Closing.CountedModuleMembers
 import CertiLean.EndToEnd.Closing.CountedStaticInitial
 import CertiLean.EndToEnd.EmptyByte
 import CertiLean.EndToEnd.EntryCheck.CallSteps
-import CertiLean.EndToEnd.Evaluation.ByteIndexLiteralArms
-import CertiLean.EndToEnd.Evaluation.WordInitializer
-import CertiLean.EndToEnd.Evaluation.WordLetRelation
 import CertiLean.EndToEnd.Examples.IdentityFile
 import CertiLean.EndToEnd.ExitSeven.Exit
 import CertiLean.EndToEnd.FieldOf.Call
@@ -80,7 +77,6 @@ import CertiLean.Passes.Boxing.Checker
 import CertiLean.Passes.Boxing.Pass
 import CertiLean.Passes.CoalesceRC
 import CertiLean.Passes.CoalesceRC.Release
-import CertiLean.Passes.ElimDead.ObjectReadiness
 import CertiLean.Runtime.Contract.ArrayEmpty
 import CertiLean.Runtime.Contract.ArrayPop
 import CertiLean.Runtime.Contract.ArrayPush
@@ -88,8 +84,6 @@ import CertiLean.Runtime.Contract.ArrayPushCopy
 import CertiLean.Runtime.Contract.ArraySwap
 import CertiLean.Runtime.Contract.ArraySwapIfInBounds
 import CertiLean.Runtime.Contract.BigResults
-import CertiLean.Runtime.Contract.BoxBigResults
-import CertiLean.Runtime.Contract.BoxDropsModule
 import CertiLean.Runtime.Contract.ByteArray
 import CertiLean.Runtime.Contract.ByteArrayPush
 import CertiLean.Runtime.Contract.CalleeProfile
@@ -255,8 +249,6 @@ import CertiLean.Tactic.Body.ClosureProfile
 import CertiLean.Tactic.Certify.ArrayCall
 import CertiLean.Tactic.Certify.ArrayCallLet
 import CertiLean.Tactic.Certify.ArrayPersistent.Atomic
-import CertiLean.Tactic.Certify.ArrayPersistent.EmptyImage
-import CertiLean.Tactic.Certify.ArrayPersistent.PushPublish
 import CertiLean.Tactic.Certify.PushPublication
 import CertiLean.EndToEnd.Closing.Pack.StaticImage
 import CertiLean.Tactic.Certify.ArraySizeReady
@@ -314,7 +306,6 @@ import CertiLean.Tactic.Ownership.Search
 import CertiLean.Tactic.Readback.CertiLeanEq
 import CertiLean.Simulation.Concrete.Body.TaggedRunCases
 import CertiLean.Simulation.Concrete.Body.ImageEntryReady
-import CertiLean.EndToEnd.Closing.JoinReadPrefix
 import CertiLean.EndToEnd.Closing.ClosureWrapper
 import CertiLean.EndToEnd.Closing.TaggedInputs
 import CertiLean.Runtime.RefCount.Retain

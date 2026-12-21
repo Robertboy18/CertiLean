@@ -326,11 +326,11 @@ theorem checkResetBlockAt_ready
                   (bif resetCalls then ScalarSetChain.strip z.fvarId reuseJoin.value
                     else reuseJoin.value) = .ok [] := by
             cases resetCalls with
-            | false => exact emitsNoJoins_sound joins
+            | false => exact JoinBodyReady.joinFreeArm_sound joins
             | true =>
                 exact (ScalarSetChain.emitJoinPoints_eq
                   (ScalarSetChain.strip_chain z.fvarId reuseJoin.value)).symm.trans
-                    (emitsNoJoins_sound joins)
+                    (JoinBodyReady.joinFreeArm_sound joins)
           have bodyReady :
               CoveredJoinsReadyWith certified program runtime projectionIds primitives
                 directContext returnType caller signatures frame finalHeadroom resetCalls
@@ -385,7 +385,7 @@ theorem checkResetBlockAt_ready
                   fun cell read => (entry state held).2.1 fun _ => ⟨cell, read⟩,
                   (entry state held).2.2⟩)
                 (ScalarSetChain.strip_chain z.fvarId reuseJoin.value)
-                (.inr (emitsNoJoins_sound joins)) bodyReady
+                (.inr (JoinBodyReady.joinFreeArm_sound joins)) bodyReady
             · have deleteRoom : finalHeadroom + (budget - masked.length) =
                   finalHeadroom + (budget - sw.masked.length - cost) + cost := by
                 have := of_decide_eq_true within
@@ -410,7 +410,7 @@ theorem checkResetBlockAt_ready
                   fun cell read => (entry state held).2.1 fun _ => ⟨cell, read⟩,
                   (entry state held).2.2⟩)
                 (ScalarSetChain.strip_chain z.fvarId reuseJoin.value)
-                (.inr (emitsNoJoins_sound joins)) bodyReady deleteReady
+                (.inr (JoinBodyReady.joinFreeArm_sound joins)) bodyReady deleteReady
         · cases checked
       · cases checked
     · cases checked
@@ -559,12 +559,12 @@ theorem checkResetDecisionBlockAt_sound
       · intro live room body leaf bodyTyped
         refine checkHeldReuseLeaf_sound (fun {param rest tail} checked tailTyped => ?_) leaf bodyTyped
         simp only [Bool.and_eq_true] at checked
-        exact ⟨emitsNoJoins_sound checked.1, checkCoveredBody_sound includes decrementRefinement
+        exact ⟨JoinBodyReady.joinFreeArm_sound checked.1, checkCoveredBody_sound includes decrementRefinement
           incrementHeader decrementHeader lets literals constructors calls finalHeadroom
           ((ScalarSetChain.strip_chain param tail).codeReady_tail tailTyped) checked.2⟩
       · intro live room body checked bodyTyped
         simp only [Bool.and_eq_true] at checked
-        exact ⟨emitsNoJoins_sound checked.1, checkCoveredBody_sound includes decrementRefinement
+        exact ⟨JoinBodyReady.joinFreeArm_sound checked.1, checkCoveredBody_sound includes decrementRefinement
           incrementHeader decrementHeader lets literals constructors calls finalHeadroom bodyTyped
           checked.2⟩
   · cases checked
@@ -622,7 +622,7 @@ theorem checkResetArmsBlockAt_sound
           (.covered (checkCoveredBody_sound includes decrementRefinement incrementHeader
             decrementHeader lets literals constructors calls finalHeadroom
             bodyReady.joinPoint_next.joinPoint_body body))
-          (emitsNoJoins_sound joins) fun _ held => ⟨held, trivial⟩⟩)
+          (JoinBodyReady.joinFreeArm_sound joins) fun _ held => ⟨held, trivial⟩⟩)
   · cases checked
 
 /-- `checkResetArmsBlockAt_sound` at `boxes = false`: a reset block that passes
@@ -829,7 +829,7 @@ theorem checkResetNested_sound
               .cases (extra := fun _ => True)
                 (.covered (checkCoveredBody_sound includes decrementRefinement incrementHeader
                     decrementHeader lets literals constructors calls finalHeadroom valueReady body))
-                (emitsNoJoins_sound joins) fun _ held => ⟨held, trivial⟩
+                (JoinBodyReady.joinFreeArm_sound joins) fun _ held => ⟨held, trivial⟩
             rw [spent]
             exact .resetNested (shapes := shapes) (boxedLocals := sw.masked ++ owned)
               (owned := owned) (indices := indices) (layouts := layouts)
@@ -1091,11 +1091,11 @@ theorem checkResetHolderWith_sound {scalar : Bool}
                         (bif scalar then ScalarSetChain.strip z.fvarId reuseJoin.value
                           else reuseJoin.value) = .ok [] := by
                   cases scalar with
-                  | false => exact emitsNoJoins_sound joins
+                  | false => exact JoinBodyReady.joinFreeArm_sound joins
                   | true =>
                       exact (ScalarSetChain.emitJoinPoints_eq
                         (ScalarSetChain.strip_chain z.fvarId reuseJoin.value)).symm.trans
-                          (emitsNoJoins_sound joins)
+                          (JoinBodyReady.joinFreeArm_sound joins)
                 have bodyReady :
                     CoveredJoinsReadyWith certified program runtime projectionIds primitives
                       directContext returnType caller signatures frame finalHeadroom true
@@ -1208,7 +1208,7 @@ theorem checkResetHolderWith_sound {scalar : Bool}
                     (names_ne_of_all innerZOk) innerReuseFresh (names_ne_of_all innerOwnedAllocOk)
                     innerRestKept (by rw [same] at stepsReady; exact stepsReady) literals.2.1 entry
                     (ScalarSetChain.strip_chain z.fvarId reuseJoin.value)
-                    (.inr (emitsNoJoins_sound joins)) (by rw [same] at bodyReady; exact bodyReady)
+                    (.inr (JoinBodyReady.joinFreeArm_sound joins)) (by rw [same] at bodyReady; exact bodyReady)
               · cases checked
             · cases checked
           · cases checked
@@ -1372,7 +1372,7 @@ theorem checkResetChainWith_sound {scalar : Bool} {budget fuel : Nat} {x : FVarI
     .cases (extra := fun _ => True)
       (.covered (checkCoveredBody_sound includes decrementRefinement incrementHeader
         decrementHeader lets literals constructors calls finalHeadroom valueReady bodyOk))
-      (emitsNoJoins_sound joins) fun _ held => ⟨held, trivial⟩
+      (JoinBodyReady.joinFreeArm_sound joins) fun _ held => ⟨held, trivial⟩
   have spent : finalHeadroom + budget =
       finalHeadroom + (budget - sw.masked.length - innerTotal) + innerTotal +
         sw.masked.length := by
@@ -1640,7 +1640,7 @@ theorem CoveredJoinsReady.of_checkWithDelete
             exact CoveredJoinsReady.of_checkWithDelete deleteHeader boxFacts implies codeReady
               (armsChecked alternative member)
           obtain ⟨⟨⟨ownsDiscriminant, route⟩, objectChecked⟩, armsChecked⟩ := joinsChecked
-          obtain ⟨type, lookup, objectType⟩ := objectTyped_sound objectChecked
+          obtain ⟨type, lookup, objectType⟩ := JoinBodyReady.objectCheck_sound objectChecked
           refine .objectCases lookup objectType (fun state _ held read => ?_)
             (fun isSwitch => by simpa [isSwitch] using route) fun alternative member => ?_
           · cases whole
@@ -1813,7 +1813,7 @@ theorem CoveredJoinsReady.of_checkWithDelete
           exact .cases (extra := fun _ => True)
             (.covered (checkCoveredBody_sound includes decrementRefinement incrementHeader
               decrementHeader lets literals constructors calls finalHeadroom ready leaf))
-            (emitsNoJoins_sound joins) fun state held => ⟨(owns state held).covered, trivial⟩
+            (JoinBodyReady.joinFreeArm_sound joins) fun state held => ⟨(owns state held).covered, trivial⟩
         · have leaf : checkCoveredCases directContext call budget owned shaped (fuel + 1) code =
               true := leaf
           exact .cases (extra := ObjectsTagged directContext)
@@ -1822,7 +1822,7 @@ theorem CoveredJoinsReady.of_checkWithDelete
               (fun _ _ _ _ _ held projection => held.write_projection projection) includes
               decrementRefinement incrementHeader decrementHeader lets literals constructors calls
               finalHeadroom ready leaf)
-            (emitsNoJoins_sound joins) fun state held =>
+            (JoinBodyReady.joinFreeArm_sound joins) fun state held =>
               ⟨(owns state held).covered, (scalars rfl state held).1.tagged⟩
 
 /-- Without deletion the traversal needs no delete-header certificate. -/
@@ -1931,13 +1931,13 @@ example {context : Direct.Context}
   have joins : Direct.emitJoinPoints context (.return x) = .ok [] := by
     simp only [Direct.emitJoinPoints]; rfl
   simp [checkCoveredJoins, checkCoveredJoinsWith, checkCoveredJoinsOn,
-    checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete, emitsNoJoins, joins,
+    checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete, JoinBodyReady.joinFreeArm, joins,
     checkCoveredCases, checkCoveredBody]
 
 /-- A nonpersistent `inc x` before a body `next` that passes `checkCoveredJoins` with one more copy
 of `x` owned passes it within a budget of one more, for every context, call check, budget, layouts,
 owned locals, selected arms, fuel and `next`, through the `inc` clause (its rest may emit join
-points, which the other branch, `emitsNoJoins`, rejects): an instance of the premise `checked` of
+points, which the other branch, `JoinBodyReady.joinFreeArm`, rejects): an instance of the premise `checked` of
 `CoveredJoinsReady.of_check` at an `inc`. -/
 example {context : Direct.Context}
     {call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat)}
@@ -1989,7 +1989,7 @@ example {context : Direct.Context}
     simp only [Direct.emitJoinPoints]; rfl
   simp [checkCoveredJoins, checkCoveredJoinsWith, checkCoveredJoinsOn,
     checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete, List.erase_cons_head,
-    emitsNoJoins, joins, checkCoveredBody]
+    JoinBodyReady.joinFreeArm, joins, checkCoveredBody]
 
 /-- A field read `let y := x.0` of object type, into a local `y` with no field layouts, of the
 owned local `x` before `return x` passes `checkCoveredJoinsOn` with `resetCalls = true` and
@@ -2007,8 +2007,8 @@ example {context : Direct.Context}
       (fuel + 2) (.let ⟨y, `y, type, .oproj 0 x⟩ (.return x)) = true := by
   have joins : Direct.emitJoinPoints context (.return x) = .ok [] := by
     simp only [Direct.emitJoinPoints]; rfl
-  simp [checkCoveredJoinsOn, checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete, objectType, distinct, unclaimed, emitsNoJoins,
-    joins,
+  simp [checkCoveredJoinsOn, checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete, objectType, distinct, unclaimed,
+    JoinBodyReady.joinFreeArm, joins,
     checkCoveredCases, checkCoveredBody]
 
 /-- A nonpersistent single `dec x` with the known object count `2` of the first of two owned
@@ -2027,7 +2027,7 @@ example {context : Direct.Context}
     simp only [Direct.emitJoinPoints]; rfl
   simp [checkCoveredJoins, checkCoveredJoinsWith, checkCoveredJoinsOn,
     checkCoveredJoinsOnAt, checkCoveredJoinsWithDelete, List.erase_cons_head,
-    emitsNoJoins, joins, checkCoveredBody]
+    JoinBodyReady.joinFreeArm, joins, checkCoveredBody]
 
 end Sound
 

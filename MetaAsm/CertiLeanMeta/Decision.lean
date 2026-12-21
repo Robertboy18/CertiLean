@@ -111,10 +111,10 @@ open Lean Elab Meta Tactic
 
 /-- Invoke the ordinary certifier once. Require a Meta entry for that very input
 and audit the conjunction before returning its projection. There is no fallback. -/
-private def proveComplete (p inst : Expr) : TermElabM Expr := do
+private def proveComplete (cfg : Config) (p inst : Expr) : TermElabM Expr := do
   let saved ← saveState
   try
-    let (root, proof, _) ← proveWithRoot p inst
+    let (root, proof, _) ← proveWithRoot cfg p inst
     let ns := root ++ `certified
     let env ← getEnv
     unless env.contains (ns ++ `input) && env.contains (ns ++ `returnsValue) do
@@ -124,8 +124,7 @@ private def proveComplete (p inst : Expr) : TermElabM Expr := do
     let entryType := mkApp2 (mkConst ``MetaAsm.Entry) input args
     let some entry ← synthInstance? entryType
       | do
-        let hint := if certified.verbose.get (← getOptions) then
-          m!"\nRequired instance: {entryType}" else m!""
+        let hint := if cfg.verbose then m!"\nRequired instance: {entryType}" else m!""
         throwError "certified_decide: Clight verified. The x86-64 certificate is missing.\n\
           Supply a MetaAsm.Entry with the C correspondence proof and checked compilation.{hint}"
     let run := mkApp (mkConst (ns ++ `returnsValue)) (mkConst ``Unit.unit)
@@ -140,12 +139,19 @@ private def proveComplete (p inst : Expr) : TermElabM Expr := do
     saved.restore
     throw err
 
-/-- Require both the Clight proof and an assembly certificate supplied by a
-`CertiLean.MetaAsm.Entry` instance for the generated root. -/
-elab "certified_decide" "[" &"complete" "=" &"true" "]" : tactic => do
+/-- `certified_decide +complete`: require both the Clight proof of the kernel route and an
+assembly certificate supplied by a `CertiLean.MetaAsm.Entry` instance for the generated root.
+Without `+complete`, the elaborator of `CertiLean.Tactic.Decide` runs. With it, an error of this
+elaborator is reported as is (`no_fallback`). -/
+@[tactic certifiedDecide, no_fallback] def evalCompleteDecide : Tactic := fun stx => do
+  let cfg ← elabConfig stx[1]
+  unless cfg.complete do throwUnsupportedSyntax
+  if cfg.fast then
+    throwError "certified_decide: `+fast` makes no claim about C code, so `+complete` has no \
+      certificate to extend"
   closeMainGoalUsing `certified_decide fun expectedType _ => do
     let (p, inst) ← goalProposition expectedType
-    proveComplete p inst
+    proveComplete cfg p inst
 
 end CertiLean.Tactic.Decide
 

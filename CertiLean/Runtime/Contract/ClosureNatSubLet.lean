@@ -55,7 +55,7 @@ theorem ClosureOwnedBodyReady.natArithApply_ofCallLet
     {callee : GeneratedCallee program runtime} {paps : List Name}
     {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
     {nats : Name → Option Clight.Function}
-    {owned borrowed : List FVarId} {room : Nat}
+    {owned borrowed : List FVarId}
     {declaration application : LetDecl .impure}
     {next : Code .impure}
     {targets : Name → Option Clight.Function}
@@ -83,7 +83,7 @@ theorem ClosureOwnedBodyReady.natArithApply_ofCallLet
         ∀ {sourceState evaluatedState : Runtime.State} {values : List Runtime.Value}
           {result : Runtime.Value},
           CertiLean.Runtime.OwnedLocalsReady owned borrowed sourceState true →
-          CountsFit room sourceState →
+          CountsFit 0 sourceState →
           SourceStateTyped callee.directContext sourceState →
           EvalArgs (Runtime.model primitives) sourceState call.arguments.toList values →
           Source.closedCall (rt := Runtime.model primitives) P primitives.call
@@ -96,7 +96,6 @@ theorem ClosureOwnedBodyReady.natArithApply_ofCallLet
               evaluatedState result)
     (freshOwned : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
     (freshBorrowed : ∀ other ∈ borrowed, other.name ≠ declaration.fvarId.name)
-    (roomFits : 1 + room < 2 ^ 31)
     (header :
       ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate LP64ClightContext.context
         runtimeHeader arity)
@@ -117,19 +116,18 @@ theorem ClosureOwnedBodyReady.natArithApply_ofCallLet
     (perm : owned.Perm (closure :: consumed ++ rest))
     (fresh : ∀ other ∈ rest, other.name ≠ application.fvarId.name)
     (keeps : CertiLean.Runtime.ApplicationsKeepReadyBig primitives.applyClosure)
-    (rooms : ApplicationsKeepRoom room primitives.applyClosure)
     (nextReady :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-        callee paps (application.fvarId :: rest) [] room next after nats) :
+        callee paps (application.fvarId :: rest) [] next after nats) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-      paps owned borrowed room (.let declaration (.let application next)) after nats :=
+      paps owned borrowed (.let declaration (.let application next)) after nats :=
   .natArithApply call.toCallLetTarget
     (by
       intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
       exact ⟨_, _, call.lowering_setup destination argumentsEmission argumentsLength
         argumentsLowering fresh⟩)
-    notTail variables grows runs freshOwned freshBorrowed roomFits header value_eq size_eq
-    objectType bounded argumentTypes erasedBox (.refl _) arguments_eq perm fresh keeps rooms
+    notTail variables grows runs freshOwned freshBorrowed header value_eq size_eq
+    objectType bounded argumentTypes erasedBox (.refl _) arguments_eq perm fresh keeps
     nextReady
 
 /-- **A checked `Nat.sub` let in front of a closure application is certified.** A
@@ -152,7 +150,7 @@ theorem ClosureOwnedBodyReady.natSubApply_of_check
     {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
     {callee : GeneratedCallee program runtime} {paps : List Name}
     {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
-    {nats : Name → Option Clight.Function} {owned borrowed : List FVarId} {room : Nat}
+    {nats : Name → Option Clight.Function} {owned borrowed : List FVarId}
     {declaration application : LetDecl .impure} {next : Code .impure} {closure : FVarId}
     {values arguments : Array (Arg .impure)} {arity : ClosureApplicationHeaderClight.FixedArity}
     {consumed rest order : List FVarId} {profileHeader : Program.HeaderBoundary}
@@ -164,7 +162,6 @@ theorem ClosureOwnedBodyReady.natSubApply_of_check
     (letType : Direct.ofImpureType declaration.type = .ok Surface.CType.leanObjectPointer)
     (checked : module.checkCall profile P callee index declaration (.let application next) = true)
     (checkedFresh : ClosureContractLetFresh P owned borrowed [] [] [] declaration = true)
-    (roomFits : 1 + room < 2 ^ 31)
     (header :
       ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate LP64ClightContext.context
         runtimeHeader arity)
@@ -185,12 +182,11 @@ theorem ClosureOwnedBodyReady.natSubApply_of_check
     (perm : owned.Perm (closure :: consumed ++ rest))
     (fresh : ∀ other ∈ rest, other.name ≠ application.fvarId.name)
     (keeps : CertiLean.Runtime.ApplicationsKeepReadyBig primitives.applyClosure)
-    (rooms : ApplicationsKeepRoom room primitives.applyClosure)
     (nextReady :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-        callee paps (application.fvarId :: rest) [] room next after nats) :
+        callee paps (application.fvarId :: rest) [] next after nats) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-      paps owned borrowed room (.let declaration (.let application next)) after nats := by
+      paps owned borrowed (.let declaration (.let application next)) after nats := by
   obtain ⟨moduleFree, locals⟩ := ClosureContractLetFresh.sound checkedFresh
   have undeclared : ∀ d ∈ P, d.name ≠ ``Nat.sub := moduleFree _ _ sub_eq
   have notTail := BodyModule.checkCall_isTailCall_eq_false checked
@@ -201,8 +197,8 @@ theorem ClosureOwnedBodyReady.natSubApply_of_check
   refine BodyModule.checkCall_elim checked (fun call _ variables _ => ?_)
     (fun call _ variables _ _ => ?_)
   · refine .natArithApply call.toCallLetTarget ?loweringO notTail variables ?growsO ?runsO
-      freshOwned freshBorrowed roomFits header value_eq size_eq objectType bounded argumentTypes
-      erasedBox order_perm arguments_eq perm fresh keeps rooms nextReady
+      freshOwned freshBorrowed header value_eq size_eq objectType bounded argumentTypes
+      erasedBox order_perm arguments_eq perm fresh keeps nextReady
     case loweringO =>
       intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
       exact ⟨_, _, call.lowering_setup destination argumentsEmission argumentsLength
@@ -226,8 +222,8 @@ theorem ClosureOwnedBodyReady.natSubApply_of_check
           exact Prim.natSub_generatedValueType letType step)
         refines called
   · refine .natArithApply call.toCallLetTarget ?loweringE notTail variables ?growsE ?runsE
-      freshOwned freshBorrowed roomFits header value_eq size_eq objectType bounded argumentTypes
-      erasedBox order_perm arguments_eq perm fresh keeps rooms nextReady
+      freshOwned freshBorrowed header value_eq size_eq objectType bounded argumentTypes
+      erasedBox order_perm arguments_eq perm fresh keeps nextReady
     case loweringE =>
       intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
       obtain rfl : _ = call.surfaceArguments :=

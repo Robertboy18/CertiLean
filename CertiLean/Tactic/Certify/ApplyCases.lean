@@ -190,7 +190,7 @@ the build, the count bound by `decide`, `x` by `sourceProof`) and one
 borrowed or shared local after it; the decrement declarations of the header, `x` owned by
 `memberProof`, the tagged locals owned after it by `decide`, the shared locals empty by
 `Eq.refl`), `ClosureCasesReadyWith.decrementOwnedKnown` for one `dec x 1 c false (some n)` (the
-same, and the bound on `n` by `decide`), checked by the kernel; all at room `0`. -/
+same, and the bound on `n` by `decide`), checked by the kernel. -/
 def casesStepsReady (casesParameters : Array Expr)
     (program certificate built owned borrowed tagged shared keeps keepsUnreached : Expr)
     (steps : Array ClosureStep)
@@ -219,7 +219,6 @@ def casesStepsReady (casesParameters : Array Expr)
       state := (← mkAppM ``List.cons #[result, rest], nilE, nilE)
     | _ => throwError "counted: a step in front of a closure application read by cases that \
         is no projection, increment, release or closure application"
-  let roomE := mkNatLit 0
   let mut proof ← nextReady state.1 state.2.1 state.2.2
   for (step, (ownedE, borrowedE, sharedE)) in (steps.zip states).reverse do
     match step with
@@ -235,7 +234,7 @@ def casesStepsReady (casesParameters : Array Expr)
           (← Body.kernelWhnf value).getAppFnArgs
         | throwError "counted: the value of {declaration} is not a projection"
       proof ← letReady ``ClosureCasesReadyWith.projection casesParameters
-        #[ownedE, borrowedE, roomE, tagged, sharedE, declaration, next, fieldIndex,
+        #[ownedE, borrowedE, tagged, sharedE, declaration, next, fieldIndex,
           objectId]
         #[← `(rfl),
           ← `(Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate.ofProgram
@@ -253,31 +252,31 @@ def casesStepsReady (casesParameters : Array Expr)
       let objects ← Body.kernelWhnf objects
       if objects.isAppOfArity ``Option.some 2 then
         proof ← letReady ``ClosureCasesReadyWith.decrementOwnedKnown casesParameters
-          #[ownedE, borrowedE, roomE, tagged, sharedE, objectId, check,
+          #[ownedE, borrowedE, tagged, sharedE, objectId, check,
             objects.appArg!, next]
           terms #[mkDecideProof, member, mkDecideProof, reflOfEquation] proof
       else
         unless objects.isAppOf ``Option.none do
           throwError "counted: the object count {objects} of a release is not known"
         proof ← letReady ``ClosureCasesReadyWith.decrementOwned casesParameters
-          #[ownedE, borrowedE, roomE, tagged, sharedE, objectId, check, next]
+          #[ownedE, borrowedE, tagged, sharedE, objectId, check, next]
           terms #[member, mkDecideProof, reflOfEquation] proof
     | .apply declaration next closure arguments size =>
       let consumed ← argumentLocals arguments
       let (rest, perm) ← ownedErase ownedE (closure :: consumed)
       let arity ← applicationArity size
       proof ← letReady ``ClosureCasesReadyWith.apply casesParameters
-        #[ownedE, borrowedE, roomE, tagged, sharedE, declaration, next, closure,
+        #[ownedE, borrowedE, tagged, sharedE, declaration, next, closure,
           arguments, arity, ← mkListLit (mkConst ``FVarId) consumed, rest] #[]
         #[reflOfEquation, applicationHeader built arity, reflOfEquation, reflOfEquation,
           reflOfEquation, mkDecideProof, applicationArgumentTypes, reflOfEquation,
           fun _ => pure perm, mkDecideProof, mkDecideProof, reflOfEquation, fun _ => pure keeps,
-          fun _ => pure keepsUnreached, keepsRoomZero] proof
+          fun _ => pure keepsUnreached] proof
     | _ => throwError "counted: a step in front of a closure application read by cases that \
         is no projection, increment, release or closure application"
   return proof
 
-/-- The proof of `ClosureCasesReadyWith … true owned borrowed 0 tagged shared` of the body
+/-- The proof of `ClosureCasesReadyWith … true owned borrowed tagged shared` of the body
 `let y := f y₁ … yₙ; cases y …` of `applyCasesHead?` (`application` and `branch`), at the
 parameters `parameters` of `ClosureOwnedBodyReady` (as for `ownedReady`) and `casesParameters`
 of `ClosureCasesReadyWith` (with `applies := true`), for the inline-closure header whose build
@@ -285,9 +284,8 @@ of `ClosureCasesReadyWith` (with `applies := true`), for the inline-closure head
 `returnsConstructors` (`withApplyCases`): `ClosureCasesReadyWith.applyCases` with the application
 header of the arity of the application (`EndToEnd.inlineApplicationHeader`), the argument types
 by `CallArgumentTypes.of_check`, the owned locals that the application consumes and their
-permutation (`ownedErase`), the object-tag layer `ObjectTagLayer.header` of the header, the room
-of the application by `ApplicationsKeepRoom.zero`, the equations, the bound and the distinct names
-by `Eq.refl` and `decide`, checked by the kernel, and each arm on the result and the owned locals
+permutation (`ownedErase`), the object-tag layer `ObjectTagLayer.header` of the header, the
+equations, the bound and the distinct names by `Eq.refl` and `decide`, checked by the kernel, and each arm on the result and the owned locals
 that the application leaves: an arm of `nestedApplyCases?` by `casesStepsReady` of its steps and
 this proof of the application and block after them, any other by `ClosureCasesReadyWith.owned` of
 `ownedReady` of its head (`armReleaseHead` and `armApplications`), with `armReady` for the body
@@ -309,7 +307,6 @@ partial def applyCasesReady (parameters casesParameters : Array Expr)
   let arityE ← applicationArity size
   let .branch typeName resultType _ alternatives arms := branch
     | throwError "counted: a closure application whose result no case block reads"
-  let roomE := mkNatLit 0
   -- Each arm with its code, proof and whether it is of the nested kind.
   let mut armProofs : Array (Expr × Expr × Expr × Bool) := #[]
   for (alternative, armCode, armSteps, armTail) in arms do
@@ -333,7 +330,7 @@ partial def applyCasesReady (parameters casesParameters : Array Expr)
   let armsReady ← armProofs.toList.mapM fun (alternative, armCode, armProof, nested) => do
     if nested then return (alternative, armProof)
     return (alternative, mkAppN (mkConst ``ClosureCasesReadyWith.owned)
-      (casesParameters ++ #[armOwned, nilE, roomE, tagged, nilE, armCode, armProof]))
+      (casesParameters ++ #[armOwned, nilE, tagged, nilE, armCode, armProof]))
   let includes ← closureDataIncludes (← Term.exprToSyntax program) true
   let layer (layerType : Expr) : TermElabM Expr := do
     let layerS ← `(CertiLean.CompCert.V318.Concrete.Runtime.ObjectTagLayer.header
@@ -353,10 +350,10 @@ partial def applyCasesReady (parameters casesParameters : Array Expr)
   let closing : Array (Expr → TermElabM Expr) :=
     #[refl, fun header => applicationHeader built arityE header, refl, refl, refl, decided,
       fun types => applicationArgumentTypes types, fun box => erasedBoxProof built box, refl,
-      given perm, decided, decided, refl, given keeps, given keepsUnreached, fun room => keepsRoomZero room,
+      given perm, decided, decided, refl, given keeps, given keepsUnreached,
       given returnsConstructors, layer, refl, joins, armsProof]
   let constructor := mkConst ``ClosureCasesReadyWith.applyCases
-  let start := casesParameters ++ #[owned, borrowed, roomE, tagged, shared, declaration,
+  let start := casesParameters ++ #[owned, borrowed, tagged, shared, declaration,
     typeName, resultType, alternatives, closure, arguments, arityE,
     ← mkListLit fvarIdType consumed, rest]
   let mut type ← Meta.instantiateForall (← inferType constructor) start

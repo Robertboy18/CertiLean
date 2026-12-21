@@ -7,6 +7,23 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Clight1
 import CertiLean.Runtime.Header.ImmediateAssembly
 
+/-!
+# The original immediate-object header
+
+`OriginalImmediateHeader.build context initializers` is the source-stage header boundary of the
+header stage `EndToEnd.HeaderStage.originalImmediate`: the Clight1 header `Clight1.RuntimeHeader.build` extended by
+`extend` with the internal `lean_is_scalar` of the unmodified header and the Clight1 `lean_unbox`,
+`lean_ptr_tag`, `lean_obj_tag` and `lean_dec`.
+
+* `exists_base_of_build`: when `identifiers context = .ok ids`, a successful `build` is
+  `extend base ids` for the Clight1 base `base` built from the same initializers, and `base`
+  contains the Clight1 `lean_box` over the box identifiers of `ids`.
+* `required_mem_of_build`: when `identifiers context = .ok ids`, the lowered unit contains the
+  wrapper `wrapperFunction ids` (`lean_obj_tag_nat`) and `Program.assemble` succeeds against the
+  built header, every entry of `ByteTagCaller.required context ids` is a definition of the
+  assembled program; no separate premise on the box is needed.
+-/
+
 namespace CertiLean.EmitC.OriginalImmediateHeader
 
 open CertiLean.CompCert.V318

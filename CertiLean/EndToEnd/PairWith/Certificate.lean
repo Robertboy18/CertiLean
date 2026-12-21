@@ -22,12 +22,13 @@ closure application (`lean_apply_1` in `applyTo`):
 * the function-section, file-envelope, and translation-unit certificates for
   `output`, the C file the real emitter produces for the module; `output`,
   `functionSection`, `initializationText` and `runtime` are added by
-  `certilean_certificate`, and `#guard` checks that the transparent emitter on
-  `recording` returns `output`;
+  `certilean_certificate`, and the kernel checks that the transparent emitter on
+  `recording` produces `functionSection` and `initializationText` (`emit_eq`,
+  `initializationText_eq`);
 * `partialApplicationHeader` and `applicationHeader`, the declarations of
   `lean_alloc_closure`, `lean_closure_set` and `lean_apply_1` in the shared LP64
   header `Config.lp64Facts.header`, the source-stage (pre-`SimplLocals`) slice of
-  Lean 4.35's `lean.h` used by generated code, as computed by
+  Lean 4.37's `lean.h` used by generated code, as computed by
   `Clight1.RuntimeHeader.build` for the LP64 context with no imported initializer
   (`Config.lp64Facts.header_eq`);
 * `programCertificate`, the `Program.Certificate` of the whole file;
@@ -40,8 +41,8 @@ closure application (`lean_apply_1` in `applyTo`):
 
 Each computation is evaluated by the kernel (`decide +kernel` or `kernel_rfl`),
 and the `ofChecks` constructors of `EndToEnd.Evaluation.Certificates` build the
-certificates from these checks; no proof runs an emitter (the `#guard` on
-`recording` runs the transparent emitter outside any proof).
+certificates from these checks; no proof runs Lean's compiler or emitter (`check_bridge recording`
+in `EndToEnd.PairWith.Source` runs them outside any proof).
 -/
 
 namespace CertiLean.EndToEnd.PairWith

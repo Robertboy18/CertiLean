@@ -706,36 +706,6 @@ structure ExternalExecution
     postCallback callback.callbackMemory finalMemory
 
 /--
-Runtime adequacy for the pinned `lean_run_main` implementation.
-
-For every proved execution of the exact callback, the external Clight call
-returns the same object. Its final memory is connected to the callback memory
-by the explicit administrative relation.
--/
-structure RefinementLaw
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {model : ClightSemantics.Model}
-    (adapter : EntryAdapter.Certificate executable)
-    (functionEntry : ClightSemantics.FunctionEntry model)
-    (postCallback : PostCallbackMemoryRelation model) : Type where
-  runMain :
-    ∀ {argcValue argvValue initialMemory}
-        (callback :
-          CallbackExecution adapter functionEntry argcValue argvValue
-            initialMemory),
-      ExternalExecution postCallback callback
-
-/--
 The runtime refinement supplies the exact two Clight transitions of an
 external callback call followed by return to its caller.
 -/

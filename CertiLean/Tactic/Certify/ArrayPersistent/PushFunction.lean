@@ -38,8 +38,9 @@ structure Checked (input : Input) (runtime : Runtime.Interface) (table : Table i
   noCell : ∀ e ∈ table.cells, e.1 ≠ ``Array.push
   ready : Ready (line.callee input.program runtime) table input.code
 
-/-- Source and target calls, with all reserved blocks preserved. The one fresh
-source address distinguishes the entry image from the ready-to-mark return image. -/
+/-- Source and target calls, with all reserved blocks and every object of the entry heap
+preserved. The one fresh source address distinguishes the entry image from the ready-to-mark
+return image. -/
 theorem Checked.run {table : Table input.program} (checked : Checked input runtime table)
     (includes : ContractLayer.IncludesOf [arrayPushCopyEntry] runtime ghost)
     (relation : AllocationStateRelation ids reserved w s m)
@@ -63,17 +64,17 @@ theorem Checked.run {table : Table input.program} (checked : Checked input runti
         traces (.executing caller .skip k locals (temps.set dst target) n) ∧
       w.Extends next ∧ m.PreservesReservedBlocks reserved n ∧
       MarkState ids reserved next 0 (pushed s cap vs v) n ∧
-      next.ValueRelation (.heap s.next) target := by
+      next.ValueRelation (.heap s.next) target ∧ Entry.Kept ⟨s, w, m⟩ next (pushed s cap vs v) n := by
   let callee := checked.line.callee input.program runtime
-  let good := fun (w : BlockAllocation) (t : CertiLean.Runtime.State) (m : Memory.State) =>
-    (t.next = s.next → Before a cap vs w t m) ∧ (t.next ≠ s.next → After w t m)
+  let good := fun (u : BlockAllocation) (t : CertiLean.Runtime.State) (n : Memory.State) =>
+    (t.next = s.next → Before ⟨s, w, m⟩ a cap vs u t n) ∧ (t.next ≠ s.next → After ⟨s, w, m⟩ u t n)
   have advanced : (pushed s cap vs v).next ≠ s.next := Nat.succ_ne_self _
   have empty : callee.declaration.params.toList = [] := checked.empty
   have parameters : callee.lowered.function.parameters = [] := checked.parameters
   obtain ⟨target, n, next, traces, steps, extension, frame, related, holds, result, _⟩ :=
     ClightCallRunAt.of_locatedRecursive_warm callee (projectionIds := ids)
       (primitives := primitives (tablesStored table.statics table.cells value) a cap vs)
-      (good := good) (pre := Before a cap vs) (premise := After)
+      (good := good) (pre := Before ⟨s, w, m⟩ a cap vs) (premise := After ⟨s, w, m⟩)
       (warm := fun rs w m =>
         TablesWarm [input] input.program.input table.statics table.cells value rs w m ∧
         ∀ b, rs b → m.validBlock b)
@@ -91,7 +92,7 @@ theorem Checked.run {table : Table input.program} (checked : Checked input runti
       (by rw [empty]; rfl) (SourceStateTyped.enter callee.directContext s)
       (fun _ _ _ _ _ rel h ext kept => (h.1 rfl).preserve rel ext kept rfl)
       execution
-      (fun _ _ h => ⟨fun eq => absurd (restored ▸ eq) advanced, fun _ => ⟨h.counts, h.kinds⟩⟩)
+      (fun _ _ h => ⟨fun eq => absurd (restored ▸ eq) advanced, fun _ => ⟨h.counts, h.kinds, h.kept⟩⟩)
       reserved w m [] caller locals temps k dst relation
       ⟨fun _ => image.before counts, fun ne => (ne rfl).elim⟩ valid ⟨warm, valid⟩
       (by rw [empty]; exact .nil)
@@ -99,6 +100,6 @@ theorem Checked.run {table : Table input.program} (checked : Checked input runti
   rw [restored] at related holds
   have after := holds.2 advanced
   exact ⟨target, n, next, traces, steps, extension, frame,
-    ⟨related, after.counts, after.kinds⟩, result⟩
+    ⟨related, after.counts, after.kinds⟩, result, after.kept⟩
 
 end CertiLean.Tactic.Certify.ArrayCall.PersistentPush

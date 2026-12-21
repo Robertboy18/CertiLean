@@ -24,7 +24,7 @@ every invariant (all programs, not one example):
 * `callsRefineAt`: when every source step of `Int.natAbs` has a `ClightCallRunAt good` of
   `function`, the typed calls of the modeled externs refine over `functions function` under
   `good` in every module that declares no name whose canonical name is `Int.natAbs`;
-* `reads_of_mpzTied` and `admits_of_mpzTied`: the premises `reads` and `admits` of
+* `reads_of_mpzTied` and `admits_of_mpzTiedRoute`: the premises `reads` and `admits` of
   `natAbs_callReturn` at the tie `MpzTied`;
 * `natAbsKept_dropped`: at `CountsReady 0` and the tie `MpzTied` of a ghost with the frame law,
   at every count of the argument (a count without room included, which becomes `stuck`), the
@@ -33,8 +33,7 @@ every invariant (all programs, not one example):
   otherwise), which meets the premises `counted` and `otherwise` of `natAbs_callReturn`;
 * `returns_of_withCounts`: the premise `returns` of `clightCallRunAt` for the Clight1
   `lean_nat_abs` at `WithCounts 0` of the tie, at every count of the argument;
-* `clightCallRunAt_counted` and `callsRefineAt_counted`: every source step of `Int.natAbs` runs
-  on the Clight1 `lean_nat_abs`, and the call route holds, at the invariant
+* `callsRefineAt_counted`: the call route holds on the Clight1 `lean_nat_abs` at the invariant
   `WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)` of the counted route.
 -/
 
@@ -227,21 +226,6 @@ theorem admits_of_mpzTiedRoute {S K : Type} (family : Contract.Family S K) {ghos
   refine Nat.lt_of_lt_of_le ?_ grown
   rw [relation.targetNext_eq]
   exact allocation.embedding.maps_below (Nat.lt_of_lt_of_le below tied.1.sourceBound)
-
-/-- At a world that `AllocationStateRelation` relates to `memory` where `MpzTied
-(MpzGhost.withWord entry entryHeap) entry` holds, the ghost `MpzGhost.withWord entry entryHeap`
-admits the contracts of every family in every memory whose frontier is not below that of `memory`:
-`admits_of_mpzTiedRoute` at the ghost of the route `MpzGhost.withWord`
-(`MpzGhost.withWord_route`). -/
-theorem admits_of_mpzTied {S K : Type} (family : Contract.Family S K) {entry : BlockAllocation}
-    {entryHeap : CertiLean.Runtime.Heap} {projectionIds : ProjectionHeaderClight.Identifiers}
-    {reserved : Block → Prop} {allocation : BlockAllocation}
-    {state : CertiLean.Runtime.State} {memory later : Memory.State}
-    (relation : AllocationStateRelation projectionIds reserved allocation state memory)
-    (tied : MpzTied (MpzGhost.withWord entry entryHeap) entry allocation state memory)
-    (grown : memory.nextBlock.toNat ≤ later.nextBlock.toNat) :
-    family.Admits (MpzGhost.withWord entry entryHeap) later :=
-  admits_of_mpzTiedRoute family relation tied grown
 
 /-- Every count that a word encodes is live (`RefCount.Live`): an encoded single-threaded or
 thread-shared count is positive, and `uncounted` and `stuck` are live. -/
@@ -539,65 +523,6 @@ theorem clightCallRunAt_countedRoute {ids : NatAbsClight.Identifiers}
     step typed
 
 /--
-**A source step of `Int.natAbs` runs on the Clight1 `lean_nat_abs` under the counts.** In every
-program and at every runtime with the call targets, layers and contracts of `natAbs_callReturn`
-at the ghost `MpzGhost.withWord entry entryHeap`, when `negFunction` returns `-i` on every C value
-that the ghost reads as `i` from every memory where it admits the contracts of
-`Contract.IntArith.family` (`negReturns`, `IntArithRun.ReturnsEval`), every source step of
-`Int.natAbs` has a `ClightCallRunAt` of `lean_nat_abs` at the invariant
-`WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)` of the counted route, at every
-count of the argument (a count without room included): `clightCallRunAt_countedRoute` at the ghost
-of the route `MpzGhost.withWord entry entryHeap` (`MpzGhost.withWord_route`).
--/
-theorem clightCallRunAt_counted {ids : NatAbsClight.Identifiers}
-    (slice : Contract.NatAbs.Slice program ids)
-    (isScalar : IsScalarRuntimeLayer.Includes runtime)
-    (refCounts : RefCountRuntimeLayer.Includes runtime)
-    (bigTarget : ExternalTarget program
-      (NatAbsClight.toNatFunction Contract.NatComparison.objectPointer ids)
-      ids.big (Contract.NatAbs.family.entry .bigIntToNat).external
-      [Contract.NatComparison.objectPointer] Contract.NatComparison.objectPointer
-      Clight.defaultCallingConvention)
-    {boxIds : InitializationHeaderClight.Identifiers}
-    (boxTarget : CallTarget program (NatAbsClight.function Contract.NatComparison.objectPointer ids)
-      ids.box (Clight1.InitializationHeader.boxFunction LP64ClightContext.context boxIds))
-    {compareIds : NatCompareClight.Identifiers}
-    (compareSlice : Contract.NatComparison.intLt.Slice program compareIds)
-    (lessTarget : CallTarget program
-      (NatAbsClight.function Contract.NatComparison.objectPointer ids) ids.intLt
-      (NatCompareClight.clight1CompareFunction Contract.NatComparison.intLt.fastPath
-        Contract.NatComparison.intLt.operation Contract.NatComparison.objectPointer compareIds))
-    (incTarget : ExternalTarget program
-      (NatAbsClight.function Contract.NatComparison.objectPointer ids) ids.inc
-      (RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_inc")
-      [Contract.NatComparison.objectPointer] .void Clight.defaultCallingConvention)
-    {negFunction : Clight.Function}
-    (negTarget : CallTarget program
-      (NatAbsClight.function Contract.NatComparison.objectPointer ids) ids.intNeg negFunction)
-    (negSignature : ClightSemantics.fundefType (.internal negFunction) =
-      .function [Contract.NatComparison.objectPointer] Contract.NatComparison.objectPointer
-        Clight.defaultCallingConvention)
-    (toNatTarget : CallTarget program
-      (NatAbsClight.function Contract.NatComparison.objectPointer ids) ids.toNat
-      (NatAbsClight.toNatFunction Contract.NatComparison.objectPointer ids))
-    {entry : BlockAllocation} {entryHeap : CertiLean.Runtime.Heap}
-    (compareContracts : ContractLayer.Includes runtime (MpzGhost.withWord entry entryHeap))
-    (contracts : ContractLayer.IncludesOf Contract.NatAbs.family.entries runtime
-      (MpzGhost.withWord entry entryHeap))
-    (negReturns : IntArithRun.ReturnsEval program runtime (MpzGhost.withWord entry entryHeap)
-      (IntArithRun.intOp .neg) negFunction)
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {resultTyped : CertiLean.Runtime.Value → Prop} {va result : CertiLean.Runtime.Value}
-    {state finalState : CertiLean.Runtime.State}
-    (step : Source.Model.Prim ``Int.natAbs [va] state finalState result)
-    (typed : resultTyped result) :
-    ClightCallRunAt (WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)) program
-      runtime projectionIds (NatAbsClight.function Contract.NatComparison.objectPointer ids)
-      resultTyped [va] state finalState result :=
-  clightCallRunAt_countedRoute slice isScalar refCounts bigTarget boxTarget compareSlice lessTarget
-    incTarget negTarget negSignature toNatTarget compareContracts contracts negReturns step typed
-
-/--
 **`Int.natAbs` refines on the counted call route at every ghost of the route.** With the premises
 of `clightCallRunAt_countedRoute`, in every module `P` that declares no name whose canonical name
 is `Int.natAbs` (`undeclared`), the typed calls of the modeled externs refine over `functions` of
@@ -652,7 +577,7 @@ theorem callsRefineAt_countedRoute {ids : NatAbsClight.Identifiers}
 
 /--
 **`Int.natAbs` refines on the counted call route.** With the premises of
-`clightCallRunAt_counted`, in every module `P` that declares no name whose canonical name is
+`clightCallRunAt_countedRoute`, in every module `P` that declares no name whose canonical name is
 `Int.natAbs` (`undeclared`), the typed calls of the modeled externs refine over `functions` of the
 Clight1 `lean_nat_abs` at `WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)`, at
 every count of the argument: `callsRefineAt_countedRoute` at the ghost of the route

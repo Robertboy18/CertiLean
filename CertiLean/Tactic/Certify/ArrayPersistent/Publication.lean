@@ -169,12 +169,17 @@ def ReaderClaim (input : Input) (read : input.ObjectColdRead) : Prop :=
       OnceCallRefines input.program ⟨[(read.name, read.slot, read.cell)], value⟩
         input.function input.declaration input.code
 
+/-- The reader `input` runs after a publication: for some block allocation, `OnceRunsAt` holds for its function,
+declaration and code, with the single cell of `read` holding the address `address`, at the source state `state` and
+the memory `memory`. -/
 def Reader (input : Input) (read : input.ObjectColdRead)
     (state : CertiLean.Runtime.State) (address : SourceAddress) (memory : Memory.State) : Prop :=
   ∃ next, OnceRunsAt input.program
     ⟨[(read.name, read.slot, read.cell)], fun _ => .heap address⟩
     input.function input.declaration input.code (globals input.program) next state memory
 
+/-- If the type of the declaration of `read` lowers to `lean_object*` and `ReaderClaim input read` holds, then the
+facts `Ready` left by a publication at `address` give `Reader input read state address memory`. -/
 theorem readerOfReady {read : input.ObjectColdRead}
     {state : CertiLean.Runtime.State} {address : SourceAddress}
     (typed : Direct.ofImpureType read.declaration.type = .ok .leanObjectPointer)

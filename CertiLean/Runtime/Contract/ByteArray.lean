@@ -9,9 +9,9 @@ import CertiLean.Source.Claim.ArrayRep
 /-!
 # The contracts of the byte array reads of `lean.h` and the runtime
 
-`ByteArray.size` is the extern `lean_byte_array_size` (lean.h:1290), `lean_box` of the size
+`ByteArray.size` is the extern `lean_byte_array_size` (lean.h:1318), `lean_box` of the size
 `m_size` of a scalar array, and `ByteArray.get` is the extern `lean_byte_array_fget`
-(lean.h:1306), the byte `lean_sarray_cptr(a)[lean_unbox(i)]` as a `uint8_t` (the proof that the
+(lean.h:1334), the byte `lean_sarray_cptr(a)[lean_unbox(i)]` as a `uint8_t` (the proof that the
 index is below the size is erased). Both are static inline functions of `lean.h` whose bodies the
 LP64 header does not hold, so a program that calls them calls externals through their
 prototypes. `ByteArray.validateUTF8` is the extern `lean_string_validate_utf8`, a function of the
@@ -25,7 +25,7 @@ not hold either. This module states the three reads of one array as one family o
 two reads of two arrays as a second one, in the style of `Contract.Entry`:
 
 * `Source.Claim.byteArrayRep`: a list of bytes as a byte array object, the LP64 layout of
-  `lean_sarray_object` with one-byte elements (lean.h:214-219): `m_size` at 8 and byte `i` of
+  `lean_sarray_object` with one-byte elements (lean.h:232-237): `m_size` at 8 and byte `i` of
   `m_data` at `arrayDataOffset + i`, readable as an unsigned 8-bit integer.
 * `ByteArrayRead read`: on a byte array object of `bytes` and the scalar objects `lean_box(n)` of
   indices `n < 2 ^ 63` where `read bytes indices` is defined, the call returns

@@ -329,6 +329,8 @@ theorem paramsReady_of_joinParamsCheck {scope : Scope} {joinId : FVarId} :
         · exact unseen
         · exact fun inSeen => unseenRest other member (List.mem_cons_of_mem _ inSeen)
 
+/-- Every alternative of a list that passes `joinLexicalCheckAlternativeList` passes
+`joinLexicalCheckAlternative` with the same root, arities, `seen`, `bound` and `joins`. -/
 theorem joinLexicalCheckAlternativeList_of_mem {root : Code .impure}
     {functionArity : Name → Option Nat} {seen bound : List FVarId} {joins : List (FVarId × Nat)} :
     ∀ {alternatives : List (Alt .impure)},

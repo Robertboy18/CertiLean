@@ -9,7 +9,7 @@ import CertiLean.Program.Ground.Constructor
 /-!
 # Closure statics in the initial memory of a certified program
 
-Lean 4.35 prints a simple ground declaration `x` whose value is a partial application `f a₁ … aₙ`
+Lean 4.37 prints a simple ground declaration `x` whose value is a partial application `f a₁ … aₙ`
 (`SimpleGroundExpr.pap`) as a static `lean_closure_object` `l_x_value`: the header
 `{m_rc, m_cs_sz, m_other, m_tag}`, the code pointer `m_fun = (void*)f`, `m_arity`, the number of
 parameters of the impure signature of `f`, `m_num_fixed = n` and the words of `m_objs`, each the
@@ -45,7 +45,7 @@ private theorem cast_i16_unsigned_ofNat {value : Nat} (fits : value < 2 ^ 16) :
   omega
 
 /--
-The closure statics of Lean 4.35 in the initial memory of an LP64 complete-program certificate:
+The closure statics of Lean 4.37 in the initial memory of an LP64 complete-program certificate:
 every `lean_closure_object` global of the translation unit whose initializer
 `GroundObject.ofInitializer?` reads as the header `header`, the code pointer of `function`,
 `m_arity = arity`, `m_num_fixed = fixed`, both below `2 ^ 16`, and the words `objects` of `m_objs`

@@ -449,7 +449,7 @@ theorem LocatedEntryRelation.coveredCallLetRecursive
     argumentsSetup (fun _ _ => trivial)
     (fun holds sourceTyped evaluation called =>
       let ⟨reads, run⟩ := calls holds sourceTyped evaluation called
-      ⟨reads, (CountedClightCallRunAt.true_iff.2 run).above⟩)
+      ⟨reads, run.above⟩)
     contract flags_eq cost_le reorder arguments boxedArguments fresh bounded nextRecursive
 
 /-- The borrow flags of the parameters and the increment cost of the counted callees
@@ -579,7 +579,7 @@ theorem CoveredCallRuns.above
   ⟨fun signature_eq typed entry scope allocated called =>
     let ⟨reads, run⟩ := runs.run signature_eq typed entry scope allocated called
     ⟨reads, fun headroom bounded =>
-      (CountedClightCallRunAt.true_iff.2 (run headroom bounded)).above⟩,
+      (run headroom bounded).above⟩,
     runs.contract⟩
 
 /-- The `let` of an unboxed scalar literal (`uint8` to `usize`) keeps the state and gives a value

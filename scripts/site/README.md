@@ -1,0 +1,48 @@
+# The site
+
+These scripts build [the site](https://robertboy18.github.io/CertiLean/) (the `gh-pages` branch) from a census of
+Init and Std: static HTML and inline SVG, with Python 3 and its standard library only.
+
+```sh
+python3 scripts/site/build.py --tsv census.tsv --census-commit 971b193967 --out ../site
+python3 scripts/site/check.py ../site
+python3 scripts/site/test_site.py
+```
+
+- `build.py` writes the site. `--census-commit` is the commit the census measured, `--commit` the commit the pages
+  link to (HEAD by default). The fonts are under the SIL Open Font License and stay on `gh-pages`: the build copies
+  them from `origin/gh-pages` or `public/gh-pages`, or from the branch `--fonts` names.
+- `check.py` checks a built site. Every link leads to a page, an id or a path of the repository at its commit,
+  there is no script, and every number is recounted from the census (`census.tsv` of the site by default) or comes
+  from a document the page shows.
+- `test_site.py` builds a small census with every category and assumptions, checks it, and checks that `check.py`
+  finds a wrong number, a broken link or a script. With `SITE_TSV` and `SITE_CENSUS` set it builds and checks
+  that census too.
+
+## The census
+
+A tab-separated table with a header and a row per name, from `lake exe certify --json --blockers` reports of every
+module. An empty field means none.
+
+| Column | Holds |
+| --- | --- |
+| `module` | the module the name is counted in |
+| `name` | the name |
+| `dec19` | its category on December 19: `green`, `conditional`, `red`, `noSource`, `missing` or `unreported` |
+| `now` | its category: `green`, `assumed` (green under stated assumptions), `conditional`, `red`, `nocode` (no code of its own), `gone` (no longer in Lean), `missing` (not in its module's report) or `unreported` |
+| `level3` | `1` when certify proves level 3 |
+| `nolevel3` | `partial`, `opaque` or `unsafe` for a green name whose level 3 is impossible to verify |
+| `memory` | `1` for a green name that lists additional memory premises |
+| `assumptions`, `premises` | JSON lists of the stated assumptions and of the premises left |
+| `blockers`, `calls` | JSON lists of the classes that keep a red name red and of the modules its calls go to |
+| `reason` | what certify says of a name it does not certify |
+
+## Files
+
+- `model.py`: the census and every count of the site; `layout.py`: the page shell; `markdown.py`: the README,
+  docs/ROADMAP.md and docs/COMPARISON.md as HTML; `graph.py`: the dependency graph of the groups of modules;
+  `figures.py` and `figures/`: the figures of the comparison.
+- `pages/`: the pages written by hand, with placeholders (`{{num:green}}`, `{{blob:README.md}}`, ...) that
+  `build.py` fills in.
+- `classes.json`: what each class of red names means; `sources.json`: the numbers the pages quote from documents.
+- `assets/`: the style sheet and the logo.

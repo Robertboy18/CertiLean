@@ -269,7 +269,7 @@ theorem Input.CalleeEntryReady.headerEntryClosureSpinesPapRefinesTo
           (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
             (input.headerRuntime inline)))
         paps applies [] false spines (fun _ => none)
-        ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        ((input.declaration.params.toList.filter keep).map Param.fvarId) []
         ((input.declaration.params.toList.filter tagged).map Param.fvarId)
         ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code
         (PointedClosureRelation (input.headerProgram inline)
@@ -336,7 +336,7 @@ theorem Input.CalleeEntryReady.headerEntryClosureOwnedPapRefinesAt
         (ready.callee body (input.headerProgram inline)
           (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
             (input.headerRuntime inline)))
-        paps ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        paps ((input.declaration.params.toList.filter keep).map Param.fvarId) []
         ((input.declaration.params.toList.filter tagged).map Param.fvarId)
         ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code
         (PointedClosureRelation (input.headerProgram inline)

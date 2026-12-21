@@ -16,8 +16,8 @@ reserved (`CertiLean.Tactic.Certify.certificateSuffixes`): a constant of one of 
 certify did not generate is named like a certificate of `f`
 (`CertiLean.Tactic.Certify.certificateOwner?`), and the certification of `f` rejects in the
 phase `R (record)` when one exists already. The report takes the reached claim of `f` only when
-the certification generated it (`CertiLeanCertify.claimTheorem` at
-`CertiLeanCertify.generatedNames`), never by its name alone:
+the certification added it (`CertiLeanCertify.claimTheorem` at
+`CertiLeanCertify.addedTheorems`), never by its name alone:
 
 * an ordinary definition with that suffix, used as a dependency of another definition;
 * a theorem with that name that states a claim about another function;

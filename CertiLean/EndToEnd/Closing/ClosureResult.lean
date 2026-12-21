@@ -6,6 +6,23 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.ClosureWrapper
 import CertiLean.Simulation.Concrete.Closure.Continuation
 
+/-! # Wrappers that branch on the result of a closure call
+
+`NoFurtherCalls.project`, `.inc`, `.dec` and `.branch` extend `NoFurtherCalls` over projections,
+reference count instructions and case splits. `CaseWrapperRefines` is the wrapper claim whose
+source premises include the condition `ClosureReturnReady frame budget` on the results of the
+forwarded call. `Closing.Input.LineCalleeReady.caseWrapper` proves it for a wrapper body that binds
+one scalar constructor of object type with zero `size`, `usize` and `ssize` and index below
+`2 ^ 31`, then the call of the member, and then a suffix with `NoFurtherCalls` whose cases satisfy
+`ClosureCasesReadyOn`. Its premises are the member's `ModuleEntryClosureSpinesRefinesTo` claim,
+the line checks of both functions, a checked program whose input is the program of `input`'s
+certificate, a `functions` map that holds the member, the call checks `checkCall` and
+`ordinaryCall` of the call, `CountedApplicationsRefine` for an `applyClosure` whose results are
+objects, a box header certificate of `input`'s header (`HeaderBoundaryCertificate`), a result
+name fresh for `frame`, a common base context of the two callees, and a code map `code` that sends
+each partially applied function of the member to the pointer of its symbol at offset zero.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean Lean.Compiler.LCNF
@@ -43,10 +60,10 @@ theorem NoFurtherCalls.branch (cs : Cases .impure)
 
 /-- A wrapper may use the returned constructor under a source condition on the
 actual forwarded call. The root and retained frame share one ownership budget.
-No assumption mentions the emitted continuation or a target execution. -/
+No assumption mentions the emitted continuation, a target execution or the counts. -/
 def CaseWrapperRefines (init : ForwardScalars) (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
     (ids : ProjectionHeaderClight.Identifiers) (globals : GlobalInfo)
-    (frame : List FVarId) (budget : Nat)
+    (frame : List FVarId)
     (input member : Closing.Input) (args : Array (Arg .impure)) (code : Name → Value)
     (keep tagged shared : Param .impure → Bool) (spines : List (FVarId × List Nat))
     (room : Nat) (closures : Bool)
@@ -63,7 +80,7 @@ def CaseWrapperRefines (init : ForwardScalars) (program : CheckedProgram) (runti
     ClosureEntryPre member.declaration.params.toList keep tagged shared spines room closures
       forwarded state →
     (∀ t v, prim.call member.declaration.name forwarded (init.frame entryState) t v →
-      ClosureReturnReady frame budget t v) →
+      ClosureReturnReady frame t v) →
     Exec (CertiLean.Runtime.model prim) .empty entryState input.code (.returned result bodyState) →
     ClightCallRunAt (WithCounts 0 fun allocation source memory =>
         EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
@@ -100,7 +117,7 @@ theorem Closing.Input.LineCalleeReady.caseWrapper
     (size : info.size = 0 ∧ info.usize = 0 ∧ info.ssize = 0)
     (fit : info.cidx < 2 ^ 31) (obj : Direct.isObjectType d.type = true)
     {decl : LetDecl .impure} {args : Array (Arg .impure)} {k : Code .impure}
-    {frame : List FVarId} {budget : Nat}
+    {frame : List FVarId}
     (free : NoFurtherCalls k)
     (shape : input.code = .let d (.let decl k))
     (target : decl.value = .fap member.declaration.name args)
@@ -110,7 +127,7 @@ theorem Closing.Input.LineCalleeReady.caseWrapper
     (suffix : ClosureCasesReadyOn input.programCertificate program runtime ids [member.declaration]
       ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
       functions (ready.callee program runtime) [] false [] false [(decl.fvarId, [])]
-      (fun _ => none) (decl.fvarId :: frame) [] budget [] [] k
+      (fun _ => none) (decl.fvarId :: frame) [] [] [] k
       (fun c a s m => EmbeddedClosureHeapRelation a.embedding c s.heap m))
     (sameBase : (memberReady.callee program runtime).baseContext =
       (ready.callee program runtime).baseContext)
@@ -119,7 +136,7 @@ theorem Closing.Input.LineCalleeReady.caseWrapper
       block, (clightModel program runtime).findSymbol source.identifier = some block →
         code f = .pointer block Offset.zero) :
     CaseWrapperRefines (.step d info fields value scalar .done) program runtime ids globals
-      frame budget input member args code keep tagged shared spines room closures applyClosure := by
+      frame input member args code keep tagged shared spines room closures applyClosure := by
   intro arguments state entryState result bodyState forwarded typed bound order pre post execution
   let init := ForwardScalars.step d info fields value scalar .done
   let top := ready.callee program runtime

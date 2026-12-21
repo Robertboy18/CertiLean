@@ -21,9 +21,10 @@ recorded in `EndToEnd.MkPair32.Source`:
 * the function-section, file-envelope, and translation-unit certificates for
   `output`, the C file the real emitter produces for the module; `output`,
   `functionSection`, `initializationText`, `resolved` and `runtime` are added by
-  `certilean_certificate`, and `#guard` checks that the transparent emitter on
-  `recording` returns `output`;
-* `header`, the source-stage (pre-`SimplLocals`) slice of Lean 4.35's `lean.h`
+  `certilean_certificate`, and the kernel checks that the transparent emitter on
+  `recording` produces `functionSection` and `initializationText` (`emit_eq`,
+  `initializationText_eq`);
+* `header`, the source-stage (pre-`SimplLocals`) slice of Lean 4.37's `lean.h`
   used by generated code, as computed by `DataSetterRuntimeHeaderClight.build`
   for the LP64 context (`DataSetterRuntimeHeaderClight.lp64Header`), which
   defines `lean_ctor_set_uint32` and the other integer and `size_t` setters
@@ -38,9 +39,9 @@ recorded in `EndToEnd.MkPair32.Source`:
 
 Each computation is evaluated by the kernel (`decide +kernel` or `kernel_rfl`),
 except `loweredUnit` and `reservedNumbers`, which the interpreter computes and
-the kernel checks (`kernel_eval` and `reservedNumbers_eq`); no proof runs an
-emitter (the `#guard` on `recording` runs the transparent emitter outside any
-proof).
+the kernel checks (`kernel_eval` and `reservedNumbers_eq`); no proof runs Lean's
+compiler or emitter (`check_bridge recording` in `EndToEnd.MkPair32.Source` runs
+them outside any proof).
 -/
 
 namespace CertiLean.EndToEnd.MkPair32
@@ -96,6 +97,8 @@ initializer is added: generated code declares those itself.
 def header : Program.HeaderBoundary :=
   GeneratedMain.DataSetterRuntimeHeaderClight.lp64Header
 
+/-- `DataSetterRuntimeHeaderClight.build` succeeds on the LP64 context with no imported initializer, with the result
+`header`. -/
 theorem header_eq :
     GeneratedMain.DataSetterRuntimeHeaderClight.build clightContext [] =
       .ok header :=

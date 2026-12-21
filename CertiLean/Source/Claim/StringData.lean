@@ -9,9 +9,9 @@ import CertiLean.Source.Claim.ImageCount
 /-!
 # The list of a string (`lean_string_data`)
 
-`String.toList` is `@[extern "lean_string_data"]`, so generated code calls the runtime function
-`lean_obj_res lean_string_data(lean_obj_arg s)` (`lean.h:1460` of Lean 4.35, defined in
-`object.cpp`). Its machine code in the 4.35 `libleanrt.a` (`object.cpp.o`, offset `7700`) copies
+In Lean 4.35, `String.toList` is `@[extern "lean_string_data"]`, so the code it generates calls the
+runtime function `lean_obj_res lean_string_data(lean_obj_arg s)` (`lean.h:1460` of Lean 4.35, defined
+in `object.cpp`). Its machine code in the 4.35 `libleanrt.a` (`object.cpp.o`, offset `7700`) copies
 the `m_size - 1` bytes of `s` into a C++ `std::string`, runs the inline `lean_dec_ref(s)` (a count
 above 1 is decremented, a count 0 is left, any other count calls `lean_dec_ref_cold`), decodes the
 bytes (`utf8_decode`) into a `std::vector<unsigned>`, keeps the low 32 bits of its size `n`
@@ -57,9 +57,10 @@ The model is trusted (`StringDataRuntimeLayer.Call` in docs/TRUST.md): that the 
 `lean_string_data` refines it is not proved. In the model the C++ buffers (`operator new`,
 `operator delete`) are outside the memory and the decoded characters are `text.toList` (the bytes
 of a `String` are its UTF-8 encoding), of which the call keeps the first `text.length % 2 ^ 32`.
-Lean 4.36 has no such call: its `String.toList` is `String.toListImpl` by `@[csimp]`
-(`Init/Data/String/Csimp.lean`) and its `libleanrt.a` defines no `lean_string_data`, which its
-`lean.h:1515` still declares. A string whose release frees it (count 1, or a thread-shared
+Lean 4.37 has no such call: its `String.toList` is noncomputable and compiles to
+`String.toListImpl` by `@[csimp]` (`Init/Data/String/Csimp.lean`), and neither its `lean.h` nor its
+`libleanrt.a` has a `lean_string_data` (Lean 4.36 still declared it at `lean.h:1515` without defining
+it), so the layer models the Lean 4.35 runtime only. A string whose release frees it (count 1, or a thread-shared
 `-1`) has no call: `lean_dec_ref_cold` then runs `RefCountRuntimeLayer.Cascade`, whose rules
 `ConstructorRelease` and `MpzRelease` read a constructor tag (at most 243) or the big-number tag
 250, and a string has the tag 249. No route runs over the layer yet. Claim level: none by
@@ -181,10 +182,10 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 open CertiLean.Source.Claim
 
-/-- The C name of the runtime function of `String.toList` (`@[extern "lean_string_data"]`). -/
+/-- The C name of the runtime function of `String.toList` in Lean 4.35 (`@[extern "lean_string_data"]`). -/
 def stringDataName : String := "lean_string_data"
 
-/-- The external payload of `lean_obj_res lean_string_data(lean_obj_arg s)` (`lean.h:1460`). -/
+/-- The external payload of `lean_obj_res lean_string_data(lean_obj_arg s)` (`lean.h:1460` of Lean 4.35; Lean 4.37 has no such function). -/
 def stringDataExternal (context : ToClight.Context) : Clight.ExternalFunction :=
   ToClight.externalFunction context stringDataName
     (ToClight.externalSignature [RuntimeHeaderClight.objectPointerType context]

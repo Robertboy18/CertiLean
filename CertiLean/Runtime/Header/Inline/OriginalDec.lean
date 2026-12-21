@@ -7,6 +7,19 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Inline.DecDefinitions
 import CertiLean.Runtime.Header.Inline.OriginalScalarEval
 
+/-!
+# The Clight1 `lean_dec` on an immediate
+
+`lean_dec(o)` of Lean 4.37's `lean.h` calls `lean_dec_ref(o)` only when `lean_is_scalar(o)` is
+false. `Clight1Execution.RefCount.dec_odd_word_steps`: in a program whose definitions have distinct
+names and that defines `lean_is_scalar` as the internal function of the unmodified header
+(`OriginalScalarClight.function`), the call of the Clight1 `lean_dec`
+(`DataRuntimeHeaderClight.decFunction`) on an odd 64-bit integer word returns an undefined value in
+9 silent steps, for every runtime interface and call continuation, without calling `lean_dec_ref`,
+and keeps every existing block. It also assumes that the call temporary and `lean_is_scalar` differ
+from the parameter. Pointer arguments are not covered.
+-/
+
 namespace CertiLean.EmitC.GeneratedMain.Clight1Execution.RefCount
 
 open CertiLean.CompCert.V318

@@ -11,9 +11,9 @@ import CertiLean.Source.Claim.Fresh
 /-!
 # The contract of `lean_string_eq_cold`
 
-`lean_string_eq` (lean.h:1497-1499) answers `s1 == s2 || (lean_string_size(s1) ==
+`lean_string_eq` (lean.h:1561-1563) answers `s1 == s2 || (lean_string_size(s1) ==
 lean_string_size(s2) && lean_string_eq_cold(s1, s2))`; `String.decEq` is `lean_string_dec_eq`
-(lean.h:1503), which returns it. `lean_string_eq_cold` is compiled C++ of the runtime, outside
+(lean.h:1567), which returns it. `lean_string_eq_cold` is compiled C++ of the runtime, outside
 `lean.h`, so this module states what it does as a contract, in the style of `Contract.Entry`:
 
 * `StringEqCold`: on the domain `lean_string_eq` calls it on, two string objects
@@ -43,7 +43,7 @@ open CertiLean.Source.Claim (stringRep)
 
 /--
 The calls of `bool lean_string_eq_cold(b_lean_obj_arg s1, b_lean_obj_arg s2)` that the contract
-admits, on the domain `lean_string_eq` (lean.h:1497-1499) calls it on: two arguments that are
+admits, on the domain `lean_string_eq` (lean.h:1561-1563) calls it on: two arguments that are
 string objects (`stringRep`) of the same UTF-8 size. The result is the C `bool` of the equality of
 the UTF-8 bytes of the two strings, and the memory is unchanged.
 -/

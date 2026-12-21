@@ -6,12 +6,26 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Evaluation.ObjectIndex
 
+/-! # Object-index callers with leading ignored parameters
+
+This generalizes `Prepared.refines` of the object-index caller to declarations with any number of
+parameters before the object parameter. `bindParams_read_last` shows that binding
+`earlier ++ [input]` succeeds only on argument lists `front ++ [value]` with
+`earlier.length = front.length`, and that `input` then reads `value`. `Prepared.PrefixClosure`
+records the caller layout, the lookups and a body that returns `getObjTagNat` of the last
+parameter; `Prepared.PrefixClosure.refines` proves `ShapedModuleCallRefines` at the source-model
+primitives `Source.Model.prims` and the empty module, for every shape context.
+-/
+
 namespace CertiLean.EndToEnd.ObjectIndex
 
 open Lean Compiler.LCNF EmitC CompCert.V318 Concrete Concrete.Runtime Source.Model
 open CertiLean.Simulation.Concrete.Heap (ShapeContext)
 open CertiLean.Runtime (closurePartialApply)
 
+/-- Binding the parameters `earlier ++ [input]` to `arguments` succeeds only when `arguments` is
+`front ++ [value]` with `earlier.length = front.length`, and the resulting state reads `value` at
+`input`. -/
 theorem bindParams_read_last {primitives : CertiLean.Runtime.Primitives}
     (earlier : List (Param .impure)) (input : Param .impure)
     {arguments : List CertiLean.Runtime.Value} {state entry : CertiLean.Runtime.State}

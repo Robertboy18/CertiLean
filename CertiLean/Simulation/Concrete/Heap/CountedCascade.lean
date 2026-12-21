@@ -1010,16 +1010,6 @@ def fieldRefs (image : HeapImage) (index : Nat) : Nat :=
   (image.map fun object =>
     (object.objectFields.map ImageValue.source).count (.heap index)).sum
 
-/-- The allocations of an image add its objects to the frontier. -/
-theorem next_sourceFrom :
-    ∀ (image : HeapImage) (state : CertiLean.Runtime.State),
-      (sourceFrom state image).next = state.next + image.length
-  | [], _ => rfl
-  | _ :: rest, state => by
-      rw [sourceFrom, next_sourceFrom rest, List.length_cons]
-      show state.next + 1 + rest.length = state.next + (rest.length + 1)
-      exact (Nat.add_right_comm _ _ _).trans (Nat.add_assoc _ _ _)
-
 /-- The allocations of an image add the references of its object fields to `heapRefs`. -/
 theorem heapRefs_sourceFrom :
     ∀ (image : HeapImage) (state : CertiLean.Runtime.State) (address : Nat),
@@ -1101,7 +1091,7 @@ theorem source_invariant {image : HeapImage} (wellFormed : image.WellFormed) :
             ∀ target, CertiLean.Runtime.Value.heap target ∈ objectFields →
               target < image.length) := by
   have next : image.source.next = image.length := by
-    rw [source, next_sourceFrom]
+    rw [source, sourceFrom_next]
     exact Nat.zero_add _
   have invariant :=
     sourceFrom_invariant image CertiLean.Runtime.State.empty wellFormed
@@ -1154,7 +1144,7 @@ theorem argumentsReady {image : HeapImage} {state : CertiLean.Runtime.State}
     CertiLean.Runtime.ArgumentsReady arguments state := by
   obtain ⟨allocated, objects⟩ := source_invariant wellFormed
   have next : image.source.next = image.length := by
-    rw [source, next_sourceFrom]
+    rw [source, sourceFrom_next]
     exact Nat.zero_add _
   refine CertiLean.Runtime.ArgumentsReady.of_heap_eq (state := image.source)
     ⟨source_releaseReady wellFormed roots once,

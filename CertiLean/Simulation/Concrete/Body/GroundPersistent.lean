@@ -10,7 +10,7 @@ import CertiLean.Simulation.Concrete.Body.GroundInitialHeap
 /-!
 # Persistent constructor statics at the initial memory
 
-Lean 4.35 emits a closed constructor term as `static const lean_ctor_object x_value =
+Lean 4.37 emits a closed constructor term as `static const lean_ctor_object x_value =
 {.m_header = {.m_rc = 0, .m_cs_sz = sizeof(lean_ctor_object) + sizeof(void*)*n + s, .m_other = n,
 .m_tag = t}, .m_objs = {...}}` (`EmitC.lean`, `mkCtorHeader`, with the scalar area `s` padded to a
 multiple of 8). CompCert's `Genv.init_mem` places it in a block whose permission it drops to
@@ -277,7 +277,7 @@ theorem GroundObject.constructor_fits {sizeOf : Surface.CType → Option Nat}
 
 /--
 The header and the words of `m_objs` of the constructor static `name` among the items `items`,
-when it is a persistent constructor object as Lean 4.35 emits one: a `const` `lean_ctor_object`
+when it is a persistent constructor object as Lean 4.37 emits one: a `const` `lean_ctor_object`
 whose initializer `GroundObject.ofInitializer?` reads with `m_rc = 0`, `m_other` at most the
 number of words and `m_cs_sz = 8 + 8 * words`.
 -/
@@ -385,7 +385,7 @@ include moduleName declarationNames output resolved runtime header main certific
 initial memory of an LP64 complete-program certificate, the block of a `const` `lean_ctor_object`
 global of the translation unit, whose initializer `GroundObject.ofInitializer?` reads as a header
 with `m_rc = 0`, `m_other` at most the number of words of `m_objs` and `m_cs_sz` the size
-`8 + 8 * words` of the object (what Lean 4.35's `mkCtorHeader` writes), satisfies the constructor
+`8 + 8 * words` of the object (what Lean 4.37's `mkCtorHeader` writes), satisfies the constructor
 header relation with:
 
 * the header `⟨.uncounted, m_tag, m_other⟩` (`m_rc = 0` encodes `uncounted`);

@@ -350,4 +350,8 @@ theorem SynchronousReleaseStep.coversExcept {worklist worklist' : List Value}
       · have hne : cell ≠ address := fun h => hfresh (h ▸ hcell)
         exact Heap.erase_other _ _ _ hne
 
+/-- Every heap address in `value` is below `next`. -/
+def Value.Below (next : Address) (value : Value) : Prop :=
+  ∀ address, value = .heap address → address < next
+
 end CertiLean.Runtime

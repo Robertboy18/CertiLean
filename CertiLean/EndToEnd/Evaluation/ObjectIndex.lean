@@ -8,6 +8,18 @@ import CertiLean.EndToEnd.Evaluation.ObjectIndexSource
 import CertiLean.EndToEnd.Evaluation.ObjectIndexLink
 import CertiLean.EndToEnd.Closing.ShapedModule
 
+/-! # Object-index callers selected from an evaluated recording
+
+`requestedRow?` selects the unique function row with a given name. `Prepared` bundles a recording
+whose first requested name is the root, its evaluation and link with `ObjectIndexTarget.config`,
+and the selected row; `Prepared.runtime` is the `DataRuntime` over the linked program.
+`Prepared.Closure` adds the caller layout with one ignored argument, the lookups, the
+`ObjectIndexBody` shape and an object return type. From these, `Prepared.callRun` proves
+`ClightCallRun` of the two-argument caller, which returns the tag of a readable object and leaves
+the source state unchanged, and `Prepared.refines` proves `ShapedModuleCallRefines` for the
+selected function at the default primitives and the empty module, for every shape context.
+-/
+
 namespace CertiLean.EndToEnd.ObjectIndex
 
 open Lean CertiLean.EmitC

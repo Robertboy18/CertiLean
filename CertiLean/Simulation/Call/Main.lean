@@ -237,56 +237,6 @@ abbrev ExternalExecution
 
 /--
 Package a resolved indexed operation and exact external execution as the
-generic result-call resource used by generated-main simulation.
--/
-def resultResources
-    {model : ClightSemantics.Model}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {operation : GeneratedMainRuntimeHeaderClight.Operation}
-    {boundary :
-      GeneratedMainRuntimeHeaderClight.HeaderBoundaryCertificate
-        context header operation}
-    {caller : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {locals : ClightSemantics.LocalEnvironment model}
-    {temps : ClightSemantics.TempEnvironment model}
-    {initialMemory : model.Memory}
-    (target :
-      ResolvedTarget model locals temps initialMemory context operation
-        boundary)
-    (result : Clight.Ident)
-    (arguments : List Clight.Expr)
-    (argumentValues : List model.Value)
-    (evaluateArguments :
-      ClightSemantics.EvalExprList model locals temps initialMemory
-        arguments (operation.arguments context) argumentValues)
-    (execution :
-      ExternalExecution model context operation argumentValues initialMemory) :
-    GeneratedMainSimulation.ResolvedCallResultResources model functionEntry
-      caller continuation locals temps initialMemory execution.finalMemory
-      result
-      (.variable boundary.identifier (operation.functionType context))
-      arguments (operation.arguments context) (operation.result context)
-      Clight.defaultCallingConvention where
-  calledFunction := target.target.calledFunction
-  functionValue := target.target.functionValue
-  resultValue := execution.resultValue
-  argumentValues := argumentValues
-  calleeTraces := [execution.trace, model.emptyTrace]
-  classify := target.target.classify
-  evaluateFunction := target.target.evaluateFunction
-  evaluateArguments := evaluateArguments
-  findFunction := target.target.findFunction
-  functionType := target.target.functionType
-  executeCallee := by
-    rw [target.calledFunction_eq]
-    exact execution.resultSteps functionEntry result caller locals temps
-      continuation (operation.fundef_eq_external context)
-
-/--
-Package a resolved indexed operation and exact external execution as the
 generic void-call resource used by generated-main simulation.
 -/
 def voidResources

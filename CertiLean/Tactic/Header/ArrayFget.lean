@@ -12,7 +12,7 @@ import CertiLean.Tactic.Header.UnboxCall
 # The execution of `lean_array_fget_borrowed` on every slot
 
 `ArrayGetClight.fgetBorrowedFunction` is the Clight body of `lean_array_fget_borrowed`
-(lean.h:1084-1086), the extern of `Array.getInternalBorrowed`: it unboxes its index with
+(lean.h:1112-1114), the extern of `Array.getInternalBorrowed`: it unboxes its index with
 `lean_unbox` and calls `lean_array_get_core`. This module runs it on an array object pointer and
 a boxed index and proves the returned value.
 
@@ -97,7 +97,7 @@ theorem _root_.CertiLean.Tactic.Header.Unbox.UnboxCall.callsReturnFrom
 is `ArrayGetClight.getCoreFunction` and whose `lean_to_array` at `ids.toString` is
 `StringSizeClight.toStringFunction` (`CallTarget`s), and whose composite environment places
 `m_data` of `lean_array_object` at byte 24 (`dataOffset`), the call of the Clight1
-`lean_array_fget_borrowed` (`ArrayGetClight.fgetBorrowedFunction`, lean.h:1084) on a pointer to
+`lean_array_fget_borrowed` (`ArrayGetClight.fgetBorrowedFunction`, lean.h:1112) on a pointer to
 offset 0 of a valid block and the boxed index `lean_box(index)` (`taggedWord index`), for every
 `index < Source.Model.bound`, returns the pointer or integer word `value` at byte
 `arrayDataOffset + 8 * index` of the block, in a memory that preserves the blocks of the calling

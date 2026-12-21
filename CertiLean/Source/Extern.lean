@@ -10,7 +10,7 @@ import CertiLean.EmitC.NameBytes
 /-!
 # The Lean names of the C functions of the source model
 
-Lean 4.35 gives some C functions several Lean constants: `Nat.ble` and `Nat.decLe` are both
+Lean 4.37 gives some C functions several Lean constants: `Nat.ble` and `Nat.decLe` are both
 `@[extern "lean_nat_dec_le"]`, `Nat.beq` and `Nat.decEq` both `@[extern "lean_nat_dec_eq"]`.
 EmitC emits a call of any of them as the call of that C function, so the source model
 (`Source.Model.Prim`) gives each the step of the extern of the model with that C function. This

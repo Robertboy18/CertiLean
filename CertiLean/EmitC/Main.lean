@@ -11,10 +11,10 @@ import CertiLean.EmitC.Init
 
 The C text of Lean's optional executable entry and its checked Clight lowering. The
 entry consists of `run_main`, which adapts operating-system arguments to Lean values,
-and the operating-system `main`, which calls the module initializer (since Lean 4.35 it
+and the operating-system `main`, which calls the module initializer (since Lean 4.34 it
 also initializes the runtime), runs `run_main` and finalizes the task manager. In
 `Initialization`, `mainText`, `optionalMainText` and `initializationAndMainText` give
-the source Lean 4.35 emits, and `mainHasExitCode` decides whether `main` returns a
+the source Lean 4.37 emits, and `mainHasExitCode` decides whether `main` returns a
 `UInt32`.
 
 `EntryPointClight` builds the same entry without raw statements: a `Program` records the
@@ -50,7 +50,7 @@ def mainHasExitCode
   | _ =>
       throw .malformedMainReturnType
 
-/-- The C text Lean 4.35 emits for the executable entry of `declaration`: the `lean_setup_args` declaration, the Windows
+/-- The C text Lean 4.37 emits for the executable entry of `declaration`: the `lean_setup_args` declaration, the Windows
 include, `run_main` and the operating-system `main`, which calls the module initializer at the runtime phases for a
 module and at all phases otherwise. Fails when `declaration` is not code, when it has neither one nor two parameters, or
 when `mainHasExitCode` fails. -/

@@ -5,6 +5,19 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.ClosureAccumulator
 
+/-!
+# Branching on the result of the forwarded call
+
+`caseProof` proves the case of the forwarding route in which the wrapper binds one scalar
+constructor, calls its helper and branches on the result (`Closing.Input.LineCalleeReady.caseWrapper`).
+The code after the call must make no further direct call (`NoFurtherCalls`: returns, increments,
+releases, projections and branches); the locals other than the call result that it projects,
+increments or releases without binding them itself are the external roots of the caller frame,
+each listed once. The call is checked by the ordinary call validator and the branches by the
+counted tails proof (`Counted.tailsReady`) without the premise that closure applications return
+constructors; the result goes to `proveAccumulator`.
+-/
+
 namespace CertiLean.Tactic.Certify.Forward
 
 open Lean Meta Elab Compiler.LCNF CertiLean.EndToEnd
@@ -79,13 +92,13 @@ def caseProof (common : Array Expr) (profile table init d args k shape target sa
   for prove in #[mkDecideProof, mkDecideProof, Counted.reflOfEquation] do
     let type := (← inferType proof).bindingDomain!
     proof := mkApp proof (← prove type)
-  proof := mkAppN proof #[d, args, k, ← mkListLit (mkConst ``FVarId) frame.toList, mkNatLit 0,
-    free, shape, target]
+  proof := mkAppN proof #[d, args, k, ← mkListLit (mkConst ``FVarId) frame.toList, free, shape,
+    target]
   for prove in #[Counted.kernelTrueEq "checkCall", Counted.kernelTrueEq "ordinaryCall", mkDecideProof] do
     let type := (← inferType proof).bindingDomain!
     proof := mkApp proof (← prove type)
   let type := (← inferType proof).bindingDomain!
-  unless type.isAppOfArity ``ClosureCasesReadyOn 29 do throwError "expected closure cases"
+  unless type.isAppOfArity ``ClosureCasesReadyOn 28 do throwError "expected closure cases"
   let a := type.getAppArgs
   -- The continuation grammar excludes closure applications, so checking
   -- the suffix must not introduce a constructor-result premise.
@@ -93,7 +106,7 @@ def caseProof (common : Array Expr) (profile table init d args k shape target sa
     (mkApp (mkConst ``MatchedApplyClosure) xs[0]!)
   withLocalDeclD `returnsConstructors onlyForApplications fun returnsConstructors => do
   let tail ← Counted.tailsReady
-    { parameters := a.extract 0 21 ++ #[a[28]!, a[27]!], self := .anonymous,
+    { parameters := a.extract 0 21 ++ #[a[27]!, a[26]!], self := .anonymous,
       program := a[8]!, certificate := a[7]!, built, spines := a[19]!,
       layer := ← Counted.objectTagLayer a[8]! a[9]! a[7]! built,
       keeps, keepsUnreached := unreached, keepsShapes := shapes, returnsConstructors }

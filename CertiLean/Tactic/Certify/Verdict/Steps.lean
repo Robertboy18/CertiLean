@@ -39,7 +39,7 @@ import CertiLean.Tactic.Certify.OnceInitCalls
 # Steps of the certification decision
 
 The definitions of this module are the steps of the validator, contract, array, once, ground and
-total routes of `certifyRecordedCostingWith` (`Tactic.Certify.Verdict`): each is the body of one
+total routes of `certifyRecordedCostingWithRoots` (`Tactic.Certify.Verdict`): each is the body of one
 local closure of that decision, and takes the values of the decision that it reads as explicit
 parameters, in the order of their first use. They are meta code; they state no theorem of their own:
 they add the declarations that the decision documents (`f.certified.holes`, `residual`, `body_ready`,
@@ -48,8 +48,8 @@ its other steps.
 
 The definitions: `addResidual`, `bodyAttempt`, `ground`, `once`, `residualPath`,
 `arrayAttempt`, `contractArrayProfile`, `contractArrayDoc`, `contractAttempt`,
-`coveredRefines`, `addFirstClaim`, `warmReasonAt`, `contractArrayAttempt`, `contractArrayRefines`,
-`totalAttempt`, `moduleAttempt`, `calleeTotalAttempt`.
+`coveredRefines`, `addFirstClaim`, `warmReasonAt`, `Last`, `contractArrayOr`,
+`contractArrayRefines`, `totalAttempt`, `moduleAttempt`, `calleeTotalAttempt`.
 -/
 
 namespace CertiLean.Tactic.Certify.Verdict
@@ -62,7 +62,7 @@ open CertiLean.EndToEnd
 open CertiLean.Tactic
 
 /--
-`let addResidual` of `certifyRecordedCostingWith`: G of the validator route: adds `f.certified.holes`,
+`let addResidual` of `certifyRecordedCostingWithRoots`: G of the validator route: adds `f.certified.holes`,
 the bodies under the holes `holes` of the witness `witnessText`, and `f.certified.residual`, the
 obligation that each of them is certified over the generated callee (`CalleeBodyReady`), and returns
 the residual.
@@ -87,7 +87,7 @@ def addResidual (holesName : Name) (codeType : Expr) (ns : Name) (f : Name)
   pure statement
 
 /--
-`let attempt` of `certifyRecordedCostingWith`: I of the validator route: when the search left no
+`let attempt` of `certifyRecordedCostingWithRoots`: I of the validator route: when the search left no
 hole (or a closing tactic is given), adds `f.certified.body_ready` from one kernel evaluation of
 `BodyModule.validate` under the profile of the input on the witness (`BodyModule.validate_sound`);
 returns its kernel cost or the error.
@@ -125,7 +125,7 @@ def bodyAttempt (holes : Array Expr) (closeResidual? : Option (MVarId → TermEl
   catch error => return .error (← error.toMessageData.toString)
 
 /--
-`let ground` of `certifyRecordedCostingWith`: The ground route: adds the ground statics
+`let ground` of `certifyRecordedCostingWithRoots`: The ground route: adds the ground statics
 `f.certified.statics` that the body reads and `f.certified.body_ready` over them (`Statics.bodyReady`),
 and returns the statics and the kernel cost; `none`, with the environment restored, when the kernel
 rejects either.
@@ -153,7 +153,7 @@ def ground (ns : Name) (statics : Array (Name × String)) (f : Name) (inputE : E
     return none
 
 /--
-`let once` of `certifyRecordedCostingWith`: The once route (`Tactic.Certify.Once`): `none` without
+`let once` of `certifyRecordedCostingWithRoots`: The once route (`Tactic.Certify.Once`): `none` without
 once reads; else the names of the closed terms read, the kernel costs of `body_ready` and `refines`,
 the outcome of the cold claim, the statics with whether they are scalar, and whether the body is
 counted. After the cold claim and `refines_initial`, `closed` of the closed terms read adds the
@@ -312,7 +312,7 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
     return none
 
 /--
-`let residualPath` of `certifyRecordedCostingWith`: G of the validator route after the checked
+`let residualPath` of `certifyRecordedCostingWithRoots`: G of the validator route after the checked
 search: rejects in S when the checked search leaves no hole and there is no closing tactic; else
 adds the residual of the holes and proves `f.certified.body_ready` by the closing tactic
 (`BodyModule.check_sound_of_holes`), or rejects with the residual when there is none.
@@ -505,7 +505,7 @@ def closedReads (evaluation : Evaluation) (recording : Recording) (code : Code P
     (Statics.staticReads evaluation.functions code)
 
 /--
-`let arrayAttempt` of `certifyRecordedCostingWith`: The array route (`EndToEnd.arrayRuntime`):
+`let arrayAttempt` of `certifyRecordedCostingWithRoots`: The array route (`EndToEnd.arrayRuntime`):
 `none` when the holes are not all calls of the array operations (`arrayRouteHole`) or reads of the
 ground statics of the body (`arrayStaticHole`), the body has once reads, header rows together
 with ground statics, the inline-closure header or `nat`, or it has ground statics and calls no
@@ -731,7 +731,7 @@ def contractArrayDoc (header : Bool) (ns f : Name) (witness : String) : String :
     (`BodyModule.validate_sound`)."
 
 /--
-`let contractAttempt` of `certifyRecordedCostingWith`: The contract route: the selections and slices
+`let contractAttempt` of `certifyRecordedCostingWithRoots`: The contract route: the selections and slices
 of the comparisons, of `lean_nat_to_int` and of the Nat or Int arithmetic that the holes call,
 and with `natAbs` (with count steps) the lowered `lean_nat_abs` and its program facts
 (`Calls.natAbsNode?`), `body_ready` under the contract profile (with the once cells at once reads),
@@ -1090,11 +1090,32 @@ def warmReasonAt (refinesName : Name) (reason : String) : CoreM String := do
       ContractShaped.staticInitialPremise refinesName
     else reason
 
+/-- The last passes of the decision (`Declaration.certifyRecordedWithMembers`), in their
+order: the shaped candidate at `fieldMembers` (`Shaped.candidate?`), the contract module route at
+the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry (`registry` of
+`routeFlagsWithRoots`) and the contract route at the reads of the `Array` table widened at header
+rows, those conversions and a body that the array route leaves to the residual (`arrays` of
+`contractArrayOr`). The decision without them is the one before them; a body that it rejects is
+decided again at each pass that it marked with a test that holds (`see`). -/
+inductive Last where
+  | fieldMembers | registry | arrays
+  deriving BEq
+
+/-- The passes that a decision marks, each with its test. -/
+abbrev Last.Seen := IO.Ref (List (Last × (Unit → Bool)))
+
+/-- Marks the pass `last` in `seen?` with the test `applies`, which is evaluated only after the
+decision before the last passes rejected the body. -/
+def Last.see (seen? : Option Last.Seen) (last : Last) (applies : Unit → Bool := fun _ => true) :
+    IO Unit := do
+  if let some seen := seen? then seen.modify ((last, applies) :: ·)
+
 /--
-`let contractArrayAttempt` of `certifyRecordedCostingWith`: The contract route at the reads of the
+`let contractArrayOr` of `certifyRecordedCostingWithRoots`: The contract route at the reads of the
 `Array` table (`EndToEnd.contractArrayRuntime`, at the inline-closure header
 `EndToEnd.headerContractArrayRuntime` when `contractHeader` or `arrayHeader`), for a body that the
-array route or the contract route does not take: `none` unless each hole is a call of an
+array route or the contract route does not take (`late`: that the array route leaves to the
+residual): `otherwise` unless each hole is a call of an
 operation of the table (`arrayRouteHole`), of the contract registry (`Contract.contractCallee?`) or
 of the Nat arithmetic (`Calls.natArithCall?`) (any hole at the inline-closure header, whose profile
 takes the projections the search with node checks leaves holes at), the body calls a comparison of
@@ -1102,13 +1123,20 @@ the contract registry (`ContractHeader.callsContract`) or a kind of the Nat arit
 operation of the table (`ArrayHeader.callsArray`), every kind of the Nat arithmetic that it calls
 (`Calls.callsNatArith`) is one of the nodes `natArithNodes` and none is `.mod`, it calls no
 function of the `Int` arithmetic (`Calls.callsIntArith`), it has no header row, static, once read,
-count step or covered run, it passes `ContractLine.check`, and the program defines the C function
-of no operation of the table other than the reads (`ArrayCall.keptOp`, decided by the kernel's
-reduction of `ArrayCall.definesOps`); else `contractAttempt` with `array` at `natArithNodes`, and
-returns its kernel cost, the links, the selection arguments of the claim and the proof of
-`ArrayCallees.Externals` (`arrayExternals`), or the error.
+count step or covered run, it passes `ContractLine.check`, it is not `late`, and the program defines
+the C function of no operation of the table other than the reads (`ArrayCall.keptOp`, decided by
+the kernel's reduction of `ArrayCall.definesOps`). At the pass `Last.arrays` the body may also be
+`late`, have header rows (the functions of `lean.h` with a header row that it calls,
+`Calls.lineHeaders`, call targets of its search as on the contract route) and call an `ofNat`,
+`ofInt` or `ofBitVec` extern of the registry instead (`Contract.callsRegistry`); before it, a body
+with no residual, statics, once reads, count steps or covered run and with checked holes that the
+route does not take marks that pass in `seen?` with the other tests at that pass. Else
+`contractAttempt` with `array` at `natArithNodes` and the
+header rows `headers`: on success `found` holds the links, the selection arguments of the claim and
+the proof of `ArrayCallees.Externals` (`arrayExternals`) and the result is its kernel cost, on an
+error `otherwise`.
 -/
-def contractArrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool))
+def contractArrayOr (closeResidual? : Option (MVarId → TermElabM Bool))
     (checkedHoles : Array Expr) (headers : List Calls.HeaderNode) (statics : Array (Name × String))
     (cellReads : List Once.Read) (contractHeader arrayHeader : Bool)
     (holes : List (Code Purity.impure)) (countedLine coveredContract : Bool)
@@ -1117,20 +1145,27 @@ def contractArrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool))
     (inline : Bool) (namesNodupE : Expr) (natArithNodes : List Calls.NatArithNode)
     (linksName ns f : Name) (entryReadyE calleeBodyE : Expr)
     (addResidual : Array Expr → String → TermElabM Expr) (bodyReadyName : Name)
-    (globalsE declarations primitivesE codeE : Expr) (filtered : Bool) :
-    DecisionM (Option (Except String (KernelCost × Expr × Array Expr × Expr))) := do
-  unless closeResidual?.isNone && !checkedHoles.isEmpty && headers.isEmpty && statics.isEmpty &&
-      cellReads.isEmpty && !countedLine && !coveredContract &&
-      (contractHeader || arrayHeader || holes.all (fun hole => arrayRouteHole hole ||
+    (globalsE declarations primitivesE codeE : Expr) (filtered : Bool) (last? : Option Last)
+    (seen? : Option Last.Seen) (found : IO.Ref (Option (Expr × Array Expr × Expr)))
+    (late : Bool) (otherwise : DecisionM KernelCost) : DecisionM KernelCost := do
+  let arrays := last? == some .arrays
+  let plain := closeResidual?.isNone && !checkedHoles.isEmpty && statics.isEmpty &&
+    cellReads.isEmpty && !countedLine && !coveredContract
+  -- The other tests, at the pass `Last.arrays` with `arrays`.
+  let others (arrays : Bool) : Bool :=
+    (contractHeader || arrayHeader || holes.all (fun hole => arrayRouteHole hole ||
         (Contract.contractCallee? hole).isSome || (Calls.natArithCall? hole).isSome)) &&
-      (ContractHeader.callsContract code || !natArithNodes.isEmpty) &&
+      (ContractHeader.callsContract code || !natArithNodes.isEmpty ||
+        arrays && Contract.callsRegistry code) &&
       ArrayHeader.callsArray code &&
       natArithNodes.all (·.kind != .mod) &&
       CertiLean.EmitC.NatArithClight.Kind.all.all (fun kind =>
         !Calls.callsNatArith kind code || natArithNodes.any (·.kind == kind)) &&
       CertiLean.EmitC.IntArithClight.Kind.all.all (!Calls.callsIntArith · code) &&
-      CompCert.V318.Concrete.Runtime.ContractLine.check [] [declaration] code do
-    return none
+      CompCert.V318.Concrete.Runtime.ContractLine.check [] [declaration] code
+  unless (arrays || !late) && plain && (arrays || headers.isEmpty) && others arrays do
+    if plain then Last.see seen? .arrays fun _ => others true
+    return ← otherwise
   let changesE := mkApp2 (mkConst ``Tactic.Certify.ArrayCall.definesOps)
     (mkLambda `op .default (mkConst ``Source.Model.ArrayOp)
       (mkApp (mkConst ``Bool.not) (mkApp (mkConst ``Tactic.Certify.ArrayCall.keptOp) (.bvar 0))))
@@ -1138,33 +1173,36 @@ def contractArrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool))
   let kept ← tryCatchThe Rejection
     (inPhase "I (instantiation)" (Body.kernelTrue (mkApp (mkConst ``Bool.not) changesE)))
     fun _ => pure false
-  unless kept do return none
+  unless kept do return ← otherwise
   let envBefore ← getEnv
-  tryCatchThe Rejection
+  let attempt ← tryCatchThe Rejection
     (do
-      match ← contractAttempt none programE evaluation inputE inline namesNodupE natArithNodes [] []
-          linksName false [] ns f false entryReadyE calleeBodyE code addResidual bodyReadyName false
+      match ← contractAttempt none programE evaluation inputE inline namesNodupE natArithNodes []
+          headers linksName false [] ns f false entryReadyE calleeBodyE code addResidual
+          bodyReadyName false
           globalsE declarations primitivesE codeE filtered (newShapes := true) (array := true)
           (arrayHeader := contractHeader || arrayHeader) with
       | .ok (kernel, linksE, selectionArgs, _) =>
-          return some (.ok (kernel, linksE, selectionArgs,
-            ← inPhase "I (instantiation)" (arrayExternals programE namesNodupE)))
-      | .error reason =>
-          setEnv envBefore
-          return some (.error reason))
-    fun rejection => do
-      setEnv envBefore
-      return some (.error rejection.reason)
+          return some (kernel, linksE, selectionArgs,
+            ← inPhase "I (instantiation)" (arrayExternals programE namesNodupE))
+      | .error _ => pure none)
+    fun _ => pure none
+  let some (kernel, linksE, selectionArgs, externalsE) := attempt
+    | setEnv envBefore; otherwise
+  found.set (some (linksE, selectionArgs, externalsE))
+  pure kernel
 
 /--
-The branch of the contract route at the reads of the `Array` table of `certifyRecordedCostingWith`:
+The branch of the contract route at the reads of the `Array` table of `certifyRecordedCostingWithRoots`:
 adds `refines` (`refinesName`) of the declaration `paramsE` of `f`,
 `EndToEnd.ArrayContractCallRefines` (`Closing.Input.CalleeEntryReady.contractArrayCallRefines`), at
 the inline-closure header (`header`) `EndToEnd.HeaderArrayContractCallRefines`
 (`Closing.Input.CalleeEntryReady.contractArrayCallRefinesAt` over the data runtime at the
 generated-main projection identifiers, with its `lean_is_scalar` layer from
-`DataRuntimeIncludes.dataRuntime`), at the links `linksE`, which name
-no operation of the table, the selection arguments `selectionArgs` of `contractAttempt` with `array`
+`DataRuntimeIncludes.dataRuntime`), at the links `linksE` of the header rows with their proof
+`linkedE` (`Header.ExternLink` of each), which name no operation of the table
+(`Closing.Input.notLinked_of_all`, by kernel evaluation of the lookups), the selection arguments
+`selectionArgs` of `contractAttempt` with `array`
 (the contract selection and its slices, the identifiers of `Int.ofNat`, and the selection, the
 slices and `noMod` of the Nat arithmetic, from index 5) and the externals `externalsE` of the
 `Array` table in the program `programE` (`ArrayCallees.Externals` from the mask `namesNodupE`), and
@@ -1172,7 +1210,7 @@ returns its kernel cost and the reason why the route states no total.
 -/
 def contractArrayRefines (header : Bool)
     (paramsE inputE entryReadyE calleeBodyE programE namesNodupE : Expr)
-    (linksE : Expr) (selectionArgs : Array Expr) (externalsE : Expr)
+    (linksE linkedE : Expr) (selectionArgs : Array Expr) (externalsE : Expr)
     (bodyReadyName refinesName : Name) (functionE codeE : Expr) (ns f : Name) :
     DecisionM (KernelCost × String) := do
   let kernel ← inPhase "I (instantiation)" do
@@ -1180,11 +1218,15 @@ def contractArrayRefines (header : Bool)
       #[mkConst ``Source.Model.ArrayOp.name, mkConst ``Source.Model.ArrayOp.all]
     let notArray ← mkDecideProof (mkNot (← mkAppM ``Membership.mem
       #[names, ← mkProjection paramsE `name]))
-    let unlinked ← withLocalDeclD `op (mkConst ``Source.Model.ArrayOp) fun op => do
-      mkLambdaFVars #[op] (← mkEqRefl
-        (mkApp (mkConst ``Option.none [0]) (mkConst ``CompCert.V318.Clight.Function)))
     let boolRefl (value : Name) := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool)
       (mkConst value)
+    -- With no link, `fun _ => rfl`, as before the header rows.
+    let unlinked ← if linksE.isAppOfArity ``List.nil 1 then
+        withLocalDeclD `op (mkConst ``Source.Model.ArrayOp) fun op => do
+          mkLambdaFVars #[op] (← mkEqRefl
+            (mkApp (mkConst ``Option.none [0]) (mkConst ``CompCert.V318.Clight.Function)))
+      else pure (mkApp2 (mkConst ``EndToEnd.Closing.Input.notLinked_of_all) linksE
+        (boolRefl ``Bool.true))
     -- At the header: the base runtime, its `lean_is_scalar` layer and the projection identifiers
     -- of `contractArrayCallRefinesAt`.
     let headerArgs ← if header then do
@@ -1205,7 +1247,7 @@ def contractArrayRefines (header : Bool)
       (mkAppN (mkConst (if header then
             ``Closing.Input.CalleeEntryReady.contractArrayCallRefinesAt
           else ``Closing.Input.CalleeEntryReady.contractArrayCallRefines))
-        (#[inputE, entryReadyE, calleeBodyE, linksE, Calls.externLinksNil, unlinked] ++
+        (#[inputE, entryReadyE, calleeBodyE, linksE, linkedE, unlinked] ++
           headerArgs ++ #[
           selectionArgs[0]!, selectionArgs[1]!, selectionArgs[3]!, namesNodupE, externalsE,
           boolRefl ``Bool.false, notArray, selectionArgs[5]!, selectionArgs[6]!, selectionArgs[7]!,
@@ -1242,7 +1284,7 @@ def contractArrayRefines (header : Bool)
       else "ArrayContractCallRefines"}`)")
 
 /--
-`let attempt` of `certifyRecordedCostingWith`: T of the plain fragments: `f.certified.total` from
+`let attempt` of `certifyRecordedCostingWithRoots`: T of the plain fragments: `f.certified.total` from
 `totalTheorem?` (with the readback equation rewritten by `Tactic.Certify.readbackLemmas` when
 `normalize` holds), with its kernel cost and scope, or the reason.
 -/
@@ -1282,7 +1324,7 @@ def totalAttempt (f : Name) (parameters : List (Param Purity.impure))
     fun error => return .error s!"{kernelRejects}{← error.toMessageData.toString}"
 
 /--
-`let moduleAttempt` of `certifyRecordedCostingWith`: M: `f.certified.total` through the module route
+`let moduleAttempt` of `certifyRecordedCostingWithRoots`: M: `f.certified.total` through the module route
 over `EndToEnd.dispatcher`, then in every generated runtime when the kernel accepts it there
 (`moduleGeneratedTotal?`).
 -/
@@ -1318,7 +1360,7 @@ def moduleAttempt (f : Name) (parameters : List (Param Purity.impure)) (refinesN
       return .ok outcome
 
 /--
-`let attempt` of `certifyRecordedCostingWith`: L: `f.certified.total` through the callee route
+`let attempt` of `certifyRecordedCostingWithRoots`: L: `f.certified.total` through the callee route
 (`calleeTotalTheorem?`), or for `Nat` parameters (`calleeNatTotalTheorem?`) or one `Option UInt32`
 parameter on the input image (`calleeImageTotal?`); `none` when none applies.
 -/

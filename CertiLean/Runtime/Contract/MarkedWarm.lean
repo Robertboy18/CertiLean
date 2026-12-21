@@ -26,6 +26,7 @@ every program, state and run (not one example), at a marking `marks` of the call
   is the premise `bigLets` of `MpzGhost.Framed.countedDropsBodiesRefineOnWarm` at
   `ids = countedCallIdsAt marks`;
 * `markedWarmModule`, `markedWarmModule_sound`: the test of the module that the kernel decides;
+  at `memberMarks P` and no names it is `warmBigLetsModule` (`markedWarmModule_memberMarks`);
 * `marksOf`, `closingMarks`, `markedNames`: the marking and the names that the contract module
   route takes;
 * `Closing.mem_names_of_tablesStored`: the names with a stored value of the tables are theirs;
@@ -150,6 +151,22 @@ theorem markedWarmModule_sound {P : List (Decl .impure)} {reads names : List Nam
   simp only [markedWarmModule, Bool.and_eq_true] at checked
   refine ⟨checked.1.1.1, checked.1.1.2, closedMarks_sound checked.1.2, fun name named => ?_⟩
   simpa using List.all_eq_true.mp checked.2 name named
+
+/-- At `memberMarks P` and no names, the test `markedWarmModule` is `warmBigLetsModule`: the test
+of the route of `countedBigArguments` over the warm reads. -/
+theorem markedWarmModule_memberMarks (P : List (Decl .impure)) (reads : List Name) :
+    markedWarmModule P reads [] (memberMarks P) = warmBigLetsModule P reads := by
+  have members : bigResultMembersAt P [] (memberMarks P) reads = true :=
+    List.all_eq_true.2 fun _ _ => rfl
+  simp only [markedWarmModule, warmBigLetsModuleAt, countedBigLetsModuleAt_memberMarks,
+    countedCallIdsAt_memberMarks, members, closedMarks_memberMarks, List.all_nil, Bool.and_true]
+  refine Bool.eq_iff_iff.2 ?_
+  simp only [countedBigLetsModule, warmBigLetsModule, Bool.and_eq_true, List.all_eq_true,
+    ← forall_and]
+  refine forall_congr' fun d => imp_congr_right fun _ => ?_
+  cases d.value with
+  | code code => exact Bool.and_eq_true_iff.symm
+  | extern => exact ⟨fun _ => rfl, fun _ => ⟨rfl, rfl⟩⟩
 
 /-- `marksOf entries`: the marking that gives the indices `indices` at the name of an entry
 `(name, indices)` of `entries` (the first such entry) and no index at any other name. -/

@@ -18,8 +18,9 @@ recorded in `EndToEnd.JoinLit.Source`:
 * the function-section, file-envelope, and translation-unit certificates for
   `output`, the C file the real emitter produces for the module; `output`,
   `functionSection`, `initializationText` and `runtime` are added by
-  `certilean_certificate`, and `#guard` checks that the transparent emitter on
-  `recording` returns `output`;
+  `certilean_certificate`, and the kernel checks that the transparent emitter on
+  `recording` produces `functionSection` and `initializationText` (`emit_eq`,
+  `initializationText_eq`);
 * `programCertificate`, the `Program.Certificate` of the whole file with the
   shared LP64 header `Config.lp64Facts.header` (the slice of Lean 4.37's
   `lean.h` used by generated code), whose assembled CompCert program is
@@ -31,8 +32,8 @@ recorded in `EndToEnd.JoinLit.Source`:
   lowered unit adds (`ToClight.headerBodies`), not an external for the generated prototype.
 
 Each computation is evaluated by the kernel (`decide +kernel` or `kernel_rfl`);
-no proof runs an emitter (the `#guard` on `recording` runs the transparent
-emitter outside any proof).
+no proof runs Lean's compiler or emitter (`check_bridge recording`
+in `EndToEnd.JoinLit.Source` runs them outside any proof).
 -/
 
 namespace CertiLean.EndToEnd.JoinLit

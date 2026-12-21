@@ -12,7 +12,7 @@ import CertiLean.Runtime.Model
 
 The recorded self tail loops `EndToEnd.FlipLoop.flipLoop (b : Bool) (x : UInt8)` and
 `EndToEnd.ShiftLoop.shiftLoop (b : Bool) (x y : UInt8)` begin with the same two parameters: Lean
-4.35 internalizes `b` as the owned `UInt8` parameter `b.1` with free variable `_uniq.1`, and `x`
+4.37 internalizes `b` as the owned `UInt8` parameter `b.1` with free variable `_uniq.1`, and `x`
 as `x.2` with `_uniq.2`. They are defined once here, and both examples state their parameter
 lists with them.
 

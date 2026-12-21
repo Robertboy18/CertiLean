@@ -4,6 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.Source.Claim.Retained.Body
 import CertiLean.EndToEnd.Closing.CountedTreeTotal
 
+/-! # Level 3 for retained parameters and fields
+
+`CountedReachedRuns.totalCorrect_of_retained` specializes `totalCorrect_of_trees` to inputs given
+as constructor images. Its source premise is the equation
+`retainedResult? params (images a) code = some (encoding.image (f a))` for each input `a`, with
+the arity and buildability of the images. It keeps the other premises of `totalCorrect_of_trees`:
+the `CountedReachedRuns` receiver for the declaration and function, an initial memory with a
+`GroundValueInitialWorld` (`found`), the `treeParameters` signature check and the external-call
+premises. The conclusion is `TotalCorrect` with the outputs of `MemRep.image ids encoding`.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean Lean.Compiler.LCNF CompCert.V318 Concrete Concrete.Runtime EmitC Source.Claim

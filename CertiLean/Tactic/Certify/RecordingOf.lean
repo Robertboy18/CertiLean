@@ -28,6 +28,8 @@ f g ...` gives `f.certified.record`.
 -/
 syntax (name := recordingOf) "recording_of% " ident+ : term
 
+/-- Elaborates `recording_of% f g ...`: resolves each name to one constant and returns the quoted `recordingFor` of
+them, failing when the recording cannot be quoted. -/
 @[term_elab recordingOf] def elabRecordingOf : TermElab := fun stx _ => do
   match stx with
   | `(recording_of% $ids*) =>

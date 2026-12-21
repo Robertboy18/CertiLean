@@ -250,6 +250,24 @@ structure _root_.CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.Externals
     callees.fundef .thunkGet = some (Tactic.Certify.ArrayCall.callee .thunkGet)
   swapIfInBounds : callees.fundef .swapIfInBounds = none ∨
     callees.fundef .swapIfInBounds = some (Tactic.Certify.ArrayCall.callee .swapIfInBounds)
+  memcmp : callees.fundef .memcmp = none ∨
+    callees.fundef .memcmp = some (Tactic.Certify.ArrayCall.callee .memcmp)
+  memcmpLt : callees.fundef .memcmpLt = none ∨
+    callees.fundef .memcmpLt = some (Tactic.Certify.ArrayCall.callee .memcmpLt)
+  memcmpCompare : callees.fundef .memcmpCompare = none ∨
+    callees.fundef .memcmpCompare = some (Tactic.Certify.ArrayCall.callee .memcmpCompare)
+  internalLength : callees.fundef .internalLength = none ∨
+    callees.fundef .internalLength = some (Tactic.Certify.ArrayCall.callee .internalLength)
+  internalGet : callees.fundef .internalGet = none ∨
+    callees.fundef .internalGet = some (Tactic.Certify.ArrayCall.callee .internalGet)
+  internalNext : callees.fundef .internalNext = none ∨
+    callees.fundef .internalNext = some (Tactic.Certify.ArrayCall.callee .internalNext)
+  internalAtEnd : callees.fundef .internalAtEnd = none ∨
+    callees.fundef .internalAtEnd = some (Tactic.Certify.ArrayCall.callee .internalAtEnd)
+  internalByte : callees.fundef .internalByte = none ∨
+    callees.fundef .internalByte = some (Tactic.Certify.ArrayCall.callee .internalByte)
+  internalExtract : callees.fundef .internalExtract = none ∨
+    callees.fundef .internalExtract = some (Tactic.Certify.ArrayCall.callee .internalExtract)
 
 /-- At the callees `ArrayCallees.ofNodup program _` that are the externals of the table, the
 definitions of `program` at the identifiers of the C names of the operations are their callees: the
@@ -301,6 +319,15 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.Externals.d
     · exact externals.rawGetFast
     · exact externals.thunkGet
     · exact externals.swapIfInBounds
+    · exact externals.memcmp
+    · exact externals.memcmpLt
+    · exact externals.memcmpCompare
+    · exact externals.internalLength
+    · exact externals.internalGet
+    · exact externals.internalNext
+    · exact externals.internalAtEnd
+    · exact externals.internalByte
+    · exact externals.internalExtract
   rcases defined with absent | present
   · cases absent.symm.trans found
   · exact (Option.some.inj (present.symm.trans found)).symm

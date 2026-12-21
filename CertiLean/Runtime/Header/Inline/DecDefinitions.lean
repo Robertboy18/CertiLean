@@ -19,7 +19,8 @@ Each declaration keeps the name and the statement it had in its slice's module
 (Runtime/Header/Clight1.lean, Box.lean, Basic.lean, Projection.lean, Main.lean, Release.lean and
 Data.lean, which import this module through Box.lean and Projection.lean). The proofs about them
 stay in those modules, except the three lemmas of `Clight1.RestoreLiftedBindings`, which move with
-its block.
+its block, and the body equation `Clight1Execution.RefCount.decFunction_body` of the Clight1
+`lean_dec`.
 -/
 
 /-!
@@ -40,6 +41,7 @@ namespace CertiLean.EmitC.Clight1.RestoreLiftedBindings
 
 open CertiLean.CompCert.V318
 
+/-- A source binding: an identifier with its Clight type. -/
 abbrev Binding := Clight.Ident × Clight.CType
 
 /-- Look up a source binding by identifier. -/
@@ -216,6 +218,7 @@ theorem definition_mem_definitionsWithoutLiftedLocals
     definition [] entry ∈ definitionsWithoutLiftedLocals definitions :=
   List.mem_map.mpr ⟨entry, member, rfl⟩
 
+/-- The restored function keeps the parameters of the post-`SimplLocals` function. -/
 @[simp]
 theorem function_parameters
     (liftedVariables : List Binding)
@@ -224,6 +227,8 @@ theorem function_parameters
       postSimplLocals.parameters := by
   rfl
 
+/-- The restored function's variables are `liftedVariables` followed by the variables of the
+post-`SimplLocals` function. -/
 @[simp]
 theorem function_variables
     (liftedVariables : List Binding)
@@ -239,6 +244,9 @@ namespace CertiLean.EmitC.InitializationHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- Identifiers of the initialization slice: `lean_box` and its parameter `n`,
+`lean_io_result_mk_ok` with its parameter `a`, its result local `r` and its allocation temporary,
+and `lean_alloc_ctor` and `lean_ctor_set`. -/
 structure Identifiers where
   box : Clight.Ident
   boxParameter : Clight.Ident
@@ -258,6 +266,10 @@ open CertiLean.EmitC
 open CertiLean.EmitC.ToClight (Result)
 
 set_option backward.match.sparseCases false in
+/-- Resolve the initialization-slice identifiers from the frontend context: the names `lean_box`,
+`n`, `lean_io_result_mk_ok`, `a`, `r`, `lean_alloc_ctor` and `lean_ctor_set`, and fresh
+identifier 0 as the allocation temporary of `lean_io_result_mk_ok`. Fails with the first missing
+name or fresh identifier. -/
 def identifiers
     (context : ToClight.Context) :
     Result InitializationHeaderClight.Identifiers := do
@@ -295,6 +307,10 @@ namespace CertiLean.EmitC.ProjectionHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- Identifiers of the projection slice: the object-header identifiers, the `lean_ctor_object`
+composite with its fields `m_header` and `m_objs`, the parameters `i` and `offset`, one call
+temporary, and the helpers `lean_to_ctor`, `lean_ctor_obj_cptr`, `lean_ctor_get` and the scalar
+getters `lean_ctor_get_usize` through `lean_ctor_get_float32`. -/
 structure Identifiers extends ObjectHeaderIdentifiers where
   ctorComposite : Clight.Ident
   headerField : Clight.Ident
@@ -346,6 +362,8 @@ structure Identifiers where
   resultGetValue : Clight.Ident
 
 set_option backward.match.sparseCases false in
+/-- The identifier the frontend context assigns to the C name `name`, or the error
+`missingIdentifier name`. -/
 def resolveIdentifier
     (context : ToClight.Context)
     (name : String) : Result Clight.Ident := do
@@ -354,6 +372,8 @@ def resolveIdentifier
   pure identifier
 
 set_option backward.match.sparseCases false in
+/-- The fresh identifier number `index` of the frontend context, or the error
+`missingFreshIdentifier index`. -/
 def resolveFreshIdentifier
     (context : ToClight.Context)
     (index : Nat) : Result Clight.Ident := do
@@ -481,24 +501,38 @@ structure Identifiers where
   objectsLocal : Clight.Ident
   secondCallTemporary : Clight.Ident
 
+/-- The Clight expression naming `lean_is_scalar` at its type `uint8_t (lean_object *)`. -/
 def isScalarFunctionExpression
     (ids : Identifiers) : Clight.Expr :=
   .variable ids.isScalar (ids.projection.unaryFunctionType uint8Type)
 
+/-- The post-`SimplLocals` call `_t'1 = lean_is_scalar(o)` of `lean_dec`, with `o` read as a
+temporary and the result stored in `projection.callTemporary`. -/
 def isScalarCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.projection.callTemporary)
     (isScalarFunctionExpression ids) [ids.projection.objectArgument]
 
+/-- The read of the `lean_is_scalar` result `projection.callTemporary` at type `uint8_t`. -/
 def scalarCondition (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.projection.callTemporary uint8Type
 
+/-- The Clight expression naming `lean_dec_ref` at its type `void (lean_object *)`. -/
 def decRefFunctionExpression
     (ids : Identifiers) : Clight.Expr :=
   .variable ids.decRef (ids.projection.unaryFunctionType .void)
 
+/-- The post-`SimplLocals` call `lean_dec_ref(o)` of `lean_dec`, with `o` read as a temporary and
+no result. -/
 def decRefCall (ids : Identifiers) : Clight.Statement :=
   .call none (decRefFunctionExpression ids) [ids.projection.objectArgument]
 
+/-- The post-`SimplLocals` Clight body of `lean_dec`, of type `void (lean_object *)` with one
+`uint8_t` temporary: it calls `lean_is_scalar(o)` and calls `lean_dec_ref(o)` when the result is
+zero, transcribing the `lean.h` definition
+```c
+static inline void LEAN_ALWAYS_INLINE lean_dec(lean_object * o) { if (!lean_is_scalar(o)) lean_dec_ref(o); }
+```
+-/
 def decFunction (ids : Identifiers) : Clight.Function where
   returnType := .void
   callingConvention := Clight.defaultCallingConvention

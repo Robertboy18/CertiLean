@@ -29,7 +29,7 @@ import CertiLean.Tactic.Certify.Wrapper
 /-!
 # The claims after the refinement of the certification decision
 
-Blocks of `certifyRecordedCostingWith` (`Tactic.Certify.Verdict`) that build a claim after the
+Blocks of `certifyRecordedCostingWithRoots` (`Tactic.Certify.Verdict`) that build a claim after the
 theorem `refines`: the theorem `returns` of the object fragment (`objectReturnsClaim`) and of the
 scalar fragment (`scalarReturnsClaim`), and the cold claim of the join route with once reads
 (`joinColdClaim`), each over the values of the decision that it reads. It is meta code and states no

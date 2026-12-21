@@ -131,25 +131,6 @@ def Config.linkWord (cfg : Config) (e : Evaluation)
       (cfg.assembleChecked header e.lowered strings).map fun checked =>
         ⟨base, built, header, supplied, strings, checked.val, checked.property⟩
 
-/-- Without a matching call or prototype both linkers return the same layout-checked program
-or the same diagnostic. -/
-theorem Config.linkWord_unused (cfg : Config) (e : Evaluation)
-    (strings : Program.StringGlobalOrder e.lowered.stringGlobals)
-    (unused : WordBoundary.demanded (e.fileUnit cfg) = false) :
-    (cfg.linkWord e strings).map (·.program) = (cfg.link e.lowered strings).map (·.program) := by
-  unfold linkWord link
-  split
-  · rfl
-  · rename_i base _
-    have supplied := WordBoundary.build_of_not_demanded (base := base) (lp64 := cfg.target_eq) unused
-    split
-    · rename_i _ found
-      cases found.symm.trans supplied
-    rename_i extended found
-    have equal : extended = base := Except.ok.inj (found.symm.trans supplied)
-    subst extended
-    cases cfg.assembleChecked base e.lowered strings <;> rfl
-
 /-- The supplemented header and checked input certify the recorded file, not a separately lowered fixture. -/
 def Config.WordLinked.certificate {cfg : Config} {r : Recording} {e : Evaluation}
     (linked : cfg.WordLinked e) (valid : e.Valid cfg r) :

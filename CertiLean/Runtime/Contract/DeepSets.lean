@@ -42,6 +42,7 @@ open CertiLean.EmitC.Simulation
 def deepZero (deep : List (FVarId × Nat)) : List FVarId :=
   deep.filterMap fun pair => if pair.2 = 0 then some pair.1 else none
 
+/-- A local is in `deepZero deep` exactly when it has the pair `(objectId, 0)` in `deep`. -/
 theorem mem_deepZero {deep : List (FVarId × Nat)} {objectId : FVarId} :
     objectId ∈ deepZero deep ↔ (objectId, 0) ∈ deep := by
   simp only [deepZero, List.mem_filterMap]
@@ -70,6 +71,9 @@ def deepSetsBigLet (P : List (Decl .impure)) (names : List Name) (drops : List F
           | _ => true
     | _ => false
 
+/-- A `let` that passes `deepSetsBigLet P names drops` has a destination whose name no local of
+`drops` has, or a value that `CertiLean.Runtime.bigLetValue P` accepts, or a value
+`.fap callee arguments` with `callee` in `names` and every local argument in `drops`. -/
 theorem deepSetsBigLet_sound {P : List (Decl .impure)} {names : List Name} {drops : List FVarId}
     {declaration : LetDecl .impure} (checked : deepSetsBigLet P names drops declaration = true) :
     (∀ objectId ∈ drops, objectId.name ≠ declaration.fvarId.name) ∨
@@ -107,6 +111,10 @@ def deepSetsLet (P : List (Decl .impure)) (names : List Name) (deep : List (FVar
             decide (other.1.name = objectId.name) && decide (other.2 = pair.2 + 1)
       | _ => false
 
+/-- If a `let` passes `deepSetsLet P names deep`, then for each pair `(written, depth)` of `deep`
+whose local has the name of the destination, either `depth = 0` and the `let` passes
+`deepSetsBigLet` at `deepZero deep`, or the value is `.oproj index objectId` with
+`(objectId, depth + 1)` in `deep`. -/
 theorem deepSetsLet_sound {P : List (Decl .impure)} {names : List Name}
     {deep : List (FVarId × Nat)} {declaration : LetDecl .impure}
     (checked : deepSetsLet P names deep declaration = true) :
@@ -147,6 +155,10 @@ def deepArgumentsAt (callee caller : List (FVarId × Nat)) (parameters : List (P
               decide (other.1.name = fvarId.name) && decide (other.2 = entry.2)
         | _ => true
 
+/-- If `deepArgumentsAt callee caller parameters arguments` holds, then for each pair of
+`parameters.zip arguments` whose parameter has the name of the local of a pair `(objectId, depth)`
+of `callee`, if the argument of the pair is a local `fvarId`, then `(fvarId, depth)` is in
+`caller`. -/
 theorem deepArgumentsAt_sound {callee caller : List (FVarId × Nat)}
     {parameters : List (Param .impure)} {arguments : List (Arg .impure)}
     (checked : deepArgumentsAt callee caller parameters arguments = true) :
@@ -168,8 +180,8 @@ theorem deepArgumentsAt_sound {callee caller : List (FVarId × Nat)}
     exact other_eq ▸ depth_eq ▸ otherFound
 
 /-- `deepSetsCalls P deep caller code`: at every full application of the name of a declaration `d`
-of `P` with a body `body` among the `let`s of `code`, the arguments pass `deepArgumentsAt` from
-`deep d body` to `deep caller code`. -/
+of `P` with a body `body` among the `let`s of `code` (`ContractLine.countedLets`), the arguments
+pass `deepArgumentsAt` from `deep d body` to `deep caller code`. -/
 def deepSetsCalls (P : List (Decl .impure))
     (deep : Decl .impure → Code .impure → List (FVarId × Nat)) (caller : Decl .impure)
     (code : Code .impure) : Bool :=
@@ -217,7 +229,7 @@ def DeepSets.deep (sets : DeepSets) (d : Decl .impure) (_ : Code .impure) :
 
 /-- `deepSetsModule P sets names`: every body `code` of a declaration `d` of `P` has every local of
 `countedDecIds code` at depth `0` in `sets.deep d code`, passes `deepSetsCalls` and has `let`s
-that pass `deepSetsLet` at `names` and `sets.deep d code`. -/
+(`ContractLine.countedLets`) that pass `deepSetsLet` at `names` and `sets.deep d code`. -/
 def deepSetsModule (P : List (Decl .impure)) (sets : DeepSets) (names : List Name) : Bool :=
   P.all fun d =>
     match d.value with

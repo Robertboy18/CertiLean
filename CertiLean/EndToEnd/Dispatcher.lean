@@ -246,8 +246,8 @@ theorem baseCall_or_dispatcherName {base : Runtime.Interface} {program : Checked
 
 /-- **The dispatcher calls only runtime functions by name**: every call of `dispatcher program`
 at an `EF_external` function is at a function whose C name starts with `lean_` and is not
-`lean_internal_panic_unreachable`, by cases on the six data layers over the closure layer
-(`externalCall_dispatcher_iff`). -/
+`lean_internal_panic_unreachable`, by cases on the closure layer and the five data layers over
+it (`baseCall_or_dispatcherName` over `Runtime.Interface.empty`, which has no call). -/
 theorem dispatcherName_of_externalCall {program : CheckedProgram} {name : String}
     {signature : Clight.Signature} {arguments : List Value}
     {memory finalMemory : Memory.State} {trace : Unit} {result : Value}
@@ -296,17 +296,21 @@ theorem not_externalCall_dispatcher_unreachable
 
 /-! ## The entry state of a `Bool` and a `UInt8` parameter -/
 
-/-- The source state at the entry of `FlipLoop.flipLoop` and `JoinLit.joinLit`: `_x.1` holds the
-byte of the Boolean `b`, `_x.2` holds `x`, and the heap is empty. -/
+/-- The source state at the entry of `FlipLoop.flipLoop` and `JoinLit.joinLit`: the parameter `b`
+(`uniqFVarId 1`) holds the byte of the Boolean `b`, the parameter `x` (`uniqFVarId 2`) holds `x`,
+and the heap is empty. -/
 def boolByteEntryState (b : Bool) (x : UInt8) : CertiLean.Runtime.State :=
   (CertiLean.Runtime.State.empty.write (uniqFVarId 1)
       (.scalar (.uint8 b.toUInt8))).write (uniqFVarId 2) (.scalar (.uint8 x))
 
+/-- The entry state binds the parameter `b` (`uniqFVarId 1`) to the byte `b.toUInt8` of the
+Boolean `b`. -/
 theorem boolByteEntryState_read_b {b : Bool} {x : UInt8} :
     (boolByteEntryState b x).read (uniqFVarId 1) = some (.scalar (.uint8 b.toUInt8)) := by
   simp [boolByteEntryState, CertiLean.Runtime.State.write,
     CertiLean.Runtime.State.read]
 
+/-- The entry state binds the parameter `x` (`uniqFVarId 2`) to the byte `x`. -/
 theorem boolByteEntryState_read_x {b : Bool} {x : UInt8} :
     (boolByteEntryState b x).read (uniqFVarId 2) = some (.scalar (.uint8 x)) := by
   simp [boolByteEntryState, CertiLean.Runtime.State.write,

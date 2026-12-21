@@ -392,7 +392,7 @@ caller frame, a call continuation.
 What `word` is. At an integer return type `.int size signedness attr`, `word` is the 32-bit Clight
 value of `result` (`entryProgram_runs_atCalls`). At a 64-bit return type `.long signedness attr`
 (the C type of a UInt64 or USize result), the cast is CompCert's long-to-int cast
-(`.longToInt`, Concrete/Cop.lean:679), and `word` is `Word64.toInt .i32 .signed` of the 64-bit
+(`CastCase.longToInt` of Concrete/Cop.lean), and `word` is `Word64.toInt .i32 .signed` of the 64-bit
 Clight value of `result`: its low 32 bits (`Word64.lowWord`, CompCert's `Int64.loword`). The run
 then states the low 32 bits of `result` as the exit word and nothing about its high 32 bits. At a
 floating-point return type the cast to `int` is partial (none out of range), so `converted`

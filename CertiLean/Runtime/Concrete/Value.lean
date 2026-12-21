@@ -36,6 +36,7 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open CertiLean.CompCert.V318.Concrete
 
+/-- The source heap addresses: `CertiLean.Runtime.Address`. -/
 abbrev SourceAddress := CertiLean.Runtime.Address
 
 /-- Injective correspondence from abstract Lean heap addresses to blocks. -/
@@ -43,6 +44,7 @@ structure BlockMap where
   block : SourceAddress → Block
   injective : Function.Injective block
 
+/-- A `BlockMap` applies as its function `BlockMap.block` from source addresses to blocks. -/
 instance : CoeFun BlockMap (fun _ => SourceAddress → Block) :=
   ⟨BlockMap.block⟩
 
@@ -120,6 +122,7 @@ structure BlockEmbedding
       toBlock left = toBlock right →
         left = right
 
+/-- A `BlockEmbedding` applies as its function `BlockEmbedding.toBlock`. -/
 instance :
     CoeFun (BlockEmbedding sourceNext targetNext)
       (fun _ => SourceAddress → Block) :=
@@ -178,6 +181,7 @@ structure Extends
       address < laterSourceNext →
         earlierTargetNext.toNat ≤ (later.toBlock address).toNat
 
+/-- Every embedding extends itself. -/
 theorem Extends.refl
     (embedding : BlockEmbedding sourceNext targetNext) :
     embedding.Extends embedding where
@@ -190,6 +194,7 @@ theorem Extends.refl
     intro address lower upper
     exact absurd upper (Nat.not_lt.mpr lower)
 
+/-- `BlockEmbedding.Extends` is transitive. -/
 theorem Extends.trans
     {firstSourceNext middleSourceNext finalSourceNext : SourceAddress}
     {firstTargetNext middleTargetNext finalTargetNext : Block}
@@ -219,6 +224,8 @@ theorem Extends.trans
     · exact Nat.le_trans firstToMiddle.targetBound
         (middleToFinal.fresh (Nat.le_of_not_lt middleBelow) upper)
 
+/-- `weakenTarget` with a target bound at least as large gives an embedding that extends the
+original one. -/
 theorem weakenTarget_extends
     {largerTargetNext : Block}
     (embedding : BlockEmbedding sourceNext targetNext)
@@ -233,6 +240,7 @@ theorem weakenTarget_extends
     intro address lower upper
     exact absurd upper (Nat.not_lt.mpr lower)
 
+/-- `growTarget` gives an embedding that extends the original one. -/
 theorem growTarget_extends
     (embedding : BlockEmbedding sourceNext targetNext) :
     embedding.Extends embedding.growTarget :=
@@ -240,6 +248,7 @@ theorem growTarget_extends
     rw [FrontendHelpers.positiveSucc_toNat]
     exact Nat.le_succ _)
 
+/-- `weakenTarget` keeps `Avoids reserved`, since it leaves every image unchanged. -/
 theorem weakenTarget_avoids
     {largerTargetNext : Block}
     {reserved : Block → Prop}
@@ -303,12 +312,14 @@ def extend
         apply embedding.injective_below leftOld rightOld
         simpa [leftNew, rightNew] using equal
 
+/-- `extend` maps the new source address `sourceNext` to the old target frontier `targetNext`. -/
 @[simp]
 theorem extend_new
     (embedding : BlockEmbedding sourceNext targetNext) :
     embedding.extend.toBlock sourceNext = targetNext := by
   simp [BlockEmbedding.extend]
 
+/-- `extend` keeps the block of every source address below `sourceNext`. -/
 theorem extend_old
     (embedding : BlockEmbedding sourceNext targetNext)
     (below : address < sourceNext) :
@@ -318,6 +329,7 @@ theorem extend_old
     Nat.ne_of_lt below
   simp [BlockEmbedding.extend, different]
 
+/-- `extend` gives an embedding that extends the original one. -/
 theorem extend_extends
     (embedding : BlockEmbedding sourceNext targetNext) :
     embedding.Extends embedding.extend where
@@ -333,6 +345,7 @@ theorem extend_extends
     rw [Nat.le_antisymm (Nat.le_of_lt_succ upper) lower, embedding.extend_new]
     exact Nat.le_refl _
 
+/-- `extend` keeps `Avoids reserved` when the fresh block `targetNext` is not reserved. -/
 theorem extend_avoids
     {reserved : Block → Prop}
     (embedding : BlockEmbedding sourceNext targetNext)
@@ -375,7 +388,9 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
+/-- The source runtime values: `CertiLean.Runtime.Value`. -/
 abbrev SourceValue := CertiLean.Runtime.Value
+/-- The source scalars: `CertiLean.Runtime.Scalar`. -/
 abbrev SourceScalar := CertiLean.Runtime.Scalar
 
 /--
@@ -614,6 +629,7 @@ structure EmbeddedValueRelation
 
 namespace EmbeddedValueRelation
 
+/-- In one embedding, the target value related to a source value is unique. -/
 theorem target_unique
     {embedding : BlockEmbedding sourceNext targetNext}
     {source : SourceValue}
@@ -624,6 +640,8 @@ theorem target_unique
   leftRelation.representation.target_unique
     rightRelation.representation
 
+/-- A heap address is related in an embedding to exactly the zero-offset pointer to its block, and only when
+the address lies below `sourceNext`. -/
 theorem heap_iff
     {embedding : BlockEmbedding sourceNext targetNext}
     {address : SourceAddress}
@@ -683,6 +701,8 @@ theorem transport
       exact
         ⟨.float32Bits bits, trivial⟩
 
+/-- A target value related in an embedding to an object source value (a tagged value or a heap address) is
+canonical (`Scalar.CanonicalFor`) at every pointer type. -/
 theorem canonicalFor_objectPointer
     {embedding : BlockEmbedding sourceNext targetNext}
     {source : SourceValue}
@@ -726,11 +746,13 @@ def Extends
     Prop :=
   earlier.embedding.Extends later.embedding
 
+/-- Every allocation world extends itself. -/
 theorem Extends.refl
     (allocation : BlockAllocation) :
     allocation.Extends allocation :=
   BlockEmbedding.Extends.refl allocation.embedding
 
+/-- `BlockAllocation.Extends` is transitive. -/
 theorem Extends.trans
     {first middle final : BlockAllocation}
     (firstToMiddle : first.Extends middle)
@@ -765,11 +787,14 @@ def extend
   targetNext := FrontendHelpers.positiveSucc allocation.targetNext
   embedding := allocation.embedding.extend
 
+/-- `growTarget` gives a world that extends the original one. -/
 theorem growTarget_extends
     (allocation : BlockAllocation) :
     allocation.Extends allocation.growTarget :=
   allocation.embedding.growTarget_extends
 
+/-- `weakenTarget` with a target frontier at least as large gives a world that extends the original
+one. -/
 theorem weakenTarget_extends
     (allocation : BlockAllocation)
     (largerTargetNext : Block)
@@ -778,11 +803,14 @@ theorem weakenTarget_extends
     allocation.Extends (allocation.weakenTarget largerTargetNext bound) :=
   allocation.embedding.weakenTarget_extends bound
 
+/-- `extend` gives a world that extends the original one. -/
 theorem extend_extends
     (allocation : BlockAllocation) :
     allocation.Extends allocation.extend :=
   allocation.embedding.extend_extends
 
+/-- In `allocation.extend`, the new source address `allocation.sourceNext` maps to the old target frontier
+`allocation.targetNext`. -/
 @[simp]
 theorem extend_new
     (allocation : BlockAllocation) :
@@ -798,6 +826,7 @@ abbrev ValueRelation
     Prop :=
   EmbeddedValueRelation allocation.embedding source target
 
+/-- A value related in a world is related to the same target value in every extending world. -/
 theorem ValueRelation.transport
     {earlier later : BlockAllocation}
     (extension : earlier.Extends later)

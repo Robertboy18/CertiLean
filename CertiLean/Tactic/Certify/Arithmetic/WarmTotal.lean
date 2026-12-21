@@ -5,6 +5,21 @@ import CertiLean.Tactic.Header.WarmBinary.Execute
 import CertiLean.Tactic.Certify.Arithmetic.WarmResult
 import CertiLean.EndToEnd.Closing.Once
 
+/-!
+# Total correctness of the `Int` scaling wrappers at the dispatcher
+
+`Scale.WarmTotal` is the level-(3) form of `Scale.WarmReturns` at `EndToEnd.dispatcher`: in one
+warm memory of the form that `Scale.FromInitialized` states, chosen before any input, every
+execution of `fn` from an input in `op.inputs c` ends and returns the tagged word of `f x`
+(`TotalCorrect`). `Scale.total` proves it from `Scale.WarmReturns` (for the
+initialization witness), the membership of the once cell that stores the tagged `c`, the slice of
+the `lean.h` function of the operation (`Scale.Op.header`: `lean_int_mul`, `lean_int_div` or
+`lean_int_ediv`), the internal `lean_unbox`, the shape of the wrapper (`WarmBinary.Ready`) and
+determinism of the Clight system at the dispatcher from the stop continuation. The run is
+`WarmBinary.Ready.execute` on `Scale.Op.computes`, the `Computes` theorem of that function on small
+operands with a small result.
+-/
+
 namespace CertiLean.Tactic.Certify.Scale
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 Concrete Concrete.Laws Concrete.Runtime

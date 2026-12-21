@@ -1,0 +1,946 @@
+{
+ "source": "https://github.com/leanprover/lean4/tree/8ace68f13a4e75a6379035dc8cb6366221ca8c1d/tests/elab",
+ "note": "every single-line `example : P := by native_decide` of the files, with the imports and declarations they need",
+ "imports": {
+  "rangePolymorphic": [
+   "Std.Data.Iterators"
+  ],
+  "1985": [
+   "Lean.Data.Json"
+  ]
+ },
+ "preambles": {
+  "rangePolymorphic": "open Std.Iterators\n",
+  "1985": "open Lean\n\ninstance [BEq α] [BEq β] : BEq (Except α β) where\n  beq | .ok a, .ok b => BEq.beq a b\n      | .error a, .error b => BEq.beq a b\n      | _, _ => false\n"
+ },
+ "goals": [
+  {
+   "id": "rangePolymorphic:100",
+   "file": "rangePolymorphic",
+   "line": 100,
+   "statement": "((-2)...3).toList = [-2, -1, 0, 1, 2]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:101",
+   "file": "rangePolymorphic",
+   "line": 101,
+   "statement": "((-2)...=3).toList = [-2, -1, 0, 1, 2, 3]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:107",
+   "file": "rangePolymorphic",
+   "line": 107,
+   "statement": "((1 : UInt8)...3).toList = [1, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:108",
+   "file": "rangePolymorphic",
+   "line": 108,
+   "statement": "((-1 : UInt8)...3).toList = []",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:109",
+   "file": "rangePolymorphic",
+   "line": 109,
+   "statement": "((1 : UInt8)...=3).toList = [1, 2, 3]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:110",
+   "file": "rangePolymorphic",
+   "line": 110,
+   "statement": "((250 : UInt8)...-1).toList = [250, 251, 252, 253, 254]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:111",
+   "file": "rangePolymorphic",
+   "line": 111,
+   "statement": "(*...(2 : UInt8)).toList = [0, 1]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:112",
+   "file": "rangePolymorphic",
+   "line": 112,
+   "statement": "((255 : UInt8)...*).toList = [255]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:113",
+   "file": "rangePolymorphic",
+   "line": 113,
+   "statement": "(*...* : Std.Rii UInt8).toList.length = 256",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:115",
+   "file": "rangePolymorphic",
+   "line": 115,
+   "statement": "((1 : UInt16)...3).toList = [1, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:116",
+   "file": "rangePolymorphic",
+   "line": 116,
+   "statement": "((-1 : UInt16)...3).toList = []",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:117",
+   "file": "rangePolymorphic",
+   "line": 117,
+   "statement": "((1 : UInt16)...=3).toList = [1, 2, 3]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:118",
+   "file": "rangePolymorphic",
+   "line": 118,
+   "statement": "((-4 : UInt16)...-1).toList = [-4, -3, -2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:119",
+   "file": "rangePolymorphic",
+   "line": 119,
+   "statement": "(*...(2 : UInt16)).toList = [0, 1]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:120",
+   "file": "rangePolymorphic",
+   "line": 120,
+   "statement": "((2 ^ 16 - 1 : UInt16)...*).toList = [(2 : UInt16) ^ 16 - 1]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:121",
+   "file": "rangePolymorphic",
+   "line": 121,
+   "statement": "(*...* : Std.Rii UInt16).toList.length = 2 ^ 16",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:123",
+   "file": "rangePolymorphic",
+   "line": 123,
+   "statement": "((1 : UInt32)...3).toList = [1, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:124",
+   "file": "rangePolymorphic",
+   "line": 124,
+   "statement": "((-1 : UInt32)...3).toList = []",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:125",
+   "file": "rangePolymorphic",
+   "line": 125,
+   "statement": "((1 : UInt32)...=3).toList = [1, 2, 3]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:126",
+   "file": "rangePolymorphic",
+   "line": 126,
+   "statement": "((-4 : UInt32)...-1).toList = [-4, -3, -2]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:127",
+   "file": "rangePolymorphic",
+   "line": 127,
+   "statement": "(*...(2 : UInt32)).toList = [0, 1]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:128",
+   "file": "rangePolymorphic",
+   "line": 128,
+   "statement": "((2 ^ 32 - 1 : UInt32)...*).toList = [(2 : UInt32) ^ 32 - 1]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:129",
+   "file": "rangePolymorphic",
+   "line": 129,
+   "statement": "(*...* : Std.Rii UInt32).size = 2 ^ 32",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:131",
+   "file": "rangePolymorphic",
+   "line": 131,
+   "statement": "((1 : UInt64)...3).toList = [1, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:132",
+   "file": "rangePolymorphic",
+   "line": 132,
+   "statement": "((-1 : UInt64)...3).toList = []",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:133",
+   "file": "rangePolymorphic",
+   "line": 133,
+   "statement": "((1 : UInt64)...=3).toList = [1, 2, 3]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:134",
+   "file": "rangePolymorphic",
+   "line": 134,
+   "statement": "((-4 : UInt64)...-1).toList = [-4, -3, -2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:135",
+   "file": "rangePolymorphic",
+   "line": 135,
+   "statement": "(*...(2 : UInt64)).toList = [0, 1]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:136",
+   "file": "rangePolymorphic",
+   "line": 136,
+   "statement": "((2 ^ 64 - 1 : UInt64)...*).toList = [(2 : UInt64) ^ 64 - 1]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:137",
+   "file": "rangePolymorphic",
+   "line": 137,
+   "statement": "(*...* : Std.Rii UInt64).size = 2 ^ 64",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:139",
+   "file": "rangePolymorphic",
+   "line": 139,
+   "statement": "((1 : USize)...3).toList = [1, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:140",
+   "file": "rangePolymorphic",
+   "line": 140,
+   "statement": "((-1 : USize)...3).toList = []",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:141",
+   "file": "rangePolymorphic",
+   "line": 141,
+   "statement": "((1 : USize)...=3).toList = [1, 2, 3]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:142",
+   "file": "rangePolymorphic",
+   "line": 142,
+   "statement": "((-4 : USize)...-1).toList = [-4, -3, -2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:143",
+   "file": "rangePolymorphic",
+   "line": 143,
+   "statement": "(*...(2 : USize)).toList = [0, 1]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:146",
+   "file": "rangePolymorphic",
+   "line": 146,
+   "statement": "(*...* : Std.Rii USize).size = 2 ^ System.Platform.numBits",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:152",
+   "file": "rangePolymorphic",
+   "line": 152,
+   "statement": "((1 : Int8)...3).toList = [1, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:153",
+   "file": "rangePolymorphic",
+   "line": 153,
+   "statement": "((-1 : Int8)...3).toList = [-1, 0, 1, 2]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:154",
+   "file": "rangePolymorphic",
+   "line": 154,
+   "statement": "((1 : Int8)...=3).toList = [1, 2, 3]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:155",
+   "file": "rangePolymorphic",
+   "line": 155,
+   "statement": "((250 : Int8)...-1).toList = [250, 251, 252, 253, 254]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:156",
+   "file": "rangePolymorphic",
+   "line": 156,
+   "statement": "((127 : Int8)...128).toList = []",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:157",
+   "file": "rangePolymorphic",
+   "line": 157,
+   "statement": "(*...(-127 : Int8)).toList = [-128]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:158",
+   "file": "rangePolymorphic",
+   "line": 158,
+   "statement": "((127 : Int8)...*).toList = [127]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:159",
+   "file": "rangePolymorphic",
+   "line": 159,
+   "statement": "(*...* : Std.Rii Int8).toList.length = 256",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "(deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached"
+  },
+  {
+   "id": "rangePolymorphic:161",
+   "file": "rangePolymorphic",
+   "line": 161,
+   "statement": "((1 : Int16)...3).toList = [1, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:162",
+   "file": "rangePolymorphic",
+   "line": 162,
+   "statement": "((-1 : Int16)...3).toList = [-1, 0, 1, 2]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:163",
+   "file": "rangePolymorphic",
+   "line": 163,
+   "statement": "((1 : Int16)...=3).toList = [1, 2, 3]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:164",
+   "file": "rangePolymorphic",
+   "line": 164,
+   "statement": "((-4 : Int16)...-1).toList = [-4, -3, -2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:165",
+   "file": "rangePolymorphic",
+   "line": 165,
+   "statement": "((2 ^ 15 - 1 : Int16)...(2 ^ 15)).toList = []",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:166",
+   "file": "rangePolymorphic",
+   "line": 166,
+   "statement": "(*...Int16.minValue + 1).toList = [Int16.minValue]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:167",
+   "file": "rangePolymorphic",
+   "line": 167,
+   "statement": "(Int16.maxValue...*).toList = [Int16.maxValue]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:168",
+   "file": "rangePolymorphic",
+   "line": 168,
+   "statement": "(*...* : Std.Rii Int16).size = 2 ^ 16",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "(deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached"
+  },
+  {
+   "id": "rangePolymorphic:170",
+   "file": "rangePolymorphic",
+   "line": 170,
+   "statement": "((1 : Int32)...3).toList = [1, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:171",
+   "file": "rangePolymorphic",
+   "line": 171,
+   "statement": "((-1 : Int32)...3).toList = [-1, 0, 1, 2]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:172",
+   "file": "rangePolymorphic",
+   "line": 172,
+   "statement": "((1 : Int32)...=3).toList = [1, 2, 3]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:173",
+   "file": "rangePolymorphic",
+   "line": 173,
+   "statement": "((-4 : Int32)...-1).toList = [-4, -3, -2]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:174",
+   "file": "rangePolymorphic",
+   "line": 174,
+   "statement": "((2 ^ 31 - 1 : Int32)...(2 ^ 31)).toList = []",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:175",
+   "file": "rangePolymorphic",
+   "line": 175,
+   "statement": "(*...Int32.minValue + 1).toList = [Int32.minValue]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:176",
+   "file": "rangePolymorphic",
+   "line": 176,
+   "statement": "(Int32.maxValue...*).toList = [Int32.maxValue]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:177",
+   "file": "rangePolymorphic",
+   "line": 177,
+   "statement": "(*...* : Std.Rii Int32).size = 2 ^ 32",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "(deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached"
+  },
+  {
+   "id": "rangePolymorphic:179",
+   "file": "rangePolymorphic",
+   "line": 179,
+   "statement": "((1 : Int64)...3).toList = [1, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:180",
+   "file": "rangePolymorphic",
+   "line": 180,
+   "statement": "((-1 : Int64)...3).toList = [-1, 0, 1, 2]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:181",
+   "file": "rangePolymorphic",
+   "line": 181,
+   "statement": "((1 : Int64)...=3).toList = [1, 2, 3]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:182",
+   "file": "rangePolymorphic",
+   "line": 182,
+   "statement": "((-4 : Int64)...-1).toList = [-4, -3, -2]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:183",
+   "file": "rangePolymorphic",
+   "line": 183,
+   "statement": "((2 ^ 63 - 1 : Int64)...(2 ^ 63)).toList = []",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:184",
+   "file": "rangePolymorphic",
+   "line": 184,
+   "statement": "(*...Int64.minValue + 1).toList = [Int64.minValue]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:185",
+   "file": "rangePolymorphic",
+   "line": 185,
+   "statement": "(Int64.maxValue...*).toList = [Int64.maxValue]",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:186",
+   "file": "rangePolymorphic",
+   "line": 186,
+   "statement": "(*...* : Std.Rii Int64).size = 2 ^ 64",
+   "expected": "proved"
+  },
+  {
+   "id": "rangePolymorphic:188",
+   "file": "rangePolymorphic",
+   "line": 188,
+   "statement": "((1 : ISize)...3).toList = [1, 2]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:189",
+   "file": "rangePolymorphic",
+   "line": 189,
+   "statement": "((-1 : ISize)...3).toList = [-1, 0, 1, 2]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:190",
+   "file": "rangePolymorphic",
+   "line": 190,
+   "statement": "((1 : ISize)...=3).toList = [1, 2, 3]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:191",
+   "file": "rangePolymorphic",
+   "line": 191,
+   "statement": "((-4 : ISize)...-1).toList = [-4, -3, -2]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:192",
+   "file": "rangePolymorphic",
+   "line": 192,
+   "statement": "(*...ISize.minValue + 1).toList = [ISize.minValue]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:193",
+   "file": "rangePolymorphic",
+   "line": 193,
+   "statement": "(ISize.maxValue...*).toList = [ISize.maxValue]",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "rangePolymorphic:194",
+   "file": "rangePolymorphic",
+   "line": 194,
+   "statement": "(*...* : Std.Rii ISize).size = 2 ^ System.Platform.numBits",
+   "expected": "heartbeats",
+   "reason": "Needs more than the default maxHeartbeats 200000; at maxHeartbeats 500000 `certified_decide` proves the goal on the kernel route.",
+   "message": "certified_decide: Lean reached the proof checking limit."
+  },
+  {
+   "id": "sint_conversions:1",
+   "file": "sint_conversions",
+   "line": 1,
+   "statement": "(-2147483649 : Int8).toInt16 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:3",
+   "file": "sint_conversions",
+   "line": 3,
+   "statement": "(-2147483649 : Int8).toInt32 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:5",
+   "file": "sint_conversions",
+   "line": 5,
+   "statement": "(-2147483649 : Int8).toInt64 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:7",
+   "file": "sint_conversions",
+   "line": 7,
+   "statement": "(-2147483649 : Int8).toISize = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:11",
+   "file": "sint_conversions",
+   "line": 11,
+   "statement": "(-2147483649 : Int16).toInt8 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:13",
+   "file": "sint_conversions",
+   "line": 13,
+   "statement": "(-2147483649 : Int16).toInt32 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:15",
+   "file": "sint_conversions",
+   "line": 15,
+   "statement": "(-2147483649 : Int16).toInt64 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:17",
+   "file": "sint_conversions",
+   "line": 17,
+   "statement": "(-2147483649 : Int16).toISize = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:21",
+   "file": "sint_conversions",
+   "line": 21,
+   "statement": "(-2147483649 : Int32).toInt8 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:23",
+   "file": "sint_conversions",
+   "line": 23,
+   "statement": "(-2147483649 : Int32).toInt16 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:25",
+   "file": "sint_conversions",
+   "line": 25,
+   "statement": "(-2147483649 : Int32).toInt64 = 2147483647",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:27",
+   "file": "sint_conversions",
+   "line": 27,
+   "statement": "(-2147483649 : Int32).toISize = 2147483647",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:30",
+   "file": "sint_conversions",
+   "line": 30,
+   "statement": "(-2147483649 : Int64).toInt8 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:32",
+   "file": "sint_conversions",
+   "line": 32,
+   "statement": "(-2147483649 : Int64).toInt16 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:34",
+   "file": "sint_conversions",
+   "line": 34,
+   "statement": "(-2147483649 : Int64).toInt32 = 2147483647",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:36",
+   "file": "sint_conversions",
+   "line": 36,
+   "statement": "(-2147483649 : Int64).toISize = 2147483647 ∨ (-2147483649 : Int64).toISize = -2147483649",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:40",
+   "file": "sint_conversions",
+   "line": 40,
+   "statement": "(-2147483649 : ISize).toInt8 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:43",
+   "file": "sint_conversions",
+   "line": 43,
+   "statement": "(-2147483649 : ISize).toInt16 = -1",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:46",
+   "file": "sint_conversions",
+   "line": 46,
+   "statement": "(-2147483649 : ISize).toInt32 = 2147483647",
+   "expected": "proved"
+  },
+  {
+   "id": "sint_conversions:49",
+   "file": "sint_conversions",
+   "line": 49,
+   "statement": "(-2147483649 : ISize).toInt64 = 2147483647 ∨ (-2147483649 : ISize).toInt64 = -2147483649",
+   "expected": "proved"
+  },
+  {
+   "id": "array_isEqvAux:20",
+   "file": "array_isEqvAux",
+   "line": 20,
+   "statement": "let a := Array.range (10^6); a == a",
+   "expected": "proved"
+  },
+  {
+   "id": "array_isEqvAux:30",
+   "file": "array_isEqvAux",
+   "line": 30,
+   "statement": "#[0, 1].map (· + 1) = #[1, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "array_isEqvAux:33",
+   "file": "array_isEqvAux",
+   "line": 33,
+   "statement": "#[0, 1].any (· % 2 = 0)",
+   "expected": "proved"
+  },
+  {
+   "id": "array_isEqvAux:36",
+   "file": "array_isEqvAux",
+   "line": 36,
+   "statement": "#[0, 1].findIdx? (· % 2 = 0) = some 0",
+   "expected": "proved"
+  },
+  {
+   "id": "array_isEqvAux:39",
+   "file": "array_isEqvAux",
+   "line": 39,
+   "statement": "#[0, 1, 2].popWhile (· % 2 = 0) = #[0, 1]",
+   "expected": "proved"
+  },
+  {
+   "id": "array_isEqvAux:42",
+   "file": "array_isEqvAux",
+   "line": 42,
+   "statement": "#[0, 1, 2].takeWhile (· % 2 = 0) = #[0]",
+   "expected": "proved"
+  },
+  {
+   "id": "array_isEqvAux:45",
+   "file": "array_isEqvAux",
+   "line": 45,
+   "statement": "#[0, 1, 2].eraseIdx 1 = #[0, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "array_isEqvAux:48",
+   "file": "array_isEqvAux",
+   "line": 48,
+   "statement": "#[0, 1, 2].insertIdx 1 3 = #[0, 3, 1, 2]",
+   "expected": "proved"
+  },
+  {
+   "id": "array_isEqvAux:51",
+   "file": "array_isEqvAux",
+   "line": 51,
+   "statement": "#[0, 1, 2].isPrefixOf #[0, 1, 2, 3] = true",
+   "expected": "proved"
+  },
+  {
+   "id": "array_isEqvAux:54",
+   "file": "array_isEqvAux",
+   "line": 54,
+   "statement": "Array.zipWith (· + ·) #[0, 1, 2] #[3, 4, 5] = #[3, 5, 7]",
+   "expected": "proved"
+  },
+  {
+   "id": "array_isEqvAux:57",
+   "file": "array_isEqvAux",
+   "line": 57,
+   "statement": "#[0, 1, 2].allDiff = true",
+   "expected": "proved"
+  },
+  {
+   "id": "1985:9",
+   "file": "1985",
+   "line": 9,
+   "statement": "Json.parse \"\\\"\\\\u7406\\\\u79d1\\\"\" == .ok \"理科\"",
+   "expected": "impossible",
+   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+  },
+  {
+   "id": "1985:10",
+   "file": "1985",
+   "line": 10,
+   "statement": "Json.parse \"\\\"\\\\u7406\\\\u79D1\\\"\" == .ok \"理科\"",
+   "expected": "impossible",
+   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+  },
+  {
+   "id": "1985:12",
+   "file": "1985",
+   "line": 12,
+   "statement": "Json.pretty \"\\x0b\" == \"\\\"\\\\u000b\\\"\"",
+   "expected": "impossible",
+   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+  },
+  {
+   "id": "1985:13",
+   "file": "1985",
+   "line": 13,
+   "statement": "Json.pretty \"\\x1b\" == \"\\\"\\\\u001b\\\"\"",
+   "expected": "impossible",
+   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+  },
+  {
+   "id": "1985:14",
+   "file": "1985",
+   "line": 14,
+   "statement": "Json.parse \"\\\"\\\\u000b\\\"\" == .ok \"\\x0b\"",
+   "expected": "impossible",
+   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+  },
+  {
+   "id": "1985:15",
+   "file": "1985",
+   "line": 15,
+   "statement": "Json.parse \"\\\"\\\\u001b\\\"\" == .ok \"\\x1b\"",
+   "expected": "impossible",
+   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+  },
+  {
+   "id": "1985:16",
+   "file": "1985",
+   "line": 16,
+   "statement": "Json.parse \"\\\"\\\\u000B\\\"\" == .ok \"\\x0b\"",
+   "expected": "impossible",
+   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+  },
+  {
+   "id": "1985:17",
+   "file": "1985",
+   "line": 17,
+   "statement": "Json.parse \"\\\"\\\\u001B\\\"\" == .ok \"\\x1b\"",
+   "expected": "impossible",
+   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+  },
+  {
+   "id": "trivial_uint:18",
+   "file": "trivial_uint",
+   "line": 18,
+   "statement": "(-1 : UInt8) = 255",
+   "expected": "proved"
+  },
+  {
+   "id": "trivial_uint:20",
+   "file": "trivial_uint",
+   "line": 20,
+   "statement": "(-1 : UInt16) = 65535",
+   "expected": "proved"
+  },
+  {
+   "id": "trivial_uint:22",
+   "file": "trivial_uint",
+   "line": 22,
+   "statement": "(-1 : UInt32) = 4294967295",
+   "expected": "proved"
+  },
+  {
+   "id": "trivial_uint:24",
+   "file": "trivial_uint",
+   "line": 24,
+   "statement": "(-1 : UInt64) = 18446744073709551615",
+   "expected": "proved"
+  },
+  {
+   "id": "trivial_uint:29",
+   "file": "trivial_uint",
+   "line": 29,
+   "statement": "(-1 : USize) = 18446744073709551615",
+   "expected": "proved"
+  },
+  {
+   "id": "string_slice:267",
+   "file": "string_slice",
+   "line": 267,
+   "statement": "hash \"abc\" = hash \"abc\".toSlice",
+   "expected": "proved"
+  },
+  {
+   "id": "string_slice:268",
+   "file": "string_slice",
+   "line": 268,
+   "statement": "hash \"abc\" = hash (\"aabc\".toSlice.drop 1)",
+   "expected": "proved"
+  },
+  {
+   "id": "string_slice:269",
+   "file": "string_slice",
+   "line": 269,
+   "statement": "hash \"abc\" = hash (\"aabcc\".toSlice.drop 1 |>.take 3)",
+   "expected": "proved"
+  },
+  {
+   "id": "11773:15",
+   "file": "11773",
+   "line": 15,
+   "statement": "#[1,2,3].foldl (. + .) 0 (stop := 5) = 6",
+   "expected": "proved"
+  },
+  {
+   "id": "11773:29",
+   "file": "11773",
+   "line": 29,
+   "statement": "(ByteArray.mk #[1,2,3]).foldl (. + .) 0 (stop := 5) = 6",
+   "expected": "proved"
+  }
+ ]
+}

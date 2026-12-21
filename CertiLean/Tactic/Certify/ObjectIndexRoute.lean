@@ -9,11 +9,32 @@ import CertiLean.EndToEnd.Evaluation.ObjectIndexTotal
 import CertiLean.Tactic.Certify.HeaderRoute
 import CertiLean.Tactic.Certify.CodeName
 
+/-!
+# The object index route of `certify`
+
+The route for the constructor index `spec` of an inductive whose values are objects, implemented by
+`root` with the body `let r := getObjTagNat ◾ x; return r` on its last parameter `x`
+(`hasBoxedIndexBody`; `lean_obj_tag_nat` in `lean.h`). `addObjectIndex` evaluates the recording at
+`ObjectIndexTarget.config` with its imported initializers and adds under `spec.certified` the
+prepared recording `objectIndex`, the caller layout `objectIndexLayout`, the checked body and caller
+`objectIndexClosure` (`ObjectIndex.Prepared.Closure` for two parameters, `PrefixClosure` otherwise),
+`program`, `function`, `declaration`, `code`, `runtime`, `objectIndexCallRun` (from a state in which
+the argument has an object tag, the caller returns that tag, tagged, in the same state) and
+`refines`: `ShapedModuleCallRefines` of `function` to `code` at the data runtime over
+`Source.Model.prims`. `objectIndexRoute` reports `refines`. `objectIndexTotal` then tries
+`addObjectTotal`, the level-(3) claim `spec.certified.total` at the dispatcher on the represented
+constructors (`ObjectIndex.Prepared.total` with the closed call graph), and otherwise keeps
+`refines` with the reason for the missing total.
+-/
+
 namespace CertiLean.Tactic.Certify
 
 open Lean Meta Elab Compiler.LCNF CertiLean.EndToEnd CertiLean.EmitC CertiLean.CompCert.V318
 open Lean.Elab.Term (TermElabM exprToSyntax)
 
+/-- Whether the internalized declaration `root` of `recording` has the body
+`let r := getObjTagNat ◾ x; return r` on its last parameter `x`, the boxed constructor index that
+`objectIndexRoute` takes. -/
 def hasBoxedIndexBody (recording : Recording) (root : Name) : Bool :=
   recording.internalized.declarations.any fun decl => Id.run do
     if decl.name != root then return false
@@ -22,6 +43,14 @@ def hasBoxedIndexBody (recording : Recording) (root : Name) : Bool :=
     let .fap name #[.erased, .fvar arg] := result.value | return false
     return name == ``getObjTagNat && input.fvarId == arg && out == result.fvarId
 
+/-- Add the constants of the object index route under `ns` for the root `root`, which must be the
+implementation that Lean selects for the constructor index `spec` (it throws an error otherwise),
+from the recording `ns.record`: the imported initializers and the evaluation at
+`ObjectIndexTarget.config`, the prepared recording, the layout and checked closure of the caller,
+`program`, `function`, `declaration`, `code`, `runtime`, the call run `objectIndexCallRun` and the
+refinement `ns.refines` (`ShapedModuleCallRefines` over `Source.Model.prims`). It returns the kernel
+heartbeats of the initializer and evaluation equations and of the two theorems, and the
+milliseconds of the two theorems only. -/
 def addObjectIndex (spec root ns : Name) : TermElabM KernelCost := do
   unless ctorIdxImplementation? (← getEnv) spec == some root do
     throwError "not the compiler-generated constructor index of {spec.getPrefix}"
@@ -88,6 +117,8 @@ def addObjectIndex (spec root ns : Name) : TermElabM KernelCost := do
     heartbeats := initCost + evalCost + run.heartbeats + refines.heartbeats
     milliseconds := run.milliseconds + refines.milliseconds }
 
+/-- Certify the boxed constructor index `spec` implemented by `root` by `addObjectIndex`, with the
+principal claim `spec.certified.refines` and no total (`objectIndexTotal` tries to add it). -/
 def objectIndexRoute (spec root : Name) : DecisionM Certified := do
   let mark ← Mark.now
   let ns := spec ++ `certified

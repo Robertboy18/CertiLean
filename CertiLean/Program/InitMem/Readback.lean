@@ -146,6 +146,7 @@ def ByteGlobal
     globalVariable.initializers = byteInitializers bytes ∧
     globalVariable.volatile = false
 
+/-- The initializer size of `byteInitializers bytes` is the number of bytes. -/
 @[simp]
 theorem byteInitializers_size
     (bytes : List UInt8) :
@@ -163,6 +164,8 @@ theorem byteInitializers_size
         Int.natCast_one] using
         (Int.add_comm 1 (Int.ofNat bytes.length))
 
+/-- The initializers of a generated C string are the byte initializers of its UTF-8 bytes followed by a zero byte
+(`generatedStringBytes`). -/
 theorem stringInitializers_eq_byteInitializers
     (value : String) :
     ToClight.stringInitializers value =
@@ -180,6 +183,7 @@ theorem stringGlobal_byteGlobal
   ⟨ToClight.stringGlobalDefinition context value, rfl,
     stringInitializers_eq_byteInitializers value, rfl⟩
 
+/-- Encoding the integer value of a byte at the unsigned `int8` chunk gives that byte as one memory byte. -/
 @[simp]
 theorem encode_int8_of_uint8
     (byte : UInt8) :

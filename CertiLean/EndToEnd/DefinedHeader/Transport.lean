@@ -65,7 +65,7 @@ concrete instance, about the LP64 header and context and the ofBitVec unit. No c
 uses them yet, so no certify verdict or corpus row moves. The external-call boundary is
 unchanged: a transported certificate names the same external declarations as the original.
 
-Scope: the OfBitVec development models lean.h:2156's sequence (the borrowed conversion, then
+Scope: the OfBitVec development models lean.h:2254's sequence (the borrowed conversion, then
 `lean_dec`, then the scalar) and restricts itself to tagged inputs below `2^63`, with no claim for
 the heap-backed decrement case.
 -/

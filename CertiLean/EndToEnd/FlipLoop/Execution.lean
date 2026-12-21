@@ -24,9 +24,10 @@ generic self tail recursion of `SelfTail.Closed` and composes the closed executi
 * `callee` is `flipLoop` as a `GeneratedCallee`: its declaration, lowered function, placement at
   `_start` and the facts of its function section; its parameter origins and parameter facts come
   from the check `Closing.calleeParametersCheck` (`Closing.checkedOrigins`).
-* `selfTailFunction` is `flipLoop` as a `SelfTailFunction`: `callee`, its distinct and non-`void`
-  parameters, and its located body `bodyRecursive` under every restart premise
-  `SelfTailRestart`. The restart itself is the generic `SelfTailFunction.recursiveUnder`.
+* `selfTailFunction` is `flipLoop` as a `SelfTailFunction`: `callee`, the distinct names of its
+  parameters, the fact that no modeled extern is named `flipLoop` (`Source.primNames`), and its
+  located body `bodyRecursive` under every restart premise `SelfTailRestart`. The restart itself
+  is the generic `SelfTailFunction.recursiveUnder`.
 * `execution_closed` is the closed theorem for `closedPrimitives`: the call of the Clight function
   on the bytes of `b` and `x` takes Clight1 steps to a state related to the source result,
   by the generic entry `SelfTailFunction.execution_closed` from the empty heap.
@@ -60,6 +61,10 @@ noncomputable section
 
 /-! ## The frame at `_start` -/
 
+/--
+The parameters of `flipLoop`'s internalized declaration are `b.1` and `x.2`, both `UInt8`, in
+this order.
+-/
 theorem params_eq : declaration.params.toList = [bParameter, xParameter] := by
   kernel_rfl
 

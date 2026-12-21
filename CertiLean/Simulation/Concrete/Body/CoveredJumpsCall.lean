@@ -27,11 +27,9 @@ calls are the closed calls of the module.
   (`ScalarHeapReady`), from the entries of the arguments at the parameters that are not void
   (`nonvoidEntries`);
 - `CoveredTopFacts.jumpsReturning_of_imageArgumentsWith`: the call on the arguments placed by a
-  heap image returns a related value, under a further entry premise;
-- `CoveredTopFacts.jumpsReturning_of_imageArguments`: its case with scalar field reads and no
-  signature.
+  heap image returns a related value, under a further entry premise.
 
-All six hold for every program, runtime, callee and such body.
+All five hold for every program, runtime, callee and such body.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -584,89 +582,5 @@ theorem CoveredTopFacts.jumpsReturning_of_imageArgumentsWith {P : List (Decl .im
       obtain ⟨_, _, lookup⟩ := held
       first | cases lookup | simp [HeapImage.noLocals] at lookup)
     scalarHeap (related.presentEntries (·.type.isVoid) top.declaration.params.toList) casted
-
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.EmitC.RuntimeRefinement in
-open CertiLean.CompCert.V318.Concrete.Laws in
-open CertiLean.Simulation.Concrete.Heap in
-open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
-/--
-**A body that jumps to its join points returns at the top level on placed arguments (claim level
-1, all programs).** For a callee `top` of a covered module with the premises `facts`, whose body is
-`CoveredJumpsReadyAt … resetCalls true ownedAt roomAt JoinEnv.empty` at the primitives whose calls
-are the closed calls of `P`, at the covered fact of its owned parameters and `extra` in the empty
-frame from `cost` to no headroom (`ready`), where no name has a signature (`noCalls`): some world
-carries the `HeapBoundary` of the source state of the image in the placed memory and
-`ScalarHeapReady` at that state and memory, and every closed call of `P` of the name of `top` on
-the source arguments is matched, at every call continuation, by the call of the generated function
-on the entries of the C arguments at the parameters that are not void, at every `headroom` with
-room. It is `CoveredTopFacts.jumpsReturning_of_imageArgumentsWith` at the further entry premise
-`ScalarHeapReady` (`CoveredJumpsKeeps.scalarHeap`, `ScalarHeapReady.of_bindParams`).
--/
-theorem CoveredTopFacts.jumpsReturning_of_imageArguments {P : List (Decl .impure)}
-    {top : JoinedCallee program runtime} {ids : DataRuntimeHeaderClight.Identifiers}
-    {primitives : Runtime.Primitives}
-    {signatures : Name → Option (CountedSignature certified program runtime)} {resetCalls : Bool}
-    (facts : CoveredTopFacts P top ids primitives signatures resetCalls)
-    (noCalls : ∀ name, signatures name = none)
-    {cost : Nat} {extra : CertiLean.Runtime.State → Prop}
-    {ownedAt : FVarId → List FVarId} {roomAt : FVarId → Nat}
-    (ready :
-        CoveredJumpsReadyAt certified program runtime ids.release.projection
-          { primitives with
-            call :=
-              Source.closedCall (rt := Runtime.model primitives) P primitives.call
-                Source.Model.enter Source.Model.leave }
-          top.directContext top.declaration.type top.lowered.function signatures [] 0
-          resetCalls true ownedAt roomAt JoinEnv.empty cost
-          (fun state =>
-            CoveredFact []
-                (CertiLean.Runtime.ownedArguments
-                  (top.declaration.params.toList.map (·.borrow))
-                  (top.declaration.params.toList.map (·.fvarId))) state ∧
-              extra state)
-          top.code)
-    (inputs : ImageArguments) (initialMemory : Memory.State) {headroom : Nat}
-    (room : 1 + (headroom + cost) < 2 ^ 31)
-    (typed : ParametersTyped top.declaration.params.toList inputs.sources)
-    (entryExtra :
-      ∀ entryState,
-        bindParams (Runtime.model primitives) top.declaration.params.toList inputs.sources
-            (Source.Model.enter inputs.image.source) = some entryState →
-          extra entryState)
-    (unshared :
-      ImageUnshared inputs.image
-        (CertiLean.Runtime.ownedArguments
-          (top.declaration.params.toList.map (·.borrow)) inputs.values))
-    (casted :
-      ArgumentsCasted program runtime (inputs.image.target initialMemory).1
-        (top.lowered.function.parameters.map Prod.snd)
-        (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))) :
-    ∃ allocation,
-      HeapBoundary ids.release.projection (LocalBlock HeapImage.noLocals) (fun _ => none)
-          (headroom + cost) allocation inputs.image.source
-          (inputs.image.target initialMemory).1 ∧
-        ScalarHeapReady allocation inputs.image.source (inputs.image.target initialMemory).1 ∧
-        ∀ {finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
-          Source.closedCall (rt := Runtime.model primitives) P primitives.call
-              Source.Model.enter Source.Model.leave top.declaration.name inputs.sources
-              inputs.image.source finalState result →
-          ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)},
-            continuation.IsCall →
-            ∃ resultValue finalMemory finalAllocation traces,
-              ClightSemantics.Steps (clightModel program runtime)
-                  (Clight1FunctionEntry program runtime)
-                  (.calling (.internal top.lowered.function)
-                    (nonvoidEntries top.declaration.params.toList (inputs.targets initialMemory))
-                    continuation (inputs.image.target initialMemory).1)
-                  traces
-                  (.returning resultValue continuation.callContinuation finalMemory) ∧
-                allocation.Extends finalAllocation ∧
-                finalAllocation.ValueRelation result resultValue :=
-  facts.jumpsReturning_of_imageArgumentsWith (CoveredJumpsKeeps.scalarHeap noCalls) (fun _ => id)
-    ready inputs initialMemory room typed entryExtra
-    (fun _ binding _ _ _ _ _ scalarHeap relation extension preservation =>
-      ScalarHeapReady.of_bindParams scalarHeap relation binding extension preservation)
-    unshared casted
 
 end CertiLean.CompCert.V318.Concrete.Runtime

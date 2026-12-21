@@ -10,18 +10,20 @@ import CertiLean.Runtime.Release
 # The exclusive saturating closure application
 
 `exclusiveApplyClosure call` is an `applyClosure` primitive of the concrete heap model for the
-case of a closure application that `lean_apply_n` of the Lean 4.35 runtime
+case of a closure application that `lean_apply_n` of the Lean 4.37 runtime
 (`src/runtime/apply.cpp`) runs by calling the closure's function directly on its fixed arguments
 and the applied ones: the closure is a heap object with the single-threaded count one (exclusive),
 its payload `.closure function arity fixedArgs` is saturated by the applied arguments
 (`arity = fixedArgs.length + arguments.length`), and the arity is at most 16
-(`LEAN_CLOSURE_MAX_ARGS`, `lean.h:31`; above it the runtime passes an argument array). The
+(`LEAN_CLOSURE_MAX_ARGS`, `lean.h:48`; above it the runtime passes an argument array). The
 application calls `function` on `fixedArgs ++ arguments` with the call relation `call` in the
 state as it is, passing the ownership of the fixed arguments to the callee, and then erases the
-closure object (`State.eraseObject`), as `lean_apply_n` frees the closure block with
-`lean_free_object` after the callee returns. A shared closure, an application that does not
-saturate the closure or saturates it with arguments to spare, and an arity above 16 have no
-transition.
+closure object (`State.eraseObject`). This order follows Lean 4.35's `lean_apply_n`, which frees
+the closure block with `lean_free_object` after the callee returns. Lean 4.37's `lean_apply_n`
+instead reads the function and the fixed arguments, frees the closure block and then makes the
+call, so its callee runs in the state without the closure object. A shared closure, an
+application that does not saturate the closure or saturates it with arguments to spare, and an
+arity above 16 have no transition.
 
 The call relation is a parameter, so a closed model stratifies the knot: the closure application
 of one level calls the closed call relation of the level below.

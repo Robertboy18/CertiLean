@@ -10,25 +10,25 @@ import CertiLean.Simulation.Concrete.Layers.RefCount
 /-!
 # The deletion loop of `lean_dec_ref_cold` with its worklist links
 
-`RefCountRuntimeLayer.ColdRelease` does not write the worklist links of the Lean 4.35 deletion
+`RefCountRuntimeLayer.ColdRelease` does not write the worklist links of the Lean 4.37 deletion
 loop. This file states the loop of the machine code of `lean_dec_ref_cold` with its
 links (`LinkedColdRelease`), for any injective assignment of nonzero addresses to blocks
 (`LinkEncoding`):
 
-* a push (`533-53e`) stores the address of the worklist head, 0 for an empty worklist, in
+* a push (`5e3-5ee`) stores the address of the worklist head, 0 for an empty worklist, in
   header bytes 0..5 of the pushed block and writes bytes 6 and 7 back, an 8-byte store that
   needs write permission (`LinkStore`);
-* after each `lean_del_core` the pop (`56d`, masked at `570`) loads the link of the new head
+* after each `lean_del_core` the pop (`61d`, masked at `620`) loads the link of the new head
   (`LinkPop`), so each block of the worklist argument of `LinkedCascade` after the head is the
   block the link of the block before it decodes to (`LinkLoad.unique`);
 * a thread-shared root gets the count 0 (`lock incl`), the counts and header fields are read
   from the memory these stores leave, and `mi_free` releases the block as CompCert's `free`
   does (`Memory.State.mallocFree`): from byte -8 to the size word that `malloc` stored there;
-* a big number (`m_tag` 250) goes to `lean_del_core_other` (`578-57e`), which releases its limbs
+* a big number (`m_tag` 250) goes to `lean_del_core_other` (`628-62e`), which releases its limbs
   outside the Clight memory, frees the block by `mi_free` and keeps the worklist
   (`LinkedSpecialRelease`, `LinkedMpzRelease`);
 * a closure (`m_tag` 245) goes to `lean_del_core_other`, which runs `dec` on its fixed arguments
-  with the same pushes and frees the block by `mi_free` (`LinkedClosureRelease`);
+  with the same pushes and frees the block by `mi_free_size` (`LinkedClosureRelease`);
 * an array (`m_tag` 246) goes to `lean_del_core_other`, which runs `dec` on its elements with the
   same pushes and frees the block by `mi_free_size` (`LinkedArrayRelease`);
 * a string (`m_tag` 249) or a scalar array (`m_tag` 248) goes to `lean_del_core_other`, which
@@ -111,7 +111,7 @@ end LinkEncoding
 /-! ## The loop with its links -/
 
 /--
-`set_next(c, todo)` as `lean_dec_ref_cold.s:533-53e` runs it on a pushed block, when the
+`set_next(c, todo)` as `lean_dec_ref_cold.s:5e3-5ee` runs it on a pushed block, when the
 worklist head is `next`: the 8-byte store at `block` of `(*(uint16_t *)(block + 6) << 48) |
 head`. It writes the 6 little-endian bytes of the address of `next` (0 for the empty worklist)
 into header bytes 0..5 and writes header bytes 6 and 7 back; the address is below `2 ^ 48`, so
@@ -125,8 +125,8 @@ def LinkStore (encoding : LinkEncoding) (memory : Memory.State) (block : Block)
         [memory.contents block 6, memory.contents block 7]) = some later
 
 /--
-The pop of `lean_dec_ref_cold.s:56d-570` at the worklist head `block`: the 8-byte load at
-`block` (`56d`), masked to its low 48 bits (`570`), is the address of `next`, the worklist head
+The pop of `lean_dec_ref_cold.s:61d-620` at the worklist head `block`: the 8-byte load at
+`block` (`61d`), masked to its low 48 bits (`620`), is the address of `next`, the worklist head
 after `block` (0 when the worklist ends with `block`). The load needs read permission on the 8
 header bytes and concrete bytes in header bytes 0..5; the mask drops bytes 6 and 7.
 -/
@@ -150,7 +150,7 @@ theorem LinkLoad.unique {encoding : LinkEncoding} {memory : Memory.State} {block
   exact encoding.headAddress_injective (decoded.symm.trans decoded')
 
 /--
-The pop before `lean_del_core` runs on the next worklist head (`lean_dec_ref_cold.s:565-573`):
+The pop before `lean_del_core` runs on the next worklist head (`lean_dec_ref_cold.s:615-623`):
 nothing when the worklist is empty, and otherwise the link of its head, which is the address of
 the head after it.
 -/
@@ -159,7 +159,7 @@ def LinkPop (encoding : LinkEncoding) (memory : Memory.State) : List Block → P
   | head :: rest => LinkLoad encoding memory head rest.head?
 
 /--
-`dec(c, todo)` of the loop (`lean_dec_ref_cold.s:51d-553`): as `FieldDrop`, except that a push
+`dec(c, todo)` of the loop (`lean_dec_ref_cold.s:5cd-603`): as `FieldDrop`, except that a push
 writes the address of the worklist head into the pushed block (`last`, and `threadedLast` for
 a thread-shared count of -1, which `lock incl` first moves to 0).
 -/
@@ -211,7 +211,7 @@ inductive LinkedFieldDrops (encoding : LinkEncoding) (block : Block) :
       LinkedFieldDrops encoding block index (count + 1) memory todo later laterTodo
 
 /--
-`lean_del_core` on a constructor block in the loop (`lean_dec_ref_cold.s:4f0-565`): it reads
+`lean_del_core` on a constructor block in the loop (`lean_dec_ref_cold.s:5a0-615`): it reads
 the header word at byte 4 for `m_tag` and `m_other`, runs `dec` on the object fields and calls
 `mi_free`, which releases the block as CompCert's `free` does (`Memory.State.mallocFree`): it
 reads the size word `size` at byte -8 that `malloc` stored, at least the 8 header bytes, and
@@ -243,15 +243,15 @@ inductive LinkedConstructorRelease (encoding : LinkEncoding) (initial memory : M
 /--
 `lean_del_core` in the loop on a block of the special kind `kind` that names no object: a big
 number (`m_tag` 250, `LeanMPZ`, `SpecialTag.encode .mpz`), a string (249, `LeanString`) or a
-scalar array (248, `LeanScalarArray`). `lean_dec_ref_cold.s:4f0-4fb` reads the header word at
-byte 4 and sends `m_tag` to `lean_del_core_other` (`578-57e`, with the worklist head in `rdx`).
-Its jump table entry for 250 (`lean_del_core_other.s:a289-a2a0`) runs `mpz::~mpz` on the value
+scalar array (248, `LeanScalarArray`). `lean_dec_ref_cold.s:5a0-5ab` reads the header word at
+byte 4 and sends `m_tag` to `lean_del_core_other` (`628-62e`, with the worklist head in `rdx`).
+Its jump table entry for 250 (`lean_del_core_other.s:a7a9-a7c0`) runs `mpz::~mpz` on the value
 at byte 8, which releases the limbs outside the Clight memory, and calls `mi_free`; its entries
-for a string (`a21c-a224`) and a scalar array (`a336-a346`) compute the size of the block from
-its capacity and call `mi_free_size` (`a3b3`). Both release the block as CompCert's `free` does
+for a string (`a73c-a744`) and a scalar array (`a856-a866`) compute the size of the block from
+its capacity and call `mi_free_size` (`a8d3`). Both release the block as CompCert's `free` does
 (`Memory.State.mallocFree`): they read the size word `size` at byte -8 that `malloc` stored, at
 least the 8 header bytes, and free the bytes from -8 to `size`. The entry returns the worklist
-head unchanged (`a3e9`), so the loop pops the rest of the worklist (`583-589`). Bytes 4 and 5 of
+head unchanged (`a909`), so the loop pops the rest of the worklist (`633-639`). Bytes 4 and 5 of
 the header word, which a link overwrites, held bytes in the memory `initial` where
 `lean_dec_ref_cold` started.
 -/
@@ -274,17 +274,17 @@ abbrev LinkedMpzRelease : Memory.State → Memory.State → Block → Memory.Sta
   LinkedSpecialRelease .mpz
 
 /--
-`lean_del_core` on a closure in the loop: `lean_dec_ref_cold.s:4f0-4fb` reads the header word at
+`lean_del_core` on a closure in the loop: `lean_dec_ref_cold.s:5a0-5ab` reads the header word at
 byte 4 and sends `m_tag` 245 (`LeanClosure`, `SpecialTag.encode .closure`) to
-`lean_del_core_other` (`578-57e`, with the worklist head in `rdx`), whose jump table entry for 245
-(`lean_del_core_other.s:a229-a287`) reads `m_num_fixed`, the 16-bit field at byte 18, and runs
+`lean_del_core_other` (`628-62e`, with the worklist head in `rdx`), whose jump table entry for 245
+(`lean_del_core_other.s:a749-a7a7`) reads `m_num_fixed`, the 16-bit field at byte 18, and runs
 `dec` on the fixed arguments at bytes 24, 32, …, the 8-byte words with index 2 and on, in order,
-with the same pushes as the loop, and calls `mi_free` (`a3a0-a3b3`), which releases the block as
-CompCert's `free` does (`Memory.State.mallocFree`): it reads the size word `size` at byte -8 that
-`malloc` stored, at least the 8 header bytes, and frees the bytes from -8 to `size`. It returns
-the new worklist head (`a3e9`), so the loop pops it (`583-589`). Bytes 4 and 5 of the header
-word, which a link overwrites, held bytes in the memory `initial` where `lean_dec_ref_cold`
-started.
+with the same pushes as the loop, computes the size of the block from `m_num_fixed` and calls
+`mi_free_size` (`a8c0-a8d3`), which releases the block as CompCert's `free` does
+(`Memory.State.mallocFree`): it reads the size word `size` at byte -8 that `malloc` stored, at
+least the 8 header bytes, and frees the bytes from -8 to `size`. It returns the new worklist head
+(`a909`), so the loop pops it (`633-639`). Bytes 4 and 5 of the header word, which a link
+overwrites, held bytes in the memory `initial` where `lean_dec_ref_cold` started.
 -/
 inductive LinkedClosureRelease (encoding : LinkEncoding) (initial memory : Memory.State)
     (block : Block) (todo : List Block) : Memory.State → List Block → Prop
@@ -305,15 +305,15 @@ inductive LinkedClosureRelease (encoding : LinkEncoding) (initial memory : Memor
       LinkedClosureRelease encoding initial memory block todo finalMemory laterTodo
 
 /--
-`lean_del_core` on an array in the loop: `lean_dec_ref_cold.s:4f0-4fb` reads the header word at
+`lean_del_core` on an array in the loop: `lean_dec_ref_cold.s:5a0-5ab` reads the header word at
 byte 4 and sends `m_tag` 246 (`LeanArray`, `SpecialTag.encode .array`) to `lean_del_core_other`
-(`578-57e`, with the worklist head in `rdx`), whose jump table entry for 246
-(`lean_del_core_other.s:a2a5-a311`) reads `m_size`, the 64-bit word at byte 8, and runs `dec` on
+(`628-62e`, with the worklist head in `rdx`), whose jump table entry for 246
+(`lean_del_core_other.s:a7c5-a831`) reads `m_size`, the 64-bit word at byte 8, and runs `dec` on
 the elements at bytes 24, 32, …, the 8-byte words with index 2 and on, in order, with the same
-pushes as the loop, and calls `mi_free_size` (`a3b3`), which releases the block as CompCert's
+pushes as the loop, and calls `mi_free_size` (`a8d3`), which releases the block as CompCert's
 `free` does (`Memory.State.mallocFree`): it reads the size word `size` at byte -8 that `malloc`
 stored, at least the 8 header bytes, and frees the bytes from -8 to `size`. It returns the new
-worklist head (`a3e9`), so the loop pops it (`583-589`). Bytes 4 and 5 of the header word, which
+worklist head (`a909`), so the loop pops it (`633-639`). Bytes 4 and 5 of the header word, which
 a link overwrites, held bytes in the memory `initial` where `lean_dec_ref_cold` started.
 -/
 inductive LinkedArrayRelease (encoding : LinkEncoding) (initial memory : Memory.State)
@@ -334,7 +334,7 @@ inductive LinkedArrayRelease (encoding : LinkEncoding) (initial memory : Memory.
       LinkedArrayRelease encoding initial memory block todo finalMemory laterTodo
 
 /--
-The loop of `lean_dec_ref_cold.s:4f0-589`: `lean_del_core` on the worklist head (a constructor,
+The loop of `lean_dec_ref_cold.s:5a0-639`: `lean_del_core` on the worklist head (a constructor,
 `next`, a big number, `mpz`, a closure, `closure`, a string or scalar array, `scalar`, or an array,
 `array`) until the worklist is empty. The list argument is the worklist: its head is the block in
 `rdi`, and each block after it is the one whose address the link of the block before it holds. After
@@ -376,7 +376,7 @@ inductive LinkedCascade (encoding : LinkEncoding) (initial : Memory.State) :
       LinkedCascade encoding initial memory (block :: todo) finalMemory
 
 /--
-`lean_dec_ref_cold(o)` as `lean_dec_ref_cold.s:4c0-4d3` enters the loop: a count of 1 runs it
+`lean_dec_ref_cold(o)` as `lean_dec_ref_cold.s:570-583` enters the loop: a count of 1 runs it
 from `[o]` without a write, a thread-shared count of -1 is moved to 0 by `lock incl` first, and
 the other counts are kept or moved as in `ColdRelease`.
 -/
@@ -1463,19 +1463,6 @@ private theorem header_transfer {source target : Memory.State} {block : Block}
     exact (header_bytes loaded).1
   exact headerField_of_kept same access valid signedness read
 
-/-- A 4-byte store at offset 0 of a block leaves every load from offset 4 on as it was. -/
-private theorem load_store_high {memory memory' : Memory.State} {block : Block} {value : Value}
-    (stored : memory.store .int32 block 0 value = some memory') (query : Block)
-    (chunk : Clight.MemoryChunk) {offset : Int} (high : 4 ≤ offset) :
-    memory'.load chunk query offset = memory.load chunk query offset := by
-  have permission := Memory.State.currentPermission_store stored
-  unfold Memory.State.load
-  rw [validAccess_congr (first := memory') (second := memory) (block := query)
-      (fun _ => by rw [permission]) chunk offset .readable,
-    getCells_congr (f := memory'.contents query) (g := memory.contents query) (offset := offset)
-      (count := Memory.chunkSize chunk)
-      (fun i _ => store_high stored query (offset + i) (by omega))]
-
 /-- A 4-byte store at offset 0 of a block keeps every header field. -/
 private theorem header_store {memory memory' : Memory.State} {storedBlock : Block} {value : Value}
     (stored : memory.store .int32 storedBlock 0 value = some memory') {block : Block}
@@ -1541,7 +1528,7 @@ theorem store {encoding : LinkEncoding} {objects : Block → Prop} {memory memor
     exact ready.fits query member readable
   · rw [validAccess_congr (same query)] at readable
     rw [validAccess_congr (same target)] at targetReadable
-    rw [load_store_high stored query .int64 (by simp only [Int.ofNat_eq_natCast]; omega)] at field
+    rw [Memory.State.load_store_count stored query .int64 (by simp only [Int.ofNat_eq_natCast]; omega)] at field
     exact ready.closed query objectFields index target member readable
       (header_transfer (fun offset => (same query offset).symm)
         (fun offset high _ => (store_high stored query offset high).symm) (by decide) (by decide)
@@ -1549,8 +1536,8 @@ theorem store {encoding : LinkEncoding} {objects : Block → Prop} {memory memor
       fit below field targetReadable
   · rw [validAccess_congr (same query)] at readable
     rw [validAccess_congr (same target)] at targetReadable
-    rw [load_store_high stored query .int64 (by simp only [Int.ofNat_eq_natCast]; omega)] at field
-    rw [load_store_high stored query .int16Unsigned (by omega)] at fixedRead
+    rw [Memory.State.load_store_count stored query .int64 (by simp only [Int.ofNat_eq_natCast]; omega)] at field
+    rw [Memory.State.load_store_count stored query .int16Unsigned (by omega)] at fixedRead
     exact ready.closedFixed query fixed index target member readable
       (header_transfer (fun offset => (same query offset).symm)
         (fun offset high _ => (store_high stored query offset high).symm) (by decide) (by decide)
@@ -1558,8 +1545,8 @@ theorem store {encoding : LinkEncoding} {objects : Block → Prop} {memory memor
       fixedRead fixedFit low below field targetReadable
   · rw [validAccess_congr (same query)] at readable
     rw [validAccess_congr (same target)] at targetReadable
-    rw [load_store_high stored query .int64 (by simp only [Int.ofNat_eq_natCast]; omega)] at field
-    rw [load_store_high stored query .int64 (by omega)] at sizeRead
+    rw [Memory.State.load_store_count stored query .int64 (by simp only [Int.ofNat_eq_natCast]; omega)] at field
+    rw [Memory.State.load_store_count stored query .int64 (by omega)] at sizeRead
     exact ready.closedElements query size index target member readable
       (header_transfer (fun offset => (same query offset).symm)
         (fun offset high _ => (store_high stored query offset high).symm) (by decide) (by decide)
@@ -1812,10 +1799,10 @@ private theorem FieldDrop.load_high {model model' : Memory.State} {todo todo' : 
     model'.load chunk block offset = model.load chunk block offset := by
   cases drop with
   | scalar => rfl
-  | shared _ _ stored => exact load_store_high stored block chunk high
+  | shared _ _ stored => exact Memory.State.load_store_count stored block chunk high
   | last => rfl
   | neverFreed => rfl
-  | threaded _ _ _ _ stored => exact load_store_high stored block chunk high
+  | threaded _ _ _ _ stored => exact Memory.State.load_store_count stored block chunk high
 
 /-- A FieldDrop keeps every permission. -/
 private theorem FieldDrop.validAccess {model model' : Memory.State} {todo todo' : List Block}

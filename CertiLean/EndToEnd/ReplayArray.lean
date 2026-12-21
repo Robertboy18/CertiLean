@@ -480,6 +480,14 @@ private def setStep (raw : Bool) : Mutation := fun m b n _ rc args => do
   guard (rc == 1 && (raw || w % 2 == 1) && index w < n && scalarSlot m b (index w))
   arraySetModel index m (.pointer b Offset.zero :: args)
 
+/-- The replay operation for the array external function `ef`: `lean_mk_empty_array_with_capacity`,
+`lean_array_to_list`, `lean_array_mk`, `lean_byte_array_data`, `lean_array_push`,
+`lean_array_pop`, `lean_array_fswap`, `lean_array_fset`, `lean_array_uset`, `lean_mk_array`,
+`lean_array_get_size`, `lean_array_size`, and the reads `lean_array_fget_borrowed`,
+`lean_array_get`, `lean_array_get_borrowed`, `lean_array_uget_borrowed`, `lean_array_fget` and
+`lean_array_uget`; any other `ef` is passed to `byteArrayOperation`. Pop, swap and the two sets
+are checked only on arrays with reference count 1, and pop and the sets only when the dropped
+slot holds a scalar (or, for pop, the array is empty). -/
 def arrayOperation (ef : Clight.ExternalFunction) : Option Operation :=
   if ef = arrayEmptyEntry.external then some emptyArray
   else if ef = arrayToListExternal then some arrayToListAny

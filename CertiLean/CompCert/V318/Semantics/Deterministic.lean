@@ -43,6 +43,10 @@ structure EvalFunctional (model : Model) : Prop where
 -- `EvalExpr.unique` is proved by the recursor of the mutual inductive `EvalExpr`/`EvalLValue`
 -- with both motives, not by well-founded mutual recursion, whose `_mutual` term carries `sizeOf`
 -- decrease proofs.
+/--
+At a model satisfying `EvalFunctional`, an expression evaluates to at most one value in
+given environments and memory.
+-/
 theorem EvalExpr.unique (hmodel : EvalFunctional model) {expression : Clight.Expr}
     {value value' : model.Value}
     (h : EvalExpr model locals temps memory expression value)
@@ -131,6 +135,10 @@ theorem EvalExpr.unique (hmodel : EvalFunctional model) {expression : Clight.Exp
       cases hf.symm.trans hf'
       exact ⟨rfl, rfl, rfl⟩
 
+/--
+At a model satisfying `EvalFunctional`, an l-value expression evaluates to at most one
+block, offset and bit-field.
+-/
 theorem EvalLValue.unique (hmodel : EvalFunctional model) {expression : Clight.Expr}
     {block block' : model.Block} {offset offset' : model.Offset}
     {bitfield bitfield' : model.Bitfield}
@@ -167,6 +175,10 @@ theorem EvalLValue.unique (hmodel : EvalFunctional model) {expression : Clight.E
       cases hf.symm.trans hf'
       exact ⟨rfl, rfl, rfl⟩
 
+/--
+At a model satisfying `EvalFunctional`, a list of argument expressions evaluates and
+converts to at most one value list for given parameter types.
+-/
 theorem EvalExprList.unique (hmodel : EvalFunctional model) {expressions : List Clight.Expr}
     {types : List Clight.CType} {values values' : List model.Value}
     (h : EvalExprList model locals temps memory expressions types values)
@@ -182,6 +194,10 @@ theorem EvalExprList.unique (hmodel : EvalFunctional model) {expressions : List 
       cases ih ht'
       rfl
 
+/--
+For an allocator that gives at most one memory and block per memory and size,
+allocating a variable list gives a unique local environment and memory.
+-/
 theorem AllocateVariables.unique {allocator : LocalAllocator model}
     (hallocator : ∀ {memory size allocated block allocated' block'},
       allocator memory size allocated block → allocator memory size allocated' block' →
@@ -200,6 +216,10 @@ theorem AllocateVariables.unique {allocator : LocalAllocator model}
       obtain ⟨rfl, rfl⟩ := hallocator ha ha'
       exact ih ht'
 
+/--
+For a functional assignment, binding the parameters to the argument values gives a
+unique memory.
+-/
 theorem BindParameters.unique
     (hassign : ∀ {type memory block offset bitfield value memory' memory''},
       model.assign type memory block offset bitfield value memory' →
@@ -218,6 +238,10 @@ theorem BindParameters.unique
       cases hassign ha ha'
       exact ih ht'
 
+/--
+For a functional allocator and a functional assignment, `FunctionEntry1` gives a
+unique local environment, temporary environment and memory.
+-/
 theorem FunctionEntry1.unique {allocator : LocalAllocator model}
     (hallocator : ∀ {memory size allocated block allocated' block'},
       allocator memory size allocated block → allocator memory size allocated' block' →
@@ -260,6 +284,10 @@ structure StepFunctional (model : Model) (functionEntry : FunctionEntry model) :
       functionEntry function arguments memory locals' temps' memory'' →
         locals = locals' ∧ temps = temps' ∧ memory' = memory''
 
+/--
+At a model and function entry satisfying `StepFunctional`, a step from a state that does
+not call an external function (`State.CallsExternal`) has a unique trace and target.
+-/
 theorem Step.unique {functionEntry : FunctionEntry model}
     (hmodel : StepFunctional model functionEntry) {state target target' : State model}
     {trace trace' : model.Trace} (internal : ¬ state.CallsExternal)
@@ -360,6 +388,7 @@ def Continuation.CallFreeTo : Continuation model → Continuation model → Prop
   | .call result function locals temps continuation, bottom =>
     .call result function locals temps continuation = bottom
 
+/-- `sequenceOfLabeledStatements` of call-free labeled statements is call-free. -/
 theorem sequenceOfLabeledStatements_callFree :
     ∀ {statements : Clight.LabeledStatements}, statements.callFree →
       (sequenceOfLabeledStatements statements).callFree :=
@@ -371,6 +400,10 @@ theorem sequenceOfLabeledStatements_callFree :
     (fun h => by
       simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h; exact h)
 
+/--
+A suffix that `selectSwitchCase` selects from call-free labeled statements is
+call-free.
+-/
 theorem selectSwitchCase_callFree {value : Int} :
     ∀ {statements selected : Clight.LabeledStatements}, statements.callFree →
       selectSwitchCase value statements = some selected → selected.callFree :=
@@ -379,6 +412,7 @@ theorem selectSwitchCase_callFree {value : Int} :
     (fun h => by
       simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h; exact h.2)
 
+/-- The `selectSwitchDefault` suffix of call-free labeled statements is call-free. -/
 theorem selectSwitchDefault_callFree :
     ∀ {statements : Clight.LabeledStatements}, statements.callFree →
       (selectSwitchDefault statements).callFree :=
@@ -387,6 +421,7 @@ theorem selectSwitchDefault_callFree :
     (fun h => by
       simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h; exact h.2)
 
+/-- The `selectSwitch` suffix of call-free labeled statements is call-free. -/
 theorem selectSwitch_callFree {value : Int} {statements : Clight.LabeledStatements}
     (h : statements.callFree) : (selectSwitch value statements).callFree :=
   selectSwitch_of_tail
@@ -394,6 +429,7 @@ theorem selectSwitch_callFree {value : Int} {statements : Clight.LabeledStatemen
     (fun h => by
       simp only [Clight.LabeledStatements.callFree, Bool.and_eq_true] at h; exact h.2) h
 
+/-- A continuation call-free down to `bottom` has `bottom` as its call continuation. -/
 theorem callContinuation_of_callFreeTo {bottom continuation : Continuation model}
     (h : continuation.CallFreeTo bottom) : continuation.callContinuation = bottom := by
   induction continuation with
@@ -421,6 +457,10 @@ theorem findLabelInvariant_callFree (bottom : Continuation model) :
   loopIncrementFrame body increment continuation := ⟨body, increment, continuation⟩
   switchFrame continuation := continuation
 
+/--
+Label search in a call-free statement, under a continuation call-free down to `bottom`,
+finds a call-free statement and a continuation call-free down to `bottom`.
+-/
 theorem findLabel_callFree {label : Clight.Ident} {bottom : Continuation model} :
     ∀ {statement : Clight.Statement} {continuation : Continuation model}
       {statement' : Clight.Statement} {continuation' : Continuation model},
@@ -429,6 +469,11 @@ theorem findLabel_callFree {label : Clight.Ident} {bottom : Continuation model} 
           statement'.callFree ∧ continuation'.CallFreeTo bottom :=
   (findLabelInvariant_callFree bottom).found label
 
+/--
+Label search in call-free labeled statements, under a continuation call-free down
+to `bottom`, finds a call-free statement and a continuation call-free down to
+`bottom`.
+-/
 theorem findLabelInLabeled_callFree {label : Clight.Ident} {bottom : Continuation model} :
     ∀ {statements : Clight.LabeledStatements} {continuation : Continuation model}
       {statement' : Clight.Statement} {continuation' : Continuation model},
@@ -460,6 +505,7 @@ inductive CallFreeState (function : Clight.Function) (bottom : Continuation mode
     CallFreeState function bottom
       (.executing function statement continuation locals temps memory)
 
+/-- No state of `CallFreeState` calls an external function. -/
 theorem CallFreeState.not_callsExternal {function : Clight.Function}
     {bottom : Continuation model} {state : State model}
     (h : CallFreeState function bottom state) : ¬ state.CallsExternal := by

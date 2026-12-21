@@ -11,7 +11,7 @@ import CertiLean.Tactic.Kernel
 # A three-declaration module whose callee calls: `leaf`, `mid := leaf x` and `top := mid x`
 
 `leaf : UInt8 → Option UInt8` (`@[noinline]`) is `fun x => some x`, `mid x := leaf x`
-(`@[noinline]`) calls it, and `top x := mid x` calls `mid`. Lean 4.35 compiles them to three
+(`@[noinline]`) calls it, and `top x := mid x` calls `mid`. Lean 4.37 compiles them to three
 impure declarations, emitted as three C functions; the one of `mid` is both a callee (of `top`)
 and a caller (of `leaf`), and the object that `leaf` allocates is returned through both calls.
 

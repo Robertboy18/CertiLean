@@ -10,7 +10,7 @@ import CertiLean.Simulation.Concrete.Layers.Closure
 /-!
 # The call of `lean_alloc_closure` at a call site, from a set of states
 
-`lean_alloc_closure(function, arity, numFixed)` (`lean.h:957`) returns the fresh pointer
+`lean_alloc_closure(function, arity, numFixed)` (`lean.h:985`) returns the fresh pointer
 `.pointer memory.nextBlock Offset.zero`, a value of the memory it is called from
 (`ClosureRuntimeLayer.Call.allocation`), so a call-site premise that holds for every memory with
 one fixed result (`CallsReturn.external`) cannot state it. `CallsReturnFrom.external`

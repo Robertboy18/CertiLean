@@ -10,8 +10,8 @@ import CertiLean.Runtime.Header.Main
 # Constructor `size_t` and integer setters
 
 The Clight that CompCert 3.18's `clightgen -normalize` produces for the
-release-preprocessed Lean 4.35.0 setters `lean_ctor_set_usize` and
-`lean_ctor_set_uint8/16/32/64` (lean.h lines 916-939; `NDEBUG` removes the
+release-preprocessed Lean 4.37.0 setters `lean_ctor_set_usize` and
+`lean_ctor_set_uint8/16/32/64` (lean.h lines 944-967; `NDEBUG` removes the
 assertions), their Clight1 forms, and the executions of the Clight1 forms as
 internal functions.
 
@@ -183,6 +183,7 @@ def usizeLocation (ids : Identifiers) : Clight.Expr :=
       (ProjectionHeaderClight.pointerType ProjectionHeaderClight.uint64Type))
     ProjectionHeaderClight.uint64Type
 
+/-- The Clight1 `lean_ctor_obj_cptr` has the type `lean_object **(lean_object *)`. -/
 theorem objectPointerDataFunction_type (ids : Identifiers) :
     ClightSemantics.functionType (objectPointerDataFunction ids) =
       ProjectionHeaderClight.unaryFunctionType
@@ -190,11 +191,13 @@ theorem objectPointerDataFunction_type (ids : Identifiers) :
         (ProjectionHeaderClight.objectPointerPointerType ids.projection) := by
   rfl
 
+/-- The Clight1 `lean_ctor_set_<T>` has the setter type `void (lean_object *, unsigned, T)`. -/
 theorem scalarSetFunction_type (ids : Identifiers) (type : Clight.CType) :
     ClightSemantics.functionType (Clight1Header.scalarSetFunction ids type) =
       ConstructorSetterClight.setterFunctionType ids type := by
   rfl
 
+/-- The Clight1 `lean_ctor_set_usize` has the setter type whose value type is `uint64Type`. -/
 theorem usizeSetFunction_type (ids : Identifiers) :
     ClightSemantics.functionType (Clight1Header.usizeSetFunction ids) =
       ConstructorSetterClight.setterFunctionType ids

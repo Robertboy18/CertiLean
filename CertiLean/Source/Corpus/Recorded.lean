@@ -10,7 +10,7 @@ import CertiLean.Source.Record
 /-!
 # The corpus: definitions and their recorded compiled code
 
-The corpus definitions are compiled here by Lean 4.35's stock compiler with the
+The corpus definitions are compiled here by Lean 4.37's stock compiler with the
 reference-counting passes off (`certiLean.source.dropRC`, see `CertiLean.Source.DropRC`) and
 `compiler.extract_closed` off. `#record_impure` stores the final impure LCNF of each compiled
 declaration as a kernel constant `….impure : Decl .impure`; the checks in

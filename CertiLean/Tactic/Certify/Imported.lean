@@ -195,9 +195,9 @@ def moduleOf (requested : Array Name) : CoreM ModuleIdx := do
       throwError "record_imported: {n} has no compiled code in {m}"
   return idx
 
-/-- A closed getter may need just one imported initializer helper. Link that
-body alone when the original recording identifies a linear publication chain.
-The new recording still has to pass the bridge and all proof checks. -/
+/-- A closed getter may need one imported initializer helper, called by one or several cells.
+Link that body alone when the original recording identifies a publication order with one such
+helper. The new recording still has to pass the bridge and all proof checks. -/
 private def linkImports (root : Name) (limit : Nat) (source : Environment)
     (recording : Recording) : CoreM (Array Decide.Linked) := do
   let fallback := Decide.linkRequired root limit (some source)
@@ -210,8 +210,7 @@ private def linkImports (root : Name) (limit : Nat) (source : Environment)
   let .ok ev := evaluate Config.lp64 recording | return ← fallback
   let some idx := ev.definitions.findIdx? (·.declaration.name == root) | return ← fallback
   let some body := WarmModule.codeAt ev idx | return ← fallback
-  let some (leaf :: _) := Once.publicationPath? ev body | return ← fallback
-  let .helper name none := leaf.kind | return ← fallback
+  let some name := (Once.publicationPath? ev body).bind Once.missingHelper? | return ← fallback
   let .ok linked ← Decide.linkCallee name (some source) true | return ← fallback
   return #[linked]
 

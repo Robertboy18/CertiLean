@@ -20,7 +20,10 @@ third function, linked too) and `Light.pass .green = true` (by cases on an enume
 constructors), each on the call route with the `Computes` theorem
 `root.certified.callee.g.computes` of each linked function `g`; and `flipAfter 3 true = false`,
 whose root calls `flipAfter._redArg`, an auxiliary declaration that is not a constant, on the
-module route with the theorem `root.certified.callee.flipAfter._redArg.ready`. Each
+module route with the theorem `root.certified.callee.flipAfter._redArg.ready`. The goals with
+fixed-width integer literals, `¬isListedCode 209 = true` and `logTwo 8 = 3`, are proved on the run
+route, from the level-(3) claim of their decision function and the checked run
+`root.certified.run`; the others on the kernel route, with the observation `root.observed`. Each
 proof has the axioms `propext`, `Classical.choice` and `Quot.sound` only.
 
 The root of `twice flip true = true` calls the specialization `twice._at_.….flipFlip.spec_0`, an
@@ -120,16 +123,19 @@ info: 'CertiLean.Tactic.DecideTests.Linked.spec_fact' depends on axioms: [propex
 #print axioms spec_fact
 
 -- The level-(3) claims of the roots are on the call route, with the `Computes` theorem of each
--- linked function.
+-- linked function. The goals with fixed-width literals are proved by the run route (the claim of
+-- the decision function and the checked run `root.certified.run`), the others by the kernel route
+-- (the claim of the root and the observation `root.observed`).
 run_meta do
-  let cases : List (Name × List Name) :=
-    [(``listed_fact, [``isListedCode]), (``flip_fact, [``flipTwice, ``flip]),
-      (``pass_fact, [``Light.pass]), (``log_fact, [``logTwo]),
-      (``spec_fact, [``twice ++ `_at_ ++ ``flipFlip ++ `spec_0, ``flip])]
-  for (fact, callees) in cases do
+  let cases : List (Name × List Name × Bool) :=
+    [(``listed_fact, [``isListedCode], true), (``flip_fact, [``flipTwice, ``flip], false),
+      (``pass_fact, [``Light.pass], false), (``log_fact, [``logTwo], true),
+      (``spec_fact, [``twice ++ `_at_ ++ ``flipFlip ++ `spec_0, ``flip], false)]
+  for (fact, callees, run) in cases do
     let .thmInfo info ← getConstInfo fact | throwError "{fact} is not a theorem"
     let root := fact ++ `certified_decide_1_1
-    for used in [root ++ `certified ++ `total, root ++ `observed] do
+    let witness := if run then root ++ `certified ++ `run else root ++ `observed
+    for used in [root ++ `certified ++ `total, witness] do
       unless info.value.getUsedConstants.contains used do
         throwError "the proof of {fact} does not use {used}"
     let .thmInfo total ← getConstInfo (root ++ `certified ++ `total)
@@ -246,7 +252,7 @@ run_meta withoutModifyingEnv do
   let p ← Meta.mkEq (mkApp2 (mkConst ``applyTo) (mkConst ``flip) (mkConst ``Bool.true))
     (mkConst ``Bool.false)
   let inst ← Meta.synthInstance (mkApp (mkConst ``Decidable) p)
-  let root ← Tactic.Decide.addRoot p inst
+  let root ← Tactic.Decide.addRoot (mkApp2 (mkConst ``Decidable.decide) p inst)
   let (linked, unlinked) ← Tactic.Decide.linkCallees root
   logInfo m!"linked: {linked.map fun link => (link.callee, link.declarations)}; \
     not linked: {unlinked.map (·.1)}"

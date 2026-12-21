@@ -17,7 +17,7 @@ import CertiLean.Tactic.Axioms
 # The lock word of a once cell
 
 `lean_obj_once_cold` (Lean 4.35, `object.cpp.o` at `9a10-9a5e`) takes the lock word `tok->lock`
-(offset 4 of `lean_once_cell_t`, `lean.h:3507-3510`) before it reads `tok->state`, and waits while
+(offset 4 of `lean_once_cell_t`, `lean.h:3812-3815`) before it reads `tok->state`, and waits while
 another value than 0 is there. The contract `OnceColdRuntimeLayer.Call` therefore has no rule from
 a cell whose lock word does not load 0 (`Call.onceCellUnlocked`).
 

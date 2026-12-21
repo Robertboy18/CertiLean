@@ -15,17 +15,16 @@ The fast arm of Lean's reuse switch on the token `t` of a `resetjp` join point s
 the new value into the cell of `t` and jumps with `jmp r t`: the code
 `(oset t[i] := v)*; jmp r t` that `Source.Ownership.storedFields` reads.
 
-* `LocatedEntryRelation.countedStoredFieldsRecursive`: every such code has a counted simulation at
-  the fact of its code, under lexical entries anchored at `root`, from `headroom`, when every store
-  reaches the fact of the code after it, the fact of every store makes the object of `t` counted,
-  and every jump `jmp r t` has one. The steps: each store of a
-  local by `countedObjectSetRecursive`, each store of the erased value by
-  `countedErasedObjectSetRecursive`, along the code (`storedFields_succ_eq_some`), at every
-  premise `extra` that the stores carry over (`countedStoredFieldsRecursiveWith`).
-* `LocatedEntryRelation.countedReuseFastArmRecursive`: the fast arm of a reuse switch
+* `LocatedEntryRelation.countedStoredFieldsRecursiveWith`: every such code has a counted simulation
+  at the fact of its code, under lexical entries anchored at `root`, from `headroom`, when every
+  store reaches the fact of the code after it, the fact of every store makes the object of `t`
+  counted, and every jump `jmp r t` has one. The steps: each store of a local by
+  `countedObjectSetRecursive`, each store of the erased value by `countedErasedObjectSetRecursive`,
+  along the code (`storedFields_succ_eq_some`), at every premise `extra` that the stores carry over.
+* `LocatedEntryRelation.countedReuseFastArmRecursiveWith`: the fast arm of a reuse switch
   (`Source.Ownership.reuseSwitchOf?_eq_some`), the stores after an optional `setTag t`, by
-  `countedSetTagRecursive` and `countedStoredFieldsRecursive`, at every premise `extra` that the
-  `setTag` and the stores carry over (`countedReuseFastArmRecursiveWith`).
+  `countedSetTagRecursive` and `countedStoredFieldsRecursiveWith`, at every premise `extra` that
+  the `setTag` and the stores carry over.
 * `LocatedEntryRelation.countedReuseSwitchRecursive`: the reuse switch `cases f` itself at every
   fact that makes the object of `t` counted, its arms at that fact (`State.CountedAt`): the `if`
   on the byte `f` (`countedScalarIfRecursive`), the
@@ -189,11 +188,13 @@ variable
     {headroom : Nat} {fact : Code .impure → Runtime.State → Prop}
 
 /--
-**The stores of the fast reuse arm, with a carried premise.** Every code `(oset t[i] := v)*;
-jmp r t` that `storedFields t fuel` reads has a simulation from `headroom` at the fact `fact code`
-of its code `code` and the premise `extra`, under lexical entries anchored at `root`, under any
-runtime that includes the constructor layer (`includes`), at the premises of
-`countedStoredFieldsRecursive`, when every jump `jmp r t` has one at its fact and `extra`
+**The stores of the fast reuse arm, with a carried premise.** Every code
+`(oset t[i] := v)*; jmp r t` that `storedFields t fuel` reads has a simulation from `headroom` at
+the fact `fact code` of its code `code` and the premise `extra`, under lexical entries anchored at
+`root`, under any runtime that includes the constructor layer (`includes`), when every source
+`ObjectSet` of a store of a local (`stored`) or of the erased value (`storedErased`) from the fact
+of the store reaches the fact of the code after it, the fact of every store makes the object of `t`
+counted (`storedCounted`, `State.CountedAt`), every jump `jmp r t` has one at its fact and `extra`
 (`jump`), `extra` keeps the target memory a preserving step keeps (`extraPreserve`) and every call
 of the external `lean_ctor_set` on the block of a heap object, from a state relation of the locals,
 with a final memory that keeps every other block and assigns the stored value to the field's slot,
@@ -273,57 +274,6 @@ theorem countedStoredFieldsRecursiveWith
       | type _ impure => cases impure
     · exact jump argsShape
 
-/--
-**The stores of the fast reuse arm.** Every code `(oset t[i] := v)*; jmp r t` that
-`storedFields t fuel` reads has a counted simulation from `headroom` at the fact `fact code` of its
-code `code`, under lexical entries anchored at `root`, under any runtime that includes the
-constructor layer (`includes`), when every source `ObjectSet` of a store of a local (`stored`) or of
-the erased value (`storedErased`) from the fact of the store reaches the fact of the code after it,
-the fact of every store makes the object of `t` counted (`storedCounted`, `State.CountedAt`), so the
-setter writes a writable object, and every jump `jmp r t` has a simulation from `headroom` at its
-fact (`jump`). `environment`
-identifies the checked program, the function's compiler context and its emitted names.
-It is `countedStoredFieldsRecursiveWith` at the premise `True`.
--/
-theorem countedStoredFieldsRecursive
-    (includes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
-    (environment :
-      ErasedLetProgramEnvironment certified program runtime functionDeclaration directContext
-        lowered.function)
-    (header :
-      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (stored :
-      ∀ {index : Nat} {valueId : FVarId} {next : Code .impure} {source later : Runtime.State}
-        {object value : Runtime.Value},
-        fact (.oset t index (.fvar valueId) next) source → source.read t = some object →
-          source.read valueId = some value →
-          CertiLean.Runtime.ObjectSet object index value source later → fact next later)
-    (storedErased :
-      ∀ {index : Nat} {next : Code .impure} {source later : Runtime.State}
-        {object : Runtime.Value},
-        fact (.oset t index .erased next) source → source.read t = some object →
-          CertiLean.Runtime.ObjectSet object index .erased source later → fact next later)
-    (storedCounted :
-      ∀ {index : Nat} {value : Arg .impure} {next : Code .impure} {source : Runtime.State},
-        fact (.oset t index value next) source → source.CountedAt t)
-    (jump :
-      ∀ {args : Array (Arg .impure)}, args.toList = [.fvar t] →
-        CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
-          lowered functionContinuation executionContinuation targetLocals rootAllocation
-          reserved rootMemory sourceJoins sourceResult resultRelation headroom
-          (fact (.jmp r args)) (.jmp r args) root)
-    {fuel : Nat} {code : Code .impure} {stores : List (Nat × Arg .impure)}
-    (parsed : Source.Ownership.storedFields t fuel code = some (stores, r)) :
-    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
-      lowered functionContinuation executionContinuation targetLocals rootAllocation
-      reserved rootMemory sourceJoins sourceResult resultRelation headroom (fact code) code
-      root :=
-  LocatedRecursiveWith.withTrue_iff.mp
-    (countedStoredFieldsRecursiveWith includes environment header stored storedErased
-      storedCounted (extra := fun _ _ _ => True) (by unfold KeepsPreserveTarget; intros; trivial)
-      (by intros; trivial) (fun argsShape => LocatedRecursiveWith.withTrue_iff.mpr (jump argsShape))
-      parsed)
-
 end StoredFields
 
 section ReuseFastArm
@@ -364,11 +314,13 @@ variable
 /--
 **The fast reuse arm, with a carried premise.** The fast arm `fast` of a reuse switch on the token
 `t` (`sw`) has a simulation from `headroom` at the fact `fact fast` and the premise `extra`, under
-lexical entries anchored at `root`, at the premises of `countedReuseFastArmRecursive`, when the
-premises of `countedStoredFieldsRecursiveWith` hold at the target `sw.target` and every call of the
-external `lean_ctor_set_tag` on the block of a heap object, from a state relation of the locals,
-with a final memory that keeps every other block and assigns the tag to the header's tag bits,
-carries `extra` over the source `SetTag` of the object (`extraSetTag`).
+lexical entries anchored at `root`, when the premises of `countedStoredFieldsRecursiveWith` hold at
+the target `sw.target`, every source `SetTag` of the value of `t` from the fact of
+`setTag t tag code` reaches the fact of `code` (`tagged`) and that fact makes the object of `t`
+counted (`taggedCounted`), under a runtime that includes the scalar-setter layer (`setterIncludes`),
+and every call of the external `lean_ctor_set_tag` on the block of a heap object, from a state
+relation of the locals, with a final memory that keeps every other block and assigns the tag to the
+header's tag bits, carries `extra` over the source `SetTag` of the object (`extraSetTag`).
 -/
 theorem countedReuseFastArmRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -465,69 +417,6 @@ theorem countedReuseFastArmRecursiveWith
         storedCounted extraPreserve @extraObjectSet jump parsed)
   · exact countedStoredFieldsRecursiveWith includes environment header stored storedErased
       storedCounted extraPreserve @extraObjectSet jump parsed
-
-/--
-**The fast reuse arm.** The fast arm `fast` of a reuse switch on the token `t` (`sw`, in the shape
-of `Source.Ownership.reuseSwitchOf?_eq_some`: `setTag t tag` before the stores when `sw.tag?` is
-`some tag`, the stores alone otherwise) has a counted simulation from `headroom` at the fact
-`fact fast`, under lexical entries anchored at `root`, when the premises of
-`countedStoredFieldsRecursive` hold at the target `sw.target` and every source `SetTag` of the value
-of `t` from the fact of `setTag t tag code` reaches the fact of `code` (`tagged`) and that fact
-makes the object of `t` counted (`taggedCounted`), under a runtime that includes the scalar-setter
-layer (`setterIncludes`). It is `countedReuseFastArmRecursiveWith` at the premise `True`.
--/
-theorem countedReuseFastArmRecursive
-    (includes : ConstructorRuntimeLayer.Includes runtime program projectionIds)
-    (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
-    (environment :
-      ErasedLetProgramEnvironment certified program runtime functionDeclaration directContext
-        lowered.function)
-    (header :
-      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (tagHeader :
-      SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (tagged :
-      ∀ {tag : Nat} {code : Code .impure} {source later : Runtime.State} {value : Runtime.Value},
-        fact (.setTag t tag code) source → source.read t = some value →
-          CertiLean.Runtime.SetTag value tag source later → fact code later)
-    (taggedCounted :
-      ∀ {tag : Nat} {code : Code .impure} {source : Runtime.State},
-        fact (.setTag t tag code) source → source.CountedAt t)
-    (stored :
-      ∀ {index : Nat} {valueId : FVarId} {next : Code .impure} {source later : Runtime.State}
-        {object value : Runtime.Value},
-        fact (.oset t index (.fvar valueId) next) source → source.read t = some object →
-          source.read valueId = some value →
-          CertiLean.Runtime.ObjectSet object index value source later → fact next later)
-    (storedErased :
-      ∀ {index : Nat} {next : Code .impure} {source later : Runtime.State}
-        {object : Runtime.Value},
-        fact (.oset t index .erased next) source → source.read t = some object →
-          CertiLean.Runtime.ObjectSet object index .erased source later → fact next later)
-    (storedCounted :
-      ∀ {index : Nat} {value : Arg .impure} {next : Code .impure} {source : Runtime.State},
-        fact (.oset t index value next) source → source.CountedAt t)
-    (jump :
-      ∀ {args : Array (Arg .impure)}, args.toList = [.fvar t] →
-        CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
-          lowered functionContinuation executionContinuation targetLocals rootAllocation
-          reserved rootMemory sourceJoins sourceResult resultRelation headroom
-          (fact (.jmp sw.target args)) (.jmp sw.target args) root)
-    {fuel : Nat} {fast : Code .impure}
-    (shape :
-      (∃ tag code, fast = .setTag t tag code ∧ sw.tag? = some tag ∧
-          Source.Ownership.storedFields t fuel code = some (sw.stores, sw.target)) ∨
-        (sw.tag? = none ∧
-          Source.Ownership.storedFields t fuel fast = some (sw.stores, sw.target))) :
-    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
-      lowered functionContinuation executionContinuation targetLocals rootAllocation
-      reserved rootMemory sourceJoins sourceResult resultRelation headroom (fact fast) fast
-      root :=
-  LocatedRecursiveWith.withTrue_iff.mp
-    (countedReuseFastArmRecursiveWith includes setterIncludes environment header tagHeader tagged
-      taggedCounted stored storedErased storedCounted (extra := fun _ _ _ => True)
-      (by unfold KeepsPreserveTarget; intros; trivial) (by intros; trivial) (by intros; trivial)
-      (fun argsShape => LocatedRecursiveWith.withTrue_iff.mpr (jump argsShape)) shape)
 
 end ReuseFastArm
 
@@ -776,7 +665,7 @@ The jumps of both arms run under the continuation of the `if` followed by the ta
 (`afterSourceSeq clightTail executionContinuation`). The other premises are those of
 `countedReuseSwitchRecursive`. The `if` is
 `countedScalarIfTailRecursive` at the arm facts `armFact alt.getCode`, the fast arm
-`countedReuseFastArmRecursive` at `armFact`, the slow arm
+`countedReuseFastArmRecursiveWith` at `armFact`, the slow arm
 `countedReferenceConstructorLetStripRecursiveWith` from `armFact` to `allocatedFact`. It is
 `countedReuseSwitchTailRecursiveWith` at the premise `True`.
 -/
@@ -882,7 +771,7 @@ type `UInt8` (`flagType`), the constructor of the slow arm has a field (`referen
 `jmp sw.target t` of the fast arm has a simulation at `True` (`jump`), every jump
 `jmp sw.target a` of the slow arm, from the allocated `a`, has one (`slowJump`), and the slots of
 the scalar stores of the slow arm fit (`fits`). The `if` is `countedScalarIfRecursive`, the fast
-arm `countedReuseFastArmRecursive` at the fact `State.CountedAt t` and the slow arm
+arm `countedReuseFastArmRecursiveWith` at the fact `State.CountedAt t` and the slow arm
 `countedReferenceConstructorLetStripRecursive`, whose stores end in the jump
 (`ScalarSetChain.strip_eq_jmp_of_storedScalars`). Neither arm emits a join point
 (`emitJoinPoints_of_storedFields`, `emitJoinPoints_of_storedScalars`). It is

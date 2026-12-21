@@ -19,9 +19,8 @@ gives the memory evidence for its value; it survives memory transitions that kee
 local's location and assignments to other blocks, and an assignment to the local itself
 replaces it.
 
-`GeneratedLocalValueEvolution` relates a local's values across a target-state interval,
-and `StatementPrefixLocalValueEvolution` indexes such an evolution by a checked
-statement-prefix execution. Its lemmas carry the selected value through erased
+`GeneratedLocalValueEvolution` relates a local's values across a target-state interval.
+Its lemmas carry the selected value through erased
 statements, code declarations and `declareVariables` output, and through scalar stores,
 assignments and void or result-storing external calls, each in a preserving and an
 updating form where both apply.
@@ -417,43 +416,6 @@ def GeneratedLocalValueEvolution
   GeneratedLocalValueCertificate model generatedLocal
       initialLocals initialMemory initialValue →
     GeneratedLocalValueCertificate model generatedLocal
-      finalLocals finalMemory finalValue
-
-/--
-A generated-local evolution indexed by the exact checked statement-prefix
-execution that realizes it.
--/
-structure StatementPrefixLocalValueEvolution
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    {initialLoweringState finalLoweringState : ToClight.State}
-    {functionEntry : ClightSemantics.FunctionEntry model}
-    {function : Clight.Function}
-    {continuation : ClightSemantics.Continuation model}
-    {initialLocals finalLocals :
-      ClightSemantics.LocalEnvironment model}
-    {initialTemps finalTemps :
-      ClightSemantics.TempEnvironment model}
-    {initialMemory finalMemory : model.Memory}
-    {surfaceStatements : List Surface.Statement}
-    {clightSuffix : List Clight.Statement}
-    (execution :
-      StatementPrefixExecution model clightContext
-        initialLoweringState finalLoweringState
-        functionEntry function continuation
-        initialLocals initialTemps initialMemory
-        finalLocals finalTemps finalMemory
-        surfaceStatements clightSuffix)
-    {bindingLoweringState : ToClight.State}
-    {surfaceType : Surface.CType}
-    {name : String}
-    (generatedLocal :
-      GeneratedLocalBindingCertificate clightContext
-        bindingLoweringState surfaceType name)
-    (initialValue finalValue : model.Value) : Prop where
-  evolves :
-    GeneratedLocalValueEvolution model generatedLocal
-      initialLocals initialMemory initialValue
       finalLocals finalMemory finalValue
 
 section GeneratedLocalBindingCertificates

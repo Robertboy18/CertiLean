@@ -180,6 +180,7 @@ def typeCheck (scalar : CertiLean.Runtime.Scalar) : Lean.Expr → Bool
   | .const name [] => EmitC.Utf8.Name.bytesEq name (typeName scalar)
   | _ => false
 
+/-- `typeCheck scalar type = true` gives `scalar.impureType = type`. -/
 theorem of_typeCheck {scalar : CertiLean.Runtime.Scalar} {type : Lean.Expr}
     (checked : typeCheck scalar type = true) : scalar.impureType = type := by
   unfold typeCheck at checked
@@ -194,6 +195,8 @@ def typedCheck : List CertiLean.Runtime.Scalar → List (Param .impure) → Bool
       typeCheck argument parameter.type && typedCheck arguments parameters
   | _, _ => false
 
+/-- `typedCheck arguments parameters = true` gives that the impure types of `arguments` are, in
+order, the types of `parameters`. -/
 theorem of_typedCheck :
     ∀ {arguments : List CertiLean.Runtime.Scalar} {parameters : List (Param .impure)},
       typedCheck arguments parameters = true →
@@ -213,6 +216,8 @@ def runCheck (input : Closing.Input) (arguments : List CertiLean.Runtime.Scalar)
   | some (.scalar value, _) => decide (value = result)
   | _ => false
 
+/-- `runCheck input arguments result = true` gives that the run of the code of `input` from the
+entry state of its parameters at `arguments` returns `.scalar result` in some final state. -/
 theorem of_runCheck {input : Closing.Input} {arguments : List CertiLean.Runtime.Scalar}
     {result : CertiLean.Runtime.Scalar} (checked : runCheck input arguments result = true) :
     ∃ finalState, run (entryState input.parameters arguments) input.code =
@@ -532,8 +537,9 @@ evaluation (the module `moduleDecls members`), at every runtime interface.
 * `returns_of_calleesCheck` and `runs_of_calleesCheck`: the two theorems with the Boolean check
   `calleesCheck` (`EntryCheck/Callees.lean`) over a call table at the linked map in place of the
   premise `callees` and of the lookup, at the members `input.membersAt (entries.map Prod.fst)` of
-  the evaluation of `input`. `EntryCheck.moduleCheck` decides their other premises, at the links
-  `Calls.moduleLinks` of the names of its certificate. -/
+  the evaluation of `input`. `EntryCheck.moduleCheck` decides the premises of
+  `returns_of_calleesCheck` but the parameter types, at the links `Calls.moduleLinks` of the names
+  of its certificate (extern links by `Calls.moduleLinks_linked`). -/
 
 /-- The readback equation of the input `input` of the module of `members` at the fuel `n`: the
 denotation of its declaration under the closed summaries of the module answers the call on the

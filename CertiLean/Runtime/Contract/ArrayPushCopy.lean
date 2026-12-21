@@ -113,18 +113,6 @@ def arrayPushCopyEntry : Entry where
   spec := arrayPushEntry.spec
   rule _ := ArrayPushCopy
 
-/-- A store of an `int32` at offset 0 of a block, the count word, keeps every load at offset 4 or
-above, in every block. -/
-theorem load_store_count {memory stored : Memory.State} {block : Block} {value : Value}
-    (store : memory.store .int32 block 0 value = some stored) (other : Block)
-    (chunk : Clight.MemoryChunk) {offset : Int} (above : 4 ≤ offset) :
-    stored.load chunk other offset = memory.load chunk other offset := by
-  by_cases same : other = block
-  · subst same
-    exact Memory.State.load_store_other_same_block store
-      (Or.inl (by simp [Memory.chunkSize]; omega))
-  · exact ((Memory.State.store_agreesAt_of_ne same store).load chunk offset).symm
-
 /-- `lean_inc` (`IncrementWord`) keeps every load at offset 4 or above, in every block. -/
 theorem IncrementWord.load_eq {memory finalMemory : Memory.State} {word : Value}
     (increment : IncrementWord memory word finalMemory) (other : Block)
@@ -134,7 +122,7 @@ theorem IncrementWord.load_eq {memory finalMemory : Memory.State} {word : Value}
   · rfl
   · unfold RefCountRuntimeLayer.IncrementMemory at step
     rcases step with ⟨rc, -, store | ⟨-, rfl⟩⟩
-    · exact load_store_count store other chunk above
+    · exact Memory.State.load_store_count store other chunk above
     · rfl
 
 /-- **What the copy loop leaves.** The copy of `xs` from slot `index` on keeps every load of
@@ -274,7 +262,7 @@ theorem result_rep {B : Type} {E : MemRep B} {a x : Value} {xs : List B} {y : B}
     rcases branch with ⟨-, -, copy, freeing⟩ | ⟨-, copy, ⟨rc, -, -, store⟩ | ⟨-, rfl⟩⟩
     · exact ⟨false, copy, fun chunk offset _ =>
         ((Memory.State.mallocFree_agreesAt_of_ne fresh.symm freeing).load chunk offset).symm⟩
-    · exact ⟨true, copy, fun chunk offset above => load_store_count store _ chunk above⟩
+    · exact ⟨true, copy, fun chunk offset above => Memory.State.load_store_count store _ chunk above⟩
     · exact ⟨true, copy, fun _ _ _ => rfl⟩
   obtain ⟨kept, copiedSlots⟩ := copy.loads objects
   obtain ⟨sized, low, high, last⟩ := arrayPushStores_loads stores canonical

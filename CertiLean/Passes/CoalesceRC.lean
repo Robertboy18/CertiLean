@@ -203,6 +203,8 @@ mutual
         (hnext : Code.CoalesceInputReady next) :
         Code.CoalesceInputReady (.del fvarId next)
 
+  /-- The coalescing pass contract for a `cases` alternative, constructor or default: its code satisfies
+  `Code.CoalesceInputReady`. -/
   inductive Alt.CoalesceInputReady : Alt .impure → Prop where
     | constructor
         (hcode : Code.CoalesceInputReady code) :

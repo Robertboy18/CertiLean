@@ -9,7 +9,7 @@ import CertiLean.Tactic.Header.IntEmod
 /-!
 # `lean_int_mod` on small `Int`s: its word arithmetic
 
-The 64-bit fast path of `lean_int_mod` (lean.h:1978-1987, Lean 4.35.0, behind the extern
+The 64-bit fast path of `lean_int_mod` (lean.h:2076-2085, Lean 4.37.0, behind the extern
 `Int.tmod`) on two scalar objects:
 
 ```c

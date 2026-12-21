@@ -890,9 +890,9 @@ noncomputable def FinalReturnExecutionResources.toSequential
       functionType := boxTarget.target.functionType
       executeCallee := ?_
     }
-    · simpa [boxFunction, boxFunctionType, Clight.Expr.typeOf] using
+    · simpa [boxFunction, InitializationHeaderClight.boxFunctionType, Clight.Expr.typeOf] using
         boxTarget.target.classify
-    · simpa [boxFunction, boxFunctionType] using
+    · simpa [boxFunction, InitializationHeaderClight.boxFunctionType] using
         boxTarget.target.evaluateFunction
     · exact
         .cons .constInt resources.box.argumentCast .nil

@@ -83,7 +83,7 @@ bits `Float.toBits (-a)`: the negation of the canonical NaN has its sign bit set
 the canonical NaN; so `lean_float_negate` has no header row.
 
 `lean_float_to_float32` and `lean_float32_to_float` have no link to Lean: `Float.toFloat32` and
-`Float32.toFloat` are `opaque` in Lean 4.35 (`Init/Data/Float/Float32.lean`), with no definition
+`Float32.toFloat` are `opaque` in Lean 4.37 (`Init/Data/Float/Float32.lean`), with no definition
 to compare the conversions with.
 -/
 

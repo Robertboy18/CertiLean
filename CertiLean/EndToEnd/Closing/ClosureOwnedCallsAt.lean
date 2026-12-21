@@ -184,7 +184,7 @@ theorem moduleEntryClosureSpinesRefinesTo_closedWith {applies : Bool}
           ClosureCasesReadyOn input.programCertificate program runtime projectionIds P
             ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
             functions callee paps applies [] false spines (fun _ => none)
-            ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+            ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
             ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
             ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code
             (after callee) ∧
@@ -208,7 +208,8 @@ theorem moduleEntryClosureSpinesRefinesTo_closedWith {applies : Bool}
   exact CountedClightCallRunAbove.clightCallRunAt
     (ClosureCasesReadyOn.closureCountedCallRunWith (fun _ _ _ => True) checkedProgramInput
       applications resultsObjects callee baseContext_eq codePointers keep tagged shared
-      bodyReady (leaf callee baseContext_eq codePointers) ready fits tags spined
+      bodyReady (leaf callee baseContext_eq codePointers) ready (fits.mono (Nat.zero_le _)) tags
+      spined
       (fun allowed => by
         rw [show tagged = fun _ => false from funext (untagged allowed), keptArguments_false typed]
         intro _ member
@@ -266,7 +267,7 @@ theorem moduleEntryClosureOwnedRefinesAt_closedWith {input : Input} {program : C
           ClosureCasesReady input.programCertificate program runtime projectionIds P
             ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
             functions callee paps
-            ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+            ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
             ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
             ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code
             (after callee) ∧
@@ -295,8 +296,8 @@ at headroom 0 from and to the callers whose memory holds the closure blocks of t
 `code` and headroom 0 (`applications`) with object results (`resultsObjects`), and a generated
 callee of `declaration`, emitted in the context of the function section of `input` and lowered to
 `function`, whose body `body` (`value`) is certified by `ClosureCasesReady … paps` at the closure
-heap relation on the owned parameters that `keep` selects, no borrowed local, the room `room` and
-the parameters that `tagged` and `shared` select, with `code` at the emitted C function of every
+heap relation on the owned parameters that `keep` selects, no borrowed local and the parameters
+that `tagged` and `shared` select, with `code` at the emitted C function of every
 function (`entry`), under parameters with distinct names (`paramsNodup`): `function` refines
 `body` under the closed calls of `P` back to the callers that hold the counts and the closure
 blocks (`ModuleEntryClosureOwnedRefinesAt … keep tagged shared room closures applyClosure`) at
@@ -355,7 +356,7 @@ theorem moduleEntryClosureOwnedRefinesAt_closed {input : Input} {program : Check
           ClosureCasesReady input.programCertificate program runtime projectionIds P
             ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
             functions callee paps
-            ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+            ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
             ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
             ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code
             (fun code allocation sourceState memory =>
@@ -545,7 +546,7 @@ theorem Input.CalleeEntryReady.headerEntryClosureSpinesCallsRefinesTo
             (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
               (input.headerRuntime inline)))
           paps applies [] false spines (fun _ => none)
-          ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
+          ((input.declaration.params.toList.filter keep).map Param.fvarId) []
           ((input.declaration.params.toList.filter tagged).map Param.fvarId)
           ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code
           (PointedClosureRelation (input.headerProgram inline)
@@ -779,7 +780,7 @@ theorem Input.CalleeEntryReady.headerEntryClosureOwnedCallsRefinesAt
           (ready.callee body (input.headerProgram inline)
             (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
               (input.headerRuntime inline)))
-          paps ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
+          paps ((input.declaration.params.toList.filter keep).map Param.fvarId) []
           ((input.declaration.params.toList.filter tagged).map Param.fvarId)
           ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code
           (PointedClosureRelation (input.headerProgram inline)

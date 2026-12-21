@@ -8,6 +8,20 @@ import CertiLean.EndToEnd.ByteTagReturns
 import CertiLean.EndToEnd.Evaluation.Assembly
 import CertiLean.Program.Certificate.FunctionMember
 
+/-! # Byte-index callers selected from an evaluated recording
+
+For a root name, `select?` picks the function row of an `Evaluation` with that name when it is
+the only row with that name and its lowered function has a byte-tag caller layout
+(`ByteTagCaller.lp64Layout?`). `Candidate.Checked` requires that the lowered body equals
+`ByteTagCaller.function` of that layout and that the lowered definitions contain this caller and
+the immediate-header tag wrapper. Under these checks,
+`Candidate.framedSteps` runs the call on any byte in 71 steps with empty traces that preserve
+existing blocks, and `Candidate.returnsValue` proves `Returns` in the linked program for the byte
+encoding of any value. `Prepared` bundles a recording whose first requested name is the root, its
+evaluation and link with the `lp64OriginalImmediate` configuration, and the candidate;
+`Prepared.entryReturns` restates the return claim for it.
+-/
+
 namespace CertiLean.EndToEnd.ByteIndex
 
 open Lean CertiLean.EmitC CertiLean.CompCert.V318
@@ -30,6 +44,7 @@ def select? (evaluation : Evaluation) (root : Name) : Option (Candidate evaluati
 
 variable {evaluation : Evaluation} {root : Name} (candidate : Candidate evaluation root)
 
+/-- The global identifier of the selected definition in the lowered file. -/
 def Candidate.symbol : Clight.Ident := LP64ClightContext.sourceIdentifier candidate.row.definition.name
 
 /-- Check the entire internal caller and wrapper, not just their symbols or their signatures. -/

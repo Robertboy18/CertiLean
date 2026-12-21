@@ -15,18 +15,25 @@ namespace CertiLean.EmitC.Simulation.WordNatural
 
 open Lean.Compiler.LCNF CertiLean.CompCert.V318
 
+/-- The surface expression of the natural literal `value` passed as `uint64_t`: the runtime call
+of `lean_uint64_to_nat` on the `unsigned long long` integer literal `value`. -/
 def surfaceValue (value : Nat) : Surface.Expr :=
   Direct.runtimeCallWithPrototype "lean_uint64_to_nat" .leanObjectPointer [.uint64]
     [.integer value .unsignedLongLong (.longLong .unsigned)]
 
+/-- The Clight designator of `lean_uint64_to_nat`, typed as an LP64 function from `uint64_t` to
+the object pointer type with the default calling convention. -/
 def functionExpression : Clight.Expr :=
   .variable (LP64ClightContext.sourceIdentifier "lean_uint64_to_nat")
     (.function [ScalarClight.uint64Type] (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)
       Clight.defaultCallingConvention)
 
+/-- The Clight argument of the call: the `uint64_t` constant `UInt64.ofNat value`. -/
 def argument (value : Nat) : Clight.Expr :=
   .constLong (UInt64.ofNat value) ScalarClight.uint64Type
 
+/-- The fresh LP64 identifier, with its certificate, for the object-pointer temporary that
+receives the call result in `state`. -/
 def fresh (state : ToClight.State) :=
   LP64ClightContext.freshIdentifierSupply.certificate state
     (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)
@@ -37,6 +44,8 @@ private theorem integerType {value : Nat} (fits : value < UInt64.size) :
   have bound : value < 2 ^ LP64ClightContext.context.target.integers.longLongBits := fits
   simp [Surface.integerLiteralType, Surface.fitsUnsignedDecimal, bound]
 
+/-- On an LP64 target, `Direct.emitLet` emits for a `let` of the natural literal `value` with
+`2 ^ 32 ≤ value < 2 ^ 64` the single assignment of `surfaceValue value` to the destination. -/
 theorem emitLet {directContext : Direct.Context} {state : ToClight.State} {declaration : LetDecl .impure}
     (target : directContext.target = LP64ClightContext.context.target)
     (destination : LetLocal directContext LP64ClightContext.context state declaration) {value : Nat}

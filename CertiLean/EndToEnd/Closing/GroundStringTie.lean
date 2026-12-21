@@ -13,9 +13,8 @@ import CertiLean.Tactic.Certify.ArrayCall
 The bytes `ToClight.StringObject.bytes` of a ground string static are a string object of memory,
 and the source state of the ground statics satisfies the ties of the array route:
 
-* `ToClight.littleEndianBytes_eq_bytesOfNat`: the little-endian bytes of a static's field are
-  CompCert's little-endian decomposition, so `ToClight.decode_int64_littleEndianBytes` reads the
-  64-bit fields back;
+* `ToClight.decode_int64_bytesOfNat`: the little-endian bytes `Memory.bytesOfNat` of a static's
+  field read the 64-bit fields back;
 * `Memory.State.load_of_loadBytes`, `Global.BytesReadback.loadBytes_sub`: a typed load at an
   aligned offset inside a byte readback decodes the bytes there;
 * `ToClight.StringObject.stringRep_holds`: a block whose bytes are those of a ground string object
@@ -37,26 +36,11 @@ namespace CertiLean.EmitC.ToClight
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
-/-- The `width` little-endian bytes of `value` are CompCert's little-endian decomposition. -/
-theorem littleEndianBytes_eq_bytesOfNat (width value : Nat) :
-    littleEndianBytes width value = Memory.bytesOfNat width value := by
-  induction width generalizing value with
-  | zero => rfl
-  | succ width induction =>
-      rw [littleEndianBytes, Memory.bytesOfNat, induction]
-      congr 1
-      exact (UInt8.ofNat_mod_size (x := value)).symm
-
-/-- The `width` little-endian bytes of a value are `width` bytes. -/
-theorem littleEndianBytes_length (width value : Nat) :
-    (littleEndianBytes width value).length = width := by
-  rw [littleEndianBytes_eq_bytesOfNat, Memory.bytesOfNat_length]
-
 /-- The eight little-endian bytes of a value below `2 ^ 64` decode as a 64-bit word to it. -/
-theorem decode_int64_littleEndianBytes {value : Nat} (fits : value < UInt64.size) :
-    Memory.decode .int64 (Memory.injectBytes (littleEndianBytes 8 value)) =
+theorem decode_int64_bytesOfNat {value : Nat} (fits : value < UInt64.size) :
+    Memory.decode .int64 (Memory.injectBytes (Memory.bytesOfNat 8 value)) =
       .long (UInt64.ofNat value) := by
-  simp only [Memory.decode, Memory.projectBytes_injectBytes, littleEndianBytes_eq_bytesOfNat,
+  simp only [Memory.decode, Memory.projectBytes_injectBytes,
     Memory.natOfBytes_bytesOfNat_of_lt 8 value fits]
 
 end CertiLean.EmitC.ToClight
@@ -129,7 +113,7 @@ theorem StringObject.stringRep_holds {memory : Memory.State} {block : Block}
       { referenceCount := 0, compactSize := 0, other := 0, tag := LeanHeader.constants.stringTag,
         size := data.utf8ByteSize + 1, capacity := data.utf8ByteSize + 1, length := data.length,
         data }).length = stringDataOffset + (data.utf8ByteSize + 1) := by
-    simp only [StringObject.bytes, List.length_append, littleEndianBytes_length, dataLength,
+    simp only [StringObject.bytes, List.length_append, Memory.bytesOfNat_length, dataLength,
       List.length_singleton, stringDataOffset]
     omega
   have sizeFits : data.utf8ByteSize + 1 < UInt64.size := by
@@ -145,23 +129,23 @@ theorem StringObject.stringRep_holds {memory : Memory.State} {block : Block}
   · have header : ((StringObject.bytes
         { referenceCount := 0, compactSize := 0, other := 0, tag := LeanHeader.constants.stringTag,
           size := data.utf8ByteSize + 1, capacity := data.utf8ByteSize + 1, length := data.length,
-          data }).drop 4).take 4 = littleEndianBytes 4 0xf9000000 := by
+          data }).drop 4).take 4 = Memory.bytesOfNat 4 0xf9000000 := by
       simp only [StringObject.bytes, List.append_assoc]
       rfl
     refine (Memory.State.load_of_loadBytes (chunk := .int32)
       (readback.loadBytes_sub (skip := 4) (count := 4)
         (total ▸ by unfold stringDataOffset; omega)) rfl).trans ?_
     rw [header, Runtime.stringHeaderWord_eq]
-    simp only [Memory.decode, Memory.projectBytes_injectBytes, littleEndianBytes_eq_bytesOfNat,
+    simp only [Memory.decode, Memory.projectBytes_injectBytes,
       Memory.natOfBytes_bytesOfNat_of_lt 4 0xf9000000 (by decide)] <;> rfl
   · refine (field 8 rfl (by unfold stringDataOffset; omega)).trans ?_
-    exact congrArg some (decode_int64_littleEndianBytes sizeFits)
+    exact congrArg some (decode_int64_bytesOfNat sizeFits)
   · refine (field 16 rfl (by unfold stringDataOffset; omega)).trans ?_
-    exact congrArg some (decode_int64_littleEndianBytes sizeFits)
+    exact congrArg some (decode_int64_bytesOfNat sizeFits)
   · rw [UInt64.toNat_ofNat_of_lt' sizeFits]
     exact Nat.le_refl _
   · refine (field 24 rfl (by unfold stringDataOffset; omega)).trans ?_
-    exact congrArg some (decode_int64_littleEndianBytes lengthFits)
+    exact congrArg some (decode_int64_bytesOfNat lengthFits)
   · rw [readback.loadBytes_sub (skip := stringDataOffset) (count := data.utf8ByteSize)
       (total ▸ by omega)]
     have rest : (StringObject.bytes
@@ -181,7 +165,7 @@ theorem StringObject.stringRep_holds {memory : Memory.State} {block : Block}
           (stringDataOffset + data.utf8ByteSize) = [0] := by
       unfold StringObject.bytes
       apply List.drop_left'
-      simp only [List.length_append, littleEndianBytes_length, dataLength, stringDataOffset] <;>
+      simp only [List.length_append, Memory.bytesOfNat_length, dataLength, stringDataOffset] <;>
         omega
     rw [last]
     exact congrArg some (Memory.decode_byte 0)

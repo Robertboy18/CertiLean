@@ -58,6 +58,9 @@ structure ExecutableCertificate
   mainIdentifier_eq :
     context.identifier "main" = some main
 
+/-- The combined Surface-C unit of the program: the items of the certified function section followed by those of the
+initialization program and the non-Windows entry point at the target's character signedness
+(`GeneratedSections.withFunctionSection`). -/
 def ExecutableCertificate.surfaceUnit
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -96,8 +99,8 @@ def ExecutableCertificate.definedFunctionNames
 
 /--
 The runtime initializer called by the module initializer that generated
-`main` selects. Lean 4.35 moved this external call from generated `main` into
-the runtime-phase (or all-phase) module initializer.
+`main` selects. Lean 4.34 moved this external call from generated `main` into
+the runtime-phase (or all-phase) module initializer, and Lean 4.37 still makes it there.
 -/
 def ExecutableCertificate.runtimeInitialization
     {moduleName : Name}
@@ -387,36 +390,6 @@ theorem ExecutableCertificate.initializationAssembledDeclaration_mem
     certificate.initializationDeclaration_mem
     separation.runtimeInitializationNotDefined
 
-/--
-Concrete CompCert global-environment laws resolve the exact external
-`lean_setup_args` occurrence retained by the assembled program.
--/
-noncomputable def ExecutableCertificate.setupArgumentsResolution
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {model : ClightSemantics.Model}
-    {memory : model.Memory}
-    (certificate :
-      ExecutableCertificate moduleName declarationNames output resolved
-        runtime context header main)
-    (laws :
-      LeanObjectTagClight.ProgramGlobalEnvironmentLaws
-        model certificate.assembled.program memory)
-    (separation :
-      ExecutableRuntimeDeclarationSeparation certificate) :
-    AssembledFunctionDeclarationResolution model context
-      (EntryPointClight.setupArgumentsDeclaration
-        context.target.charSignedness)
-      certificate.assembled.program.definitions memory :=
-  certificate.assembled.functionDeclarationResolutionOfMember laws
-    (certificate.setupArgumentsAssembledDeclaration_mem separation)
-
 section CertificateMembers
 
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -533,6 +506,8 @@ noncomputable def ExecutableCertificate.mainFunctionResolution
   certificate.assembled.functionResolutionOfMember laws
     certificate.mainAssembledFunction_mem
 
+/-- The resolution of the generated `main` (`mainFunctionResolution`) has the identifier `main` that the context
+assigns to the name `main`. -/
 theorem ExecutableCertificate.mainResolutionIdentifier_eq
     {moduleName : Name}
     {declarationNames : Array Name}

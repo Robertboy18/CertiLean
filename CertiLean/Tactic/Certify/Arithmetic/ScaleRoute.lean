@@ -5,6 +5,22 @@ import CertiLean.Tactic.Certify.Arithmetic.WarmResult
 import CertiLean.Tactic.Certify.OnceInitNested
 import CertiLean.Tactic.Certify.CallRoute
 
+/-!
+# The warm-return theorem of the `Int` scaling route
+
+`Scale.build?` states and proves `Scale.WarmReturns` for the root of a module from its checked
+initialization theorem `name` (`ContractOnceClosedCellRuns`). It takes a root whose LCNF body reads
+a closed term, applies `Int.mul`, `Int.tdiv` or `Int.ediv` (`Scale.Op`) to the parameter and the
+value read and returns the result; whose cell value in the statement of `name` is a tagged `n` with
+`0 < n < 2 ^ 31`, the constant `c = n`; and whose Lean definition, on `Int` or on a single-field
+structure over `Int` (`numberConstructor?`), has as integer field of its result (`integerField?`) a
+term definitionally equal to `op x c`, which gives the projection `f`. The proof is `Scale.run`,
+with the source run of the body checked by `rfl`. It returns `none` when the shape of the body (two
+`let`s, the second a call of one of these functions, and the return of its result), the statement
+of `name` or the source equation do not match, and throws an error when the proof of a body of that
+shape fails. `Tactic.Certify.ContractCells` adds the result as `f.certified.returns_warm`.
+-/
+
 namespace CertiLean.Tactic.Certify
 open Lean Meta Elab
 

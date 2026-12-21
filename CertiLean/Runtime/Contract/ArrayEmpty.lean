@@ -12,8 +12,8 @@ import CertiLean.Source.Claim.ArrayRep
 # The contract of `lean_mk_empty_array_with_capacity`
 
 `Array.mkEmpty` and `Array.emptyWithCapacity` are `lean_mk_empty_array_with_capacity`
-(lean.h:1066-1069), a static inline function of `lean.h`: on a scalar capacity it returns
-`lean_alloc_array(0, lean_unbox(capacity))` (lean.h:1005-1011), which allocates the object with
+(lean.h:1094-1097), a static inline function of `lean.h`: on a scalar capacity it returns
+`lean_alloc_array(0, lean_unbox(capacity))` (lean.h:1033-1039), which allocates the object with
 `lean_alloc_object` and stores the header, `m_size` and `m_capacity`. `lean_alloc_object` is the
 allocator of the runtime, compiled C outside `lean.h`, so this module states the whole allocation
 as a contract, as the closure layer states `lean_alloc_closure`: the result is the fresh block of

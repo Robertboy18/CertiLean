@@ -4,6 +4,24 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.Source.Claim.ImageRetain
 import CertiLean.EndToEnd.Closing.CountedTrees
 
+/-!
+# Object images as argument trees
+
+`Image.tree` turns an `Image` into an `ArgumentTree`: a tagged image stays tagged, and a
+constructor image `.ctor tag fields` becomes a constructor of `Image.treeInfo tag fields.length`
+(`fields.length` object fields, no scalar fields) with the trees of its fields in order.
+`Image.Buildable depth image` holds when every tagged value of `image` is below
+`smallNatBound RuntimeLimits.lean64`, every constructor is `CtorReady RuntimeLimits.lean64`, and
+`depth` bounds the nesting: `Image.Buildable 0` is false, and the fields of a constructor buildable
+at `n + 1` are buildable at `n`.
+
+* `Image.Buildable.builds`: the tree of a buildable image satisfies `ArgumentTree.Builds code
+  closures` for every code map `code` and flag `closures`.
+* `Image.readAll_layout`: when every image of `fields` is buildable at `depth`, the values that
+  `ArgumentTree.layoutAll` gives for their trees from any source state read back with
+  `Image.read? depth` in the final state of the layout as `fields`.
+-/
+
 namespace CertiLean.Source.Claim
 
 open Lean Lean.Compiler.LCNF CertiLean.Runtime
@@ -13,7 +31,7 @@ field count, with no scalar padding or unboxed words. -/
 def Image.treeInfo (tag size : Nat) : CtorInfo :=
   ⟨.anonymous, tag, size, 0, 0⟩
 
-/-- Build the allocation tree of an encoding, preserving its field order. -/
+/-- Build the allocation tree of an image, preserving its field order. -/
 def Image.tree : Image → ArgumentTree
   | .tagged value => .tagged value
   | .ctor tag fields => .ctor (treeInfo tag fields.length) (fields.map tree)

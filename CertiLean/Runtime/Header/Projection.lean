@@ -10,15 +10,16 @@ import CertiLean.Program.Assemble
 # Constructor projection helpers
 
 The Clight of Lean's constructor getters (`lean_to_ctor`, `lean_ctor_obj_cptr`,
-`lean_ctor_get` and the scalar getters) on the pinned target, their executions, and
-their resolution in an assembled program.
+`lean_ctor_get` and the scalar getters) on the pinned target, the certificates that a
+header boundary and an assembled program input contain them, and the execution
+resources of their bodies.
 -/
 
 /-!
 ## Pinned Clight shape of constructor projection helpers
 
 This module records the CompCert 3.18 Clight generated from the release
-preprocessed Lean 4.35.0 constructor getters on the pinned x86-64 target:
+preprocessed Lean 4.37.0 constructor getters on the pinned x86-64 target:
 
 * `lean_to_ctor`
 * `lean_ctor_obj_cptr`
@@ -41,59 +42,80 @@ open CertiLean.EmitC
 export CertiLean.EmitC.ScalarClight (signedIntType uint8Type uint16Type uint32Type uint64Type
   float32Type float64Type)
 
+/-- `lean_object **`, the type of the object-field pointer returned by `lean_ctor_obj_cptr`. -/
 def objectPointerPointerType (ids : Identifiers) : Clight.CType :=
   .pointer ids.objectPointerType Clight.noAttr
 
+/-- `lean_ctor_object`, the constructor composite `ids.ctorComposite`. -/
 def ctorType (ids : Identifiers) : Clight.CType :=
   .struct ids.ctorComposite Clight.noAttr
 
+/-- `lean_ctor_object *`. -/
 def ctorPointerType (ids : Identifiers) : Clight.CType :=
   .pointer (ctorType ids) Clight.noAttr
 
+/-- The flexible array member `lean_object * m_objs[]` of `lean_ctor_object`, as the zero-length
+array type of `lean_object *`. -/
 def objectArrayType (ids : Identifiers) : Clight.CType :=
   .array ids.objectPointerType 0 Clight.noAttr
 
+/-- `uint8_t *`, the byte pointer through which the scalar getters add their byte offset. -/
 def bytePointerType : Clight.CType :=
   .pointer uint8Type Clight.noAttr
 
 export CertiLean.EmitC.ToClight (pointerType)
 
+/-- The function type with the one parameter type `argument` and the result type `result`, at the
+default calling convention. -/
 def unaryFunctionType
     (argument result : Clight.CType) : Clight.CType :=
   .function [argument] result Clight.defaultCallingConvention
 
+/-- The type `result (lean_object *, unsigned)` of a constructor getter: an object and a 32-bit
+index or byte offset. -/
 def getterFunctionType
     (ids : Identifiers)
     (result : Clight.CType) : Clight.CType :=
   .function [ids.objectPointerType, uint32Type] result
     Clight.defaultCallingConvention
 
+/-- The parameter `i` of `lean_ctor_get` and `lean_ctor_get_usize` as an `unsigned` temporary. -/
 def indexArgument (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.indexParameter uint32Type
 
+/-- The parameter `offset` of a typed scalar getter as an `unsigned` temporary. -/
 def offsetArgument (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.offsetParameter uint32Type
 
+/-- The designator of `lean_to_ctor`, of type `lean_ctor_object *(lean_object *)`. -/
 def toCtorFunctionExpression (ids : Identifiers) : Clight.Expr :=
   .variable ids.toCtor
     (unaryFunctionType ids.objectPointerType (ctorPointerType ids))
 
+/-- The designator of `lean_ctor_obj_cptr`, of type `lean_object **(lean_object *)`. -/
 def objectPointerDataFunctionExpression
     (ids : Identifiers) : Clight.Expr :=
   .variable ids.objectPointerData
     (unaryFunctionType
       ids.objectPointerType (objectPointerPointerType ids))
 
+/-- The call temporary `$t` (`ids.callTemporary`) at `lean_object **`: the result of
+`lean_ctor_obj_cptr` inside a getter. -/
 def objectPointerDataTemporary (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.callTemporary (objectPointerPointerType ids)
 
+/-- The call temporary `$t` (`ids.callTemporary`) at `lean_ctor_object *`: the result of
+`lean_to_ctor` inside `lean_ctor_obj_cptr`. -/
 def toCtorTemporary (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.callTemporary (ctorPointerType ids)
 
+/-- The call `$t = lean_to_ctor(o);` of `lean_ctor_obj_cptr`, with `o` a temporary. -/
 def toCtorCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.callTemporary)
     (toCtorFunctionExpression ids) [ids.objectArgument]
 
+/-- The Clight of `lean_to_ctor`: `return (lean_ctor_object *) o;`. `NDEBUG` removes the source
+assertion. -/
 def toCtorFunction (ids : Identifiers) : Clight.Function where
   returnType := ctorPointerType ids
   callingConvention := Clight.defaultCallingConvention
@@ -104,6 +126,8 @@ def toCtorFunction (ids : Identifiers) : Clight.Function where
     .return
       (some (.cast ids.objectArgument (ctorPointerType ids)))
 
+/-- The Clight of `lean_ctor_obj_cptr`: `$t = lean_to_ctor(o); return $t->m_objs;`, with the call
+temporary `$t` at `lean_ctor_object *`. `NDEBUG` removes the source assertion. -/
 def objectPointerDataFunction (ids : Identifiers) : Clight.Function where
   returnType := objectPointerPointerType ids
   callingConvention := Clight.defaultCallingConvention
@@ -119,19 +143,24 @@ def objectPointerDataFunction (ids : Identifiers) : Clight.Function where
             (.dereference (toCtorTemporary ids) (ctorType ids))
             ids.objectsField (objectArrayType ids))))
 
+/-- The call `$t = lean_ctor_obj_cptr(o);` that begins every getter, with `o` a temporary. -/
 def objectPointerDataCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.callTemporary)
     (objectPointerDataFunctionExpression ids) [ids.objectArgument]
 
+/-- The pointer `$t + i` to the object field `i`, over the data pointer `$t` returned by
+`lean_ctor_obj_cptr`. -/
 def indexedObjectPointer (ids : Identifiers) : Clight.Expr :=
   .binary .add (objectPointerDataTemporary ids) (indexArgument ids)
     (objectPointerPointerType ids)
 
+/-- The byte pointer `(uint8_t *) $t + offset` of the typed scalar getters. -/
 def byteOffsetPointer (ids : Identifiers) : Clight.Expr :=
   .binary .add
     (.cast (objectPointerDataTemporary ids) bytePointerType)
     (offsetArgument ids) bytePointerType
 
+/-- The read `*((T *) ((uint8_t *) $t + offset))` of a scalar field at the type `type`. -/
 def typedScalarRead
     (ids : Identifiers)
     (type : Clight.CType) : Clight.Expr :=
@@ -139,6 +168,8 @@ def typedScalarRead
     (.cast (byteOffsetPointer ids) (pointerType type))
     type
 
+/-- The Clight of `lean_ctor_get`: `$t = lean_ctor_obj_cptr(o); return $t[i];`, the index read as
+`*($t + i)`. `NDEBUG` removes the source assertion. -/
 def objectGetFunction (ids : Identifiers) : Clight.Function where
   returnType := ids.objectPointerType
   callingConvention := Clight.defaultCallingConvention
@@ -158,6 +189,9 @@ def objectGetFunction (ids : Identifiers) : Clight.Function where
           (.dereference (indexedObjectPointer ids)
             ids.objectPointerType)))
 
+/-- The Clight of `lean_ctor_get_usize`:
+`$t = lean_ctor_obj_cptr(o); return *((size_t *) ($t + i));`, with `size_t` the 64-bit unsigned
+type. `NDEBUG` removes the source assertion. -/
 def usizeGetFunction (ids : Identifiers) : Clight.Function where
   returnType := uint64Type
   callingConvention := Clight.defaultCallingConvention
@@ -178,6 +212,9 @@ def usizeGetFunction (ids : Identifiers) : Clight.Function where
             (.cast (indexedObjectPointer ids) (pointerType uint64Type))
             uint64Type)))
 
+/-- The Clight of the typed scalar getter `lean_ctor_get_<T>` at the result type `result`:
+`$t = lean_ctor_obj_cptr(o); return *((T *) ((uint8_t *) $t + offset));`. `NDEBUG` removes the
+source assertion. -/
 def scalarGetFunction
     (ids : Identifiers)
     (result : Clight.CType) : Clight.Function where
@@ -196,24 +233,32 @@ def scalarGetFunction
       (objectPointerDataCall ids)
       (.return (some (typedScalarRead ids result)))
 
+/-- `lean_ctor_get_uint8`: `scalarGetFunction` at `uint8_t`. -/
 def uint8GetFunction (ids : Identifiers) : Clight.Function :=
   scalarGetFunction ids uint8Type
 
+/-- `lean_ctor_get_uint16`: `scalarGetFunction` at `uint16_t`. -/
 def uint16GetFunction (ids : Identifiers) : Clight.Function :=
   scalarGetFunction ids uint16Type
 
+/-- `lean_ctor_get_uint32`: `scalarGetFunction` at `uint32_t`. -/
 def uint32GetFunction (ids : Identifiers) : Clight.Function :=
   scalarGetFunction ids uint32Type
 
+/-- `lean_ctor_get_uint64`: `scalarGetFunction` at `uint64_t`. -/
 def uint64GetFunction (ids : Identifiers) : Clight.Function :=
   scalarGetFunction ids uint64Type
 
+/-- `lean_ctor_get_float`: `scalarGetFunction` at `double`. -/
 def floatGetFunction (ids : Identifiers) : Clight.Function :=
   scalarGetFunction ids float64Type
 
+/-- `lean_ctor_get_float32`: `scalarGetFunction` at `float`. -/
 def float32GetFunction (ids : Identifiers) : Clight.Function :=
   scalarGetFunction ids float32Type
 
+/-- The `lean_ctor_object` composite: the header `lean_object m_header` and the flexible array
+`lean_object * m_objs[]`, kept as a zero-length array. -/
 def ctorComposite (ids : Identifiers) :
     Clight.CompositeDefinition where
   name := ids.ctorComposite
@@ -224,6 +269,8 @@ def ctorComposite (ids : Identifiers) :
   ]
   attr := Clight.noAttr
 
+/-- The ten getter helpers as internal functions at their identifiers: `lean_to_ctor`,
+`lean_ctor_obj_cptr`, `lean_ctor_get`, `lean_ctor_get_usize` and the six typed scalar getters. -/
 def definitions (ids : Identifiers) :
     List (Clight.Ident × Clight.GlobDef) := [
   (ids.toCtor, .function (.internal (toCtorFunction ids))),
@@ -314,6 +361,8 @@ structure HeaderBoundaryCertificate
     (ids.float32Get, .function (.internal (float32GetFunction ids))) ∈
       header.definitions
 
+/-- The assembled CompCert program input contains the `lean_object` and `lean_ctor_object`
+composites and the ten internal getter definitions of `definitions`. -/
 structure ProgramInputCertificate
     (program : Clight.ProgramInput)
     (ids : Identifiers) : Prop where
@@ -358,9 +407,9 @@ end CertiLean.EmitC.ProjectionHeaderClight
 /-!
 ## Execution of the pinned constructor projection helpers
 
-This module proves the internal Clight execution shared by Lean's generated
-constructor projections. The proofs follow the exact release-header call
-chain reconstructed in `ProjectionHeaderClight`:
+This section states the execution resources of the internal Clight helpers
+shared by Lean's generated constructor projections, along the release-header
+call chain reconstructed in `ProjectionHeaderClight`:
 
 * `lean_to_ctor`
 * `lean_ctor_obj_cptr`
@@ -375,31 +424,6 @@ namespace CertiLean.EmitC.ProjectionExecution
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 open ProjectionHeaderClight
-
-/-- The concrete operations performed by the exact `lean_to_ctor` body. -/
-structure ToCtorBodyExecution
-    (model : ClightSemantics.Model)
-    (functionEntry : ClightSemantics.FunctionEntry model)
-    (ids : Identifiers)
-    (objectValue ctorValue : model.Value)
-    (memory : model.Memory) : Type where
-  locals : ClightSemantics.LocalEnvironment model
-  temps : ClightSemantics.TempEnvironment model
-  entry :
-    functionEntry (toCtorFunction ids) [objectValue] memory
-      locals temps memory
-  objectParameter :
-    temps ids.objectParameter = some objectValue
-  pointerCast :
-    model.cast objectValue ids.objectPointerType
-        (ctorPointerType ids) memory =
-      some ctorValue
-  returnCast :
-    model.cast ctorValue (ctorPointerType ids)
-        (ctorPointerType ids) memory =
-      some ctorValue
-  freeLocals :
-    model.freeLocals (model.blocksOfLocals locals) memory memory
 
 /--
 The concrete field operation at the end of `lean_ctor_obj_cptr`.
@@ -434,6 +458,8 @@ structure ObjectPointerDataFieldExecution
         (objectPointerPointerType ids) memory =
       some resultValue
 
+/-- Given an `ObjectPointerDataFieldExecution` and the call temporary holding `ctorValue`, the
+return expression `$t->m_objs` of `lean_ctor_obj_cptr` evaluates to `fieldValue`. -/
 theorem ObjectPointerDataFieldExecution.evaluation
     {model : ClightSemantics.Model}
     {ids : Identifiers}
@@ -468,113 +494,6 @@ theorem ObjectPointerDataFieldExecution.evaluation
     .lvalue
       (.structField ctorEvaluation rfl execution.fieldOffset)
       execution.fieldLoad
-
-/--
-Execution resources for the exact `lean_ctor_obj_cptr` helper.
--/
-structure ObjectPointerDataBodyExecution
-    (model : ClightSemantics.Model)
-    (functionEntry : ClightSemantics.FunctionEntry model)
-    (ids : Identifiers)
-    (objectValue ctorValue fieldValue resultValue : model.Value)
-    (memory : model.Memory) : Type where
-  locals : ClightSemantics.LocalEnvironment model
-  temps : ClightSemantics.TempEnvironment model
-  entry :
-    functionEntry (objectPointerDataFunction ids) [objectValue] memory
-      locals temps memory
-  objectParameter :
-    temps ids.objectParameter = some objectValue
-  argumentCast :
-    model.cast objectValue ids.objectPointerType
-        ids.objectPointerType memory =
-      some objectValue
-  classifyToCtor :
-    model.classifyFunction (toCtorFunctionExpression ids).typeOf =
-      some
-        ([ids.objectPointerType], ctorPointerType ids,
-          Clight.defaultCallingConvention)
-  toCtorResolution :
-    InternalFunctionExecution.Resolution model locals memory ids.toCtor
-      (unaryFunctionType ids.objectPointerType (ctorPointerType ids))
-      (toCtorFunction ids)
-  toCtorCallee :
-    RuntimeRefinement.InternalCalleeExecution model functionEntry
-      (toCtorFunction ids) objectValue ctorValue ids.callTemporary
-      locals temps memory memory
-  field :
-    ObjectPointerDataFieldExecution model ids locals
-      (temps.set ids.callTemporary ctorValue) memory ctorValue
-      fieldValue resultValue
-  freeLocals :
-    model.freeLocals (model.blocksOfLocals locals) memory memory
-
-/--
-The common call prefix of every exact projection getter.
-
-The second incoming argument is retained abstractly because object and
-`size_t` getters call it an index, while scalar getters call it a byte
-offset. The shared prefix passes only the object argument to
-`lean_ctor_obj_cptr`.
--/
-structure GetterCallExecution
-    (model : ClightSemantics.Model)
-    (functionEntry : ClightSemantics.FunctionEntry model)
-    (ids : Identifiers)
-    (function : Clight.Function)
-    (objectValue secondValue dataPointerValue : model.Value)
-    (memory : model.Memory) : Type where
-  locals : ClightSemantics.LocalEnvironment model
-  temps : ClightSemantics.TempEnvironment model
-  entry :
-    functionEntry function [objectValue, secondValue] memory
-      locals temps memory
-  objectParameter :
-    temps ids.objectParameter = some objectValue
-  argumentCast :
-    model.cast objectValue ids.objectPointerType
-        ids.objectPointerType memory =
-      some objectValue
-  classifyObjectPointerData :
-    model.classifyFunction
-        (objectPointerDataFunctionExpression ids).typeOf =
-      some
-        ([ids.objectPointerType], objectPointerPointerType ids,
-          Clight.defaultCallingConvention)
-  objectPointerDataResolution :
-    InternalFunctionExecution.Resolution model locals memory
-      ids.objectPointerData
-      (unaryFunctionType
-        ids.objectPointerType (objectPointerPointerType ids))
-      (objectPointerDataFunction ids)
-  objectPointerDataCallee :
-    RuntimeRefinement.InternalCalleeExecution model functionEntry
-      (objectPointerDataFunction ids) objectValue dataPointerValue
-      ids.callTemporary locals temps memory memory
-
-/-- A common getter prefix followed by one exact return expression. -/
-structure GetterBodyExecution
-    (model : ClightSemantics.Model)
-    (functionEntry : ClightSemantics.FunctionEntry model)
-    (ids : Identifiers)
-    (function : Clight.Function)
-    (returnExpression : Clight.Expr)
-    (objectValue secondValue dataPointerValue expressionValue
-      resultValue : model.Value)
-    (memory : model.Memory) : Type where
-  call :
-    GetterCallExecution model functionEntry ids function objectValue
-      secondValue dataPointerValue memory
-  returnEvaluation :
-    ClightSemantics.EvalExpr model call.locals
-      (call.temps.set ids.callTemporary dataPointerValue) memory
-      returnExpression expressionValue
-  returnCast :
-    model.cast expressionValue returnExpression.typeOf
-        function.returnType memory =
-      some resultValue
-  freeLocals :
-    model.freeLocals (model.blocksOfLocals call.locals) memory memory
 
 /-- The exact indexed object-pointer read performed by `lean_ctor_get`. -/
 structure ObjectReadExecution

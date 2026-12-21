@@ -17,8 +17,7 @@ The relations that hold at every recursive program point of a generated function
 `isScalarForExplicitBoxing`, `EntryInvariant` gathers the concrete facts kept
 at each recursive entry: the state relation, the lexical certificate, writable by-value
 locals, the generated-local entry, current-parameter placement and partial-application
-readiness. `RootRuntimeInvariant` and `RootEntryInvariant` are the
-root forms, and `EntryRelation` and `RootEntryRelation` add checked emission and
+readiness. `EntryRelation` and `RootEntryRelation` add checked emission and
 lowering of the current block, with transport across lowering prefixes and persistent
 reference-count operations.
 
@@ -163,82 +162,6 @@ theorem afterLowering
   partialApplicationLocalsReady := partialApplicationLocalsReady
 
 end EntryInvariant
-
-/--
-The runtime and allocation resources supplied at the complete-program root.
-
-Current-function parameter placement is omitted deliberately: it is a fact
-about the generated function and is attached by root assembly from the exact
-emitter occurrence.
--/
-structure RootRuntimeInvariant
-    (refinement :
-      RuntimeRefinement primitives model clightContext)
-    (directContext : Direct.Context)
-    (function : Clight.Function)
-    (loweringState : ToClight.State)
-    (targetLocals : ClightSemantics.LocalEnvironment model)
-    (targetTemps : ClightSemantics.TempEnvironment model)
-    (targetMemory : model.Memory)
-    (sourceJoins : JoinEnv)
-    (sourceState : Runtime.State)
-    (code : Code .impure) : Prop where
-  state :
-    refinement.StateRelation sourceState targetMemory
-  targetLocalsMatch :
-    targetLocals =
-      refinement.jumpRuntime.toJumpRuntimeRefinement.TargetLocals
-  lexicalResources :
-    Nonempty
-      (LexicalEntry.Resources
-        refinement.jumpRuntime.toJumpRuntimeRefinement directContext
-        loweringState targetLocals targetTemps targetMemory sourceJoins
-        sourceState code)
-  storesAvailable :
-    ClightSemantics.ByValueLocalStoreAvailable
-      model targetLocals targetMemory
-  localEntry :
-    JumpLocalEntry model clightContext directContext
-      function loweringState targetLocals
-
-/--
-The complete root invariant after exact generated current-parameter placement
-has been attached.
--/
-structure RootEntryInvariant
-    (refinement :
-      RuntimeRefinement primitives model clightContext)
-    (directContext : Direct.Context)
-    (function : Clight.Function)
-    (loweringState : ToClight.State)
-    (targetLocals : ClightSemantics.LocalEnvironment model)
-    (targetTemps : ClightSemantics.TempEnvironment model)
-    (targetMemory : model.Memory)
-    (sourceJoins : JoinEnv)
-    (sourceState : Runtime.State)
-    (code : Code .impure) : Prop where
-  state :
-    refinement.StateRelation sourceState targetMemory
-  targetLocalsMatch :
-    targetLocals =
-      refinement.jumpRuntime.toJumpRuntimeRefinement.TargetLocals
-  lexicalResources :
-    Nonempty
-      (LexicalEntry.Resources
-        refinement.jumpRuntime.toJumpRuntimeRefinement directContext
-        loweringState targetLocals targetTemps targetMemory sourceJoins
-        sourceState code)
-  storesAvailable :
-    ClightSemantics.ByValueLocalStoreAvailable
-      model targetLocals targetMemory
-  localEntry :
-    JumpLocalEntry model clightContext directContext
-      function loweringState targetLocals
-  currentParameterLocals :
-    FunctionParameterLocalBoundary directContext clightContext
-      function loweringState
-      (directContext.currentParameters.toList.filter
-        fun parameter => !parameter.type.isVoid)
 
 /--
 The recursive entry relation retains both the shared state/local

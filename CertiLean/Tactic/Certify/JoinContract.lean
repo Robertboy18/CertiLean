@@ -190,7 +190,7 @@ def callsCandidate (compiled? : Option (Except Evaluation.Error Evaluation)) (f 
 /-- Whether `callsCandidate` holds for the definition `f` of the evaluation `compiled?` with a body
 that declares no join point: such a body reads a scalar or `usize` field, which the validator of
 the contract route at the inline-closure header (`ContractHeader.candidate`) does not take, so the
-selection leaves it to the join route (`Verdict.routeFlags`). -/
+selection leaves it to the join route (`Verdict.routeFlagsWithRoots`). -/
 def readsCandidate (compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name) :
     MetaM Bool := do
   let some (.ok evaluation) := compiled? | return false

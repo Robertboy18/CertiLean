@@ -10,7 +10,7 @@ import CertiLean.Tactic.Header.IntArith
 /-!
 # The execution of `lean_int64_to_int_sint` on an `Int64` with a small `Int`
 
-The header row of `Int64.toInt` (`lean_int64_to_int_sint`, lean.h:2815-2818, Lean 4.35.0) for the
+The header row of `Int64.toInt` (`lean_int64_to_int_sint`, lean.h:2945-2948, Lean 4.37.0) for the
 Clight1 body `IntArithClight.clight1Int64ToIntSintFunction`:
 
 * `ofNat_toInt_emod`: the `int64_t` word `UInt64.ofNat (x.toInt % 2 ^ 64).toNat` of the `Int` of
@@ -22,7 +22,7 @@ Clight1 body `IntArithClight.clight1Int64ToIntSintFunction`:
   at every runtime. `lean_big_int64_to_int` is not called.
 
 The `IntSmall` premise is the scope of the row: on a larger `Int` the function calls the runtime's
-`lean_big_int64_to_int` (`LEAN_EXPORT`, lean.h:1845), and the row says nothing. The row holds for
+`lean_big_int64_to_int` (`LEAN_EXPORT`, lean.h:1943), and the row says nothing. The row holds for
 every program and runtime with these call targets, not for one example. No dispatcher node takes
 it yet, and the lowering (`ToClight`) does not emit the body yet.
 
@@ -58,7 +58,7 @@ theorem ofNat_toInt_emod (x : Int64) : UInt64.ofNat (x.toInt % 2 ^ 64).toNat = x
 variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
 
 /-- **`lean_int64_to_int_sint` on an `Int64` with a small `Int`.** The Clight1
-`lean_int64_to_int_sint` (`IntArithClight.clight1Int64ToIntSintFunction`, lean.h:2815-2818) at `ids`
+`lean_int64_to_int_sint` (`IntArithClight.clight1Int64ToIntSintFunction`, lean.h:2945-2948) at `ids`
 and a local `arg` that is not the parameter, whose `lean_int64_to_int` at `ids.int64ToInt` is
 `clight1Int64ToIntFunction` over the Clight1 `lean_box` of LP64 (`boxIds`, `boxPointer`), has an
 execution returning, on the word `x.toUInt64` of every `x : Int64` whose `Int` is `IntSmall`, the

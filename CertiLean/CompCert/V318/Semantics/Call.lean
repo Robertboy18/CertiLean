@@ -23,8 +23,9 @@ calls.
 The remaining sections give reusable internal callee executions, the neutral resolution
 interface for external functions, the three memory points of a Clight1
 internal call (caller, body, after cleanup) with executions of unary returns and of
-call-return helpers at every argument list (`CallReturnExecution.steps`, with the unary and
-binary helpers as instances).
+call-return helpers at every argument list (`CallReturnExecution.steps`, with the binary
+helper `BinaryCallReturnExecution` as an instance), and callee executions at every argument
+list (`CalleeExecution`, with the unary and binary callee executions as instances).
 -/
 
 /-!
@@ -61,6 +62,10 @@ structure Resolution
   findFunction :
     model.findFunction value = some (.internal function)
 
+/--
+A resolved global internal function evaluates, as the expression `.variable identifier type`, to
+its function value `resolution.value`, in every temporary environment.
+-/
 theorem Resolution.evaluation
     {model : ClightSemantics.Model}
     {locals : ClightSemantics.LocalEnvironment model}
@@ -105,6 +110,11 @@ structure GlobalFundefResolution
   findFunction :
     model.findFunction value = some function
 
+/--
+A resolved global function definition evaluates, as the expression
+`.variable identifier (fundefType function)`, to `resolution.value`, in every temporary
+environment.
+-/
 theorem GlobalFundefResolution.evaluation
     {model : ClightSemantics.Model}
     {locals : ClightSemantics.LocalEnvironment model}
@@ -210,6 +220,10 @@ structure GlobalVariableResolution
   variableInfo :
     model.findVariableInfo block = some globalDefinition
 
+/--
+A resolved global variable evaluates, as the l-value `.variable identifier globalDefinition.info`,
+to offset zero of its block with no bit field, in every temporary environment and memory.
+-/
 theorem GlobalVariableResolution.lvalue
     {model : ClightSemantics.Model}
     {locals : ClightSemantics.LocalEnvironment model}
@@ -243,6 +257,10 @@ structure ProgramFundefResolution
   findFunction :
     model.findFunction value = some function
 
+/--
+A program function resolution as a `GlobalFundefResolution`, for a local environment in which
+`identifier` is absent.
+-/
 def ProgramFundefResolution.withLocals
     {model : ClightSemantics.Model}
     {memory : model.Memory}
@@ -276,6 +294,10 @@ structure ProgramGlobalVariableEnvironmentLaws
         program.definitions →
       VariableDefinitionResolution model identifier globalDefinition
 
+/--
+The `GlobalVariableResolution` of a global variable of the program, when the definition names are
+distinct and `identifier` is absent from the local environment.
+-/
 def ProgramGlobalVariableEnvironmentLaws.resolveVariableMember
     {model : ClightSemantics.Model}
     {program : Clight.ProgramInput}
@@ -341,6 +363,10 @@ structure ProgramGlobalEnvironmentLawsAtEveryMemory
     ∀ memory : model.Memory,
       ProgramGlobalEnvironmentLaws model program memory
 
+/--
+The `InternalDefinitionResolution` of an internal function of the program, when the definition
+names are distinct.
+-/
 def ProgramGlobalEnvironmentLaws.internalDefinitionResolution
     {model : ClightSemantics.Model}
     {program : Clight.ProgramInput}
@@ -357,6 +383,10 @@ def ProgramGlobalEnvironmentLaws.internalDefinitionResolution
   laws.functionDefinitionResolution definitionNamesNodup
     identifier (.internal function) member
 
+/--
+The `ProgramFundefResolution` of a function definition of the program, when the definition names
+are distinct; its function value is the pointer to offset zero of the function's block.
+-/
 def ProgramGlobalEnvironmentLaws.resolveFunctionMemberWithoutLocals
     {model : ClightSemantics.Model}
     {program : Clight.ProgramInput}
@@ -381,6 +411,10 @@ def ProgramGlobalEnvironmentLaws.resolveFunctionMemberWithoutLocals
       findFunction := by
         rw [laws.findFunctionAtZero, resolution.functionPointer] }
 
+/--
+The `GlobalFundefResolution` of a function definition of the program, when the definition names
+are distinct and `identifier` is absent from the local environment.
+-/
 def ProgramGlobalEnvironmentLaws.resolveFunctionMember
     {model : ClightSemantics.Model}
     {program : Clight.ProgramInput}
@@ -535,6 +569,11 @@ structure ResolvedCallResultResources
       (.executing caller .skip continuation locals
         (temps.set result resultValue) finalMemory)
 
+/--
+With these resources, `makeSeq [call (some result) functionExpression arguments]` steps to `skip`
+with `result` set to the callee's result value, in the final memory; the traces are three empty
+traces followed by the callee's traces.
+-/
 theorem ResolvedCallResultResources.steps
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -655,6 +694,11 @@ def ResolvedVoidCallResources.ofGlobalTarget
     evaluateArguments := evaluateArguments
     executeCallee := executeCallee }
 
+/--
+With these resources, `sequence skip (call none functionExpression arguments)` steps to `skip`
+with the temporaries unchanged, in the final memory; the traces are three empty traces followed by
+the callee's traces.
+-/
 theorem ResolvedVoidCallResources.steps
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -827,6 +871,11 @@ def ResolvedCallAssignmentResources.ofGlobalTarget
     castResult := castResult
     assignResult := assignResult }
 
+/--
+With these resources, the call into `result` followed by the assignment
+`assign left (tempVariable result resultType)` steps to `skip` in the final memory, with `result`
+set; the traces are one empty trace, three empty traces, the callee's traces, and two empty traces.
+-/
 theorem ResolvedCallAssignmentResources.steps
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -920,6 +969,11 @@ def sequentialCallTraces
     [model.emptyTrace, model.emptyTrace] ++ secondCalleeTraces ++
     [model.emptyTrace, model.emptyTrace]
 
+/--
+With these resources, the `makeSeq` of the two calls and the assignment of the second result
+through `left` steps to `skip` in the final memory, with both result temporaries set; the traces
+are `sequentialCallTraces` of the two callees' traces.
+-/
 theorem ResolvedSequentialCallAssignmentResources.steps
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -1046,6 +1100,11 @@ abbrev Resolution
   LeanObjectTagClight.GlobalFundefResolution model locals memory identifier
     (.external external argumentTypes resultType convention)
 
+/--
+A resolved global external function evaluates, as the expression
+`.variable identifier (.function argumentTypes resultType convention)`, to `resolution.value`, in
+every temporary environment.
+-/
 theorem Resolution.evaluation
     {model : ClightSemantics.Model}
     {locals : ClightSemantics.LocalEnvironment model}
@@ -1102,6 +1161,10 @@ structure LocalRead
     model.dereference type memory block model.zeroOffset
       model.fullBitfield value
 
+/--
+A local read evaluates the expression `.variable identifier type` to the value read, in every
+temporary environment.
+-/
 theorem LocalRead.evaluation
     {model : ClightSemantics.Model}
     {locals : ClightSemantics.LocalEnvironment model}
@@ -1178,6 +1241,11 @@ variable
     (callerTemps : ClightSemantics.TempEnvironment model)
 
 include execution body in
+/--
+For a function whose body is `return (some expression)`, the call with the one argument `argument`
+steps, in three empty traces, to the caller's `skip` with `result` set to `returnValue` in
+`finalMemory`, for every continuation.
+-/
 theorem UnaryReturnExecution.steps (continuation : ClightSemantics.Continuation model) :
     ClightSemantics.Steps model functionEntry
       (.calling (.internal function) [argument]
@@ -1290,6 +1358,10 @@ variable
         calleeResultType returnExpression initialMemory bodyMemory
         callMemory finalMemory)
 
+/--
+The traces of a `CallReturnExecution`: three empty traces, the callee's traces, then three empty
+traces.
+-/
 def CallReturnExecution.traces :
     List model.Trace :=
   model.emptyTrace ::

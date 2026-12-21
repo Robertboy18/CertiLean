@@ -15,7 +15,7 @@ import CertiLean.Tactic.Header.NatArithBig
 /-!
 # `lean_nat_abs` on every `Int`
 
-On a nonnegative argument `i`, `lean_nat_abs` (lean.h:2115-2122) runs `lean_inc(i)` and then
+On a nonnegative argument `i`, `lean_nat_abs` (lean.h:2213-2220) runs `lean_inc(i)` and then
 `lean_int_to_nat(i)`, which on an MPZ object calls `lean_big_int_to_nat`, an external that consumes
 its argument (`Contract.Effect.consumed`). On a count with room for one more reference the
 increment and the drop of the release cancel, so the object's block holds what it held before; on

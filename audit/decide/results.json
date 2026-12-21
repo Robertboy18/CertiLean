@@ -1,0 +1,1643 @@
+{
+ "commit": "9e4847457bc696e77e54ff4d8fc6cd09d127f295",
+ "results": [
+  {
+   "id": "rangePolymorphic:100",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 108.12,
+   "peak_rss_mb": 6817
+  },
+  {
+   "id": "rangePolymorphic:101",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 114.72,
+   "peak_rss_mb": 7409
+  },
+  {
+   "id": "rangePolymorphic:107",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 63.39,
+   "peak_rss_mb": 4568
+  },
+  {
+   "id": "rangePolymorphic:108",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 35.26,
+   "peak_rss_mb": 3230
+  },
+  {
+   "id": "rangePolymorphic:109",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 69.39,
+   "peak_rss_mb": 5066
+  },
+  {
+   "id": "rangePolymorphic:110",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 98.41,
+   "peak_rss_mb": 6159
+  },
+  {
+   "id": "rangePolymorphic:111",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 65.52,
+   "peak_rss_mb": 4570
+  },
+  {
+   "id": "rangePolymorphic:112",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 51.21,
+   "peak_rss_mb": 3713
+  },
+  {
+   "id": "rangePolymorphic:113",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 4.49,
+   "peak_rss_mb": 2030
+  },
+  {
+   "id": "rangePolymorphic:115",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 81.12,
+   "peak_rss_mb": 4578
+  },
+  {
+   "id": "rangePolymorphic:116",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 44.14,
+   "peak_rss_mb": 3240
+  },
+  {
+   "id": "rangePolymorphic:117",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 112.11,
+   "peak_rss_mb": 5076
+  },
+  {
+   "id": "rangePolymorphic:118",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 105.28,
+   "peak_rss_mb": 5082
+  },
+  {
+   "id": "rangePolymorphic:119",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 81.91,
+   "peak_rss_mb": 4579
+  },
+  {
+   "id": "rangePolymorphic:120",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 129.8,
+   "peak_rss_mb": 5225
+  },
+  {
+   "id": "rangePolymorphic:121",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 4.32,
+   "peak_rss_mb": 2016
+  },
+  {
+   "id": "rangePolymorphic:123",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 112.64,
+   "peak_rss_mb": 5090
+  },
+  {
+   "id": "rangePolymorphic:124",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 51.79,
+   "peak_rss_mb": 3389
+  },
+  {
+   "id": "rangePolymorphic:125",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 183.1,
+   "peak_rss_mb": 5801
+  },
+  {
+   "id": "rangePolymorphic:126",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 209.08,
+   "peak_rss_mb": 5832
+  },
+  {
+   "id": "rangePolymorphic:127",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 149.42,
+   "peak_rss_mb": 5109
+  },
+  {
+   "id": "rangePolymorphic:128",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 225.8,
+   "peak_rss_mb": 6591
+  },
+  {
+   "id": "rangePolymorphic:129",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 7.3,
+   "peak_rss_mb": 2022
+  },
+  {
+   "id": "rangePolymorphic:131",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 132.48,
+   "peak_rss_mb": 4848
+  },
+  {
+   "id": "rangePolymorphic:132",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 58.8,
+   "peak_rss_mb": 3292
+  },
+  {
+   "id": "rangePolymorphic:133",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 113.8,
+   "peak_rss_mb": 5433
+  },
+  {
+   "id": "rangePolymorphic:134",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 114.25,
+   "peak_rss_mb": 5572
+  },
+  {
+   "id": "rangePolymorphic:135",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 103.16,
+   "peak_rss_mb": 4852
+  },
+  {
+   "id": "rangePolymorphic:136",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 243.79,
+   "peak_rss_mb": 9210
+  },
+  {
+   "id": "rangePolymorphic:137",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 6.38,
+   "peak_rss_mb": 2039
+  },
+  {
+   "id": "rangePolymorphic:139",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 104.79,
+   "peak_rss_mb": 4821
+  },
+  {
+   "id": "rangePolymorphic:140",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 53.18,
+   "peak_rss_mb": 3259
+  },
+  {
+   "id": "rangePolymorphic:141",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 60.95,
+   "peak_rss_mb": 5405
+  },
+  {
+   "id": "rangePolymorphic:142",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 63.04,
+   "peak_rss_mb": 5539
+  },
+  {
+   "id": "rangePolymorphic:143",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 61.55,
+   "peak_rss_mb": 4823
+  },
+  {
+   "id": "rangePolymorphic:146",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 30.31,
+   "peak_rss_mb": 2585
+  },
+  {
+   "id": "rangePolymorphic:152",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 144.04,
+   "peak_rss_mb": 4865
+  },
+  {
+   "id": "rangePolymorphic:153",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 121.63,
+   "peak_rss_mb": 6054
+  },
+  {
+   "id": "rangePolymorphic:154",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 124.21,
+   "peak_rss_mb": 5413
+  },
+  {
+   "id": "rangePolymorphic:155",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 265.41,
+   "peak_rss_mb": 6710
+  },
+  {
+   "id": "rangePolymorphic:156",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 99.93,
+   "peak_rss_mb": 3388
+  },
+  {
+   "id": "rangePolymorphic:157",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 94.89,
+   "peak_rss_mb": 4336
+  },
+  {
+   "id": "rangePolymorphic:158",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 64.6,
+   "peak_rss_mb": 3938
+  },
+  {
+   "id": "rangePolymorphic:159",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "(deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached",
+   "seconds": 72.99,
+   "peak_rss_mb": 3351
+  },
+  {
+   "id": "rangePolymorphic:161",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 124.44,
+   "peak_rss_mb": 4883
+  },
+  {
+   "id": "rangePolymorphic:162",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 188.68,
+   "peak_rss_mb": 6074
+  },
+  {
+   "id": "rangePolymorphic:163",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 189.19,
+   "peak_rss_mb": 5428
+  },
+  {
+   "id": "rangePolymorphic:164",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 195.22,
+   "peak_rss_mb": 5497
+  },
+  {
+   "id": "rangePolymorphic:165",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 145.61,
+   "peak_rss_mb": 4768
+  },
+  {
+   "id": "rangePolymorphic:166",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 177.23,
+   "peak_rss_mb": 4332
+  },
+  {
+   "id": "rangePolymorphic:167",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 100.92,
+   "peak_rss_mb": 3906
+  },
+  {
+   "id": "rangePolymorphic:168",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "sorryAx"
+   ],
+   "message": "(deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached",
+   "seconds": 145.21,
+   "peak_rss_mb": 3323
+  },
+  {
+   "id": "rangePolymorphic:170",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 189.43,
+   "peak_rss_mb": 4976
+  },
+  {
+   "id": "rangePolymorphic:171",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 191.3,
+   "peak_rss_mb": 6196
+  },
+  {
+   "id": "rangePolymorphic:172",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 169.92,
+   "peak_rss_mb": 5545
+  },
+  {
+   "id": "rangePolymorphic:173",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 169.03,
+   "peak_rss_mb": 5615
+  },
+  {
+   "id": "rangePolymorphic:174",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 198.33,
+   "peak_rss_mb": 6054
+  },
+  {
+   "id": "rangePolymorphic:175",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 122.32,
+   "peak_rss_mb": 4425
+  },
+  {
+   "id": "rangePolymorphic:176",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 55.75,
+   "peak_rss_mb": 4021
+  },
+  {
+   "id": "rangePolymorphic:177",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "sorryAx"
+   ],
+   "message": "(deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached",
+   "seconds": 110.34,
+   "peak_rss_mb": 3616
+  },
+  {
+   "id": "rangePolymorphic:179",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 169.01,
+   "peak_rss_mb": 5329
+  },
+  {
+   "id": "rangePolymorphic:180",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 245.69,
+   "peak_rss_mb": 6864
+  },
+  {
+   "id": "rangePolymorphic:181",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 191.99,
+   "peak_rss_mb": 6081
+  },
+  {
+   "id": "rangePolymorphic:182",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 158.5,
+   "peak_rss_mb": 6089
+  },
+  {
+   "id": "rangePolymorphic:183",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 181.61,
+   "peak_rss_mb": 8780
+  },
+  {
+   "id": "rangePolymorphic:184",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 81.2,
+   "peak_rss_mb": 4668
+  },
+  {
+   "id": "rangePolymorphic:185",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 38.12,
+   "peak_rss_mb": 4228
+  },
+  {
+   "id": "rangePolymorphic:186",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 46.71,
+   "peak_rss_mb": 3834
+  },
+  {
+   "id": "rangePolymorphic:188",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 111.39,
+   "peak_rss_mb": 7138
+  },
+  {
+   "id": "rangePolymorphic:189",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 184.38,
+   "peak_rss_mb": 10194
+  },
+  {
+   "id": "rangePolymorphic:190",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 212.74,
+   "peak_rss_mb": 8655
+  },
+  {
+   "id": "rangePolymorphic:191",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 225.39,
+   "peak_rss_mb": 8786
+  },
+  {
+   "id": "rangePolymorphic:192",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 121.82,
+   "peak_rss_mb": 6137
+  },
+  {
+   "id": "rangePolymorphic:193",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 117.76,
+   "peak_rss_mb": 5609
+  },
+  {
+   "id": "rangePolymorphic:194",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean reached the proof checking limit.",
+   "seconds": 115.26,
+   "peak_rss_mb": 2612
+  },
+  {
+   "id": "sint_conversions:1",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 12.09,
+   "peak_rss_mb": 2086
+  },
+  {
+   "id": "sint_conversions:3",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 11.85,
+   "peak_rss_mb": 2093
+  },
+  {
+   "id": "sint_conversions:5",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 13.44,
+   "peak_rss_mb": 2093
+  },
+  {
+   "id": "sint_conversions:7",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 58.55,
+   "peak_rss_mb": 2438
+  },
+  {
+   "id": "sint_conversions:11",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 15.51,
+   "peak_rss_mb": 2084
+  },
+  {
+   "id": "sint_conversions:13",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 16.1,
+   "peak_rss_mb": 2096
+  },
+  {
+   "id": "sint_conversions:15",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 15.83,
+   "peak_rss_mb": 2091
+  },
+  {
+   "id": "sint_conversions:17",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 53.49,
+   "peak_rss_mb": 2439
+  },
+  {
+   "id": "sint_conversions:21",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 16.79,
+   "peak_rss_mb": 2089
+  },
+  {
+   "id": "sint_conversions:23",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 14.21,
+   "peak_rss_mb": 2096
+  },
+  {
+   "id": "sint_conversions:25",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 12.18,
+   "peak_rss_mb": 2099
+  },
+  {
+   "id": "sint_conversions:27",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 36.55,
+   "peak_rss_mb": 2433
+  },
+  {
+   "id": "sint_conversions:30",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 13.4,
+   "peak_rss_mb": 2089
+  },
+  {
+   "id": "sint_conversions:32",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 8.68,
+   "peak_rss_mb": 2097
+  },
+  {
+   "id": "sint_conversions:34",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 10.62,
+   "peak_rss_mb": 2102
+  },
+  {
+   "id": "sint_conversions:36",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 42.29,
+   "peak_rss_mb": 2458
+  },
+  {
+   "id": "sint_conversions:40",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 40.7,
+   "peak_rss_mb": 2425
+  },
+  {
+   "id": "sint_conversions:43",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 48.4,
+   "peak_rss_mb": 2428
+  },
+  {
+   "id": "sint_conversions:46",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 44.87,
+   "peak_rss_mb": 2427
+  },
+  {
+   "id": "sint_conversions:49",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 50.17,
+   "peak_rss_mb": 2453
+  },
+  {
+   "id": "array_isEqvAux:20",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 7.03,
+   "peak_rss_mb": 1997
+  },
+  {
+   "id": "array_isEqvAux:30",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 50.29,
+   "peak_rss_mb": 3705
+  },
+  {
+   "id": "array_isEqvAux:33",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 88.26,
+   "peak_rss_mb": 3729
+  },
+  {
+   "id": "array_isEqvAux:36",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 48.17,
+   "peak_rss_mb": 3502
+  },
+  {
+   "id": "array_isEqvAux:39",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 51.23,
+   "peak_rss_mb": 3908
+  },
+  {
+   "id": "array_isEqvAux:42",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 51.65,
+   "peak_rss_mb": 3889
+  },
+  {
+   "id": "array_isEqvAux:45",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 49.75,
+   "peak_rss_mb": 3565
+  },
+  {
+   "id": "array_isEqvAux:48",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 53.6,
+   "peak_rss_mb": 3875
+  },
+  {
+   "id": "array_isEqvAux:51",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 33.88,
+   "peak_rss_mb": 3367
+  },
+  {
+   "id": "array_isEqvAux:54",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 52.49,
+   "peak_rss_mb": 4170
+  },
+  {
+   "id": "array_isEqvAux:57",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 40.72,
+   "peak_rss_mb": 3710
+  },
+  {
+   "id": "1985:9",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
+   "seconds": 2.2,
+   "peak_rss_mb": 1870
+  },
+  {
+   "id": "1985:10",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
+   "seconds": 2.99,
+   "peak_rss_mb": 1873
+  },
+  {
+   "id": "1985:12",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean cannot unfold the partial definition `Std.Format.be`.",
+   "seconds": 2.75,
+   "peak_rss_mb": 1868
+  },
+  {
+   "id": "1985:13",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean cannot unfold the partial definition `Std.Format.be`.",
+   "seconds": 2.14,
+   "peak_rss_mb": 1868
+  },
+  {
+   "id": "1985:14",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
+   "seconds": 1.95,
+   "peak_rss_mb": 1872
+  },
+  {
+   "id": "1985:15",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
+   "seconds": 2.07,
+   "peak_rss_mb": 1871
+  },
+  {
+   "id": "1985:16",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
+   "seconds": 2.34,
+   "peak_rss_mb": 1870
+  },
+  {
+   "id": "1985:17",
+   "outcome": "failed",
+   "route": null,
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext",
+    "sorryAx"
+   ],
+   "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
+   "seconds": 2.21,
+   "peak_rss_mb": 1869
+  },
+  {
+   "id": "trivial_uint:18",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 4.58,
+   "peak_rss_mb": 2073
+  },
+  {
+   "id": "trivial_uint:20",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 5.99,
+   "peak_rss_mb": 2071
+  },
+  {
+   "id": "trivial_uint:22",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 4.71,
+   "peak_rss_mb": 2074
+  },
+  {
+   "id": "trivial_uint:24",
+   "outcome": "proved",
+   "route": "run",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 4.93,
+   "peak_rss_mb": 2068
+  },
+  {
+   "id": "trivial_uint:29",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 5.59,
+   "peak_rss_mb": 2082
+  },
+  {
+   "id": "string_slice:267",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 12.43,
+   "peak_rss_mb": 2550
+  },
+  {
+   "id": "string_slice:268",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 34.2,
+   "peak_rss_mb": 3363
+  },
+  {
+   "id": "string_slice:269",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 50.42,
+   "peak_rss_mb": 4168
+  },
+  {
+   "id": "11773:15",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 44.69,
+   "peak_rss_mb": 3251
+  },
+  {
+   "id": "11773:29",
+   "outcome": "proved",
+   "route": "kernel",
+   "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+   ],
+   "message": null,
+   "seconds": 76.89,
+   "peak_rss_mb": 3093
+  }
+ ]
+}

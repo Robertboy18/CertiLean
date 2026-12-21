@@ -8,6 +8,27 @@ import CertiLean.EndToEnd.Evaluation.ByteIndexRefinement
 import CertiLean.Tactic.Certify.CheckedDecl
 import CertiLean.Tactic.Certify.CodeName
 
+/-!
+# The theorems of the byte-enumeration index route
+
+The constants that the byte-index route adds under the namespace `ns` for the root `root` of the
+recording `recordName`, the implementation that Lean selects for the constructor index `spec` of a
+closed fieldless enumeration passed as a byte (`byteEnumeration?`, `ctorIdxImplementation?`):
+
+* `addByteIndexRefines` evaluates the recording at `Config.lp64OriginalImmediate` with its imported
+  initializers and adds the prepared recording `ns.byteIndex` (`ByteIndex.Prepared.ofChecks`), the
+  kernel-checked `ns.checks` of its row, the source body `ns.byteIndexBody`, the framed runs
+  `ns.byteIndexRuns`, `ns.program`, `ns.function` and `ns.refines`: the lowered function refines
+  the recorded LCNF at every target runtime when the source primitives satisfy the three byte laws
+  (`Source.Model.ByteTagSound`, `ByteIndex.Prepared.refines_of_byteTagSound`);
+* `addByteIndexReturns` first checks that `root` is the implementation of `spec` and that the domain
+  of `spec` is such an enumeration (it throws an error otherwise, before adding anything), then adds
+  the same constants and `ns.byteIndexEncoding` (the byte
+  of each value, `Bool.toUInt8` for `Bool` and its `ctorIdx` as a `UInt8` otherwise, has the number
+  `spec value`) and `ns.returnsValue`: at every runtime, `ns.function` returns the tagged word of
+  `spec value` on that byte (`Returns`, by `ByteIndex.Prepared.entryReturns`).
+-/
+
 namespace CertiLean.Tactic.Certify
 
 open Lean Meta Elab CertiLean.EndToEnd CertiLean.CompCert.V318

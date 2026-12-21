@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Data.Decrement
+import CertiLean.Simulation.Concrete.Heap.Counted
 import CertiLean.Simulation.Concrete.Let.LiteralStep
 import CertiLean.Simulation.Concrete.Jump.Bodies
 import CertiLean.Simulation.Concrete.Jump.ObjTag
@@ -157,51 +158,6 @@ inductive JoinBodyReady (invariant : Runtime.State → Prop) (primitives : Runti
       JoinBodyReady invariant primitives directContext returnType leaf letStep env
         (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
 
-/-- Persistent increments keep the source state and emit no statement, at every lexical root
-and every list of entry premises. -/
-theorem LocatedRecursiveWith.persistentIncAt
-    {frame : Option RootFrame}
-    {invariant : Option (Runtime.State → Prop)}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {clightTail : List Clight.Statement}
-    {root : Option LexicalRoot}
-    {entryPremises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
-    {objectId : FVarId}
-    {count : Nat}
-    {check : Bool}
-    {next : Code .impure}
-    (nextRecursive :
-      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
-        lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-        sourceResult resultRelation next clightTail root entryPremises) :
-    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
-      lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation (.inc objectId count check true next) clightTail root entryPremises :=
-  LocatedRecursiveWith.introWith fun premises located held typed holds extension preserved execution => by
-    obtain ⟨value, laterState, valueRead, step, nextExecution⟩ :=
-      (Exec.increment_iff _ _ _ _ _ _ _ _ _).mp execution
-    obtain rfl := CertiLean.Runtime.model_persistent_increment_state_eq primitives step
-    obtain ⟨child⟩ := nextRecursive.elimWith premises
-      (located.afterPersistent (.inl ⟨objectId, count, check, rfl⟩)) held typed holds extension
-      preserved nextExecution
-    exact ⟨child.persistentIncrement valueRead step⟩
-
-
 namespace JoinBodyReady
 
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -322,7 +278,7 @@ theorem framedUnder
   | stepLet step preserves _ nextRecursive =>
       exact stepRecursive step preserves (nextRecursive bodies)
   | persistentInc _ nextRecursive =>
-      exact fun _ sourceExtends sourceResult => LocatedRecursiveWith.persistentIncAt
+      exact fun _ sourceExtends sourceResult => LocatedEntryRelation.persistentIncRecursiveWith
         (nextRecursive bodies sourceExtends sourceResult)
   | objectCases discriminantLookup objectType discriminantShape armsJoins _ armsRecursive =>
       exact casesSimulated.simulate discriminantLookup objectType discriminantShape armsJoins

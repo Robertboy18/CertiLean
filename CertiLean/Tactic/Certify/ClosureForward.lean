@@ -6,8 +6,34 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Verdict
 import CertiLean.Tactic.Certify.ClosureResult
-import CertiLean.EndToEnd.Closing.ForwardLayout
+import CertiLean.EndToEnd.Closing.ForwardArguments
 import CertiLean.EndToEnd.Closing.ForwardingSite
+
+/-!
+# The forwarding route of `certify`
+
+A wrapper `f` whose body binds scalar constructors, then calls a recorded helper `target` (a `.fap`
+let value) and returns the result, packs it in constructors that it returns, or, after exactly
+one scalar binding, branches on it (`forwardingTarget?`). `candidate?` takes the helper when its
+body has the counted tails shape and is recursive or a case split after a straight-line prefix of
+projections, increments and releases; `Tactic.Certify.Declaration` tries the route when the other
+routes leave a residual goal. `build` checks the evaluation at `Config.lp64InlineClosure` with the
+wrapper and the helper as members, certifies the helper by the counted tails route
+(`Counted.certifyTails`) and proves `f.certified.refines`, that the emitted wrapper refines its
+LCNF by calling the helper: by `Closing.Input.LineCalleeReady.closureWrapper`, `scalarWrapper` or
+`wrapperThen` after the emitted-body validator (`BodyModule.validate_sound`) when the call is
+followed by a return or constructors, and by `caseProof` when it is followed by a branch. When the
+count bound of the room reduces, it also adds `f.certified.refines_reached` (the forwarded
+arguments and the caller frame as roots of the reached heap) and, when the wrapper's parameter
+check reduces to `true`, `f.certified.refines_trees`. Beside `refines_reached` it adds
+`f.certified.refines_reached_assumed`, the same claim under the assumption `ArgumentsRepresent` on
+the arguments, when a parameter passed as an object has a constructor type (`addAssumedClaim`),
+once the verdict is complete and audited, with its own audit; when that claim fails, the verdict
+stands without it, and its cost names the reason.
+The verdict has no total. `buildSite` proves
+`f.certified.forward` for the caller alone, with the helper's refinement as a premise
+(`Closing.Input.LineCalleeReady.forwardingSite`, used by `Tactic.Certify.forwardingSite`).
+-/
 
 namespace CertiLean.Tactic.Certify
 open Lean Meta Elab
@@ -154,8 +180,8 @@ def candidate? (f : Name) (recording : Recording) : Option (Name × Nat) := do
   return (target, size)
 
 /-- Derive the tree claim from the checked reached theorem.
-The accumulator wrapper's entry room is the increments of one iteration of the helper, so its
-actual binders must be read back before instantiating the layout rule. -/
+The accumulator wrapper's entry room is the room of the loop claim; its actual binders are read
+back before instantiating the layout rule. -/
 private def addRootClaims (hooks : Module.Hooks) (ns rule : Name) : TermElabM Unit := do
   let principal := ns ++ `refines_reached
   let reached := mkConst principal
@@ -171,11 +197,72 @@ private def addRootClaims (hooks : Module.Hooks) (ns rule : Name) : TermElabM Un
       discard <| hooks.addTheorem (ns ++ `refines_trees) (← inferType proof) proof
         "Check the recursive fields on the caller's trees before allocating or forwarding them."
 
+/-- The claim `ns.refines_reached` under the assumption that the arguments represent Lean values
+of the parameter types or its premise, as `ns.refines_reached_assumed`, by `rule`
+(`ClosureWrapperRootsRefines.assumed`, `AccumulatorWrapperRootsRefines.assumed`), which gives the
+claim again (`of_assumed`). A parameter of the wrapper `f` among `params` whose impure type is
+represented as `lean_object *` (`EmitC.Direct.isObjectType`) and whose domain in the LCNF mono type
+of `f` is a `Counted.constructorType` has the type of its inductive type in the type table
+`ns.table` (`ContractShaped.addTable?`), every other one the type `any`: the compiler passes a
+value of an enumeration such as `Bool` or `Ordering` as an unboxed `uint8_t`, which no type of a
+table holds. The kernel evaluates the two checks of `rule`: distinct parameter names with bounded
+scalar writes, and types that cover the spines pulled back to the parameters
+(`TypeTable.SpinesCovered`). Nothing is added when no parameter has a constructor type, a type has
+no layout or a check fails. -/
+private def addAssumedClaim (hooks : Module.Hooks) (f ns rule : Name)
+    (params : Array (Param .impure)) : TermElabM Unit := do
+  let some type ← Counted.monoType? f | return
+  let mut typed : Array (Option Name) := #[]
+  for param in params, index in [0:params.size] do
+    let domain? := Counted.paramDomain? type param.binderName (some (index, params.size))
+    let constructor ← match domain? with
+      | some domain =>
+          if EmitC.Direct.isObjectType param.type then Counted.constructorType domain
+          else pure false
+      | none => pure false
+    typed := typed.push (if constructor then domain?.bind (·.getAppFn.constName?) else none)
+  let typeNames := (typed.toList.filterMap id).eraseDups
+  if typeNames.isEmpty then return
+  let some (tableValue, _) ← ContractShaped.tableE typeNames | return
+  let typesE ← mkListLit (mkConst ``Simulation.Concrete.Heap.ArgumentType) (typed.toList.map fun
+    | some typeName => mkApp (mkConst ``Simulation.Concrete.Heap.ArgumentType.object)
+        (mkNatLit (typeNames.idxOf typeName))
+    | none => mkConst ``Simulation.Concrete.Heap.ArgumentType.any)
+  let reached := mkConst (ns ++ `refines_reached)
+  let reachedType ← inferType reached
+  -- The claim at the table `table`, with the two checks of `rule` closed by `Eq.refl`; `none`
+  -- when the kernel does not evaluate one of them to `true`.
+  let claim? (table : Expr) : TermElabM (Option Expr) :=
+    forallTelescope reachedType fun xs _ => do
+      let mut proof ← mkAppM rule #[mkAppN reached xs, table, typesE]
+      for _ in [0:2] do
+        let .forallE _ condition _ _ ← whnf (← inferType proof) | return none
+        let some (_, check, yes) := condition.eq? | return none
+        unless (Kernel.isDefEq (← getEnv) (← getLCtx) check yes).toOption == some true do
+          return none
+        proof := mkApp proof (← mkEqRefl yes)
+      return some (← mkLambdaFVars xs proof)
+  if (← claim? tableValue).isNone then return
+  let some (tableName, _) ← ContractShaped.addTable? hooks f ns typeNames | return
+  let some value ← claim? (mkConst tableName) | return
+  discard <| hooks.addTheorem (ns ++ `refines_reached_assumed) (← inferType value) value
+    s!"The claim `{ns ++ `refines_reached}` under the assumption that the arguments represent Lean \
+      values of the parameter types (`Simulation.Concrete.Heap.ArgumentsRepresent`, a stated \
+      assumption) at the types {typed.toList.map fun t => (t.map toString).getD "any"} of \
+      `{tableName}`, or under its premise that the forwarded values are spine values, by `{rule}`: \
+      the types cover the spines pulled back to the parameters (`TypeTable.SpinesCovered`), and \
+      this claim gives `{ns ++ `refines_reached}` again (`of_assumed`)."
+
 /-- The two paths share the checked program, caller and helper inputs.
-Only the full path can construct a `Certified` result. -/
+Only the full path can construct a `Certified` result. `finish` gets the hooks that add the
+declarations and `optional step`, which defers the optional work `action` until the verdict is
+complete and audited: it then runs, outside the local context of `finish`, with the claims it adds
+audited alone (`Assumed.audited`), and every error of it but an interrupt restores the environment
+and the costs so far, and is the reason of the step `step`. -/
 private def checkWith (f target ns : Name) (e : Evaluation)
-    (finish : Module.Hooks → Module.Context → Counted.Context → Expr → Code .impure →
-      TermElabM Unit) : DecisionM (Array Name × Array (String × Nat) × Array StepCost) := do
+    (finish : Module.Hooks → (String → TermElabM Unit → TermElabM Unit) → Module.Context →
+      Counted.Context → Expr → Code .impure → TermElabM Unit) :
+    DecisionM (Array Name × Array (String × Nat) × Array StepCost) := do
   let some i := e.definitions.findIdx? (·.declaration.name == f)
     | reject "S (selection)" s!"missing wrapper {f}"
   let some j := e.definitions.findIdx? (·.declaration.name == target)
@@ -189,6 +276,7 @@ private def checkWith (f target ns : Name) (e : Evaluation)
       checksE := mkConst (ns ++ `checks), evaluationBits := bits, evaluationBitsEq := bitsEq }
   let beats ← IO.mkRef initial
   let names ← IO.mkRef (#[] : Array Name)
+  let deferred ← IO.mkRef (#[] : Array (String × TermElabM Unit))
   inPhase "G (forward)" <| withOptions (maxRecDepth.set · recordingRecDepth) do
     let hooks : Module.Hooks := {
       addDefinition := fun n t v d => addDefinition n t v d
@@ -201,6 +289,8 @@ private def checkWith (f target ns : Name) (e : Evaluation)
         names.modify (·.push n)
         beats.modify (·.push (label, kernel.heartbeats))
         return kernel.heartbeats }
+    let optional (step : String) (action : TermElabM Unit) : TermElabM Unit :=
+      deferred.modify (·.push (step, action))
     let definitions := mkApp (mkConst ``Evaluation.definitions) ctx.evaluationE
     let lt ← mkDecideProof (← mkLt (mkRawNatLit i) (← mkAppM ``List.length #[definitions]))
     hooks.addDefinition (ns ++ `input) (mkConst ``Closing.Input)
@@ -225,11 +315,24 @@ private def checkWith (f target ns : Name) (e : Evaluation)
     let some helper := evaluation.definitions[j]? | throwError "missing helper"
     let .code body := helper.declaration.value
       | throwError "expected a helper body"
-    finish hooks ctx loop input body
+    finish hooks optional ctx loop input body
   let mark ← Mark.now
-  let axioms ← auditedAxioms (← names.get).toList
+  let mut axioms ← auditedAxioms (← names.get).toList
   let audit ← StepCost.since mark "audit" []
-  return (axioms, ← beats.get, (← spent.get).2.push audit)
+  spent.modify fun (nodes, costs) => (nodes, costs.push audit)
+  for (step, action) in ← deferred.get do
+    let (costs, added, kernel) := (← spent.get, ← names.get, ← beats.get)
+    let mark ← Mark.now
+    let claims : TermElabM (List Name × Unit) := do
+      withOptions (maxRecDepth.set · recordingRecDepth) action
+      return (((← names.get).extract added.size).toList, ())
+    match ← Assumed.audited claims with
+    | .ok (_, used) => axioms := axioms ++ used.filter (!axioms.contains ·)
+    | .error reason =>
+      spent.set costs; names.set added; beats.set kernel
+      let cost ← StepCost.since mark s!"{step}, not added: {reason}" []
+      spent.modify fun (nodes, costs) => (nodes, costs.push cost)
+  return (axioms, ← beats.get, (← spent.get).2)
 
 /-- Check the caller against a named helper, leaving the helper refinement as
 a theorem argument. No refinement verdict is returned by this operation. -/
@@ -238,7 +341,7 @@ def buildSite (f ns : Name) (recording : Recording) : DecisionM (Name × Array N
     | reject "S (selection)" "expected a forwarding call to a recorded helper"
   let .ok e := evaluate Config.lp64InlineClosure recording
     | reject "K (kernel evaluation)" "could not evaluate the inline closure program"
-  let (axioms, _, _) ← checkWith f target ns e fun hooks _ loop input _ => do
+  let (axioms, _, _) ← checkWith f target ns e fun hooks _ _ loop input _ => do
     let (inlineName, _) ← Counted.addInlineClosure hooks loop
     let member := loop.inputE
     let ready := mkConst (ns ++ `ready)
@@ -272,9 +375,11 @@ def buildSite (f ns : Name) (recording : Recording) : DecisionM (Name × Array N
 /-- Check the wrapper and its helper using one recording and one checked evaluation. -/
 def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified := do
   let ns := certileanNamespace (← getEnv) f
-  let (axioms, kernelHeartbeats, costs) ← checkWith f target ns e fun hooks ctx loop input body => do
+  let (axioms, kernelHeartbeats, costs) ← checkWith f target ns e fun hooks optional ctx loop input body => do
     let g := loop.f
     let member := loop.inputE
+    let params := ((ctx.evaluation.definitions.find? (·.declaration.name == f)).map
+      (·.declaration.params)).getD #[]
     let inner := loop.refinesName.getPrefix
     discard <| Module.addLineReady hooks ctx g loop.readyName member
     discard <| Counted.certifyTails hooks loop (Counted.takesTails g body)
@@ -328,6 +433,8 @@ def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified
           discard <| hooks.addTheorem (ns ++ `refines_reached) (← inferType reached) reached
             "The forwarded arguments and caller frame are roots of the reached heap."
           addRootClaims hooks ns ``AccumulatorWrapperRootsRefines.onTrees
+          optional "refines_reached_assumed" <|
+            addAssumedClaim hooks f ns ``AccumulatorWrapperRootsRefines.assumed params
       -- Reuse the accepted theorem so the kernel never rechecks the loop proof.
       -- The room index comes from the loop's ModuleEntryClosureSpinesRefinesTo.
       else if let some fits := Counted.roomFits? a[13]? then
@@ -340,6 +447,8 @@ def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified
         discard <| hooks.addTheorem (ns ++ `refines_reached) (← inferType value) value
           "Ownership and count bounds follow from the forwarded roots and reached heap."
         addRootClaims hooks ns ``ClosureWrapperRootsRefines.onTrees
+        optional "refines_reached_assumed" <|
+          addAssumedClaim hooks f ns ``ClosureWrapperRootsRefines.assumed params
   return {
     fragment := "counted", refines := ns ++ `refines, returns? := none,
     totalReason? := some "The loop requires entry conditions on forwarded values and any retained caller roots.",

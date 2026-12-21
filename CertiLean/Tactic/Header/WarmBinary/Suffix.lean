@@ -3,6 +3,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Header.IntArithSmall
 
+/-!
+# The tail of a unary wrapper around a binary header function
+
+The wrapper has one object parameter `arg`, and its second operand was read from a once cell into
+the temporary `first`. `suffix` calls the binary function `callee` on `arg` and the local `saved`
+into the temporary `second`, stores `second` in the local `result` and returns `result`. `suffix_returns` proves that the statements `save saved first` and `suffix`
+return `.long c`. It needs the wrapper's parameter, locals and return type, `arg ≠ saved`, the call
+target `callee` with two object parameters, and `Computes` of `callee` from `.long a` and `.long b`
+to `.long c`, where `first` holds `.long b`. It holds for any words `a`, `b`, `c`.
+-/
+
 namespace CertiLean.Tactic.Header.WarmBinary
 
 open CertiLean.CompCert.V318 ClightSemantics Concrete Concrete.Laws
@@ -18,8 +29,12 @@ structure Layout where
   second : Clight.Ident
   callee : Clight.Ident
 
+/-- The object pointer type of the inline-header identifiers
+(`Program.GeneratedMainInlineHeader.identifiers`), the type of the wrapper's parameter, locals and
+result. -/
 def ptr := InlineHeaderClight.objectPointerType Program.GeneratedMainInlineHeader.identifiers
 
+/-- Assign the temporary `tmp` to the local variable `x`, both at type `ptr`. -/
 def save (x tmp : Clight.Ident) : Clight.Statement :=
   .assign (.variable x ptr) (.tempVariable tmp ptr)
 

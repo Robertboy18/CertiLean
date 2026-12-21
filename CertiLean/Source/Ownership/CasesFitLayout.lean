@@ -37,9 +37,9 @@ scrutinees instead, for every program:
   `CasesFit.ofSteps` (module `StepsKeep`) at `LayoutsHold.steps` (the steps other than a `let`
   keep `LayoutsHold`) and `LayoutsHold.ofLet` (the value of a `let` keeps it);
   `CasesFit.ofLayoutsWith` is it at the condition `untyped` (`LetsHold.of_forall`).
-* `exec_layoutsKept`, `closedCall_layoutsKept`: a run of such a code, and every closed call of a
-  program whose bodies `layoutChecked` accepts, keep the layouts. `exec_layoutsKeptWith`,
-  `closedCall_layoutsKeptWith`: the same at `layoutCheckedWith c`, at every condition `c`.
+* `closedCall_layoutsKept`: every closed call of a program whose bodies `layoutChecked` accepts
+  keeps the layouts. `exec_layoutsKeptWith`, `closedCall_layoutsKeptWith`: a run of a code, and
+  every closed call, at `layoutCheckedWith c`, at every condition `c`.
 * `OwningCall.closedJoinLayouts`: `OwningCall.closedJoinChecked` with the fit of the `cases` from
   `CasesFit.ofLayouts`, at the jump facts `TypedJump` and `LayoutsHold`, from the caller states
   of a condition `inv` of the function, the arguments and the caller state, when the binding of
@@ -422,46 +422,6 @@ theorem layoutChecked_value {decl : FunDecl .impure}
   cases decl
   simp only [funLayoutChecked, Bool.and_eq_true] at h
   exact h.2
-
-/-- `layoutChecked` of a `cases` gives it of the code of every alternative. -/
-theorem casesLayoutChecked_alt {cs : Cases .impure}
-    (h : casesLayoutChecked layouts types cs = true) :
-    ∀ alt ∈ cs.alts.toList, layoutChecked layouts types alt.getCode = true := by
-  obtain ⟨_, _, _, ⟨alts⟩⟩ := cs
-  simp only [casesLayoutChecked, altsLayoutChecked, Bool.and_eq_true] at h
-  intro alt hmem
-  replace h := h.2
-  induction alts with
-  | nil => nomatch hmem
-  | cons a alts ih =>
-      simp only [altListLayoutChecked, Bool.and_eq_true] at h
-      rcases List.mem_cons.mp hmem with rfl | hmem
-      · cases alt <;> simpa [altLayoutChecked, Alt.getCode] using h.1
-      · exact ih hmem h.2
-
-/-- `layoutCheckedWith` of a join point gives it of its code. -/
-theorem layoutCheckedWith_value {c : FVarId → List (Alt .impure) → Bool} {decl : FunDecl .impure}
-    (h : funLayoutCheckedWith c types decl = true) :
-    layoutCheckedWith c types decl.value = true := by
-  cases decl
-  simp only [funLayoutCheckedWith, Bool.and_eq_true] at h
-  exact h.2
-
-/-- `layoutCheckedWith` of a `cases` gives it of the code of every alternative. -/
-theorem casesLayoutCheckedWith_alt {c : FVarId → List (Alt .impure) → Bool} {cs : Cases .impure}
-    (h : casesLayoutCheckedWith c types cs = true) :
-    ∀ alt ∈ cs.alts.toList, layoutCheckedWith c types alt.getCode = true := by
-  obtain ⟨_, _, _, ⟨alts⟩⟩ := cs
-  simp only [casesLayoutCheckedWith, altsLayoutCheckedWith, Bool.and_eq_true] at h
-  intro alt hmem
-  replace h := h.2
-  induction alts with
-  | nil => nomatch hmem
-  | cons a alts ih =>
-      simp only [altListLayoutCheckedWith, Bool.and_eq_true] at h
-      rcases List.mem_cons.mp hmem with rfl | hmem
-      · cases alt <;> simpa [altLayoutCheckedWith, Alt.getCode] using h.1
-      · exact ih hmem h.2
 
 /-- `layoutChecked` of a body gives it of each of its leading join points (`joinDecls`) and of
 the code after them (`joinTail`). -/
@@ -930,8 +890,10 @@ theorem exec_layoutsKeptLets {primitives : Primitives}
   fun hcode => exec_keeps LayoutsKept.stepsRel hprims hcall hexec
     (fun j decl hj => ⟨hjoins j decl hj, osetsChecked_true _⟩) hcode (osetsChecked_true code)
 
-/-- `exec_layoutsKept` at `layoutCheckedWith c`, for every condition `c` at the `cases`: the
-proof does not look at the condition. For every program and every such code. -/
+/-- A run of a code that `layoutCheckedWith c` accepts keeps the layouts, under primitives that
+keep them and calls `R` that keep them, in every join environment whose join points
+`funLayoutCheckedWith c` accepts, for every condition `c` at the `cases`: the proof does not look
+at the condition. For every program and every such code. -/
 theorem exec_layoutsKeptWith {primitives : Primitives}
     {R : Source.CallRel (ghostRC (model primitives))} {c : FVarId → List (Alt .impure) → Bool}
     {types : List (FVarId × Name)} (hprims : primitives.KeepsLayouts)
@@ -946,26 +908,6 @@ theorem exec_layoutsKeptWith {primitives : Primitives}
   fun hcode => exec_layoutsKeptLets (l := fun d => untyped types d.fvarId) hprims hcall hexec
     (fun j decl hj => funLayoutCheckedWith_lets decl (hjoins j decl hj))
     (layoutCheckedWith_lets code hcode)
-
-/-- A run of a code that `layoutChecked` accepts keeps the layouts, under primitives that keep
-them and calls `R` that keep them, in every join environment whose join points
-`funLayoutChecked` accepts: every step keeps them (as in `CasesFit.ofLayouts`), a jump binds
-parameters (`LayoutsKept.bindParams`), and the check has no `setTag`. For every program and every
-such code. -/
-theorem exec_layoutsKept {primitives : Primitives}
-    {R : Source.CallRel (ghostRC (model primitives))} {layouts : Name → Nat → Option CtorInfo}
-    {types : List (FVarId × Name)} (hprims : primitives.KeepsLayouts)
-    (hcall : ∀ f vs (s s' : Runtime.State) v, R f vs s s' v → LayoutsKept s s')
-    {joins : JoinEnv} {code : Code .impure}
-    {state final : (Source.withCall (ghostRC (model primitives)) R).State}
-    {value : (Source.withCall (ghostRC (model primitives)) R).Value}
-    (hexec : Exec (Source.withCall (ghostRC (model primitives)) R) joins state code
-      (.returned value final))
-    (hjoins : ∀ j decl, joins j = some decl → funLayoutChecked layouts types decl = true) :
-    layoutChecked layouts types code = true → LayoutsKept state final := by
-  intro hcode
-  exact exec_layoutsKeptWith hprims hcall hexec
-    (fun j decl h => funLayoutChecked_with decl (hjoins j decl h)) (layoutChecked_with code hcode)
 
 /-- `closedCall_layoutsKept` when `layoutCheckedLets c l` accepts every body of `decls`, for every
 condition `c` at the `cases` and `l` at the `let`s, at every external call relation `prim` whose
@@ -1005,7 +947,7 @@ theorem closedCall_layoutsKeptWith {primitives : Primitives} {decls : List (Decl
 /-- Every closed call of `decls` keeps the layouts, under primitives that keep them whose calls
 keep them, when `layoutChecked` accepts every body of `decls`: by the induction of
 `closedCall`, a body is entered and left with the heap of the call, and its run keeps the layouts
-(`exec_layoutsKept`). For every program. -/
+(`exec_layoutsKeptWith`). For every program. -/
 theorem closedCall_layoutsKept {primitives : Primitives} {decls : List (Decl .impure)}
     {layouts : Name → Nat → Option CtorInfo} {types : List (FVarId × Name)}
     (hprims : primitives.KeepsLayouts)

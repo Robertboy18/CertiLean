@@ -11,7 +11,7 @@ import CertiLean.Runtime.Object
 # The `int (void)` process entry
 
 CompCert's `Clight.initial_state` calls the function at `prog_main` with no arguments and
-asks its type to be `int (void)`. The `main` Lean 4.35 emits (`EntryPointClight.mainDefinition`)
+asks its type to be `int (void)`. The `main` Lean 4.37 emits (`EntryPointClight.mainDefinition`)
 has the parameters `argc` and `argv` and passes `run_main` to the runtime function
 `lean_run_main`. This file defines the zero-parameter function `zeroParameterMain` that a
 certified Clight program adds next to the emitted C, which stays unchanged:

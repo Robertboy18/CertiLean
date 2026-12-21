@@ -588,10 +588,10 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
           PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
           code f = .pointer block Offset.zero)
-    (keep tagged shared : Param .impure → Bool) {applies : Bool} {room : Nat} {closures : Bool}
+    (keep tagged shared : Param .impure → Bool) {applies : Bool} {closures : Bool}
     (ready :
       ClosureCasesReadyWith certified program runtime projectionIds P primitives functions callee
-        paps applies ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        paps applies ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
         ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
         ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code)
     {arguments : List CertiLean.Runtime.Value}
@@ -600,7 +600,7 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
     (entry :
       CertiLean.Runtime.ArgumentsReady
         (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
+    (fits : CountsFit 0 state)
     (tags :
       ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
         ObjectTagDiscriminant state value)
@@ -698,10 +698,10 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
           PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
           code f = .pointer block Offset.zero)
-    (keep tagged shared : Param .impure → Bool) {applies : Bool} {room : Nat} {closures : Bool}
+    (keep tagged shared : Param .impure → Bool) {applies : Bool} {closures : Bool}
     (ready :
       ClosureCasesReadyWith certified program runtime projectionIds P primitives functions callee
-        paps applies ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        paps applies ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
         ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
         ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code)
     {arguments : List CertiLean.Runtime.Value}
@@ -710,7 +710,7 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
     (entry :
       CertiLean.Runtime.ArgumentsReady
         (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
+    (fits : CountsFit 0 state)
     (tags :
       ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
         ObjectTagDiscriminant state value)
@@ -785,11 +785,11 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
           PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
           code f = .pointer block Offset.zero)
-    {owned borrowed tagged shared kinded : List Lean.FVarId} {room : Nat}
+    {owned borrowed tagged shared kinded : List Lean.FVarId}
     {applies closures : Bool} {body : Code .impure}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps applies kinded false [] (fun _ => none) owned borrowed room tagged shared body)
+        paps applies kinded false [] (fun _ => none) owned borrowed tagged shared body)
     {returnType : Lean.Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
     (sharedClosures : closures = true → shared = [])
@@ -814,7 +814,7 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
       code 0
       (fun source =>
         (CertiLean.Runtime.OwnedLocalsReady owned borrowed source closures ∧
-            CountsFit room source) ∧
+            CountsFit 0 source) ∧
           (∀ x ∈ tagged, ∀ value, source.read x = some value →
             ObjectTagDiscriminant source value) ∧
           CertiLean.Runtime.SharedValues (shared.filterMap source.read) source ∧
@@ -870,13 +870,13 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
           PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
           code f = .pointer block Offset.zero)
-    (keep tagged shared kinded : Param .impure → Bool) {applies : Bool} {room : Nat}
+    (keep tagged shared kinded : Param .impure → Bool) {applies : Bool}
     {closures : Bool}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
         paps applies ((callee.declaration.params.toList.filter kinded).map Param.fvarId) false []
         (fun _ => none)
-        ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
         ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
         ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code)
     {arguments : List CertiLean.Runtime.Value}
@@ -885,7 +885,7 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
     (entry :
       CertiLean.Runtime.ArgumentsReady
         (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
+    (fits : CountsFit 0 state)
     (tags :
       ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
         ObjectTagDiscriminant state value)
@@ -937,13 +937,13 @@ example {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : 
     {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
     {primitives : Runtime.Primitives} {functions : Lean.Name → Option Clight.Function}
     {callee : GeneratedCallee program runtime} {paps : List Lean.Name} {applies : Bool}
-    {owned borrowed shared : List Lean.FVarId} {room : Nat} {discriminant : Lean.FVarId}
+    {owned borrowed shared : List Lean.FVarId} {discriminant : Lean.FVarId}
     {typeName : Lean.Name} {resultType : Lean.Expr}
     (live : discriminant ∈ owned) (layer : ObjectTagLayer program runtime)
     (discriminantObject :
       (callee.directContext.localType discriminant).any Direct.isObjectType = true) :
     ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee paps
-      applies [discriminant] false [] (fun _ => none) owned borrowed room [] shared
+      applies [discriminant] false [] (fun _ => none) owned borrowed [] shared
       (.cases (.mk typeName resultType discriminant ⟨[]⟩)) :=
   .objectCasesKinded (List.mem_singleton_self _) (.inl live) layer discriminantObject
     (fun _ member => nomatch member) (fun _ member => nomatch member)

@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.ReplayHeap
 import CertiLean.CompCert.V318.Concrete.Memory.Locals
+import CertiLean.Simulation.Concrete.Body.GroundFrame
 
 /-! # Reusing caller memory after checked returns
 
@@ -25,17 +26,13 @@ variable {p : CheckedProgram} {r : Runtime.Interface}
 local notation "M" => clightModel p r
 local notation "Q" => ClightSemantics.State M
 
-/-- Every Clight control state exposes the current concrete memory. -/
-def mem : Q → Memory.State
-  | .calling _ _ _ m | .returning _ _ m | .executing _ _ _ _ _ m => m
-
 private def replace (m : Memory.State) : Q → Q
   | .calling f vs k _ => .calling f vs k m
   | .returning v k _ => .returning v k m
   | .executing f s k l env _ => .executing f s k l env m
 
 /-- Replacing the memory with itself preserves every machine state. -/
-private theorem replace_self (q : Q) : replace (mem q) q = q := by cases q <;> rfl
+private theorem replace_self (q : Q) : replace q.memory q = q := by cases q <;> rfl
 
 /-- Lookups in a caller go straight to the saved memory. -/
 private def compact (m m' : Memory.State) : Memory.State :=
@@ -110,7 +107,7 @@ private def Follows (r : Runtime.Interface) (m m' : Memory.State) : Action → P
 
 /-- Classify the effects of an actual Clight step on caller blocks. -/
 private theorem follows {q t : Q} (h : Next q t) :
-    Follows r (mem q) (mem t) (action q) := by
+    Follows r q.memory t.memory (action q) := by
   obtain ⟨_, step⟩ := h.step
   cases step with
   | internalFunction entry => exact Memory.functionEntry_preservesExistingBlocks _ _ entry
@@ -122,7 +119,7 @@ private theorem follows {q t : Q} (h : Next q t) :
   | assign lhs _ _ write =>
     cases lhs with
     | «local» lookup =>
-      simp only [action, lookup, Follows, mem]
+      simp only [action, lookup, Follows, ClightSemantics.State.memory]
       exact fun _ h fresh => h.assignLocation fresh write
     | «global» absent _ => simp only [action, absent]; trivial
     | _ => trivial
@@ -137,27 +134,28 @@ def retarget {m m' : Memory.State} (h : m = m') : Frames m → Frames m'
 structure Cursor (t : Q) where
   state : Q
   exactState : state = t
-  frames : Frames (mem state)
+  frames : Frames state.memory
 
-private def normal (t : Q) (s : Frames (mem t)) : Cursor t := ⟨t, rfl, s⟩
+private def normal (t : Q) (s : Frames t.memory) : Cursor t := ⟨t, rfl, s⟩
 
 /-- Newly allocated and assigned local blocks cannot change an older
 row. Reuse the saved rows during the call as well as after the return. -/
 private def entered (t : Q) (saved : Memory.State) (parent : Frames saved)
-    (h : saved.PreservesExistingBlocks (mem t)) : Cursor t :=
-  let q := replace (compact saved (mem t)) t
+    (h : saved.PreservesExistingBlocks t.memory) : Cursor t :=
+  let q := replace (compact saved t.memory) t
   have eq : q = t := by unfold q; rw [compact_eq h, replace_self]
   ⟨q, eq, .push parent (eq.symm ▸ h)⟩
 
 /-- Pop the frame after reusing the rows known to agree with its caller. -/
 private def resume (t : Q) (saved : Memory.State) (parent : Frames saved)
-    (h : saved.PreservesExistingBlocks (mem t)) : Cursor t :=
-  let q := replace (compact saved (mem t)) t
+    (h : saved.PreservesExistingBlocks t.memory) : Cursor t :=
+  let q := replace (compact saved t.memory) t
   have eq : q = t := by unfold q; rw [compact_eq h, replace_self]
-  ⟨q, eq, retarget (congrArg mem eq.symm) (advance parent h)⟩
+  ⟨q, eq, retarget (congrArg ClightSemantics.State.memory eq.symm) (advance parent h)⟩
 
 open CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
 
+/-- The LP64 external function `lean_dec`, of C type `void (lean_object *)`. -/
 abbrev decExternal := unaryExternal LP64ClightContext.context "lean_dec"
 
 /-- Tagged calls that leave the concrete memory unchanged. -/
@@ -168,13 +166,15 @@ structure ScalarTest (r : Runtime.Interface) : Prop where
   drop : ∀ {w : UInt64} {m m' : Memory.State} {t : r.Trace} {v : Value}, w % 2 = 1 →
     r.externalCall decExternal [.long w] m t v m' → m = m'
 
+/-- `m.validBlock b` is decided by comparing `b.toNat` with `m.nextBlock.toNat`; `update` uses
+it to test whether a block is newer than a saved memory. -/
 local instance (m : Memory.State) (b : Block) : Decidable (m.validBlock b) :=
   inferInstanceAs (Decidable (b.toNat < m.nextBlock.toNat))
 
 /-- Call entry saves a snapshot. A return may reuse it after checking
 that every released range belongs to a new block. -/
 private def update (pureCall : ScalarTest r) (m : Memory.State) (s : Frames m)
-    (t : Q) : (a : Action) → Follows r m (mem t) a → Cursor t
+    (t : Q) : (a : Action) → Follows r m t.memory a → Cursor t
   | .keep, h => normal t (retarget h s)
   | .enter, h => entered t m s h
   | .store (some b), h =>
@@ -205,18 +205,18 @@ private def update (pureCall : ScalarTest r) (m : Memory.State) (s : Frames m)
   | _, _ => normal t .empty
 
 /-- Exposing a statement preserves the active memory. -/
-private theorem exposed (q : Q) : mem q = mem (expose q) := by
+private theorem exposed (q : Q) : q.memory = (expose q).memory := by
   unfold expose
   split <;> rfl
 
 /-- Reuse a saved memory only after validating the actual successor. -/
-def reuseAt (ops : ScalarTest r) (q : Q) (frames : Frames (mem q)) (t : Q)
+def reuseAt (ops : ScalarTest r) (q : Q) (frames : Frames q.memory) (t : Q)
     (h : Next q t) : Cursor t :=
-  update ops (mem q) frames t (action q) (follows h)
+  update ops q.memory frames t (action q) (follows h)
 
 /-- A statement exposed by the ordinary round and the corresponding next
 transition suffice to update the stack while preserving the exact successor. -/
-def reuse (ops : ScalarTest r) (q : Q) (frames : Frames (mem q)) (t : Q)
+def reuse (ops : ScalarTest r) (q : Q) (frames : Frames q.memory) (t : Q)
     (h : Next (expose q) t) : Cursor t :=
   reuseAt ops (expose q) (retarget (exposed q) frames) t h
 

@@ -9,7 +9,7 @@ import CertiLean.Runtime.Contract.StringByte
 /-!
 # The contract of `lean_string_utf8_get`
 
-`String.Pos.Raw.get` is the extern `lean_string_utf8_get` (lean.h:1461), compiled C++ of the
+`String.Pos.Raw.get` is the extern `lean_string_utf8_get` (lean.h:1525), compiled C++ of the
 runtime, outside `lean.h`. Its contract is the member of the family `StringRead` of the reads of
 a string at a scalar position (`Runtime.Contract.StringByte`) whose reading is `stringUtf8GetRead`,
 so determinism, the absence of a memory effect and the model implementation are those of the
@@ -56,8 +56,9 @@ theorem stringUtf8GetRead_of_position {text : String} {n : Nat}
   if_pos position
 
 /-! The contract row of `lean_string_utf8_get`: the entry `stringUtf8GetEntry`, met by
-`stringReadModel stringUtf8GetRead` (`stringRead_model`), for `String.Pos.Raw.get`. -/
-attribute [contract_row "lean_string_utf8_get" stringRead_model String.Pos.Raw.get]
-  stringUtf8GetEntry
+`stringReadModel stringUtf8GetRead` (`stringRead_model`), for `String.Pos.Raw.get` and
+`String.Internal.get` (one C function). -/
+attribute [contract_row "lean_string_utf8_get" stringRead_model String.Pos.Raw.get
+  String.Internal.get] stringUtf8GetEntry
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

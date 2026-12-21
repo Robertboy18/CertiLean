@@ -3,6 +3,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Simulation.Concrete.Body.OnceReadLet
 
+/-!
+# The warm once read of a tagged static
+
+`OnceStatics.Warm.taggedStatement` runs the Clight call `temporary = once(&slot, &cell, init)` of
+`typedOnceReadCall`, through the Clight1 function of `lean_obj_once`, for a once static whose
+stored value is `.tagged payload`. Its premises: the statics are `Warm` in `rootMemory` and
+`(name, slot, cell)` is one of their cells; the definitions of the program have distinct names and
+an initial memory whose next block is that of `rootMemory`; the current `memory` preserves the
+existing blocks of `rootMemory`; the slot, cell and init parameters of the once function are
+distinct and the state field of the cell is at offset zero; the program defines `ids.once` as that
+Clight1 function; `init` is a global symbol; and the caller's locals do not bind `ids.once`,
+`slot`, `cell` or `init`. Then some final memory preserves the existing blocks of `memory`, and
+under any continuation the statement `.sequence .skip` of the call steps to `.skip` with
+`temporary` set to `.long (taggedWord payload)`. Only the warm path of the once function runs:
+neither `lean_obj_once_cold` nor the initializer is called.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

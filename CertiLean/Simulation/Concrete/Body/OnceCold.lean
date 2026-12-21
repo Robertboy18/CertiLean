@@ -10,9 +10,9 @@ import CertiLean.Simulation.Concrete.Body.OnceReadLet
 /-!
 # The cold path of a once cell: the contract of `lean_obj_once_cold`
 
-Lean 4.35 reads an extracted closed term `c` as `lean_obj_once(&c, &c_once, _init_c)`
-(`lean.h:3516-3521`); a cell `c_once` starts as `LEAN_ONCE_CELL_INITIALIZER`, state 0
-(`lean.h:3512`), and while its state is not 1 the read calls `lean_obj_once_cold`, defined in
+Lean 4.37 reads an extracted closed term `c` as `lean_obj_once(&c, &c_once, _init_c)`
+(`lean.h:3821-3826`); a cell `c_once` starts as `LEAN_ONCE_CELL_INITIALIZER`, state 0
+(`lean.h:3817`), and while its state is not 1 the read calls `lean_obj_once_cold`, defined in
 `object.cpp` of the runtime library. Its machine code in `object.cpp.o` of `libleanrt.a`
 takes the
 cell's lock, reads `state`, and when it is not 1 calls `init`, stores the result into `*loc`,
@@ -42,7 +42,7 @@ definition leaves the cell warm with the slot holding the word of the closed ter
   never covers one. Scope: one thread; the `_Atomic` accesses are plain loads and stores
   (`Runtime/Header/Once.lean`), and no concurrent publication is claimed. The rules `scalarCold`
   and `scalarWarm` are the same contract for the cold path `lean_T_once_cold` of each scalar once
-  read (`lean.h:3523-3584`), at the chunk of its slot and without the marking, for every path of
+  read (`lean.h:3828-3889`), at the chunk of its slot and without the marking, for every path of
   `scalarColdPaths`: `lean_uint8_once_cold` to `lean_float_once_cold` at
   `ScalarOnceKind.chunk` (`ScalarOnceKind.mem_scalarColdPaths`).
   `OnceColdRuntimeLayer.Call.onceCellUnlocked`: every call starts and ends with the cell unlocked.
@@ -88,7 +88,7 @@ definition leaves the cell warm with the slot holding the word of the closed ter
 * `OnceColdRuntimeLayer.clight1OnceCold_callReturn`: **the cold read through `lean_obj_once`.**
   In `clightModel program (extend base program.input (InitRun program base))`, a call of the
   Clight1 `lean_obj_once(&c, &c_once, _init_c)` from a memory related to the source state in which
-  `c_once` is unlocked and loads state 0 (as `lean.h:3512` initializes it), with `_init_c`
+  `c_once` is unlocked and loads state 0 (as `lean.h:3817` initializes it), with `_init_c`
   refining the closed term's source run to the source object `value` with silent runs, returns the
   word of `value` to every caller frame in a memory where the table of `c` with the stored value
   `value` is warm and the cell unlocked, for every run of
@@ -134,7 +134,7 @@ definition leaves the cell warm with the slot holding the word of the closed ter
   `OnceCellClight.initializerData`, is cold or warm with every source cell empty: both words of
   every cell load 0, so every cell is unlocked and cold, and every slot is writable at the slot
   chunk of its stored value (`Memory.State.validAccess_of_subrange`). The module
-  initializer `initialize_<Module>` does not fill the cells (Lean 4.35 `EmitC.emitDeclInit`
+  initializer `initialize_<Module>` does not fill the cells (Lean 4.37 `EmitC.emitDeclInit`
   skips closed terms); that its run preserves them is not proved here.
   `OnceStatics.cellsDefinedCheck` is the kernel's check of these slot and cell definitions, for
   the chunks `chunk`, in a list of definitions found by `List.lookup`, such as the lowered file of
@@ -325,10 +325,10 @@ theorem AllocationStateRelation.storeReserved {ids : ProjectionHeaderClight.Iden
 /--
 `OnceCellUnlocked memory cell`: the lock word of the once cell at offset 0 of the block `cell`
 loads 0 and is writable in `memory`. The lock word is the 32-bit field `lock` at offset 4 of
-`lean_once_cell_t` (`lean.h:3507-3510`, after the 32-bit `state`); `LEAN_ONCE_CELL_INITIALIZER`
-(`lean.h:3512`) sets it to 0, and `lean_obj_once_cold` takes it before it reads `state`. The
+`lean_once_cell_t` (`lean.h:3812-3815`, after the 32-bit `state`); `LEAN_ONCE_CELL_INITIALIZER`
+(`lean.h:3817`) sets it to 0, and `lean_obj_once_cold` takes it before it reads `state`. The
 premise is on the cell alone: every once read of `lean.h`, `lean_obj_once` and the scalar once
-reads `lean_uint8_once` to `lean_float_once` (lines 3516-3584), takes a cell of this one layout, so
+reads `lean_uint8_once` to `lean_float_once` (lines 3821-3889), takes a cell of this one layout, so
 it is the lock premise of the cold path of each of them (`lean_uint8_once_cold` to
 `lean_float_once_cold` as well as `lean_obj_once_cold`).
 -/
@@ -353,13 +353,13 @@ theorem OnceCellUnlocked.of_store_zero {memory released : Memory.State} {cell : 
   · rw [Memory.State.validAccess_store release]
     exact Memory.State.validAccess_of_store release
 
-/-- The memory chunk of the slot of the scalar once read of `kind` (`lean.h:3523-3584`): the
+/-- The memory chunk of the slot of the scalar once read of `kind` (`lean.h:3828-3889`): the
 unsigned 8-, 16- and 32-bit words of the `uint8_t`, `uint16_t` and `uint32_t` slots, the 64-bit
 word of the `uint64_t` and `size_t` (LP64) slots, and the `float` and `double` chunks of the
 `float` and `double` slots, as `lean_uint8_once_cold` to `lean_float_once_cold` store and load
-them (`mov %al`/`movzbl` at `9b56`/`9b6d` of `object.cpp.o`, `mov %ax`/`movzwl` at `9c36`/`9c4e`,
-`mov %eax` at `9d16`/`9d2d`, `mov %rax` at `9df6`/`9e0e` and `9ed6`/`9eee`, `movss` at
-`9fb6`/`9fcf` and `movsd` at `a096`/`a0af`). The `float` and `double` chunks store and load the
+them (`mov %al`/`movzbl` at `a076`/`a08d` of `object.cpp.o`, `mov %ax`/`movzwl` at `a156`/`a16e`,
+`mov %eax` at `a236`/`a24d`, `mov %rax` at `a316`/`a32e` and `a3f6`/`a40e`, `movss` at
+`a4d6`/`a4ef` and `movsd` at `a5b6`/`a5cf`). The `float` and `double` chunks store and load the
 IEEE bits of the value (`Memory.encode`, `Memory.decode`), the bits of the source values
 `.scalar (.float32Bits bits)` and `.scalar (.floatBits bits)` (`ValueRelation`). -/
 def _root_.CertiLean.EmitC.OnceHeaderClight.ScalarOnceKind.chunk :
@@ -372,7 +372,7 @@ def _root_.CertiLean.EmitC.OnceHeaderClight.ScalarOnceKind.chunk :
   | .float32 => .float32
   | .float => .float64
 
-/-- The cold paths of the scalar once reads of `lean.h` (lines 3523-3584) with the memory chunk of
+/-- The cold paths of the scalar once reads of `lean.h` (lines 3828-3889) with the memory chunk of
 their slot: `lean_uint8_once_cold` to `lean_float_once_cold` at the chunk of their kind
 (`ScalarOnceKind.chunk`). -/
 def scalarColdPaths : List (String × Clight.MemoryChunk) :=
@@ -417,38 +417,38 @@ namespace OnceColdRuntimeLayer
 
 /--
 The contract of `lean_object *lean_obj_once_cold(lean_object **loc, lean_once_cell_t *tok,
-lean_object *(*init)(void))` of Lean 4.35 (`lean.h:3514`, `object.cpp`) for one thread, where
+lean_object *(*init)(void))` of Lean 4.37 (`lean.h:3819`, `object.cpp`) for one thread, where
 `initRun init memory initialized value` is the meaning of calling the function pointer `init`
 with no argument from `memory`: a run to `initialized` that returns `value`. On the pointers
 `loc` and `tok` to offset 0 of the blocks `slot` and `cell`, both rules start from a memory in
 which the lock word `tok->lock` (offset 4) loads 0 and is writable (`unlocked`), store 1 into it
-(`acquire`, the `lock cmpxchg` at `9a59` of `object.cpp.o`) and read `tok->state` from the locked memory (`9a65`):
+(`acquire`, the `lock cmpxchg` at `9f79` of `object.cpp.o`) and read `tok->state` from the locked memory (`9f85`):
 
 * `cold`: when `tok->state` loads 0, the call runs `init` from the locked memory to `value`
-  (`9a72`), stores `value` into `*loc` (`9a76`), marks it persistent (`9a7c`; a run of the walk of
+  (`9f92`), stores `value` into `*loc` (`9f96`), marks it persistent (`9f9c`; a run of the walk of
   `lean_mark_persistent` from the worklist `[value]` to the empty one,
-  `MarkPersistentMemoryRun`), stores 1 into `tok->state` (`9a86`), stores 0 into the lock word
-  (`release`, `9a8b`) and returns the word `*loc` then loads (`9a96`);
-* `warm`: when `tok->state` loads 1, the call stores 0 into the lock word (`release`, `9a8b`) and
-  returns the word `*loc` then loads (`9a96`).
+  `MarkPersistentMemoryRun`), stores 1 into `tok->state` (`9fa6`), stores 0 into the lock word
+  (`release`, `9fab`) and returns the word `*loc` then loads (`9fb6`);
+* `warm`: when `tok->state` loads 1, the call stores 0 into the lock word (`release`, `9fab`) and
+  returns the word `*loc` then loads (`9fb6`).
 
 The same two rules, without the marking and at the chunk of the slot, are the contract of the
 cold path `T lean_T_once_cold(T *loc, lean_once_cell_t *tok, T (*init)(void))` of every scalar once
-read (`lean.h:3523-3584`), for each path `(coldName, chunk)` of `scalarColdPaths`
-(`lean_uint8_once_cold` at `9ab0` of `object.cpp.o` to `lean_float_once_cold` at `9ff0`; the
+read (`lean.h:3828-3889`), for each path `(coldName, chunk)` of `scalarColdPaths`
+(`lean_uint8_once_cold` at `9fd0` of `object.cpp.o` to `lean_float_once_cold` at `a510`; the
 offsets below are those of `lean_uint8_once_cold`, and each of the seven has the same sequence at
-its own offsets). Both start from the same unlocked cell and store 1 into the lock word (`9b39`),
-then read `tok->state` (`9b45`):
+its own offsets). Both start from the same unlocked cell and store 1 into the lock word (`a059`),
+then read `tok->state` (`a065`):
 
 * `scalarCold`: when `tok->state` loads 0, the call runs `init` from the locked memory to `value`
-  (`9b52`), stores `value` into `*loc` at `chunk` (`9b56`), stores 1 into `tok->state` (`9b5d`),
-  stores 0 into the lock word (`release`, `9b62`) and returns the word `*loc` then loads at
-  `chunk` (`9b6d`); there is no call of `lean_mark_persistent` on these paths;
+  (`a072`), stores `value` into `*loc` at `chunk` (`a076`), stores 1 into `tok->state` (`a07d`),
+  stores 0 into the lock word (`release`, `a082`) and returns the word `*loc` then loads at
+  `chunk` (`a08d`); there is no call of `lean_mark_persistent` on these paths;
 * `scalarWarm`: when `tok->state` loads 1, the call stores 0 into the lock word and returns the
   word `*loc` then loads at `chunk`.
 
 No rule covers any other state, nor a cell whose lock word does not load 0: the call then waits
-for the lock (`9a10-9a5e`), and with one thread nothing releases it. The call has the empty trace,
+for the lock (`9f30-9f7e`), and with one thread nothing releases it. The call has the empty trace,
 so the contract is faithful only for an `initRun` whose runs emit no event, as `InitRun` requires.
 The lock premise (`unlocked`) and the silence premise (`initRun`, `InitRun`) of every rule are
 premises of the statements that use the contract; none of them is an axiom.
@@ -650,7 +650,7 @@ part of the premise (quantified over every caller continuation, the premise woul
 caller's own later steps to be silent too). `Call.cold_warm_of_callRun` takes the run of
 `InitRun` that the refinement of the initializer gives at such a frame. The premise is on the
 initializer alone, a function with no argument (`init` of type `T (*)(void)` for the slot type `T`
-of every once read of `lean.h`, lines 3516-3584), so it is the silence premise of the cold path of
+of every once read of `lean.h`, lines 3821-3889), so it is the silence premise of the cold path of
 every once read, the scalar ones `lean_uint8_once_cold` to `lean_float_once_cold` as well as
 `lean_obj_once_cold`.
 -/
@@ -851,7 +851,7 @@ variable whose initializers take the bytes of the chunk `chunk name` of the name
 for `static lean_object * c;`, 1 for `static uint8_t c;`), a chunk at least as wide as the slot
 chunk of the stored value of that name (`fits`), and, for its cell, another writable non-volatile
 global variable initialized with `OnceCellClight.initializerData` (the lowering of
-`LEAN_ONCE_CELL_INITIALIZER`, `lean.h:3512`) is cold or warm with every source cell empty, for
+`LEAN_ONCE_CELL_INITIALIZER`, `lean.h:3817`) is cold or warm with every source cell empty, for
 every `reserved` that holds the blocks of the global symbols of `input`: the state and the lock
 word of every cell load 0 and are writable, and every slot is writable at the slot chunk of the
 stored value of its name (`Memory.State.validAccess_of_subrange`).
@@ -1327,7 +1327,7 @@ identifiers `slotIdent` and `cellIdent` name the distinct blocks `slot` and `cel
 both in `reserved`, with `slot` writable as a 64-bit word and `cell` as a 32-bit word at offset 0.
 Let the world `allocation` relate `state` to `memory` (`AllocationStateRelation`, every `reserved`
 block valid) with `c_once` unlocked (`OnceCellUnlocked`) and loading state 0, as
-`LEAN_ONCE_CELL_INITIALIZER` (`lean.h:3512`) leaves it. Then there are a word `target`, a world
+`LEAN_ONCE_CELL_INITIALIZER` (`lean.h:3817`) leaves it. Then there are a word `target`, a world
 `finalAllocation` extending `allocation` in which `target` represents `value`, and the memory
 `stored` after the store of 1 into the lock word, the run of `_init_c` and the store of `target`
 into the slot, such that for every run of the walk of `lean_mark_persistent` from the worklist
@@ -1977,7 +1977,7 @@ own execution is silent (`InitSilent`, the silence premise), and let the identif
 `slot` writable at the chunk of `value` and `cell` as a 32-bit word at offset 0. Let the world
 `allocation` relate `state` to `memory` (`AllocationStateRelation`, every `reserved` block valid)
 with `c_once` unlocked (`OnceCellUnlocked`, the lock premise) and loading state 0, as
-`LEAN_ONCE_CELL_INITIALIZER` (`lean.h:3512`) leaves it. Then there are a word `target`, a world
+`LEAN_ONCE_CELL_INITIALIZER` (`lean.h:3817`) leaves it. Then there are a word `target`, a world
 `finalAllocation` extending `allocation` in which `target` represents `value`, and a memory
 `finalMemory` that keeps every `reserved` block of `memory` other than `slot` and `cell`
 (`Memory.State.PreservesReservedBlocks`: the read writes only the slot, the state and the lock word

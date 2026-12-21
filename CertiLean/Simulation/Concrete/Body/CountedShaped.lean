@@ -873,18 +873,6 @@ def BodyModule.validateCountedShapedWith (tails : Bool) (leaf : Code .impure →
     ShapedWitness → Code .impure → Bool :=
   module.validateCountedShapedOnWith checkObjectCases tails leaf profile layer shapes P callee
 
-/-- `module.validateCountedShapedArmsWith tails leaf profile layer shapes P callee arms
-alternatives`: one witness of `arms` for each alternative of `alternatives`, in order, and each
-passes `BodyModule.validateCountedShapedWith tails leaf` under the same witness `shapes`
-(`BodyModule.validateCountedShapedAltsOnWith` at `checkObjectCases` and `fun _ => shapes`). -/
-def BodyModule.validateCountedShapedArmsWith (tails : Bool) (leaf : Code .impure → Bool)
-    (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
-    (module : BodyModule program functions) (layer : Option (ObjectTagLayer program runtime))
-    (shapes : ShapeContext) (P : List (Decl .impure)) (callee : GeneratedCallee program runtime) :
-    List ShapedWitness → List (Alt .impure) → Bool :=
-  BodyModule.validateCountedShapedAltsOnWith checkObjectCases tails leaf profile module layer
-    (fun _ => shapes) P callee
-
 /-- `module.validateCountedShaped profile layer shapes P callee witness code`: the validator of
 counted bodies with object `cases` and no self tail call,
 `BodyModule.validateCountedShapedWith false` with the leaf check `setsGuarded true [] []`. -/
@@ -1067,35 +1055,6 @@ theorem BodyModule.validateCountedShapedOnWith_sound {claims : ObjectShape → P
   BodyModule.validateCountedShapedAtWith_sound
     (module := { module with statics := [], onces := [] }) objectSound
 
-/-- `BodyModule.validateCountedShapedAltsOnWith objectCases tails leaf` is sound at an object check
-`objectCases` that is sound for `claims` (`BodyModule.validateCountedShapedAltsAtWith_sound` over
-the module without its ground statics and once cells): alternatives that pass the check against
-the witnesses `arms` under the witnesses `armShapes` have bodies certified at `claims`, their
-witnesses `armShapes alternative`, `tails` and `leaf · = true`. -/
-theorem BodyModule.validateCountedShapedAltsOnWith_sound {claims : ObjectShape → Prop}
-    {objectCases : Direct.Context → ShapeContext → FVarId → Bool}
-    (objectSound :
-      ∀ {shapes : ShapeContext} {discriminant : FVarId},
-        objectCases callee.directContext shapes discriminant = true →
-          ∃ (discriminantType : Expr) (claimed : ObjectShape),
-            callee.directContext.localType discriminant = some discriminantType ∧
-              Direct.isObjectType discriminantType = true ∧ claims claimed ∧
-              ShapeImplies (shapes discriminant) (some claimed) = true)
-    {tails : Bool} {leaf : Code .impure → Bool}
-    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
-    {module : BodyModule program functions} {layer : Option (ObjectTagLayer program runtime)}
-    {armShapes : Alt .impure → ShapeContext} :
-    ∀ (arms : List ShapedWitness) (alternatives : List (Alt .impure)),
-      module.validateCountedShapedAltsOnWith objectCases tails leaf profile layer armShapes P
-          callee arms alternatives = true →
-      ∀ alternative ∈ alternatives,
-        CountedShapedReadyOn certified program runtime projectionIds P primitives functions
-          callee claims (armShapes alternative) tails (fun code => leaf code = true)
-          alternative.getCode :=
-  BodyModule.validateCountedShapedAltsAtWith_sound
-    (module := { module with statics := [], onces := [] }) objectSound
-
-
 /-- `checkObjectCases` is sound for the constructor claims of `CountedShapedReadyWith`: a
 discriminant that passes it has an object type in `directContext`, and the shape context implies a
 constructor shape of it (`checkObjectCases_sound`). -/
@@ -1126,21 +1085,6 @@ theorem BodyModule.validateCountedShapedWith_sound {shapes : ShapeContext} {tail
       CountedShapedReadyWith certified program runtime projectionIds P primitives functions callee
         shapes tails (fun code => leaf code = true) code :=
   BodyModule.validateCountedShapedOnWith_sound checkObjectCases_sound_claims
-
-/-- `BodyModule.validateCountedShapedArmsWith tails leaf` is sound: alternatives that pass the
-check against the witnesses `arms` have bodies certified at `tails` and `leaf · = true`
-(`BodyModule.validateCountedShapedAltsOnWith_sound` at `checkObjectCases` and `fun _ => shapes`). -/
-theorem BodyModule.validateCountedShapedArmsWith_sound {tails : Bool} {leaf : Code .impure → Bool}
-    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
-    {module : BodyModule program functions} {layer : Option (ObjectTagLayer program runtime)} :
-    ∀ (arms : List ShapedWitness) (alternatives : List (Alt .impure)),
-      module.validateCountedShapedArmsWith tails leaf profile layer shapes P callee arms
-          alternatives = true →
-      ∀ alternative ∈ alternatives,
-        CountedShapedReadyWith certified program runtime projectionIds P primitives functions
-          callee shapes tails (fun code => leaf code = true) alternative.getCode :=
-  BodyModule.validateCountedShapedAltsOnWith_sound (armShapes := fun _ => shapes)
-    checkObjectCases_sound_claims
 
 /-- **The soundness of the validator of counted bodies with object `cases`.** For every profile,
 call table, object-tag layer, shape context, module `P`, generated callee `callee` and body

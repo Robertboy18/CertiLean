@@ -7,6 +7,22 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Inline.LinkedByteTag
 import CertiLean.ToClight.LP64
 
+/-!
+# The byte caller in the pinned LP64 context
+
+This module fixes the lowering context `LP64ClightContext.context` and proves the byte-caller run
+for a lowered function there:
+
+* `lp64Ids`: the identifiers `OriginalImmediateHeader.identifiers` resolves in that context
+  (`lp64Ids_eq`), and `lp64HeaderNames`: they satisfy `HeaderNames`, checked by evaluation;
+* `lp64Layout? fn`: the layout `layout? lp64Ids fn`, kept only when `LocalNames` holds of it
+  (decided by the `Decidable (LocalNames layout)` instance);
+* `lp64_steps`: if `lp64Layout? fn = some caller`, `fn = function caller`, the program definitions
+  have distinct names and contain every entry of `required LP64ClightContext.context lp64Ids`, then
+  for every byte the call of `fn` returns `taggedWord byte.toNat` in 71 silent steps and keeps every
+  existing block. The proof assumes no behavior of an external runtime call.
+-/
+
 namespace CertiLean.EmitC.ByteTagCaller
 
 open CertiLean.CompCert.V318 Concrete ClightSemantics
@@ -15,11 +31,16 @@ open CertiLean.CompCert.V318 Concrete ClightSemantics
 def lp64Ids : OriginalImmediateHeader.Identifiers :=
   ((OriginalImmediateHeader.identifiers LP64ClightContext.context).toOption).get (by decide +kernel)
 
+/-- `OriginalImmediateHeader.identifiers` succeeds in `LP64ClightContext.context` with `lp64Ids`. -/
 theorem lp64Ids_eq : OriginalImmediateHeader.identifiers LP64ClightContext.context = .ok lp64Ids := rfl
 
+/-- The LP64 identifiers satisfy `HeaderNames`: a 64-bit target, the `lean_object` type, the shared
+projection and `lean_is_scalar` identifiers, and an object parameter `o` distinct from the identifiers
+of `lean_is_scalar`, `lean_unbox`, `lean_obj_tag` and `lean_box` and from four call temporaries. -/
 theorem lp64HeaderNames : HeaderNames LP64ClightContext.context lp64Ids :=
   ⟨rfl, rfl, rfl, rfl, by decide +kernel⟩
 
+/-- `LocalNames layout` is decidable: it is the conjunction of its four list conditions. -/
 instance (layout : Layout) : Decidable (LocalNames layout) :=
   let locals := [layout.parameter, layout.saved, layout.result]
   decidable_of_iff (locals.Nodup ∧ layout.box ∉ locals ∧ layout.tag ∉ locals ∧ layout.dec ∉ locals)

@@ -2,7 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Closing.Pack.World
-import CertiLean.Tactic.Certify.ArrayPersistent.EmptyImage
+import CertiLean.Tactic.Certify.ArrayPersistent.PushWorld
+import CertiLean.Tactic.Certify.ArrayPersistent.StaticEmpty
 
 /-! Construct the initial source heap from the program's static globals. -/
 
@@ -36,24 +37,27 @@ theorem view_valid (empty a : SourceAddress) : (view empty a).Valid CertiLean.Ru
 def ids (names : List (Name × String)) : Pointers :=
   names.map fun e => (e.1, LP64ClightContext.sourceIdentifier e.2)
 
-/-- Load the initial world with one checked empty array. No heap, array
-readback or caller-warm assumptions are needed. -/
+/-- Load the initial world, with a checked empty array at the root `empty` when there is one.
+No heap, array readback or caller-warm assumptions are needed. -/
 theorem boot (input : Input) (names : List (Name × String)) (cells : Cells)
-    (array : Name) (symbol : String) (fuel : Nat)
-    (key : (array, symbol) ∈ names)
+    (empty : Option (Name × String)) (fuel : Nat)
+    (key : (empty.all fun e => names.contains e) = true)
     (read : input.groundReadCheck names = true)
     (apart : input.cellsApartCheck names cells = true)
     (checked : ∀ e ∈ names, (ToClight.pointerGroundValue? input.programCertificate.surfaceUnit.items
       fuel e.2).isSome = true)
-    (empty : emptyPointer input.programCertificate.surfaceUnit.items symbol = true) :
+    (valid : (empty.all fun e =>
+      emptyPointer input.programCertificate.surfaceUnit.items e.2) = true) :
     ∃ address reserved initial w s,
       World input.program (ids names) cells address reserved initial w s initial ∧
-      Image w s initial (address array) 0 [] := by
+      ∀ e ∈ empty, Image w s initial (address e.1) 0 [] := by
   obtain ⟨m, initialized, reserved, w, address, pool⟩ :=
     input.staticPool names cells fuel read apart checked
-  let s := GroundStatics.initialSourceOf w.sourceNext (view (address array))
+  -- Without an empty array, `view` is taken at the allocation bound and every root is opaque.
+  let center := (empty.map fun e => address e.1).getD w.sourceNext
+  let s := GroundStatics.initialSourceOf w.sourceNext (view center)
   -- The initial source heap has exactly the addresses below the allocation bound.
-  have present : ∀ a o, s.heap a = some o → a < w.sourceNext ∧ o = view (address array) a := by
+  have present : ∀ a o, s.heap a = some o → a < w.sourceNext ∧ o = view center a := by
     intro a o h
     by_cases below : a < w.sourceNext
     · exact ⟨below, Option.some.inj (h.symm.trans (GroundStatics.initialSourceOf_heap below))⟩
@@ -83,14 +87,20 @@ theorem boot (input : Input) (names : List (Name × String)) (cells : Cells)
   · intro p h
     obtain ⟨_, _, _, below, _⟩ := pool.placed p h
     exact ⟨_, GroundStatics.initialSourceOf_heap below⟩
-  · have found : (array, LP64ClightContext.sourceIdentifier symbol) ∈ ids names :=
-      List.mem_map_of_mem (f := fun e : Name × String => (e.1, LP64ClightContext.sourceIdentifier e.2)) key
+  · intro e mem
+    have at_center : center = address e.1 := by
+      simp only [center, Option.mem_def.mp mem, Option.map_some, Option.getD_some]
+    have found : (e.1, LP64ClightContext.sourceIdentifier e.2) ∈ ids names :=
+      List.mem_map_of_mem
+        (f := fun e : Name × String => (e.1, LP64ClightContext.sourceIdentifier e.2))
+        (List.contains_iff_mem.mp ((Option.all_eq_true _ _).mp key e mem))
     obtain ⟨_, sym, _, below, load⟩ := pool.placed _ found
-    have arr := emptyPointer_readable input.programCertificate initialized empty sym load
+    have arr := emptyPointer_readable input.programCertificate initialized
+      ((Option.all_eq_true _ _).mp valid e mem) sym load
     refine ⟨?_, (fun _ h => nomatch h), [], arr, rfl, fun i hi => absurd hi (Nat.not_lt_zero _)⟩
-    have eq := GroundStatics.initialSourceOf_heap (objects := view (address array))
-      (address := address array) below
-    simp only [view, ↓reduceIte] at eq
-    exact eq
+    have eq : s.heap (address e.1) = some (view center (address e.1)) :=
+      GroundStatics.initialSourceOf_heap (objects := view center) (address := address e.1) below
+    rw [eq, at_center]
+    simp only [view, ↓reduceIte]
 
 end CertiLean.EndToEnd.Closing.Pack

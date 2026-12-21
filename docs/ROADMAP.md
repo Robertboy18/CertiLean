@@ -81,6 +81,21 @@ single class can cover several calls.
 - **Arithmetic and other externs.** `NatArith.lean` and `IntArith.lean` now certify `mulOf` on naturals and
   `negOf` on integers under runtime contracts. Extend the coverage of external calls and prove the
   remaining runtime contracts. Check the scope reported for callers that combine arithmetic with once reads.
+  The contract route at the reads of the `Array` table takes every registry extern (comparisons and the
+  `ofNat`, `ofInt` and `ofBitVec` conversions) and the header rows together with the table
+  ([ContractArrayTable](../tests/CertiLeanTest/Certify/ContractArrayTable.lean)). The table also takes the
+  comparisons of string slices (`memcmpStr`, `memcmpStrLt` and `memcmpStrCompare`, at the contracts of
+  `lean_string_memcmp` and its siblings) and the opaque externs `String.Internal.length`, `.get`, `.next`,
+  `.atEnd`, `.getUTF8Byte` and `.extract`, which share the C functions and the steps of `String.length`,
+  `String.Pos.Raw.get`, `String.Pos.Raw.next`, `String.Pos.Raw.atEnd`, `String.getUTF8Byte` and
+  `String.Pos.Raw.extract` ([StringCall](../tests/CertiLeanTest/Certify/StringCall.lean)). Still open, each a
+  table step or a mixed route rather than a new trust item: rows with a contract but no table step
+  (`String.append` and `ByteArray.push`, whose in-place branch needs the capacity of the C object, which the
+  string and byte-array ties do not relate to the source state; `String.Pos.Raw.set`, whose in-place branch
+  writes the bytes of the string, which the string tie of the route gives no permission to write), the
+  byte-array reads with the registry comparisons (`ByteArray.isEmpty`), and the `Int` arithmetic with the
+  `Array` table (`Thunk.get` with `Int.add`). *Done when* the pinned rejection of `forcedPlus` in that test
+  certifies.
 - **Owned reads and releases.** The [read checker](../CertiLean/Runtime/Contract/CountedReadDrops.lean)
   tracks the references needed by the remaining releases. Mutually exclusive branches
   can share a reference. Two releases on the same path each need one. Once a path has
@@ -98,17 +113,16 @@ single class can cover several calls.
   reach relation accept saturated objects, so the increment lemmas take no room. A decrement
   of a saturated object takes the cold path of `lean_dec_ref` and leaves memory unchanged
   ([`exists_decRefColdExecution_of_certificate`](../CertiLean/Simulation/Concrete/Heap/CountedDecCascade.lean)).
-  The [closure route](../CertiLean/EndToEnd/Closing/ClosureTailsHeader.lean) runs at room 0.
-  An increment keeps the counts in range at room 0 (`CountsFit.incrementZero`), so does every
-  application (`ApplicationsKeepRoom.zero`), and every state related to C memory has them
-  in range (`CountsFit.of_countsReady`). So its claims state neither
-  `SelfTailCallsFrom (HeapCountsFit k)` nor `ApplicationsKeepCounts`. These two premises do
-  not hold for all programs. `SelfTailCallsFrom (HeapCountsFit k)` ranges over every entry
-  heap, including one that holds an unrelated object whose count has less than `k` of room,
-  so it fails for every body whose self call is reachable. `ApplicationsKeepCounts` fails for
-  closures that add a reference to an existing object, such as `fun x => (x, x)`. The
-  [accumulator proof](../CertiLean/EndToEnd/Closing/ClosureAccumulator.lean) still states both,
-  because its source loop reserves room for the increments of an iteration.
+  The [closure route](../CertiLean/EndToEnd/Closing/ClosureTailsHeader.lean) only needs the
+  counts in their range. An increment keeps them in range (`CountsFit.incrementZero`), and
+  every state related to C memory has them in range (`CountsFit.of_countsReady`), so the
+  closure body certificates carry no room. Neither the closure claims nor the
+  [accumulator proof](../CertiLean/EndToEnd/Closing/ClosureAccumulator.lean) assume that every
+  self tail call starts from counts with room for `k` increments, or that closure applications
+  raise no count (`ApplicationsKeepCounts`). Neither premise holds for all programs. The first
+  ranges over every entry heap, including one that holds an unrelated object whose count has
+  less than `k` of room, so it fails for every body whose self call is reachable. The second
+  fails for closures that add a reference to an existing object, such as `fun x => (x, x)`.
 - **Recursive calls and closures.** `LineModuleWord.lean` now certifies `pickSome` via `CoveredEntryRefines`.
   [The wrapper route](../CertiLean/Tactic/Certify/ClosureForward.lean) checks the emitted
   call and return using the recursive helper's proof. It handles scalar switches in tree
@@ -200,10 +214,8 @@ single class can cover several calls.
   heaps. [Forwarding wrappers](../CertiLean/EndToEnd/Closing/ClosureForwardRoots.lean) derive
   ownership and count bounds from the forwarded roots in a reached heap. The recursive
   [spine](../CertiLean/EndToEnd/Closing/ClosureRootsReached.lean) follows only the selected fields.
-  For loops with a callback before every recursive call, the
-  [restart check](../CertiLean/EndToEnd/Closing/ClosureRestartRoom.lean) derives
-  `SelfTailCallsFrom (HeapCountsFit k)` from a postcondition of the callbacks
-  (`SelfTailCallsFrom.of_applicationRoom`). The closure route at room 0 does not need it.
+  Loops with self tail calls, on the closure and the accumulator routes, take their count bounds at room 0 from
+  the C relation, so they ask no premise on the heaps of their restarts.
 - **Residual holes by tactic.** When the validator search leaves holes, `certilean f by tac` can close them. A
   first test with a nonempty hole list closed this way would be nice.
 - **Mutual inductive types.** Copy whole mutual blocks into the certifying environment, so functions over mutual types

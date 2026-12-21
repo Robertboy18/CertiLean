@@ -376,6 +376,8 @@ inductive FunctionEntry2
       FunctionEntry2 model allocator function arguments initialMemory
         locals temps finalMemory
 
+/-- `FunctionEntry1 model allocator` (parameters stored in memory locals) as a function-entry relation
+(`FunctionEntry`), for the argument `functionEntry` of `Step`. -/
 def functionEntry1
     (model : Model)
     (allocator : LocalAllocator model) :

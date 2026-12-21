@@ -7,6 +7,7 @@ import CertiLean.Runtime.Contract.StringByte
 import CertiLean.Runtime.Contract.StringByteSize
 import CertiLean.Runtime.Contract.StringDecEq
 import CertiLean.Runtime.Contract.StringGet
+import CertiLean.Runtime.Contract.StringMemcmp
 import CertiLean.Runtime.Contract.StringPosition
 import CertiLean.Runtime.Contract.Route
 import CertiLean.Simulation.Concrete.Call.External
@@ -53,6 +54,15 @@ UTF-8 bytes followed by the terminator are `bytes`. It is the invariant `good` o
   at every invariant `good` of the world that gives the string tie: the call returns the C
   `uint8_t` 1 when the two strings are equal and 0 otherwise, in the same memory and the same
   world.
+* `memcmpExternal_callRunAt`: **the external call step of a comparison of string slices.** At
+  every runtime that includes the contract `Contract.stringMemcmpEntry symbol code`, every source
+  call on two string objects of `text` and `text'`, tagged positions `i`, `j` and a tagged length
+  `n` below `2 ^ 63` whose slices fit in the strings, which keeps the state and returns the
+  `UInt8` `sourceCode` of `memcmpStrCompare text text' ⟨i⟩ ⟨j⟩ n`, has an `ExternalCallRunAt
+  good` of `symbol` at every invariant `good` of the world that gives the string tie, when `code`
+  is `sourceCode` as a `uint32_t`: the call returns that code, in the same memory and the same
+  world (the steps of `memcmpStr`, `memcmpStrLt` and `memcmpStrCompare`,
+  `Source.Model.ArrayOp.MemcmpStep`).
 * `stringReadExternal_callRunAt`: **the external call step of a read of a string.** At every
   runtime that includes the contract `Contract.stringReadEntry symbol resultType read` of a read
   of a string at a position, every source call on a string object of `text` and a tagged position
@@ -477,6 +487,91 @@ theorem decEqExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.In
     ⟨_, _, text, text', rfl, holds, holds', rfl, rfl⟩), BlockAllocation.Extends.refl allocation,
     Memory.State.PreservesReservedBlocks.refl _ _, relation, tie, ⟨?_, trivial⟩, typed⟩
   rw [value]
+  exact .uint8 _
+
+/-- **The external call step of a comparison of string slices.** At every runtime that includes
+the contract `Contract.stringMemcmpEntry symbol code` (`ContractLayer.IncludesOf`;
+`Contract.stringMemcmpEqEntry`, `Contract.stringMemcmpLtEntry` and
+`Contract.stringMemcmpCompareEntry` for `memcmpStr`, `memcmpStrLt` and `memcmpStrCompare`), every
+source call on two string objects of the heap whose bytes are those of `text` and `text'`
+(`encoded`, `encoded'`), tagged positions `i`, `j` and a tagged length `n` below `2 ^ 63` whose
+slices fit in the strings (`left`, `right`), which keeps the state and returns the `UInt8`
+`sourceCode` of `memcmpStrCompare text text' ⟨i⟩ ⟨j⟩ n` (with `resultTyped` of it), has an
+`ExternalCallRunAt good` of `symbol`, at every list of parameter types and every invariant `good`
+of the world that gives the string tie (`strings`), when `code` is `sourceCode` as a `uint32_t`
+(`codes`): the call returns the code of the `compare` of the two byte slices, which is that of
+`memcmpStrCompare` (`memcmpStrCompare_eq_compare`), in the same memory and the same world. -/
+theorem memcmpExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (strings : ∀ {allocation state memory}, good allocation state memory →
+      StringTie allocation state memory)
+    {symbol : String} {code : Ordering → UInt32} {sourceCode : Ordering → UInt8}
+    (codes : ∀ o, (sourceCode o).toUInt32 = code o)
+    (includes : ContractLayer.IncludesOf [Contract.stringMemcmpEntry symbol code] runtime ghost)
+    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
+    {state : CertiLean.Runtime.State} {a b : CertiLean.Runtime.Address}
+    {o o' : CertiLean.Runtime.HeapObject} {size capacity length size' capacity' length' : Nat}
+    {bytes bytes' : List UInt8} {text text' : String} {i j n : Nat}
+    (found : state.heap a = some o) (payload : o.payload = .string size capacity length bytes)
+    (found' : state.heap b = some o')
+    (payload' : o'.payload = .string size' capacity' length' bytes')
+    (encoded : CertiLean.Runtime.stringRuntimeBytes text = bytes)
+    (encoded' : CertiLean.Runtime.stringRuntimeBytes text' = bytes')
+    (smallLeft : i < Source.Model.bound) (smallRight : j < Source.Model.bound)
+    (smallLength : n < Source.Model.bound)
+    (left : (⟨i⟩ : String.Pos.Raw).increaseBy n ≤ text.rawEndPos)
+    (right : (⟨j⟩ : String.Pos.Raw).increaseBy n ≤ text'.rawEndPos)
+    (typed : resultTyped (.scalar (.uint8 (sourceCode
+      (String.Slice.Pattern.Internal.memcmpStrCompare text text' ⟨i⟩ ⟨j⟩ n left right))))) :
+    ExternalCallRunAt good program runtime projectionIds
+      (Contract.stringMemcmpEntry symbol code).external parameterTypes resultTyped
+      [.heap a, .heap b, .tagged i, .tagged j, .tagged n] state state
+      (.scalar (.uint8 (sourceCode
+        (String.Slice.Pattern.Internal.memcmpStrCompare text text' ⟨i⟩ ⟨j⟩ n left right)))) := by
+  intro reserved allocation memory argumentValues relation tie _reservedValid related _casted
+  obtain ⟨target, target', wordI, wordJ, wordN, rfl, pointer, pointer', boxedI, boxedJ, boxedN⟩ :
+      ∃ target target' wordI wordJ wordN,
+        argumentValues = [target, target', wordI, wordJ, wordN] ∧
+          allocation.ValueRelation (.heap a) target ∧
+          allocation.ValueRelation (.heap b) target' ∧
+          allocation.ValueRelation (.tagged i) wordI ∧
+          allocation.ValueRelation (.tagged j) wordJ ∧
+          allocation.ValueRelation (.tagged n) wordN := by
+    cases related with
+    | cons first rest =>
+        cases rest with
+        | cons second rest =>
+            cases rest with
+            | cons third rest =>
+                cases rest with
+                | cons fourth rest =>
+                    cases rest with
+                    | cons fifth rest =>
+                        cases rest
+                        exact ⟨_, _, _, _, _, rfl, first, second, third, fourth, fifth⟩
+  obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
+  obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer'
+  have unboxed : ∀ {k : Nat} {word : Value}, allocation.ValueRelation (.tagged k) word →
+      word = .long (taggedWord k) := fun boxed => by
+    obtain ⟨representation, -⟩ := boxed
+    cases representation with
+    | tagged _ _ => rfl
+  obtain rfl := unboxed boxedI
+  obtain rfl := unboxed boxedJ
+  obtain rfl := unboxed boxedN
+  obtain ⟨text₁, encoded₁, holds⟩ := strings tie a o size capacity length bytes found payload
+  obtain rfl : text = text₁ :=
+    CertiLean.Runtime.stringRuntimeBytes_inj.mp (encoded.trans encoded₁.symm)
+  obtain ⟨text₂, encoded₂, holds'⟩ :=
+    strings tie b o' size' capacity' length' bytes' found' payload'
+  obtain rfl : text' = text₂ :=
+    CertiLean.Runtime.stringRuntimeBytes_inj.mp (encoded'.trans encoded₂.symm)
+  refine ⟨_, _, memory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
+    ⟨_, _, text, text', i, j, n, rfl, holds, holds', smallLeft, smallRight, smallLength, left,
+      right, rfl, rfl⟩), BlockAllocation.Extends.refl allocation,
+    Memory.State.PreservesReservedBlocks.refl _ _, relation, tie, ⟨?_, trivial⟩, typed⟩
+  rw [← codes, String.Slice.Pattern.Internal.memcmpStrCompare_eq_compare]
   exact .uint8 _
 
 /-- **The external call step of a position operation on strings.** Every source call on a string

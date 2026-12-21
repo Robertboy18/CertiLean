@@ -25,7 +25,6 @@ gives it.
   local whose name neither the holder nor a masked local has, which keep them.
   `HolderScalarReads.ofReads`: every `HolderReads` is one with no scalar read, and
   `HolderReads.not_sproj`: its `let`s read no scalar field.
-  `HolderScalarReads.ne_nil`: reads that change the masked locals are not empty.
 * `ResetPositions.write_scalar_holder`: a scalar read of the holder, at its field count
   (`HolderFields`), gives the field positions with no masked local.
 * `LocatedEntryRelation.countedHolderScalarReadsRecursiveWith`: such reads extend a counted
@@ -136,17 +135,6 @@ example (x : FVarId) (declaration : LetDecl .impure)
     HolderScalarReads x [declaration] [] [] [] [] [] [] :=
   .scalar valueShape typed (Nat.zero_mod _) (by decide) ⟨fresh, fun _ member => nomatch member⟩
     .nil
-
-/-- Reads that end at other masked locals than they start from are not empty, for every holder,
-list of `let`s, pairs, locals and indices: no read keeps the masked locals. -/
-theorem HolderScalarReads.ne_nil {x : FVarId} {lets : List (LetDecl .impure)}
-    {released released' : List (FVarId × Nat)} {masked masked' : List FVarId}
-    {indices indices' : List Nat}
-    (reads : HolderScalarReads x lets released masked indices released' masked' indices')
-    (grown : masked' ≠ masked) : lets ≠ [] := by
-  rintro rfl
-  cases reads
-  exact grown rfl
 
 /-- **A scalar read of the holder.** When every object that `x` reads has `count` object fields and
 the positions of `pairs` are, up to order, those of `count` fields, a scalar read
@@ -310,7 +298,7 @@ locals, indices, count, fact, headroom and `extra`, under the premises of
 positions (`ResetPositions.write_holder` for an object read, `ResetPositions.write_scalar_holder`
 for a scalar read), and the reads after it are
 `LocatedEntryRelation.countedHolderScalarReadsRecursiveWith`. Reads that read an object field are
-not empty (`HolderScalarReads.ne_nil`).
+not empty.
 -/
 theorem LocatedEntryRelation.countedHolderFieldsScalarReadsRecursiveWith
     {x : FVarId} {lets : List (LetDecl .impure)} {next : Code .impure}

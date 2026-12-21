@@ -39,7 +39,7 @@ and what is known about its value.
 
 `isShared` is accepted only inside the two shapes below, and nowhere else (`Rule.isSharedShape`).
 They are modelled on the expansion `ExpandResetReuse` emits, and the conditions listed here are
-exactly what `check` tests; correct 4.35 output outside them is rejected (see the end of this
+exactly what `check` tests; correct 4.37 output outside them is rejected (see the end of this
 docstring). The *`isShared` switch* is a join point followed by exactly this code:
 
 ```
@@ -210,10 +210,10 @@ projection of the origin `x` itself.
   they are never freed twice or used after they are freed.
 * The scalar slots of `info` that the slow arm of a reuse switch does not store are not checked
   to be stored (after the `reusejp`) before they are read: there the fast arm keeps the
-  origin's value and the slow arm has the fresh cell's. Lean 4.35 stores every scalar field
+  origin's value and the slow arm has the fresh cell's. Lean 4.37 stores every scalar field
   after an allocation.
-* Correct 4.35 output is rejected when the constructor of the reused cell is known only from
-  its type: a structure, which the 4.35 output does not match with a `cases` (`simpCase` runs
+* Correct 4.37 output is rejected when the constructor of the reused cell is known only from
+  its type: a structure, which the 4.37 output does not match with a `cases` (`simpCase` runs
   after `insertResetReuse` and removes a `cases` with one reachable alternative), or the result
   of a call or of a projection. A reuse switch on such an origin fails with
   `Rule.reuseCtorUnknown`, with or without `setTag`: impure LCNF erases the types (`obj`,

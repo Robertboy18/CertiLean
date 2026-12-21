@@ -14,7 +14,7 @@ boxing primitives: a `USize` occupies the machine-word region, any other scalar 
 in native order. `HeapObject.initialBoxedScalar_valid` shows that it is valid for
 `RuntimeLimits.lean64`.
 
-`BoxEvaluation` is the boxing step of Lean 4.35, selected by type: `UInt8`, `UInt16` and
+`BoxEvaluation` is the boxing step of Lean 4.37, selected by type: `UInt8`, `UInt16` and
 `UInt32` become tagged immediates, while `UInt64`, `USize`, `Float` and `Float32` allocate
 one such object. `UnboxEvaluation` reads the scalar back from a tagged immediate or from a
 tag-zero object with the matching payload, and leaves the state unchanged. The theorems
@@ -65,6 +65,7 @@ def HeapObject.initialBoxedScalar
         .constructor [] []
           (boxedScalarBytes byteOrder scalar)
 
+/-- For any byte order and scalar, the boxed-scalar object is valid for `RuntimeLimits.lean64`. -/
 theorem HeapObject.initialBoxedScalar_valid
     (byteOrder : ByteOrder) (scalar : Scalar) :
     (HeapObject.initialBoxedScalar byteOrder scalar).Valid
@@ -75,7 +76,7 @@ theorem HeapObject.initialBoxedScalar_valid
       allObjectValues, RuntimeLimits.lean64]
 
 /--
-Lean 4.35 boxing behavior on the supported 64-bit runtime.
+Lean 4.37 boxing behavior on the supported 64-bit runtime.
 
 `UInt8`, `UInt16`, and `UInt32` use tagged immediates. The other scalar types
 allocate one tag-zero constructor object.
@@ -166,6 +167,10 @@ inductive UnboxEvaluation (byteOrder : ByteOrder) :
       UnboxEvaluation byteOrder ImpureType.float32
         (.heap address) state state (.scalar (.float32Bits bits))
 
+/--
+Boxing is defined on every scalar at its own type: from any state, `BoxEvaluation` relates
+`.scalar scalar` at `scalar.impureType` to some final state and result.
+-/
 theorem BoxEvaluation.total
     (byteOrder : ByteOrder) (scalar : Scalar) (state : State) :
     ∃ state' result,
@@ -204,6 +209,7 @@ theorem BoxEvaluation.total
             HeapObject.initialBoxedScalar byteOrder (.float32Bits bits)).2,
           .float32⟩
 
+/-- A boxing step keeps a state well formed for `RuntimeLimits.lean64`. -/
 theorem BoxEvaluation.preserves_wellFormed
     (hbox : BoxEvaluation byteOrder type input state state' result)
     (hstate : state.WellFormed RuntimeLimits.lean64) :
@@ -241,6 +247,7 @@ theorem BoxEvaluation.preserves_heap
       rw [State.allocate_preserves_lookup state _ address hne]
       exact hlookup
 
+/-- Unboxing leaves the state unchanged. -/
 theorem UnboxEvaluation.preservesState
     (hunbox :
       UnboxEvaluation byteOrder type input state state' result) :
@@ -458,6 +465,7 @@ def Primitives.withConcreteBoxing (primitives : Primitives) : Primitives :=
     box := BoxEvaluation primitives.byteOrder
     unbox := UnboxEvaluation primitives.byteOrder }
 
+/-- `primitives.withConcreteBoxing` satisfies `BoxingRefinement`. -/
 theorem withConcreteBoxing_refines (primitives : Primitives) :
     BoxingRefinement primitives.withConcreteBoxing where
   box := by

@@ -73,7 +73,7 @@ callee first, in the order of the calls, as `f.certified.callee.<callee>.compute
 * `pickSubscript`, `lowOrOther` and `wideMask` are bodies of the callee route whose search
   leaves a hole at a call (of `lowSubscript`, or of `wideMask._redArg`, the body without the
   unused parameter, with two join points): they go on to the call route
-  (`Tactic.Certify.certifyRecordedCostingWith`), which certifies them, and their totals are
+  (`Tactic.Certify.certifyRecordedCostingWithRoots`), which certifies them, and their totals are
   level (3);
 * the call route does not take `byteRest`, which calls `subscriptAlnum` at
   `Char.ofUInt8 c.toUInt8`; after it, the joined module route with `byteRest` of the line route

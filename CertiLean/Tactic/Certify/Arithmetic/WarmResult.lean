@@ -6,6 +6,24 @@ import CertiLean.Source.Claim.FixedCall
 import CertiLean.Runtime.Contract.TablesCellInitial
 import CertiLean.Source.Claim.ImmediateCall
 
+/-!
+# Warm runs of the `Int` scaling wrappers
+
+The Clight claim of a root that computes `op x c` (`Scale.Op`: `Int.mul`, `Int.tdiv` or `Int.ediv`)
+with a constant `c`, `0 < c` and `IntSmall c`, read from an initialized once cell.
+`Scale.FromInitialized` packs the facts shared by the two claims of the route: the bounds on `c`,
+the source equation `f x = op.apply x c`, the initializers of the cells (`Closing.CellsInitialized`)
+and one memory, chosen before any input, with the next block of the initial memory, agreeing with
+it outside the once cells and holding the cells warm (`OnceStatics.Warm`). `Scale.WarmReturns`
+states that in that memory, at the contract runtime over `base`, each input `x` in
+`op.inputs c` has a Clight run of `fn` at the stop continuation that returns the tagged word of
+`f x` (`ReturnsCorrectly`: other outcomes and divergence are not excluded). `Scale.run` proves it
+from `ContractOnceClosedCellRuns`, the bounds on `c`, the equation `f x = op.apply x c`, a source
+run of the body with warm reads (`Scale.SourceRun`) and the typing and cast premises of the
+parameters; `Scale.readTag` reads a tagged value from a warm
+cell and `Scale.argument` relates an input to its word.
+-/
+
 namespace CertiLean.Tactic.Certify.Scale
 open Lean Lean.Compiler.LCNF
 open CertiLean.Source.Claim

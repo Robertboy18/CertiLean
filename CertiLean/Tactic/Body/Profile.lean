@@ -17,10 +17,10 @@ The profiles of the body validator (`BodyProfile`) built from the concrete model
 checked program and every table of global arities:
 
 * `BodyProfile.withLP64Header profile`: `profile` with the header certificates of the Clight1
-  slice of Lean 4.35's `lean.h` linked under the LP64 configuration (`Config.lp64Facts.header`)
+  slice of Lean 4.37's `lean.h` linked under the LP64 configuration (`Config.lp64Facts.header`)
   and the routes of its scalar setters, for every program, runtime and primitives; a body gives
   the runtime and primitive facts it has.
-* `BodyProfile.dispatcher program globals`: the Clight1 slice of Lean 4.35's `lean.h` linked under
+* `BodyProfile.dispatcher program globals`: the Clight1 slice of Lean 4.37's `lean.h` linked under
   the LP64 configuration (`Config.lp64Facts.header`), the runtime of the closed theorems
   (`EndToEnd.dispatcher program`, at its projection identifiers `EndToEnd.dispatcherIds`) and the
   primitives of the top half with the partial applications at the arities `globals`

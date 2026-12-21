@@ -1270,7 +1270,7 @@ open CertiLean.EmitC.InitializationSimulation
 open CertiLean.EmitC.InitializationRemainderExecution
 
 /--
-The runtime initializer Lean 4.35 selects for a module, `lean_initialize` or
+The runtime initializer Lean 4.37 selects for a module, `lean_initialize` or
 `lean_initialize_runtime_module`, is a rule of the generated-main layer.
 -/
 theorem call_runtimeInitialization

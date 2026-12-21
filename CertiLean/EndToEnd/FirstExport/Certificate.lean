@@ -16,8 +16,9 @@ recorded in `EndToEnd.FirstExport.Source`:
 * the function-section, file-envelope, and translation-unit certificates for
   `output`, the C file the real emitter produces for the module; `output`,
   `functionSection`, `initializationText`, `resolved` and `runtime` are added by
-  `certilean_certificate`, and `#guard` checks that the transparent emitter on
-  `recording` returns `output`;
+  `certilean_certificate`, and the kernel checks that the transparent emitter on
+  `recording` produces `functionSection` and `initializationText` (`emit_eq`,
+  `initializationText_eq`);
 * the runtime header `DropExport.header` (`DataRuntimeHeaderClight.lp64Header`), which
   supplies the pinned Clight1 bodies of `lean_dec_ref` and the helpers it
   calls (`DropExport.releaseHeader`), with its external declarations of the
@@ -36,8 +37,8 @@ recorded in `EndToEnd.FirstExport.Source`:
 
 Each computation is evaluated by the kernel (`decide +kernel` or `kernel_rfl`),
 and the `ofChecks` constructors of `EndToEnd.Evaluation.Certificates` build the
-certificates from these checks; no proof runs an emitter (the `#guard` on
-`recording` runs the transparent emitter outside any proof).
+certificates from these checks; no proof runs Lean's compiler or emitter (`check_bridge recording`
+in `EndToEnd.FirstExport.Source` runs them outside any proof).
 -/
 
 namespace CertiLean.EndToEnd.FirstExport

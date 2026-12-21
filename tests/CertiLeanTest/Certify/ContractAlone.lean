@@ -31,7 +31,7 @@ whose `let`s pass `countedBigLetsModule` at `bigResultNames`. `isEmptyRange`, a 
 result of `Nat.sub` that it releases, is another.
 
 `isAscii` and the derived `DecidableEq` of an enumeration release `Nat` temporaries too, but the
-route selection (`Verdict.routeFlags`) gives them to other routes, which keep them: `isAscii` to
+route selection (`Verdict.routeFlagsWithRoots`) gives them to other routes, which keep them: `isAscii` to
 the covered contract route (`EndToEnd.CoveredContractCallRefines`), the instance to the call route
 at the dispatcher with its level-(3) claim (`computes`).
 

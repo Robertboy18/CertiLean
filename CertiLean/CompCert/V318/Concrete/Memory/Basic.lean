@@ -61,12 +61,14 @@ def Permission.implies
     Bool :=
   requested.rank ≤ actual.rank
 
+/-- Every permission implies itself. -/
 @[simp]
 theorem Permission.implies_refl
     (permission : Permission) :
     permission.implies permission = true := by
   cases permission <;> decide
 
+/-- `freeable` implies every permission. -/
 @[simp]
 theorem Permission.freeable_implies
     (permission : Permission) :
@@ -135,6 +137,7 @@ inductive Quantity where
   | q64
   deriving Repr, DecidableEq
 
+/-- The byte width of a quantity: 4 for `q32`, 8 for `q64`. -/
 def Quantity.size : Quantity → Nat
   | .q32 => 4
   | .q64 => 8
@@ -158,6 +161,7 @@ def natOfBytes : List UInt8 → Nat
   | byte :: bytes =>
       byte.toNat + 256 * natOfBytes bytes
 
+/-- `bytesOfNat count value` has `count` bytes. -/
 @[simp]
 theorem bytesOfNat_length
     (count value : Nat) :
@@ -193,12 +197,17 @@ def injectValueRec
       .fragment value quantity count ::
         injectValueRec value quantity count
 
+/--
+The fragment cells of an opaque value: `quantity.size` fragments of `value`, with indices
+descending from `quantity.size - 1` to 0.
+-/
 def injectValue
     (quantity : Quantity)
     (value : Value) :
     List MemValue :=
   injectValueRec value quantity quantity.size
 
+/-- `injectValueRec value quantity count` has `count` cells. -/
 @[simp]
 theorem injectValueRec_length
     (value : Value)
@@ -212,6 +221,7 @@ theorem injectValueRec_length
       simp only [injectValueRec, List.length_cons,
         inductionHypothesis]
 
+/-- `injectValue quantity value` has `quantity.size` cells. -/
 @[simp]
 theorem injectValue_length
     (quantity : Quantity)
@@ -232,6 +242,7 @@ def projectValue
         .undefined
   | _ => .undefined
 
+/-- A sequence of `count` undefined cells. -/
 def undefinedCells (count : Nat) : List MemValue :=
   List.replicate count .undefined
 
@@ -345,6 +356,7 @@ def decode
       | _ =>
           .undefined
 
+/-- `encode chunk value` has `chunkSize chunk` cells, for every chunk and value. -/
 @[simp]
 theorem encode_length
     (chunk : Clight.MemoryChunk)
@@ -369,6 +381,7 @@ namespace CertiLean.CompCert.V318.Concrete.Memory
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
+/-- Concrete bytes lifted to cells by `injectBytes` project back to the same bytes. -/
 @[simp]
 theorem projectBytes_injectBytes
     (bytes : List UInt8) :
@@ -405,6 +418,7 @@ theorem natOfBytes_bytesOfNat
         (Nat.mod_mul
           (a := 256) (b := 256 ^ count) (x := value)).symm
 
+/-- For `value < 256 ^ count`, the `count` little-endian bytes of `value` reconstruct `value`. -/
 theorem natOfBytes_bytesOfNat_of_lt
     (count value : Nat)
     (fits : value < 256 ^ count) :
@@ -412,6 +426,7 @@ theorem natOfBytes_bytesOfNat_of_lt
   rw [natOfBytes_bytesOfNat]
   exact Nat.mod_eq_of_lt fits
 
+/-- The four little-endian bytes of a `UInt32` reconstruct its value. -/
 @[simp]
 theorem natOfBytes_bytesOfUInt32
     (value : UInt32) :
@@ -419,6 +434,7 @@ theorem natOfBytes_bytesOfUInt32
   apply natOfBytes_bytesOfNat_of_lt
   exact value.toNat_lt
 
+/-- The eight little-endian bytes of a `UInt64` reconstruct its value. -/
 @[simp]
 theorem natOfBytes_bytesOfUInt64
     (value : UInt64) :
@@ -426,6 +442,7 @@ theorem natOfBytes_bytesOfUInt64
   apply natOfBytes_bytesOfNat_of_lt
   exact value.toNat_lt
 
+/-- `projectValue` recovers `value` from its fragment sequence `injectValue quantity value`. -/
 @[simp]
 theorem projectValue_injectValue
     (quantity : Quantity)
@@ -434,6 +451,10 @@ theorem projectValue_injectValue
   cases quantity <;>
     simp [projectValue, injectValue, injectValueRec, Quantity.size]
 
+/--
+A fragment sequence holds no concrete bytes: `projectBytes` of `injectValue quantity value` is
+`none`.
+-/
 @[simp]
 theorem projectBytes_injectValue
     (quantity : Quantity)
@@ -465,6 +486,7 @@ structure State where
   maximumPermission : Block → Int → Option Permission
   nextBlock : Block
 
+/-- Update a block-indexed map at one block: `block` maps to `value`, every other block as in `map`. -/
 def updateBlock
     {α : Type}
     (map : Block → α)
@@ -474,6 +496,10 @@ def updateBlock
   fun query =>
     if query = block then value else map query
 
+/--
+Update an offset-indexed map at one offset: `offset` maps to `value`, every other offset as in
+`map`.
+-/
 def updateOffset
     {α : Type}
     (map : Int → α)
@@ -805,7 +831,7 @@ def State.malloc (memory : State) (size : Int) : Option State :=
   (memory.allocate (-8) size).1.store .int64 memory.nextBlock (-8)
     (.long (Offset.ofInt size))
 
-/-- Clear current and maximal permission over one block interval. -/
+/-- Remove the permissions of `block` on `[low, high)` from one permission map. -/
 def clearRange
     (map : Block → Int → Option Permission)
     (block : Block)
@@ -821,8 +847,8 @@ def clearRange
 Set both current and maximal permissions over one interval after checking
 that every byte currently has freeable permission.
 
-This is CompCert 3.18 `Mem.drop_perm`; unlike `free`, it preserves the
-contents and replaces permissions with the requested weaker permission.
+This is CompCert 3.18 `Mem.drop_perm`. Like `free` it leaves the contents unchanged; unlike
+`free`, which removes the permissions, it sets them to `permission`.
 -/
 def State.dropPermission
     (memory : State)
@@ -894,6 +920,7 @@ def scalarContext
   validPointer := fun memory block offset =>
     memory.validPointer block offset
 
+/-- `State.allocate` returns the block `memory.nextBlock`. -/
 @[simp]
 theorem allocate_block
     (memory : State)
@@ -938,6 +965,11 @@ def bitfieldValueSignedness
   else
     declared
 
+/--
+Whether a bit field at bit `position` with `width` bits fits its carrier of integer size `size`:
+`0 ≤ position`, `0 < width ≤ bitSizeOfIntSize size`, and
+`position + width ≤ bitAlignmentOfIntSize size`.
+-/
 def bitfieldRangeValid
     (size : Clight.IntSize)
     (position width : Int) :
@@ -1021,6 +1053,10 @@ def dereferenceLocation
             none
       | _ => none
 
+/--
+The overlap condition of an aggregate copy of `size` bytes: the source and destination are in
+different blocks, start at the same offset, or have disjoint byte ranges.
+-/
 def sameOrDisjoint
     (destinationBlock sourceBlock : Block)
     (destinationOffset sourceOffset size : Int) :
@@ -1031,6 +1067,7 @@ def sameOrDisjoint
       sourceOffset + size ≤ destinationOffset ∨
       destinationOffset + size ≤ sourceOffset)
 
+/-- Whether `offset` is a multiple of `alignment`. -/
 def copyAligned
     (alignment offset : Int) :
     Bool :=

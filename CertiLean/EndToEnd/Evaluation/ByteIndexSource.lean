@@ -8,6 +8,17 @@ import CertiLean.EndToEnd.Evaluation.ByteIndex
 import CertiLean.EndToEnd.FramedByteRuns
 import CertiLean.Source.ByteTag
 
+/-! # Source side of the byte-index body
+
+`SourceBody` records the shape of the impure declaration: one `uint8` parameter, a box of it, a
+call of `getObjTagNat` on the boxed value, a decrement of the box and a return of the call result.
+`SourceBody.exec_only` shows that, for primitives satisfying `Source.Model.ByteTagSound`, each
+execution of this body from a state where the parameter holds a byte returns `.tagged byte.toNat`.
+`Prepared.concreteRuns` pairs the source run under the default primitives (with any partial
+application) with the 71-step Clight run of the checked caller, and `Prepared.framedByteRuns`
+builds `FramedByteRuns` with contract `ByteTagSound` and payload `UInt8.toNat`.
+-/
+
 namespace CertiLean.EndToEnd.ByteIndex
 
 open Lean Compiler.LCNF CertiLean.CompCert.V318

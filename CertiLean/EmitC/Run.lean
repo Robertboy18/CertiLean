@@ -152,23 +152,6 @@ structure ResolvedEmitCForDeclsRun
         prepareFinalIOState
 
 /--
-The exact function text produced by the transparent constructor occurs as one
-contiguous slice of the public emitter output.
--/
-structure FunctionSlice
-    (context : Direct.Context)
-    (declaration : Decl .impure)
-    (output : String) where
-  definition : Surface.FunctionDefinition
-  direct_eq :
-    Direct.emitFunctionDefinition context declaration =
-      .ok (some definition)
-  before : String
-  after : String
-  output_eq :
-    output = before ++ definition.render ++ after
-
-/--
 The complete declaration-and-definition section occurs contiguously in the
 public output.
 -/

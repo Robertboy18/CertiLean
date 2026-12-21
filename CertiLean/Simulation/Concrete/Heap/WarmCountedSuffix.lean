@@ -4,6 +4,26 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.DropsOnceModule
+
+/-!
+# The counted simulation of the suffix after a builder call
+
+`CalleeBodyReadyWith.warmCountedSuffix` proves `LocatedRecursiveWith` for a body `code` under the
+closed primitives `(Source.Model.prims.withWarmCells stored).closeCalls P`, at the invariant that
+the heap lies below the next address (`HeapBelowNext`) and that the locals
+`countedDecIds code ++ countedCallIds P code` that hold heap addresses point to big numbers
+(`DropsBig`), with the root-frame result relation at `WithCounts 0 good`. Its premises: `good`
+satisfies `DropsKeeps` and ties an mpz ghost (`ties`); `program.input = certified.program` and
+`callee.baseContext = resolved.context runtimeBoundary`; the names with a stored value are in
+`reads`; `code` passes `ContractLine.checkCountedWith true [] []`, `warmBigLets` and the
+return-type check and is ready (`CalleeBodyReadyWith`); the root memory is warm (`rootWarm`); the
+statics are placed and the once cells filled with the values that the static and once reads
+return, and the values of the cells have their generated types (`valueTyped`); the closed
+primitives keep big numbers (`KeepsBig`); and the calls of `P` through `functions` refine their
+source calls at warm worlds (`length`, `entries`). The calls are resolved in the table of `P`, which need not contain
+the caller. The proof applies `CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops`.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 open Lean Lean.Compiler.LCNF CertiLean
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete

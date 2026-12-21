@@ -30,8 +30,27 @@ C functions. Three attributes register rows, as `@[header_row]` registers a head
 
 `rowExtension` holds the rows of the environment. The term `contract_rows%` elaborates to the list
 of their entries, and `contract_rows% [f₁, …, fₙ]` to the list of the entries of the rows that
-name one of the functions `fᵢ` (as a function or a caller), so a new contract is one attribute
-line next to its entry and the lists of entries that the call steps read are generated.
+name one of the functions `fᵢ` (as a function or a caller). The lists of entries that the call
+steps read are generated this way: `Contract.registry` and `Contract.layerRegistry`
+(Runtime/Contract.lean), `Contract.IntDivExact.callEntries` and
+`Tactic.Certify.ArrayCall.arrayEntries`. A new contract enters such a list with one attribute line
+next to its entry when the term already names its function or a caller; the functions `fᵢ` of
+each term are written by hand. The other lists that name the contracts of a route are still
+written by hand, one item per operation or function:
+
+* the Clight callee of each array and string operation, with its signature
+  (`Tactic.Certify.ArrayCall.callee`), and its parameter types
+  (`Tactic.Certify.ArrayCall.calleeParameters`);
+* the external obligations of the operations, one field each in `Runtime.ArrayCallees.Externals`
+  (Tactic/Certify/ArrayClosing.lean);
+* the contract entry of each byte array read and the list of the five, which the byte array call
+  step reads (`Tactic.Certify.ByteArrayCall.entry` and `Tactic.Certify.ByteArrayCall.entries`,
+  Tactic/Certify/ByteArrayReads.lean);
+* the name lists through which `Tactic.Certify.Contract.contractCallee?`
+  (Tactic/Certify/Diagnostics.lean) recognizes a call of the registry or of an `ofNat`, `ofInt` or
+  `ofBitVec` extern: the comparisons of the registry (`CallResultType.contractNames`,
+  Simulation/Concrete/Call/Types.lean) and `Source.Model.ofNatNames`, `Source.Model.ofIntNames`
+  and `Source.Model.ofBitVecNames` (Source/Model.lean).
 
 The attributes check that the declaration is a `Contract.Entry` (a function into `Contract.Entry`,
 for a family; a `Contract.Family`, for `contract_family_of`), that the C function of the signature

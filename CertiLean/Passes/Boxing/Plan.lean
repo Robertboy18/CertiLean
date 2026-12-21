@@ -243,6 +243,8 @@ theorem ExplicitArgsPlan.Evaluation.preserves_read
       exact htailRead.trans
         (hhead.preserves_read hheadAvoid)
 
+/-- If the argument casts of a plan with `FreshOutputs` evaluate from `state` to `finalState`, then the output arguments
+of the plan evaluate to some values in `finalState`, in the concrete-boxing model. -/
 theorem ExplicitArgsPlan.Evaluation.outputArgs
     {primitives : Primitives}
     (hevaluation :

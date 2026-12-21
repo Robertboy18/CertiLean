@@ -37,7 +37,7 @@ join points, or none when it or a member has an object `cases` on a parameter (`
   remaining premises proved by the kernel's evaluation;
 * `memberOrder?`, `compares` and `candidate`: the members of a body, in an order in which each
   calls only earlier ones, and whether the route may take it, for the selection of the join route
-  (`Verdict.routeFlags`), also for a body with no join point whose module has an object `cases`
+  (`Verdict.routeFlagsWithRoots`), also for a body with no join point whose module has an object `cases`
   on a parameter and a comparison;
 * `route` and `refines?`: the route itself, `none` (with the environment restored) when it does
   not take the body.
@@ -255,7 +255,7 @@ With a join point, it has no object `cases` on a parameter (`JoinShaped.claims?`
 the join route with object `cases` on parameters asks the claims first). With none, it or one of
 those members has an object `cases` on a parameter and one of them calls a comparison of the
 contract registry (`compares`), and no other route may take it (`others` is false, see
-`Verdict.routeFlags`): the route's body check `JoinBodyReady.checkWith` takes such a body, which
+`Verdict.routeFlagsWithRoots`): the route's body check `JoinBodyReady.checkWith` takes such a body, which
 the validator of the call route does not take (it takes `cases` on `UInt8` only). -/
 def candidate (compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
     (others : Bool) : MetaM Bool := do

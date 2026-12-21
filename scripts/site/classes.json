@@ -1,0 +1,21 @@
+{
+  "source": "CertiLeanCertify/Blockers.lean",
+  "classes": {
+    "call": "a call of a function of the module that has no impure LCNF declaration there and is not external",
+    "otherModuleCall": "a call of a function of another module that is not external",
+    "externCall": "a call of an external function with no header row, no conversion body and no contract",
+    "contractCall": "a call that only the contract route takes: a comparison of the contract registry, an <code>ofNat</code> extern, <code>Int.ofNat</code>, <code>Nat.add</code> or <code>Nat.sub</code>",
+    "contractCallee": "a call of a function of the module whose body has a <code>contractCall</code>",
+    "selfCall": "a call of the function itself with an argument that is not a variable",
+    "closedRead": "a read of a closed term that the compiler extracted (a <code>_closed_</code> constant)",
+    "constantRead": "a read of another constant",
+    "pap": "a partial application",
+    "closureApplication": "an application of a closure (a variable)",
+    "rc": "a reference-count decrement that is not persistent, or a large increment",
+    "cases": "a <code>cases</code> block whose discriminant is not a byte",
+    "jp": "a join point or a jump",
+    "other": "any other node: a <code>let</code> of a value with no case, a store, a tag update, a deallocation or a local function",
+    "voidParameter": "a call of a function with a parameter of type <code>lcVoid</code> (the world token of <code>IO</code> code) that the routes don't take",
+    "bigNatLiteral": "a natural-number literal of at least 2<sup>32</sup>"
+  }
+}

@@ -673,6 +673,12 @@ closed when the two lists agree after unfolding definitions and reassociating
 -/
 syntax (name := clightSteps) "clight_steps" (" [" term,* "]")? : tactic
 
+/-- Runs `clight_steps [h₁, …, hₙ]` on the main goal: sorts the supplied facts into executions,
+statement equations and premises, adds the `@[clight_step]` facts to the premises, and calls `run`
+with fuel 1000 (one unit per transition, supplied execution or statement rewrite). When the goal's
+traces are not a metavariable, it proves the goal by `Steps.of_traces_eq` from a run with fresh
+traces and an equation of those traces with the goal's, which `closeTraces` tries to close when the
+run closed its goal. -/
 @[tactic clightSteps] def evalClightSteps : Tactic := fun stx => do
   match stx with
   | `(tactic| clight_steps $[[$terms,*]]?) =>

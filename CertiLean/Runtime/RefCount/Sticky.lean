@@ -11,7 +11,7 @@ import CertiLean.Runtime.RefCount.Headroom
 
 This module proves that the inline path of `lean_inc_ref_n` refines `RefCount.increment` for every
 count. The words at or below `LEAN_RC_STICKY_DROP` (`RcModel.isDropStopped`,
-`rc.toInt ≤ -0x60000000`), which Lean 4.35 never frees and `RefCount.Encodes .stuck` relates to
+`rc.toInt ≤ -0x60000000`), which Lean 4.37 never frees and `RefCount.Encodes .stuck` relates to
 the stuck count, are closed under the increments and decrements of the runtime, and an increment
 that a source count has no room for (`RefCount.IncrementFits`) lands in them.
 

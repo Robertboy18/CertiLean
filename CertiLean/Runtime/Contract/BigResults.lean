@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.CountedDrops
+import CertiLean.Runtime.Contract.TaggedBoxDrops
 
 /-!
 # The calls whose results are big numbers
@@ -31,6 +32,10 @@ callee does:
 * `bigResult_closedCallWith`, `bigLets_of_results`: the same over every call table whose calls
   return and keep big numbers (such as the source primitives with the calls of the table of the
   exported `Nat` runtime functions), and the `let`s of such bodies are `BigLet`s;
+* `countedBigLetsModuleWithBoxes`, `bigLets_of_resultsWithBoxes`: the same test and `let`s when a
+  `let` may also box a UInt8, UInt16 or UInt32 (`taggedBoxLetValue`), under the actual
+  `BoxingRefinement` (`BigLet.of_taggedBox`); a module that passes `countedBigLetsModule` passes
+  `countedBigLetsModuleWithBoxes` (`countedBigLetsModuleWithBoxes_of_countedBigLetsModule`);
 * `MpzGhost.Framed.countedDropsCallsRefineOn`: the closed calls of a module with checked drops
   over the source primitives refine from the calls of `countedBigArguments P` (arguments that
   are big numbers at the locals that the body of the callee drops or passes to a call of `P`),
@@ -625,6 +630,93 @@ theorem countedBigLetsModule_sound {P : List (Decl .impure)} {names : List Name}
   rw [value_eq] at test
   exact countedBigLets_sound test
 
+/-- A box whose source type has a tagged representation under concrete boxing. -/
+def taggedBoxLetValue : LetValue .impure → Bool
+  | .box sourceType _ => taggedBoxType? sourceType
+  | _ => false
+
+/-- The accepted type is the source type carried by `.box`, not the let result type. -/
+theorem taggedBoxLetValue_sound {value : LetValue .impure}
+    (tagged : taggedBoxLetValue value = true) :
+    ∃ sourceType sourceId, value = .box sourceType sourceId ∧
+      taggedBoxType? sourceType = true := by
+  cases value with
+  | box sourceType sourceId => exact ⟨sourceType, sourceId, rfl, tagged⟩
+  | _ => simp [taggedBoxLetValue] at tagged
+
+/-- Every counted let is fresh for `drops`, passes the generic big-value test, calls a selected
+name, or boxes one of the concrete tagged scalar types. -/
+def countedBigLetsWithBoxes (P : List (Decl .impure)) (names : List Name)
+    (drops : List FVarId) (code : Code .impure) : Bool :=
+  (ContractLine.countedLets code).all fun declaration =>
+    (drops.all (fun objectId => decide (objectId.name ≠ declaration.fvarId.name)) ||
+      CertiLean.Runtime.bigLetValue P declaration.value ||
+      (match declaration.value with
+      | .fap name _ => names.contains name
+      | _ => false)) ||
+      taggedBoxLetValue declaration.value
+
+/-- The box-aware test exposes its four alternatives without making a runtime assumption. -/
+theorem countedBigLetsWithBoxes_sound {P : List (Decl .impure)} {names : List Name}
+    {drops : List FVarId} {code : Code .impure}
+    (checked : countedBigLetsWithBoxes P names drops code = true) :
+    ∀ declaration ∈ ContractLine.countedLets code,
+      (∀ objectId ∈ drops, objectId.name ≠ declaration.fvarId.name) ∨
+        CertiLean.Runtime.bigLetValue P declaration.value = true ∨
+        (∃ callee arguments, declaration.value = .fap callee arguments ∧ callee ∈ names) ∨
+        ∃ sourceType sourceId, declaration.value = .box sourceType sourceId ∧
+          taggedBoxType? sourceType = true := by
+  intro declaration member
+  have test := List.all_eq_true.mp checked declaration member
+  simp only [Bool.or_eq_true] at test
+  rcases test with ((fresh | big) | call) | boxed
+  · exact .inl fun objectId found => of_decide_eq_true (List.all_eq_true.mp fresh objectId found)
+  · exact .inr (.inl big)
+  · refine .inr (.inr (.inl ?_))
+    split at call
+    · next callee arguments value_eq =>
+        exact ⟨callee, arguments, value_eq, List.contains_iff_mem.mp call⟩
+    · cases call
+  · exact .inr (.inr (.inr (taggedBoxLetValue_sound boxed)))
+
+/-- Check every body at the locals it drops or passes to a declaration of `P`. -/
+def countedBigLetsModuleWithBoxes (P : List (Decl .impure)) (names : List Name) : Bool :=
+  P.all fun d =>
+    match d.value with
+    | .code code =>
+        countedBigLetsWithBoxes P names (countedDecIds code ++ countedCallIds P code) code
+    | _ => true
+
+/-- Each actual counted let of an accepted module satisfies one of the four local conditions. -/
+theorem countedBigLetsModuleWithBoxes_sound {P : List (Decl .impure)} {names : List Name}
+    (checked : countedBigLetsModuleWithBoxes P names = true) :
+    ∀ d ∈ P, ∀ code, d.value = .code code →
+      ∀ declaration ∈ ContractLine.countedLets code,
+        (∀ objectId ∈ countedDecIds code ++ countedCallIds P code,
+          objectId.name ≠ declaration.fvarId.name) ∨
+          CertiLean.Runtime.bigLetValue P declaration.value = true ∨
+          (∃ callee arguments, declaration.value = .fap callee arguments ∧ callee ∈ names) ∨
+          ∃ sourceType sourceId, declaration.value = .box sourceType sourceId ∧
+            taggedBoxType? sourceType = true := by
+  intro d member code value_eq
+  have test := List.all_eq_true.mp checked d member
+  rw [value_eq] at test
+  exact countedBigLetsWithBoxes_sound test
+
+/-- A module that passes `countedBigLetsModule P names` passes `countedBigLetsModuleWithBoxes P
+names`, whose test adds the tagged boxes to the three alternatives of `countedBigLets`. -/
+theorem countedBigLetsModuleWithBoxes_of_countedBigLetsModule {P : List (Decl .impure)}
+    {names : List Name} (checked : countedBigLetsModule P names = true) :
+    countedBigLetsModuleWithBoxes P names = true := by
+  refine List.all_eq_true.mpr fun d member => ?_
+  have test := List.all_eq_true.mp checked d member
+  split
+  · next code value_eq =>
+      rw [value_eq] at test
+      exact List.all_eq_true.mpr fun declaration found =>
+        Bool.or_eq_true_iff.mpr (.inl (List.all_eq_true.mp test declaration found))
+  · rfl
+
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
@@ -709,6 +801,139 @@ theorem bigLets_of_results {primitives : CertiLean.Runtime.Primitives}
             (results d member code value declaration found callee _ value_eq named inModule
               fvarId argument)
 
+/-- The local big-result argument also admits tagged boxes when the actual primitive boxing
+fields refine the concrete runtime. The existing `bigResultBody` premise is unchanged. -/
+theorem bigLets_of_resultsWithBoxes {primitives : CertiLean.Runtime.Primitives}
+    (literal_eq : primitives.literal = CertiLean.Runtime.LiteralEvaluation
+      CertiLean.RuntimeLimits.lean64)
+    (boxing : CertiLean.Runtime.BoxingRefinement primitives)
+    {prim : Source.CallRel (CertiLean.Runtime.model primitives)}
+    (callsBig :
+      ∀ ⦃name : Name⦄ ⦃values : List CertiLean.Runtime.Value⦄
+        ⦃state later : CertiLean.Runtime.State⦄ ⦃result : CertiLean.Runtime.Value⦄,
+        prim name values state later result →
+          CertiLean.Runtime.State.HeapBelowNext state →
+            ∀ ⦃address : CertiLean.Runtime.Address⦄, result = .heap address →
+              CertiLean.Runtime.State.BigAt later address)
+    (primKeep :
+      ∀ {name arguments} {state state' : CertiLean.Runtime.State} {result},
+        prim name arguments state state' result →
+          CertiLean.Runtime.State.KeepsBigBelow state state')
+    (primitivesKeep : primitives.KeepsBig)
+    {P : List (Decl .impure)}
+    (free : ∀ d ∈ P, ∀ body, d.value = .code body → CertiLean.DelFree body)
+    {names : List Name}
+    (bodies :
+      ∀ d ∈ P, d.name ∈ names → ∀ code, d.value = .code code →
+        bigResultBody P names code = true)
+    {ids : Code .impure → List FVarId}
+    (bigLets :
+      ∀ d ∈ P, ∀ code, d.value = .code code →
+        ∀ declaration ∈ ContractLine.countedLets code,
+          (∀ objectId ∈ countedDecIds code ++ ids code,
+            objectId.name ≠ declaration.fvarId.name) ∨
+            CertiLean.Runtime.bigLetValue P declaration.value = true ∨
+            (∃ callee arguments, declaration.value = .fap callee arguments ∧ callee ∈ names) ∨
+            ∃ sourceType sourceId, declaration.value = .box sourceType sourceId ∧
+              taggedBoxType? sourceType = true)
+    (results :
+      ∀ d ∈ P, ∀ code, d.value = .code code →
+        ∀ declaration ∈ ContractLine.countedLets code, ∀ name arguments,
+          declaration.value = .fap name arguments → name ∈ names →
+            (P.any fun d => d.name == name) = true →
+              ∀ fvarId, Arg.fvar fvarId ∈ arguments.toList → fvarId ∈ ids code)
+    (R : Source.CallRel (CertiLean.Runtime.model primitives))
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := CertiLean.Runtime.model primitives) P prim Source.Model.enter
+          Source.Model.leave name arguments state finalState result) :
+    ∀ d ∈ P, ∀ code, d.value = .code code →
+      ∀ declaration ∈ ContractLine.countedLets code,
+        CertiLean.Runtime.BigLet { primitives with call := R }
+          (countedDecIds code ++ ids code) declaration := by
+  intro d member code value declaration found
+  rcases bigLets d member code value declaration found with
+    fresh | big | ⟨callee, _, value_eq, named⟩ | ⟨sourceType, sourceId, value_eq, tagged⟩
+  · exact CertiLean.Runtime.BigLet.of_fresh fresh
+  · exact CertiLean.Runtime.BigLet.of_bigCalls literal_eq closed big
+      fun name _ _ => @callsBig name
+  · cases inModule : P.any fun d => d.name == callee
+    · exact CertiLean.Runtime.BigLet.of_bigCalls literal_eq closed
+        (by rw [value_eq]; simp only [CertiLean.Runtime.bigLetValue, inModule]; rfl)
+        fun name _ _ => @callsBig name
+    · exact CertiLean.Runtime.BigLet.of_resultsBig
+        (fun _ _ _ _ _ called =>
+          bigResult_closedCallWith literal_eq callsBig primKeep primitivesKeep free bodies
+            (closed _ _ _ _ _ called))
+        value_eq named fun fvarId argument =>
+          List.mem_append_right _
+            (results d member code value declaration found callee _ value_eq named inModule
+              fvarId argument)
+  · exact CertiLean.Runtime.BigLet.of_taggedBox
+      (primitives := { primitives with call := R })
+      ⟨boxing.box, boxing.unbox⟩ value_eq tagged
+
+/-- Concrete tagged boxing supplies the fourth local `BigLet` case, preserving the same
+counted body relation and the existing big-result hypotheses. -/
+theorem MpzGhost.Framed.countedDropsBigBodiesRefineOnWithBoxes
+    {moduleName : Name} {declarationNames : Array Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {functions : Name → Option Clight.Function}
+    {ghost : MpzGhost} (framed : ghost.Framed) {entry : BlockAllocation}
+    (checkedProgramInput : program.input = certified.program)
+    {drops : Bool}
+    (callees :
+      ∀ d ∈ P, ∃ callee : GeneratedCallee program runtime, callee.declaration = d ∧
+        callee.baseContext = resolved.context runtimeBoundary ∧
+        functions d.name = some callee.lowered.function ∧
+        CalleeBodyReadyWith certified program runtime projectionIds P
+          (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)) functions callee true [] []
+          false drops callee.code)
+    {checked : List (Decl .impure)} {excluded : List Name}
+    (lines :
+      ∀ d ∈ P, ∀ code, d.value = .code code →
+        ContractLine.checkCountedWith drops excluded checked code = true)
+    {names : List Name}
+    (bodies :
+      ∀ d ∈ P, d.name ∈ names → ∀ code, d.value = .code code →
+        bigResultBody P names code = true)
+    {ids : Code .impure → List FVarId}
+    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    (bigLets :
+      ∀ d ∈ P, ∀ code, d.value = .code code →
+        ∀ declaration ∈ ContractLine.countedLets code,
+          (∀ objectId ∈ countedDecIds code ++ ids code,
+            objectId.name ≠ declaration.fvarId.name) ∨
+            CertiLean.Runtime.bigLetValue P declaration.value = true ∨
+            (∃ callee arguments, declaration.value = .fap callee arguments ∧ callee ∈ names) ∨
+            ∃ sourceType sourceId, declaration.value = .box sourceType sourceId ∧
+              taggedBoxType? sourceType = true)
+    (results :
+      ∀ d ∈ P, ∀ code, d.value = .code code →
+        ∀ declaration ∈ ContractLine.countedLets code, ∀ name arguments,
+          declaration.value = .fap name arguments → name ∈ names →
+            (P.any fun d => d.name == name) = true →
+              ∀ fvarId, Arg.fvar fvarId ∈ arguments.toList → fvarId ∈ ids code)
+    (dropsPre : DropsPre P ids pre) :
+    BodiesRefineOnEntries pre (WithCounts 0 (MpzTied ghost.headed entry))
+      program runtime projectionIds P (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))
+      functions :=
+  have free : ∀ d ∈ P, ∀ body, d.value = .code body → CertiLean.DelFree body :=
+    fun d member body value => ContractLine.checkCountedWith_delFree (lines d member body value)
+  framed.countedDropsBodiesRefineOn checkedProgramInput callees lines
+    (bigLets_of_resultsWithBoxes rfl
+      ⟨fun _ _ _ _ _ step => step, fun _ _ _ _ _ step => step⟩
+      (fun _ _ _ _ _ step bounded _ heap => Source.Model.Prim.bigAt step bounded heap)
+      (Source.Model.prims_keepsBig.withPartialApply (GlobalInfo.ofDecls P)).call
+      (Source.Model.prims_keepsBig.withPartialApply _) free bodies bigLets results)
+    dropsPre (Source.Model.prims_keepsBig.withPartialApply _) free
+
 /--
 **The bodies of a module with checked drops and big `let`s refine from the calls on big
 numbers at the dropped locals.**
@@ -729,12 +954,9 @@ ghost with the frame law: the bodies of `P` refine under `WithCounts 0 (MpzTied 
 entry)` from the calls of `pre`, from the arguments of their parameters that are not void
 (`BodiesRefineOnEntries`). At `ids = countedCallIds P` and `pre = countedBigArguments P`,
 `dropsPre` is `countedBigArguments_dropsPre`, `results` is `mem_countedCallIds` and
-`countedBigLetsModule_sound` is the test of `bigLets`. They are
-`MpzGhost.Framed.countedDropsBodiesRefineOn` over primitives that keep the big numbers
-(`Source.Model.prims_keepsBig`, `Primitives.KeepsBig.withPartialApply`) whose `let`s are
-`BigLet.of_fresh`, `BigLet.of_bigLetValue` (also at a call of a name of `names` that no
-declaration of `P` has) or `BigLet.of_resultsBig` at the calls of the declarations of `names`
-(`bigResult_closedCall`). It holds for every program.
+`countedBigLetsModule_sound` is the test of `bigLets`. It is
+`MpzGhost.Framed.countedDropsBigBodiesRefineOnWithBoxes`, whose premise `bigLets` also admits the
+box of a tagged scalar type. It holds for every program.
 -/
 theorem MpzGhost.Framed.countedDropsBigBodiesRefineOn
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -783,14 +1005,10 @@ theorem MpzGhost.Framed.countedDropsBigBodiesRefineOn
     BodiesRefineOnEntries pre (WithCounts 0 (MpzTied ghost.headed entry))
       program runtime projectionIds P (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))
       functions :=
-  have free : ∀ d ∈ P, ∀ body, d.value = .code body → CertiLean.DelFree body :=
-    fun d member body value => ContractLine.checkCountedWith_delFree (lines d member body value)
-  framed.countedDropsBodiesRefineOn checkedProgramInput callees lines
-    (bigLets_of_results rfl
-      (fun _ _ _ _ _ step bounded _ heap => Source.Model.Prim.bigAt step bounded heap)
-      (Source.Model.prims_keepsBig.withPartialApply (GlobalInfo.ofDecls P)).call
-      (Source.Model.prims_keepsBig.withPartialApply _) free bodies bigLets results)
-    dropsPre (Source.Model.prims_keepsBig.withPartialApply _) free
+  framed.countedDropsBigBodiesRefineOnWithBoxes checkedProgramInput callees lines bodies
+    (fun d member code value declaration found =>
+      (bigLets d member code value declaration found).imp_right (Or.imp_right Or.inl))
+    results dropsPre
 
 /--
 **The closed calls of a module with checked drops refine from the calls on big numbers at the

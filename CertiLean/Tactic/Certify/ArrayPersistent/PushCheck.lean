@@ -26,18 +26,20 @@ variable {input : Input} {runtime : Runtime.Interface} {program : CheckedProgram
   {callee : GeneratedCallee program runtime} {table : Table program}
   {item array : Name} {code : Code .impure}
 
-/-- Check a ground pointer read or a read of the first once target. -/
+/-- Check a ground pointer read or a read of any once target of the table. -/
 def checkRead (callee : GeneratedCallee program runtime) (table : Table program)
     (d : LetDecl .impure) : Bool :=
   table.checkGroundReadAt callee.directContext callee.lowered.function d ||
-    table.checkOnceReadAt callee.directContext callee.lowered.function 0 d
+    (List.range table.onces.length).any fun i =>
+      table.checkOnceReadAt callee.directContext callee.lowered.function i d
 
 /-- Extend a checked tail with the successful read. -/
 theorem readyRead {d : LetDecl .impure} (ok : checkRead callee table d = true)
     (tail : Ready callee table code) : Ready callee table (.let d code) := by
   rcases Bool.or_eq_true_iff.mp ok with h | h
   · exact .ground h tail
-  · exact .once (i := 0) h tail
+  · obtain ⟨_, _, h⟩ := List.any_eq_true.mp h
+    exact .once h tail
 
 /-- Run the ordinary read and extern checks on the shape identified by Builder. -/
 def check (callee : GeneratedCallee program runtime) (table : Table program) :

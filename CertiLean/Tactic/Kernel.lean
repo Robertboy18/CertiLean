@@ -159,6 +159,7 @@ def localDefinition? (reuse : Name → Bool) (type value : Expr) : CoreM (Option
 def okValue {ε α : Type} : (result : Except ε α) → result.isOk = true → α
   | .ok value, _ => value
 
+/-- A computation that succeeds is `.ok` of its `okValue`. -/
 theorem eq_okValue {ε α : Type} (result : Except ε α)
     (succeeds : result.isOk = true) :
     result = .ok (okValue result succeeds) := by
@@ -652,6 +653,9 @@ def elabValueInput (type value : Term) : TermElabM (Expr × Expr) := do
     throwError "kernel_eval: the term must be closed{indentExpr value}"
   return (type, value)
 
+/-- Elaborates `kernel_eval`: elaborates the type and the closed term (`elabValueInput`) and adds `name`, in the
+current namespace, with the equation `name_eq` by `addValue`, compiling `name` under `+compile` and giving it the text
+of a preceding doc comment as its docstring; the kernel's heartbeats are traced under `trace.CertiLean.kernel`. -/
 @[command_elab kernelEval]
 def elabKernelEval : CommandElab := fun stx => do
   match stx with
@@ -674,6 +678,9 @@ New code uses `kernel_eval`.
 syntax (name := kernelValue)
   "kernel_value " ident " : " term " := " term : command
 
+/-- Elaborates `kernel_value`: elaborates the closed term at type `type` and adds the compiled definition `name`, in
+the current namespace, with the equation `name.eq` by `addValue`; with no doc comment to pass, `name` gets the
+docstring that `addValue` generates ("The value of …, computed by the interpreter and checked by the kernel …"). -/
 @[command_elab kernelValue]
 def elabKernelValue : CommandElab := fun stx => do
   match stx with

@@ -57,6 +57,8 @@ def mpzMemory (m : Memory.State) (i : Int) : Option Memory.State := do
     return filled
   else none
 
+/-- When `mpzMemory m i` gives `m'`, the pointer to `m.nextBlock` at offset zero and `m'` are an
+`Allocates numbers` outcome for `i` from `m`. -/
 theorem mpzMemory_sound {m m' : Memory.State} {i : Int}
     (h : mpzMemory m i = some m') :
     Allocates numbers m i (.pointer m.nextBlock Offset.zero) m' := by
@@ -86,6 +88,7 @@ def buildNat (m : Memory.State) (n : Nat) : Option (Value × Memory.State) := do
   if n < Source.Model.bound then return (.long (taggedWord n), m)
   return (.pointer m.nextBlock Offset.zero, ← mpzMemory m n)
 
+/-- When `buildNat m n` gives `(v, m')`, the outcome meets `NatArith.Builds numbers m n v m'`. -/
 theorem buildNat_sound {m m' : Memory.State} {n : Nat} {v : Value}
     (h : buildNat m n = some (v, m')) : NatArith.Builds numbers m n v m' := by
   unfold buildNat at h
@@ -183,9 +186,15 @@ private def readCall (op : Source.Model.NatCallOp) : ReadDomain NatCall.family o
     let value := callValue op ns
     return ⟨value.val, ns, h, valid, value.property⟩
 
+/-- The replay operation of the slow natural arithmetic path `op` (`NatArith.family`), with results
+built by `buildNat`. Its check declines a call that returns an argument (`lean_nat_big_mod` of a
+heap number by the tagged zero). -/
 def arithmetic (op : NatArith.Slow) : Operation :=
   built NatArith.family op (readArith op) buildNat buildNat_sound
 
+/-- The replay operation of the natural runtime call `op` (`NatCall.family`), with results built by
+`buildNat`. Its check accepts a power, and a shift of a nonzero number, only within the fuel bound
+(`guardCall`). -/
 def natCall (op : Source.Model.NatCallOp) : Operation :=
   built NatCall.family op (readCall op) buildNat buildNat_sound
 
@@ -213,6 +222,7 @@ private def buildInt (m : Memory.State) (i : Int) : Option (Value × Memory.Stat
   if Source.Model.IntSmall i then return (.long (taggedWord (Source.Model.intPayload i)), m)
   return (.pointer m.nextBlock Offset.zero, ← mpzMemory m i)
 
+/-- When `buildInt m i` gives `(v, m')`, the outcome meets `IntArith.Builds numbers m i v m'`. -/
 theorem buildInt_sound {m m' : Memory.State} {i : Int} {v : Value}
     (h : buildInt m i = some (v, m')) : IntArith.Builds numbers m i v m' := by
   unfold buildInt at h
@@ -345,6 +355,11 @@ private def binaryWord (op : UInt64 → UInt64 → UInt64) : Operation where
 def intArithmetic (op : IntArith.Slow) : Operation :=
   built IntArith.family op (readInt op) buildInt buildInt_sound
 
+/-- The replay operation for the numeric external function `ef`, or `none` when `ef` is not one
+of the numeric entries tried here: the word-to-`Nat` conversion, the comparisons of
+`NatComparison.all`, the slow paths of `NatArith.family` and `IntArith.family`, the size-to-`Int`
+and big `Int`-to-`Nat` conversions, `lean_uint64_mix_hash`, the signed word-to-`Int` wrappers, the
+narrowing conversions of big numbers, and the calls of `NatCall.family`. -/
 def numericOperation (ef : Clight.ExternalFunction) : Option Operation := do
   if ef = WordNatRuntimeLayer.external then return arithmetic .usizeToNat
   if let some c := NatComparison.all.find? (fun c => decide (ef = c.entry.external)) then

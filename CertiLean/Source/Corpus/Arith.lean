@@ -11,7 +11,7 @@ import CertiLean.Source.Sx
 /-!
 # Top-half checks for `count 10`, `count 0`, `sumTo 100`, the bounds on `count 3` and `2 ^ 64`
 
-The programs are the recorded compiled code of `CertiLean.Source.Corpus`: real Lean 4.35
+The programs are the recorded compiled code of `CertiLean.Source.Corpus`: real Lean 4.37
 compiler output, under the RC-off pass configuration of `CertiLean.Source.DropRC`, recorded by
 `#record_impure` (the callees, the root's `_redArg` and the root). The externs are `Nat.decEq`,
 `Nat.sub`, `Nat.add`, `Nat.decLe` and `Nat.decLt`. One family of specifications covers the five

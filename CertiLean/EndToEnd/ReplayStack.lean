@@ -36,7 +36,7 @@ private def boundary : Q → Q × Nat
   | q => (q, 0)
 
 /-- Exposing a statement only changes control state. -/
-private theorem expose_mem (q : Q) : mem q = mem (boundary q).1 := by
+private theorem expose_mem (q : Q) : q.memory = (boundary q).1.memory := by
   unfold boundary
   split <;> rfl
 
@@ -49,7 +49,7 @@ private theorem expose_run (handler : Handler r) (q : Q) (n : Nat) :
 /-- Execute statements in batches, charging each elided control step to
 the original single-step budget. -/
 private def loop (pureCall : ScalarTest r) (handler : Handler r) :
-    Nat → Nat → (q : Q) → Frames (mem q) → Option Value
+    Nat → Nat → (q : Q) → Frames q.memory → Option Value
   | 0, left, q, _ => run handler left q
   | n+1, left, q, frames =>
     if (boundary q).2 < left then
@@ -64,7 +64,7 @@ private def loop (pureCall : ScalarTest r) (handler : Handler r) :
 /-- Each cached transition produces exactly the same successor as next.
 The counter accounts for all bookkeeping before each such transition. -/
 private theorem loop_eq (pureCall : ScalarTest r) (handler : Handler r)
-    (n left : Nat) (q : Q) (frames : Frames (mem q)) :
+    (n left : Nat) (q : Q) (frames : Frames q.memory) :
     loop pureCall handler n left q frames = run handler left q := by
   induction n generalizing q left with
   | zero => rfl

@@ -11,7 +11,7 @@ import CertiLean.Tactic.Certify.Certificate
 # End to end: `isSome'` on `Option UInt32`
 
 `isSome' : Option UInt32 → UInt32` returns `1` on `some _` and `0` on
-`none`. Lean 4.35 compiles it to the impure LCNF body `code`,
+`none`. Lean 4.37 compiles it to the impure LCNF body `code`,
 `cases x.1 | none => let _x.2 := 0; return _x.2 | some => let _x.3 := 1;
 return _x.3` on a borrowed `tobj` parameter, and Lean's C emitter turns it
 into a function that branches on `lean_obj_tag(x_1) == 0`.

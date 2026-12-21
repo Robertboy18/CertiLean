@@ -55,7 +55,7 @@ not with budget 1, and certify takes it by the same route. `setCount`, whose bod
 field of `f` and then declares a reset block of `f` with no object field read, fails the check;
 `checkScalarJoinsWith` takes a scalar field read as the start of a reset
 (`checkScalarResetScalarWith`), so certify takes it by the same route with that check
-(`CoveredJoinsRoute.scalarBudget?`): its `refines` is `CoveredScalarJoinsEntryRefines`, which
+(`CoveredJoinsRoute.scalarBudgetWith?`): its `refines` is `CoveredScalarJoinsEntryRefines`, which
 gives a world of the boundary that relates the scalar fields of the source heap to the placed
 memory (`ScalarHeapReady`) and states the call in it. The heap image places every object with its
 scalar bytes (`ConstructorImage`), so at `f` the claim covers calls with a heap-allocated

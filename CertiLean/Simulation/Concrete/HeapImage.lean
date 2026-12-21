@@ -676,6 +676,16 @@ def sourceFrom (state : CertiLean.Runtime.State) :
 def source (image : HeapImage) : CertiLean.Runtime.State :=
   sourceFrom CertiLean.Runtime.State.empty image
 
+/-- Allocating a heap image moves `next` past one address per object. -/
+theorem sourceFrom_next :
+    ∀ (image : HeapImage) (state : CertiLean.Runtime.State),
+      (sourceFrom state image).next = state.next + image.length
+  | [], _ => rfl
+  | _ :: rest, state => by
+      rw [sourceFrom, sourceFrom_next rest]
+      show state.next + 1 + rest.length = state.next + (rest.length + 1)
+      exact (Nat.add_right_comm _ _ _).trans (Nat.add_assoc _ _ _)
+
 /--
 The memory and object pointers after allocating `image` in order from
 `memory`, after the objects whose pointers are `objects`: each object is

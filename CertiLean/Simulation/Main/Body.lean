@@ -465,8 +465,8 @@ def InitializationPrefixLoweringData.afterSetup
 /--
 All concrete semantic resources needed to execute the exact three calls in
 the initialization prefix. Memories and temporary environments are threaded
-in emission order. The runtime initializer is no longer called here: Lean
-4.35 moved that external call into the selected module initializer.
+in emission order. The runtime initializer is not called here: Lean 4.37
+emits that external call in the selected module initializer.
 -/
 structure InitializationPrefixExecutionResources
     {moduleName : Name}

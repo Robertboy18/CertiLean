@@ -31,7 +31,7 @@ each block reached through releases of owned locals only, and builds the proof o
 * `pathsReady`: the proof of `ClosureCasesReadyWith` of the tree: one
   `ClosureCasesReadyWith.decrementOwned` per release, one `ClosureCasesReadyWith.objectCases` per
   block, and `ClosureCasesReadyWith.owned` of the proof of `ClosureOwnedBodyReady` of each other
-  body (`ownedReady`), all at room `0`.
+  body (`ownedReady`).
 -/
 
 namespace CertiLean.Tactic.Certify.Counted
@@ -59,6 +59,7 @@ inductive PathsTree where
   | projection (declaration next objectId index : Expr) (rest : PathsTree)
   | increment (objectId count check next : Expr) (rest : PathsTree)
 
+/-- The default `PathsTree`: a `leaf` of default expressions with no steps. -/
 instance : Inhabited PathsTree := ⟨.leaf default #[] default⟩
 
 /-- The steps of a body `code` that is not a block of a tree, and the body after them: its
@@ -291,15 +292,15 @@ def spineMember (element spines : Expr) : MetaM (Option (Expr × Expr)) := do
 the constructor-exit mode follow the code in a closure cases certificate. -/
 def releasedCode (proof : Expr) : MetaM Expr := do
   let type ← instantiateMVars (← inferType proof)
-  unless type.isAppOfArity ``ClosureCasesReadyOn 29 do
+  unless type.isAppOfArity ``ClosureCasesReadyOn 28 do
     throwError "counted: unexpected release certificate {type}"
-  return type.getAppArgs[26]!
+  return type.getAppArgs[25]!
 
 /-- The proof of `ClosureCasesReadyWith` at the parameters `parameters` (those of
 `ClosureOwnedBodyReady`) and `applies = false`, or with `spines? = some spines` of
 `ClosureCasesReadyOn` at `applies = false`, no kinded local, no self tail call and the spines
-`spines`, from the owned locals `owned` and the borrowed locals `borrowed`, at the room `0`,
-the tagged locals `tagged` and no shared local, of the tree `tree` (`pathsTree`) in the program
+`spines`, from the owned locals `owned` and the borrowed locals `borrowed`, the tagged locals
+`tagged` and no shared local, of the tree `tree` (`pathsTree`) in the program
 `program` at the inline-closure header of the certificate `certificate`, whose build `built`
 proves, at the object-tag layer `layer` (`objectTagLayer`):
 
@@ -344,7 +345,6 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
   let untailed := if spines?.isSome then
       #[mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.false)]
     else #[]
-  let roomE := mkNatLit 0
   let ready (owned borrowed : Expr) (tagged : Expr) (tree : PathsTree) :=
     pathsReady parameters program certificate built globals keeps? tagged layer casesReady
       stepsReady armReady branchReady owned borrowed tree spines?
@@ -366,7 +366,7 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
       else pure tagged
     let nextReady ← ready after nilE keptE rest
     let released ← letReady (family ++ `decrementOwned) casesParameters
-      #[owned, borrowed, roomE, keptE, nilE, objectId, check, next]
+      #[owned, borrowed, keptE, nilE, objectId, check, next]
       #[← `(⟨fun step => step, fun step => step⟩),
         ← `(Classical.choice (CertiLean.EndToEnd.inlineDecrementHeader $builtS)),
         ← `(($includes).refCount)]
@@ -379,7 +379,7 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
     unless forgets do return released
     let code ← releasedCode released
     letReady ``ClosureCasesReadyOn.forget casesParameters
-      #[owned, borrowed, roomE, tagged, nilE, keptE, code]
+      #[owned, borrowed, tagged, nilE, keptE, code]
       #[]
       #[fun type => do
           let members ← kept.toList.mapM fun (taggedLocal, _) => do
@@ -393,14 +393,14 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
       return (alternative, ← ready owned borrowed tagged arm)
     if let some member ← memberProof discriminant tagged then
       return ← casesReady (mkAppN (mkConst (family ++ `objectCases))
-        (casesParameters ++ #[owned, borrowed, roomE, tagged, nilE, discriminant, typeName,
+        (casesParameters ++ #[owned, borrowed, tagged, nilE, discriminant, typeName,
           resultType, alternatives, member, layer])) 3 armProofs
     let some spines := spines?
       | throwError "counted: the discriminant {discriminant} of a cases block is not tagged"
     let some (indices, member) ← spineMember discriminant spines
       | throwError "counted: the discriminant {discriminant} of a cases block has no spine"
     let block := mkAppN (mkConst ``ClosureCasesReadyOn.objectCasesSpine)
-      (casesParameters ++ #[owned, borrowed, roomE, tagged, nilE, discriminant, indices, typeName,
+      (casesParameters ++ #[owned, borrowed, tagged, nilE, discriminant, indices, typeName,
         resultType, alternatives, member])
     let .forallE _ liveType _ _ ← whnf (← inferType block)
       | throwError "counted: unexpected statement of {block}"
@@ -410,7 +410,7 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
     let fvarId := mkApp2 (mkConst ``LetDecl.fvarId) (mkConst ``Purity.impure) declaration
     let nextReady ← ready owned (← mkAppM ``List.cons #[fvarId, borrowed]) tagged rest
     letReady ``ClosureCasesReadyOn.projection casesParameters
-      #[owned, borrowed, roomE, tagged, nilE, declaration, next, index, objectId]
+      #[owned, borrowed, tagged, nilE, declaration, next, index, objectId]
       #[← `(rfl),
         ← `(Concrete.Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate.ofProgram
           $(← Term.exprToSyntax certificate) [] $builtS)]
@@ -436,6 +436,6 @@ partial def pathsReady (parameters : Array Expr) (program certificate built glob
         ownedReady parameters program certificate built owned borrowed globals keeps? head rest
           armReady branchReady
     return mkAppN (mkConst (family ++ `owned))
-      (casesParameters ++ #[owned, borrowed, roomE, tagged, nilE, code, proof] ++ untailed)
+      (casesParameters ++ #[owned, borrowed, tagged, nilE, code, proof] ++ untailed)
 
 end CertiLean.Tactic.Certify.Counted

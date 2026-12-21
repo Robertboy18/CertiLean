@@ -30,7 +30,7 @@ This module runs that object path, with the external `lean_dec_ref` answered by 
 
 `lean_dec_ref` stays external: no new trusted item, and no `lean_dec` contract.
 
-Scope: the OfBitVec development models lean.h:2156's sequence (the borrowed conversion, then
+Scope: the OfBitVec development models lean.h:2254's sequence (the borrowed conversion, then
 `lean_dec`, then the scalar) and restricts itself to tagged inputs below `2^63`, with no claim for
 the heap-backed decrement case. This module is about the Clight1 `lean_dec` alone, on an owned
 heap object; it states nothing about `lean_uintN_of_nat_mk` on a heap-backed `Nat`. No `certify`
@@ -128,7 +128,7 @@ from every caller frame runs back to the caller, which executes `skip` with its 
 in a memory that keeps every valid block of `memory` outside the decrement's footprint. Only
 `lean_is_scalar` and the external `lean_dec_ref` run. The scalar path is `decScalar_callSteps`.
 
-Scope: the OfBitVec development models lean.h:2156's sequence (the borrowed conversion, then
+Scope: the OfBitVec development models lean.h:2254's sequence (the borrowed conversion, then
 `lean_dec`, then the scalar) and restricts itself to tagged inputs below `2^63`, with no claim for
 the heap-backed decrement case. This theorem is about `lean_dec` alone, not about
 `lean_uintN_of_nat_mk` on a heap-backed `Nat`.

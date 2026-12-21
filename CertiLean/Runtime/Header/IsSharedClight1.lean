@@ -99,11 +99,15 @@ theorem isExclusiveFunction_body (ids : IsSharedHeaderClight.Identifiers)
     isStCall, isExclusiveThen, getRcCall, objectArgument,
     Ne.symm secondDistinct, Ne.symm callDistinct, ScalarClight.zero, ScalarClight.one]
 
+/-- The Clight1 `lean_internal_get_rc` of the exclusivity helpers has the function type
+`int (lean_object *)`. -/
 theorem exclusiveGetRcFunction_type (ids : IsSharedHeaderClight.Identifiers) :
     ClightSemantics.functionType (DataRuntimeHeaderClight.exclusiveGetRcFunction ids) =
       ids.unaryFunctionType ScalarClight.signedIntType :=
   rfl
 
+/-- The Clight1 `lean_is_st` has the function type `bool (lean_object *)`
+(`IsSharedHeaderClight.helperFunctionType`). -/
 theorem isStFunction_type (ids : IsSharedHeaderClight.Identifiers) :
     ClightSemantics.functionType (DataRuntimeHeaderClight.isStFunction ids) =
       IsSharedHeaderClight.helperFunctionType ids :=
@@ -199,6 +203,8 @@ variable
     {decision : Bool}
     {initialMemory entryMemory isStMemory : model.Memory}
 
+/-- Once the answer `isStValue` of `lean_is_st` is stored in `secondCallTemporary`, the branch
+condition of `lean_is_exclusive`, a read of that temporary, evaluates to `isStValue`. -/
 theorem conditionEvaluation
     (execution :
       IsExclusivePrefixExecution model functionEntry ids objectValue isStValue decision
@@ -283,6 +289,9 @@ def isExclusivePositiveTraces
         ((model.emptyTrace :: getRcTraces) ++
           [model.emptyTrace, model.emptyTrace, model.emptyTrace]))
 
+/-- From the call of the Clight1 `lean_is_exclusive` on `objectValue` at `initialMemory`, the facts
+of an `IsExclusivePositiveExecution` give the steps, with traces `isExclusivePositiveTraces`, back
+to the caller with `resultValue` in its temporary `result` at `finalMemory`. -/
 theorem IsExclusivePositiveExecution.steps
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -371,6 +380,10 @@ def isExclusiveNonpositiveTraces
     ((model.emptyTrace :: isStTraces) ++
       [model.emptyTrace, model.emptyTrace, model.emptyTrace, model.emptyTrace])
 
+/-- From the call of the Clight1 `lean_is_exclusive` on `objectValue` at `initialMemory`, the facts
+of an `IsExclusiveNonpositiveExecution` give the steps, with traces `isExclusiveNonpositiveTraces`,
+back to the caller with `resultValue` (the cast of `0`) in its temporary `result` at
+`finalMemory`. -/
 theorem IsExclusiveNonpositiveExecution.steps
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}

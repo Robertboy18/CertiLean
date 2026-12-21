@@ -121,51 +121,6 @@ def ConstructorScalarSizeRelation
     (usizeFields scalarBytes : Nat) (target : Value) : Prop :=
   target = emittedConstructorScalarSizeValue usizeFields scalarBytes
 
-/--
-The named runtime calls used by one reference-constructor sequence have their
-exact pinned LP64 memory behavior.
--/
-structure ConstructorExternalCallLaws
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    (ids : ProjectionHeaderClight.Identifiers) : Prop where
-  allocation :
-    ∀ {external : Clight.ExternalFunction}
-      {tag objectFields usizeFields scalarBytes : Nat}
-      {memory finalMemory : Memory.State}
-      {trace : runtime.Trace}
-      {result : Value},
-      tag < UInt32.size →
-      objectFields < UInt32.size →
-      constructorScalarBytes usizeFields scalarBytes < UInt32.size →
-      NamedExternal LP64ClightContext.context "lean_alloc_ctor" external →
-      runtime.externalCall external
-          [constructorNaturalValue tag,
-            constructorNaturalValue objectFields,
-            constructorScalarSizeValue usizeFields scalarBytes]
-          memory trace result finalMemory →
-      result = .pointer memory.nextBlock Offset.zero ∧
-        ConstructorAllocationMemory memory finalMemory tag objectFields
-          usizeFields scalarBytes
-  setter :
-    ∀ {external : Clight.ExternalFunction}
-      {block : Block}
-      {index : Nat}
-      {argument result : Value}
-      {memory finalMemory : Memory.State}
-      {trace : runtime.Trace},
-      index < UInt32.size →
-      NamedExternal LP64ClightContext.context "lean_ctor_set" external →
-      runtime.externalCall external
-          [.pointer block Offset.zero,
-            constructorNaturalValue index,
-            argument]
-          memory trace result finalMemory →
-      Memory.assign program.composites
-        ids.objectPointerType
-        memory block (Layout.constructorObjectFieldOffset index)
-        .full argument finalMemory
-
 end CertiLean.CompCert.V318.Concrete.Runtime
 
 /-!

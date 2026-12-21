@@ -11,7 +11,7 @@ import CertiLean.Tactic.Certify.Certificate
 # End to end: `getOr0` on a borrowed `Option UInt32`
 
 `getOr0 : Option UInt32 → UInt32` returns the field of `some x` and `0` on
-`none`. Lean 4.35 compiles it to the impure LCNF body `code`,
+`none`. Lean 4.37 compiles it to the impure LCNF body `code`,
 `cases o.1 | none => let _x.2 := 0; return _x.2 | some => let val.3 :=
 oproj[0] o.1; let _x.4 := unbox val.3; return _x.4` on a borrowed `tobj`
 parameter, and Lean's C emitter turns it into a function that branches on

@@ -5,6 +5,14 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.DropsOnceModule
 
+/-! # Warm module entries for closed calls
+
+`countedWarmEntries` shows that if each member of the module `P` with code and a function has a
+`CountedDropsWarmModuleCallRefinesOn` claim, and the primitive calls satisfy the warm counted
+entry claim (`EntriesRun` of `ClightCallRunAtWarm` under `pre`), then the closed calls
+`p.closeCalls P` satisfy the same entry claim.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean

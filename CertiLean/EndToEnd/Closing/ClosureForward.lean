@@ -5,6 +5,20 @@ Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.ClosureWrapper
 
+/-! # Forwarding wrappers on the line route
+
+These theorems close a wrapper call with the existing body claim
+`ModuleEntryClosureSpinesRefinesTo` of the one member it calls, both functions being checked by
+`LineCalleeReady`. `ClosureWrapperRefines` and `ScalarWrapperRefines` state the wrapper claim: for
+arguments forwarded in call order that satisfy `ClosureEntryPre`, a source run of the wrapper gives
+`ClightCallRunAt` with the counts and the closure heap relation. `LineCalleeReady.closureWrapper`
+proves the first for a body that binds the call of the member and returns a local;
+`LineCalleeReady.wrapperThen` and `LineCalleeReady.scalarWrapper` prove the second for a scalar
+prefix, the call and then a suffix with `NoFurtherCalls` or a return. They also need
+`CalleeBodyReady` for the wrapper, a common base context, and a code map that sends each partially
+applied function of the member to the block of its symbol.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean Lean.Compiler.LCNF

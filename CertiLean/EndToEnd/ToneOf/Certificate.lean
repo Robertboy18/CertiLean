@@ -17,9 +17,10 @@ recorded in `EndToEnd.ToneOf.Source`:
 * the function-section, file-envelope, and translation-unit certificates for
   `output`, the C file the real emitter produces for the module; `output`,
   `functionSection`, `initializationText` and `runtime` are added by
-  `certilean_certificate`, and `#guard` checks that the transparent emitter on
-  `recording` returns `output`;
-* `header`, the source-stage (pre-`SimplLocals`) slice of Lean 4.35's `lean.h`
+  `certilean_certificate`, and the kernel checks that the transparent emitter on
+  `recording` produces `functionSection` and `initializationText` (`emit_eq`,
+  `initializationText_eq`);
+* `header`, the source-stage (pre-`SimplLocals`) slice of Lean 4.37's `lean.h`
   used by generated code, as computed by `Clight1.RuntimeHeader.build` for the
   LP64 context;
 * `programCertificate`, the `Program.Certificate` of the whole file, whose
@@ -32,8 +33,8 @@ recorded in `EndToEnd.ToneOf.Source`:
   `tone`).
 
 Each computation is evaluated by the kernel (`decide +kernel` or `kernel_rfl`);
-no proof runs an emitter (the `#guard` on `recording` runs the transparent
-emitter outside any proof).
+no proof runs Lean's compiler or emitter (`check_bridge recording`
+in `EndToEnd.ToneOf.Source` runs them outside any proof).
 -/
 
 namespace CertiLean.EndToEnd.ToneOf
@@ -70,7 +71,7 @@ certilean_certificate render_eq
 certilean_certificate clight
 
 /--
-The source-stage slice of Lean 4.35's preprocessed `lean.h` that generated
+The source-stage slice of Lean 4.37's preprocessed `lean.h` that generated
 code uses, as reconstructed by `Clight1.RuntimeHeader.build`: the bodies of
 `lean_box`, `lean_io_result_mk_ok` and the inline natural-number conversions with memory-bound
 parameters, and the external declarations of the remaining

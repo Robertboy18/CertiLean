@@ -56,7 +56,7 @@ local notation "objectPointer" =>
 `StringSizeClight.toStringFunction` and whose `lean_box` at `ids.box` is the Clight1 `lean_box`
 of LP64 (`CallTarget`s), and whose composite environment places `m_size` of `lean_array_object`
 (`ids.stringObject`, `ids.sizeMember`) at byte 8 (`sizeOffset`), the call of the Clight1
-`lean_array_get_size` (`ArraySizeClight.getSizeFunction`, lean.h:1058-1060) on an array object
+`lean_array_get_size` (`ArraySizeClight.getSizeFunction`, lean.h:1086-1088) on an array object
 that represents `xs` by `arrayRep E` at a valid block returns `lean_box(xs.length)`, the word
 `taggedWord xs.length`, in a memory that preserves the blocks of the calling memory, for every
 element representation `E`. The word is the scalar object of `xs.length` only below `2 ^ 63`

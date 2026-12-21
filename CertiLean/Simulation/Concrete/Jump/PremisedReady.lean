@@ -273,7 +273,7 @@ theorem premisedRecursive
   | persistentInc _ nextRecursive =>
       intro bodies executionContinuation sameCall clightTail sourceJoins sourceExtends
         sourceResult
-      exact LocatedRecursiveWith.persistentIncAt
+      exact LocatedEntryRelation.persistentIncRecursiveWith
         (nextRecursive bodies sameCall clightTail sourceExtends sourceResult)
   | stepLet step preserves _ nextRecursive =>
       intro bodies executionContinuation sameCall clightTail sourceJoins sourceExtends

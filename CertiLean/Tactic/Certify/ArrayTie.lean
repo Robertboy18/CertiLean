@@ -311,12 +311,14 @@ theorem ArrayTieAt.allocateConstructor
 (`StringCall.StringTie`): `String.utf8ByteSize`, `String.decEq`, `String.Pos.Raw.get`,
 `String.extract`, `String.Pos.Raw.extract`, `String.Pos.Raw.next`, `String.Pos.Raw.prev`,
 `String.getUTF8Byte`, `String.decodeChar`, `String.Pos.next`, `String.Pos.Raw.atEnd`,
-`String.length`, `String.Pos.Raw.next'` and `String.Pos.Raw.get'`, and `Thunk.get`, whose call
-reads the thunk tie (`ThunkTie`) under this premise and `ThunksDefined`. -/
+`String.length`, `String.Pos.Raw.next'`, `String.Pos.Raw.get'`, the comparisons of string
+slices (`memcmpStr`, `memcmpStrLt`, `memcmpStrCompare`) and the aliases `String.Internal.*`, and
+`Thunk.get`, whose call reads the thunk tie (`ThunkTie`) under this premise and `ThunksDefined`. -/
 def stringOp : ArrayOp → Bool
   | .utf8ByteSize | .decEq | .utf8Get | .extract | .rawExtract | .utf8Next | .utf8Prev
   | .utf8Byte | .decodeChar | .posNext | .atEnd | .length | .rawNextFast | .rawGetFast
-  | .thunkGet => true
+  | .memcmp | .memcmpLt | .memcmpCompare | .internalLength | .internalGet | .internalNext
+  | .internalAtEnd | .internalByte | .internalExtract | .thunkGet => true
   | _ => false
 
 /-- The program defines a C function at the identifier of the C name of a string operation of
@@ -390,13 +392,15 @@ theorem not_ownedDefined {program : CheckedProgram}
 `Array.usize`, `String.utf8ByteSize`, `String.decEq`, `String.Pos.Raw.get`,
 `Array.getInternalBorrowed`, `Array.ugetBorrowed`, `String.Pos.Raw.next`, `String.Pos.Raw.prev`,
 `String.getUTF8Byte`, `String.decodeChar`, `Array.get!InternalBorrowed`, `String.Pos.next`,
-`String.Pos.Raw.atEnd`, `String.length`, `String.Pos.Raw.next'` and `String.Pos.Raw.get'`. Their
-calls refine at every invariant of the world that gives the array tie and, for the operations on
-strings, the string tie (`keptCallee_callRunAt`). -/
+`String.Pos.Raw.atEnd`, `String.length`, `String.Pos.Raw.next'`, `String.Pos.Raw.get'`, the
+comparisons of string slices and the aliases `String.Internal.*` of reads. Their calls refine at
+every invariant of the world that gives the array tie and, for the operations on strings, the
+string tie (`keptCallee_callRunAt`). -/
 def keptOp : ArrayOp → Bool
   | .size | .usize | .utf8ByteSize | .decEq | .utf8Get | .getBorrowed | .ugetBorrowed | .utf8Next
   | .utf8Prev | .utf8Byte | .decodeChar | .getBangBorrowed | .posNext | .atEnd | .length
-  | .rawNextFast | .rawGetFast => true
+  | .rawNextFast | .rawGetFast | .memcmp | .memcmpLt | .memcmpCompare | .internalLength
+  | .internalGet | .internalNext | .internalAtEnd | .internalByte => true
   | _ => false
 
 /-- **The tie of the array route at the counts `count`.** The array tie at `count`

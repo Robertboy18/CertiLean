@@ -3,6 +3,20 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Source.Claim.Retained.Layout
 
+/-!
+# Reading a laid-out argument at the source entry
+
+`parameterSlot arg params` is the index of the parameter of `params` that binds `arg`: the last one
+with the name of `arg`, since `bindParams` writes the parameters in order and a later one of the
+same name overwrites an earlier one.
+
+`Image.read_bound`: when the images `images` are buildable at `depth`, `arg` has the slot `index`
+in `params`, `images[index]? = some i`, the values `args` are an `EndToEnd.InitialLayout` of the
+trees of `images` in the source state `state`, and `bindParams` binds `params` to `args` in the
+fresh frame `Model.enter state` with the result `entry`, then `arg` holds in `entry` a value that
+reads back as `i` at `depth`.
+-/
+
 namespace CertiLean.Source.Claim
 
 open Lean Lean.Compiler.LCNF CertiLean.Runtime

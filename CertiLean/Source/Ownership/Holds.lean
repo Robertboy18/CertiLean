@@ -307,6 +307,7 @@ def tokensOf (logical : Runtime.State) : Ownership.State → List Runtime.Value
   | [] => []
   | (x, var) :: rest => varTokens logical x var ++ tokensOf logical rest
 
+/-- The tokens of a checker state with head `(x, var)` are those of `x` followed by those of the rest. -/
 theorem tokensOf_cons (logical : Runtime.State) (x : FVarId) (var : Var)
     (rest : Ownership.State) :
     tokensOf logical ((x, var) :: rest) = varTokens logical x var ++ tokensOf logical rest :=
@@ -359,11 +360,14 @@ theorem tokensOf_eq_nil_of_noTokens (logical : Runtime.State) :
 
 /-! ## `State.set` and `State.get?` -/
 
+/-- `get? x` of a checker state with head `(y, var)` is `some var` if `y == x`, and `get? x` of the rest otherwise. -/
 theorem get?_cons (x y : FVarId) (var : Var) (rest : Ownership.State) :
     Ownership.State.get? ((y, var) :: rest) x =
       if (y == x) = true then some var else rest.get? x := by
   cases hb : (y == x) <;> simp [Ownership.State.get?, hb]
 
+/-- `set x var'` of a checker state with head `(y, var)` replaces that head by `(x, var')` if `y == x`, keeps it
+otherwise, and sets `x` to `var'` in the rest in both cases. -/
 theorem set_cons (x y : FVarId) (var var' : Var) (rest : Ownership.State) :
     Ownership.State.set ((y, var) :: rest) x var' =
       (if (y == x) = true then (x, var') else (y, var)) :: Ownership.State.set rest x var' := by

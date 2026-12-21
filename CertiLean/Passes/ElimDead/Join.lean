@@ -10,11 +10,10 @@ import CertiLean.Passes.ElimDead.Ready
 # Retained join environments for dead-local elimination
 
 Certificates attached to join declarations that survive dead-local elimination, so that
-a jump into a retained body can be simulated. `DeadReadyJoinDecl` records the captured
-scope, the exact body trace and the readiness of the body. `DeadClosedJoinDecl` adds a
-`DeadCodeTrace.ClosedCertificate` for the body, `DeadFreshClosedJoinDecl` fixes a
-protected predicate from which the eliminated binders are fresh, and
-`DeadFreshClosedJoinEvidence` packages this evidence independently of the current scope.
+a jump into a retained body can be simulated. `DeadClosedJoinDecl` records the captured
+scope, the exact body trace and a `DeadCodeTrace.ClosedCertificate` for the body, and
+`DeadFreshClosedJoinEvidence` packages this evidence, with a protected predicate from which
+the eliminated binders are fresh, independently of the current scope.
 
 These lift to a relation on join environments indexed by the current live set,
 `JoinEnv.DeadFreshClosedOnUsedOr`, which has monotonicity lemmas, insertion of retained
@@ -32,41 +31,10 @@ open Lean.Compiler.LCNF
 namespace Runtime
 
 /--
-A retained closed join declaration together with the lexical scope captured
-by its body and the readiness proof for that body.
-
-The capture scope may be smaller than the current execution scope, but every
-captured local remains present in the current scope.
--/
-structure DeadReadyJoinDecl
-    (globals : GlobalInfo)
-    (limits : RuntimeLimits)
-    (currentScope : Scope)
-    (ambient : FVarId → Prop)
-    (source target : FunDecl .impure) where
-  captureScope : Scope
-  captureExtends :
-    Scope.UsedExtends captureScope currentScope
-  declarationTrace :
-    DeadJoinDeclTrace source target
-  bodyStart : UsedLocalDecls
-  bodyFinish : UsedLocalDecls
-  bodyTrace :
-    DeadCodeTrace bodyStart source.value bodyFinish target.value
-  finishProtected :
-    ∀ fvarId, UsedLocalDecls.Live bodyFinish fvarId →
-      ambient fvarId
-  ready :
-    CodeReady globals limits
-      (captureScope.addParams source.params.toList)
-      source.value
-
-/--
 A retained closed join declaration whose exact body trace carries a complete
 closed semantic certificate.
 
-This strengthens `DeadReadyJoinDecl` at the recursive-control-flow boundary:
-a live jump can recover not only body readiness, but also the certificate used
+At the recursive-control-flow boundary, a live jump can recover the certificate used
 to simulate the finite source body execution.
 -/
 structure DeadClosedJoinDecl
@@ -92,26 +60,6 @@ structure DeadClosedJoinDecl
     DeadCodeTrace.ClosedCertificate primitives globals limits
       (_scope := captureScope.addParams source.params.toList)
       bodyTrace
-
-/--
-A retained closed join declaration together with the ambient-freshness proof
-for its exact body certificate.
-
-This structure deliberately keeps the ambient predicate fixed: freshness of
-eliminated binders is contravariant in the protected set.
--/
-structure DeadFreshClosedJoinDecl
-    (primitives : Primitives)
-    (globals : GlobalInfo)
-    (limits : RuntimeLimits)
-    (currentScope : Scope)
-    (ambient : FVarId → Prop)
-    (source target : FunDecl .impure) where
-  closed :
-    DeadClosedJoinDecl primitives globals limits currentScope ambient
-      source target
-  fresh :
-    closed.certificate.AmbientFresh ambient
 
 /--
 Scope-independent semantic evidence for one retained join declaration.

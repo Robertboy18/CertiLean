@@ -6,6 +6,17 @@ Authors: Robert Joseph George
 
 import CertiLean.ToClight.Basic
 
+/-!
+# Header function definitions over a naming
+
+`UIntHeaderClight.Definition` packages the Clight body of an inline `lean.h` function: its C symbol,
+the other C names it uses (parameters, temporaries, callees, structure tags) and the body as a
+function of a naming of these names. `headerDefinition context definition` instantiates the body
+with the identifiers of `context` (`identifierOf`) and pairs it with the identifier of the symbol;
+it fails with `missingIdentifier` (`identifierIn`) when `context` has no identifier for the symbol
+or for one of the names.
+-/
+
 namespace CertiLean.EmitC.UIntHeaderClight
 
 open CertiLean.CompCert.V318

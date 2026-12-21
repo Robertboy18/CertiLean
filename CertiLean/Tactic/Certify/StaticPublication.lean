@@ -147,52 +147,76 @@ def addStaticPublication (root : Name) (evaluation : Evaluation) (recording : Re
         releases the cell. The reader runs from that warm memory."
     return (root ++ `refines_published_static, { claim with heartbeats := cost + claim.heartbeats })
 
-/-- Keep the ordinary certificates if the initializer does not fit or any kernel check fails.
-Reserve half of the remaining budget for ordinary readers. A complete chain
-discharges the other publication obligations itself, leaving one eighth for
-the caller’s final checks. Both paths respect the original command limit. -/
-def staticPublication? (root f : Name) (evaluation : Evaluation) (recording : Recording)
+/-- The claims proved for the cell that the reader reads, in this order. The single-stage route
+runs first, with half of the budget that remains when it starts, as when it is the only route.
+A chain then runs as an addition. When the publication order has a push or the single-stage route
+proved nothing, it gets seven eighths of what remains when it starts, leaving one eighth for the
+caller's final checks: a complete chain discharges the other publication obligations itself. On
+an order with no push whose single-stage claim is proved, it gets only what the single-stage route
+left of its half, so that the caller keeps half of the budget, as when the single-stage route is
+the only one. There the chain adds a claim that publishes every cell of the order from the initial
+memory of this file, where the single-stage claim of a cell that packs earlier cells starts from a
+memory that already holds them (`refines_packed`). A route that does not fit or whose kernel check
+fails adds nothing, so a failed chain keeps the single-stage claim. Both routes respect the
+original command limit. -/
+def staticPublications (root f : Name) (evaluation : Evaluation) (recording : Recording)
     (recordE evaluationE validE checksE : Expr) (names : List Name) :
-    TermElabM (Option (Name × KernelCost)) := do
-  let [cell] := names | return none
-  let env ← getEnv
-  unless objectCold env (root ++ `refines_cold) do return none
-  let now ← IO.getNumHeartbeats
+    TermElabM (Array (Name × KernelCost)) := do
+  let [cell] := names | return #[]
+  unless objectCold (← getEnv) (root ++ `refines_cold) do return #[]
   let core ← readThe Core.Context
-  if core.maxHeartbeats != 0 && core.maxHeartbeats ≤ now - core.initHeartbeats + 1 then
-    return none
-  let bounded (chain : Bool) (ctx : Core.Context) : Core.Context :=
-    if ctx.maxHeartbeats == 0 then ctx
-    else
-      let remaining := ctx.maxHeartbeats - (now - core.initHeartbeats)
-      { ctx with initHeartbeats := now
-                 maxHeartbeats := if chain then remaining * 7 / 8 else remaining / 2 }
-  let attempt (chain : Bool) (action : TermElabM (Name × KernelCost)) := tryCatchRuntimeEx (do
-    let pair ← withTheReader Core.Context (bounded chain) action
-    return some pair)
-    fun e => do
+  let attempt (share : Nat → Nat) (action : TermElabM (Name × KernelCost)) :
+      TermElabM (Option (Name × KernelCost)) := do
+    let env ← getEnv
+    let now ← IO.getNumHeartbeats
+    let used := now - core.initHeartbeats
+    if core.maxHeartbeats != 0 && share (core.maxHeartbeats - used) == 0 then return none
+    let bounded (ctx : Core.Context) : Core.Context :=
+      if ctx.maxHeartbeats == 0 then ctx
+      else { ctx with initHeartbeats := now, maxHeartbeats := share (ctx.maxHeartbeats - used) }
+    tryCatchRuntimeEx (some <$> withTheReader Core.Context bounded action) fun e => do
       setEnv env
       if e.isInterrupt then throw e
       trace[CertiLean.kernel] "no static publication of {cell}: {e.toMessageData}"
       return none
-  -- Both deadlines start at the same instant. If the chain fails early, the
-  -- single-stage route can use what remains of its ordinary allowance.
-  if let some index := evaluation.definitions.findIdx? (·.declaration.name == f) then
-    if let some nodes := (WarmModule.codeAt evaluation index).bind (publicationPath? evaluation) then
-      unless nodes.any (fun n => match n.kind with | .helper _ none => true | _ => false) do
-        if let some proof ← attempt true (certifyChain root evaluation recording nodes.toArray index) then
-          return some proof
-  attempt false (addStaticPublication root evaluation recording recordE evaluationE validE checksE cell)
+  let budget := core.maxHeartbeats - ((← IO.getNumHeartbeats) - core.initHeartbeats)
+  let single ← attempt (· / 2)
+    (addStaticPublication root evaluation recording recordE evaluationE validE checksE cell)
+  -- The chain also needs a body for every helper and a ground value for every static it reads,
+  -- such as a constant of another module that the linker compiled into this file.
+  let items := (evaluation.fileUnit Config.lp64).items
+  let ground (n : PublicationNode) := n.statics.all fun (_, symbol) =>
+    (EmitC.ToClight.pointerGroundValue? items (items.length + 1) symbol).isSome
+  let some index := evaluation.definitions.findIdx? (·.declaration.name == f)
+    | return single.toArray
+  let some nodes := (WarmModule.codeAt evaluation index).bind (publicationPath? evaluation)
+    | return single.toArray
+  if nodes.any (fun n => match n.kind with | .helper _ none => true | _ => !ground n) then
+    return single.toArray
+  let share : Nat → Nat := if single.isSome && !nodes.any (·.kind matches .push ..) then
+    (· - (budget - budget / 2)) else (· * 7 / 8)
+  let chain ← attempt share (certifyChain root evaluation recording nodes.toArray index)
+  return single.toArray ++ chain.toArray
 
-/-- Request the absent helper of a forwarder or of the first constructor in a chain.
-The linked run must still certify the complete publication. -/
+/-- Request the absent helper of a forwarder or of the constructors of a publication order
+that all call one helper the evaluation does not define (`missingHelper?`). The linked run must
+still certify the complete publication. -/
 def missingPublicationHelper? (evaluation : Evaluation) (cell : Name)
     (body : Code .impure) : Option Name := do
-  if let some (leaf :: _) := publicationPath? evaluation body then
-    if let .helper fn none := leaf.kind then return fn
+  if let some fn := (publicationPath? evaluation body).bind missingHelper? then return fn
   let i ← evaluation.definitions.findIdx? (·.declaration.name == cell)
   let helper ← Closing.forwardErased? (← WarmModule.codeAt evaluation i)
   guard (!evaluation.definitions.any (·.declaration.name == helper))
   return helper
+
+/-- The statics of the publication order of `body` with no ground value in this file: constants
+of other modules that the order reads, which the linker can compile into the file. -/
+def publicationImports (evaluation : Evaluation) (body : Code .impure) : Array Name :=
+  let items := (evaluation.fileUnit Config.lp64).items
+  ((publicationPath? evaluation body).getD []).foldl (init := #[]) fun found n =>
+    n.statics.foldl (init := found) fun found (name, symbol) =>
+      if found.contains name ||
+          (EmitC.ToClight.pointerGroundValue? items (items.length + 1) symbol).isSome then found
+      else found.push name
 
 end CertiLean.Tactic.Certify.Once

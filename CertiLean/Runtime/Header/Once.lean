@@ -130,12 +130,15 @@ def parameterTypes (ids : Identifiers) : List Clight.CType :=
 def onceFunctionType (ids : Identifiers) : Clight.CType :=
   .function (parameterTypes ids) (objectPointerType ids) Clight.defaultCallingConvention
 
+/-- The parameter `loc` as a `lean_object **` temporary, as `onceFunction` reads it. -/
 def slotArgument (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.slotParameter (slotPointerType ids)
 
+/-- The parameter `tok` as a `lean_once_cell_t *` temporary, as `onceFunction` reads it. -/
 def cellArgument (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.cellParameter (cellPointerType ids)
 
+/-- The parameter `init` as a `lean_object *(*)(void)` temporary, as `onceFunction` reads it. -/
 def initArgument (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.initParameter (initPointerType ids)
 

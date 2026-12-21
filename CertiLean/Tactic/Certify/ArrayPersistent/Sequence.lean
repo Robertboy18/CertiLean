@@ -74,6 +74,7 @@ theorem runArray (input : Input) (read : input.ObjectColdRead)
     MarkState.of_arrays relation (ties.2 trivial) ties.1.1
       (fun _ _ lookup _ => .inr (arrayKinds n tag lookup)), related⟩
 
+/-- Every object of the heap of `sealedRecord n tag info k` whose count is not `uncounted` is a constructor object. -/
 theorem sealedKinds (n tag : Nat) (info : CtorInfo) (k : Nat) {a o}
     (lookup : (sealedRecord n tag info k).heap a = some o)
     (live : o.header.references ≠ .uncounted) :

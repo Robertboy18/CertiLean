@@ -173,14 +173,14 @@ def prefixOwned (owned : Expr) (steps : Array ClosureStep) : MetaM Expr :=
     | _ => pure owned
 
 /-- The proof of `ClosureCasesReadyOn` at the parameters `parameters` (the 21 arguments before
-the indices) and the indices `owned`, `borrowed`, `room`, `tagged`, `shared` and `after` of the
+the indices) and the indices `owned`, `borrowed`, `tagged`, `shared` and `after` of the
 code of the steps `steps` (`contractPrefix?`) in front of the code after them, from the proof
 `nextReady` of the latter at the owned locals `prefixOwned owned steps`: per natural literal
 `ClosureCasesReadyOn.natural`, at the literal header of the inline-closure header that `built`
 builds and the literal steps `prims_withPartialApply_literalRefinement globals`; per contract call
 `ClosureCasesReadyOn.contractLet_of_check` at the profile `profile` and the call table `module`,
 the primitive calls by `Eq.refl`, the call and freshness checks by the kernel. -/
-def prefixReady (parameters : Array Expr) (owned borrowed room tagged shared after : Expr)
+def prefixReady (parameters : Array Expr) (owned borrowed tagged shared after : Expr)
     (built globals profile module : Expr) (steps : Array ClosureStep) (nextReady : Expr) :
     TermElabM Expr := do
   let mut owneds := #[owned]
@@ -203,13 +203,13 @@ def prefixReady (parameters : Array Expr) (owned borrowed room tagged shared aft
     match step with
     | .natural declaration next literal =>
       proof ← letReady ``ClosureCasesReadyOn.natural (parameters.push (mkConst ``Bool.false))
-        #[after, owned, borrowed, room, tagged, shared, declaration, next, literal]
+        #[after, owned, borrowed, tagged, shared, declaration, next, literal]
         #[] #[literalHeader, fun _ => pure (mkApp (mkConst ``prims_withPartialApply_literalRefinement) globals),
           reflOfEquation, mkDecideProof, reflOfEquation, mkDecideProof, mkDecideProof,
           mkDecideProof, mkDecideProof, mkDecideProof] proof
     | .contractLet declaration next function =>
       proof ← letReady ``ClosureCasesReadyOn.contractLet_of_check parameters
-        #[owned, borrowed, room, tagged, shared, declaration, next, after, profileArgs[3]!,
+        #[owned, borrowed, tagged, shared, declaration, next, after, profileArgs[3]!,
           profileArgs[4]!, profile, module]
         #[] #[reflOfEquation, reflOfEquation, kernelTrueEq s!"the call check of {function}",
           kernelTrueEq s!"the freshness check of {function}"] proof
@@ -321,7 +321,7 @@ def contractReady (input inline globals program nodup built : Expr) (entries on 
     (natSub? : Option Calls.NatArithNode := none) : TermElabM Expr := do
   let (profile, module, _) ← contractCalls input inline globals program nodup entries on[20]!
     nodes natSub?
-  prefixReady (on.extract 0 21) on[21]! on[22]! on[23]! on[24]! on[25]! on[27]! built globals
+  prefixReady (on.extract 0 21) on[21]! on[22]! on[23]! on[24]! on[26]! built globals
     profile module steps proof
 
 end CertiLean.Tactic.Certify.Counted

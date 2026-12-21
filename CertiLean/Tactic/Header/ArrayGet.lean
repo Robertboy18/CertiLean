@@ -89,7 +89,7 @@ theorem slotOffset_toNat {index : UInt64} (fits : arrayDataOffset + 8 * index.to
 `ids.toString` is `StringSizeClight.toStringFunction` (`CallTarget`) and whose composite
 environment places `m_data` of `lean_array_object` (`ids.stringObject`, `ids.dataMember`) at byte
 24 (`dataOffset`), the call of the Clight1 `lean_array_get_core`
-(`ArrayGetClight.getCoreFunction`, lean.h:1027) on a pointer to offset 0 of a valid block and an
+(`ArrayGetClight.getCoreFunction`, lean.h:1055) on a pointer to offset 0 of a valid block and an
 index word `index` returns the 64-bit word `value` at byte `arrayDataOffset + 8 * index` of the
 block, when that word is a pointer or an integer, in a memory that preserves the blocks of the
 calling memory. -/
@@ -226,7 +226,7 @@ theorem callReturnsFrom_getCore (ids : Identifiers)
 `ids.getCore` is `ArrayGetClight.getCoreFunction` and whose `lean_to_array` at `ids.toString` is
 `StringSizeClight.toStringFunction` (`CallTarget`s), and whose composite environment places
 `m_data` of `lean_array_object` at byte 24 (`dataOffset`), the call of the Clight1
-`lean_array_uget_borrowed` (`ArrayGetClight.ugetBorrowedFunction`, lean.h:1076) on a pointer to
+`lean_array_uget_borrowed` (`ArrayGetClight.ugetBorrowedFunction`, lean.h:1104) on a pointer to
 offset 0 of a valid block and an index word `index` returns the pointer or integer word `value`
 at byte `arrayDataOffset + 8 * index` of the block, in a memory that preserves the blocks of the
 calling memory. -/

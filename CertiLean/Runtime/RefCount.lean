@@ -11,7 +11,7 @@ import CertiLean.Runtime.Object
 
 The logical effect of the `lean.h` reference-count updates on the objects of
 `Runtime.Object`. `RefCount.increment` adds to a counted reference count, becomes
-`stuck` where Lean 4.35 stops counting (a single-threaded count reaching `2 ^ 31`, a
+`stuck` where Lean 4.37 stops counting (a single-threaded count reaching `2 ^ 31`, a
 thread-shared one reaching `0x60000000`), and leaves `uncounted` and `stuck` unchanged.
 `RefCount.decrementNonfinal` also leaves `uncounted` and `stuck` unchanged, lowers a count of
 at least two by one, and is `none` on a count of one or zero; the final release is modeled
@@ -41,18 +41,18 @@ Logical effect of `lean_inc_ref_n` on a live reference count.
 
 The C runtime adds to positive single-threaded counts and subtracts from the
 negative encoding of multi-threaded counts. Both operations increase the
-logical number of references. Lean 4.35 stops counting where the 32-bit field
+logical number of references. Lean 4.37 stops counting where the 32-bit field
 would leave its range, and this effect becomes `stuck` at the same points, for
-amounts up to `LEAN_RC_INC_MAX` (`0x10000`, `lean.h:679`):
+amounts up to `LEAN_RC_INC_MAX` (`0x10000`, `lean.h:699`):
 
 * `lean_internal_add_rc` adds a single-threaded count in unsigned arithmetic
-  (`lean.h:390-404`), so a count reaching `2 ^ 31` wraps into
-  `[INT_MIN, INT_MIN + LEAN_RC_INC_MAX)` (`lean.h:681-688`), inside the drop
+  (`lean.h:408-422`), so a count reaching `2 ^ 31` wraps into
+  `[INT_MIN, INT_MIN + LEAN_RC_INC_MAX)` (`lean.h:701-708`), inside the drop
   band;
 * `lean_inc_ref_n` subtracts from a thread-shared word only while
-  `lean_is_unstuck_mt` holds (`lean.h:658-660`, `:694-712`), so a count
+  `lean_is_unstuck_mt` holds (`lean.h:678-680`, `:714-732`), so a count
   reaching `0x60000000` is stored at or below `LEAN_RC_STICKY_DROP`
-  (`lean.h:652`), and later increments keep it in the band.
+  (`lean.h:672`), and later increments keep it in the band.
 
 `uncounted` and `stuck` stay as they are. Amounts above `LEAN_RC_INC_MAX` go
 to the exported `lean_inc_ref_huge_n`, which applies the whole amount or
@@ -68,6 +68,7 @@ def RefCount.increment (references : RefCount) (count : Nat) : RefCount :=
       if current + count < 0x60000000 then .multiThreaded (current + count) else .stuck
   | .stuck => .stuck
 
+/-- An increment keeps a live count live. -/
 theorem RefCount.increment_live
     (references : RefCount) (count : Nat)
     (hlive : references.Live) :
@@ -111,8 +112,8 @@ Logical effect of a decrement that does not release the object.
 `none` denotes the final-reference case, which requires recursively releasing
 owned children and is modeled separately. Uncounted objects ignore decrements,
 and so do stuck ones: `lean_dec_ref` sends a word of the drop band to
-`lean_dec_ref_cold` (`lean.h:721-727`), which returns at `lean_is_never_freed`
-(`lean.h:666-669`).
+`lean_dec_ref_cold` (`lean.h:741-747`), which returns at `lean_is_never_freed`
+(`lean.h:686-689`).
 -/
 def RefCount.decrementNonfinal : RefCount → Option RefCount
   | .uncounted => some .uncounted
@@ -126,6 +127,7 @@ def RefCount.decrementNonfinal : RefCount → Option RefCount
   | .multiThreaded (current + 2) =>
       some (.multiThreaded (current + 1))
 
+/-- The count left by a non-final decrement that is not `none` is live. -/
 theorem RefCount.decrementNonfinal_live
     (references next : RefCount)
     (hdecrement : references.decrementNonfinal = some next) :
@@ -152,10 +154,12 @@ theorem RefCount.decrementNonfinal_live
       subst next
       trivial
 
+/-- The object with reference count `references` in its header. -/
 def HeapObject.withReferences
     (object : HeapObject) (references : RefCount) : HeapObject :=
   { object with header := { object.header with references } }
 
+/-- Setting the count twice keeps only the second count. -/
 @[simp]
 theorem HeapObject.withReferences_withReferences
     (object : HeapObject) (first second : RefCount) :
@@ -164,6 +168,7 @@ theorem HeapObject.withReferences_withReferences
   cases object
   rfl
 
+/-- Giving a valid object a live count keeps it valid. -/
 theorem HeapObject.withReferences_valid
     (object : HeapObject) (references : RefCount)
     (hobject : object.Valid limits)
@@ -172,10 +177,13 @@ theorem HeapObject.withReferences_valid
   unfold HeapObject.Valid at hobject ⊢
   exact ⟨hlive, hobject.2⟩
 
+/-- The state with `object` stored at `address`; the locals and the allocation frontier
+are unchanged. -/
 def State.replaceObject
     (state : State) (address : Address) (object : HeapObject) : State :=
   { state with heap := state.heap.insert address object }
 
+/-- Replacing a heap object leaves the locals unchanged. -/
 @[simp]
 theorem State.replaceObject_read
     (state : State) (address : Address) (object : HeapObject)
@@ -184,6 +192,7 @@ theorem State.replaceObject_read
       state.read fvarId := by
   rfl
 
+/-- Of two replacements at the same address only the second remains. -/
 @[simp]
 theorem State.replaceObject_replaceObject
     (state : State) (address : Address) (first second : HeapObject) :
@@ -198,6 +207,8 @@ theorem State.replaceObject_replaceObject
   cases state
   simp_all [State.replaceObject]
 
+/-- Replacing an existing object of a well-formed state by a valid object keeps the state
+well formed. -/
 theorem State.replaceObject_wellFormed
     (state : State) (address : Address)
     (previous replacement : HeapObject)
@@ -240,6 +251,7 @@ inductive Increment :
         (state.replaceObject address <|
           object.withReferences (object.header.references.increment count))
 
+/-- Two increments of the same value with the same flags are one increment by the sum. -/
 theorem Increment.combine
     (value : Value) (first second : Nat)
     (check persistentFlag : Bool) (state state' state'' : State)
@@ -272,6 +284,8 @@ theorem Increment.combine
         (check := check)
         hlookup₁)
 
+/-- An increment by `first + second` splits into an increment by `first` followed by one
+by `second`, with the same value and flags. -/
 theorem Increment.split
     (value : Value) (first second : Nat)
     (check persistentFlag : Bool) (state state'' : State)
@@ -303,6 +317,7 @@ theorem Increment.split
           (check := check)
           hmiddle)
 
+/-- An increment leaves the locals unchanged. -/
 theorem Increment.preserves_read
     (value : Value) (count : Nat)
     (check persistentFlag : Bool) (state state' : State)
@@ -312,12 +327,14 @@ theorem Increment.preserves_read
     state'.read fvarId = state.read fvarId := by
   cases hstep <;> rfl
 
+/-- Writing a local leaves the heap unchanged. -/
 @[simp]
 theorem State.write_heap
     (state : State) (fvarId : Lean.FVarId) (value : Value) :
     (state.write fvarId value).heap = state.heap := by
   rfl
 
+/-- Writing a local commutes with replacing a heap object. -/
 @[simp]
 theorem State.write_replaceObject
     (state : State) (fvarId : Lean.FVarId) (value : Value)
@@ -369,6 +386,7 @@ theorem Increment.after_write_iff
             (state := state.write fvarId written)
             hlookup)
 
+/-- An increment preserves `State.WellFormed`. -/
 theorem Increment.preserves_wellFormed
     (value : Value) (count : Nat) (check persistent : Bool)
     (state state' : State)
@@ -408,6 +426,7 @@ inductive DecrementNonfinal :
       DecrementNonfinal (.heap address) check false knownObjects state
         (state.replaceObject address <| object.withReferences references)
 
+/-- A non-final decrement preserves `State.WellFormed`. -/
 theorem DecrementNonfinal.preserves_wellFormed
     (value : Value) (check persistent : Bool)
     (knownObjects : Option Nat) (state state' : State)

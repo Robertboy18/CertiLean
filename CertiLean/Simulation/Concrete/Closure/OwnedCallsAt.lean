@@ -27,7 +27,7 @@ closure heap relation:
   module whose closed calls are counted runs at that relation.
 
 All results hold for every program, runtime, module, code map, last index, predicates `keep`,
-`tagged` and `shared`, room and closure applications. Claim level (1).
+`tagged` and `shared` and closure applications. Claim level (1).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -72,7 +72,7 @@ def ClosureOwnedBodiesReturn
         PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
       block, (clightModel program runtime).findSymbol source.identifier = some block →
         code f = .pointer block Offset.zero) →
-    ∀ {owned borrowed : List FVarId} {room : Nat} {body : Code .impure}
+    ∀ {owned borrowed : List FVarId} {body : Code .impure}
       {functionContinuation executionContinuation :
         ClightSemantics.Continuation (clightModel program runtime)}
       {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
@@ -80,7 +80,7 @@ def ClosureOwnedBodiesReturn
       {sourceJoins : JoinEnv} {result : Runtime.Value} {bodyState : Runtime.State}
       {returnType : Expr},
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-          paps owned borrowed room body (after callee) →
+          paps owned borrowed body (after callee) →
         ReturnTypeReadiness.CodeReady callee.directContext returnType body →
         ClosureCountedRecursive program runtime { primitives with call := R } projectionIds
           callee.directContext callee.lowered functionContinuation executionContinuation
@@ -94,7 +94,7 @@ def ClosureOwnedBodiesReturn
           code 0
           (fun source =>
             CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-              CountsFit room source)
+              CountsFit 0 source)
           body
 
 /--
@@ -106,10 +106,10 @@ For every generated callee `callee` whose declaration is a declaration of `P` wi
 parameter names, emitted in the context of the function section of `certified`, at which `code`
 maps every function to the block of its emitted C function, and whose body is certified by
 `ClosureCasesReady … paps` at the last index `after callee` on the owned locals of the parameters
-that `keep` selects, no borrowed local, the room `room` and the locals of the parameters that
+that `keep` selects, no borrowed local and the locals of the parameters that
 `tagged` and `shared` select, every call of `calls` at the callee's name on arguments of its
 parameter types, from a state where the arguments that `keep` selects are
-`Runtime.ArgumentsReady` at `closures`, the counts have room for `room`, the arguments that
+`Runtime.ArgumentsReady` at `closures`, the counts are in their range, the arguments that
 `tagged` selects are constructor values and the arguments that `shared` selects are
 `SharedValues`, where `closures` is `false` when `shared` selects a parameter, keeps the caller's
 reads and is a `CountedClightCallRunAbove` of the callee's lowered function from headroom 0 to
@@ -136,7 +136,7 @@ def ClosureOwnedCallsRefineAt
       fun _ code allocation sourceState memory =>
         EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory) : Prop :=
   ∀ (callee : GeneratedCallee program runtime) (keep tagged shared : Param .impure → Bool)
-    {room : Nat} {closures : Bool},
+    {closures : Bool},
     callee.declaration ∈ P →
     (callee.declaration.params.toList.map fun param => param.fvarId.name).Nodup →
     callee.baseContext = resolved.context runtimeBoundary →
@@ -146,7 +146,7 @@ def ClosureOwnedCallsRefineAt
       block, (clightModel program runtime).findSymbol source.identifier = some block →
         code f = .pointer block Offset.zero) →
     ClosureCasesReady certified program runtime projectionIds P primitives functions callee paps
-      ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+      ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
       ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
       ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code
       (after callee) →
@@ -156,7 +156,7 @@ def ClosureOwnedCallsRefineAt
       ParametersTyped callee.declaration.params.toList arguments →
       CertiLean.Runtime.ArgumentsReady
         (keptArguments keep callee.declaration.params.toList arguments) state closures →
-      CountsFit room state →
+      CountsFit 0 state →
       (∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
         ObjectTagDiscriminant state value) →
       CertiLean.Runtime.SharedValues
@@ -223,7 +223,7 @@ theorem of_closedCallWith
       (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
         Source.Model.leave)
       after := by
-  intro callee keep tagged shared room closures member paramsNodup baseContext_eq codePointers
+  intro callee keep tagged shared closures member paramsNodup baseContext_eq codePointers
     ready arguments state finalState result call typed entry fits tags sharedArguments
     sharedClosures
   rcases Source.closedCall_cases call with

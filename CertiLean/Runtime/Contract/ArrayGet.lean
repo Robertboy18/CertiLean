@@ -10,10 +10,10 @@ import CertiLean.Source.Claim.ArrayRep
 # The contracts of `lean_array_fget_borrowed`, `lean_array_uget_borrowed` and
 `lean_array_get_borrowed`
 
-`Array.getInternalBorrowed` is `lean_array_fget_borrowed` (lean.h:1084-1086), a static inline
+`Array.getInternalBorrowed` is `lean_array_fget_borrowed` (lean.h:1112-1114), a static inline
 function of `lean.h` whose body the LP64 header does not hold, so a program that calls it through
 its prototype calls an external. It returns slot `lean_unbox(i)` of `m_data`
-(`lean_array_get_core`, lean.h:1027) without incrementing its count: the result is borrowed from
+(`lean_array_get_core`, lean.h:1055) without incrementing its count: the result is borrowed from
 the array. This module states its calls as a contract, in the style of `Contract.Entry`: on a
 pointer to an array object and the scalar object of an index below its size, the call leaves the
 memory unchanged and returns the word of the slot of the index.
@@ -29,12 +29,12 @@ memory unchanged and returns the word of the slot of the index.
   (`@[contract_row]`), from which the table of the `Array` calls is generated.
 * `ArrayUgetBorrowed`, `arrayUgetBorrowedEntry`, `arrayUgetBorrowedModel`,
   `arrayUgetBorrowed_model` and the contract row for `Array.ugetBorrowed`: the same for
-  `lean_array_uget_borrowed` (lean.h:1076-1078), whose index is a raw `size_t` word `w` (no
+  `lean_array_uget_borrowed` (lean.h:1104-1106), whose index is a raw `size_t` word `w` (no
   `lean_unbox`): the slot at `arrayDataOffset + 8 * w.toNat`, for every array object and every
   word below its size.
 * `ArrayGetBangBorrowed`, `arrayGetBangBorrowedEntry`, `arrayGetBangBorrowedModel`,
   `arrayGetBangBorrowed_model` and the contract row for `Array.get!InternalBorrowed`: the same for
-  `lean_array_get_borrowed` (lean.h:1105-1118), whose first argument is the default value: in
+  `lean_array_get_borrowed` (lean.h:1133-1146), whose first argument is the default value: in
   bounds it reads the slot as `lean_array_fget_borrowed` does on the other two arguments, for every
   default value; a call out of bounds (which increments the default value and panics) is outside
   the contract.
@@ -208,10 +208,10 @@ theorem arrayGetBangBorrowed_model {memory : Memory.State} {default : Value} {bl
 attribute [contract_row "lean_array_get_borrowed" arrayGetBangBorrowed_model
   Array.get!InternalBorrowed] arrayGetBangBorrowedEntry
 
-/-- The memory effect of `lean_inc(o)` (lean.h:728) on the object word `o`, by the two cases of
+/-- The memory effect of `lean_inc(o)` (lean.h:748) on the object word `o`, by the two cases of
 the runtime's `lean_inc` (`RefCountRuntimeLayer.Call.taggedInc` and `.heapInc`): a tagged scalar
 word (`lean_is_scalar`) leaves the memory unchanged, and a pointer to offset 0 of a block runs
-`lean_inc_ref_n(o, 1)` (`lean_inc_ref`, lean.h:714) on its `m_rc` field
+`lean_inc_ref_n(o, 1)` (`lean_inc_ref`, lean.h:734) on its `m_rc` field
 (`RefCountRuntimeLayer.IncrementMemory`). -/
 def IncrementWord (memory : Memory.State) (word : Value) (finalMemory : Memory.State) : Prop :=
   (∃ w : UInt64, word = .long w ∧ w % 2 = 1 ∧ finalMemory = memory) ∨
@@ -219,7 +219,7 @@ def IncrementWord (memory : Memory.State) (word : Value) (finalMemory : Memory.S
       RefCountRuntimeLayer.IncrementMemory memory block 1 finalMemory
 
 /-- The calls of `lean_object * lean_array_fget(b_lean_obj_arg a, b_lean_obj_arg i)`
-(lean.h:1080) and of `lean_object * lean_array_uget(b_lean_obj_arg a, size_t i)` (lean.h:1071)
+(lean.h:1108) and of `lean_object * lean_array_uget(b_lean_obj_arg a, size_t i)` (lean.h:1099)
 that the contract admits, at the word `word` of the indices (`taggedWord`, `lean_box`, for
 `lean_array_fget`, which unboxes it; `UInt64.ofNat` for `lean_array_uget`): `a` points to offset
 0 of an array object of size `size` and capacity `capacity` (`ArrayFields`), `i` is the word of

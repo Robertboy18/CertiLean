@@ -11,9 +11,10 @@ import CertiLean.Source.Claim
 
 `certified_decide` (`Tactic.Decide`) proves a closed decidable proposition `p` from the compiled
 code of a decision procedure. The decision procedure is a root `r : A → Bool` with `r a = decide p`
-at one input `a`; the tactic uses the constant `root : Bool := decide p`, whose level-(3) claim
-`root.certified.total` from `certify` is about `fun (_ : Unit) => root`, a function on the input
-tuple `Unit` of a declaration without parameters.
+at one input `a`: the decision function of `p` with its integer literals as parameters, or the
+constant `root : Bool := decide p`, whose level-(3) claim `root.certified.total` from `certify` is
+about `fun (_ : Unit) => root`, a function on the input tuple `Unit` of a declaration without
+parameters.
 
 The theorems here are stated for an arbitrary transition system `S`, input representation `I` and
 output representation `O` (`Claim.StepSystem`, `Claim.Inputs`, `Claim.Outputs`); `certify` states
@@ -30,11 +31,15 @@ Clight value of the returned Boolean).
   it.
 * `TotalCorrect.decide_eq` gives the exact Boolean, including a false result, by uniqueness
   of the function computed under the same input and output representations.
-* `TotalCorrect.of_totalCorrect_true`: level (3) for `r`, `r a = decide p` and level (3) of the
-  same system for the constant function `true` give `p`. This is the form of the kernel mode of
-  `certified_decide`: the kernel checks the second claim by evaluating the denotation of the
-  recorded impure LCNF body of the root (the code that EmitC prints) against `true`, and the
-  refinement of `certify` carries that evaluation to the Clight program.
+* `TotalCorrect.of_totalCorrect_at`: level (3) for `r`, `r a = decide p` and level (3) of the
+  same system for the constant function `true` at one represented start of `a` give `p`. This is
+  the form of the default mode of `certified_decide`: `r` is the decision function with the
+  literals of `p` as parameters, and the second claim is a checked replay of its Clight call on
+  those literals (`EndToEnd.Replay.of_checkRounds`).
+* `TotalCorrect.of_totalCorrect_true`: the same over the inputs of `r` itself. This is the form of
+  the kernel route of `certified_decide`: the kernel checks the second claim by evaluating the
+  denotation of the recorded impure LCNF body of the root (the code that EmitC prints) against
+  `true`, and the refinement of `certify` carries that evaluation to the Clight program.
 
 Only partial correctness and the coverage and termination parts of level (3) are used: the
 observed run fixes one outcome, and `Outputs.distinguishes` makes that outcome decide `r a`.
@@ -86,7 +91,18 @@ theorem TotalCorrect.decide_eq {S : StepSystem X Q Y} {I : Inputs A X} {O : Outp
     decide p = b :=
   hr.symm.trans (congrFun (h.unique observed) a)
 
-/-- A certified observation of true proves the proposition. -/
+/-- **Soundness of a checked run.** Level (3) for `r`, `r a = decide p`, and level (3) of the
+same system for the constant `true` over other inputs `J`, at a start `x` that represents `a`
+under `I` and some `c` under `J`, prove `p`. `J` can fix more of the start than `I`, such as the
+entry memory of a checked replay; the second claim then covers that one start only. -/
+theorem TotalCorrect.of_totalCorrect_at {C : Type} {S : StepSystem X Q Y} {I : Inputs A X}
+    {J : Inputs C X} {O : Outputs X Bool Y} {r : A → Bool} {p : Prop} [Decidable p]
+    (h : TotalCorrect S I O r) {a : A} (hr : r a = decide p) {c : C}
+    (htrue : TotalCorrect S J O fun _ => true) {x : X} (hx : I.Rep a x) (hc : J.Rep c x) : p :=
+  let ⟨_, hrun⟩ := (htrue.2 c x hc).ends
+  h.of_run_true hr hx hrun (htrue.1 c x hc _ hrun)
+
+/-- A certified observation of true over the same inputs proves the proposition. -/
 theorem TotalCorrect.of_totalCorrect_true {S : StepSystem X Q Y} {I : Inputs A X}
     {O : Outputs X Bool Y} {r : A → Bool} {p : Prop} [Decidable p] (h : TotalCorrect S I O r)
     {a : A} (hr : r a = decide p) (htrue : TotalCorrect S I O fun _ => true) : p :=

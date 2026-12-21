@@ -25,12 +25,15 @@ Assembling, linking and executing a binary remain outside the theorem.
 
 ## Using the tactic
 
-Import `CertiLeanMeta.Decision` to enable `by certified_decide [complete=true]`.
-It runs ordinary certification, requests an `Entry` instance for the exact generated
-scalar input with no arguments, and checks the axioms of the combined theorem.
+Import `CertiLeanMeta.Decision` to enable `by certified_decide +complete`.
+This module needs `deps/lean-compcert` (see Build below).
+It certifies the root of `decide p` itself on the kernel route of `certified_decide`,
+requests an `Entry` instance for the exact generated scalar input with no arguments,
+and checks the axioms of the combined theorem.
 Missing evidence fails the tactic.
 
-**No automatic witness producer is included yet.** The missing work is to construct
+**No automatic witness producer and no `Entry` instance are included yet**, so
+`+complete` proves no goal of this repository. The missing work is to construct
 the C entry, prove its correspondence from the translation, and supply checked
 compiler data. The [existing assembly bridge](../Asm/README.md) stays available
 until this path covers its proofs and inputs.

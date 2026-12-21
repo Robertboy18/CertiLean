@@ -947,15 +947,19 @@ def Payload.rename (rename : Address → Address) : Payload → Payload
 def HeapObject.rename (rename : Address → Address) (object : HeapObject) : HeapObject :=
   { object with payload := object.payload.rename rename }
 
+/-- Renaming by the identity leaves every value unchanged. -/
 @[simp] theorem Value.rename_id : Value.rename id = id :=
   funext fun value => by cases value <;> rfl
 
+/-- Renaming by the identity leaves every task state unchanged. -/
 @[simp] theorem TaskState.rename_id : TaskState.rename id = id :=
   funext fun state => by cases state <;> simp [TaskState.rename]
 
+/-- Renaming by the identity leaves every payload unchanged. -/
 @[simp] theorem Payload.rename_id : Payload.rename id = id :=
   funext fun payload => by cases payload <;> simp [Payload.rename]
 
+/-- Renaming by the identity leaves every heap object unchanged. -/
 @[simp] theorem HeapObject.rename_id : HeapObject.rename id = id :=
   funext fun object => by simp [HeapObject.rename]
 

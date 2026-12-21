@@ -54,6 +54,7 @@ inductive USizeProjection :
       USizeProjection index (.heap address) state state
         (.scalar (.usize result))
 
+/-- An object-field projection leaves the state unchanged. -/
 theorem ObjectProjection.preservesState
     (hprojection :
       ObjectProjection index value state state' result) :
@@ -73,6 +74,7 @@ theorem ObjectProjection.getElem?_eq_some
     obtain ⟨rfl, _, _⟩ := Payload.constructor.inj (actual.symm.trans payload)
     exact field
 
+/-- A machine-word projection leaves the state unchanged. -/
 theorem USizeProjection.preservesState
     (hprojection :
       USizeProjection index value state state' result) :
@@ -80,6 +82,8 @@ theorem USizeProjection.preservesState
   cases hprojection
   rfl
 
+/-- The case tag of a scalar: the value of an unsigned integer or machine-word scalar, and `none`
+for the float bit patterns. -/
 def Scalar.caseTag? : Scalar → Option Nat
   | .uint8 value => some value.toNat
   | .uint16 value => some value.toNat
@@ -88,12 +92,14 @@ def Scalar.caseTag? : Scalar → Option Nat
   | .usize value => some value.toNat
   | .floatBits _ | .float32Bits _ => none
 
-/-- The value observed by `EmitC.emitTag` for object and scalar locals. -/
+/-- The value observed by `EmitC.Direct.emitTag` for object and scalar locals. -/
 def Value.caseTag? : Value → State → Option Nat
   | .tagged payload, _ => some payload
   | .heap address, state => (state.heap address).map (·.header.tag)
   | .scalar value, _ => Scalar.caseTag? value
 
+/-- In a state well-formed for `RuntimeLimits.lean64`, the case tag of a heap value is at most 255.
+-/
 theorem State.WellFormed.heap_caseTag_le_byte
     {state : State}
     {address : Address}
@@ -113,6 +119,8 @@ theorem State.WellFormed.heap_caseTag_le_byte
         (hstate.validObjects address object hlookup).tag_le_byte
           (by decide)
 
+/-- In a state well-formed for `RuntimeLimits.lean64`, the case tag of a heap value is below
+`UInt32.size`. -/
 theorem State.WellFormed.heap_caseTag_lt_uint32
     {state : State}
     {address : Address}
@@ -140,6 +148,9 @@ inductive Value.ObjectCaseTagBounded : Value → Prop where
   | heap (address : Address) :
       Value.ObjectCaseTagBounded (.heap address)
 
+/-- In a state well-formed for `RuntimeLimits.lean64`, the case tag of a value satisfying
+`Value.ObjectCaseTagBounded` is below `UInt32.size`, so it fits the `unsigned` result of
+`lean_obj_tag`. -/
 theorem Value.ObjectCaseTagBounded.caseTag_lt_uint32
     {value : Value}
     {state : State}
@@ -157,10 +168,12 @@ theorem Value.ObjectCaseTagBounded.caseTag_lt_uint32
   | heap address =>
       exact hstate.heap_caseTag_lt_uint32 htag
 
+/-- The `lean_is_exclusive` test on a count: true exactly for the single-threaded count 1. -/
 def RefCount.isExclusive : RefCount → Bool
   | .singleThreaded 1 => true
   | _ => false
 
+/-- A single-threaded count other than 1 is not exclusive. -/
 theorem RefCount.isExclusive_singleThreaded_eq_false
     (references : Nat) (hne : references ≠ 1) :
     (RefCount.singleThreaded references).isExclusive = false := by
@@ -171,6 +184,7 @@ theorem RefCount.isExclusive_singleThreaded_eq_false
       | zero => exact (hne rfl).elim
       | succ references => rfl
 
+/-- The byte of `!lean_is_exclusive`: 0 for an exclusive count, 1 otherwise. -/
 def RefCount.sharedFlag (references : RefCount) : UInt8 :=
   if references.isExclusive then 0 else 1
 
@@ -181,6 +195,7 @@ inductive IsShared : Value → State → State → Value → Prop where
       IsShared (.heap address) state state
         (.scalar (.uint8 object.header.references.sharedFlag))
 
+/-- The `isShared` observation leaves the state unchanged. -/
 theorem IsShared.preservesState
     (hshared : IsShared value state state' result) :
     state' = state := by
@@ -192,7 +207,8 @@ Runtime operations not yet replaced by concrete CertiLean definitions.
 
 Fields leave this structure as they receive verified models. The concrete
 `RuntimeModel` below already fixes values, states, local access, erased values,
-constructor allocation, and increments.
+constructor allocation, field projections and writes, tag updates, the `isShared` and tag
+observations, and increments.
 -/
 structure Primitives where
   byteOrder : ByteOrder
@@ -209,10 +225,10 @@ structure Primitives where
 
 /--
 Deterministic constructor allocation in the concrete heap model. A constructor with no object,
-`usize` or scalar field (`CtorInfo.isScalar`; Lean 4.35 gives it the type `tagged`,
-Lean/Compiler/LCNF/Basic.lean:153-160) yields the boxed scalar `.tagged info.cidx` and leaves the
+`usize` or scalar field (`CtorInfo.isScalar`; Lean 4.37 gives it the type `tagged`,
+Lean/Compiler/LCNF/Basic.lean:161-168) yields the boxed scalar `.tagged info.cidx` and leaves the
 state unchanged, as the emitter prints `lean_box(cidx)` for it (the `.ctor` case of
-`Direct.emitLet`, and Lean 4.35's `emitCtor` in Lean/Compiler/LCNF/EmitC.lean:584-585); every other constructor
+`Direct.emitLet`, and Lean 4.37's `emitCtor` in Lean/Compiler/LCNF/EmitC.lean:584-585); every other constructor
 allocates its heap object (`State.allocateConstructor`).
 -/
 def ConstructorAllocation
@@ -290,6 +306,8 @@ theorem allocate_of_reference
 
 end ConstructorAllocation
 
+/-- The object with object field `index` of its constructor payload set to `value`. The object is
+unchanged if its payload is not a constructor or `index` is out of range. -/
 def HeapObject.withObjectField
     (object : HeapObject) (index : Nat) (value : Value) : HeapObject :=
   match object.payload with
@@ -300,9 +318,13 @@ def HeapObject.withObjectField
             usizeFields scalarBytes }
   | _ => object
 
+/-- The object with header tag `tag`. -/
 def HeapObject.withTag (object : HeapObject) (tag : Nat) : HeapObject :=
   { object with header := { object.header with tag } }
 
+/-- The object with machine-word field `index` of its constructor payload set to `value`, where
+`index` counts machine-word fields only. The object is unchanged if its payload is not a constructor
+or `index` is out of range. -/
 def HeapObject.withUSizeField
     (object : HeapObject) (index : Nat) (value : UInt64) : HeapObject :=
   match object.payload with
@@ -313,6 +335,8 @@ def HeapObject.withUSizeField
             scalarBytes }
   | _ => object
 
+/-- Setting one entry of a list of object values to an object value gives a list of object values.
+-/
 theorem allObjectValues_set
     (values : List Value) (index : Nat) (value : Value)
     (hvalues : allObjectValues values)
@@ -323,6 +347,7 @@ theorem allObjectValues_set
   | .inl hmember => exact hvalues candidate hmember
   | .inr heq => exact heq ▸ hvalue
 
+/-- Setting an object field of a valid constructor object to an object value keeps it valid. -/
 theorem HeapObject.withObjectField_valid
     (object : HeapObject) (index : Nat) (value : Value)
     (hobject : object.Valid limits)
@@ -339,6 +364,8 @@ theorem HeapObject.withObjectField_valid
       allObjectValues_set objectFields index value
         hobject.2.2.2.2.2 hvalue⟩
 
+/-- Changing the tag of a valid constructor object to a tag at most `limits.maxCtorTag` keeps it
+valid. -/
 theorem HeapObject.withTag_valid
     (object : HeapObject) (tag : Nat)
     (hobject : object.Valid limits)
@@ -352,6 +379,7 @@ theorem HeapObject.withTag_valid
   simpa [HeapObject.withTag, hpayload] using
     ⟨hobject.1, htag, hobject.2.2⟩
 
+/-- Setting a machine-word field of a valid constructor object keeps it valid. -/
 theorem HeapObject.withUSizeField_valid
     (object : HeapObject) (index : Nat) (value : UInt64)
     (hobject : object.Valid limits)
@@ -401,6 +429,7 @@ inductive USizeSet :
         (state.replaceObject address <|
           object.withUSizeField (index - objectFields.length) value)
 
+/-- An object-field write preserves `State.WellFormed`. -/
 theorem ObjectSet.preserves_wellFormed
     (hset : ObjectSet object index value state state')
     (hstate : state.WellFormed limits) :
@@ -413,6 +442,7 @@ theorem ObjectSet.preserves_wellFormed
           _ _ _ (hstate.validObjects _ _ hlookup)
           hpayload hvalue)
 
+/-- A tag update to a tag at most `limits.maxCtorTag` preserves `State.WellFormed`. -/
 theorem SetTag.preserves_wellFormed
     (hset : SetTag object tag state state')
     (hstate : state.WellFormed limits)
@@ -426,6 +456,7 @@ theorem SetTag.preserves_wellFormed
           _ _ (hstate.validObjects _ _ hlookup)
           hpayload htag)
 
+/-- A machine-word field write preserves `State.WellFormed`. -/
 theorem USizeSet.preserves_wellFormed
     (hset : USizeSet object index value state state')
     (hstate : state.WellFormed limits) :

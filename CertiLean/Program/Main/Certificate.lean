@@ -86,6 +86,9 @@ structure Certificate
           ToClight.stringGlobal context identifier value
     }
 
+/-- Every occurrence of the retained generated `main` has a certificate: its checked lowering
+`occurrence.lowering_eq` splits into the parameter, body, and result-type lowerings, and the body lowering gives
+the statement chain. -/
 theorem Certificate.nonempty
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -123,6 +126,7 @@ theorem Certificate.nonempty
       lowered_eq := lowered_eq
     }⟩
 
+/-- The certificate of `occurrence` chosen by `Classical.choice` from `Certificate.nonempty`. -/
 noncomputable def Certificate.ofOccurrence
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -139,6 +143,10 @@ noncomputable def Certificate.ofOccurrence
     Certificate occurrence :=
   Classical.choice (Certificate.nonempty occurrence)
 
+/-- The certified body is the `BodyLowering` of generated `main` from the parameter state to the final state: the
+lowerings of `resultDeclaration`, `setupArguments`, `initializeModule`, `markEndInitialization`,
+`runAfterInitialization`, `finalizeTaskManager`, and `returnResult` in turn, and the body is the list of those
+seven lowered statements. -/
 theorem Certificate.bodyLowering
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -158,6 +166,9 @@ theorem Certificate.bodyLowering
       certificate.body certificate.finalState :=
   BodyLowering.ofChain certificate.bodyChain
 
+/-- The certified parameters are the `ParameterLowering` of `argc` and `argv`: from the occurrence's input string
+table, `addParameter` lowers `argc` at `EntryAdapter.signedIntType` and then `argv` at `argumentVectorType`, at the
+identifiers `context` assigns to those names, and ends in the certified parameter state. -/
 theorem Certificate.parametersLowering
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -351,6 +362,7 @@ theorem Certificate.entryBindings
       argcAfterDeclaration, argvAfterDeclaration,
       resultAfterDeclaration⟩
 
+/-- The lowered function's parameters are the certified parameters. -/
 theorem Certificate.functionParameters
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -369,6 +381,7 @@ theorem Certificate.functionParameters
       certificate.parameters := by
   rw [certificate.lowered_eq]
 
+/-- The lowered function's body is `Clight.Statement.sourceSeq` of the certified body statements. -/
 theorem Certificate.functionBody
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -387,6 +400,7 @@ theorem Certificate.functionBody
       Clight.Statement.sourceSeq certificate.body := by
   rw [certificate.lowered_eq]
 
+/-- The lowered function has the calling convention `Clight.defaultCallingConvention`. -/
 theorem Certificate.callingConvention
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -405,6 +419,8 @@ theorem Certificate.callingConvention
       Clight.defaultCallingConvention := by
   rw [certificate.lowered_eq]
 
+/-- The lowered function returns `EntryAdapter.signedIntType`, the lowering of the `int` result type of generated
+`main`. -/
 theorem Certificate.returnType
     {moduleName : Name}
     {declarationNames : Array Name}

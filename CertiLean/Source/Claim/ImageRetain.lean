@@ -3,6 +3,28 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Source.Claim.Image
 
+/-!
+# Image read-back across increments, and the retain-and-return body
+
+Facts about `Image.read?`, the read-back of a source value as an `Image` up to a depth:
+
+* `Image.read?_withReferences`: replacing the reference count of an object of the heap does not
+  change `Image.read?` at any depth;
+* `Image.read?_increment`: so no `Increment` step changes it (persistent, checked tagged and heap
+  increments);
+* `Image.read?_heap_eq`: it depends on the heap only, not on the locals;
+* `Image.read?_field`: a value that reads back as `.ctor tag images` at depth `depth + 1` is the
+  address of a constructor object without scalar words or bytes whose field `index` reads back as
+  `images[index]` at depth `depth`;
+* `Image.increment_exists`: a value that reads back as an image has an `Increment` step when the
+  increment is checked, or persistent, or the image is a constructor.
+
+`exec_retained` applies them to the body `inc arg; return arg`: when `arg` holds a value that
+represents `b` (`Represent.image encoding`) and the same guard holds for `encoding.image b`, the
+body has a run under `model primitives` with no joins that returns a value representing `b` in
+`Model.leave caller bodyState`, the caller's locals with the callee's heap.
+-/
+
 namespace CertiLean.Source.Claim
 
 open Lean Lean.Compiler.LCNF CertiLean.Runtime

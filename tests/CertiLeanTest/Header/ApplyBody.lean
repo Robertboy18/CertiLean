@@ -330,12 +330,11 @@ example {moduleName : Name} {declarationNames : Array Name} {output : String}
 
 /-- **The premises of an owned call have instances.** In the module and at the primitives of the
 example above, at a callee `target` of its declaration whose body is certified by
-`ClosureCasesReady` with no owned, tagged or shared parameter (`keep = fun _ => false`) at room 0:
-`refines` is `ClosureOwnedCallsRefine.of_closedCall` at every code map, `fewer` holds since the
-callee keeps no argument (`keptArguments_false`) and `roomFit` since the room is 0; so the ordinary
-call of `target` in front of a body certified by `CalleeBodyReadyAt` and the setter check at
-`calls = false` (`ClosureLeafReady`) is certified by `ClosureOwnedBodyReady` (`ownedCall`) from
-every owned and borrowed locals and room. -/
+`ClosureCasesReady` with no owned, tagged or shared parameter (`keep = fun _ => false`):
+`refines` is `ClosureOwnedCallsRefine.of_closedCall` at every code map and `fewer` holds since the
+callee keeps no argument (`keptArguments_false`); so the ordinary call of `target` in front of a
+body certified by `CalleeBodyReadyAt` and the setter check at `calls = false` (`ClosureLeafReady`)
+is certified by `ClosureOwnedBodyReady` (`ownedCall`) from every owned and borrowed locals. -/
 example {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -355,9 +354,9 @@ example {moduleName : Name} {declarationNames : Array Name} {output : String}
       ClosureCasesReady certified testProgram
         (ClosureApplicationRuntimeLayer.extend testProgram natAddRuntime) projectionIds
         [declaration] natAddPrimitives (fun _ => none) target []
-        ((target.declaration.params.toList.filter fun _ => false).map Param.fvarId) [] 0 [] []
+        ((target.declaration.params.toList.filter fun _ => false).map Param.fvarId) [] [] []
         target.code)
-    {owned borrowed : List FVarId} {room : Nat}
+    {owned borrowed : List FVarId}
     {letDeclaration : LetDecl .impure} {next : Code .impure} {counted : Bool}
     {targets : Name → Option Clight.Function}
     (call :
@@ -379,7 +378,7 @@ example {moduleName : Name} {declarationNames : Array Name} {output : String}
     (leaf : ClosureLeafReady natAddPrimitives next) :
     ClosureOwnedBodyReady certified testProgram
       (ClosureApplicationRuntimeLayer.extend testProgram natAddRuntime) projectionIds
-      [declaration] natAddPrimitives (fun _ => none) callee [] owned borrowed room
+      [declaration] natAddPrimitives (fun _ => none) callee [] owned borrowed
       (.let letDeclaration next) :=
   .ownedCall call notTail variables
     (ClosureOwnedCallsRefine.ownedCallRun
@@ -395,7 +394,7 @@ example {moduleName : Name} {declarationNames : Array Name} {output : String}
       (fun _ typed value => by
         rw [keptArguments_false typed, List.count_nil]
         exact Nat.zero_le _)
-      (Nat.zero_le room) resultType)
+      resultType)
     nextReady leaf
 
 
@@ -511,7 +510,7 @@ example {input : Input} (ready : input.CalleeEntryReady) (body : input.CalleeBod
         (ready.callee body (input.headerProgram inline)
           (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
             (input.headerRuntime inline)))
-        paps ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        paps ((input.declaration.params.toList.filter keep).map Param.fvarId) []
         ((input.declaration.params.toList.filter tagged).map Param.fvarId)
         ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code)
     (guarded :

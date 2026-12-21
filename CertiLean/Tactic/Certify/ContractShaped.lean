@@ -562,13 +562,43 @@ def tableE (typeNames : List Name) : MetaM (Option (Expr × List Expr)) := do
   return some (← mkListLit (mkApp (mkConst ``List [.zero]) entryType) types.toList,
     layouts.toList)
 
+/-- The type table for `f` under the namespace `ns` of the inductive types `typeNames`: it adds
+`ns.table`, their table (`tableE`), and for the type `i`, `ns.table_constructors_<i+1>`: its layouts
+are those of all the constructors of the type, and they cover its tags
+(`Shaped.constructorsCover`). Its result: the name of `ns.table` and the theorems with the kernel's
+heartbeats of each; `none` when the compiler has no layout of one of the types. -/
+def addTable? (hooks : Module.Hooks) (f ns : Name) (typeNames : List Name) :
+    Elab.TermElabM (Option (Name × Array (Name × Nat))) := do
+  let some (tableValue, layouts) ← tableE typeNames | return none
+  let tableName := ns ++ `table
+  hooks.addDefinition tableName (mkConst ``TypeTable) tableValue
+    s!"The type table of the claims for `{f}` at the types of their arguments: the type `i` has \
+      the layouts of all the constructors of the `i`-th type of {typeNames}, in the order of their \
+      tags, each with the positions of its object fields of that type, which are values of the \
+      type `i` again."
+  let childrenType := mkApp (mkConst ``List [.zero])
+    (mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Nat) (mkConst ``Nat))
+  let mut theorems : Array (Name × Nat) := #[]
+  for ((typeName, layoutsE), type) in (typeNames.zip layouts).zip (List.range typeNames.length) do
+    let entriesE := mkApp2 (mkConst ``TypeTable.entries) (mkConst tableName) (mkNatLit type)
+    let claimE ← mkEq (← mkAppM ``List.map
+      #[mkApp2 (mkConst ``Prod.fst [.zero, .zero]) (mkConst ``ConstructorLayout) childrenType,
+        entriesE]) layoutsE
+    let (tagName, statement, proof) ← Shaped.constructorsCover typeName claimE layoutsE
+    let constructorsName := ns ++ Name.mkSimple s!"table_constructors_{type + 1}"
+    theorems := theorems.push (constructorsName,
+      ← hooks.addTheorem constructorsName statement proof
+        s!"The type `{type}` of `{tableName}` has the layouts of all the constructors of \
+          `{typeName}`, and the tag `{tagName}.ctorIdx` of every value of `{tagName}`, with its \
+          universe parameters at 0, is the tag of one of them.")
+  return some (tableName, theorems)
+
 /-- The table-typed claim for `f` under the namespace `ns`, from its claim `refinesName` at the
 shape context `shapesE` and the declaration `declarationE`, at the parameters `typed`, each with
-its inductive type. It adds `ns.table`, the type table of their types, each once (`tableE`);
-`ns.types`, which gives each of them the index of its type; for the type `i`,
-`ns.table_constructors_<i+1>`: its layouts are those of all the constructors of the type, and they
-cover its tags (`Shaped.constructorsCover`); `ns.types_covers`: `TypeTable.Covers` of them, the
-shape context and the parameters of the declaration is `true`, by one kernel evaluation; and
+its inductive type. It adds the type table of their types, each once, with its constructors
+(`addTable?`); `ns.types`, which gives each of them the index of its type; `ns.types_covers`:
+`TypeTable.Covers` of them, the shape context and the parameters of the declaration is `true`, by
+one kernel evaluation; and
 `ns.typed`, the proof `typedOf table types covers` of the typed claim at the constants of the
 table, the types and the cover, with the documentation `typedDoc typesName coversName`. Its result:
 the names of `ns.typed` and `ns.types` and the theorems with the kernel's heartbeats of each;
@@ -581,33 +611,13 @@ def tableClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (shapesE declar
   try
     if typed.isEmpty then return none
     let typeNames := (typed.map (·.2)).eraseDups
-    let some (tableValue, layouts) ← tableE typeNames | return none
-    let tableName := ns ++ `table
-    hooks.addDefinition tableName (mkConst ``TypeTable) tableValue
-      s!"The type table of the typed claim for `{f}`: the type `i` has the layouts of all the \
-        constructors of the `i`-th type of {typeNames}, in the order of their tags, each with the \
-        positions of its object fields of that type, which are values of the type `i` again."
+    let some (tableName, theorems) ← addTable? hooks f ns typeNames | return none
     let typesName := ns ++ `types
     hooks.addDefinition typesName (mkConst ``TableContext)
       (← Module.shapeContextE (typed.map fun (localId, typeName) =>
         (localId, mkNatLit (typeNames.idxOf typeName))) (mkConst ``Nat))
       s!"The type indices of the typed claim for `{f}`: the parameters {typed.map (·.1.name)} \
         have the types {typed.map (·.2)} of `{tableName}`; no other local has a type."
-    let childrenType := mkApp (mkConst ``List [.zero])
-      (mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Nat) (mkConst ``Nat))
-    let mut theorems : Array (Name × Nat) := #[]
-    for ((typeName, layoutsE), type) in (typeNames.zip layouts).zip (List.range typeNames.length) do
-      let entriesE := mkApp2 (mkConst ``TypeTable.entries) (mkConst tableName) (mkNatLit type)
-      let claimE ← mkEq (← mkAppM ``List.map
-        #[mkApp2 (mkConst ``Prod.fst [.zero, .zero]) (mkConst ``ConstructorLayout) childrenType,
-          entriesE]) layoutsE
-      let (tagName, statement, proof) ← Shaped.constructorsCover typeName claimE layoutsE
-      let constructorsName := ns ++ Name.mkSimple s!"table_constructors_{type + 1}"
-      theorems := theorems.push (constructorsName,
-        ← hooks.addTheorem constructorsName statement proof
-          s!"The type `{type}` of `{tableName}` has the layouts of all the constructors of \
-            `{typeName}`, and the tag `{tagName}.ctorIdx` of every value of `{tagName}`, with its \
-            universe parameters at 0, is the tag of one of them.")
     let parametersE ← mkAppM ``Array.toList
       #[← mkAppM ``Signature.params #[← mkAppM ``Decl.toSignature #[declarationE]]]
     let coversName := ns ++ `types_covers

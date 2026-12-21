@@ -93,33 +93,6 @@ def fixedResolvedTarget
     calledFunction_eq := rfl
   }
 
-/--
-Complete-program resolution of the array-taking closure application.
--/
-structure ManyResolvedTarget
-    (model : ClightSemantics.Model)
-    (locals : ClightSemantics.LocalEnvironment model)
-    (temps : ClightSemantics.TempEnvironment model)
-    (memory : model.Memory)
-    (context : ToClight.Context)
-    {runtimeHeader : Program.HeaderBoundary}
-    (header :
-      ClosureApplicationHeaderClight.ManyHeaderBoundaryCertificate
-        context runtimeHeader) : Type where
-  target :
-    GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
-      memory header.identifier
-      [RuntimeHeaderClight.objectPointerType context,
-        RuntimeHeaderClight.uint32Type,
-        .pointer (RuntimeHeaderClight.objectPointerType context)
-          Clight.noAttr]
-      (RuntimeHeaderClight.objectPointerType context)
-      Clight.defaultCallingConvention
-  calledFunction_eq :
-    target.calledFunction =
-      RuntimeHeaderClight.externalFundef context
-        (ClosureApplicationHeaderClight.manySpec context)
-
 end CertiLean.EmitC.ClosureApplicationExecution
 
 /-!

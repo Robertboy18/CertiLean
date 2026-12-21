@@ -11,7 +11,7 @@ import CertiLean.Tactic.Kernel
 # A one-declaration module with a self tail call: `flipLoop`
 
 `flipLoop b x` calls itself once on `false` when `b` is `true`, and returns `x` when `b` is
-`false`. Lean 4.35 compiles it to one impure declaration whose `true` arm ends in a self tail
+`false`. Lean 4.37 compiles it to one impure declaration whose `true` arm ends in a self tail
 call:
 
 ```

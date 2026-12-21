@@ -7,6 +7,19 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
 import CertiLean.Tactic.ClightSteps
 
+/-!
+# The step sequence of `lean_obj_tag_nat`
+
+`lean_obj_tag_nat(o)` of Lean 4.37's `lean.h` returns `lean_box(lean_obj_tag(o))`.
+`clight1_objectTagNat_steps` gives the steps of any Clight function whose body is the Clight1 body
+of `ObjectTagNatClight.objectTagNat`, in any Clight model and function-entry relation, from the
+call to the return of the boxed tag. Its premises are the function entry, the evaluation of the
+argument and of both callees, the runs of `lean_obj_tag` and of `lean_box` as subcalls, the
+conversion of the `unsigned` tag to the `size_t` argument of `lean_box`, the return cast and the
+release of the locals. For every continuation, the run has eight silent steps around the traces of
+the two subcalls. `ObjectTagNatClight.immediate_steps` uses it for an immediate argument.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer
 
 open CertiLean.CompCert.V318

@@ -28,10 +28,11 @@ representation.
 The mutual inductives `CodeReady` and `AltReady` are defined over Lean's actual `Code
 .impure`. `DeclReady` combines the signature, parameter freshness and body readiness of
 a whole declaration. The remaining theorems invert these predicates: consequences of
-`LetReady` for partial applications and boxing, decrement counts, readiness of every
-continuation and join body,
-and `cases_selected`, which passes the readiness of a case expression on to the alternative
-chosen by `selectAlt?`.
+`LetReady` for partial applications and boxing, the readiness of the value of a `let`
+(`CodeReady.letDecl_value`, `CodeReady.letDecl_literalType`) and of the continuation of a
+`uset`, `sset`, `inc` and `dec`, `CodeReady.of_selectAlt?_some` and `cases_selected`, which pass
+the readiness of a case expression on to the alternative chosen by `selectAlt?`, and
+`CasesReady.selectAlt?_ctorAlt`: in a ready `cases` the tag of an explicit alternative selects it.
 -/
 
 namespace CertiLean
@@ -92,16 +93,20 @@ structure Scope where
   joins : FVarId → Nat → Prop
   used : FVarId → Prop
 
+/-- The empty scope: no variables, no join points and no used identifiers. -/
 def Scope.empty : Scope where
   variables := fun _ => False
   joins := fun _ _ => False
   used := fun _ => False
 
+/-- `scope` with the variable `fvarId` added and recorded as used; the join points are unchanged. -/
 def Scope.addVariable (scope : Scope) (fvarId : FVarId) : Scope where
   variables := fun candidate => candidate = fvarId ∨ scope.variables candidate
   joins := scope.joins
   used := fun candidate => candidate = fvarId ∨ scope.used candidate
 
+/-- `scope` with the join point `fvarId` of `arity` parameters added and `fvarId` recorded as used;
+the variables are unchanged. -/
 def Scope.addJoin (scope : Scope) (fvarId : FVarId) (arity : Nat) : Scope where
   variables := scope.variables
   joins := fun candidate candidateArity =>
@@ -109,13 +114,17 @@ def Scope.addJoin (scope : Scope) (fvarId : FVarId) (arity : Nat) : Scope where
       scope.joins candidate candidateArity
   used := fun candidate => candidate = fvarId ∨ scope.used candidate
 
+/-- `scope` with the parameter `param` added as a variable (`Scope.addVariable` of its
+identifier). -/
 def Scope.addParam (scope : Scope) (param : Param .impure) : Scope :=
   scope.addVariable param.fvarId
 
+/-- `scope` with the parameters added as variables, from left to right. -/
 def Scope.addParams (scope : Scope) : List (Param .impure) → Scope
   | [] => scope
   | param :: params => (scope.addParam param).addParams params
 
+/-- `fvarId` is fresh for `scope`: the scope does not record it as used. -/
 def Scope.Fresh (scope : Scope) (fvarId : FVarId) : Prop :=
   ¬scope.used fvarId
 
@@ -201,6 +210,8 @@ theorem addJoin
 
 end Scope.JoinNamesUsed
 
+/-- `predicate` holds of each element of the list, as a conjunction over the list that ends in
+`True`. -/
 def Every (predicate : α → Prop) : List α → Prop
   | [] => True
   | value :: values => predicate value ∧ Every predicate values
@@ -232,21 +243,28 @@ theorem Every.code_of_mem {valueReady : Decl .impure → DeclValue .impure → P
   value ▸ Every.of_mem (predicate := fun declaration => valueReady declaration declaration.value)
     ready member
 
+/-- The parameters have pairwise different identifiers, and each identifier is fresh for `scope`. -/
 def ParamsFresh (scope : Scope) (params : List (Param .impure)) : Prop :=
   List.Pairwise (fun left right => left.fvarId ≠ right.fvarId) params ∧
     Every (fun param => scope.Fresh param.fvarId) params
 
+/-- No parameter in `params` has the identifier `fvarId`. -/
 def ParamsDistinctFrom (fvarId : FVarId)
     (params : List (Param .impure)) : Prop :=
   Every (fun param => param.fvarId ≠ fvarId) params
 
+/-- An argument is ready in `scope` if it is erased or a variable of `scope`. -/
 def ArgReady (scope : Scope) : Arg .impure → Prop
   | .erased => True
   | .fvar fvarId => scope.variables fvarId
 
+/-- Every argument of `args` is ready in `scope` (`ArgReady`). -/
 def ArgsReady (scope : Scope) (args : Array (Arg .impure)) : Prop :=
   Every (ArgReady scope) args.toList
 
+/-- The constructor fits the runtime limits: its tag is at most `maxCtorTag`, it has fewer than
+`maxCtorFields` object fields, and its `usize` fields (of `wordBytes` bytes each) and scalar bytes
+take fewer than `maxCtorScalarBytes` bytes together. -/
 def CtorReady (limits : RuntimeLimits) (info : CtorInfo) : Prop :=
   info.cidx ≤ limits.maxCtorTag ∧
     info.size < limits.maxCtorFields ∧
@@ -263,12 +281,16 @@ def scalarByteWidth? (type : Expr) : Option Nat :=
   | some .uint64 | some .float => some 8
   | _ => none
 
+/-- A type that can be stored in a constructor's scalar area: `scalarByteWidth?` gives it a width
+(`UInt8`, `UInt16`, `UInt32`, `UInt64`, `Float32` or `Float`; not `USize`). -/
 def StoredScalarType (type : Expr) : Prop :=
   scalarByteWidth? type ≠ none
 
+/-- Whether `scalarByteWidth?` gives the type a width: the Boolean form of `StoredScalarType`. -/
 def storedScalarType? (type : Expr) : Bool :=
   (scalarByteWidth? type).isSome
 
+/-- `storedScalarType?` decides `StoredScalarType`. -/
 theorem storedScalarType?_eq_true_iff (type : Expr) :
     storedScalarType? type = true ↔ StoredScalarType type := by
   simp [storedScalarType?, StoredScalarType, Option.isSome_iff_ne_none]
@@ -287,6 +309,8 @@ def boxingScalarType? (type : Expr) : Bool :=
   | some .float32 => true
   | _ => false
 
+/-- `boxingScalarType?` as a proposition: the type is one of the scalar types that Lean's boxing and
+unboxing accessors accept. -/
 def BoxingScalarType (type : Expr) : Prop :=
   boxingScalarType? type = true
 
@@ -309,7 +333,7 @@ def LiteralTypeReady (resultType : Expr) : LitValue → Prop
 /--
 The readiness condition of one let value of final impure LCNF.
 
-`reset` and `reuse` are rejected. In Lean 4.35 they occur only between
+`reset` and `reuse` are rejected. In Lean 4.37 they occur only between
 `insertResetReuse` (`Lean/Compiler/LCNF/ResetReuse.lean:318`) and
 `expandResetReuse` (`Lean/Compiler/LCNF/ExpandResetReuse.lean:371`); both passes
 are enabled by the same `compiler.reuse` option, and `expandResetReuse` runs
@@ -345,19 +369,23 @@ def LetReady (globals : GlobalInfo) (limits : RuntimeLimits)
   | .isShared fvarId =>
       scope.variables fvarId
 
+/-- The tag (`cidx`) of an explicit alternative; `none` for a default alternative. -/
 def AltTag : Alt .impure → Option Nat
   | .ctorAlt info _ => some info.cidx
   | .default _ => none
 
+/-- The tags of the explicit alternatives, in order. -/
 def explicitTags (alts : Array (Alt .impure)) : List Nat :=
   alts.toList.filterMap AltTag
 
+/-- The number of default alternatives. -/
 def defaultCount (alts : Array (Alt .impure)) : Nat :=
   alts.toList.countP fun alt =>
     match alt with
     | .default _ => true
     | .ctorAlt _ _ => false
 
+/-- The tags of the explicit alternatives are pairwise different. -/
 def TagsUnique (alts : Array (Alt .impure)) : Prop :=
   (explicitTags alts).Pairwise (· ≠ ·)
 
@@ -495,6 +523,10 @@ mutual
         (hnext : CodeReady globals limits scope next) :
         CodeReady globals limits scope (.del fvarId next)
 
+  /--
+  Readiness of one alternative of a `cases` in a scope: its body is `CodeReady` in that scope, and
+  the constructor of an explicit alternative also satisfies `CtorReady`.
+  -/
   inductive AltReady (globals : GlobalInfo) (limits : RuntimeLimits) :
       Scope → Alt .impure → Prop where
     | constructor
@@ -507,6 +539,8 @@ mutual
 
 end
 
+/-- Readiness of a declaration value: a body must be `CodeReady` in `scope`; an `extern` value has
+no condition. -/
 def DeclValueReady (globals : GlobalInfo) (limits : RuntimeLimits)
     (scope : Scope) : DeclValue .impure → Prop
   | .code code => CodeReady globals limits scope code
@@ -520,6 +554,8 @@ structure DeclReady (globals : GlobalInfo) (limits : RuntimeLimits)
   body : DeclValueReady globals limits
     (Scope.empty.addParams decl.params.toList) decl.value
 
+/-- A ready partial application `.pap functionName args` names a function with a known arity, and
+that arity is larger than the number of arguments. -/
 theorem LetReady.partial_application_arity
     (h :
       LetReady globals limits scope resultType (.pap functionName args)) :
@@ -531,6 +567,7 @@ theorem LetReady.partial_application_arity
   | some arity =>
       exact ⟨arity, rfl, by simpa [LetReady, hlookup] using h.1⟩
 
+/-- A ready `.box type fvarId` boxes a type that `BoxingScalarType` accepts. -/
 theorem LetReady.box_type
     (hready :
       LetReady globals limits scope resultType (.box type fvarId)) :
@@ -548,6 +585,8 @@ namespace CodeReady
 field_inversions CodeReady letDecl.hvalue usizeSet.hnext scalarSet.hnext increment.hnext
     decrement.hnext
 
+/-- In ready code, a `let` whose value is a literal has a type that `LiteralTypeReady` accepts for
+that literal. -/
 theorem letDecl_literalType
     (ready :
       CodeReady globals limits scope (.let declaration next))

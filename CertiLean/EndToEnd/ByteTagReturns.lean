@@ -7,6 +7,16 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Returns
 import CertiLean.Runtime.Header.Inline.LP64ByteTag
 
+/-! # Return value of the 64-bit byte-tag caller
+
+`returns_byteTag` proves `Returns` for a Clight function `fn` that equals
+`ByteTagCaller.function caller` for the layout `caller` recovered by `lp64Layout?`, in a checked
+program with distinct definition names that contains every entry of
+`required LP64ClightContext.context lp64Ids`. For any `encode : α → UInt8` and `index : α → Nat`
+with `(encode value).toNat = index value`, the call on the byte `encode value` returns the tagged
+word of `index value`, at every runtime interface, memory and continuation.
+-/
+
 namespace CertiLean.EndToEnd
 
 open CompCert.V318 Concrete EmitC ByteTagCaller

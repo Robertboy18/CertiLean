@@ -408,6 +408,9 @@ inside join bodies, case alternatives, and continuation-bearing operations.
 -/
 mutual
 
+  /-- Jump representation readiness of impure code in `context`: every `jmp` names a join point recorded by
+  `context.joinInfo` and passes arguments satisfying `JumpArgumentTypesReady` for its parameters. The predicate descends
+  into join bodies, `cases` alternatives and the continuations of `let` and the other impure operations. -/
   inductive CodeJumpTypesReady
       (context : Direct.Context) : Code .impure → Prop where
     | letDecl
@@ -460,6 +463,8 @@ mutual
         (hnext : CodeJumpTypesReady context next) :
         CodeJumpTypesReady context (.del fvarId next)
 
+  /-- Jump representation readiness of a `cases` alternative, constructor or default: its code satisfies
+  `CodeJumpTypesReady context`. -/
   inductive AltJumpTypesReady
       (context : Direct.Context) : Alt .impure → Prop where
     | constructor

@@ -62,7 +62,7 @@ theorem ClosureCasesReadyOn.natSub_of_check
     {kinded : List FVarId} {tails : Bool} {spines : List (FVarId × List Nat)}
     {contracts : Name → Option Clight.Function}
     {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
-    {owned borrowed : List FVarId} {room : Nat} {tagged shared : List FVarId}
+    {owned borrowed : List FVarId} {tagged shared : List FVarId}
     {declaration : LetDecl .impure} {next : Code .impure} {values : Array (Arg .impure)}
     {profileHeader : Program.HeaderBoundary} {base : Runtime.Primitives}
     {profile : BodyProfile program runtime projectionIds profileHeader base}
@@ -73,12 +73,11 @@ theorem ClosureCasesReadyOn.natSub_of_check
     (letType : Direct.ofImpureType declaration.type = .ok Surface.CType.leanObjectPointer)
     (checked : module.checkCall profile P callee index declaration next = true)
     (checkedFresh : ClosureContractLetFresh P owned borrowed tagged [] [] declaration = true)
-    (roomFits : 1 + room < 2 ^ 31)
     (nextReady :
       ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions
-        callee paps contracts declaration.fvarId owned borrowed room tagged next after) :
+        callee paps contracts declaration.fvarId owned borrowed tagged next after) :
     ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
-      paps applies kinded tails spines contracts owned borrowed room tagged shared
+      paps applies kinded tails spines contracts owned borrowed tagged shared
       (.let declaration next) after := by
   obtain ⟨moduleFree, locals⟩ := ClosureContractLetFresh.sound checkedFresh
   have undeclared : ∀ d ∈ P, d.name ≠ ``Nat.sub := moduleFree _ _ sub_eq
@@ -96,7 +95,7 @@ theorem ClosureCasesReadyOn.natSub_of_check
       have same := call.value_eq.symm.trans sub_eq
       injection same
   · refine .natArith untailed call.toCallLetTarget (by rw [named]; exact undeclared) ?loweringO
-      notTail variables ?growsO ?runsO freshOwned freshBorrowed freshTagged roomFits nextReady
+      notTail variables ?growsO ?runsO freshOwned freshBorrowed freshTagged nextReady
     case loweringO =>
       intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
       exact ⟨_, _, call.lowering_setup destination argumentsEmission argumentsLength
@@ -116,7 +115,7 @@ theorem ClosureCasesReadyOn.natSub_of_check
           exact Prim.natSub_generatedValueType letType step)
         refines called
   · refine .natArith untailed call.toCallLetTarget (by rw [named]; exact undeclared) ?loweringE
-      notTail variables ?growsE ?runsE freshOwned freshBorrowed freshTagged roomFits nextReady
+      notTail variables ?growsE ?runsE freshOwned freshBorrowed freshTagged nextReady
     case loweringE =>
       intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
       obtain rfl : _ = call.surfaceArguments :=

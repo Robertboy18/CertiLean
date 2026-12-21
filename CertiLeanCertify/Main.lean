@@ -57,13 +57,28 @@ module's IR does) into certify's own compilation of the module and into the modu
 and rejects when the two link different functions; the provenance checks of the record phase
 (`Provenance.rejection?`, `moduleDifference?`) then range over the declarations of the module alone.
 A conditional once reader also gets a second decision when a forwarder or the leaf of a
-publication chain has a missing imported helper. When there are several imports, link just
+publication chain has a missing imported helper, or when its publication order reads constants of
+other modules. When there are several imports, link just
 the helper requested by this proof. Keep the link only if the proof includes publication.
 Each step of the second decision runs under a limit of heartbeats (`--linked-heartbeats <n>`, in
 thousands, default 200000, 0 for no limit): a step that reaches it ends the second decision. The
+steps of the second decision of a publication, and the attempts of a decision within a step, share
+one allowance from its start: twice that limit, or less when less is left of the budget of
+heartbeats that the retries of publications of one module share (`--publication-budget <n>`, in
+thousands, default 6000000, 0 for no limit). A retry runs only while the module has spent less than
+the budget, a step of it starts only while it has spent less than its allowance, and it ends at the
+first check of heartbeats that finds the allowance spent. The allowance is therefore not a strict
+bound: a retry can go over it by the work of its last step up to that check, by the kernel's check
+of a declaration, which runs under its own limit (the option `maxHeartbeats`), and by up to two
+failed forms of a `kernel_eval` equation, each what was left of the allowance when the equation
+began plus its own work up to the check that stopped it, since the next form counts without them.
+The module goes over the budget by what its last retry goes over its allowance. One retry in `Init.Data.List.Basic` spent 421,478
+thousand against an allowance of 400,000. The standard error gets the heartbeats spent and the
+retries not run. The
 second verdict is kept only when it certifies (under `--timings`, the standard error gets `certify:
 <f> with the linked functions of other modules: <phase>: <reason>` when it rejects), and the JSON
-object of the function then lists the linked functions in the field `linkedCallees` and its bridge
+object of the function then lists the linked functions and constants in the field
+`linkedCallees` and its bridge
 comparison is `linked` (`BridgeComparison.linked`): its certificates are about the C file of the
 function with the bodies of the linked functions, which certify certifies as functions of that file,
 as it does the functions of the module that the function calls. No check compares those bodies with
@@ -122,7 +137,11 @@ certification of its function generates, but a different declaration, and a cons
 certificate of a name that is not a function of the module, and that is not listed, get an
 entry under their own name, not certified, so `--strict` fails on them too. A definition that
 Lean declares under the anonymous name, as it does for a name that ends in `_hyg`, is not
-certified: the certificates of a function are named after it.
+certified: the certificates of a function are named after it. A function with `@[implemented_by]`
+and no `@[extern]`, for which Lean's compiler emits no code and runs the code of the end of the
+chain of its target, gets the entry of that end with the level-(1) claims of its refinement and no
+return, total or warm-total theorem, or the rejection of that end (`replaceImplemented`); when the
+report has no entry of that end, it is not certified (`replacedReason`).
 
 The report ends with the trusted base: the axioms of the certifying theorems, of
 the definitions and theorems of the module, certified or not, and of the `@[csimp]` theorems of
@@ -161,7 +180,7 @@ whose calls of the adapted `lean_is_scalar`, of `lean_unbox`, of the slow paths 
 and the internal helpers that the lowered
 C file defines for the once cells of the module, the once reads `lean_obj_once`,
 `lean_uint8_once` to `lean_usize_once`, `lean_float32_once` and `lean_float_once` (`onceBodies`,
-`ToClight.onceDefinitions`, `lean.h` lines 3516-3584), whose cold paths alone call
+`ToClight.onceDefinitions`, `lean.h` lines 3821-3889), whose cold paths alone call
 `lean_obj_once_cold`, `lean_uint8_once_cold` to `lean_usize_once_cold`, `lean_float32_once_cold`
 and `lean_float_once_cold`, which stay among the external C functions with that note;
 the functions on
@@ -336,10 +355,24 @@ structure Arguments where
   groundBatch : Nat := 256
   /-- The limit of heartbeats, in thousands as the option `maxHeartbeats`, of each step of the
   second decision of a function with the functions of other modules linked
-  (`--linked-heartbeats <n>`; 0 is no limit): a step that reaches it ends that decision, and the
-  function keeps its first verdict. Without a limit one such decision took 1,074 s
-  (`Std.ExtTreeSet.erase`) and was rejected. -/
+  (`--linked-heartbeats <n>`; 0 is no limit): a step ends that decision, and the function keeps its
+  first verdict, at the first check of heartbeats that finds the limit reached. Without a limit one
+  such decision took 1,074 s (`Std.ExtTreeSet.erase`) and was rejected. The steps of the retry of a
+  publication share twice the limit (`publicationBudget`), which the retry can go over as the
+  module documentation says. -/
   linkedHeartbeats : Nat := 200000
+  /-- The heartbeats, in thousands, that the linked retries of the publications of certified
+  functions share in one module (`--publication-budget <n>`; 0 is no limit). A retry runs only
+  while the module has spent less, and all its steps share an allowance of at most what is left
+  (`Context.start`); a retry that is not run or that spends it keeps the function's first verdict.
+  The allowance is checked where Lean checks heartbeats, so a retry can go over it by the work of
+  its last step up to such a check, by the kernel's check of a declaration (under the option
+  `maxHeartbeats` alone) and by up to two failed forms of a `kernel_eval` equation, each what was
+  left when the equation began plus its own work up to the check that stopped it; the module goes
+  over the budget by what its last retry goes over its allowance. One retry over a push tree of 27
+  cells took about 350,000 (172 s); at that rate the default is about 3,000 s of one core, an
+  estimate and not a bound on time, plus that overrun. -/
+  publicationBudget : Nat := 6000000
 
 /-- Read the command line. -/
 def parseArguments : List String → Arguments → Option Arguments
@@ -355,6 +388,8 @@ def parseArguments : List String → Arguments → Option Arguments
       size.toNat?.bind fun size => parseArguments rest { parsed with groundBatch := size }
   | "--linked-heartbeats" :: limit :: rest, parsed =>
       limit.toNat?.bind fun limit => parseArguments rest { parsed with linkedHeartbeats := limit }
+  | "--publication-budget" :: limit :: rest, parsed =>
+      limit.toNat?.bind fun limit => parseArguments rest { parsed with publicationBudget := limit }
   | "--package" :: package :: rest, parsed =>
       parseArguments rest { parsed with package? := some package }
   | "--allow-axiom" :: name :: rest, parsed =>
@@ -392,7 +427,7 @@ def passKeys (passes : Array Compiler.LCNF.Pass) : Array (Nat × Nat × Name × 
   passes.map fun pass => (pass.phase.toNat, pass.phaseOut.toNat, pass.name, pass.occurrence)
 
 /--
-How the passes of Lean's compiler in `env` differ from the built-in passes of Lean 4.35
+How the passes of Lean's compiler in `env` differ from the built-in passes of Lean 4.37
 (`Lean.Compiler.LCNF.builtinPassManager`), when they do: a pass installer (`@[cpass]`) of the main
 module of `env` or of a module it imports ran, or one of the four lists of passes (base, mono, mono
 after lambda lifting, impure) differs from the built-in one in the phase, the phase after it, the
@@ -878,12 +913,17 @@ no `name.certified.total` of a certified `name` (unless `noTotalReason?` gives o
 the reason of the rejection. A rejection in `G (residual)` with the residual open when the module
 holds a proof of `name.certified.residual` (`moduleResidualProof?`) is followed by a second
 certification from the same environment that closes the residual with that proof
-(`closeWithModuleProof`, `copyProofDependencies`), whose result is the verdict. The result carries
-the certifying environment with the declarations added.
+(`closeWithModuleProof`, `copyProofDependencies`), whose result is the verdict. Both run at the
+stage `stage` of the last passes (`certifyRecordedWithMembers`); at `.passes` the certification is
+the passes alone, with that proof when the module has one. At `.whole` the passes of the first
+certification would run before the second, so certify decides at `.old` and, after the whole old
+verdict rejected `name`, at `.passes` (`decideLast`). The result carries the certifying environment
+with the declarations added.
 -/
 def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : Provenance)
     (certifying : Option Environment) (copied : IO.Ref NameSet) (adapted : IO.Ref NameSet)
-    (name : Name) (linking : Option (IO.Ref (Array Name) × Environment × Option Name) := none) :
+    (name : Name) (linking : Option (IO.Ref (Array Name) × Environment × Option Name) := none)
+    (stage : Verdict.Last.Stage) (limit : Nat := Once.maxDeclarations) :
     IO (Verdict × Option Environment) := do
   if let some verdict ← headerVerdict? context moduleEnv certifying name then return verdict
   let start ← Mark.now
@@ -921,10 +961,10 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
         linkedRef.set (linked.map (·.callee))
         pure (controlledEnv, moduleEnv, linked.foldl (init := #[]) (· ++ ·.declarations))
   let (controlledEnv, moduleEnv, linkedNames) := linkedEnvs
-  let recording ← match (← context.run controlledEnv (recordDeclaration code).run).1 with
+  let recording ← match (← context.run controlledEnv (recordDeclaration code limit).run).1 with
     | .ok recording => pure recording
     | .error controlled =>
-        match (← context.run moduleEnv (recordDeclaration code).run).1 with
+        match (← context.run moduleEnv (recordDeclaration code limit).run).1 with
         | .error rejection => return (.rejected rejection, certifying)
         | .ok _ =>
             let reason := provenance.controlled.failure code controlled.reason
@@ -1022,15 +1062,19 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
     let some mono := (← context.run controlledEnv (Compiler.LCNF.getMonoDecl? d.name)).1
       | return target
     return Compiler.LCNF.saveMonoDeclCore target mono
-  let first ← context.run env (certifyRecorded code evaluated counts option none noTotal?).run
-  -- A residual left open, which the module closes: again, with the module's proof.
-  let (certified, env) ← match first.1, moduleResidualProof? moduleEnv name with
-    | .error { phase := "G (residual)", residual? := some _, .. }, some proof =>
-        let residual := name ++ `certified ++ `residual
-        let close := closeWithModuleProof residual proof
-          (copyProofDependencies moduleEnv controlledEnv copied name proof)
-        context.run env (certifyRecorded code evaluated counts option (some close) noTotal?).run
-    | _, _ => pure first
+  let close? := (moduleResidualProof? moduleEnv name).map fun proof =>
+    closeWithModuleProof (name ++ `certified ++ `residual) proof
+      (copyProofDependencies moduleEnv controlledEnv copied name proof)
+  let run (close? : Option (MVarId → Term.TermElabM Bool)) :=
+    context.run env (certifyRecorded code evaluated counts option close? noTotal? stage).run
+  let (certified, env) ← match stage, close? with
+    | .passes _, _ => run close?
+    | _, none => run none
+    | _, some close => do
+      -- A residual left open, which the module closes: again, with the module's proof.
+      let first ← run none
+      let .error { phase := "G (residual)", residual? := some _, .. } := first.1 | pure first
+      run (some close)
   -- Why certify did not copy `name` (the kernel's error or `Uncopied.text`), which leaves the
   -- certifying environment without `name`.
   let copyReason? := copyFailure?
@@ -1070,7 +1114,8 @@ constant the module imports or declares); that closure has none today.
 def decideFunction (context : Context) (moduleEnv : Environment) (provenance : Provenance)
     (certifying : Option Environment) (copied : IO.Ref NameSet) (adapted : IO.Ref NameSet)
     (existing : Array Name) (name : Name)
-    (linking : Option (IO.Ref (Array Name) × Environment × Option Name) := none) :
+    (linking : Option (IO.Ref (Array Name) × Environment × Option Name) := none)
+    (stage : Verdict.Last.Stage) (limit : Nat := Once.maxDeclarations) :
     IO (Verdict × Option Environment) := do
   let copiedNames ← copied.get
   if let some certificate := existing.find? copiedNames.contains then
@@ -1080,7 +1125,7 @@ def decideFunction (context : Context) (moduleEnv : Environment) (provenance : P
         certify has copied it, a function of the module, into the environment where it proves \
         the certificates" }, certifying)
   let (verdict, env?) ← generateVerdict context moduleEnv provenance certifying copied adapted
-    name linking
+    name linking stage limit
   let verdict ← match verdict, env? with
     | .certified certified, some generated =>
         if certified.total?.isNone then pure verdict else
@@ -1365,6 +1410,43 @@ private def decisionLimit? (error : IO.Error) : IO (Option String) := do
     if text == (← (limit.toMessageData {}).toString) then return some text
   return none
 
+/-- The verdict of `name` with the last passes (`certifyRecordedWithMembers`) after its whole old
+verdict: `old seen`, the decision of `name` at `.old seen` with every fallback of the caller after
+it (the rerun with the module's proof of the residual in `generateVerdict`, and for a function of
+the report the linked retry); only
+when that verdict is a rejection and `seen` marks a pass whose test holds, `decideFunction` at
+`.passes seen` from `certifying` with the names copied and adapted before `old`, in its own
+heartbeats (`Context.run`). The result is its verdict when it certifies `name`, else that of `old`
+with the names `old` copied and adapted. So a function that `old` certifies keeps its verdict, and
+every route of `old` runs before any pass. With `timings`, the passes it decides `name` at. -/
+private def decideLast (context : Context) (moduleEnv : Environment) (provenance : Provenance)
+    (certifying : Option Environment) (copied adapted : IO.Ref NameSet) (existing : Array Name)
+    (name : Name) (timings : Bool)
+    (old : Verdict.Last.Seen → IO (Verdict × Option Environment × Array Name)) :
+    IO (Verdict × Option Environment × Array Name) := do
+  let copiedBefore ← copied.get
+  let seen ← IO.mkRef []
+  let (verdict, env, linked) ← old seen
+  let .rejected _ := verdict | return (verdict, env, linked)
+  let passes := ((← seen.get).filter (·.2 ())).map fun
+    | (.fieldMembers, _) => "fieldMembers" | (.registry, _) => "registry" | (.arrays, _) => "arrays"
+  if passes.isEmpty then return (verdict, env, linked)
+  if timings then IO.eprintln s!"certify: {name} decided again at the last passes {passes.eraseDups}"
+  let copiedAfter ← copied.get
+  let adaptedAfter ← adapted.get
+  copied.set copiedBefore
+  adapted.modify (·.erase name)
+  let passed ← try
+      some <$> decideFunction context moduleEnv provenance certifying copied adapted existing name
+        none (.passes seen)
+    catch error =>
+      let some _ ← decisionLimit? error | throw error
+      pure none
+  if let some (.certified c, passedEnv) := passed then return (.certified c, passedEnv, #[])
+  copied.set copiedAfter
+  adapted.set adaptedAfter
+  return (verdict, env, linked)
+
 /-- Certify the functions of the module and print the report; the exit code. -/
 def run (arguments : Arguments) : IO UInt32 := do
   let sysroot ← findSysroot
@@ -1464,6 +1546,9 @@ def run (arguments : Arguments) : IO UInt32 := do
       certifying := some (← batchGround context moduleEnv provenance certificates copied
         arguments.groundBatch arguments.timings plain env)
   let mut entries : Array Entry := #[]
+  -- The heartbeats that the linked publication retries of the module spent, and how many of them
+  -- ran and were not run (`publicationBudget`).
+  let publications ← IO.mkRef ((0, 0, 0) : Nat × Nat × Nat)
   for name in plain ++ named do
     -- Lean gives the anonymous name to a definition declared under a name that ends in `_hyg`.
     if name.isAnonymous then
@@ -1504,58 +1589,95 @@ def run (arguments : Arguments) : IO UInt32 := do
     -- A runtime exception of the decision rejects `name` alone: the constants that the
     -- attempt copied are not in `certifying`, which stays the environment before it.
     let copiedBefore ← copied.get
-    let (verdict, env) ← try
-        decideFunction context moduleEnv provenance certifying copied adapted existing name
-      catch error =>
-        let some message ← decisionLimit? error | throw error
-        copied.set copiedBefore
-        pure (.rejected (runtimeRejection name message), certifying)
-    -- A publication chain may also reference unrelated imports. Retry when its
-    -- missing helper is available and keep only a proof of actual publication.
-    let tryLink := match verdict with
-      | .rejected _ => !others.isEmpty
-      | .certified c => c.publicationHelper?.any (others.contains ·)
-    let helper? := match verdict with
-      | .certified c => if others.size > 1 then c.publicationHelper? else none
-      | .rejected _ => none
-    let acceptLink (c : Certified) := match verdict with
-      | .rejected _ => true
-      | .certified _ => c.refines == ns ++ `refines_published_static ||
-          c.refines == ns ++ `refines_published_tagged || c.refines == ns ++ `refines_published_array ||
-          c.refines == ns ++ `refines_published_chain
-    let linkedRef ← IO.mkRef (#[] : Array Name)
-    let (verdict, env, linked) : Verdict × Option Environment × Array Name ←
-      if !tryLink then pure (verdict, env, #[]) else do
-        let copiedAfter ← copied.get
-        let adaptedAfter ← adapted.get
-        copied.set copiedBefore
-        adapted.modify (·.erase name)
+    -- The decision without the last passes, which marks them in `seen`, its linked retry, and
+    -- the passes only after both rejected `name` (`decideLast`).
+    let (verdict, env, linked) ← decideLast context moduleEnv provenance certifying copied adapted
+        existing name arguments.timings fun seen => do
+      let (verdict, env) ← try
+          decideFunction context moduleEnv provenance certifying copied adapted existing name none
+            (.old seen)
+        catch error =>
+          let some message ← decisionLimit? error | throw error
+          copied.set copiedBefore
+          pure (.rejected (runtimeRejection name message), certifying)
+      -- A publication chain may also reference unrelated imports. Retry when its
+      -- missing helper or the constants it reads are available, and keep only a proof of
+      -- actual publication.
+      let publication := match verdict with
+        | .rejected _ => false
+        | .certified c => c.publicationHelper?.any (others.contains ·) ||
+            c.publicationImports.any (others.contains ·)
+      let (spent, ran, skipped) ← publications.get
+      let left := arguments.publicationBudget - spent / 1000
+      let fits := arguments.publicationBudget == 0 || left > 0
+      if publication && !fits then
+        publications.set (spent, ran, skipped + 1)
         if arguments.timings then
-          if let some helper := helper? then
-            IO.eprintln s!"certify: {name} retrying publication with {helper}"
-        let second ← try
-            some <$> decideFunction
-              { context with maxHeartbeats := arguments.linkedHeartbeats * 1000 } moduleEnv
-              provenance certifying copied adapted existing name (some (linkedRef, linkSource, helper?))
-          catch error =>
-            let some reason ← decisionLimit? error | throw error
-            if arguments.timings then IO.eprintln s!"certify: {name} linked retry reached a limit: {reason}"
-            pure none
-        let accepted := second.filter fun (result, _) => match result with
-          | .certified c => acceptLink c
-          | .rejected _ => false
-        match accepted with
-        | some (result, linkedEnv) => pure (result, linkedEnv, ← linkedRef.get)
-        | none =>
-            if arguments.timings then
-              if let some (.certified c, _) := second then
-                IO.eprintln s!"certify: {name} retained local claim after linked retry proved {c.refines}"
-              if let some (.rejected { phase, reason, .. }, _) := second then
-                IO.eprintln s!"certify: {name} with the linked functions of other modules: \
-                  {phase}: {reason}"
-            copied.set copiedAfter
-            adapted.set adaptedAfter
-            pure (verdict, env, #[])
+          IO.eprintln s!"certify: {name} keeps its first verdict: the publication budget is spent"
+      let tryLink := match verdict with
+        | .rejected _ => !others.isEmpty
+        | .certified _ => publication && fits
+      let helper? := match verdict with
+        | .certified c => if others.size > 1 then c.publicationHelper? else none
+        | .rejected _ => none
+      -- The linked constants and their closed terms count toward the recording; a publication
+      -- retry keeps the chains of the closed terms that its proof runs, and its larger
+      -- evaluation gets twice the heartbeats, which all its steps share (`Context.start`).
+      let (limit, heartbeats) := match verdict with
+        | .certified _ => (Once.maxLinkedDeclarations,
+            if arguments.publicationBudget == 0 then 2 * arguments.linkedHeartbeats
+            else if arguments.linkedHeartbeats == 0 then left
+            else min (2 * arguments.linkedHeartbeats) left)
+        | .rejected _ => (Once.maxDeclarations, arguments.linkedHeartbeats)
+      let acceptLink (c : Certified) := match verdict with
+        | .rejected _ => true
+        | .certified _ => c.refines == ns ++ `refines_published_static ||
+            c.refines == ns ++ `refines_published_tagged || c.refines == ns ++ `refines_published_array ||
+            c.refines == ns ++ `refines_published_chain
+      let linkedRef ← IO.mkRef (#[] : Array Name)
+      if !tryLink then pure (verdict, env, #[]) else do
+          let copiedAfter ← copied.get
+          let adaptedAfter ← adapted.get
+          copied.set copiedBefore
+          adapted.modify (·.erase name)
+          if arguments.timings then
+            if let some helper := helper? then
+              IO.eprintln s!"certify: {name} retrying publication with {helper}"
+          let retryStarted ← IO.getNumHeartbeats
+          let retry : Context := { context with
+            maxHeartbeats := heartbeats * 1000
+            start := if publication then some retryStarted else none }
+          let second ← try
+              some <$> decideFunction retry moduleEnv
+                provenance certifying copied adapted existing name (some (linkedRef, linkSource, helper?))
+                (.old (← IO.mkRef [])) limit
+            catch error =>
+              let some reason ← decisionLimit? error | throw error
+              if arguments.timings then IO.eprintln s!"certify: {name} linked retry reached a limit: {reason}"
+              pure none
+          if publication then
+            let used := (← IO.getNumHeartbeats) - retryStarted
+            publications.modify fun (spent, ran, skipped) => (spent + used, ran + 1, skipped)
+          let accepted := second.filter fun (result, _) => match result with
+            | .certified c => acceptLink c
+            | .rejected _ => false
+          match accepted with
+          | some (result, linkedEnv) => pure (result, linkedEnv, ← linkedRef.get)
+          | none =>
+              if arguments.timings then
+                if let some (.certified c, _) := second then
+                  IO.eprintln s!"certify: {name} retained local claim after linked retry proved {c.refines}"
+                if let some (.rejected { phase, reason, .. }, _) := second then
+                  IO.eprintln s!"certify: {name} with the linked functions of other modules: \
+                    {phase}: {reason}"
+              copied.set copiedAfter
+              adapted.set adaptedAfter
+              pure (verdict, env, #[])
+    -- The theorems that the certification of `name` added, whatever the step that added them.
+    let copiedNames ← copied.get
+    let added := match certifying, env with
+      | some before, some after => addedTheorems before after copiedNames
+      | _, _ => #[]
     certifying := env
     for certificate in existing do
       let suffix := certificateSuffix ns certificate
@@ -1653,24 +1775,24 @@ def run (arguments : Arguments) : IO UInt32 := do
       -- The array route: the restrictions of the source steps of its `Array` calls.
       if claimArray env certified.refines then
         domains := domains ++ (← context.run env (arrayDomains (externs.map (·.1)))).1
-    let (reached?, premises, classified, level1Scope, reachedMemories?, coldClaim?, initialClaim?,
-        reachedInitial?) :=
+    let (reached?, trees?, premises, classified, level1Scope, reachedMemories?, coldClaim?,
+        initialClaim?, reachedInitial?) :=
       match verdict, certifying with
       | .certified certified, some env =>
-        let generated := generatedNames name certified.kernelHeartbeats
-        let selected := claimTheorem env certified.refines (some generated)
+        let selected := claimTheorem env certified.refines (some added)
         let ((premises?, scope), memories) := claimReportWithReached env selected
-        (if selected == certified.refines then none else some selected, premises?.getD #[],
+        (if selected == certified.refines then none else some selected,
+          claimTrees? certified.refines added, premises?.getD #[],
           premises?.isSome, scope, memories, claimCold? env certified.refines,
           claimOnceInitial? env certified.refines,
-          claimReachedInitial? env certified.refines (some generated))
-      | _, _ => (none, #[], true, "", none, none, none, none)
+          claimReachedInitial? env certified.refines (some added))
+      | _, _ => (none, none, #[], true, "", none, none, none, none)
     -- Only report a warm total proved during this certification. A declaration with
     -- the same suffix in an imported module does not establish this claim.
     let warmTotal? := match verdict, certifying with
       | .certified certified, some env => Id.run do
         let theoremName := name ++ `certified.total_warm
-        unless (generatedNames name certified.kernelHeartbeats).contains theoremName do return none
+        unless added.contains theoremName do return none
         let some (.thmInfo info) := env.find? theoremName | return none
         unless info.type.isAppOfArity ``Scale.WarmTotal 9 do return none
         return some theoremName
@@ -1681,6 +1803,7 @@ def run (arguments : Arguments) : IO UInt32 := do
       | .certified certified =>
         [(certified.kind.text, certified.refines)] ++
           reached?.toList.map ("reached", ·) ++
+          trees?.toList.map ("trees", ·) ++
           certified.returns?.toList.map ("returns", ·) ++
           certified.returnsAtCalls?.toList.map ("returnsAtCalls", ·) ++
           certified.returnsValue?.toList.map ("returnsValue", ·) ++
@@ -1690,6 +1813,16 @@ def run (arguments : Arguments) : IO UInt32 := do
           initialClaim?.toList.map (fun row => ("initial", row.1)) ++
           reachedInitial?.toList.map (fun row => ("reachedInitial", row.1)) ++
           headerRow?.toList.map (fun row => ("headerRow", row.2.1))
+    -- The premises of the claims that the verdict lists whose premises `premises` does not give
+    -- (`listedRoles`), and of the claim from the initial cells when the certification added it
+    -- beside another principal claim.
+    let listed := match verdict, certifying with
+      | .certified certified, some env =>
+        let cells := ns ++ `refines_initial_cells
+        let initialCells := if added.contains cells && cells != certified.refines then
+          [("initialCells", cells)] else []
+        listedPremises env (listedRoles (roles ++ initialCells) (reached?.getD certified.refines))
+      | _, _ => #[]
     let statements? ← if arguments.statements then do
       match verdict with
       | .rejected _ => pure none
@@ -1709,18 +1842,15 @@ def run (arguments : Arguments) : IO UInt32 := do
         coldPathExterns := coldTexts, unlisted?,
         bridge? := BridgeComparison.ofVerdict? verdict ((← adapted.get).contains name)
           (linked := !linked.isEmpty),
-        others, linked, csimp, domains, premises, classified, level1Scope, reachedMemories?, reached?, coldClaim?, initialClaim?,
+        others, linked, csimp, domains, premises, classified, level1Scope, reachedMemories?,
+        reached?, trees?, coldClaim?, initialClaim?,
         -- The assumptions of every claim that the verdict lists and of every theorem that the
-        -- certification generated (`generatedNames`: the grafted claims of a second decision
-        -- included).
+        -- certification added (`addedTheorems`: the claims and facts of nested certificates and
+        -- initializers and the grafted claims of a second decision included).
         assumptions := match verdict, certifying with
-          | .certified certified, some env =>
-            let claims := roles.map (·.2) ++ (generatedNames name certified.kernelHeartbeats).toList
-            let types := claims.eraseDups.filterMap fun n => (env.find? n).map (·.type)
-            types.foldl (fun found type => (CertiLean.Assumption.assumptionsIn env type).foldl
-              (fun found n => if found.contains n then found else found.push n) found) #[]
+          | .certified _, some env => claimAssumptions env (roles.map (·.2) ++ added.toList)
           | _, _ => #[],
-        reachedInitial?, warmTotal?, headerRow?, statements?
+        reachedInitial?, listedPremises := listed, warmTotal?, headerRow?, statements?
         layouts := match verdict, certifying with
           | .certified certified, some env => claimLayouts env certified.refines
           | _, _ => #[]
@@ -1740,9 +1870,15 @@ def run (arguments : Arguments) : IO UInt32 := do
           the module"
         costs := #[] } }
   entries := entries.qsort (nameLt ·.name ·.name)
+  let (spent, ran, skipped) ← publications.get
+  if ran + skipped > 0 then
+    IO.eprintln s!"certify: {arguments.module}: {ran} linked publication retries in \
+      {spent / 1000} thousand heartbeats (budget {arguments.publicationBudget}), {skipped} not run"
   if arguments.ground then
     entries := entries.map fun entry =>
       { entry with ground? := groundStatus entry.name entry.verdict }
+  -- A function with `@[implemented_by]` gets the level-(1) claims of its target's entry.
+  entries := replaceImplemented moduleEnv entries
   -- With `--blockers`, the blockers of the module route and the auxiliaries (`Blockers`), after
   -- every verdict of the report: the decisions on the auxiliaries change none of them.
   let mut auxiliaries : Array Json := #[]
@@ -1760,8 +1896,13 @@ def run (arguments : Arguments) : IO UInt32 := do
           pure [("status", "not run"), ("reason", "a boxed entry, not decided")]
         else
           try
-            let (verdict, _) ← decideFunction context moduleEnv provenance certifying
-              auxiliaryCopied (← IO.mkRef {}) #[] name
+            -- As a function of the module: the passes after the whole old verdict.
+            let adapted ← IO.mkRef {}
+            let (verdict, _, _) ← decideLast context moduleEnv provenance certifying
+              auxiliaryCopied adapted #[] name arguments.timings fun seen => do
+                let (verdict, env) ← decideFunction context moduleEnv provenance certifying
+                  auxiliaryCopied adapted #[] name none (.old seen)
+                pure (verdict, env, #[])
             pure <| match verdict with
               | .certified certified =>
                   [("status", "certified"), ("fragment", certified.fragment)]
@@ -1851,6 +1992,15 @@ def run (arguments : Arguments) : IO UInt32 := do
         IO.println s!"  initial-memory claim: {nameText initial} ({scope})"
         for premise in premises do
           IO.println s!"    initial-memory premise: {premise}"
+      -- The other listed claims with premises, or that certify does not classify.
+      for (role, claim, premises?) in entry.listedPremises do
+        match premises? with
+        | some premises =>
+          unless premises.isEmpty do
+            IO.println s!"  {role} claim: {nameText claim}"
+            for premise in premises do
+              IO.println s!"    {role} premise: {premise}"
+        | none => IO.println s!"  {role} claim: {nameText claim} (unclassified)"
       -- `f.certified.returnsValue` (`Certified.returnsValue?`): at every argument, the call returns the
       -- Lean definition applied, with or without `f.certified.returns` (whose result is that of the LCNF
       -- interpreter when it is not the Lean definition applied)

@@ -9,7 +9,7 @@ import CertiLean.Tactic.Certify.Verdict.Routes
 /-!
 # The input and readiness of phase S in the certification decision
 
-Blocks of `certifyRecordedCostingWith` (`Tactic.Certify.Verdict`) for the body that `selectBody`
+Blocks of `certifyRecordedCostingWithRoots` (`Tactic.Certify.Verdict`) for the body that `selectBody`
 selects (`BodySelection`), each over the values of the decision that it reads:
 
 * `fragmentExpr` and `objectFragmentExpr`: the expressions of the fragment of the plain route and

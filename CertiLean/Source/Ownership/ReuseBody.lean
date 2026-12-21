@@ -76,10 +76,6 @@ theorem reuseRename_add_one (cell next k : Address) :
   simp only [reuseRename, h₁, h₂, ↓reduceIte]
   rw [Nat.add_right_comm, Nat.add_sub_cancel]
 
-/-- Every heap address in `value` is below `next`. -/
-def Value.Below (next : Address) (value : Value) : Prop :=
-  ∀ address, value = .heap address → address < next
-
 /-- A renaming that fixes the heap address of a value fixes the value. -/
 theorem Value.rename_eq_self {rename : Address → Address} {value : Value}
     (h : ∀ address, value = .heap address → rename address = address) :

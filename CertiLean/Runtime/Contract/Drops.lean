@@ -588,7 +588,7 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.Step.keepsBigBelow {op : Source.Mo
       obtain ⟨_, _, _, _, _, _, _, _, allocated, increment⟩ := step
       obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
       exact (State.allocate_keepsBigBelow _ _).trans increment.keepsBigBelow
-  | extract | rawExtract =>
+  | extract | rawExtract | internalExtract =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, allocated⟩ := step
       obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
       exact State.allocate_keepsBigBelow _ _
@@ -604,10 +604,10 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.Step.keepsBigBelow {op : Source.Mo
   | decEq =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
       exact State.keepsBigBelow_refl _
-  | utf8Get | utf8Next | utf8Prev =>
+  | utf8Get | utf8Next | utf8Prev | internalGet | internalNext =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
       exact State.keepsBigBelow_refl _
-  | utf8Byte | decodeChar =>
+  | utf8Byte | decodeChar | internalByte =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
       exact State.keepsBigBelow_refl _
   | getBorrowed | ugetBorrowed | getBangBorrowed =>
@@ -619,10 +619,10 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.Step.keepsBigBelow {op : Source.Mo
   | posNext =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
       exact State.keepsBigBelow_refl _
-  | atEnd =>
+  | atEnd | internalAtEnd =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
       exact State.keepsBigBelow_refl _
-  | length =>
+  | length | internalLength =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
       exact State.keepsBigBelow_refl _
   | rawNextFast | rawGetFast =>
@@ -642,6 +642,10 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.Step.keepsBigBelow {op : Source.Mo
         step
       · exact State.replaceObject_keepsBigBelow lookup fun _ mpz => by cases payload ▸ mpz
       · exact State.keepsBigBelow_refl _
+  | memcmp | memcmpLt | memcmpCompare =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+        _, _, _, rfl, _⟩ := step
+      exact State.keepsBigBelow_refl _
 
 /-- Primitives that keep the big numbers keep them with the calls of the `Array` table added
 (`CertiLean.Source.Model.ArrayOp.Step.keepsBigBelow`). -/

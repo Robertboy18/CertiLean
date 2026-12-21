@@ -10,7 +10,7 @@ import CertiLean.Source.Claim.Fresh
 # The contracts of `lean_string_utf8_byte_size` and `lean_string_length`
 
 `String.utf8ByteSize` and `String.length` are the externs `lean_string_utf8_byte_size` and
-`lean_string_length`, static inline functions of `lean.h` (lean.h:1495 and lean.h:1458) that
+`lean_string_length`, static inline functions of `lean.h` (lean.h:1559 and lean.h:1523) that
 return `lean_box(lean_string_size(s) - 1)` and `lean_box(lean_string_len(s))`. Neither runtime
 header of a certify program defines them, so each C call is an `EF_external` call, and this module
 states what the calls do as one family of contracts, in the style of `Contract.Entry`:
@@ -141,11 +141,11 @@ theorem externalCall_stringWord (base : Runtime.Interface) (ghost : MpzGhost) (n
 
 /-! The contract rows of `lean_string_utf8_byte_size` and `lean_string_length`: the entries
 `stringUtf8ByteSizeEntry` and `stringLengthEntry`, met by `stringWordModel` (`stringWord_model`),
-for `String.utf8ByteSize` and `String.length`. -/
+for `String.utf8ByteSize` and `String.length` with `String.Internal.length` (one C function). -/
 attribute [contract_row "lean_string_utf8_byte_size" stringWord_model String.utf8ByteSize]
   stringUtf8ByteSizeEntry
 
-attribute [contract_row "lean_string_length" stringWord_model String.length]
-  stringLengthEntry
+attribute [contract_row "lean_string_length" stringWord_model String.length
+  String.Internal.length] stringLengthEntry
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

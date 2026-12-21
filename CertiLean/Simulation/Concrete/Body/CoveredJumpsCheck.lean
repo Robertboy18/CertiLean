@@ -113,7 +113,7 @@ def checkCoveredJumpsOnAt (scalarReads : Bool) (context : Direct.Context)
                 decide (1 + roomAt declaration.fvarId < 2 ^ 31) &&
                 checkCoveredJumpsOnAt scalarReads context call ownedAt roomAt final joins fuel
                   (roomAt declaration.fvarId) (ownedAt declaration.fvarId) declaration.value &&
-                !emitsNoJoins context next &&
+                !JoinBodyReady.joinFreeArm context next &&
                 checkCoveredJumpsOnAt scalarReads context call ownedAt roomAt final
                   (declaration :: joins) fuel headroom owned next
           | .let declaration next =>
@@ -136,7 +136,7 @@ def checkCoveredJumpsOnAt (scalarReads : Bool) (context : Direct.Context)
                 | .ctor info arguments =>
                     !(info.size == 0 && info.usize == 0 && info.ssize == 0) &&
                       (!scalarReads || (info.usize == 0 && decide (info.ssize < 8))) &&
-                      emitsNoJoins context next &&
+                      JoinBodyReady.joinFreeArm context next &&
                       match objectArguments context arguments.toList with
                       | some ids =>
                           match CertiLean.Runtime.consumeOwned ids owned with
@@ -165,7 +165,7 @@ def checkCoveredJumpsOnAt (scalarReads : Bool) (context : Direct.Context)
                   checkCoveredJumpsOnAt scalarReads context call ownedAt roomAt final joins fuel
                     headroom owned alternative.getCode
           | _ => false) ||
-        (emitsNoJoins context code && decide (final ≤ headroom) &&
+        (JoinBodyReady.joinFreeArm context code && decide (final ≤ headroom) &&
           checkCoveredBody context call (fuel + 1) (headroom - final) owned code)
 
 /-- A jump that passes `jumpLeaf ownedAt roomAt joins headroom owned` is the constructor `jump` of
@@ -273,7 +273,7 @@ theorem CoveredJumpsReadyAt.of_checkOnAt {scalarReads resetCalls : Bool}
           obtain ⟨⟨⟨⟨fresh, bounded⟩, body⟩, joinsEmitted⟩, rest⟩ := stepped
           exact .joinPoint (Option.isNone_iff_eq_none.mp fresh) bounded
             (CoveredJumpsReadyAt.of_checkOnAt ready.joinPoint_body body)
-            (fun none => by simp [emitsNoJoins, none] at joinsEmitted)
+            (fun none => by simp [JoinBodyReady.joinFreeArm, none] at joinsEmitted)
             (CoveredJumpsReadyAt.of_checkOnAt ready.joinPoint_next rest)
         · rename_i declaration next
           simp only [Bool.and_eq_true, Bool.or_eq_true] at stepped
@@ -302,7 +302,7 @@ theorem CoveredJumpsReadyAt.of_checkOnAt {scalarReads resetCalls : Bool}
                           names other (reorder.symm.subset (List.mem_append_right _ member)))
                         held typed.objectLocalsBoxed evaluation)
                     (fun held step => held.scalarSet step) (fun held step => held.usizeSet step)
-                    (emitsNoJoins_sound noJoins)
+                    (JoinBodyReady.joinFreeArm_sound noJoins)
                     (CoveredJumpsReadyAt.of_checkOnAt
                       ((ScalarSetChain.strip_chain declaration.fvarId next).codeReady_tail
                         ready.letDecl_next) built)
@@ -389,7 +389,7 @@ theorem CoveredJumpsReadyAt.of_checkOnAt {scalarReads resetCalls : Bool}
           body
         rw [Nat.add_sub_of_le below] at run
         exact .covered (.cases (extra := fun _ => True) (.covered run)
-          (emitsNoJoins_sound noJoins) fun _ held => ⟨held, trivial⟩)
+          (JoinBodyReady.joinFreeArm_sound noJoins) fun _ held => ⟨held, trivial⟩)
 
 end Sound
 

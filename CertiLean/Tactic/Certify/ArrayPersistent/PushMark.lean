@@ -20,21 +20,30 @@ variable {w : BlockAllocation} {s : CertiLean.Runtime.State} {m : Memory.State}
   {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
   {a : SourceAddress} {cap : Nat} {vs : List SourceValue} {v : SourceValue} {x : Value}
 
+/-- Allocating and marking the fresh array keeps every earlier object. -/
+theorem markedLookup (below : s.HeapBelowNext) {b : SourceAddress} {o}
+    (lookup : s.heap b = some o) : (marked s cap vs v).heap b = some o := by
+  have ne := Nat.ne_of_lt (below _ _ lookup)
+  simp only [marked, CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert_other _ _ _ _ ne,
+    pushed, CertiLean.Runtime.State.allocate_preserves_lookup _ _ _ ne, lookup]
+
+/-- A persistent value of the earlier heap remains persistent after marking. -/
+theorem markedPersistent (below : s.HeapBelowNext) {y : SourceValue} (old : s.Persistent y) :
+    (marked s cap vs v).Persistent y := by
+  intro b eq
+  obtain ⟨o, lookup, zero⟩ := old b eq
+  exact ⟨o, markedLookup below lookup, zero⟩
+
 /-- The old elements and the appended value all remain persistent after marking. -/
 theorem markedChildren (below : s.HeapBelowNext)
     (children : ∀ y ∈ vs, s.Persistent y) (live : s.Persistent v) :
     ∀ y ∈ vs ++ [v], (marked s cap vs v).Persistent y := by
-  intro y member b eq
-  have old : s.Persistent y := by
-    rcases List.mem_append.mp member with h | h
-    · exact children y h
-    · obtain rfl := List.mem_singleton.mp h
-      exact live
-  obtain ⟨o, lookup, zero⟩ := old b eq
-  have ne := Nat.ne_of_lt (below _ _ lookup)
-  refine ⟨o, ?_, zero⟩
-  simp only [marked, CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert_other _ _ _ _ ne,
-    pushed, CertiLean.Runtime.State.allocate_preserves_lookup _ _ _ ne, lookup]
+  intro y member
+  apply markedPersistent below
+  rcases List.mem_append.mp member with h | h
+  · exact children y h
+  · obtain rfl := List.mem_singleton.mp h
+    exact live
 
 /-- A sequence of persistent values leaves the marking state unchanged. -/
 private theorem skip (values : List SourceValue) (objects : CertiLean.Runtime.allObjectValues values)

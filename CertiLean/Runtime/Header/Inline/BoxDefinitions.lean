@@ -7,18 +7,45 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Inline.DecDefinitions
 import CertiLean.CompCert.V318.Semantics.Eval
 
+/-!
+# The Clight body of `lean_box`
+
+Lean 4.37's `lean.h` defines
+
+```c
+static inline lean_object * lean_box(size_t n) { return (lean_object*)(((size_t)(n) << 1) | 1); }
+```
+
+This module gives its CompCert 3.18 Clight over a lowering context, in two forms:
+
+* `InitializationHeaderClight.boxFunction`: the form after `SimplLocals`, as clightgen exports it,
+  where the parameter `n` is a temporary; `boxExpression` is its returned expression,
+  `sizeType` the Clight type of `size_t` (`unsigned int` on a 32-bit target, `unsigned long`
+  otherwise), `objectPointerType` the type `lean_object *` and `boxFunctionType` the function type.
+* `Clight1.InitializationHeader.boxFunction`: the Clight1 form, before `SimplLocals`, which reads
+  `n` from memory (`RestoreLiftedBindings.function []`), with its returned expression
+  `boxExpression` and the equations `boxFunction_parameters`, `boxFunction_variables`,
+  `boxFunction_body` and `boxFunction_type`.
+
+The module holds definitions and these equations only; `Clight1.InitializationHeader.box_word_steps`
+(`Runtime.Header.Inline.OriginalBox`) runs the Clight1 form on LP64.
+-/
+
 namespace CertiLean.EmitC.InitializationHeaderClight
 
 open CertiLean.CompCert.V318
 
 export CertiLean.EmitC.ScalarClight (signedIntType uint32Type)
 
+/-- The Clight type of `size_t` in `context`: `unsigned int` on a 32-bit target, `unsigned long`
+otherwise. -/
 def sizeType (context : ToClight.Context) : Clight.CType :=
   if context.target.pointerBits = 32 then
     uint32Type
   else
     .long .unsigned Clight.noAttr
 
+/-- The Clight type `lean_object *` of `context`. -/
 def objectPointerType (context : ToClight.Context) : Clight.CType :=
   ToClight.pointerType context.leanObjectType
 
@@ -30,6 +57,8 @@ def boxFunctionType (context : ToClight.Context) : Clight.CType :=
 
 export CertiLean.EmitC.ScalarClight (one zero)
 
+/-- The expression `(lean_object*)(((size_t)(n) << 1) | 1)` that `lean_box` returns, with the
+parameter `n` (`ids.boxParameter`) read as a temporary. -/
 def boxExpression
     (context : ToClight.Context)
     (ids : Identifiers) : Clight.Expr :=
@@ -45,6 +74,8 @@ def boxExpression
       (sizeType context))
     (objectPointerType context)
 
+/-- `lean_box` after `SimplLocals`: one `size_t` parameter, no locals or temporaries, and the body
+`return boxExpression`. -/
 def boxFunction
     (context : ToClight.Context)
     (ids : Identifiers) : Clight.Function where
@@ -76,6 +107,7 @@ def boxExpression
     (InitializationHeaderClight.boxFunction context ids).parameters
     (InitializationHeaderClight.boxExpression context ids)
 
+/-- The Clight1 `lean_box` has the single parameter `ids.boxParameter` of type `size_t`. -/
 @[simp]
 theorem boxFunction_parameters
     (context : ToClight.Context)
@@ -84,6 +116,7 @@ theorem boxFunction_parameters
       [(ids.boxParameter, InitializationHeaderClight.sizeType context)] := by
   rfl
 
+/-- The Clight1 `lean_box` has no local variables. -/
 @[simp]
 theorem boxFunction_variables
     (context : ToClight.Context)
@@ -91,6 +124,7 @@ theorem boxFunction_variables
     (boxFunction context ids).variables = [] := by
   rfl
 
+/-- The body of the Clight1 `lean_box` returns the Clight1 `boxExpression`. -/
 @[simp]
 theorem boxFunction_body
     (context : ToClight.Context)
@@ -99,6 +133,8 @@ theorem boxFunction_body
       .return (some (boxExpression context ids)) := by
   rfl
 
+/-- The Clight1 `lean_box` has the function type `lean_object *(size_t)`
+(`InitializationHeaderClight.boxFunctionType`). -/
 theorem boxFunction_type
     (context : ToClight.Context)
     (ids : InitializationHeaderClight.Identifiers) :

@@ -8,6 +8,8 @@ import CertiLeanTest.Certify.StringCall.Basic
 import CertiLeanTest.Certify.StringCall.Positions
 import CertiLeanTest.Certify.StringCall.Arithmetic
 import CertiLeanTest.Certify.StringCall.Cursor
+import CertiLeanTest.Certify.StringCall.Memcmp
+import CertiLeanTest.Certify.StringCall.Internal
 
 /-!
 # Calls of string externs
@@ -86,7 +88,20 @@ module route takes it there (`EndToEnd.HeaderCountedContractArrayModuleCallRefin
 route takes it and it stays rejected at the projection. `iterChar` is
 `String.Legacy.Iterator.curr'`, whose body projects the string and the position of an iterator
 and calls `String.Pos.Raw.get'`: a body of the inline-closure header, which the array module route at
-that header certifies (`EndToEnd.HeaderArrayModuleCallRefines`). These pins record
+that header certifies (`EndToEnd.HeaderArrayModuleCallRefines`). `sameBytes`, `bytesBefore` and
+`bytesOrder` compare the bytes of two strings from two positions with one call of
+`String.Slice.Pattern.Internal.memcmpStr`, `memcmpStrLt` or `memcmpStrCompare`, operations of the
+table (`Source.Model.ArrayOp.memcmp`, `Source.Model.ArrayOp.memcmpLt`,
+`Source.Model.ArrayOp.memcmpCompare`) at the contracts of `lean_string_memcmp`,
+`lean_string_memcmp_lt` and `lean_string_memcmp_compare` (`Runtime.Contract.StringMemcmp`), so
+`certilean` certifies them on the array route. `internalLength`, `internalChar`, `internalNext`,
+`internalAtEnd`, `internalByte` and `internalSub` call the opaque externs `String.Internal.length`,
+`String.Internal.get`, `String.Internal.next`, `String.Internal.atEnd`,
+`String.Internal.getUTF8Byte` and `String.Internal.extract`, whose C functions are those of
+`String.length`, `String.Pos.Raw.get`, `String.Pos.Raw.next`, `String.Pos.Raw.atEnd`,
+`String.getUTF8Byte` and `String.Pos.Raw.extract`: they are operations of the table with the steps
+of those functions (`Source.Model.ArrayOp.internalLength`, …), so `certilean` certifies them on
+the array route at the same contracts. These pins record
 the verdict of each call; a route for `String.append` or for the reads in another member of the
 module changes its pin.
 -/

@@ -42,7 +42,7 @@ open Lean Meta CertiLean.EndToEnd
 under `Config.lp64` (under `Config.lp64InlineClosure` when `inline`), with the facts `validE` and
 the checks `checksE`: `Closing.Input.ofChecks` when `checksE` proves `Evaluation.Checks …`,
 otherwise, for a filtered evaluation (a unit that defines the internal `lean_dec`, phase K of
-`certifyRecordedCostingWith`), whose `checksE` proves `Evaluation.DefinedChecks … ∧
+`certifyRecordedCostingWithRoots`), whose `checksE` proves `Evaluation.DefinedChecks … ∧
 definable`, `Closing.Input.ofDefinedChecks` with its two parts, as phase K builds
 `f.certified.input`. -/
 def callsInputOf (recordE evaluationE validE checksE : Expr) (j : Nat) (inline : Bool := false) :

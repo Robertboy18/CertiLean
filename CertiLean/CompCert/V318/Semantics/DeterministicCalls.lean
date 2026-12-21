@@ -75,6 +75,8 @@ namespace ClightSemantics
 
 variable {model : Model} {callee : Clight.Expr → Bool}
 
+/-- `sequenceOfLabeledStatements` of labeled statements that satisfy `callsWithin callee` satisfies
+`callsWithin callee`. -/
 theorem sequenceOfLabeledStatements_callsWithin :
     ∀ {statements : Clight.LabeledStatements}, statements.callsWithin callee →
       (sequenceOfLabeledStatements statements).callsWithin callee :=
@@ -86,6 +88,8 @@ theorem sequenceOfLabeledStatements_callsWithin :
     (fun h => by
       simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h; exact h)
 
+/-- A suffix that `selectSwitchCase value` selects from labeled statements that satisfy
+`callsWithin callee` satisfies `callsWithin callee`. -/
 theorem selectSwitchCase_callsWithin {value : Int} :
     ∀ {statements selected : Clight.LabeledStatements}, statements.callsWithin callee →
       selectSwitchCase value statements = some selected → selected.callsWithin callee :=
@@ -94,6 +98,8 @@ theorem selectSwitchCase_callsWithin {value : Int} :
     (fun h => by
       simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h; exact h.2)
 
+/-- The `selectSwitchDefault` suffix of labeled statements that satisfy `callsWithin callee`
+satisfies `callsWithin callee`. -/
 theorem selectSwitchDefault_callsWithin :
     ∀ {statements : Clight.LabeledStatements}, statements.callsWithin callee →
       (selectSwitchDefault statements).callsWithin callee :=
@@ -102,6 +108,8 @@ theorem selectSwitchDefault_callsWithin :
     (fun h => by
       simp only [Clight.LabeledStatements.callsWithin, Bool.and_eq_true] at h; exact h.2)
 
+/-- The `selectSwitch` suffix of labeled statements that satisfy `callsWithin callee` satisfies
+`callsWithin callee`. -/
 theorem selectSwitch_callsWithin {value : Int} {statements : Clight.LabeledStatements}
     (h : statements.callsWithin callee) : (selectSwitch value statements).callsWithin callee :=
   selectSwitch_of_tail
@@ -196,6 +204,9 @@ theorem findLabelInvariant_callsWithin (bottom : Continuation model) :
   loopIncrementFrame body increment continuation := ⟨body, increment, continuation⟩
   switchFrame continuation := continuation
 
+/-- When `findLabel label` finds a statement and continuation, starting from a statement that
+satisfies `callsWithin callee` and a continuation that satisfies `CallsWithinTo callee frame
+bottom`, the found statement and continuation satisfy them too. -/
 theorem findLabel_callsWithin {label : Clight.Ident} {bottom : Continuation model} :
     ∀ {statement : Clight.Statement} {continuation : Continuation model}
       {statement' : Clight.Statement} {continuation' : Continuation model},
@@ -204,6 +215,9 @@ theorem findLabel_callsWithin {label : Clight.Ident} {bottom : Continuation mode
           statement'.callsWithin callee ∧ continuation'.CallsWithinTo callee frame bottom :=
   (findLabelInvariant_callsWithin bottom).found label
 
+/-- When `findLabelInLabeled label` finds a statement and continuation, starting from labeled
+statements that satisfy `callsWithin callee` and a continuation that satisfies `CallsWithinTo
+callee frame bottom`, the found statement and continuation satisfy them too. -/
 theorem findLabelInLabeled_callsWithin {label : Clight.Ident} {bottom : Continuation model} :
     ∀ {statements : Clight.LabeledStatements} {continuation : Continuation model}
       {statement' : Clight.Statement} {continuation' : Continuation model},
@@ -276,6 +290,8 @@ inductive CallsState (functionEntry : FunctionEntry model) (S : Clight.Function 
 variable {functionEntry : FunctionEntry model} {S : Clight.Function → Prop}
   {bottom : Continuation model}
 
+/-- No state of `CallsState` calls an external function (`State.CallsExternal`): its call states
+call internal functions, and a statement that satisfies `callsWithin` is not a `builtin`. -/
 theorem CallsState.not_callsExternal {state : State model}
     (h : CallsState functionEntry S callee bottom state) : ¬ state.CallsExternal := by
   cases h with

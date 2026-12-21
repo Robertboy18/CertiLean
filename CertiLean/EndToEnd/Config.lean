@@ -146,22 +146,6 @@ structure Config.Facts (cfg : Config) where
   composites : Concrete.CompositeEnvironment
   composites_eq : Concrete.buildCompositeEnvironment header.compositeTypes = .ok composites
 
-/-- Recover the declaration-independent configuration facts from a file that successfully used
-this header. The assembler checks the prelude names and the checked program supplies the layout. -/
-def Config.Facts.ofAssembly {cfg : Config} {header : Program.HeaderBoundary}
-    {unit : ToClight.LoweredTranslationUnit} {strings : Program.StringGlobalOrder unit.stringGlobals}
-    {program : Concrete.CheckedProgram} (built : cfg.header = .ok header)
-    (assembled : Program.assemble cfg.context header unit strings cfg.main = .ok program.input) : cfg.Facts := by
-  have prelude := Program.assemble_prelude assembled
-  have ok : (Program.helperDefinitions cfg.context).isOk = true := by
-    obtain ⟨_, equality, _⟩ := prelude
-    rw [equality]; rfl
-  refine ⟨header, built, okValue _ ok, eq_okValue _ ok, ?_, program.composites, ?_⟩
-  · obtain ⟨_, equality, unique⟩ := prelude
-    exact Except.ok.inj (equality.symm.trans (eq_okValue _ ok)) ▸ unique
-  · rw [← Program.assemble_compositeTypes_eq _ _ _ _ _ _ assembled]
-    exact program.compositeCheck
-
 kernel_eval lp64Header : Program.HeaderBoundary := Config.lp64.header
 
 kernel_eval lp64Helpers : List (Clight.Ident × Clight.GlobDef) :=

@@ -4,6 +4,22 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.Source.Claim.Retained.Layout
 import CertiLean.Source.Claim.ImageList
 
+/-!
+# Buildable images and encodings
+
+Facts about `Image.Buildable` and the encodings whose images are buildable:
+
+* `Image.Buildable.mono`: a buildable image stays buildable at a larger depth;
+* `Image.Fits i`: `i` is buildable at some depth; `Image.fits_all` gives one depth for a list of
+  such images, and `Image.Fits.ctor` gives a fitting constructor of fitting images whose
+  `Image.treeInfo` is `CtorReady RuntimeLimits.lean64`;
+* `Encoding.Buildable e`: the image of every value under `e` fits.
+
+`Encoding.Buildable.tagged` gives a buildable tagged encoding when every index is below
+`smallNatBound RuntimeLimits.lean64`; `option`, `prod` and `list` give buildable encodings from
+buildable components, with no bound on the length of a list.
+-/
+
 namespace CertiLean.Source.Claim
 
 open CertiLean.Runtime
@@ -53,7 +69,7 @@ def Encoding.Buildable {A : Type} (e : Encoding A) : Prop := ∀ x, (e.image x).
 namespace Encoding.Buildable
 variable {A B : Type} {e : Encoding A} {f : Encoding B}
 
-/-- A tagged encoding needs exactly the runtime's small natural bound. -/
+/-- A tagged encoding is buildable when every index is below the runtime's small natural bound. -/
 theorem tagged {index : A → Nat} {inj : ∀ a b, index a = index b → a = b}
     (small : ∀ a, index a < smallNatBound RuntimeLimits.lean64) :
     (Encoding.tagged index inj).Buildable :=

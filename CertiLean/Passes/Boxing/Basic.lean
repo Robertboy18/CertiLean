@@ -33,7 +33,7 @@ open Lean
 open Lean.Compiler.LCNF
 
 /--
-Public specification of the private scalar classifier used by Lean 4.35's
+Public specification of the private scalar classifier used by Lean 4.37's
 `explicitBoxing` pass.
 -/
 def isScalarForExplicitBoxing : Expr → Bool
@@ -47,7 +47,7 @@ def isScalarForExplicitBoxing : Expr → Bool
   | _ => false
 
 /--
-Public specification of the private type-equivalence test used by Lean 4.35's
+Public specification of the private type-equivalence test used by Lean 4.37's
 `explicitBoxing` pass.
 
 Both definitions are pinned to `Lean.Compiler.LCNF.ExplicitBoxing` and
@@ -60,7 +60,7 @@ def typesEquivalentForExplicitBoxing (sourceType expectedType : Expr) : Bool :=
     (!isScalarForExplicitBoxing sourceType || sourceType == expectedType)
 
 /--
-The let-value forms accepted as input by Lean 4.35's
+The let-value forms accepted as input by Lean 4.37's
 `explicitBoxing` pass.
 
 The pass introduces `box` and `unbox` itself and runs before `isShared` is
@@ -121,6 +121,8 @@ mutual
         ExplicitBoxingCodeReady
           (.sset fvarId index offset valueId type next)
 
+  /-- The explicit-boxing input contract for a `cases` alternative, constructor or default: its code satisfies
+  `ExplicitBoxingCodeReady`. -/
   inductive ExplicitBoxingAltReady : Alt .impure → Prop where
     | constructor
         (hcode : ExplicitBoxingCodeReady code) :

@@ -17,6 +17,9 @@ extend a common environment: the second decision's `ns.program` is `1` and its c
   and keeps the first's `ns.program`.
 * When the first environment states `ns.again.program` otherwise, the graft fails: it gives `none`
   and the environment of the first decision, without the claim.
+* When it fails there after it has added another claim and a constant that claim uses (the second
+  decision's `ns.refines_reached`, which states `ns.extra = 3`, grafted first), it gives `none` and
+  the environment of the first decision, without either of them.
 * When the claim uses an axiom outside the standard three (one of the common environment, added
   here only for the duration of the test), the graft succeeds and the audit rejects the claim: it
   gives `none` and the environment of the first decision, without the claim.
@@ -64,6 +67,29 @@ run_cmd Command.liftTermElabM do
   if (← graftAudited second base ns [claim]).isSome then
     throwError "a graft onto a name with another statement succeeded"
   if (← getEnv).contains claim then throwError "a failed graft kept the claim"
+  unless (← valueOf again) == some (mkRawNatLit 2) && (← valueOf program) == some (mkRawNatLit 0) do
+    throwError "a failed graft changed the first environment"
+  -- A graft that fails after it has added a claim and a constant that claim uses keeps the first
+  -- environment, without either.
+  let taken ← getEnv
+  let extra := ns ++ `extra
+  let reached := ns ++ `refines_reached
+  setEnv second
+  addDecl (number extra 3)
+  addDecl <| .thmDecl
+    { name := reached, levelParams := [], type := equal (mkConst extra) 3,
+      value := mkApp2 (mkConst ``Eq.refl [Level.one]) nat (mkRawNatLit 3), all := [reached] }
+  let second ← getEnv
+  setEnv taken
+  -- The graft of `ns.refines_reached` alone adds `ns.extra`.
+  let some _ ← graftAudited second base ns [reached]
+    | throwError "the graft of the reached claim failed"
+  unless (← getEnv).contains extra do throwError "the graft of the reached claim added no ns.extra"
+  setEnv taken
+  if (← graftAudited second base ns [reached, claim]).isSome then
+    throwError "a graft onto a name with another statement succeeded"
+  if [reached, extra, claim].any (← getEnv).contains then
+    throwError "a failed graft kept a constant it added"
   unless (← valueOf again) == some (mkRawNatLit 2) && (← valueOf program) == some (mkRawNatLit 0) do
     throwError "a failed graft changed the first environment"
   -- A claim that the audit rejects keeps the first environment.

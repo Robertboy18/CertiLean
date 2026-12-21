@@ -112,7 +112,7 @@ def checkResetBlockWith (boxes : Bool) (context : Direct.Context)
                 (reuseStoredLocals rsw.stores ++ (pairs.map Prod.fst ++ restOwned)).isPerm live &&
                 restOwned.all (· != z.fvarId) &&
                 decide (sw.masked.length + cost ≤ budget) &&
-                emitsNoJoins context reuseJoin.value &&
+                JoinBodyReady.joinFreeArm context reuseJoin.value &&
                 body rsw reuseJoin (budget - sw.masked.length - cost) (z.fvarId :: restOwned)
                   (bif resetCalls then ScalarSetChain.strip z.fvarId reuseJoin.value
                     else reuseJoin.value)
@@ -300,7 +300,7 @@ theorem checkResetBlockWith_elim {returnType : Expr} {caller : Clight.Function}
             (fun y member => scalarSlotFits_sound (List.all_eq_true.mp scalars y member))
             consumedArgs consumedTypes (List.isPerm_iff.mp slow) (names_ne_of_all allocOk)
             (List.isPerm_iff.mp stored) (List.isPerm_iff.mp fast) (names_ne_of_all zOk)
-            (of_decide_eq_true within) (emitsNoJoins_sound joins) stripReady bodyChecked
+            (of_decide_eq_true within) (JoinBodyReady.joinFreeArm_sound joins) stripReady bodyChecked
         · cases checked
       · cases checked
     · cases checked
@@ -417,7 +417,7 @@ def checkShapedJumpsOnAt (boxes scalarReads resetCalls resetEntry : Bool) (conte
                 decide (1 + roomAt declaration.fvarId < 2 ^ 31) &&
                 checkCoveredJumpsOnAt scalarReads context call ownedAt roomAt final joins fuel
                   (roomAt declaration.fvarId) (ownedAt declaration.fvarId) declaration.value &&
-                !emitsNoJoins context next &&
+                !JoinBodyReady.joinFreeArm context next &&
                 checkShapedJumpsOnAt boxes scalarReads resetCalls resetEntry context call ownedAt
                   roomAt final shaped fieldLayoutsOf whole (declaration :: joins) fuel headroom
                   layoutsOf owned selected next
@@ -757,7 +757,7 @@ theorem CoveredJumpsReadyAt.of_checkShapedOnAt {boxes scalarReads resetCalls res
             (CoveredJumpsReadyAt.of_checkOnAt includes decrementRefinement incrementHeader
               decrementHeader lets literals constructors calls finalHeadroom
               ready.joinPoint_body body)
-            (fun none => by simp [emitsNoJoins, none] at joinsEmitted)
+            (fun none => by simp [JoinBodyReady.joinFreeArm, none] at joinsEmitted)
             (CoveredJumpsReadyAt.of_checkShapedOnAt deleteHeader boxFacts implies
               ready.joinPoint_next rest)
         · rename_i declaration next

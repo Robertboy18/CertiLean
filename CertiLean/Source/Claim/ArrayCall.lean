@@ -18,16 +18,16 @@ This module adds both without editing it, in the namespace of the model:
   in the element representation; `Same`, the value itself, is the element relation of a
   polymorphic array. A string is the same pattern over the `.string` payload.
 * `ArrayOp`: the table of the `Array` externs of this module, `Array.mkEmpty` and
-  `Array.emptyWithCapacity` (both `lean_mk_empty_array_with_capacity`, lean.h:1066-1069),
-  `Array.push` (`lean_array_push`, lean.h:1198) and `Array.size` (`lean_array_get_size`,
-  lean.h:1058-1060), and the string externs `String.utf8ByteSize`
-  (`lean_string_utf8_byte_size`, lean.h:1495), `String.decEq` (`lean_string_dec_eq`,
-  lean.h:1503), `String.Pos.Raw.get` (`lean_string_utf8_get`, lean.h:1461) and `String.extract`
+  `Array.emptyWithCapacity` (both `lean_mk_empty_array_with_capacity`, lean.h:1094-1097),
+  `Array.push` (`lean_array_push`, lean.h:1226) and `Array.size` (`lean_array_get_size`,
+  lean.h:1086-1088), and the string externs `String.utf8ByteSize`
+  (`lean_string_utf8_byte_size`, lean.h:1559), `String.decEq` (`lean_string_dec_eq`,
+  lean.h:1567), `String.Pos.Raw.get` (`lean_string_utf8_get`, lean.h:1525) and `String.extract`
   (`lean_string_utf8_extract_fast`), with the source step of each (`ArrayOp.Step`) on the impure
   arguments, the erased type argument of an `Array` extern first (`ArrayOp.dropped` marks the
   arguments that the C call drops):
   * the empty arrays: on a tagged capacity `c` whose object size `24 + 8 * c` fits in 64 bits
-    (`CapacityFits`, the checked arithmetic of `lean_alloc_array`, lean.h:1005-1011), one fresh
+    (`CapacityFits`, the checked arithmetic of `lean_alloc_array`, lean.h:1033-1039), one fresh
     array object of capacity `c` and no element (`arrayObject`);
   * `Array.push` on an exclusive array (single-threaded count one) with a free slot
     (`size < capacity`) and an object value `v`: the object itself, its payload replaced by the
@@ -53,40 +53,40 @@ This module adds both without editing it, in the namespace of the model:
   * `String.extract` on a string object of a string `text` and two tagged byte indices `b`,
     `e < 2 ^ 63` of positions `start`, `stop` of `text`: one fresh string object of
     `text.extract start stop` (`HeapObject.initialString`);
-  * `String.Pos.Raw.extract` (`lean_string_utf8_extract`, lean.h:1494) on raw byte indices:
+  * `String.Pos.Raw.extract` (`lean_string_utf8_extract`, lean.h:1558) on raw byte indices:
     the step of `String.extract`, so only at the byte indices of two positions, where the two
     functions agree (`ArrayOp.rawExtract_eq_extract`). Raw indices inside a character have no
     step;
-  * `Array.replicate` (`lean_mk_array`, lean.h:1199) on a tagged size `n` with `CapacityFits n`
+  * `Array.replicate` (`lean_mk_array`, lean.h:1227) on a tagged size `n` with `CapacityFits n`
     and an object element `v`: one fresh array object of capacity `n` holding `n` copies of `v`,
     then the count of a heap `v` incremented by `n - 1` (`Increment`; the argument's own
     reference is the `n`-th). A heap element at `n = 0` (which the C function releases) or at
     `n - 1` above `LEAN_RC_INC_MAX` has no step;
-  * `String.getUTF8Byte` (`lean_string_get_byte_fast`, lean.h:1470) and `String.decodeChar`
-    (`lean_string_utf8_get_fast`, lean.h:1463) on a string object of a string `text`, a tagged
+  * `String.getUTF8Byte` (`lean_string_get_byte_fast`, lean.h:1534) and `String.decodeChar`
+    (`lean_string_utf8_get_fast`, lean.h:1527) on a string object of a string `text`, a tagged
     position `n < 2 ^ 63` before the end, respectively where a character is decoded, and the
     erased proof: the `UInt8` byte, respectively the `UInt32` code point there, the state kept;
-  * `Array.get!InternalBorrowed` (`lean_array_get_borrowed`, lean.h:1105) on a default value,
+  * `Array.get!InternalBorrowed` (`lean_array_get_borrowed`, lean.h:1133) on a default value,
     an array object and a tagged index below its size whose element is an object value: the
     element, the state kept;
-  * `String.Pos.next` (`lean_string_utf8_next_fast`, lean.h:1481) on a string object of a string
+  * `String.Pos.next` (`lean_string_utf8_next_fast`, lean.h:1545) on a string object of a string
     `text`, the tagged byte index of a position `pos` other than the end and the erased proof
     `ne`: the tagged byte index of `pos.next ne` when it is below `2 ^ 63`, the state kept;
-  * `String.length` (`lean_string_length`, lean.h:1458) on a string object of a string `text`
+  * `String.length` (`lean_string_length`, lean.h:1523) on a string object of a string `text`
     with `text.length < 2 ^ 63`: the tagged `text.length`, the state kept;
-  * `String.Pos.Raw.atEnd` (`lean_string_utf8_at_end`, lean.h:1491) on a string object of a
+  * `String.Pos.Raw.atEnd` (`lean_string_utf8_at_end`, lean.h:1555) on a string object of a
     string `text` and a tagged position `n < 2 ^ 63`: the `UInt8` of
     `String.Pos.Raw.atEnd text ⟨n⟩`, the state kept;
   * `String.Pos.Raw.next'` (`lean_string_utf8_next_fast`, the C function of `String.Pos.next`) on
     a string object of a string `text`, a tagged valid position `n` of `text` before its end and
     the erased proof: the tagged byte index of `String.Pos.Raw.next' text ⟨n⟩ _` when it is below
     `2 ^ 63`, the state kept. A position inside a character has no step;
-  * `Array.pop` (`lean_array_pop`, lean.h:1164) on an exclusive array (single-threaded count one)
+  * `Array.pop` (`lean_array_pop`, lean.h:1192) on an exclusive array (single-threaded count one)
     that is empty or whose last element is a tagged scalar: the object itself, its payload
     replaced by the elements without the last one, the branch of `lean_array_pop` that lowers the
     size in place and releases nothing. A pop on a shared array or of a heap element (which the C
     runtime copies, respectively releases) has no step;
-  * `Array.swap` (`lean_array_fswap`, lean.h:1185) on an exclusive array (single-threaded count
+  * `Array.swap` (`lean_array_fswap`, lean.h:1213) on an exclusive array (single-threaded count
     one) and two tagged indices below its size: the object itself, its payload replaced by the
     elements with the two entries exchanged, the branch of `lean_array_fswap` that exchanges the
     two slots in place and changes no count. A swap on a shared array (which the C runtime
@@ -95,10 +95,22 @@ This module adds both without editing it, in the namespace of the model:
     a string object of a string `text`, a tagged valid position `n < 2 ^ 63` of `text` before its
     end and the erased proof: the `UInt32` code point of `String.Pos.Raw.get' text ⟨n⟩ _`, the
     state kept. A position inside a character has no step;
-  * `Array.swapIfInBounds` (`lean_array_swap`, lean.h:1189) on an array and two tagged indices:
+  * `Array.swapIfInBounds` (`lean_array_swap`, lean.h:1217) on an array and two tagged indices:
     the object itself, on an exclusive array with both indices below its size its payload
     replaced as by `Array.swap`, and with an index at or above its size the state kept. A swap in
-    bounds of a shared array (which the C runtime copies) has no step.
+    bounds of a shared array (which the C runtime copies) has no step;
+  * `String.Slice.Pattern.Internal.memcmpStr`, `memcmpStrLt` and `memcmpStrCompare`
+    (`lean_string_memcmp`, `lean_string_memcmp_lt`, `lean_string_memcmp_compare`, lean.h:1571-1573,
+    runtime C) on two string objects of strings `text` and `text'`, tagged positions `i`, `j` and a
+    tagged length `n` below `2 ^ 63` whose slices fit in the strings, and the two erased proofs:
+    the `UInt8` of the `Bool`, respectively of the `Ordering`, of
+    `memcmpStrCompare text text' ⟨i⟩ ⟨j⟩ n` (`ArrayOp.memcmpCode`), the state kept;
+  * `String.Internal.length`, `String.Internal.get`, `String.Internal.next`,
+    `String.Internal.atEnd`, `String.Internal.getUTF8Byte` and `String.Internal.extract`, the
+    opaque externs of `Init.Data.String.Bootstrap` with the C functions of `String.length`,
+    `String.Pos.Raw.get`, `String.Pos.Raw.next`, `String.Pos.Raw.atEnd`, `String.getUTF8Byte` and
+    `String.Pos.Raw.extract`: the step of the function with the same C function, since the step
+    describes the C call.
 * `ArrayOp.table`: the table as a `CallTable`, and `Primitives.withArrayCalls p`: the primitives
   `p` with its calls added (`Primitives.withTable`). At `Source.Model.prims` a call of a name of
   the table is exactly its step (`call_withArrayCalls_prims`), since no name of the table is in
@@ -112,10 +124,10 @@ This module adds both without editing it, in the namespace of the model:
   `ArrayOp.size_exists`: the size step exists on every array below `2 ^ 63` entries.
 * `ArrayOp.element_exists`, `ArrayOp.getBorrowed_exists`, `ArrayOp.ugetBorrowed_exists`: the
   borrowed reads of an element by a boxed index (`Array.getInternalBorrowed`) and by a `USize`
-  index (`Array.ugetBorrowed`, `lean_array_uget_borrowed`, lean.h:1076) exist on every array
+  index (`Array.ugetBorrowed`, `lean_array_uget_borrowed`, lean.h:1104) exist on every array
   object of a valid state at every index below its size.
 * `ArrayOp.set_exists`, `ArrayOp.uset_exists`: the in-place writes over a scalar element by a
-  boxed index (`Array.set`) and by a `USize` index (`Array.uset`, `lean_array_uset`, lean.h:1141)
+  boxed index (`Array.set`) and by a `USize` index (`Array.uset`, `lean_array_uset`, lean.h:1169)
   exist on every exclusive array object of a valid state.
 * `ArrayOp.swap_exists`: the in-place exchange of two elements (`Array.swap`) exists on every
   exclusive array object of a valid state at every two indices below its size;
@@ -222,6 +234,15 @@ inductive ArrayOp
   | rawGetFast
   | thunkGet
   | swapIfInBounds
+  | memcmp
+  | memcmpLt
+  | memcmpCompare
+  | internalLength
+  | internalGet
+  | internalNext
+  | internalAtEnd
+  | internalByte
+  | internalExtract
   deriving DecidableEq, Repr
 
 namespace ArrayOp
@@ -231,7 +252,8 @@ def all : List ArrayOp := [.mkEmpty, .emptyWithCapacity, .push, .size, .utf8Byte
   .utf8Get, .extract, .rawExtract, .getBorrowed, .set, .usize, .ugetBorrowed,
   .uset, .getInternal, .uget, .utf8Next, .utf8Prev, .replicate, .utf8Byte, .decodeChar,
   .getBangBorrowed, .posNext, .atEnd, .length, .rawNextFast, .pop, .swap, .rawGetFast,
-  .thunkGet, .swapIfInBounds]
+  .thunkGet, .swapIfInBounds, .memcmp, .memcmpLt, .memcmpCompare, .internalLength, .internalGet,
+  .internalNext, .internalAtEnd, .internalByte, .internalExtract]
 
 /-- Every operation is in `all`. -/
 theorem mem_all (op : ArrayOp) : op ∈ all := by
@@ -270,6 +292,15 @@ def name : ArrayOp → Name
   | .rawGetFast => ``String.Pos.Raw.get'
   | .thunkGet => ``Thunk.get
   | .swapIfInBounds => ``Array.swapIfInBounds
+  | .memcmp => ``String.Slice.Pattern.Internal.memcmpStr
+  | .memcmpLt => ``String.Slice.Pattern.Internal.memcmpStrLt
+  | .memcmpCompare => ``String.Slice.Pattern.Internal.memcmpStrCompare
+  | .internalLength => ``String.Internal.length
+  | .internalGet => ``String.Internal.get
+  | .internalNext => ``String.Internal.next
+  | .internalAtEnd => ``String.Internal.atEnd
+  | .internalByte => ``String.Internal.getUTF8Byte
+  | .internalExtract => ``String.Internal.extract
 
 /-- The C function of each operation (its `@[extern]` name). -/
 def symbol : ArrayOp → String
@@ -278,9 +309,9 @@ def symbol : ArrayOp → String
   | .size => "lean_array_get_size"
   | .utf8ByteSize => "lean_string_utf8_byte_size"
   | .decEq => "lean_string_dec_eq"
-  | .utf8Get => "lean_string_utf8_get"
+  | .utf8Get | .internalGet => "lean_string_utf8_get"
   | .extract => "lean_string_utf8_extract_fast"
-  | .rawExtract => "lean_string_utf8_extract"
+  | .rawExtract | .internalExtract => "lean_string_utf8_extract"
   | .getBorrowed => "lean_array_fget_borrowed"
   | .set => "lean_array_fset"
   | .usize => "lean_array_size"
@@ -288,21 +319,24 @@ def symbol : ArrayOp → String
   | .uset => "lean_array_uset"
   | .getInternal => "lean_array_fget"
   | .uget => "lean_array_uget"
-  | .utf8Next => "lean_string_utf8_next"
+  | .utf8Next | .internalNext => "lean_string_utf8_next"
   | .utf8Prev => "lean_string_utf8_prev"
   | .replicate => "lean_mk_array"
-  | .utf8Byte => "lean_string_get_byte_fast"
+  | .utf8Byte | .internalByte => "lean_string_get_byte_fast"
   | .decodeChar => "lean_string_utf8_get_fast"
   | .getBangBorrowed => "lean_array_get_borrowed"
   | .posNext => "lean_string_utf8_next_fast"
-  | .atEnd => "lean_string_utf8_at_end"
-  | .length => "lean_string_length"
+  | .atEnd | .internalAtEnd => "lean_string_utf8_at_end"
+  | .length | .internalLength => "lean_string_length"
   | .rawNextFast => "lean_string_utf8_next_fast"
   | .pop => "lean_array_pop"
   | .swap => "lean_array_fswap"
   | .rawGetFast => "lean_string_utf8_get_fast"
   | .thunkGet => "lean_thunk_get_own"
   | .swapIfInBounds => "lean_array_swap"
+  | .memcmp => "lean_string_memcmp"
+  | .memcmpLt => "lean_string_memcmp_lt"
+  | .memcmpCompare => "lean_string_memcmp_compare"
 
 /-- The arguments of each operation that the C call drops (`true`), one entry per argument in
 order: the erased type argument of the `Array` externs and of `Thunk.get`, and the erased
@@ -310,26 +344,33 @@ proof argument of `Array.getInternalBorrowed`, `Array.set`, `Array.ugetBorrowed`
 `Array.getInternal` and `Array.uget`, their last, and the two erased proofs of `Array.swap`, its
 last two; the string externs drop none but the proof
 argument of `String.getUTF8Byte`, `String.decodeChar`, `String.Pos.next`,
-`String.Pos.Raw.next'` and `String.Pos.Raw.get'`, their last. The C call passes the others. -/
+`String.Pos.Raw.next'` and `String.Pos.Raw.get'`, their last, and the two proof arguments of
+`memcmpStr`, `memcmpStrLt` and `memcmpStrCompare`, their last two; an alias `String.Internal.*`
+drops what the function with its C function drops. The C call passes the others. -/
 def dropped : ArrayOp → List Bool
   | .mkEmpty | .emptyWithCapacity | .size | .usize | .pop | .thunkGet => [true, false]
   | .push | .replicate => [true, false, false]
-  | .utf8ByteSize | .length => [false]
-  | .decEq | .utf8Get | .utf8Next | .utf8Prev | .atEnd => [false, false]
-  | .utf8Byte | .decodeChar | .posNext | .rawNextFast | .rawGetFast => [false, false, true]
-  | .extract | .rawExtract => [false, false, false]
+  | .utf8ByteSize | .length | .internalLength => [false]
+  | .decEq | .utf8Get | .utf8Next | .utf8Prev | .atEnd | .internalGet | .internalNext
+  | .internalAtEnd => [false, false]
+  | .utf8Byte | .decodeChar | .posNext | .rawNextFast | .rawGetFast | .internalByte =>
+      [false, false, true]
+  | .extract | .rawExtract | .internalExtract => [false, false, false]
   | .getBorrowed | .ugetBorrowed | .getInternal | .uget => [true, false, false, true]
   | .getBangBorrowed | .swapIfInBounds => [true, false, false, false]
   | .set | .uset => [true, false, false, false, true]
   | .swap => [true, false, false, false, true, true]
+  | .memcmp | .memcmpLt | .memcmpCompare => [false, false, false, false, false, true, true]
 
 /-- The scalar type of the result of each operation whose result is no object: `UInt8` for the
-`Bool` of `String.decEq` and of `String.Pos.Raw.atEnd` and the byte of `String.getUTF8Byte`,
-`UInt32` for the `Char` of `String.Pos.Raw.get`, `String.decodeChar` and `String.Pos.Raw.get'`,
-`USize` for `Array.usize`. -/
+`Bool` of `String.decEq`, `String.Pos.Raw.atEnd`, `memcmpStr` and `memcmpStrLt`, the byte of
+`String.getUTF8Byte` and the `Ordering` of `memcmpStrCompare`, `UInt32` for the `Char` of
+`String.Pos.Raw.get`, `String.decodeChar` and `String.Pos.Raw.get'`, `USize` for
+`Array.usize`, and for an alias `String.Internal.*` that of the function with its C function. -/
 def resultScalar : ArrayOp → Option Name
-  | .decEq | .utf8Byte | .atEnd => some ``UInt8
-  | .utf8Get | .decodeChar | .rawGetFast => some ``UInt32
+  | .decEq | .utf8Byte | .atEnd | .memcmp | .memcmpLt | .memcmpCompare | .internalByte
+  | .internalAtEnd => some ``UInt8
+  | .utf8Get | .decodeChar | .rawGetFast | .internalGet => some ``UInt32
   | .usize => some ``USize
   | _ => none
 
@@ -366,7 +407,7 @@ theorem _root_.CertiLean.Runtime.stringRuntimeBytes_inj {text text' : String} :
   · rintro rfl
     rfl
 
-/-- The object of `lean_alloc_array(elements.length, capacity)` (lean.h:1005-1011) holding
+/-- The object of `lean_alloc_array(elements.length, capacity)` (lean.h:1033-1039) holding
 `elements`: the single-threaded count one and the tag `LeanArray` with `m_other = 0` of
 `lean_set_st_header`, and the payload of size `elements.length`. -/
 def arrayObject (capacity : Nat) (elements : List Value) : HeapObject where
@@ -375,7 +416,7 @@ def arrayObject (capacity : Nat) (elements : List Value) : HeapObject where
 
 /-- The object size `sizeof(lean_array_object) + sizeof(void*) * capacity` of
 `lean_alloc_array`, `24 + 8 * capacity` on LP64, fits in 64 bits: its checked multiplication and
-addition (`lean_usize_mul_checked`, `lean_usize_add_checked`, lean.h:450-476) do not panic. -/
+addition (`lean_usize_mul_checked`, `lean_usize_add_checked`, lean.h:468-496) do not panic. -/
 def CapacityFits (capacity : Nat) : Prop := 24 + 8 * capacity < 2 ^ 64
 
 namespace ArrayOp
@@ -475,6 +516,34 @@ theorem rawExtract_eq_extract (text : String) (start stop : text.Pos) :
       ← Nat.add_zero start.offset.byteIdx, Nat.add_assoc, Nat.zero_add,
       ByteArray.extract_append_size_add' hi, ByteArray.extract_append_eq_left rfl]
 
+/-- The `UInt8` result of the comparisons of string slices at an `Ordering`: the `Bool`
+`o == .eq` for `memcmp` (`memcmpStr`), `o == .lt` for `memcmpLt` (`memcmpStrLt`), and the
+constructor index of `o` for `memcmpCompare` (`memcmpStrCompare`). The catch-all 0 is never read:
+`step` and the external steps take `memcmpCode op` only at these three operations. -/
+def memcmpCode : ArrayOp → Ordering → UInt8
+  | .memcmp, o => (o == .eq).toUInt8
+  | .memcmpLt, o => (o == .lt).toUInt8
+  | .memcmpCompare, .lt => 0
+  | .memcmpCompare, .eq => 1
+  | .memcmpCompare, .gt => 2
+  | _, _ => 0
+
+/-- The step of a comparison of string slices with the result `code`: two string objects with the
+bytes `stringRuntimeBytes text` and `stringRuntimeBytes text'`, tagged positions `i`, `j` and a
+tagged length `n` below `2 ^ 63` whose slices fit in the strings, and the two erased proof
+arguments: the `UInt8` `code` of
+`String.Slice.Pattern.Internal.memcmpStrCompare text text' ⟨i⟩ ⟨j⟩ n`, the state kept. -/
+def MemcmpStep (code : Ordering → UInt8) (vs : List Value) (s s' : State) (r : Value) : Prop :=
+  ∃ a b o o' size capacity length bytes size' capacity' length' bytes' text text' i j n p q,
+    vs = [.heap a, .heap b, .tagged i, .tagged j, .tagged n, p, q] ∧ s.heap a = some o ∧
+    o.payload = .string size capacity length bytes ∧ s.heap b = some o' ∧
+    o'.payload = .string size' capacity' length' bytes' ∧ stringRuntimeBytes text = bytes ∧
+    stringRuntimeBytes text' = bytes' ∧ i < bound ∧ j < bound ∧ n < bound ∧
+    ∃ (left : (⟨i⟩ : String.Pos.Raw).increaseBy n ≤ text.rawEndPos)
+      (right : (⟨j⟩ : String.Pos.Raw).increaseBy n ≤ text'.rawEndPos), s' = s ∧
+      r = .scalar (.uint8 (code
+        (String.Slice.Pattern.Internal.memcmpStrCompare text text' ⟨i⟩ ⟨j⟩ n left right)))
+
 /-- The source step of each operation on its impure arguments (the erased type argument `t`
 first, for the `Array` externs):
 * `mkEmpty`, `emptyWithCapacity`: a tagged capacity `c` with `CapacityFits c` allocates
@@ -547,7 +616,11 @@ first, for the `Array` externs):
 * `swapIfInBounds`: an array object `a` and two tagged indices `i` and `j`, the result `a`: when
   the elements at `i` and `j` are `x` and `y` and `a` has the single-threaded count one, the state
   with the payload's elements `(elements.set i y).set j x` (the in-place swap of
-  `lean_array_swap`, which changes no count); when `i` or `j` has no element, the state kept. -/
+  `lean_array_swap`, which changes no count); when `i` or `j` has no element, the state kept;
+* `memcmp`, `memcmpLt`, `memcmpCompare`: the step `MemcmpStep` with the operation's `memcmpCode`;
+* `internalLength`, `internalGet`, `internalNext`, `internalAtEnd`, `internalByte`,
+  `internalExtract`: the steps of `length`, `utf8Get`, `utf8Next`, `atEnd`, `utf8Byte` and
+  `rawExtract`, the operations with the same C function. -/
 def Step : ArrayOp → List Value → State → State → Value → Prop
   | .mkEmpty, vs, s, s', r | .emptyWithCapacity, vs, s, s', r =>
       ∃ t c, vs = [t, .tagged c] ∧ CapacityFits c ∧ (s', r) = s.allocate (arrayObject c [])
@@ -574,12 +647,12 @@ def Step : ArrayOp → List Value → State → State → Value → Prop
         o.payload = .string size capacity length bytes ∧ s.heap b = some o' ∧
         o'.payload = .string size' capacity' length' bytes' ∧ s' = s ∧
         r = .scalar (.uint8 (if bytes = bytes' then 1 else 0))
-  | .utf8Get, vs, s, s', r =>
+  | .utf8Get, vs, s, s', r | .internalGet, vs, s, s', r =>
       ∃ a o size capacity length bytes text n, vs = [.heap a, .tagged n] ∧ s.heap a = some o ∧
         o.payload = .string size capacity length bytes ∧ stringRuntimeBytes text = bytes ∧
         n < bound ∧ ((⟨n⟩ : String.Pos.Raw).IsValid text ∨ text.utf8ByteSize ≤ n) ∧ s' = s ∧
         r = .scalar (.uint32 (String.Pos.Raw.get text ⟨n⟩).val)
-  | .extract, vs, s, s', r | .rawExtract, vs, s, s', r =>
+  | .extract, vs, s, s', r | .rawExtract, vs, s, s', r | .internalExtract, vs, s, s', r =>
       ∃ a o size capacity length bytes text b e, vs = [.heap a, .tagged b, .tagged e] ∧
         s.heap a = some o ∧ o.payload = .string size capacity length bytes ∧
         stringRuntimeBytes text = bytes ∧ b < bound ∧ e < bound ∧
@@ -612,7 +685,7 @@ def Step : ArrayOp → List Value → State → State → Value → Prop
       ∃ t a o n c elements w p, vs = [t, .heap a, .scalar (.usize w), p] ∧
         s.heap a = some o ∧ o.payload = .array n c elements ∧ w.toNat < n ∧
         elements[w.toNat]? = some r ∧ r.IsObject ∧ Increment r 1 true false s s'
-  | .utf8Next, vs, s, s', r =>
+  | .utf8Next, vs, s, s', r | .internalNext, vs, s, s', r =>
       ∃ a o size capacity length bytes text n, vs = [.heap a, .tagged n] ∧ s.heap a = some o ∧
         o.payload = .string size capacity length bytes ∧ stringRuntimeBytes text = bytes ∧
         (String.Pos.Raw.next text ⟨n⟩).byteIdx < bound ∧
@@ -628,7 +701,7 @@ def Step : ArrayOp → List Value → State → State → Value → Prop
         ((∃ k, v = .tagged k) ∨ 0 < n ∧ n - 1 ≤ 0x10000) ∧
         (s₁, r) = s.allocate (arrayObject n (List.replicate n v)) ∧
         Increment v (n - 1) true false s₁ s'
-  | .utf8Byte, vs, s, s', r =>
+  | .utf8Byte, vs, s, s', r | .internalByte, vs, s, s', r =>
       ∃ a o size capacity length bytes text n p, vs = [.heap a, .tagged n, p] ∧
         s.heap a = some o ∧ o.payload = .string size capacity length bytes ∧
         stringRuntimeBytes text = bytes ∧ n < bound ∧
@@ -650,11 +723,11 @@ def Step : ArrayOp → List Value → State → State → Value → Prop
         ∃ (pos : text.Pos) (ne : pos ≠ text.endPos), pos.offset.byteIdx = n ∧
           (pos.next ne).offset.byteIdx < bound ∧ s' = s ∧
           r = .tagged (pos.next ne).offset.byteIdx
-  | .atEnd, vs, s, s', r =>
+  | .atEnd, vs, s, s', r | .internalAtEnd, vs, s, s', r =>
       ∃ a o size capacity length bytes text n, vs = [.heap a, .tagged n] ∧ s.heap a = some o ∧
         o.payload = .string size capacity length bytes ∧ stringRuntimeBytes text = bytes ∧
         n < bound ∧ s' = s ∧ r = .scalar (.uint8 (String.Pos.Raw.atEnd text ⟨n⟩).toUInt8)
-  | .length, vs, s, s', r =>
+  | .length, vs, s, s', r | .internalLength, vs, s, s', r =>
       ∃ a o size capacity length bytes text, vs = [.heap a] ∧ s.heap a = some o ∧
         o.payload = .string size capacity length bytes ∧ stringRuntimeBytes text = bytes ∧
         text.length < bound ∧ s' = s ∧ r = .tagged text.length
@@ -693,6 +766,9 @@ def Step : ArrayOp → List Value → State → State → Value → Prop
             elements[j]? = some y ∧
             s' = s.replaceObject a { o with payload := .array n c ((elements.set i y).set j x) }) ∨
           ((elements[i]? = none ∨ elements[j]? = none) ∧ s' = s))
+  | .memcmp, vs, s, s', r => MemcmpStep (memcmpCode .memcmp) vs s s' r
+  | .memcmpLt, vs, s, s', r => MemcmpStep (memcmpCode .memcmpLt) vs s s' r
+  | .memcmpCompare, vs, s, s', r => MemcmpStep (memcmpCode .memcmpCompare) vs s s' r
 
 end ArrayOp
 
@@ -793,25 +869,25 @@ theorem Step.frame {op : ArrayOp} {vs : List Value} {s s' : State} {r : Value} (
   | decEq =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ := step
     exact ⟨hs, fun _ => rfl, Nat.le_refl _, fun _ _ found _ _ => found⟩
-  | utf8Get | utf8Next | utf8Prev =>
+  | utf8Get | utf8Next | utf8Prev | internalGet | internalNext =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ := step
     exact ⟨hs, fun _ => rfl, Nat.le_refl _, fun _ _ found _ _ => found⟩
-  | utf8Byte | decodeChar =>
+  | utf8Byte | decodeChar | internalByte =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ := step
     exact ⟨hs, fun _ => rfl, Nat.le_refl _, fun _ _ found _ _ => found⟩
   | posNext =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ := step
     exact ⟨hs, fun _ => rfl, Nat.le_refl _, fun _ _ found _ _ => found⟩
-  | atEnd =>
+  | atEnd | internalAtEnd =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ := step
     exact ⟨hs, fun _ => rfl, Nat.le_refl _, fun _ _ found _ _ => found⟩
-  | length =>
+  | length | internalLength =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ := step
     exact ⟨hs, fun _ => rfl, Nat.le_refl _, fun _ _ found _ _ => found⟩
   | rawNextFast | rawGetFast =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ := step
     exact ⟨hs, fun _ => rfl, Nat.le_refl _, fun _ _ found _ _ => found⟩
-  | extract | rawExtract =>
+  | extract | rawExtract | internalExtract =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, allocated⟩ := step
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj allocated
     obtain ⟨grow, inv, reads⟩ := allocate_frame s hs (HeapObject.initialString _)
@@ -853,6 +929,10 @@ theorem Step.frame {op : ArrayOp} {vs : List Value} {s s' : State} {r : Value} (
     obtain ⟨_, a, o, _, _, _, _, _, _, found, _, rfl, ⟨_, _, _, _, _, rfl⟩ | ⟨_, rfl⟩⟩ := step
     · exact replaceObject_frame hs found
     · exact ⟨hs, fun _ => rfl, Nat.le_refl _, fun _ _ found _ _ => found⟩
+  | memcmp | memcmpLt | memcmpCompare =>
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+      _, _, rfl, rfl⟩ := step
+    exact ⟨hs, fun _ => rfl, Nat.le_refl _, fun _ _ found _ _ => found⟩
 
 /-- **Every step keeps the validity of the state.** The fresh object of an empty array is valid
 (`arrayObject_valid`), and a push keeps its object valid: the size grows by one up to the
@@ -886,25 +966,25 @@ theorem Step.wellFormed {op : ArrayOp} {vs : List Value} {s s' : State} {r : Val
   | decEq =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
     exact hs
-  | utf8Get | utf8Next | utf8Prev =>
+  | utf8Get | utf8Next | utf8Prev | internalGet | internalNext =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
     exact hs
-  | utf8Byte | decodeChar =>
+  | utf8Byte | decodeChar | internalByte =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
     exact hs
   | posNext =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
     exact hs
-  | atEnd =>
+  | atEnd | internalAtEnd =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
     exact hs
-  | length =>
+  | length | internalLength =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
     exact hs
   | rawNextFast | rawGetFast =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
     exact hs
-  | extract | rawExtract =>
+  | extract | rawExtract | internalExtract =>
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, allocated⟩ := step
     obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
     exact s.allocate_wellFormed _ hs (HeapObject.initialString_valid _)
@@ -969,6 +1049,10 @@ theorem Step.wellFormed {op : ArrayOp} {vs : List Value} {s s' : State} {r : Val
         · exact objects _ (List.mem_of_getElem? gotJ)
       · exact objects _ (List.mem_of_getElem? gotI)
     · exact hs
+  | memcmp | memcmpLt | memcmpCompare =>
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+      _, _, rfl, _⟩ := step
+    exact hs
 
 /-- **An increment by one is a function of its state**: two increments by one of the same value
 from the same state end in the same state. -/
@@ -1034,7 +1118,7 @@ theorem Step.unique {op : ArrayOp} {vs : List Value} {s s₁ s₂ : State} {r₁
     obtain ⟨-, -, -, rfl⟩ := Payload.string.inj payload₂
     obtain ⟨-, -, -, rfl⟩ := Payload.string.inj payload₂'
     exact ⟨rfl, rfl⟩
-  | utf8Get | utf8Next | utf8Prev =>
+  | utf8Get | utf8Next | utf8Prev | internalGet | internalNext =>
     obtain ⟨a, o, _, _, _, bytes, text, n, rfl, found, payload, encoded, _, _, rfl, rfl⟩ := step₁
     obtain ⟨a₂, o₂, _, _, _, bytes₂, text₂, n₂, same, found₂, payload₂, encoded₂, _, _, rfl,
       rfl⟩ := step₂
@@ -1045,7 +1129,7 @@ theorem Step.unique {op : ArrayOp} {vs : List Value} {s s₁ s₂ : State} {r₁
     obtain ⟨-, -, -, rfl⟩ := Payload.string.inj payload₂
     obtain rfl : text = text₂ := stringRuntimeBytes_inj.mp (encoded.trans encoded₂.symm)
     exact ⟨rfl, rfl⟩
-  | utf8Byte | decodeChar =>
+  | utf8Byte | decodeChar | internalByte =>
     obtain ⟨a, o, _, _, _, bytes, text, n, p, rfl, found, payload, encoded, _, _, rfl, rfl⟩ := step₁
     obtain ⟨a₂, o₂, _, _, _, bytes₂, text₂, n₂, p₂, same, found₂, payload₂, encoded₂, _, _, rfl,
       rfl⟩ := step₂
@@ -1056,7 +1140,7 @@ theorem Step.unique {op : ArrayOp} {vs : List Value} {s s₁ s₂ : State} {r₁
     obtain ⟨-, -, -, rfl⟩ := Payload.string.inj payload₂
     obtain rfl : text = text₂ := stringRuntimeBytes_inj.mp (encoded.trans encoded₂.symm)
     exact ⟨rfl, rfl⟩
-  | extract | rawExtract =>
+  | extract | rawExtract | internalExtract =>
     obtain ⟨a, o, _, _, _, bytes, text, _, _, rfl, found, payload, encoded, _, _, start, stop, rfl,
       rfl, allocated⟩ := step₁
     obtain ⟨a₂, o₂, _, _, _, bytes₂, text₂, b₂, e₂, same, found₂, payload₂, encoded₂, _, _, start₂,
@@ -1152,7 +1236,7 @@ theorem Step.unique {op : ArrayOp} {vs : List Value} {s s₁ s₂ : State} {r₁
     obtain rfl : text = text₂ := stringRuntimeBytes_inj.mp (encoded.trans encoded₂.symm)
     obtain rfl : pos = pos₂ := String.Pos.ext (String.Pos.Raw.ext (index.trans index₂.symm))
     exact ⟨rfl, rfl⟩
-  | atEnd =>
+  | atEnd | internalAtEnd =>
     obtain ⟨a, o, _, _, _, bytes, text, n, rfl, found, payload, encoded, _, rfl, rfl⟩ := step₁
     obtain ⟨a₂, o₂, _, _, _, bytes₂, text₂, n₂, same, found₂, payload₂, encoded₂, _, rfl,
       rfl⟩ := step₂
@@ -1163,7 +1247,7 @@ theorem Step.unique {op : ArrayOp} {vs : List Value} {s s₁ s₂ : State} {r₁
     obtain ⟨-, -, -, rfl⟩ := Payload.string.inj payload₂
     obtain rfl : text = text₂ := stringRuntimeBytes_inj.mp (encoded.trans encoded₂.symm)
     exact ⟨rfl, rfl⟩
-  | length =>
+  | length | internalLength =>
     obtain ⟨a, o, _, _, _, bytes, text, rfl, found, payload, encoded, _, rfl, rfl⟩ := step₁
     obtain ⟨a₂, o₂, _, _, _, bytes₂, text₂, same, found₂, payload₂, encoded₂, _, rfl,
       rfl⟩ := step₂
@@ -1230,6 +1314,25 @@ theorem Step.unique {op : ArrayOp} {vs : List Value} {s s₁ s₂ : State} {r₁
       · cases gotI'.symm.trans none
       · cases gotJ'.symm.trans none
     · exact ⟨rfl, rfl⟩
+  | memcmp | memcmpLt | memcmpCompare =>
+    obtain ⟨a, b, o, o', _, _, _, bytes, _, _, _, bytes', text, text', i, j, n, p, q, rfl, found,
+      payload, found', payload', encoded, encoded', _, _, _, _, _, rfl, rfl⟩ := step₁
+    obtain ⟨a₂, b₂, o₂, o₂', _, _, _, bytes₂, _, _, _, bytes₂', text₂, text₂', i₂, j₂, n₂, p₂, q₂,
+      same, found₂, payload₂, found₂', payload₂', encoded₂, encoded₂', _, _, _, _, _, rfl,
+      rfl⟩ := step₂
+    obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ :
+        a = a₂ ∧ b = b₂ ∧ i = i₂ ∧ j = j₂ ∧ n = n₂ ∧ p = p₂ ∧ q = q₂ := by simpa using same
+    rw [found] at found₂
+    rw [found'] at found₂'
+    cases found₂
+    cases found₂'
+    rw [payload] at payload₂
+    rw [payload'] at payload₂'
+    obtain ⟨-, -, -, rfl⟩ := Payload.string.inj payload₂
+    obtain ⟨-, -, -, rfl⟩ := Payload.string.inj payload₂'
+    obtain rfl : text = text₂ := stringRuntimeBytes_inj.mp (encoded.trans encoded₂.symm)
+    obtain rfl : text' = text₂' := stringRuntimeBytes_inj.mp (encoded'.trans encoded₂'.symm)
+    exact ⟨rfl, rfl⟩
 
 /-- **An empty array represents the empty list**, by every element representation. -/
 theorem empty_rep {op : ArrayOp} (empty : op = .mkEmpty ∨ op = .emptyWithCapacity)

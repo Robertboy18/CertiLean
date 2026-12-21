@@ -802,17 +802,16 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
-private theorem uint8Canonical
-    (value : UInt8) :
-    Word32.cast .i8 .unsigned value.toUInt32 =
-      value.toUInt32 := by
-  simp [Word32.cast, Word32.ofBits, FixedWidth.zeroExtend]
-
-private theorem uint16Canonical
-    (value : UInt16) :
-    Word32.cast .i16 .unsigned value.toUInt32 =
-      value.toUInt32 := by
-  simp [Word32.cast, Word32.ofBits, FixedWidth.zeroExtend]
+/-- The unsigned cast to `uint8_t` (`bits = 8`) or `uint16_t` (`bits = 16`) keeps every word below
+`2 ^ bits`. -/
+theorem cast_unsigned_of_lt {size : Clight.IntSize} {bits : Nat} {value : UInt32}
+    (width : size = .i8 ∧ bits = 8 ∨ size = .i16 ∧ bits = 16) (small : value.toNat < 2 ^ bits) :
+    Word32.cast size .unsigned value = value := by
+  rcases width with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+  · simp only [Word32.cast, Word32.ofBits, FixedWidth.zeroExtend]
+    apply UInt32.toBitVec_inj.mp
+    apply BitVec.eq_of_toNat_eq
+    simp [BitVec.toNat_setWidth] <;> omega
 
 /-- The concrete LP64 model implements every generated scalar-literal cast. -/
 theorem scalarLiteralCasts
@@ -831,7 +830,8 @@ theorem scalarLiteralCasts
       LP64ClightContext.context, Surface.IntegerModel.lp64,
       Surface.TargetModel.lp64, fit,
       Clight.Expr.typeOf, ToClight.intType,
-      clightModel, Scalar.cast, classifyCast, uint8Canonical]
+      clightModel, Scalar.cast, classifyCast,
+      cast_unsigned_of_lt (value := value.toUInt32) (.inl ⟨rfl, rfl⟩) (by simpa using UInt8.toNat_lt value)]
   uint16 := by
     intro value memory
     have fit : value.toNat < 2 ^ 31 := by
@@ -843,7 +843,8 @@ theorem scalarLiteralCasts
       LP64ClightContext.context, Surface.IntegerModel.lp64,
       Surface.TargetModel.lp64, fit,
       Clight.Expr.typeOf, ToClight.intType,
-      clightModel, Scalar.cast, classifyCast, uint16Canonical]
+      clightModel, Scalar.cast, classifyCast,
+      cast_unsigned_of_lt (value := value.toUInt32) (.inr ⟨rfl, rfl⟩) (by simpa using UInt16.toNat_lt value)]
   uint32 := by
     intro value memory
     by_cases fit : value.toNat < 2 ^ 31

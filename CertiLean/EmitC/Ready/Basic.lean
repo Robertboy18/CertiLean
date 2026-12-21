@@ -16,13 +16,12 @@ import CertiLean.Tactic.FieldInversions
 The static predicates impure code must satisfy before the C emitter runs, beyond the
 scope, arity, layout and reference-count assumptions of `DeclReady`. `TypeReady`,
 `ScalarFieldReady` and `ClosedTermReady` place a type in the emitter's finite impure
-type table, and `CodeTypesReady` and `DeclTypesReady` require this of every type the
+type table, and `CodeTypesReady` requires this of every type the
 function-body emitter reads. `CallArgumentsReady` and `TailArgumentsReady` fix the
 erased and void representations of self-call arguments, with list lemmas, decision
 procedures and the transfer to tail-call triples; `CodeSelfCallsReady` and
-`DeclSelfCallsReady` require them at every full self-application. `ContextCoversScope`
-and `ContextCoversGlobals` say the resolved `Direct.Context` supplies every local and
-join the scope justifies and every global signature in the arity environment.
+`DeclSelfCallsReady` require them at every full self-application. `ContextCoversGlobals`
+says the resolved `Direct.Context` supplies every global signature in the arity environment.
 
 `Passes.ToImpureReadiness` checks the self-call condition on the output of `ToImpure`,
 whose argument transformer cannot see the callee signature: `checkDeclaration` with its
@@ -265,6 +264,8 @@ mutual
         CodeSelfCallsReady currentFunction currentParameters
           (.del fvarId next)
 
+  /-- Self-call readiness of a `cases` alternative, constructor or default: its code satisfies
+  `CodeSelfCallsReady`. -/
   inductive AltSelfCallsReady
       (currentFunction : Name)
       (currentParameters : List (Param .impure)) :
@@ -581,6 +582,7 @@ mutual
         (hnext : CodeTypesReady next) :
         CodeTypesReady (.del fvarId next)
 
+  /-- Type readiness of a `cases` alternative, constructor or default: its code satisfies `CodeTypesReady`. -/
   inductive AltTypesReady : Alt .impure → Prop where
     | constructor
         (hcode : CodeTypesReady code) :
@@ -590,37 +592,6 @@ mutual
         AltTypesReady (.default code)
 
 end
-
-/-- Type readiness of a declaration value: `CodeTypesReady` for a code body, and no condition for an `extern` value. -/
-def DeclValueTypesReady : DeclValue .impure → Prop
-  | .code code => CodeTypesReady code
-  | .extern _ => True
-
-/-- A declaration is type-ready for emission: its result type and parameter types satisfy `TypeReady`, and its value
-satisfies `DeclValueTypesReady`. -/
-structure DeclTypesReady (declaration : Decl .impure) : Prop where
-  result : TypeReady declaration.type
-  parameters : ParamsTypesReady declaration.params.toList
-  value : DeclValueTypesReady declaration.value
-
-/--
-The resolved local context contains every local and join lookup justified by
-the lexical scope used by `CodeReady`.
--/
-structure ContextCoversScope
-    (context : Direct.Context) (scope : Scope) : Prop where
-  localVariable :
-    ∀ fvarId, scope.variables fvarId →
-      ∃ name type,
-        context.localName fvarId = some name ∧
-        context.localType fvarId = some type ∧
-        TypeReady type
-  join :
-    ∀ fvarId arity, scope.joins fvarId arity →
-      ∃ declaration,
-        context.joinInfo fvarId = some declaration ∧
-        declaration.params.size = arity ∧
-        ParamsTypesReady declaration.params.toList
 
 /--
 The resolved function table contains every global signature justified by the

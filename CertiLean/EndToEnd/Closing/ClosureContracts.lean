@@ -198,7 +198,7 @@ theorem Input.LineCalleeReady.headerEntryClosureContractsRefinesOver {input : In
             (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
               (ContractLayer.extend (base entry entryHeap) (MpzGhost.withWord entry entryHeap))))
           [] applies [] false spines contracts
-          ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
+          ((input.declaration.params.toList.filter keep).map Param.fvarId) []
           ((input.declaration.params.toList.filter tagged).map Param.fvarId)
           ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code)
     (guarded : CertiLean.Runtime.declsGuarded false (members.map Input.declaration) = true) :
@@ -329,7 +329,7 @@ theorem Input.LineCalleeReady.headerEntryClosureContractsRefines {input : Input}
           (ready.callee (input.headerProgram inline)
             (input.headerClosureContractRuntime inline entry entryHeap))
           [] applies [] false spines (input.contractFunctionsTied links selection false intIds)
-          ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
+          ((input.declaration.params.toList.filter keep).map Param.fvarId) []
           ((input.declaration.params.toList.filter tagged).map Param.fvarId)
           ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code)
     (guarded : CertiLean.Runtime.declsGuarded false (members.map Input.declaration) = true) :

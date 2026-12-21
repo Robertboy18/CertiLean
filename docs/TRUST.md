@@ -73,6 +73,16 @@ terminate and return the specified value. Each accepted step has a derivation an
 successor, including calls of external functions. Fuel limits proof search. It adds no
 termination assumption to the theorem.
 
+When the goal has fixed-width integer literals (`UInt8` to `UInt64`, `Int8` to `Int64`),
+`certified_decide` first tries the [run route](../CertiLean/Tactic/Decide/Run.lean). The
+literals become parameters of a decision function `g`, and `certify` proves level 3 for `g` over
+every input. Compiled code proposes a run of the C function of `g` on the literals; nothing
+about that evaluation is trusted. The kernel checks the equation
+`Replay.checkRounds … = some (f, out true)` under `Replay.heap`, the handler of the program's
+dispatcher. [`Replay.of_checkRounds`](../CertiLean/EndToEnd/Replay.lean) combines the claim
+and the run. `g lits = decide p` holds by unfolding `g`, so the kernel does not evaluate
+`decide p`. Otherwise the tactic takes the kernel route described above.
+
 [Heap replay](../CertiLean/EndToEnd/ReplayHeap.lean) uses the program's dispatcher.
 [Literal replay](../CertiLean/EndToEnd/ReplayLiteral.lean) uses `Replay.literalRuntime`.
 It checks string objects against their UTF-8 bytes and header fields. Comparisons use
@@ -207,6 +217,20 @@ those functions apart, as green under assumptions. Each assumption covers a whol
 removes it from every claim at once. Fixpoint equations of `partial` definitions, the purity of pointer equality and
 the determinism of concurrent code are never assumed.
 
+The assumption on the arguments of a call, `ArgumentsRepresent` (the arguments represent Lean values of the parameter
+types, [`EndToEnd/Closing/Arguments.lean`](../CertiLean/EndToEnd/Closing/Arguments.lean)), holds of compiled Lean 4.37
+code because a type-correct caller can only pass values of the parameter types in the representation of `lean.h` (a
+`Nat` boxed below 2^63 and a big number object above, an `Int` boxed in the 32-bit range and a big number object
+outside it, an unboxed scalar, `lean_box(tag)` or a constructor object with the compiler's layout of its constructor,
+whatever its reference count, persistent and multi-threaded objects included, and anything at an erased, irrelevant,
+`Thunk` or `Task` parameter), at the argument types and type tables that certify computes from the compiler's
+declaration and its layouts of all the constructors of the parameter types (for a wrapper that forwards its arguments
+to a loop, at every parameter of a constructor type that the compiler passes as an object, so that the values it
+forwards where the loop reads a spine are spine values; an enumeration such as `Bool`, passed as an unboxed
+`uint8_t`, gets the type `any`, `EndToEnd/Closing/ForwardArguments.lean`); it does not cover a caller that makes a
+value of another type pass as one of these with `unsafeCast` or other unsafe code, nor a table that asks more of a
+type than its values give (a claim at such a table keeps its premise).
+
 ## What holds for one example
 
 - **Level (2)** is stated only at the source model (`Source.Claim`, `Tactic.Readback.CertiLeanEq`), for a few recorded
@@ -228,9 +252,10 @@ the determinism of concurrent code are never assumed.
 - Anything about Lean's compiler passes up to impure LCNF, or about the binary that Lean's usual build makes with its
   own C compiler.
 - General correctness of cold initialization, closures, cross-module calls or arbitrary-precision
-  `Nat` operations. Warm reads assume `OnceStatics.Warm`. The [publication chain](../CertiLean/EndToEnd/Closing/Pack/Chain.lean)
-  covers selected initializers and a getter from initial memory. It does not establish correctness of
-  whole modules or concurrent lock acquisition.
+  `Nat` operations. Warm reads assume `OnceStatics.Warm`. The
+  [publication chain](../CertiLean/EndToEnd/Closing/Pack/Chain.lean) runs, from initial memory, the initializers that
+  the cell of a getter depends on, in an order of their dependency graph (each after the cells it reads), and then
+  the getter. It does not establish correctness of whole modules or concurrent lock acquisition.
 - Memory safety. The ownership lifts of `Source.Ownership` are conditional, and no level-(3) claim or certify route
   rests on the ownership checker, so the checker is not trusted either.
 - certify's size limit (`Tactic.Certify.Size.maxChain`, a chain of at most 300 `let`s on one path) is a measured
@@ -277,13 +302,24 @@ Each item is assumed, not proved, by the results above.
   objects with flexible array members that Lean prints for ground declarations, so they are lowered from an adapted
   form (`CertiLean/ToClight/Ground.lean`).
 - **The transcribed header bodies.** Bodies such as `OnceHeaderClight.onceFunction`, the Clight form of `lean_obj_once`
-  from Lean 4.35.0's `lean.h`, are transcribed by hand.
+  from Lean 4.37.0's `lean.h` (lines 3821-3826), are transcribed by hand.
 - **The runtime contracts.** Each external C function that a proved run calls enters as a named relation of a runtime
   layer (`IsScalarRuntimeLayer.Call`, `ConstructorRuntimeLayer.Call`, `RefCountRuntimeLayer.Call`,
   `OnceColdRuntimeLayer.Call`, `ImportRuntimeLayer.Call`, `StringDataRuntimeLayer.Call`, `Contract.layerRegistry` and
   others). Each is a specification of Lean's C runtime, not a proof about its code. A theorem at every runtime
-  interface uses none. The cold path of `OnceColdRuntimeLayer.Call` marks the initializer's value with the walk
-  `MarkPersistentMemoryStep` (`CertiLean/Simulation/Concrete/Body/OnceMark.lean`), transcribed from
+  interface uses none. The contracts of compiled C++ functions of the runtime are recorded as contract rows
+  (`contract_row`), each with a model implementation that meets it. The rows of `lean_string_memcmp`,
+  `lean_string_memcmp_lt` and `lean_string_memcmp_compare` ([StringMemcmp](../CertiLean/Runtime/Contract/StringMemcmp.lean))
+  follow [Lean 4.37's code](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/object.cpp#L2609-L2634),
+  which calls `memcmp` on the data bytes of two strings at the unboxed start positions for the unboxed length.
+  Their result is a `uint8_t` code of the byte comparison: 1 if the slices are equal and 0 otherwise
+  for `lean_string_memcmp`, 1 if the first is smaller and 0 otherwise for `_lt`, and 0, 1, 2 for smaller, equal,
+  greater for `_compare`; memory is unchanged. They are stated only where both slices fit in their strings, as the
+  proof arguments of the Lean functions require. The C function of `StringDataRuntimeLayer.Call`,
+  `lean_string_data`, exists only in Lean 4.35 (`lean.h:1460` there); the `lean.h` and the runtime library of Lean
+  4.37 have no such function, so the layer models the Lean 4.35 runtime only
+  (`CertiLean/Source/Claim/StringData.lean`). The cold path of `OnceColdRuntimeLayer.Call` marks the initializer's
+  value with the walk `MarkPersistentMemoryStep` (`CertiLean/Simulation/Concrete/Body/OnceMark.lean`), transcribed from
   `lean_mark_persistent` in Lean 4.37's `object.cpp`: its rules cover tagged values, objects already marked,
   constructors, closures, arrays, scalar arrays, strings and big numbers, and none covers thunks, tasks, promises,
   references, external objects or arrays of structures.
@@ -294,8 +330,14 @@ Each item is assumed, not proved, by the results above.
   to 17, ASCII and not.
 - **The certify tool.** The kernel checks every certificate, and certify replays in the kernel every declaration of the
   module that a certificate depends on (`replayClosure`). Computed outside the kernel and trusted: the impure LCNF of
-  certify's own run of Lean's compiler (`compileControlled`), the bridge check, the list of reported functions, the
-  statement comparison of the verdict, and the report's trusted-base lines, premise lines and level labels.
+  certify's own run of Lean's compiler (`compileControlled`), the argument types and type tables of the claims under
+  the assumption on the arguments (from that declaration, its source types and the compiler's layouts), the bridge
+  check, the list of reported functions, the statement comparison of the verdict, and the report's trusted-base
+  lines, premise lines and level labels. A function `f` with `@[implemented_by g]` and no `@[extern]` is reported with
+  the level-(1) claims of `g` (the end of the chain) and without level (3) (`replaceImplemented`). This trusts that the
+  C that runs for `f` is `g`'s. In Lean 4.37 it is: the compiler emits no code for `f`
+  (`Lean.Compiler.LCNF.shouldGenerateCode`) and replaces each call of `f` by a call of `g` on the same arguments
+  (`Lean.Compiler.LCNF.Simp.applyImplementedBy?`). No theorem relates `g` to the definition of `f`.
 - **Untrusted modules.** The code of the module being certified runs in certify's process while it elaborates. certify
   imports the environment that checks the certificates before that code runs, so replacing .olean files does not
   change it. The module's code can still stop certify or print lines that look like report lines, and it is assumed to

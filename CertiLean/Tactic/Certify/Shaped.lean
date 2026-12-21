@@ -182,8 +182,9 @@ context claims only those parameters. With shaped members, a body that starts wi
 a parameter, that the search leaves without holes, that has object `cases` on fields projected out
 of parameters or calls that pass such fields to shaped members, and that passes no parameter to a
 member, is a candidate with field reads whose shape context claims those fields (`candidate?` at
-`fieldMembers`), which the routes take only when `fieldMembers` is set; the decision
-(`certifyRecordedCostingWithMembers`) does not set it. `Module.shapedMembers` then adds the signature
+`fieldMembers`); the decision tries it only after the whole decision before the last passes
+rejected the body, as the first of those passes, before the registry and `Array` passes
+(`certifyRecordedWithMembers`). `Module.shapedMembers` then adds the signature
 `f.certified.signature` with the shape context of each shaped member and certifies its body with
 `BodyModule.validateShaped`, and
 `certify?` adds `f.certified.shapes_checked`, one kernel evaluation of the shape checker of the body
@@ -209,7 +210,7 @@ search leaves holes only at its self calls in tail position, is a candidate with
 (`tailCandidate?`, `Candidate.tailCode?`), which the wrapper route takes for its callee. The shaped
 route takes such a body for its own declaration, with any increments and decrements, when the
 declaration reaches no other definition (`tailCandidate?` at `counts = false`,
-`Verdict.routeFlags`). The shape context claims, for the parameter and for the locals of its
+`Verdict.routeFlagsWithRoots`). The shape context claims, for the parameter and for the locals of its
 object fields at the recursive positions of its inductive type (`recursiveFields`,
 `Module.treeLocals`), the tree shape with the layouts of the constructors of the alternatives, all
 those of the type; the witness is that of
@@ -228,7 +229,7 @@ the header targets over the links `f.certified.links`.
 
 A body with a nonpersistent increment or decrement and a self call in tail position that does not
 start with an object `cases`, of a declaration with a parameter of object type that reaches no
-other definition and that no contract route may take (`Verdict.routeFlags`), is a candidate with
+other definition and that no contract route may take (`Verdict.routeFlagsWithRoots`), is a candidate with
 self tail calls and no shape (`bodyTailCandidate?`, `Candidate.tailBody`): the self tail module
 route rejects the increments and decrements at `counted = false`, the shape context claims no
 shape at any local, the shape checker accepts the declaration at the signature that claims none,
@@ -240,7 +241,7 @@ A body of either kind with a nonpersistent increment or decrement, which the sha
 a declaration that calls itself (`selfCandidate?`) does not take, that also calls its declaration
 outside tail position, such as `toSeq' a (toSeq' b s)`, whose search leaves a hole at that call, is
 a candidate with self calls (`Candidate.selfCalls`, at `selfCalls` of `tailCandidate?` and
-`bodyTailCandidate?`, which `Verdict.routeFlags` sets) when the search with the declaration's own
+`bodyTailCandidate?`, which `Verdict.routeFlagsWithRoots` sets) when the search with the declaration's own
 name as the first call target, then the header targets when needed, leaves holes only at its self
 calls in tail position (`SelfTail.tailHoles`): the call outside tail position is a `call` of the
 declaration's own function, the call table has the target of the declaration first, over the

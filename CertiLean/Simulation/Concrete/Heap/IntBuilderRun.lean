@@ -7,6 +7,37 @@ import CertiLean.Simulation.Concrete.Heap.IntBuilderSite
 import CertiLean.Simulation.Concrete.Heap.IntBuilderEntry
 import CertiLean.Simulation.Concrete.Heap.WarmCountedSuffix
 
+/-!
+# The warm call rule for a caller of an arithmetic constructor builder
+
+`Site.callRun` proves that the generated function of `callee` runs as a Clight call at warm
+statics (`ClightCallRunAtWarm (WithCounts 0 good) warm`) from `image.source` to
+`Model.leave image.source bodyState` with the result `result`, when `callee.code = s.code` for a
+site `s` whose call is `.fap builder.name args` of a code declaration `builder` of `P`, and:
+
+* `program.input = certified.program` for a `Program.Certificate` `certified` at
+  `LP64ClightContext.context`, and `callee.baseContext = resolved.context runtimeBoundary`;
+* `good` satisfies `DropsKeeps projectionIds good` and `KeepsLetAssign good`, and every state that
+  `good` relates ties the mpz ghost (`ties`);
+* `Retaining.split? s.call.fvarId s.body = some (s.fields, s.rest)`, `s.sourceCheck` and
+  `s.targetCheck` hold, the names of `P` are distinct and its bodies are `DelFree`;
+* the names with a stored value are in `reads` and are neither standard externs nor in
+  `functions`;
+* `warm` is transported and monotone (`WarmTransport`, `WarmMono`), the statics are placed and the
+  once cells warm in every world that satisfies `warm`, the static and once reads of the closed
+  primitives keep the state and return the values `value`, and the values of the cells have their
+  generated types;
+* the calls of `P` through `functions` refine their source calls (`length`, `entries`);
+* `image` is a well-formed `HeapImage` in which no object is referenced twice by the fields of the
+  image (`ImageUnshared image []`), the arguments are typed, and from `Model.enter image.source` the
+  source binds the parameters and runs `callee.code` to `.returned result bodyState` under the
+  closed primitives `(Source.Model.prims.withWarmCells stored).closeCalls P`.
+
+The proof joins `BodyModule.intBuilderPrefix` for the inputs,
+`BodyModule.retainedPresentApplication` for the call, the optional release and the retained
+fields, and `CalleeBodyReadyWith.warmCountedSuffix` for the suffix.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder
 open Lean Lean.Compiler.LCNF CertiLean
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
@@ -14,7 +45,7 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC CertiLean.EmitC.Simulation CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EndToEnd
 
-/-- The complete warm call rule for a non-recursive caller of an arithmetic
+/-- The warm call rule for a non-recursive caller of an arithmetic
 builder. The helper runs in its own closed module. The input image supplies
 the ownership facts for the prefix, and the ordinary counted simulation
 takes over after the last projected field is retained. -/

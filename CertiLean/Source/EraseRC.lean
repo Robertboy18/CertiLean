@@ -23,7 +23,8 @@ the guard of `Source.Guard` work on.
   statement for the closed relation of a program, for every primitive relation and frame.
 * `rcScoped c B`: a Boolean check that every variable `inc`, `dec` or `del` reads in `c` is bound
   (a parameter of the declaration or of an enclosing join point, or a `let` before it), with `let`
-  values restricted to literals, full applications and `erased`.
+  values restricted to literals, full applications and `erased`, and no `fun`, `oset`, `uset`,
+  `sset` or `setTag`.
 * `exec_ghost_of_eraseRC`: the converse. If `rcScoped c B` holds, the variables of `B` are bound
   and the steps of `rt` keep bound variables bound (`LocalsGrow`), every run of the erasure under
   `rt` is a run of `c` under `ghostRC rt`. `closedCall_ghost_of_eraseRC` is the closed form on the
@@ -114,29 +115,38 @@ def Program.eraseRC (P : Program) : Program := ⟨P.decls.map eraseRCDecl, P.pri
 /-- The join points of `J`, erased. -/
 def eraseRCJoins (J : JoinEnv) : JoinEnv := fun x => (J x).map eraseRCFunDecl
 
+/-- Erasing a join point keeps its identifier. -/
 @[simp] theorem eraseRCFunDecl_fvarId (d : FunDecl .impure) :
     (eraseRCFunDecl d).fvarId = d.fvarId := by
   cases d; rfl
 
+/-- Erasing a join point keeps its parameters. -/
 @[simp] theorem eraseRCFunDecl_params (d : FunDecl .impure) :
     (eraseRCFunDecl d).params = d.params := by
   cases d; rfl
 
+/-- The body of an erased join point is the erasure of its body. -/
 @[simp] theorem eraseRCFunDecl_value (d : FunDecl .impure) :
     (eraseRCFunDecl d).value = eraseRC d.value := by
   cases d; rfl
 
+/-- Erasing a `cases` keeps its discriminant. -/
 @[simp] theorem eraseRCCases_discr (cs : Cases .impure) : (eraseRCCases cs).discr = cs.discr := by
   cases cs; rfl
 
+/-- Erasing the join points of `J` with `d` inserted is inserting the erased `d` into the erased
+join points of `J`. -/
 theorem eraseRCJoins_insert (J : JoinEnv) (d : FunDecl .impure) :
     eraseRCJoins (J.insert d) = (eraseRCJoins J).insert (eraseRCFunDecl d) := by
   funext x
   simp only [eraseRCJoins, JoinEnv.insert, eraseRCFunDecl_fvarId]
   split <;> rfl
 
+/-- The erasure of the empty join environment is empty. -/
 theorem eraseRCJoins_empty : eraseRCJoins .empty = .empty := rfl
 
+/-- The body that `findCtorBody? tag` finds in the erased alternatives is the erasure of the body it
+finds in the alternatives. -/
 theorem findCtorBody?_eraseRC (tag : Nat) :
     ∀ alts : List (Alt .impure),
       findCtorBody? tag (eraseRCAltList alts) = (findCtorBody? tag alts).map eraseRC
@@ -150,6 +160,7 @@ theorem findCtorBody?_eraseRC (tag : Nat) :
       simp only [eraseRCAltList, eraseRCAlt, findCtorBody?]
       exact findCtorBody?_eraseRC tag alts
 
+/-- The default body of the erased alternatives is the erasure of the default body. -/
 theorem findDefaultBody?_eraseRC :
     ∀ alts : List (Alt .impure),
       findDefaultBody? (eraseRCAltList alts) = (findDefaultBody? alts).map eraseRC
@@ -193,26 +204,32 @@ def _root_.CertiLean.ExecResult.toGhost : ExecResult rt → ExecResult (ghostRC 
   | .returned v s => .returned v s
   | .unreachable s => .unreachable s
 
+/-- An argument evaluation under `ghostRC rt` is one under `rt`. -/
 theorem evalArg_ofGhost {s : rt.State} {a : Arg .impure} {v : rt.Value} :
     EvalArg (ghostRC rt) s a v → EvalArg rt s a v
   | .erased => .erased
   | .fvar h => .fvar h
 
+/-- An argument evaluation under `rt` is one under `ghostRC rt`. -/
 theorem evalArg_toGhost {s : rt.State} {a : Arg .impure} {v : rt.Value} :
     EvalArg rt s a v → EvalArg (ghostRC rt) s a v
   | .erased => .erased
   | .fvar h => .fvar h
 
+/-- An evaluation of an argument list under `ghostRC rt` is one under `rt`. -/
 theorem evalArgs_ofGhost {s : rt.State} {as : List (Arg .impure)} {vs : List rt.Value} :
     EvalArgs (ghostRC rt) s as vs → EvalArgs rt s as vs
   | .nil => .nil
   | .cons h t => .cons (evalArg_ofGhost h) (evalArgs_ofGhost t)
 
+/-- An evaluation of an argument list under `rt` is one under `ghostRC rt`. -/
 theorem evalArgs_toGhost {s : rt.State} {as : List (Arg .impure)} {vs : List rt.Value} :
     EvalArgs rt s as vs → EvalArgs (ghostRC rt) s as vs
   | .nil => .nil
   | .cons h t => .cons (evalArg_toGhost h) (evalArgs_toGhost t)
 
+/-- An evaluation of a `let` value under `ghostRC rt` is one under `rt`, with the same state and
+value: no `let` value uses the reference-counting relations. -/
 theorem evalLet_ofGhost {s s' : rt.State} {ty : Expr} {lv : LetValue .impure} {v : rt.Value} :
     EvalLet (ghostRC rt) s ty lv s' v → EvalLet rt s ty lv s' v
   | .literal h => .literal h
@@ -230,6 +247,8 @@ theorem evalLet_ofGhost {s s' : rt.State} {ty : Expr} {lv : LetValue .impure} {v
   | .unbox h1 h2 => .unbox h1 h2
   | .isShared h1 h2 => .isShared h1 h2
 
+/-- An evaluation of a `let` value under `rt` is one under `ghostRC rt`, with the same state and
+value. -/
 theorem evalLet_toGhost {s s' : rt.State} {ty : Expr} {lv : LetValue .impure} {v : rt.Value} :
     EvalLet rt s ty lv s' v → EvalLet (ghostRC rt) s ty lv s' v
   | .literal h => .literal h
@@ -375,6 +394,8 @@ def Program.rcScopedDecls (P : Program) : Bool :=
     | .code b => rcScoped b (d.params.toList.map (·.fvarId))
     | .extern _ => true
 
+/-- If `P` passes `rcScopedDecls`, the body of every declaration of `P` with code passes `rcScoped`
+with its parameters. -/
 theorem Program.rcScopedDecls_sound {P : Program} (h : P.rcScopedDecls = true) :
     ∀ d ∈ P.decls, ∀ body, d.value = .code body →
       rcScoped body (d.params.toList.map (·.fvarId)) = true := by
@@ -383,6 +404,8 @@ theorem Program.rcScopedDecls_sound {P : Program} (h : P.rcScopedDecls = true) :
   rw [hv] at this
   exact this
 
+/-- The body that `findCtorBody? tag` finds in alternatives that pass `rcScopedAltList` with `B`
+passes `rcScoped` with `B`. -/
 theorem rcScoped_of_findCtorBody? {B : List FVarId} {tag : Nat} :
     ∀ {alts : List (Alt .impure)} {body : Code .impure}, rcScopedAltList alts B = true →
       findCtorBody? tag alts = some body → rcScoped body B = true
@@ -398,6 +421,8 @@ theorem rcScoped_of_findCtorBody? {B : List FVarId} {tag : Nat} :
       simp only [findCtorBody?] at h
       exact rcScoped_of_findCtorBody? hs.2 h
 
+/-- The default body of alternatives that pass `rcScopedAltList` with `B` passes `rcScoped` with
+`B`. -/
 theorem rcScoped_of_findDefaultBody? {B : List FVarId} :
     ∀ {alts : List (Alt .impure)} {body : Code .impure}, rcScopedAltList alts B = true →
       findDefaultBody? alts = some body → rcScoped body B = true
@@ -433,11 +458,14 @@ def Readable (rt : RuntimeModel) (B : List FVarId) (s : rt.State) : Prop :=
 def ReadsKept (rt : RuntimeModel) (s s' : rt.State) : Prop :=
   ∀ y, (rt.read s y).isSome → (rt.read s' y).isSome
 
+/-- `ReadsKept` is reflexive. -/
 theorem ReadsKept.refl (s : rt.State) : ReadsKept rt s s := fun _ h => h
 
+/-- `ReadsKept` is transitive. -/
 theorem ReadsKept.trans {s₁ s₂ s₃ : rt.State} (h₁ : ReadsKept rt s₁ s₂) (h₂ : ReadsKept rt s₂ s₃) :
     ReadsKept rt s₁ s₃ := fun y h => h₂ y (h₁ y h)
 
+/-- If the variables of `B` are bound in `s` and `ReadsKept rt s s'`, they are bound in `s'`. -/
 theorem Readable.mono {B : List FVarId} {s s' : rt.State} (hk : ReadsKept rt s s')
     (h : Readable rt B s) : Readable rt B s' := fun y hy => hk y (h y hy)
 
@@ -454,11 +482,14 @@ variables bound in `s`. -/
 def ScopedJoins (rt : RuntimeModel) (J : JoinEnv) (s : rt.State) : Prop :=
   ∀ x decl, J x = some decl → ∃ B, Readable rt B s ∧ rcScopedFunDecl decl B = true
 
+/-- `ScopedJoins` passes from `s` to `s'` when `ReadsKept rt s s'`. -/
 theorem ScopedJoins.mono {J : JoinEnv} {s s' : rt.State} (hk : ReadsKept rt s s')
     (h : ScopedJoins rt J s) : ScopedJoins rt J s' := fun x decl hx =>
   let ⟨B, hr, hs⟩ := h x decl hx
   ⟨B, hr.mono hk, hs⟩
 
+/-- Under `LocalsGrow rt`, a successful `bindParams` keeps bound variables bound and binds every
+parameter. -/
 theorem bindParams_readable (hg : LocalsGrow rt) :
     ∀ {ps : List (Param .impure)} {vs : List rt.Value} {s s' : rt.State},
       bindParams rt ps vs s = some s' → ReadsKept rt s s' ∧ Readable rt (ps.map (·.fvarId)) s'
@@ -474,6 +505,8 @@ theorem bindParams_readable (hg : LocalsGrow rt) :
   | [], _ :: _, _, _, h => by cases h
   | _ :: _, [], _, _, h => by cases h
 
+/-- Under `LocalsGrow rt`, the evaluation of a `let` value that passes `letScoped` (a literal, a
+full application or `erased`) keeps bound variables bound. -/
 theorem evalLet_readsKept (hg : LocalsGrow rt) {s s' : rt.State} {ty : Expr}
     {lv : LetValue .impure} {v : rt.Value} (hl : letScoped lv = true)
     (h : EvalLet rt s ty lv s' v) : ReadsKept rt s s' := by

@@ -22,23 +22,24 @@ open CertiLean.EmitC CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge CertiLean.EmitC.Simulation
 
 /-- The returned value and caller frame together must have enough references,
-including when they alias. Only the returned value needs a constructor tag. -/
-def ClosureReturnReady (frame : List FVarId) (room : Nat)
+including when they alias. Only the returned value needs a constructor tag. The
+counts need no source condition: the C run keeps them. -/
+def ClosureReturnReady (frame : List FVarId)
     (state : Runtime.State) (result : Runtime.Value) : Prop :=
   CertiLean.Runtime.ArgumentsReady (result :: frame.filterMap state.read) state true ∧
-  CountsFit room state ∧ ObjectTagDiscriminant state result
+  ObjectTagDiscriminant state result
 
 /-- Storing the result in a fresh local keeps every root, including duplicates.
 The empty list of recursive field indices requires a tag only at the root. -/
-theorem ClosureReturnReady.write {frame : List FVarId} {room : Nat}
+theorem ClosureReturnReady.write {frame : List FVarId}
     {state : Runtime.State} {result : Runtime.Value} {x : FVarId}
-    (ready : ClosureReturnReady frame room state result)
+    (ready : ClosureReturnReady frame state result)
     (fresh : ∀ y ∈ frame, y.name ≠ x.name) :
     let s := state.write x result
-    (CertiLean.Runtime.OwnedLocalsReady (x :: frame) [] s true ∧ CountsFit room s) ∧
+    CertiLean.Runtime.OwnedLocalsReady (x :: frame) [] s true ∧
       LiveSpines [(x, [])] (x :: frame) [] s := by
-  obtain ⟨owned, fits, tag⟩ := ready
-  refine ⟨⟨.of_arguments ?_, fits.of_heap_eq rfl⟩, ?_⟩
+  obtain ⟨owned, tag⟩ := ready
+  refine ⟨.of_arguments ?_, ?_⟩
   · rw [List.filterMap_cons_some (CertiLean.Runtime.State.read_write_self _ _ _),
       CertiLean.Runtime.State.filterMap_read_write fresh]
     exact owned.of_heap_eq rfl rfl
@@ -66,7 +67,8 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 
 /-- Simulate the checked ordinary call and the continuation separately.
 The call rule supplies the C result and preserves the closure blocks. The
-source return condition permits object cases and owned projections in the suffix. -/
+source return condition permits object cases and owned projections in the suffix.
+The suffix runs, whose counts the C relation after the call gives. -/
 theorem BodyModule.closureContinuation
     (checked : program.input = certified.program)
     (base : callee.baseContext = resolved.context runtimeBoundary)
@@ -87,19 +89,19 @@ theorem BodyModule.closureContinuation
         code f = .pointer block Offset.zero)
     {profile : BodyProfile program runtime ids runtimeHeader prim}
     {table : BodyModule program functions} {index : Nat}
-    {d : LetDecl .impure} {k : Code .impure} {frame : List FVarId} {room : Nat}
+    {d : LetDecl .impure} {k : Code .impure} {frame : List FVarId}
     (called : table.checkCall profile P callee index d k = true)
     (ordinary : ordinaryCall callee.directContext d.value = true)
     (fresh : ∀ y ∈ frame, y.name ≠ d.fvarId.name)
     (suffix : ClosureCasesReadyOn certified program runtime ids P prim functions callee
-      [] false [] false [(d.fvarId, [])] (fun _ => none) (d.fvarId :: frame) [] room [] [] k
+      [] false [] false [(d.fvarId, [])] (fun _ => none) (d.fvarId :: frame) [] [] [] k
       (fun c a s m => EmbeddedClosureHeapRelation a.embedding c s.heap m))
     (returns : ReturnTypeReadiness.CodeReady callee.directContext callee.declaration.type k)
     (allocated : ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
       callee.lowered.function locals)
     {entry : Runtime.State}
     (post : ∀ t v, EvalLet (Runtime.model { prim with call := R }) entry d.type d.value t v →
-      ClosureReturnReady frame room t v) :
+      ClosureReturnReady frame t v) :
     ClosureCountedRecursive program runtime { prim with call := R } ids callee.directContext
       callee.lowered .stop .stop locals root reserved memory .empty (.returned result finalState)
       (FramedResultRelation reserved memory callee.declaration.type
@@ -113,7 +115,7 @@ theorem BodyModule.closureContinuation
       (primitives := { prim with call := R }) (headroom := 0) (nextHeadroom := 0)
       (fact := fun s => s = entry)
       (nextFact := fun s =>
-        (CertiLean.Runtime.OwnedLocalsReady (d.fvarId :: frame) [] s true ∧ CountsFit room s) ∧
+        CertiLean.Runtime.OwnedLocalsReady (d.fvarId :: frame) [] s true ∧
           LiveSpines [(d.fvarId, [])] (d.fvarId :: frame) [] s)
       (extra := fun a s m => EmbeddedClosureHeapRelation a.embedding code s.heap m)
       (nextExtra := fun a s m => EmbeddedClosureHeapRelation a.embedding code s.heap m)
@@ -137,7 +139,7 @@ theorem BodyModule.closureContinuation
         run blocks a m args caller ls temps cont tmp related ⟨counts, heap⟩ valid rel casted
       exact ⟨rv, mem, alloc, trace, steps, ext, preserved, relation, fits, held, value,
         CallResultType.of_checkModule resultType _ type⟩
-    · exact LocatedEntryRelation.ClosureCountedRecursive.strengthen
+    · exact LocatedEntryRelation.ClosureCountedRecursive.strengthenFits
         (ClosureCasesReadyOn.closureCountedRecursiveAt checked objects base
           (fun _ => pointers) suffix returns (closures := true) (fun _ => rfl) allocated
           (extra := []) applications (fun _ h => nomatch h) (fun _ h => nomatch h)
@@ -146,12 +148,12 @@ theorem BodyModule.closureContinuation
           (relation := fun cont => ResultRelationAt
             (WithCounts 0 fun a s m => EmbeddedClosureHeapRelation a.embedding code s.heap m)
             program runtime { prim with call := R } ids cont locals root)
-          (fun _ {_ _ _ _ _} leaf ret => leaf.closureCountedRecursiveAt checked closed applications objects
+          (fun _ {_ _ _ _} leaf ret => leaf.closureCountedRecursiveAt checked closed applications objects
             base refined (fun _ _ => entries) pointers ret)
           (fun x _ _ ret => LocatedEntryRelation.countedReturnRecursiveAt
             (EmbeddedClosureHeapRelation.tieKeeps ids code) x ret (Nat.le_refl 0))
           (fun h => nomatch h))
-        (fun _ h => ⟨h.1, (fun _ m => nomatch m), (fun _ m => nomatch m), nofun,
+        (fun _ h fits => ⟨⟨h.1, fits⟩, (fun _ m => nomatch m), (fun _ m => nomatch m), nofun,
           KindedBounded.nil, h.2⟩)
   · intro ext _ _ _ _
     rw [ext.value_eq] at ordinary

@@ -8,6 +8,23 @@ import CertiLean.Runtime.Contract.Knot
 import CertiLean.Source.Readback
 import CertiLean.Source.Ownership.Enter
 
+/-! # Wrappers that forward to an owned closure body
+
+`ClosureEntryPre` collects the source conditions on the arguments of a call of an owned closure
+body: ready kept arguments, count room, tag discriminants of tagged arguments, shared values and
+parameter spines. `ModuleEntryClosureSpinesRefinesTo.closedCall` and `.callsRefineAt` turn the body
+claim `ModuleEntryClosureSpinesRefinesTo` into a call claim for the calls described by
+`ClosureEntryCalls`. These theorems and the wrapper theorems below assume that the callee is a
+member of `P` with a code body and not a primitive, and that the names of `P` are distinct.
+`NoFurtherCalls` holds for code whose lets contain no `.fap`, and
+`ForwardScalars` is a prefix of scalar constructor lets before the forwarding call.
+`ModuleEntryClosureSpinesRefinesTo.wrapperThen` proves `ClightCallRunAt` with the counts and the
+closure heap relation for a certified wrapper whose body is such a prefix, one call of the member
+on the evaluated arguments and a suffix with `NoFurtherCalls`, assuming `ClosureEntryPre` on the
+forwarded values; `.wrapperScalars` is the case of a returning suffix and `.wrapper` the case of a
+returning suffix without prefix.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean

@@ -15,7 +15,7 @@ args` allocates `HeapObject.initialClosure f n args` (`PartialApplication`), whe
 readiness arity `globals.functionArity f`, the arity the emitter passes to `lean_alloc_closure`
 (`info.signature.params.size`, in `Direct.emitPartialApplication`, equal to `n` under
 `ContextCoversGlobals`), and `args` has fewer than `n` entries (the assertion `num_fixed < arity`
-of `lean_alloc_closure`, `lean.h:959`, and the readiness condition of `pap`).
+of `lean_alloc_closure`, `lean.h:987`, and the readiness condition of `pap`).
 
 * `closurePartialApply`, `Primitives.withPartialApply`: the primitive and primitives using it;
 * `closurePartialApply_iff`: it is the allocation `State.allocateClosure`;

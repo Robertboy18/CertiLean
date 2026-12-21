@@ -281,7 +281,7 @@ theorem onceDefinitions_floatItems :
 /-- The cold path of `lean_float_once` that the program declares among its external functions
 (`RuntimeHeaderClight.scalarOnceColdSpec`):
 `double lean_float_once_cold(double *loc, lean_once_cell_t *tok, double (*init)(void))`
-(`lean.h:3577`). -/
+(`lean.h:3882`). -/
 example :
     RuntimeHeaderClight.scalarOnceColdSpec LP64ClightContext.context .float =
       { name := "lean_float_once_cold"

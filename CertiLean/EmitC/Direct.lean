@@ -10,7 +10,7 @@ import CertiLean.EmitC.Direct.Ground
 /-!
 # The transparent C emitter
 
-`Direct` is the function-body part of Lean 4.35's `LCNF.EmitC`, written as exhaustive
+`Direct` is the function-body part of Lean 4.37's `LCNF.EmitC`, written as exhaustive
 pure functions over the real `Code .impure` syntax, so the proof can compute and invert
 the Surface C the emitter writes. Environment-dependent choices come in through
 `Direct.Context`. This file has the declaration items (`emitDeclarationItems`), function

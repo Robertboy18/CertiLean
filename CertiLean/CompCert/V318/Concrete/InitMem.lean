@@ -398,6 +398,8 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Memory
 
+/-- Allocating a block with bounds `low` and `high` moves the allocation frontier from `memory.nextBlock` to its
+successor (`FrontendHelpers.positiveSucc`). -/
 @[simp]
 theorem State.nextBlock_allocate
     (memory : State)

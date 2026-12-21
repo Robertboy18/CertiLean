@@ -11,7 +11,7 @@ import CertiLean.Runtime.Header.Constants
 # The transparent C emitter: simple ground declarations
 
 The part of `Direct` (`CertiLean.EmitC.Direct`) that prints a simple ground declaration the
-way Lean 4.35's `emitGroundDecl` does: the static object literals of its value, its auxiliary
+way Lean 4.37's `emitGroundDecl` does: the static object literals of its value, its auxiliary
 name prefixes and the pointer to the value (`emitGroundItems`).
 -/
 
@@ -22,7 +22,7 @@ open Lean.Compiler.LCNF
 
 /-! ### Simple ground declarations
 
-Lean 4.35's `emitGroundDecl` prints a simple ground declaration as static object
+Lean 4.37's `emitGroundDecl` prints a simple ground declaration as static object
 literals: one `static const` value per auxiliary name prefix of a `nameMkStr`, the
 `<cName>_value` object itself (none for a `reference`), and the pointer
 `<cName>` to the value, `static` for a closed term and `LEAN_EXPORT` otherwise. The

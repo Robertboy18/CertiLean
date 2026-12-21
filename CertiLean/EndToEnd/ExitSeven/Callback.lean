@@ -769,6 +769,8 @@ def resultObject : CertiLean.Runtime.HeapObject where
 def resultState : CertiLean.Runtime.State :=
   (CertiLean.Runtime.State.empty.allocate resultObject).1
 
+/-- `resultState` is well formed under `RuntimeLimits.lean64`: its one object `resultObject`, at
+address 0, lies below `next` and is valid under those limits. -/
 theorem resultState_wellFormed : resultState.WellFormed RuntimeLimits.lean64 :=
   CertiLean.Runtime.State.allocate_wellFormed _ _
     ⟨(fun _ _ lookup => by

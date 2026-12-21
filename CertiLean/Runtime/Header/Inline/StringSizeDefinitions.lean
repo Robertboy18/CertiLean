@@ -21,7 +21,7 @@ The CompCert 3.18 Clight of the Lean 4.37.0 runtime-header functions behind the 
 
 (lean.h:776, 1454 and 1559).
 
-The `assert` is empty, as `lean.h` defines it under `NDEBUG` (lean.h:71-78), and contributes no
+The `assert` is empty, as `lean.h` defines it under `NDEBUG` (lean.h:88-95), and contributes no
 statement, as for `lean_scalar_to_int` (`NatCompareClight.clight1ScalarToIntFunction`).
 `SimplExpr` translates `return e;` into the `makeseq` of the statements of `e` followed by
 `return` of its value; the `skip`s of `makeseq`, which the exporters do not print, are kept

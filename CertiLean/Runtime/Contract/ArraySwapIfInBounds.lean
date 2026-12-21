@@ -9,10 +9,10 @@ import CertiLean.Runtime.Contract.ArraySwap
 /-!
 # The contract of `lean_array_swap`
 
-`Array.swapIfInBounds` is `lean_array_swap` (lean.h:1189), a static inline function of `lean.h`
+`Array.swapIfInBounds` is `lean_array_swap` (lean.h:1217), a static inline function of `lean.h`
 whose body the LP64 header does not hold, so a program that calls it through its prototype calls
 an external. On two scalar indices it reads the size of the array (`m_size`): if both indices are
-below it, it is `lean_array_uswap` (lean.h:1176), the call of `lean_array_fswap`
+below it, it is `lean_array_uswap` (lean.h:1204), the call of `lean_array_fswap`
 (`Contract.ArraySwapInPlace`); otherwise it returns the array and writes nothing. This module
 states its calls as a contract, in the style of `Contract.Entry`, on these two branches: the
 in-place swap of an exclusive array (`m_rc = 1`), and every array with an index at or above its

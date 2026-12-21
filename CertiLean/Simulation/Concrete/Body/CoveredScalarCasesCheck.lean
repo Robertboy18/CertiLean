@@ -8,7 +8,7 @@ import CertiLean.Simulation.Concrete.Body.CoveredScalarJoinsCheck
 /-!
 # The check of a covered body with scalar field reads in the arms of a byte `cases`
 
-Lean 4.35 compiles a structure update whose new field value tests a `Bool` field, as
+Lean 4.37 compiles a structure update whose new field value tests a `Bool` field, as
 `{ m with keepAlive := m.keepAlive && should }`, to a read of the byte, a `cases` on it, and in an
 arm the reads of the other fields, scalar ones among them, before a reset block:
 `let k := sproj[n, 0] m; cases k | false => return m | true => (let r := oproj[0] m;

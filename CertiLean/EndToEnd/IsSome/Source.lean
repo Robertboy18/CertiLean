@@ -9,7 +9,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # A one-declaration module: `isSome'` on `Option UInt32`
 
-`isSome'` is an ordinary Lean definition. Lean 4.35's code generator compiles
+`isSome'` is an ordinary Lean definition. Lean 4.37's code generator compiles
 it while this module is elaborated. The impure LCNF it stores takes the
 argument as a borrowed `tobj` and cases on it:
 

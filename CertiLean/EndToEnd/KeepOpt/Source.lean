@@ -10,7 +10,7 @@ import CertiLean.Tactic.Kernel
 /-!
 # A one-declaration module: `keepOpt` on a borrowed `Option UInt32`
 
-`keepOpt p` returns its borrowed argument `p : Option UInt32`. Lean 4.35's code
+`keepOpt p` returns its borrowed argument `p : Option UInt32`. Lean 4.37's code
 generator compiles it while this module is elaborated. The impure LCNF it
 stores takes the argument as a borrowed `tobj`; since the result is owned, the
 body increments the reference count of `p` before returning it:
@@ -38,9 +38,10 @@ compute for the one-declaration call `emitCForDecls Source #[keepOpt]`:
 `check_bridge recording` at the end of the file runs the real compiler,
 preparation and emitter in this module's environment and fails the build unless
 they compute the recorded declarations, environment answers, closure-arity limit
-and C text. The certificate module defines `output`, the C text of the
-transparent emitter on these data, and checks with `#guard` that the transparent
-emitter on the recording returns it. It ties the recorded data to Lean; no proof
+and C text. The certificate module adds `output`, the C text of these data, by
+`certilean_certificate`, and the kernel checks that the transparent emitter on
+the recording produces its function section and initialization text (`emit_eq`,
+`initializationText_eq`). `check_bridge` ties the recorded data to Lean; no proof
 depends on it.
 -/
 

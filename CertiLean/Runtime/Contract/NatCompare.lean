@@ -64,15 +64,15 @@ signature (`entry`). -/
 abbrev objectPointer : Clight.CType :=
   RuntimeHeaderClight.objectPointerType LP64ClightContext.context
 
-/-- The Clight operation of the fast path: `==`, `<` or `<=` (lean.h:1737, :1755, :1769,
-:2079, :2099, :2091). -/
+/-- The Clight operation of the fast path: `==`, `<` or `<=` (lean.h:1811, :1843, :1829,
+:2177, :2197, :2189). -/
 def operation : NatComparison → Clight.BinaryOperation
   | .eq | .intEq => .equal
   | .lt | .intLt => .less
   | .le | .intLe => .lessEqual
 
 /-- The fast path of the comparison: the comparison of the two words, or for `Int.decLt` and
-`Int.decLe` the comparison of their `lean_scalar_to_int` results (lean.h:2091, :2099). -/
+`Int.decLe` the comparison of their `lean_scalar_to_int` results (lean.h:2189, :2197). -/
 def fastPath : NatComparison → FastPath
   | .intLt | .intLe => .int
   | .eq | .lt | .le | .intEq => .word
@@ -472,7 +472,7 @@ contracts at `ghost` (`lean_unbox` returns `w >>> 1`): from `memory`, the call f
 frame runs back to the caller, which executes `skip` with `returned`, the cast of
 `(int)(unsigned)(w >>> 1)` to `returnType`, in the temporary, in a memory that preserves every
 block of `memory`. The traces do not depend on the caller frame. At `returnType = int64_t` this is
-`lean_scalar_to_int64` (lean.h:1863), whose `returned` is the sign extension
+`lean_scalar_to_int64` (lean.h:1961), whose `returned` is the sign extension
 (`scalarToInt64_callReturn`).
 -/
 theorem scalarToInt_callReturn_at (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
@@ -561,7 +561,7 @@ theorem scalarToInt_callReturn (namesNodup : (program.input.definitions.map Prod
     (fun _ => rfl) memory
 
 /--
-The call of the Clight1 `lean_scalar_to_int64` (lean.h:1863, `clight1ScalarToIntFunction` at the
+The call of the Clight1 `lean_scalar_to_int64` (lean.h:1961, `clight1ScalarToIntFunction` at the
 return type `int64_t`) at the identifiers `unbox`, `first` and `temporary` in the concrete model
 on a word `w`, where `unbox` is the header's external `lean_unbox` and not the parameter: the call
 from every caller frame runs back to the caller with the sign extension to 64 bits of

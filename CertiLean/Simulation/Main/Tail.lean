@@ -131,66 +131,6 @@ noncomputable def ofExecution
 end CertiLean.EmitC.GeneratedMainFinalizedResultResources
 
 /-!
-## Resources for the skipped generated-main tail
-
-When module initialization returns an error, generated `main` skips result
-release, task-manager initialization, and `lean_run_main`. It then finalizes
-the task manager and executes the ordinary final error-reporting branch. This
-module constructs that exact checked-Clight path while retaining the module
-initialization result through both runtime calls.
--/
-
-namespace CertiLean.EmitC.GeneratedMainSkippedTailResources
-
-open Lean
-open CertiLean.CompCert.V318
-open CertiLean.EmitC
-
-/--
-The first result test selected the skipped branch, and the module
-initialization result remains readable before task-manager finalization.
--/
-structure BeforeFinalization
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {context : ToClight.Context}
-    {header : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {executable :
-      Program.ExecutableCertificate moduleName declarationNames
-        output resolved runtime context header main}
-    {adapter : EntryAdapter.Certificate executable}
-    {certificate : GeneratedMain.Certificate adapter.occurrence}
-    (data :
-      GeneratedMainSimulation.InitializationPrefixLoweringData certificate)
-    (conditionEq :
-      GeneratedMainSimulation.ResultIsOkLoweringWitness data)
-    (model : ClightSemantics.Model)
-    (functionEntry : ClightSemantics.FunctionEntry model)
-    (continuation : ClightSemantics.Continuation model)
-    (locals : ClightSemantics.LocalEnvironment model)
-    (initialTemps : ClightSemantics.TempEnvironment model)
-    (initialMemory : model.Memory)
-    (value : model.Value) where
-  runAfter :
-    GeneratedMainSimulation.RunAfterInitializationSkippedExecutionResources
-      data conditionEq model functionEntry
-      adapter.occurrence.loweredFunction.function
-      (.sequence
-        (.sequence data.finalizeTaskManagerStatement
-          data.returnResultStatement)
-        continuation)
-      locals initialTemps initialMemory
-  readiness :
-    GeneratedMainResultPreservation.Readiness data model locals
-      runAfter.finalTemps runAfter.conditionMemory value
-
-end CertiLean.EmitC.GeneratedMainSkippedTailResources
-
-/-!
 ## Successful generated-main execution through `lean_run_main`
 
 This module packages the exact successful branch before `lean_run_main` and

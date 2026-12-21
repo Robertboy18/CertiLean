@@ -17,11 +17,11 @@ import CertiLean.Tactic.Quote.Identifier
 /-!
 # The ground route
 
-A simple ground declaration `x` of Lean 4.35 has no C function: Lean's `emitGroundDecl` prints
+A simple ground declaration `x` of Lean 4.37 has no C function: Lean's `emitGroundDecl` prints
 static objects and a pointer global `l_x` to one of them. `certify_ground x y ...` records
 `x y ...` together (`x.certified.record`), runs `certify`'s bridge check on the recording
 (`bridgeCheck`, phase B of `certify`: the recorded compiler output, preparation run and
-environment answers against the real ones, and the C text of the recording against Lean 4.35's
+environment answers against the real ones, and the C text of the recording against Lean 4.37's
 `EmitC` output for the module) and fails with its reason when they differ, evaluates the pipeline
 on the recording under `Config.lp64InlineClosure` with the kernel, and adds, for each of
 `x y ...`:
@@ -100,11 +100,11 @@ value of `x`").
 
 What connects this C to the C that Lean emits is the bridge check, which the interpreter runs
 before the route adds anything (by `certify_ground`, and by phase B of `certify` before phase S
-runs the route): it compares the recorded C text with the output of Lean 4.35's
+runs the route): it compares the recorded C text with the output of Lean 4.37's
 `emitCForDecls` for the module. No theorem depends on it.
 
 `V` is an input: Lean's compiler computes it. Its closed-term analysis (`detectSimpleGround`,
-Lean 4.35 `Compiler/LCNF/SimpleGroundExpr.lean`, with `ctorLayoutExt` for the layout and the
+Lean 4.37 `Compiler/LCNF/SimpleGroundExpr.lean`, with `ctorLayoutExt` for the layout and the
 boxing of small scalars) stores a `SimpleGroundExpr` for `x` in the environment; the recording
 holds that answer (`environment.simpleGroundExpr?`, which the bridge check compares with
 `getSimpleGroundExpr`), and the transparent emitter prints it as the static objects that the
@@ -132,7 +132,7 @@ kernel (`groundLayoutEquation?`: `Kernel.isDefEq`, which unfolds the definition 
 and the literal `V`; no `decide`), fails when it does not, and adds the equation as
 `x.certified.groundLayout`. `x.certified.ground` then states that the static object graph represents
 `GroundLayout.layout x`: the value of the Lean definition `x`, in the layout the instances
-specify. The instances are the trusted specification of Lean 4.35's object layout and are not
+specify. The instances are the trusted specification of Lean 4.37's object layout and are not
 proved against `ctorLayoutExt`. Since `V` is read from the C that the bridge check compares with
 Lean's `EmitC` output, an instance that disagrees with the compiler on `x` makes the check fail;
 what stays trusted is that the instance is the encoding of the value (see `Program.Ground.Layout`,
@@ -141,7 +141,7 @@ what stays trusted is that the instance is the encoding of the value (see `Progr
 `GroundScalar` gives the scalar fields `UInt8`, `UInt16`, `UInt32`, `UInt64`, `Bool` and `Char`
 of a structure, whose instance a user writes with `ToClight.scalarArea`
 (`CertiLeanTest.Program.GroundLayout` has structures of scalars, an enumeration and the
-instances of the library). No simple ground declaration of Lean 4.35 has a `Char`, a `UInt32` or
+instances of the library). No simple ground declaration of Lean 4.37 has a `Char`, a `UInt32` or
 an `Int` in an object position, so these have no `GroundLayout` instance.
 
 When the type has no instance (a user structure without one, ...) or `x` has universe parameters,
@@ -202,7 +202,7 @@ Phase S rejects a simple ground declaration `x` from the compiled evaluation, be
 the rejection costs no kernel evaluation: when the route runs there, `x.certified.evaluation`,
 `evaluation_eq`, `valid` and `checks` do not exist yet, and the route adds its own
 `groundEvaluation`, `groundValid` and `groundChecks`. Sharing would need the
-ground branch of `selectBody` to run after K and the checks of `certifyRecordedCosting` under
+ground branch of `selectBody` to run after K and the checks of `certifyRecordedCostingWithMembers` under
 `Config.lp64InlineClosure` (its `object` branch), and the route to build `groundCertificate` from
 `x.certified.valid` and `x.certified.checks` with `Config.lp64InlineClosureFacts` (the literal of
 `evaluation_eq` passes through `Quote.quoteSourceIdentifiers`; the reads are about that literal).
@@ -299,7 +299,7 @@ def groundAddresses (definition : Surface.GlobalDefinition) : List String :=
 The indices, in increasing order, of the global definitions among `items` that the reader can
 reach from the pointer global `cName`: `cName` and, again and again, the global definitions named
 by `groundAddresses` of one found. A read from the items at these indices searches them, not the
-whole unit; Lean 4.35 names a static after the first declaration that uses it, so the statics of a
+whole unit; Lean 4.37 names a static after the first declaration that uses it, so the statics of a
 value need not be named after `cName`.
 -/
 def groundIndices (items : List Surface.ExternalItem) (cName : String) : List Nat :=
@@ -981,7 +981,7 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
 The value the interpreter computes for the `Recording` constant `recordName` (as `certify`'s
 `addRecorded` does), after `bridgeCheck` on it: fails with the bridge's reason when the recorded
 compiler output, preparation run, environment answers or C text differ from what the real
-compiler, environment and Lean 4.35's `EmitC` compute in the current module.
+compiler, environment and Lean 4.37's `EmitC` compute in the current module.
 -/
 def bridgedRecording (recordName : Name) : CoreM Recording := do
   let recording ← evalRecording recordName
@@ -1015,6 +1015,9 @@ Lean term `x` is not stated (see the module docstring of `Tactic.Certify.Ground`
 -/
 syntax (name := certifyGroundCommand) "certify_ground " ident+ : command
 
+/-- Elaborates `certify_ground x y ...`: resolves each name to one constant, adds their recording (`recordingFor`) as
+the constant `x.certified.record` (`addRecordingConstant`), and runs `certifyGroundRecorded` on it for the resolved
+names. -/
 @[command_elab certifyGroundCommand] def elabCertifyGround : CommandElab := fun stx => do
   match stx with
   | `(certify_ground $ids*) =>

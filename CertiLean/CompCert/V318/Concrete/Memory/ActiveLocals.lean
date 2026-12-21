@@ -6,6 +6,21 @@ Authors: Robert Joseph George
 
 import CertiLean.CompCert.V318.Concrete.Laws
 
+/-!
+# Live local frames on the concrete memory
+
+`ActiveLocals program runtime locals initial current` says that the local environment `locals` of
+a Clight function entered at memory `initial` is still live at memory `current`:
+`LocalAllocationInvariant` holds for `locals` in `current` (every local block is valid and freeable
+on its size, by-value locals are writable, and so are the by-value elements of automatic arrays at
+every index below both the length and `2 ^ 31`), and `current` preserves every block valid in
+`initial` (`State.PreservesExistingBlocks`). For the concrete model `clightModel program runtime`
+the module proves that `FunctionEntry1` establishes it (`ofEntry`), that a subcall preserving the
+caller's blocks keeps it (`afterCall`), and, for a frame entered by a `FunctionEntry1` from
+`initial`, that a store to a by-value local exists and keeps it (`store`) and that the local blocks
+can be freed with a final memory that still preserves every block valid before entry (`free`).
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Memory
 
 open ClightSemantics

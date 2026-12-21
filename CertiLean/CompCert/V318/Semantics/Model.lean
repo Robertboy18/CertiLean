@@ -20,10 +20,9 @@ Over a model the module defines local and temporary environments, the local allo
 and its totality, injectivity of local blocks with the resulting duplicate-free
 enumerations, and the law structures generated-code proofs rely on: assignment
 separation and dereference preservation, assignment readback, casted values and
-`CastIdempotenceLaws`, by-value types and `ByValueAssignmentLaws`, automatic-array
-subscripts and element assignments, writable storage for locals that survives by-value
-stores, and `PointerMemoryLaws`. It ends with the empty environments and their update
-operations.
+`CastIdempotenceLaws`, by-value types and `ByValueAssignmentLaws`, writable storage for
+locals that survives by-value stores, and `PointerMemoryLaws`. It ends with the empty
+environments and their update operations.
 -/
 
 namespace CertiLean.CompCert.V318.ClightSemantics
@@ -50,6 +49,7 @@ structure LocalEnvironmentData (Block : Type) where
       (identifier, binding) ∈ elements ↔
         lookup identifier = some binding
 
+/-- A local environment applied to an identifier is its `lookup`. -/
 instance {Block : Type} :
     CoeFun (LocalEnvironmentData Block)
       (fun _ => Clight.Ident → Option (Block × Clight.CType)) where
@@ -328,9 +328,12 @@ structure Model where
     LocalEnvironmentData Block → List (Block × Int × Int)
   initialMemory : Clight.ProgramInput → Option Memory
 
+/-- The local environment of a model: `LocalEnvironmentData` over the model's blocks, binding each
+local variable to its block and declared type. -/
 abbrev LocalEnvironment (model : Model) :=
   LocalEnvironmentData model.Block
 
+/-- The temporary environment of a model: a partial map from temporary identifiers to values. -/
 abbrev TempEnvironment (model : Model) :=
   Clight.Ident → Option model.Value
 
@@ -342,9 +345,10 @@ abbrev LocalAllocator (model : Model) :=
   model.Memory → Int → model.Memory → model.Block → Prop
 
 /--
-Every local-allocation request returns a memory and fresh block. For the
-concrete CompCert allocator this is immediate from the total function
-`Mem.alloc`.
+Every local-allocation request has a result: for every memory and size the
+allocator relates them to some memory and block (freshness is not part of
+this property). For the concrete CompCert allocator this is immediate from
+the total function `Mem.alloc`.
 -/
 def LocalAllocator.Total
     (model : Model)
@@ -460,7 +464,7 @@ theorem LocalEnvironment.elementBlocksNodup
 
 /--
 A Clight assignment preserves a dereference in a different memory block.
-The eventual CompCert bridge discharges this from `Mem.store_unchanged_on`.
+For the concrete model this is `Concrete.Laws.assignmentSeparation`.
 -/
 structure AssignmentSeparation (model : Model) : Prop where
   preservesOtherDereference :
@@ -496,6 +500,7 @@ def DereferencePreservation
     model.dereference type memory block offset bitfield value →
     model.dereference type memory' block offset bitfield value
 
+/-- Every memory preserves the reads at a location into itself. -/
 theorem DereferencePreservation.refl
     {model : Model}
     {type : Clight.CType}
@@ -506,6 +511,7 @@ theorem DereferencePreservation.refl
     DereferencePreservation model type block offset bitfield memory memory :=
   fun read => read
 
+/-- `DereferencePreservation` at one location composes along two successive memory transitions. -/
 theorem DereferencePreservation.trans
     {model : Model}
     {type : Clight.CType}
@@ -541,6 +547,7 @@ def MemoryPreservesDereferences
     DereferencePreservation model type block offset bitfield
       memory memory'
 
+/-- Every memory preserves the reads at every location into itself. -/
 theorem MemoryPreservesDereferences.refl
     {model : Model}
     {memory : model.Memory} :
@@ -616,6 +623,8 @@ def CastedValue
   ∀ memory,
     model.cast value type type memory = some value
 
+/-- A `CastedValue` at `type` is returned unchanged by the cast from `type` to `type` in the given
+memory. -/
 theorem CastedValue.cast
     {model : Model}
     {type : Clight.CType}
@@ -734,78 +743,6 @@ def automaticArrayElementOffset
     (model.offsetOfInt (model.sizeOf elementType * Int.ofNat index))
 
 /--
-The CompCert facts used by the exact Clight expression generated for an
-automatic-array subscript.
-
-Array lvalues are read by reference, yielding their base pointer. CompCert's
-usual arithmetic conversion then treats the array-typed operand as a pointer
-for the signed-`int` index emitted by `lowerArrayInitializers`. The explicit
-range premise is required because that emitter stores the index in a
-`UInt32`-backed signed C integer.
--/
-structure AutomaticArraySubscriptLaws
-    (model : Model) : Prop where
-  arrayRValue :
-    ∀ {elementType : Clight.CType}
-      {length : Nat}
-      {attributes : Clight.Attr}
-      {memory : model.Memory}
-      {block : model.Block},
-      model.dereference
-        (.array elementType (Int.ofNat length) attributes)
-        memory block model.zeroOffset model.fullBitfield
-        (model.pointerValue block model.zeroOffset)
-  signedIntAddition :
-    ∀ (memory : model.Memory)
-      (block : model.Block)
-      (elementType : Clight.CType)
-      (length : Nat)
-      (attributes : Clight.Attr)
-      (index : Nat),
-      index < 2 ^ 31 →
-      model.binary .add
-          (model.pointerValue block model.zeroOffset)
-          (.array elementType (Int.ofNat length) attributes)
-          (model.intValue (UInt32.ofNat index))
-          (.int .i32 .signed Clight.noAttr)
-          memory =
-        some
-          (model.pointerValue block
-            (automaticArrayElementOffset model elementType index))
-
-/--
-The CompCert memory facts needed to initialize an automatic array one scalar
-element at a time.
-
-Readback is inherited from `ByValueAssignmentLaws`. The additional field is
-the same-block counterpart of `AssignmentSeparation`: a full-width by-value
-store to one array index preserves a read at every distinct index. In the
-concrete CompCert model this follows from `Mem.load_store_other` after
-expanding the two scaled element offsets.
--/
-structure AutomaticArrayElementAssignmentLaws
-    (model : Model) : Prop extends ByValueAssignmentLaws model where
-  preservesOtherElement :
-    ∀ {elementType : Clight.CType}
-      {memory memory' : model.Memory}
-      {block : model.Block}
-      {assignedIndex readIndex : Nat}
-      {assignedValue readValue : model.Value},
-      ByValueType elementType →
-      assignedIndex < 2 ^ 31 →
-      readIndex < 2 ^ 31 →
-      assignedIndex ≠ readIndex →
-      model.assign elementType memory block
-          (automaticArrayElementOffset model elementType assignedIndex)
-          model.fullBitfield assignedValue memory' →
-      model.dereference elementType memory block
-          (automaticArrayElementOffset model elementType readIndex)
-          model.fullBitfield readValue →
-      model.dereference elementType memory' block
-          (automaticArrayElementOffset model elementType readIndex)
-          model.fullBitfield readValue
-
-/--
 Writable storage retained for generated Clight locals.
 
 The scalar field covers ordinary locals at offset zero. The array field covers
@@ -885,9 +822,10 @@ def ByValueLocalStorePreservation
 The pointer-specific CompCert memory facts used by generated boxed-argument
 unpacking.
 
-The fields are pointer canonicality, same-type casts, scalar-local readback,
-and preservation of a pointer read across a full-width store to a different
-block.
+The fields are: every pointer value is casted at every pointer type (the
+same-type cast returns it unchanged); a pointer stored at offset zero reads
+back; a full-width pointer store preserves a pointer read in a different
+block; and a full-width pointer store preserves `PointerLocalStoreAvailable`.
 -/
 structure PointerMemoryLaws (model : Model) : Prop where
   pointerCasted :
@@ -929,6 +867,8 @@ structure PointerMemoryLaws (model : Model) : Prop where
           assignedValue memory' →
       PointerLocalStoreAvailable model locals memory'
 
+/-- The local environment with no bindings: `lookup` is `none` everywhere and `elements` is
+empty. -/
 def emptyLocalEnvironment (model : Model) :
     LocalEnvironment model :=
   {
@@ -941,10 +881,16 @@ def emptyLocalEnvironment (model : Model) :
       simp
   }
 
+/-- The temporary environment with no bindings. -/
 def emptyTempEnvironment (model : Model) :
     TempEnvironment model :=
   fun _ => none
 
+/--
+Bind one local identifier to a block and type, replacing any earlier binding of it. The lookup
+returns the new binding at `identifier` and the old lookup elsewhere; `elements` receives the
+binding by ordered insertion, replacing the entry with the same identifier.
+-/
 def LocalEnvironment.set
     {model : Model}
     (environment : LocalEnvironment model)
@@ -974,6 +920,8 @@ def LocalEnvironment.set
         simp [same]
   }
 
+/-- Bind one temporary to a value, replacing any earlier binding of it; other temporaries keep
+their values. -/
 def TempEnvironment.set
     {model : Model}
     (environment : TempEnvironment model)

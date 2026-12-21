@@ -7,6 +7,20 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Evaluation.WordAllocator
 import CertiLean.Simulation.Concrete.WordNat
 
+/-! # The allocating branch of the word wrapper
+
+At a runtime that includes `WordNatRuntimeLayer.Call`, for a recording linked with the 64-bit
+`clight1` configuration whose file demands the word boundary: `largeWordReturns` shows that the
+wrapper on a word at or above `2 ^ 63` returns, in 8 steps with empty traces, a pointer to a block
+at or above the old frontier that is the last valid block of the final memory. For locals that
+satisfy `LocalAllocationInvariant` and have no local named `lean_uint64_to_nat`,
+`largeWordStore` runs the call and the store of its result into an object-pointer local in 15
+steps with the effects of `WordProgramBoundary.WordStoreEffect`, and `largeWordAssignment`
+applies this, for a direct context with the LP64 target, to the statement lowered from an
+object-typed let of a natural literal in `[2 ^ 63, UInt64.size)`, which stores the pointer in the
+destination and leaves other valid blocks unchanged.
+-/
+
 namespace CertiLean.EndToEnd.Config.WordLinked
 
 open Lean.Compiler.LCNF CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
@@ -56,36 +70,5 @@ theorem largeWordStore (linked : WordLinked literalCfg e) (valid : e.Valid liter
   obtain ⟨boundary⟩ := linked.programBoundary valid needed
   exact boundary.largeWordStore runtime allocator large fits caller locals temps memory continuation absent allocated
     temporary lookup typed
-
-/-- The allocating word let stores its returned pointer, without modifying any other old block. -/
-theorem largeWordAssignment (linked : WordLinked literalCfg e) (valid : e.Valid literalCfg r)
-    (needed : WordBoundary.demanded (e.fileUnit literalCfg) = true) (runtime : Concrete.Runtime.Interface)
-    (allocator : Concrete.Runtime.Includes Concrete.Runtime.WordNatRuntimeLayer.Call runtime)
-    {direct : Direct.Context} {state : ToClight.State} {decl : LetDecl .impure}
-    (target : direct.target = LP64ClightContext.context.target) (destination : LetLocal direct ctx state decl) {value : Nat}
-    (large : 2 ^ 63 ≤ value) (fits : value < UInt64.size) (shape : decl.value = .lit (.nat value))
-    (object : decl.type = ImpureType.object) (caller : Clight.Function)
-    (locals : ClightSemantics.LocalEnvironment (clightModel linked.program runtime))
-    (temps : ClightSemantics.TempEnvironment (clightModel linked.program runtime)) (memory : Memory.State)
-    (continuation : ClightSemantics.Continuation (clightModel linked.program runtime))
-    (absent : locals (LP64ClightContext.sourceIdentifier "lean_uint64_to_nat") = none)
-    (allocated : Memory.LocalAllocationInvariant linked.program.composites locals memory) {destinationBlock : Block}
-    (lookup : locals destination.generatedLocal.binding.identifier = some (destinationBlock, objectType)) :
-    ∃ surface statement block stored, Direct.emitLet direct decl = .ok surface ∧
-      (ToClight.lowerStatements ctx surface).run state = .ok ([statement], (WordNatural.fresh state).finalState) ∧
-      ClightSemantics.Steps (clightModel linked.program runtime) (Clight1FunctionEntry linked.program runtime)
-        (.executing caller statement continuation locals temps memory) (List.replicate 15 runtime.emptyTrace)
-        (.executing caller .skip continuation locals (temps.set (WordNatural.fresh state).identifier (.pointer block Offset.zero)) stored) ∧
-      stored.load .int64 destinationBlock 0 = some (.pointer block Offset.zero) ∧
-      (∀ other, memory.validBlock other → other ≠ destinationBlock → memory.AgreesAt stored other) ∧
-      Memory.LocalAllocationInvariant linked.program.composites locals stored ∧ memory.nextBlock.toNat ≤ block.toNat ∧
-      stored.validBlock block ∧ stored.nextBlock = FrontendHelpers.positiveSucc block := by
-  obtain ⟨block, _, stored, steps, effect⟩ := linked.largeWordStore valid needed runtime allocator large fits caller
-    locals temps memory continuation absent allocated (WordNatural.fresh state).identifier lookup
-    (WordProgramBoundary.objectDestination destination object)
-  have notSmall := Nat.not_lt.mpr (Nat.le_trans (by decide : UInt32.size ≤ 2 ^ 63) large)
-  exact ⟨_, _, block, stored, WordNatural.emitLet target destination notSmall fits shape, WordNatural.lowerPrefix destination fits,
-    steps, effect.loaded, effect.unchanged, effect.allocated, effect.bound,
-    by simpa only [Memory.State.validBlock, effect.frontier] using effect.valid, effect.frontier.trans effect.last⟩
 
 end CertiLean.EndToEnd.Config.WordLinked

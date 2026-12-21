@@ -803,7 +803,7 @@ end DecRef
 
 /--
 The header of an object of the special kind `kind` at the block `block` of `memory`, as
-`lean_del_core` of Lean 4.35 `object.cpp` reads it before it frees the block of a big number, a
+`lean_del_core` of Lean 4.37 `object.cpp` reads it before it frees the block of a big number, a
 string or a scalar array:
 
 * `tagRead`: the `m_tag` byte (bits 24 to 31 of the 32-bit word at byte 4) is the tag of `kind`

@@ -14,13 +14,7 @@ import CertiLean.Simulation.Concrete.Layers.Includes
 
 The adapted header supplies the complete modeled object-tag operation, including heap
 constructors. `primitiveCalls_refine` states its framed call refinement at the one argument
-retained by the C extern. `present_eq_presentEntries` connects that presentation to a checked
-signature whose first parameter is dropped and whose second is kept.
-
-`originalImmediateCallRunAt` instead runs the original internal header definitions, for an
-immediate payload below `UInt32.size`. It has no adapted scalar-layer premise and makes no claim
-about the original header on heap pointers. Both results preserve every existing target block
-and every invariant `good` satisfying the stated frame law.
+retained by the C extern.
 
 These are call lemmas. A generated caller still needs its actual global resolution, erased-extern
 lowering and function-map selection; these lemmas do not select or measure module members.
@@ -53,16 +47,6 @@ def functions (ident : String → Clight.Ident) (name : Name) : Option Clight.Fu
 def present (name : Name) (arguments : List CertiLean.Runtime.Value) :
     List CertiLean.Runtime.Value :=
   if name = ``getObjTagNat then arguments.drop 1 else arguments
-
-/-- A signature with an erased first parameter and a kept second parameter has this presentation.
-The caller must supply these facts about its actual signature. -/
-theorem present_eq_presentEntries {erasedParameter valueParameter : Param .impure}
-    (dropped : DroppedParameter erasedParameter = true)
-    (kept : DroppedParameter valueParameter = false)
-    (erased value : CertiLean.Runtime.Value) :
-    present ``getObjTagNat [erased, value] =
-      presentEntries DroppedParameter [erasedParameter, valueParameter] [erased, value] := by
-  simp [present, presentEntries, dropped, kept]
 
 /-- The complete source object-tag primitive refines the linked adapted-header wrapper under
 any invariant preserved by world extension and preservation of existing blocks. The declaration
@@ -112,43 +96,5 @@ theorem primitiveCalls_refine
     rw [IsScalarRuntimeLayer.extend_eq_of_includes includes] at run
     simpa [present] using run
   · simp [functions, named] at selected
-
-/-- The original internal header returns an immediate tag unchanged when the payload fits
-UInt32. This theorem deliberately does not quantify over heap constructor arguments. -/
-theorem originalImmediateCallRunAt
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {context : ToClight.Context} {ids : InlineHeaderClight.Identifiers}
-    {boxIds : InitializationHeaderClight.Identifiers} {scalarParameter : Clight.Ident}
-    (slice : ObjectTagNatClight.ImmediateSlice program context ids boxIds scalarParameter)
-    (parameter tagTemporary boxTemporary : Clight.Ident)
-    (tagUnshadowed : ids.objectTag ≠ parameter) (boxUnshadowed : boxIds.box ≠ parameter)
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    {resultTyped : CertiLean.Runtime.Value → Prop} {state : CertiLean.Runtime.State}
-    {payload : Nat} (bound : payload < UInt32.size)
-    (keeps : ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
-      ⦃memory laterMemory : Memory.State⦄,
-      AllocationStateRelation projectionIds reserved allocation state memory →
-        good allocation state memory → allocation.Extends laterAllocation →
-          memory.PreservesExistingBlocks laterMemory → good laterAllocation state laterMemory)
-    (typed : resultTyped (.tagged payload)) :
-    ClightCallRunAt good program runtime projectionIds
-      (ObjectTagNatClight.objectTagNat parameter tagTemporary boxTemporary ids.objectTag
-        boxIds.box ids.projection.objectComposite)
-      resultTyped [.tagged payload] state state (.tagged payload) := by
-  have small : payload < 2 ^ 63 := Nat.lt_of_lt_of_le bound (by decide)
-  apply OfNat.callRunAt_of_tagged
-    (value := .long (taggedWord payload))
-    (fun _ => ⟨.tagged payload small, trivial⟩) ?_ keeps typed
-  intro memory
-  obtain ⟨finalMemory, preserved, run⟩ := ObjectTagNatClight.immediate_steps
-    (runtime := runtime) slice parameter tagTemporary boxTemporary tagUnshadowed boxUnshadowed
-    payload small memory
-  rw [UInt32.toNat_ofNat_of_lt' bound] at run
-  refine ⟨finalMemory, preserved,
-    List.replicate 31 runtime.emptyTrace ++ [runtime.emptyTrace], ?_⟩
-  intro caller target callerLocals callerTemps continuation
-  exact (run (.call (some target) caller callerLocals callerTemps continuation)).trans
-    (.single .returnState)
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract.ObjectTagNat

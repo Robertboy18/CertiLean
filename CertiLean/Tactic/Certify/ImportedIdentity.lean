@@ -7,6 +7,16 @@ Authors: Robert Joseph George
 import Lean.Compiler.IR.Basic
 import Lean.Compiler.LCNF.Types
 
+/-!
+# Comparing imported declarations with their elaborated source
+
+The comparisons that `recordImportedFrom` makes between the build of an imported module and its
+source elaborated again: `difference?` gives the first name at which two lookups disagree,
+`sameCode` compares two IR declarations up to the renaming of parameters (`IR.FnBody.alphaEqv`),
+`codeDifference?` applies it at names and their `_boxed` variants, and `kernelDeclaration?` gives
+the kernel type and value of a declaration.
+-/
+
 namespace CertiLean.Tactic.Certify.Imported
 
 open Lean

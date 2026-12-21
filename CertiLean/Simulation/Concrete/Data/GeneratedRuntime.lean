@@ -20,9 +20,9 @@ end-to-end theorems is `GeneratedRuntime Runtime.Interface.empty program dispatc
 
 * `GeneratedRuntime.Payload`: the external functions whose calls are functional, the payloads of
   `RefCountRuntimeLayer.Payload` (`lean_inc`, `lean_inc_ref`, `lean_inc_n`, `lean_inc_ref_n`,
-  `lean_dec_ref_cold`, `lean_del_object`), `lean_alloc_ctor` (`lean.h:836-841`, after
-  `lean_alloc_ctor_memory`, `lean.h:532-553`, and `lean_alloc_small_object`, `lean.h:509-529`),
-  `lean_ctor_set`, `lean_is_scalar` (`lean.h:348`) and `lean_box_uint32` (`lean.h:3095`, whose
+  `lean_dec_ref_cold`, `lean_del_object`), `lean_alloc_ctor` (`lean.h:864-869`, after
+  `lean_alloc_ctor_memory`, `lean.h:550-571`, and `lean_alloc_small_object`, `lean.h:527-548`),
+  `lean_ctor_set`, `lean_is_scalar` (`lean.h:366`) and `lean_box_uint32` (`lean.h:3225`, whose
   64-bit branch returns `lean_box(v)` and does not allocate);
 * `GeneratedRuntime.ExcludesOn base`: `base` has no transition for a payload;
 * `ConstructorAllocationMemory.functional`, `ConstructorRuntimeLayer.Call.functional`,
@@ -33,7 +33,7 @@ end-to-end theorems is `GeneratedRuntime Runtime.Interface.empty program dispatc
   (`ClightSemantics.ExternalsFunctional`), the premise of level (3)
   (`totalCorrect_of_externalCallsClosed_values`).
 
-`lean_inc_ref_huge_n` (`lean.h:691`) is not an external call of the generated program: the rule
+`lean_inc_ref_huge_n` (`lean.h:711`) is not an external call of the generated program: the rule
 of `lean_inc_ref_n` covers it (`RefCountRuntimeLayer.IncrementMemory` through
 `RcModel.incRefHugeN`). The calls of the scalar setter and closure layers, and the allocating
 boxings of the scalar boxing layer (`lean_box_uint64`, `lean_box_usize`, `lean_box_float`,
@@ -153,7 +153,7 @@ theorem IsScalarRuntimeLayer.Call.functional {base : Runtime.Interface}
 /-- **`lean_box_uint32` is functional.** Two transitions of the scalar-boxing layer on
 `lean_box_uint32` with the same arguments and memory have the same trace, result and final memory:
 the call does not allocate, it returns the tagged word of its argument in the same memory (the
-64-bit branch `lean_box(v)` of `lean_box_uint32`, `lean.h:3095-3104`) (a runtime-model fact, no
+64-bit branch `lean_box(v)` of `lean_box_uint32`, `lean.h:3225-3235`) (a runtime-model fact, no
 claim level). -/
 theorem ScalarBoxingRuntimeLayer.Call.functional_uint32 {base : Runtime.Interface}
     {arguments : List Value} {memory : Memory.State} {trace trace' : base.Trace}

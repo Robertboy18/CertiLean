@@ -18,11 +18,11 @@ and returns, each path ending in a return or a self call in tail position, and w
 blocks on objects inspect either a recursive spine or the result of a closure
 application under the additional premise `ApplicationsReturnConstructors`:
 
-The same rules check nonrecursive helpers that branch on their parameters. Every body runs at
-room 0, which an increment keeps, so the restarts of the self tail calls ask no premise.
+The same rules check nonrecursive helpers that branch on their parameters. An increment keeps the
+counts in their range, so the restarts of the self tail calls ask no premise.
 
 * `tailsLets`: the `let` declarations of every path of a body;
-* `tailsSpines`: the spines of such a body, each parameter `x` with the positions `i` of the
+* `tailsInputs`: the spines of such a body, each parameter `x` with the positions `i` of the
   projections `let r := proj[i] x` that a self call passes at the position of `x`, and each such
   `r` with the same positions;
 * `tailsReady`: the proof of `ClosureCasesReadyOn` of the body, one constructor per step;
@@ -136,10 +136,6 @@ private def parameterSpines (params : Array Expr) (code : Expr) : MetaM Expr := 
   let some entry := entries[0]? | throwError "tails: no case on an object parameter"
   mkListLit (← inferType entry) entries.toList
 
-/-- Projection spines without the additional information about forwarded arguments. -/
-def tailsSpines (self : Name) (params lets : Array Expr) : MetaM Expr :=
-  return (← tailsInputs self params lets).1
-
 /-- A `cases` block `block` of `ClosureCasesReadyOn` at its parameters, indices and block with its
 `count` premises: the equations before the last two by `Eq.refl`, the join points of the arms by
 `Eq.refl` and the proofs `armProofs` of the arms. -/
@@ -215,8 +211,7 @@ private partial def tailsPath (setup : TailsSetup) (owned borrowed : Expr) (code
     (loans : Option BorrowPath := none) : TermElabM Expr := do
   let parameters := setup.parameters
   let nilE ← mkListLit (mkConst ``FVarId) []
-  let roomE := mkNatLit 0
-  let lists := #[owned, borrowed, roomE, nilE, nilE]
+  let lists := #[owned, borrowed, nilE, nilE]
   let impure := mkConst ``Purity.impure
   let includes ← closureDataIncludes (← Term.exprToSyntax setup.program) true
   let builtS ← Term.exprToSyntax setup.built
@@ -227,12 +222,10 @@ private partial def tailsPath (setup : TailsSetup) (owned borrowed : Expr) (code
       (closing : Array (Expr → MetaM Expr)) (nextOwned nextBorrowed : Expr)
       (next : Expr) (active : Option BorrowPath := loans)
       (add : Option (Expr × Expr) := none) : TermElabM Expr := do
-    -- An increment is at room `0`, which it keeps, and states no room.
-    let roomIndex := if tracked == ``BorrowPrefix.increment then #[] else #[roomE]
     let some path := active | do
       let tail ← tailsPath setup nextOwned nextBorrowed next
       return ← letReady ordinary parameters
-        (#[owned, borrowed] ++ roomIndex ++ #[nilE, nilE] ++ args) terms closing tail
+        (#[owned, borrowed, nilE, nilE] ++ args) terms closing tail
     let mut links := path.links
     let mut locals := path.locals
     if let some (child, parent) := add then
@@ -241,7 +234,7 @@ private partial def tailsPath (setup : TailsSetup) (owned borrowed : Expr) (code
     let projection := tracked == ``BorrowPrefix.projection
     let call := tracked == ``BorrowPrefix.applyErased
     let drop := tracked == ``BorrowPrefix.decrementOwned || tracked == ``BorrowPrefix.decrementOwnedKnown
-    let inputs := #[owned, borrowed] ++ roomIndex ++ #[path.links] ++
+    let inputs := #[owned, borrowed, path.links] ++
       (if projection then #[links] else #[]) ++ args
     let checkLinks (type : Expr) : MetaM Expr := do
       let pred ← Module.memPredicate type
@@ -274,7 +267,7 @@ private partial def tailsPath (setup : TailsSetup) (owned borrowed : Expr) (code
       return ← tailsPath setup nextOwned (if drop then locals else nextBorrowed) next
         (some { path with links, locals, build })
     let tail ← tailsPath setup nextOwned locals next
-    let final := #[nextOwned, locals, roomE, next]
+    let final := #[nextOwned, locals, next]
     let p := parameters
     let params := #[p[5]!, p[8]!, p[9]!, p[10]!, p[12]!, p[14]!, p[16]!, p[17]!, p[19]!,
       nilE, nilE] ++ final
@@ -342,7 +335,7 @@ private partial def tailsPath (setup : TailsSetup) (owned borrowed : Expr) (code
       let size := (← Body.listElements (← mkAppM ``Array.toList #[arguments])).size
       let (rest, perm) ← ownedErase owned (closure :: consumed)
       let (arityE, header, argumentTypes) ← applyHeader setup.built size
-      let (keeps, rooms) ← applyKeeps setup.keeps false
+      let keeps ← applyKeeps setup.keeps false
       let args := #[closure, arguments, arityE, ← mkListLit (mkConst ``FVarId) consumed, rest]
       let inputs : Array (Expr → MetaM Expr) :=
         #[reflOfEquation, header, reflOfEquation, reflOfEquation, reflOfEquation, mkDecideProof,
@@ -350,7 +343,7 @@ private partial def tailsPath (setup : TailsSetup) (owned borrowed : Expr) (code
       let frame : Array (Expr → MetaM Expr) :=
         #[reflOfEquation, given perm, mkDecideProof, mkDecideProof, mkDecideProof,
           mkDecideProof, reflOfEquation, given keeps, given setup.keepsUnreached,
-          fun type => return .lam `_ type.bindingDomain! setup.keepsShapes .default, rooms]
+          fun type => return .lam `_ type.bindingDomain! setup.keepsShapes .default]
       let owners ← mkAppM ``List.cons #[fvarId, rest]
       -- A matched application establishes the result tag, but does not
       -- carry borrowed fields into the arms. Preserve the ordinary rule
@@ -381,10 +374,10 @@ private partial def tailsPath (setup : TailsSetup) (owned borrowed : Expr) (code
           let (rest, perm) ← ownedErase owned consumed
           let tail ← tailsPath setup (← mkAppM ``List.cons #[fvarId, rest]) borrowed next
           return ← letReady ``ClosureCasesReadyOn.constructorOwned parameters
-            #[owned, borrowed, roomE, declaration, next, allowed, info, arguments,
+            #[owned, borrowed, declaration, next, allowed, info, arguments,
               ← mkListLit (mkConst ``FVarId) consumed, rest] setter
             #[reflOfEquation, mkDecideProof, reflOfEquation, given perm, mkDecideProof,
-              mkDecideProof, reflOfEquation, mkDecideProof] tail
+              mkDecideProof, reflOfEquation] tail
       unless (← tailsName result) == (← tailsName fvarId) do
         throwError "tails: the return does not use the constructor result"
       let fields (proj : Name) := mkApp (mkConst proj) info
@@ -472,16 +465,15 @@ private partial def tailsPath (setup : TailsSetup) (owned borrowed : Expr) (code
   | _ => throwError "tails: a body that the closure cases do not take"
 
 /-- The proof of `ClosureCasesReadyOn … true …` of the body `code` from the owned locals `owned`
-and the borrowed locals `borrowed` at the room `0`, no tagged and no shared local:
+and the borrowed locals `borrowed`, no tagged and no shared local:
 
 * a release `dec x 1 c false o` is `decrementOwned` (no object count) or `decrementOwnedKnown`,
   its local owned by `memberProof`;
-* an increment by `n` is `increment`, its local owned or borrowed (`sourceProof`), at the room
-  `0`, which it keeps;
+* an increment by `n` is `increment`, its local owned or borrowed (`sourceProof`);
 * a field projection is `projection` (its local borrowed after it), as in `pathsReady`;
 * a closure application of `closure` to locals is `apply` at the application header of the
   inline-closure header (`applyHeader`), the closure and the arguments taken out of the owned
-  locals (`ownedErase`), under the premises of the setup at the room `0` (`applyKeeps`);
+  locals (`ownedErase`), under the premises of the setup (`applyKeeps`);
 * an unboxing is `unbox` (`scalarUnbox?`), a scalar literal `literal`;
 * a self call in tail position is `selfTail` at `SelfTailSite.ofCheck`, the header of `lean_box`
   of the inline-closure header and the checks `spinesPassed` and `movedArguments` by the kernel;
@@ -536,8 +528,8 @@ position (see the module documentation): it adds `f.certified.inline_closure`, t
 `f.certified.body_ready`, `ClosureCasesReadyOn … true …` of the body over the generated callee of its
 declaration for every call relation `call` under the premises `ApplicationsKeepReady`,
 `ApplicationsKeepUnreached` and `ApplicationsKeepFrameShapes` of `MatchedApplyClosure call`
-(`tailsReady`, on owned and recursively forwarded object parameters, at the spines `tailsSpines`
-and the room `0`), and `f.certified.refines`, the claim of `headerEntryClosureTailsRefinesTo` at
+(`tailsReady`, on owned and recursively forwarded object parameters, at the spines
+`tailsInputs`), and `f.certified.refines`, the claim of `headerEntryClosureTailsRefinesTo` at
 the reached memories (`initialClaim`), with the premise `pointers` of that theorem. It throws when
 a step of the body is not one that `tailsReady` takes. -/
 def certifyTails (hooks : Module.Hooks) (context : Context) (recursive : Bool := true) :
@@ -594,11 +586,11 @@ def certifyTails (hooks : Module.Hooks) (context : Context) (recursive : Bool :=
       fun returnsConstructors => do
     let bodyReadyType ← instantiateMVars (← inferType bodyReadyPremise)
     let arguments := bodyReadyType.getAppArgs
-    unless bodyReadyType.isAppOfArity ``ClosureCasesReadyOn 29 do
+    unless bodyReadyType.isAppOfArity ``ClosureCasesReadyOn 28 do
       throwError "tails: unexpected statement of {claim}"
     let (certificate, program, runtime) := (arguments[7]!, arguments[8]!, arguments[9]!)
     let proof ← tailsReady
-      { parameters := arguments.extract 0 21 ++ #[arguments[28]!, arguments[27]!], self := context.f, program,
+      { parameters := arguments.extract 0 21 ++ #[arguments[27]!, arguments[26]!], self := context.f, program,
         certificate, built, spines := spinesE,
         layer := ← objectTagLayer program runtime certificate built, keeps, keepsUnreached,
         keepsShapes, returnsConstructors }
@@ -618,7 +610,7 @@ def certifyTails (hooks : Module.Hooks) (context : Context) (recursive : Bool :=
         its declaration on the line route at the inline-closure header, for every call relation \
         `call`, under the premises `ApplicationsKeepReady`, `ApplicationsKeepUnreached` and \
         `ApplicationsKeepFrameShapes` of `MatchedApplyClosure call`: one constructor per step, \
-        `selfTail` per self call, at the room 0, which its increments keep.{shapeScope}"
+        `selfTail` per self call.{shapeScope}"
     let (conclusion, initial) := initialClaim true context.inputE (some (inlineName, ()))
       conclusion
     let outer := #[call, code, callees, reads, results, keeps, keepsUnreached, keepsShapes,

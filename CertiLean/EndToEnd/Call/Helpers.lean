@@ -13,7 +13,7 @@ import CertiLean.ToClight.Call.Ctor
 
 The recorded modules `WrapOf` and `CallChain` share these facts:
 
-* `lp64ObjectSetHeader`: `Config.lp64Facts.header`, the Clight1 slice of Lean 4.35's `lean.h`
+* `lp64ObjectSetHeader`: `Config.lp64Facts.header`, the Clight1 slice of Lean 4.37's `lean.h`
   linked under `Config.lp64`, defines the constructor setter `lean_ctor_set`. It is read off the
   header equation `Config.lp64Facts.header_eq`.
 * `someLet`: the internalized `let _x.3 := Option.some _x.2` that ends the bodies of `wrap` and

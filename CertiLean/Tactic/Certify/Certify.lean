@@ -174,6 +174,7 @@ def certifyCommand (stx : Syntax) (linkLimit? : Option Nat := none) : CommandEla
           return certified
   | _ => throwUnsupportedSyntax
 
+/-- Elaborates `certilean f`: runs `certifyCommand` on the command and discards the certificate it returns. -/
 @[command_elab certifyCertiLean] def elabCertifyCertiLean : CommandElab := fun stx =>
   discard (certifyCommand stx)
 

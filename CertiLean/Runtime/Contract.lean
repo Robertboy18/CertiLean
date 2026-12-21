@@ -20,7 +20,7 @@ Simulation/Concrete/Layers.lean):
 
 * `MpzGhost`: the ghost reading `mpzOf` of the runtime's private MPZ objects (the concrete state
   relation leaves their memory unconstrained), and `MpzGhost.Ties`, which ties that reading to the
-  source `.mpz` payloads of `Source.Model.NatRep` (Source/Model.lean:140-142). The concrete ghost
+  source `.mpz` payloads of `Source.Model.NatRep`. The concrete ghost
   `MpzGhost.ofHeap` ties every heap (`MpzGhost.ofHeap_ties`). The model reading `MpzGhost.ofWord`,
   the unsigned 64-bit word at byte offset 8 of a block, keeps the reading of every block that a
   memory change preserves (`MpzGhost.ofWord_preserved`). `MpzGhost.Framed` is the frame law of a
@@ -36,23 +36,23 @@ Simulation/Concrete/Layers.lean):
   Runtime/Contract/Row.lean) with a theorem that its rule is satisfiable, and the registry is
   generated from the rows of the comparisons (`contract_rows% [Nat.decEq, …, Int.decLe]`, in the
   order of the entry names). It holds `lean_nat_big_eq`, `lean_nat_big_lt`,
-  `lean_nat_big_le` (lean.h:1625-1627) and `lean_int_big_eq`, `lean_int_big_le`,
-  `lean_int_big_lt` (lean.h:1837-1839), the slow paths of `lean_nat_dec_eq`, `lean_nat_dec_lt`,
-  `lean_nat_dec_le` (lean.h:1734-1778), `lean_int_dec_eq`, `lean_int_dec_le` and
-  `lean_int_dec_lt` (lean.h:2124-2128): one family row, `NatComparison.entry` over
+  `lean_nat_big_le` (lean.h:1698-1700) and `lean_int_big_eq`, `lean_int_big_le`,
+  `lean_int_big_lt` (lean.h:1935-1937), the slow paths of `lean_nat_dec_eq`, `lean_nat_dec_lt`,
+  `lean_nat_dec_le` (lean.h:1807-1851), `lean_int_dec_eq`, `lean_int_dec_le` and
+  `lean_int_dec_lt` (lean.h:2222-2226): one family row, `NatComparison.entry` over
   `NatComparison.all`, called by the six comparisons. Each rule is stated on the domain lean.h
   calls it on (arguments not both tagged words), is deterministic (`NatComparison.rule_det`),
   leaves the memory unchanged and admits a call at a ghost reading `2^63`
   (`NatComparison.rule_exists`). The registry also holds `lean_unbox` (`unboxEntry`), which the
   fast path of the `Int` orders calls through `lean_scalar_to_int`: a `static inline` function of
-  lean.h:350 that the lp64 header declares as an external (Runtime/Header/Basic.lean:179), with
+  lean.h:368 that the lp64 header declares as an external (`RuntimeHeaderClight.externalSpecs`), with
   its lean.h body `(size_t)o >> 1` on a word as its rule (`unbox_rule`). These are the contracts
   the comparison and `ofNat` routes call. The membership theorems
   (`NatComparison.entry_mem_registry`, `unboxEntry_mem_registry`) do not depend on the order of the
   list.
 * `Contract.layerRegistry`: the contracts of the layer, generated from the rows of the comparisons
-  and `Int.ofNat`: the registry and `lean_big_size_t_to_int` (`bigSizeToIntEntry`, lean.h:1844),
-  the big branch of `lean_nat_to_int` (lean.h:1879-1889): on a word in `[2^31, 2^63)` its rule
+  and `Int.ofNat`: the registry and `lean_big_size_t_to_int` (`bigSizeToIntEntry`, lean.h:1942),
+  the big branch of `lean_nat_to_int` (lean.h:1977-1987): on a word in `[2^31, 2^63)` its rule
   `BigSizeToInt` allocates one fresh block, which the ghost reads as the word, and keeps the ghost
   reading of every existing block (its satisfiability is `Contract.bigSizeToInt_exists`, at the
   ghost `MpzGhost.ofWord` that reads the word at offset 8 of a block). The `Int.ofNat` route
@@ -185,8 +185,8 @@ theorem natOf_of_natRep {ghost : MpzGhost} {allocation : BlockAllocation}
 
 /--
 The integer a target value represents under `ghost` at `memory`: a tagged word `2 n + 1` with
-`n < 2^32` (`lean_box((unsigned)i)`, lean.h:1847-1861) represents `Source.Model.intOfPayload n`
-(`lean_scalar_to_int`, lean.h:1871-1877), and a pointer at offset zero to an MPZ object holding
+`n < 2^32` (`lean_box((unsigned)i)`, lean.h:1945-1959) represents `Source.Model.intOfPayload n`
+(`lean_scalar_to_int`, lean.h:1969-1975), and a pointer at offset zero to an MPZ object holding
 an integer outside `[-2^31, 2^31)` represents it, as in the source representation
 `Source.Model.IntRep`.
 -/
@@ -303,7 +303,7 @@ namespace Contract
 
 /--
 A target value is a tagged word: a `long` with its low bit set, the values on which
-`lean_is_scalar` (lean.h:348) answers `1`.
+`lean_is_scalar` (lean.h:366) answers `1`.
 -/
 def IsTaggedWord : Value → Prop
   | .long word => word % 2 = 1
@@ -400,7 +400,7 @@ def source : NatComparison → Lean.Name
   | .intLt => ``Int.decLt
   | .intLe => ``Int.decLe
 
-/-- The C symbol of the slow path (lean.h:1625-1627, :1837-1839). -/
+/-- The C symbol of the slow path (lean.h:1698-1700, :1935-1937). -/
 def symbol : NatComparison → String
   | .eq => "lean_nat_big_eq"
   | .lt => "lean_nat_big_lt"
@@ -415,9 +415,9 @@ def test : NatComparison → Int → Int → Bool
   | .lt, a, b | .intLt, a, b => decide (a < b)
   | .le, a, b | .intLe, a, b => decide (a ≤ b)
 
-/-- The fast path on two tagged words: `a1 == a2`, `a1 < a2`, `a1 <= a2` (lean.h:1737, :1755,
-:1769, :2079), and for the `Int` orders the signed 32-bit comparison of the payloads
-`(int)(unsigned)lean_unbox(a)` of `lean_scalar_to_int` (lean.h:1871-1877, :2091, :2099). -/
+/-- The fast path on two tagged words: `a1 == a2`, `a1 < a2`, `a1 <= a2` (lean.h:1811, :1843,
+:1829, :2177), and for the `Int` orders the signed 32-bit comparison of the payloads
+`(int)(unsigned)lean_unbox(a)` of `lean_scalar_to_int` (lean.h:1969-1975, :2189, :2197). -/
 def wordTest : NatComparison → UInt64 → UInt64 → Bool
   | .eq, x, y | .intEq, x, y => decide (x = y)
   | .lt, x, y => decide (x < y)
@@ -428,8 +428,8 @@ def wordTest : NatComparison → UInt64 → UInt64 → Bool
 /--
 The rule of the slow path `c.symbol`, on the domain lean.h calls it on: two arguments that are
 not both tagged words (the `else` branches of `lean_nat_eq`, `lean_nat_le`, `lean_nat_lt`,
-`lean_int_eq`, `lean_int_le` and `lean_int_lt`, lean.h:1739-1741, :1757-1759, :1771-1773,
-:2081-2082, :2092-2093, :2100-2101), each representing an integer of the domain of `c` under the
+`lean_int_eq`, `lean_int_le` and `lean_int_lt`, lean.h:1812-1814, :1830-1832, :1844-1846,
+:2179-2180, :2190-2191, :2198-2199), each representing an integer of the domain of `c` under the
 ghost (`NumberDomain.read`). The result is the C `bool` of the comparison and the memory is
 unchanged.
 -/
@@ -483,8 +483,8 @@ end NatComparison
 attribute [contract_family NatComparison.all NatComparison.rule_exists called_by
   NatComparison.source] NatComparison.entry
 
-/-- `size_t lean_unbox(lean_object *)` (lean.h:350), declared as an external by the lp64 header
-(Runtime/Header/Basic.lean:179): on a word `w` it returns `w >>> 1`, its lean.h body
+/-- `size_t lean_unbox(lean_object *)` (lean.h:368), declared as an external by the lp64 header
+(`RuntimeHeaderClight.externalSpecs`): on a word `w` it returns `w >>> 1`, its lean.h body
 `(size_t)o >> 1`, and leaves the memory unchanged. -/
 def unboxEntry : Entry where
   spec :=
@@ -502,9 +502,9 @@ theorem unbox_rule (ghost : MpzGhost) (memory : Memory.State) (w : UInt64) :
 attribute [contract_row "lean_unbox" unbox_rule called_by Int.decLt Int.decLe] unboxEntry
 
 /--
-The calls of `lean_object * lean_big_size_t_to_int(size_t v)` (lean.h:1844) that the contract
-admits at the ghost `ghost`, on the domain on which `lean_nat_to_int` (lean.h:1879-1889) calls it:
-a word `v` above `LEAN_MAX_SMALL_INT` (`INT_MAX` on LP64, lean.h:1826) and below `2^63` (the
+The calls of `lean_object * lean_big_size_t_to_int(size_t v)` (lean.h:1942) that the contract
+admits at the ghost `ghost`, on the domain on which `lean_nat_to_int` (lean.h:1977-1987) calls it:
+a word `v` above `LEAN_MAX_SMALL_INT` (`INT_MAX` on LP64, lean.h:1923) and below `2^63` (the
 payload of a tagged natural). The result is the pointer at offset zero of the fresh block
 `memory.nextBlock`; the final memory allocates that one block and preserves every existing block
 (`ObjectAllocationMemory`); `ghost` reads the integer `v` at the fresh block and reads every
@@ -523,8 +523,8 @@ def BigSizeToInt (ghost : MpzGhost) (arguments : List Value) (memory : Memory.St
     finalMemory.load .int32 memory.nextBlock 0 = some (.int (1 : Int32).toUInt32) ∧
     finalMemory.validAccess .int32 memory.nextBlock 0 .writable = true
 
-/-- The registry entry of `lean_object * lean_big_size_t_to_int(size_t)` (lean.h:1844), the
-big branch of `lean_nat_to_int` (lean.h:1879-1889), with the rule `BigSizeToInt`. -/
+/-- The registry entry of `lean_object * lean_big_size_t_to_int(size_t)` (lean.h:1942), the
+big branch of `lean_nat_to_int` (lean.h:1977-1987), with the rule `BigSizeToInt`. -/
 def bigSizeToIntEntry : Entry where
   spec :=
     ⟨"lean_big_size_t_to_int", [InitializationHeaderClight.sizeType LP64ClightContext.context],
@@ -586,9 +586,11 @@ the comparison and `ofNat` routes call (`ContractLayer.Includes`). -/
 def registry : List Entry :=
   contract_rows% [Nat.decEq, Nat.decLt, Nat.decLe, Int.decEq, Int.decLt, Int.decLe]
 
+/-- The entry of every comparison is in the registry. -/
 theorem NatComparison.entry_mem_registry (c : NatComparison) : c.entry ∈ registry := by
   simp [registry, NatComparison.mem_all]
 
+/-- The entry of `lean_unbox` is in the registry. -/
 theorem unboxEntry_mem_registry : unboxEntry ∈ registry := by
   simp [registry]
 
@@ -598,6 +600,7 @@ comparisons and of `Int.ofNat` (`contract_rows%`), the registry and `lean_big_si
 def layerRegistry : List Entry :=
   contract_rows% [Nat.decEq, Nat.decLt, Nat.decLe, Int.decEq, Int.decLt, Int.decLe, Int.ofNat]
 
+/-- The entry of `lean_big_size_t_to_int` is in the contracts of the layer. -/
 theorem bigSizeToIntEntry_mem_layerRegistry : bigSizeToIntEntry ∈ layerRegistry := by
   simp [layerRegistry]
 
@@ -796,10 +799,12 @@ theorem wordTest_of_read (c : NatComparison) {ghost : MpzGhost} {memory : Memory
 
 /--
 The meaning of the inline `lean_nat_dec_eq`, `lean_nat_dec_lt`, `lean_nat_dec_le` and
-`lean_int_dec_eq` (lean.h:1734-1778, :2077-2083, :2124) on the arguments `x`, `y` at `runtime`
+`lean_int_dec_eq` (lean.h:1807-1851, :2175-2181, :2222) on the arguments `x`, `y` at `runtime`
 from `memory`: on two tagged words the C `bool` of the word comparison (the `then` branch),
 otherwise a call of the slow path `c.symbol` with the empty trace and the memory unchanged (the
-`else` branch).
+`else` branch). It is stated at every `c`, so at `.intLt` and `.intLe` it is the meaning of
+`lean_int_dec_lt` and `lean_int_dec_le`, whose word comparison is the signed comparison of
+`wordTest`.
 -/
 def Inline (runtime : Runtime.Interface) (c : NatComparison) (x y : Value)
     (memory : Memory.State) (result : Value) : Prop :=
@@ -817,9 +822,9 @@ theorem boolResult_related (allocation : BlockAllocation) (test : Bool) :
 
 /--
 **The contract link of the comparisons.** Let `runtime` be any runtime that includes the
-contract layer at `ghost`, and let `ghost` tie the source MPZ objects of `state` in `memory`
-through `allocation`. A source step of `Nat.decEq`, `Nat.decLt`, `Nat.decLe` or `Int.decEq`
-(`c.source`) on two arguments
+contracts of the registry at `ghost` (`ContractLayer.Includes`), and let `ghost` tie the source
+MPZ objects of `state` in `memory` through `allocation`. A source step of `Nat.decEq`,
+`Nat.decLt`, `Nat.decLe`, `Int.decEq`, `Int.decLt` or `Int.decLe` (`c.source`) on two arguments
 related to `x` and `y` keeps the state, and the inline `lean.h` function on `x`, `y` at
 `runtime` returns a result that represents the source result: by the word comparison when both
 are tagged, by a call of the contract `c.symbol` otherwise.

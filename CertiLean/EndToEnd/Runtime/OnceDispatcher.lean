@@ -3,6 +3,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Header.ClaimDispatcher
 
+/-! # The cold once initializer at the dispatcher
+
+`not_externalCall_dispatcher_onceCold` shows that the dispatcher runtime has no external call
+transition for `lean_obj_once_cold`, since none of its six layers (closure, constructor, scalar
+boxing, is-scalar, scalar set, reference counting) has one. `warmFunctional` uses this to prove
+the externals functional on a list made of the cold initializer, the dispatcher externals and
+bignum externals. `warmDeterministic` derives determinism of the Clight system at the dispatcher,
+for an internal function named in the checked list of functions and calls with the `stop`
+continuation, from distinct definition names, `callsClosedCheck` and `calledExternalsCheck` over
+that list of externals. No premise concerns the memory.
+-/
+
 namespace CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete

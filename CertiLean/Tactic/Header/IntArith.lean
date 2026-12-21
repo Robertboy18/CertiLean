@@ -11,7 +11,7 @@ import CertiLean.Tactic.Header.NatCompare
 # The executions of `lean_int_neg`, `lean_int_add`, `lean_int_sub`, `lean_int_mul`,
 `lean_intN_to_int` and `lean_intN_of_nat` on small `Int`s
 
-The header rows of the `Int` arithmetic of `lean.h` (Lean 4.35.0) on scalar objects, for the
+The header rows of the `Int` arithmetic of `lean.h` (Lean 4.37.0) on scalar objects, for the
 Clight1 bodies of `Runtime.Header.Inline.IntArithDefinitions` (`IntArithClight`) and
 `Runtime.Header.Inline.OfNatDefinitions` (`OfNatClight`), at every program
 whose call targets are the functions the bodies call and at every runtime that includes the
@@ -157,7 +157,7 @@ variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
 /-- **`lean_scalar_to_int64` on a word, at either header.** In every program whose `lean_unbox`
 at `unbox` is the inline header's body or the external of the contract header
 (`Unbox.UnboxCall`), the Clight1 `lean_scalar_to_int64`
-(`NatCompareClight.clight1ScalarToIntFunction` at the return type `int64_t`, lean.h:1863-1869)
+(`NatCompareClight.clight1ScalarToIntFunction` at the return type `int64_t`, lean.h:1961-1967)
 over the `lean_object *` of `headerIds` returns, on every word `w`, the sign extension to 64 bits
 of the low 32 bits of `w >>> 1` (`(int64_t)(int)(unsigned)lean_unbox(a)`):
 `NatCompare.computes_scalarToIntAt_of_unboxCall` at `int64_t`. -/
@@ -175,7 +175,7 @@ theorem computes_scalarToInt64_of_unboxCall {unbox first temporary : Clight.Iden
 /-- **`lean_scalar_to_int64` on a word.** In every program whose `lean_unbox` at `unbox` is the
 inline header's body `Clight1Header.unboxFunction headerIds` (`CallTarget`), the Clight1
 `lean_scalar_to_int64` (`NatCompareClight.clight1ScalarToIntFunction` at the return type
-`int64_t`, lean.h:1863-1869) over the `lean_object *` of `headerIds` returns, on every word `w`,
+`int64_t`, lean.h:1961-1967) over the `lean_object *` of `headerIds` returns, on every word `w`,
 the sign extension to 64 bits of the low 32 bits of `w >>> 1`
 (`(int64_t)(int)(unsigned)lean_unbox(a)`): `computes_scalarToInt64_of_unboxCall` at
 `Unbox.UnboxCall.internal`. -/
@@ -193,7 +193,7 @@ theorem computes_scalarToInt64 {unbox first temporary : Clight.Ident}
 /-- **`lean_int64_to_int` on the word of a small `Int`.** In every program whose `lean_box` at
 `ids.box` is the Clight1 `lean_box` of LP64 (`Clight1.InitializationHeader.boxFunction`,
 `CallTarget`), whose `lean_object *` is `pointer`, the Clight1 `lean_int64_to_int`
-(`IntArithClight.clight1Int64ToIntFunction`, lean.h:1856-1861) returns, on the `int64_t` word
+(`IntArithClight.clight1Int64ToIntFunction`, lean.h:1954-1959) returns, on the `int64_t` word
 `UInt64.ofNat (j % 2 ^ 64).toNat` of every `j` between `-2 ^ 31` and `2 ^ 31` (`IntSmall`), the
 scalar object `taggedWord (intPayload j)` of `j` (`lean_box((size_t)(unsigned)((int)n))`): both
 tests `LEAN_MIN_SMALL_INT <= n` and `n <= LEAN_MAX_SMALL_INT` hold, so
@@ -269,7 +269,7 @@ header's `lean_unbox` (the inline header's body or the external of the contract 
 `ids.int64ToInt` is `IntArithClight.clight1Int64ToIntFunction` over the Clight1 `lean_box` of LP64
 (`CallTarget`s), and whose `lean_object *` is that of `headerIds` and of LP64 (`boxPointer`), at
 every runtime that includes the adapted `lean_is_scalar`, the Clight1 `lean_int_neg`
-(`IntArithClight.clight1IntNegFunction`, lean.h:1891-1897) returns, on the scalar object
+(`IntArithClight.clight1IntNegFunction`, lean.h:1989-1995) returns, on the scalar object
 `taggedWord (intPayload a)` of every `a` with `a` and `-a` between `-2 ^ 31` and `2 ^ 31`
 (`IntSmall`), the scalar object of `-a`. Its slow path `lean_int_big_neg` is not called. -/
 theorem computes_intNeg_small_of_unboxCall {ids : Identifiers}
@@ -345,7 +345,7 @@ header's `lean_unbox` (`Clight1Header.unboxFunction headerIds`), whose `lean_int
 `ids.int64ToInt` is `IntArithClight.clight1Int64ToIntFunction` over the Clight1 `lean_box` of LP64
 (`CallTarget`s), and whose `lean_object *` is that of `headerIds` and of LP64 (`boxPointer`), at
 every runtime that includes the adapted `lean_is_scalar`, the Clight1 `lean_int_neg`
-(`IntArithClight.clight1IntNegFunction`, lean.h:1891-1897) returns, on the scalar object
+(`IntArithClight.clight1IntNegFunction`, lean.h:1989-1995) returns, on the scalar object
 `taggedWord (intPayload a)` of every `a` with `a` and `-a` between `-2 ^ 31` and `2 ^ 31`
 (`IntSmall`), the scalar object of `-a`. Its slow path `lean_int_big_neg` is not called:
 `computes_intNeg_small_of_unboxCall` at `Unbox.UnboxCall.internal`. -/
@@ -386,7 +386,7 @@ inline header's body or the external of the contract header, `Unbox.UnboxCall`),
 `lean_int64_to_int` at `ids.int64ToInt` is `IntArithClight.clight1Int64ToIntFunction` over the
 Clight1 `lean_box` of LP64, and whose `lean_object *` is that of `headerIds` and of LP64
 (`boxPointer`), at every runtime that includes the adapted `lean_is_scalar`, the Clight1 function of
-`operation` (`IntArithClight.clight1IntBinaryFunction`, lean.h:1906-1928) returns, on the scalar
+`operation` (`IntArithClight.clight1IntBinaryFunction`, lean.h:2004-2026) returns, on the scalar
 objects of every `a` and `b` such that `a`, `b` and `operation.apply a b` are between `-2 ^ 31` and
 `2 ^ 31` (`IntSmall`), the scalar object of `operation.apply a b`, when its parameters `a1` and `a2`
 and its two `int64_t` temporaries differ. Its slow path (`lean_int_big_add`, `lean_int_big_sub` or
@@ -510,7 +510,7 @@ adapted external, whose `lean_scalar_to_int64` at `ids.scalarToInt64` is
 whose `lean_int64_to_int` at `ids.int64ToInt` is `IntArithClight.clight1Int64ToIntFunction` over
 the Clight1 `lean_box` of LP64, and whose `lean_object *` is that of `headerIds` and of LP64
 (`boxPointer`), at every runtime that includes the adapted `lean_is_scalar`, the Clight1 function
-of `operation` (`IntArithClight.clight1IntBinaryFunction`, lean.h:1906-1928) returns,
+of `operation` (`IntArithClight.clight1IntBinaryFunction`, lean.h:2004-2026) returns,
 on the scalar objects of every `a` and `b` such that `a`, `b` and `operation.apply a b` are
 between `-2 ^ 31` and `2 ^ 31` (`IntSmall`), the scalar object of `operation.apply a b`, when its
 parameters `a1` and `a2` and its two `int64_t` temporaries differ. Its slow path (`lean_int_big_add`,
@@ -663,8 +663,8 @@ theorem cast_long (signed : Signed) (x : signed.Carrier) :
   · exact ⟨_, fun _ => rfl, fun _ => congrArg (fun w => some (Value.long w)) (int32 x)⟩
 
 /-- **`lean_intN_to_int` on every value.** The Clight1 `lean_int8_to_int`, `lean_int16_to_int` or
-`lean_int32_to_int` of `signed` (`IntArithClight.clight1IntToIntFunction`, lean.h:2394-2397,
-2535-2538, 2675-2678) at `ids` and a local `arg` that is not the parameter, whose
+`lean_int32_to_int` of `signed` (`IntArithClight.clight1IntToIntFunction`, lean.h:2524-2527,
+2665-2668, 2805-2808) at `ids` and a local `arg` that is not the parameter, whose
 `lean_int64_to_int` at `ids.int64ToInt` is `clight1Int64ToIntFunction` over the Clight1 `lean_box`
 of LP64 (`boxIds`, `boxPointer`), returns on the unsigned word of every value `x` the scalar
 object of the `Int` of `x`, at every program with these call targets and every runtime. There is
@@ -718,7 +718,7 @@ theorem computes_intToInt {ids : Identifiers} {headerIds : InlineHeaderClight.Id
 
 open CertiLean.EmitC.OfNatClight (clight1IntOfNatFunction) in
 /-- **`lean_intN_of_nat` on a small `Nat`.** The Clight1 `lean_int8_of_nat` to `lean_isize_of_nat`
-of `kind` (`OfNatClight.clight1IntOfNatFunction`, lean.h:2382, 2523, 2663, 2803, 2945) at `ids`,
+of `kind` (`OfNatClight.clight1IntOfNatFunction`, lean.h:2512, 2653, 2793, 2933, 3075) at `ids`,
 whose `lean_is_scalar` at `ids.isScalar` is the adapted external and whose `lean_unbox` at
 `ids.unbox` is the Clight1 `lean_unbox` of the inline header, returns on the tagged scalar of every
 `n < 2 ^ 63` the word `Contract.OfNat.resultValue kind n` (`n` modulo the width), at every program

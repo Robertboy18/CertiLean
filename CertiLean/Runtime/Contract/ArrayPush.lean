@@ -11,10 +11,10 @@ import CertiLean.Source.Claim.ArrayRep
 /-!
 # The contract of `lean_array_push`
 
-`Array.push` is `lean_array_push` (lean.h:1198), compiled C++ of the runtime, outside `lean.h`,
+`Array.push` is `lean_array_push` (lean.h:1226), compiled C++ of the runtime, outside `lean.h`,
 so this module states what it does as a contract, in the style of `Contract.Entry`. The contract
 covers the branch that writes in place: on an exclusive array (`m_rc = 1`, `lean_is_exclusive`,
-lean.h:759-762) with a free slot (`m_size < m_capacity`), the runtime stores the pushed value in
+lean.h:783-789) with a free slot (`m_size < m_capacity`), the runtime stores the pushed value in
 slot `m_size`, increments `m_size` and returns the array itself. The branches that copy a shared
 array or expand a full one are outside the contract: a call on such an array has no admitted
 result.

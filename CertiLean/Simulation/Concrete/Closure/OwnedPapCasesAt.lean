@@ -85,7 +85,7 @@ state (`CountedClightCallRunAboveTo.of_wellFormed`). For every program, runtime,
 body and last index `after`. -/
 theorem papCallNodeTaggedAt {targets : Name → Option Clight.Function}
     {declaration : LetDecl .impure} {next : Code .impure} {counted : Bool}
-    {owned borrowed : List FVarId} {room : Nat}
+    {owned borrowed : List FVarId}
     {after :
       GeneratedCallee program runtime → (Name → Value) → BlockAllocation → Runtime.State →
         Memory.State → Prop}
@@ -120,16 +120,15 @@ theorem papCallNodeTaggedAt {targets : Name → Option Clight.Function}
           after)
     (calleeBase : callee.baseContext = resolved.context runtimeBoundary)
     (target : GeneratedCallee program runtime) (keep tagged : Param .impure → Bool)
-    {targetRoom : Nat}
+   
     (member : target.declaration ∈ P)
     (paramsNodup : (target.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
     (baseContext_eq : target.baseContext = resolved.context runtimeBoundary)
     (ready :
       ClosureCasesReady certified program runtime projectionIds P primitives functions target paps
-        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] targetRoom
+        ((target.declaration.params.toList.filter keep).map Param.fvarId) []
         ((target.declaration.params.toList.filter tagged).map Param.fvarId) [] target.code
         (after target))
-    (roomFit : targetRoom ≤ room)
     (nextReady :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] next)
@@ -163,7 +162,7 @@ theorem papCallNodeTaggedAt {targets : Name → Option Clight.Function}
       ∀ value, GeneratedValueType value target.declaration.type →
         GeneratedValueType value declaration.type) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-      paps owned borrowed room (.let declaration next)
+      paps owned borrowed (.let declaration next)
       (PointedClosureRelation program runtime callee.directContext) := by
   refine .ownedPapCall call notTail variables ?_ nextReady leaf
   intro code applications resultsObjects codePointers sourceState evaluatedState values result
@@ -178,7 +177,7 @@ theorem papCallNodeTaggedAt {targets : Name → Option Clight.Function}
     CountedClightCallRunAboveTo.of_wellFormed fun wellFormed => ?_⟩
   exact (ClosureOwnedCallsRefineAt.ownedPapCallRunTagged refines refinesAt target keep tagged
     member paramsNodup baseContext_eq ready calleeBase name_eq function_eq parameterTypes fewer
-    roomFit resultType applications resultsObjects codePointers holds fits sourceTyped evaluation
+    resultType applications resultsObjects codePointers holds fits sourceTyped evaluation
     (tags closedTarget typed wellFormed) closed).2
 
 /-- `papCallNodeCases` at the last index `PointedClosureRelation` of the caller's context
@@ -192,7 +191,7 @@ of the arguments from the callee's own run
 callee, body and last index `after`. -/
 theorem papCallNodeCasesAt {cases : Cases .impure} {targets : Name → Option Clight.Function}
     {declaration : LetDecl .impure} {next : Code .impure} {counted : Bool}
-    {owned borrowed : List FVarId} {room : Nat}
+    {owned borrowed : List FVarId}
     {after :
       GeneratedCallee program runtime → (Name → Value) → BlockAllocation → Runtime.State →
         Memory.State → Prop}
@@ -226,16 +225,15 @@ theorem papCallNodeCasesAt {cases : Cases .impure} {targets : Name → Option Cl
             Source.Model.enter Source.Model.leave)
           after)
     (calleeBase : callee.baseContext = resolved.context runtimeBoundary)
-    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool) {targetRoom : Nat}
+    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool)
     (member : target.declaration ∈ P)
     (paramsNodup : (target.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
     (baseContext_eq : target.baseContext = resolved.context runtimeBoundary)
     (ready :
       ClosureCasesReady certified program runtime projectionIds P primitives functions target paps
-        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] targetRoom
+        ((target.declaration.params.toList.filter keep).map Param.fvarId) []
         ((target.declaration.params.toList.filter (discriminantTagged cases.discr)).map
           Param.fvarId) [] target.code (after target))
-    (roomFit : targetRoom ≤ room)
     (nextReady :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] next)
@@ -263,10 +261,10 @@ theorem papCallNodeCasesAt {cases : Cases .impure} {targets : Name → Option Cl
       ∀ value, GeneratedValueType value target.declaration.type →
         GeneratedValueType value declaration.type) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-      paps owned borrowed room (.let declaration next)
+      paps owned borrowed (.let declaration next)
       (PointedClosureRelation program runtime callee.directContext) :=
   papCallNodeTaggedAt refines refinesAt calleeBase target keep (discriminantTagged cases.discr)
-    member paramsNodup baseContext_eq ready roomFit nextReady leaf notPrimitive
+    member paramsNodup baseContext_eq ready nextReady leaf notPrimitive
     (fun closedTarget typed wellFormed =>
       ObjectTagDiscriminant.keptTags_of_closedCall_cases member nodup paramsNodup
         (target.value.trans (congrArg DeclValue.code body_eq))

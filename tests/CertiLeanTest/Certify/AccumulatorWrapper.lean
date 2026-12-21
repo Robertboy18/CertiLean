@@ -14,12 +14,13 @@ import Std.Data.DTreeMap.Internal.Queries
 `Std.DTreeMap.Internal.Impl.Const.getEntryGED` starts the loop `getEntryGE?.go` with the
 accumulator `none`, a scalar, and branches on its result. The loop applies the comparison closure
 and calls itself in tail position with a new or the same accumulator. Certify proves the wrapper on
-the accumulator route (`CaseWrapperRefines.accumulator`, `proveAccumulator`). This file pins the
-premises of its claim beside the forwarded arguments:
-* `ApplicationsKeepCounts`: the closure applications of the loop raise no count;
-* `SelfTailCallsFrom (HeapCountsFit 7)`: the self tail calls of the loop from heaps whose counts
-  have room 7, the largest sum of the increments on a path of one iteration of the loop
-  (`pathIncrements`).
+the accumulator route (`CaseWrapperRefines.accumulator`, `proveAccumulator`). The loop certificate
+tracks ownership at every count, so the claim has no premise on the counts of the closure
+applications or of the loop's self tail calls. The claim the report reads is
+`refines_reached_assumed`, under the assumption `ArgumentsRepresent` at the table of `Impl` in place
+of the premise that the forwarded values are spine values (`AccumulatorWrapperRootsRefines.assumed`),
+and it gives `refines_reached` again (`AccumulatorWrapperRootsRefines.of_assumed`). So the claim
+has no premise, and its one assumption is `ArgumentsRepresent` (`claimText`).
 -/
 
 namespace CertiLean.Tactic.AccumulatorWrapperTests
@@ -30,9 +31,17 @@ open CertiLean.Tactic.WrapperTypedTests (claimText)
 certilean Std.DTreeMap.Internal.Impl.Const.getEntryGED
 
 /--
-info: "#[ParametersSpines on forwarded arguments, ApplicationsKeepCounts, SelfTailCallsFrom (HeapCountsFit 7)] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend The forwarded arguments and retained caller values must be roots of a heap reached by closure and constructor placements."
+info: "#[] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend The forwarded arguments and retained caller values must be roots of a heap reached by closure and constructor placements. | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]"
 -/
 #guard_msgs in
 #eval claimText ``Std.DTreeMap.Internal.Impl.Const.getEntryGED.certified.refines
+
+/-- `getEntryGED.certified.refines_reached_assumed` gives `refines_reached` again. -/
+example : type_of% @Std.DTreeMap.Internal.Impl.Const.getEntryGED.certified.refines_reached := by
+  intro call code
+  intros
+  apply CertiLean.EndToEnd.AccumulatorWrapperRootsRefines.of_assumed
+  apply Std.DTreeMap.Internal.Impl.Const.getEntryGED.certified.refines_reached_assumed
+    (call := call) (code := code) <;> assumption
 
 end CertiLean.Tactic.AccumulatorWrapperTests

@@ -84,7 +84,7 @@ end CertiLean.CompCert.V318.Concrete.Runtime.DecRef
 /-!
 ## `lean_is_exclusive` on the concrete model refines the runtime's count model
 
-`IsSharedHeaderClight` pins the CompCert 3.18 Clight of Lean 4.35's `lean_internal_get_rc`,
+`IsSharedHeaderClight` pins the CompCert 3.18 Clight of Lean 4.37's `lean_internal_get_rc`,
 `lean_is_st` and `lean_is_exclusive`, and `IsExclusiveConcreteExecution.Execution` packages the
 two paths of `lean_is_exclusive`. This module builds that execution on the concrete LP64 model
 (`clightModel` under `function_entry2`) for an object whose `m_rc` field holds `rc`: the body

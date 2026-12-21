@@ -4,6 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.Tactic.Certify.ArrayPersistent.Simulation
 import CertiLean.Simulation.Concrete.Body.OnceCold
 
+/-!
+# Publishing the result of a cold initializer
+
+The memory side of the cold path of a once cell whose initializer returns an object `target`: the
+`.int64` store of `target` at offset 0 of the slot, the walk of `lean_mark_persistent` from it
+(`MarkState.coldWalkOffGlobals`, by `MarkState.runOffGlobals`), then the stores of 1 at offset 0
+and of 0 at offset 4 of the cell (`MarkState.publishOffGlobals`), after which the slot reads
+`target`, `MarkState` holds at the final source state of the source walk and the cell is warm
+(`OnceStatics.Warm`, by `OnceStatics.warm_of_cold`). Besides `MarkState` before the stores, the
+source walk (`MarkPersistent`) and the relation of `target` to an object value, the premises are
+writable access to the three words, distinct reserved slot and cell blocks and no counted object
+at a global (`OffGlobals`); stores to reserved blocks keep `MarkState` (`MarkState.storeReserved`).
+`MarkState.coldWalk` and `MarkState.publish` are the forms where every global block is reserved.
+-/
+
 namespace CertiLean.Tactic.Certify.ArrayCall
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
@@ -30,7 +45,7 @@ theorem MarkState.storeReserved {ids : ProjectionHeaderClight.Identifiers}
     fun a o lk nz => (h.kinds a o lk nz).ofAgreesAt (agrees a o lk)⟩
 
 /-- Store the result of a cold initializer in its reserved slot, then mark its
-reachable objects. The walk preserves every global, including the slot, and
+reachable objects. The walk preserves every reserved block, including the slot, and
 the final state has the same count budget for subsequent calls. -/
 theorem MarkState.coldWalkOffGlobals {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {input : Clight.ProgramInput}

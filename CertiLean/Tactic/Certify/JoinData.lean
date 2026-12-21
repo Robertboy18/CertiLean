@@ -19,7 +19,7 @@ inline header, which only the profile `BodyProfile.header` of that header has.
   point, has a projection or unbox `let` (`hasDataLet`, or the `let`s of another test), only the
   nodes of the join route with call `let`s (`JoinedModule.joinNodes`), and the parameters of the
   callee route;
-  `certifyRecordedCostingWith` evaluates a candidate that the selection under `Config.lp64`
+  `certifyRecordedCostingWithRoots` evaluates a candidate that the selection under `Config.lp64`
   rejects under `Config.lp64InlineClosure`, and the selection (`selectBody` with `joinData`) takes
   it for the join route with call `let`s with `Closing.joinCallsBodyCheck` at `data`;
 * `programE`, `profileE`, `checkE`, `claim` and `claimDoc`: the program

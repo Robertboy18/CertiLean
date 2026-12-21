@@ -17,7 +17,7 @@ heap and binds a tagged value, so the fact at the reuse switch holds with `y` ow
 * `TaggedBoxFacts`: the facts of the runtime, its header and the primitives that the box needs.
 * `TaggedBoxFacts.nonempty_of_build`: they hold at the specialized-boxing extension of every
   runtime, at every built runtime header and at the concrete boxes of every primitives.
-* `LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursive`: such a box extends a counted
+* `LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith`: such a box extends a counted
   simulation of the code after it at `ResetReuseEntryHeldCells` of `y :: held` and a fact that
   local writes keep to one of the `let` at `ResetReuseEntryHeldCells` of `held` and that fact.
 
@@ -227,34 +227,6 @@ theorem LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith
           | exact absurd tagged (by decide)
           | rfl)
     nextRecursive
-
-/--
-**A tagged box before the reuse switch of a reset block, keeping a fact.** A `let y := box x` at a
-type of `taggedBoxType?` (`UInt8`, `UInt16`, `UInt32`) extends a counted simulation of its
-continuation `next` from `headroom` at `ResetReuseEntryHeldCells` of the owned locals `y :: held`
-and a fact `keep` to one of the `let` from `headroom` at `ResetReuseEntryHeldCells` of `held` and
-`keep`, under the premises of `LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith`
-other than those on `extra`. It is that theorem at the premise `True`.
--/
-theorem LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursive
-    (nextRecursive :
-      CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-        sourceJoins sourceResult resultRelation headroom
-        (fun state => ResetReuseEntryHeldCells directContext frame (declaration.fvarId :: held)
-          masked indices size token flag cells state ∧ keep state) next root clightTail) :
-    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation headroom
-      (fun state => ResetReuseEntryHeldCells directContext frame held masked indices size token
-        flag cells state ∧ keep state)
-      (.let declaration next) root clightTail :=
-  LocatedRecursiveWith.withTrue_iff.mp
-    (LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith (certified := certified)
-      includes scalarBoxHeader checkedProgramInput functionNames boxingRefinement littleEndian
-      valueShape tagged fresh maskedFresh tokenFresh flagFresh guardedFresh keepWrite room
-      (extra := fun _ _ _ => True) (fun _ _ _ _ => trivial)
-      (LocatedRecursiveWith.withTrue_iff.mpr nextRecursive))
 
 end HeldTaggedBox
 

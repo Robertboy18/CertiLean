@@ -5,6 +5,18 @@ Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.ClosureForward
 
+/-! # Checked forwarding sites
+
+`ForwardingSite` states `ScalarWrapperRefines` for a wrapper and a member for every closure
+application relation, code map that sends the wrapper's partially applied functions to their
+blocks, ownership policy, spine list, room and closure flag at which the member has a
+`ModuleEntryClosureSpinesRefinesTo` claim. `Closing.Input.LineCalleeReady.forwardingSite` proves it
+for a wrapper body made of a scalar prefix, a call of the member and a suffix with
+`NoFurtherCalls`, from the line checks of the wrapper, `CalleeBodyReady` for every closure
+application relation, a program whose input is the wrapper's certified program (`checked`), and
+the member's lookup, code, extern-name check and C arity.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean Lean.Compiler.LCNF

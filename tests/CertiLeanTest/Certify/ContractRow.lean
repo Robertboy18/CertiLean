@@ -22,7 +22,8 @@ import CertiLean.Runtime.Contract.ByteArrayPush
   `lean_array_uget_borrowed`, `lean_array_uset`, `lean_string_utf8_next`, `lean_string_utf8_prev`,
   `lean_mk_array`, `lean_string_get_byte_fast`, `lean_string_utf8_get_fast`,
   `lean_array_get_borrowed`, `lean_string_utf8_next_fast`, `lean_string_utf8_at_end`,
-  `lean_string_length`, `lean_array_pop`, `lean_array_fswap`, `lean_array_swap` and
+  `lean_string_length`, `lean_array_pop`, `lean_array_fswap`, `lean_array_swap`,
+  `lean_string_memcmp`, `lean_string_memcmp_lt`, `lean_string_memcmp_compare` and
   `lean_thunk_get_own`, and the rows of one function
   give its entry alone; with the rows of
   `lean_array_fget` and `lean_array_uget` (the owned reads, which `arrayEntries` does not read),
@@ -66,7 +67,9 @@ example : arrayEntries =
       Contract.arrayUsizeEntry, Contract.stringAtEndEntry, Contract.stringDecEqEntry,
       Contract.stringDecodeCharEntry, Contract.stringExtractFastEntry,
       Contract.stringExtractRawEntry, Contract.stringGetByteEntry, Contract.stringLengthEntry,
-      Contract.stringNextFastEntry, Contract.stringUtf8ByteSizeEntry, Contract.stringUtf8GetEntry,
+      Contract.stringMemcmpCompareEntry, Contract.stringMemcmpEqEntry,
+      Contract.stringMemcmpLtEntry, Contract.stringNextFastEntry,
+      Contract.stringUtf8ByteSizeEntry, Contract.stringUtf8GetEntry,
       Contract.stringUtf8NextEntry, Contract.stringUtf8PrevEntry, Contract.thunkGetEntry] :=
     rfl
 
@@ -127,6 +130,18 @@ example : contract_rows% [Array.pop] = [Contract.arrayPopEntry] := rfl
 
 example : contract_rows% [Array.swap] = [Contract.arraySwapEntry] := rfl
 
+example : contract_rows% [String.Slice.Pattern.Internal.memcmpStr] =
+    [Contract.stringMemcmpEqEntry] :=
+  rfl
+
+example : contract_rows% [String.Slice.Pattern.Internal.memcmpStrLt] =
+    [Contract.stringMemcmpLtEntry] :=
+  rfl
+
+example : contract_rows% [String.Slice.Pattern.Internal.memcmpStrCompare] =
+    [Contract.stringMemcmpCompareEntry] :=
+  rfl
+
 example : contract_rows% [ByteArray.size] = [Contract.byteArraySizeEntry] := rfl
 
 example : contract_rows% [ByteArray.get] = [Contract.byteArrayFgetEntry] := rfl
@@ -154,7 +169,9 @@ example : contract_rows% = Contract.IntArith.family.entries ++
           Contract.stringDecEqEntry, Contract.stringDecodeCharEntry, Contract.stringEqColdEntry,
           Contract.stringExtractFastEntry,
           Contract.stringExtractRawEntry, Contract.stringGetByteEntry, Contract.stringLengthEntry,
-          Contract.stringNextFastEntry, Contract.stringUtf8ByteSizeEntry,
+          Contract.stringMemcmpCompareEntry, Contract.stringMemcmpEqEntry,
+          Contract.stringMemcmpLtEntry, Contract.stringNextFastEntry,
+          Contract.stringUtf8ByteSizeEntry,
           Contract.stringUtf8GetEntry, Contract.stringUtf8NextEntry, Contract.stringUtf8PrevEntry,
           Contract.thunkGetEntry, Contract.unboxEntry]))) :=
   rfl
@@ -243,10 +260,10 @@ info: lean_string_utf8_extract_fast
 stringExtractFast_allocates [String.extract] []
 ---
 info: lean_string_utf8_extract
-stringExtractFast_allocates [String.Pos.Raw.extract] []
+stringExtractFast_allocates [String.Pos.Raw.extract, String.Internal.extract] []
 ---
 info: lean_string_get_byte_fast
-stringRead_model [String.getUTF8Byte] []
+stringRead_model [String.getUTF8Byte, String.Internal.getUTF8Byte] []
 ---
 info: lean_string_utf8_get_fast
 stringRead_model [String.decodeChar, String.Pos.Raw.get'] []
@@ -255,13 +272,13 @@ info: lean_string_utf8_next_fast
 stringRead_model [String.Pos.next, String.Pos.Raw.next'] []
 ---
 info: lean_string_utf8_at_end
-stringRead_model [String.Pos.Raw.atEnd] []
+stringRead_model [String.Pos.Raw.atEnd, String.Internal.atEnd] []
 ---
 info: lean_string_utf8_byte_size
 stringWord_model [String.utf8ByteSize] []
 ---
 info: lean_string_length
-stringWord_model [String.length] []
+stringWord_model [String.length, String.Internal.length] []
 ---
 info: lean_string_eq_cold
 stringEqCold_model [] []
@@ -270,10 +287,19 @@ info: lean_string_dec_eq
 stringDecEq_model [String.decEq] []
 ---
 info: lean_string_utf8_get
-stringRead_model [String.Pos.Raw.get] []
+stringRead_model [String.Pos.Raw.get, String.Internal.get] []
+---
+info: lean_string_memcmp
+stringMemcmp_model [String.Slice.Pattern.Internal.memcmpStr] []
+---
+info: lean_string_memcmp_lt
+stringMemcmp_model [String.Slice.Pattern.Internal.memcmpStrLt] []
+---
+info: lean_string_memcmp_compare
+stringMemcmp_model [String.Slice.Pattern.Internal.memcmpStrCompare] []
 ---
 info: lean_string_utf8_next
-stringRead_model [String.Pos.Raw.next] []
+stringRead_model [String.Pos.Raw.next, String.Internal.next] []
 ---
 info: lean_string_utf8_prev
 stringRead_model [String.Pos.Raw.prev] []

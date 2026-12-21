@@ -7,6 +7,28 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Inline.ObjectTagDefinitions
 import CertiLean.Runtime.Header.Inline.OriginalScalarEval
 
+/-!
+# The Clight1 `lean_unbox` and `lean_obj_tag` on an immediate
+
+Runs of the Clight1 bodies of `ObjectTagDefinitions` on the tagged word `2 * payload + 1` of a
+payload `payload < 2 ^ 63`, the word that `lean_box(payload)` produces on LP64:
+
+* `IsScalarRuntimeLayer.unbox_taggedWord` and `shift_taggedWord`: the unsigned right shift by one,
+  as a word operation and as the CompCert 3.18 Clight `>>` on `unsigned long`, gives `payload`;
+* `IsScalarRuntimeLayer.cast_payload_uint32`: for every `payload`, the cast of the word `payload`
+  from `unsigned long` to `unsigned` gives `UInt32.ofNat payload`, its low 32 bits;
+* `Clight1Execution.ObjectTag.unbox_tagged_steps`: the call of the Clight1 `lean_unbox` returns
+  `payload` in two silent steps;
+* `Clight1Execution.ObjectTag.objectTag_tagged_steps`: in a program whose definitions have distinct
+  names and contain the internal `lean_is_scalar` of the unmodified header and the Clight1
+  `lean_unbox`, the call of the Clight1 `lean_obj_tag` returns `UInt32.ofNat payload` in 19 silent
+  steps, through the scalar branch; it also assumes that the parameter differs from the three
+  temporaries and from the names of the two callees.
+
+Both runs hold for every runtime interface and continuation and keep every existing block.
+Heap objects, and so `lean_ptr_tag`, are not covered.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer
 
 open CertiLean.CompCert.V318
@@ -51,7 +73,8 @@ theorem shift_taggedWord
     rfl
   rw [step, unbox_taggedWord payload payload_lt]
 
-/-- The `size_t` to `unsigned` return cast of `lean_obj_tag` keeps the payload. -/
+/-- The `size_t` to `unsigned` return cast of `lean_obj_tag` keeps the low 32 bits of the
+payload, `UInt32.ofNat payload`. -/
 theorem cast_payload_uint32
     (program : CheckedProgram)
     (runtime : Runtime.Interface)

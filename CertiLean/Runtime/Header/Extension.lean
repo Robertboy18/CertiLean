@@ -6,6 +6,21 @@ Authors: Robert Joseph George
 
 import CertiLean.Runtime.Header.Clight1
 
+/-!
+# Header boundary certificates under definition inclusion
+
+A boundary certificate states that the definitions of a header boundary contain given runtime
+functions, as internal Clight bodies or as external declarations of a given ABI. Such a certificate
+only uses membership, so it carries over to every header whose definitions include those of the
+original one:
+
+* `RuntimeHeaderClight.ExternalBoundaryCertificate.mono`: the certificate of one external
+  declaration;
+* `Clight1.LiteralRuntimeHeader.BoundaryCertificate.mono`: the certificate of the Clight1 literal
+  helpers, with the internal `lean_box`, `lean_usize_to_nat` and `lean_unsigned_to_nat` and the
+  external `lean_cstr_to_nat`, `lean_mk_string_unchecked` and `lean_big_usize_to_nat`.
+-/
+
 namespace CertiLean.EmitC
 
 /-- An external declaration keeps its identifier and ABI when all base definitions are retained. -/

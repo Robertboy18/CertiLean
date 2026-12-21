@@ -215,6 +215,45 @@ def storedClosedCode? (source : Environment) (c : Name) : Option (Compiler.LCNF.
   guard stored.params.isEmpty
   return code
 
+/-- The constants of the module of the mono-phase declaration `decl` (in `source`) with no
+parameter that `decl` reads (`codeReferences`) and that the environment `env` has not compiled:
+without a local impure declaration, not `@[extern]`, not a closed term, and with a body that
+`source` stores (`storedClosedCode?`), without repetition. Lean finds that a closed term which
+reads such a constant is a simple ground value (`Lean.Compiler.LCNF.isSimpleGroundDecl`, which no
+module stores) only when the constant was compiled before it in the same environment, that is, in
+the module of `decl`, so `linkCalleesWith` links them first; a constant of a third module is never
+compiled before a reader in its module, and is not among them. -/
+def uncompiledConstants (env source : Environment) (decl : Compiler.LCNF.Decl .pure) :
+    Array Name :=
+  match decl.value, source.getModuleIdxFor? decl.name with
+  | .code code, some module =>
+      (codeReferences code).foldl (init := #[]) fun names name =>
+        if name == decl.name || names.contains name || isExtern env name ||
+            isClosedTermName env name || source.getModuleIdxFor? name != some module ||
+            ((Compiler.LCNF.impureExt.getState env).find? name).isSome ||
+            (storedClosedCode? source name).isNone then names
+        else names.push name
+  | _, _ => #[]
+
+/-- A declaration of `link` that is a simple ground value in the environment `env`
+(`Lean.Compiler.LCNF.isSimpleGroundDecl`) and whose IR reads a simple ground value of a module other
+than its own (in `source`; `module` for a declaration of no module), or one of no module that is
+not in `link`, with that value. Lean's simple ground values are not stored with a module, so in its
+own module such a declaration reads a value that is not static there, and is itself a once cell
+that the module's initializer sets. -/
+def foreignGround? (env source : Environment) (module : Option ModuleIdx) (link : Linked) :
+    Option (Name × Name) :=
+  link.declarations.findSome? fun n => do
+    guard (Compiler.LCNF.isSimpleGroundDecl env n)
+    let some (.fdecl (body := body) ..) := IR.findEnvDecl env n | none
+    let own := source.getModuleIdxFor? n <|> module
+    let c ← (irConstants body).find? fun c =>
+      Compiler.LCNF.isSimpleGroundDecl env c &&
+        match source.getModuleIdxFor? c with
+        | some m => own != some m
+        | none => !link.declarations.contains c
+    return (n, c)
+
 /-- Adds to the closed-term cache of the environment (`Lean.cacheClosedTermName`) the closed terms
 that the compiled function `g` reads (`storedClosedTerms`) and that the current environment can
 call (`callable`), under the expressions of their stored mono-phase declarations
@@ -326,7 +365,12 @@ signature of `g` that the module of `f` stores. `g` is linked only when
 * every mono-phase declaration that the compilation adds is equal to the one that its own module
   stores (so the compilation adds no declaration that the module of `g` does not have), and
 * the compilation adds the impure LCNF declaration of `g`, whose signature is equal to the impure
-  signature that the module of `g` stores (`Lean.Compiler.LCNF.impureSigExt`).
+  signature that the module of `g` stores (`Lean.Compiler.LCNF.impureSigExt`), and
+* no declaration of the link (`g`, the closed terms linked with it and those that its
+  compilation extracts) is a simple ground value that reads one of a module other than its own
+  (`foreignGround?`): Lean compiles such a declaration in its own module as a once cell that the
+  module's initializer sets. As every link is checked, a linked declaration is a static value
+  here only when it is one in its module's C.
 
 With `source?`, the stored declarations and signatures are read in that environment instead of
 the current one: a module of the module system exports the mono-phase declaration of a function
@@ -356,11 +400,18 @@ def linkCalleeWith (hasHeader : Name → CoreM Bool) (g : Name)
         return .error s!"the closed term {c} that {g} reads is not linked: {reason}"
   match ← linkStoredWith hasHeader g source closedTerms with
   | .ok link =>
-    return .ok { link with
+    let link := { link with
       declarations := closed.foldr (·.declarations ++ ·) link.declarations
       ir := closed.foldr (·.ir ++ ·) link.ir
       closedTerms := closed.foldr (·.closedTerms ++ ·) link.closedTerms
       caches := (closedTermCacheExt.getState env0, link.caches.2) }
+    -- A declaration is static here only when it is static in its module's C: refuse one that is
+    -- static here by reading another module's static value. The converse is not checked.
+    if let some (n, c) := foreignGround? (← getEnv) source (source.getModuleIdxFor? g) link then
+      setEnv env0
+      return .error s!"{n} would be a static value here, reading the static value {c} of \
+        another module, but in its own module it is a once cell that the initializer sets"
+    return .ok link
   | .error reason =>
     setEnv env0
     return .error reason
@@ -370,7 +421,14 @@ directly or through the functions linked before it (`otherModuleCallees`), tryin
 functions, with the stored declarations of `source?` (`linkCallee`): the functions linked, in the
 order of linking, and the functions not linked, each with the reason. Before a function, the
 functions that its stored declaration refers to and that the environment does not resolve
-(`unresolvedReferences`) are linked, when `source?` stores them. -/
+(`unresolvedReferences`) are linked, when `source?` stores them. With `closedTerms`, so are the
+constants of its own module that it reads and that the environment has not compiled
+(`uncompiledConstants`), in the order in which its module compiled them before it, so that a
+closed term which reads one is a static value when it is one in that module. A constant of a
+third module is not linked ahead of it, and a function or constant whose link (with its closed
+terms) has a declaration that would be a static value only here is not linked (`linkCalleeWith`,
+`foreignGround?`). A constant linked ahead that is not linked is reported only when the root
+calls it. -/
 def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat := 64)
     (source? : Option Environment := none)
     (closedTerms : Bool := false) :
@@ -379,28 +437,39 @@ def linkCalleesWith (hasHeader : Name → CoreM Bool) (root : Name) (limit : Nat
   let mut unlinked : Array (Name × String) := #[]
   -- A failed link restores the environment. Only a successful compilation can
   -- change the reachable signatures or their order.
+  -- The constants linked ahead of their readers that were not linked.
+  let mut ahead : Array Name := #[]
   let mut callees ← otherModuleCallees #[root]
   for _ in [0:limit] do
     let some callee := callees.find? fun g => !unlinked.any (·.1 == g)
       | break
     -- A function of another module that the stored declaration of `callee` refers to and that the
-    -- environment does not resolve is linked first, following such references (at most `limit`).
+    -- environment does not resolve is linked first, following such references (at most `limit`),
+    -- and with `closedTerms` so is a constant of another module that it reads.
     let mut g := callee
+    let mut constant := false
     for _ in [0:limit] do
       let env ← getEnv
       let source := source?.getD env
       let some stored := Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt
           (compiledOf source g) | break
-      let some next := (unresolvedReferences env stored).find? fun name =>
+      if let some next := (unresolvedReferences env stored).find? (fun name =>
           !unlinked.any (·.1 == name) &&
-            (Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt name).isSome
-        | break
-      g := next
+            (Compiler.LCNF.getDeclCore? source Compiler.LCNF.monoExt name).isSome) then
+        g := next
+        constant := false
+      else if let some next := (if closedTerms then uncompiledConstants env source stored
+          else #[]).find? (fun name => !unlinked.any (·.1 == name) && !ahead.contains name) then
+        g := next
+        constant := true
+      else break
     match ← linkCalleeWith hasHeader g source? closedTerms with
     | .ok link =>
       linked := linked.push link
       callees ← otherModuleCallees #[root]
-    | .error reason => unlinked := unlinked.push (g, reason)
+    | .error reason =>
+      if constant && !callees.contains g then ahead := ahead.push g
+      else unlinked := unlinked.push (g, reason)
   for g in callees do
     unless unlinked.any (·.1 == g) do
       unlinked := unlinked.push (g, s!"the root calls more than {limit} functions of other modules")

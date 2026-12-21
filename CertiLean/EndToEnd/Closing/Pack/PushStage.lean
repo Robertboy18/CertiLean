@@ -21,8 +21,9 @@ open Contract
 open CertiLean.Source.Claim
 
 /-- The stage takes arbitrary published roots. It returns the exact source state, the
-new array image and the memory frame needed to use earlier cells. A caller can read
-the new cell directly, feed it to another push, or use it as a constructor field. -/
+new array image, the images of the earlier arrays and the memory frame needed to use earlier
+cells. A caller can read the new cell directly, feed it or an earlier array to another push, or
+use it as a constructor field. -/
 def PushStage (input init : Input) (read : input.ObjectColdRead)
     (table : PersistentPush.Table init.program)
     (item array : Name) : Prop :=
@@ -45,7 +46,8 @@ def PushStage (input init : Input) (read : input.ObjectColdRead)
             allocation next state final ∧
           (OnceStatics.mk [(read.name, read.slot, read.cell)] fun _ => .heap state.next).Warm
             input.program.input reserved next released ∧
-          Image next final released state.next (expandedCapacity cap) (vs ++ [value item])
+          Image next final released state.next (expandedCapacity cap) (vs ++ [value item]) ∧
+          ∀ b c us, Image allocation state memory b c us → Image next final released b c us
 
 /-- Derive the stage from kernel checks of both table reads, the generated call
 and the source builder, at the actual initializer named by the once cell. -/
@@ -86,7 +88,7 @@ theorem PushStage.of_checked (input : Input) (read : input.ObjectColdRead) (init
   rw [← same] at hs hc warm kept ⊢
   intro caller locals temps k dst
   obtain ⟨target, later, next, traces, stored, walked, published, released, steps, ext,
-    frame, store, walk, pub, release, loaded, rel, budget, zero, hot, after⟩ :=
+    frame, store, walk, pub, release, loaded, rel, budget, zero, hot, after, earlier⟩ :=
     ok.publish (includesOf_arrayPushCopy (dispatcher init.program) ghost)
       builder other₁ other₂ first second warm typed read.name image relation counts valid
       (fun id b sym => kept.valid b ⟨id, sym⟩) all object live fits sr cr hs hc distinct
@@ -94,17 +96,12 @@ theorem PushStage.of_checked (input : Input) (read : input.ObjectColdRead) (init
       caller locals temps k dst
   rw [function] at steps
   have effect := Effect.of_stores store walk pub release
-  have saved : ∀ b o, s.heap b = some o → (marked s cap vs (value item)).heap b = some o := by
-    intro b o found
-    have ne := Nat.ne_of_lt (relation.sourceWellFormed.heapBelowNext b o found)
-    simp only [marked, CertiLean.Runtime.State.replaceObject,
-      CertiLean.Runtime.Heap.insert_other _ _ _ _ ne,
-      pushed, CertiLean.Runtime.State.allocate_preserves_lookup _ _ _ ne]
-    exact found
+  have saved : ∀ b o, s.heap b = some o → (marked s cap vs (value item)).heap b = some o :=
+    fun _ _ found => markedLookup relation.sourceWellFormed.heapBelowNext found
   refine ⟨target, later, traces, released, steps, ⟨slot, cell, stored, walked, published,
     hs, hc, store, walk, pub, release, loaded⟩, next, rel, budget, ?_, zero,
     effect.transition hs hc kept ext frame saved
-      (steps.preservesReadOnlyBlocks (pushRuntime_keeps init.program ghost)), hot, after⟩
+      (steps.preservesReadOnlyBlocks (pushRuntime_keeps init.program ghost)), hot, after, earlier⟩
   intro b rb
   unfold Memory.State.validBlock
   rw [effect.frontier]

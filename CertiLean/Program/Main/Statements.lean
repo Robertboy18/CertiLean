@@ -36,9 +36,13 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC
 open CertiLean.EmitC.InitializationHeaderClight (objectPointerType)
 
+/-- The first statement of generated `main`: the automatic declaration `lean_object* res;`, with no
+initializer. -/
 def resultDeclaration : Surface.Statement :=
   .declare .automatic EntryPointClight.objectPointer "res" none
 
+/-- The statement `argv = lean_setup_args(argc, argv);` of generated `main`, for the given
+signedness of `char`. -/
 def setupArguments
     (signedness : Clight.Signedness) :
     Surface.Statement :=
@@ -48,6 +52,9 @@ def setupArguments
       [EntryPointClight.argcValue,
         EntryPointClight.argvValue signedness]
 
+/-- The statement `res = initializer(1);` of generated `main`: the call of the module initializer
+`program.initializationFunction` (`EntryPointClight.moduleInitializationCall`), assigned to
+`res`. -/
 def initializeModule
     (program : EntryPointClight.Program) :
     Surface.Statement :=
@@ -55,14 +62,18 @@ def initializeModule
     EntryPointClight.moduleInitializationCall
       program.initializationFunction
 
+/-- The statement `lean_io_mark_end_initialization();` of generated `main`. -/
 def markEndInitialization : Surface.Statement :=
   .expression <|
     Direct.runtimeCall "lean_io_mark_end_initialization" .void []
 
+/-- The condition `lean_io_result_is_ok(res)` of generated `main`, of type `bool`. -/
 def resultIsOk : Surface.Expr :=
   Direct.runtimeCall "lean_io_result_is_ok" .bool
     [EntryPointClight.resultValue]
 
+/-- The address `&run_main` of the function `run_main` (of type `EntryPointClight.runMainType`), for
+the given signedness of `char`. -/
 def runMainPointer
     (signedness : Clight.Signedness) :
     Surface.Expr :=
@@ -71,6 +82,9 @@ def runMainPointer
       (EntryPointClight.runMainType signedness))
     (.pointer (EntryPointClight.runMainType signedness))
 
+/-- The statement of generated `main` that runs the program after a successful initialization: when
+`lean_io_result_is_ok(res)`, it calls `lean_dec_ref(res)` and `lean_init_task_manager()` and assigns
+`lean_run_main(&run_main, argc, argv)` to `res`; otherwise it does nothing (`skip`). -/
 def runAfterInitialization
     (signedness : Clight.Signedness) :
     Surface.Statement :=
@@ -91,10 +105,13 @@ def runAfterInitialization
     ])
     .skip
 
+/-- The statement `lean_finalize_task_manager();` of generated `main`. -/
 def finalizeTaskManager : Surface.Statement :=
   .expression <|
     Direct.runtimeCall "lean_finalize_task_manager" .void []
 
+/-- The exit code of generated `main` on success: `lean_unbox_uint32(lean_io_result_get_value(res))`
+when `program.hasExitCode`, and `0` otherwise. -/
 def successfulReturn
     (program : EntryPointClight.Program) :
     Surface.Expr :=
@@ -107,6 +124,9 @@ def successfulReturn
   else
     EntryPointClight.integer 0
 
+/-- The last statement of generated `main`: when `lean_io_result_is_ok(res)`, it declares `int ret`
+with the value `successfulReturn program`, calls `lean_dec_ref(res)` and returns `ret`; otherwise it
+calls `lean_io_result_show_error(res)` and `lean_dec_ref(res)` and returns `1`. -/
 def returnResult
     (program : EntryPointClight.Program) :
     Surface.Statement :=
@@ -130,6 +150,9 @@ def returnResult
       .return <| some <| EntryPointClight.integer 1
     ])
 
+/-- The seven statements of the body of generated `main`, in order: `resultDeclaration`,
+`setupArguments`, `initializeModule`, `markEndInitialization`, `runAfterInitialization`,
+`finalizeTaskManager` and `returnResult`. -/
 def sourceBody
     (program : EntryPointClight.Program)
     (signedness : Clight.Signedness) :
@@ -156,8 +179,8 @@ theorem sourceBody_eq_mainDefinition
   rfl
 
 /--
-A proof-relevant lowering chain records every intermediate lowering state and
-the exact Clight statement produced from each Surface-C statement.
+A lowering chain records every intermediate lowering state and the exact
+Clight statement produced from each Surface-C statement.
 -/
 inductive StatementChain
     (context : ToClight.Context) :
@@ -182,6 +205,8 @@ inductive StatementChain
       StatementChain context initialState
         (source :: sources) (target :: targets) finalState
 
+/-- A successful `ToClight.lowerStatements` of a list of Surface-C statements gives its
+`StatementChain`. -/
 theorem StatementChain.ofLowering
     {context : ToClight.Context} :
     ∀ {sources : List Surface.Statement}
@@ -200,6 +225,8 @@ theorem StatementChain.ofLowering
       obtain ⟨rfl, rfl⟩ := lowering
       exact .cons htarget (StatementChain.ofLowering htail)
 
+/-- A `StatementChain` gives the successful `ToClight.lowerStatements` of its statements, the
+converse of `StatementChain.ofLowering`. -/
 theorem StatementChain.lowering
     {context : ToClight.Context} :
     ∀ {initialState finalState : ToClight.State}
@@ -276,6 +303,7 @@ def BodyLowering
         returnResult
       ]
 
+/-- A `StatementChain` of `sourceBody` gives its seven links (`BodyLowering`). -/
 theorem BodyLowering.ofChain
     {context : ToClight.Context}
     {program : EntryPointClight.Program}
@@ -324,6 +352,7 @@ theorem BodyLowering.ofChain
                                     returnResultLowering,
                                     rfl⟩
 
+/-- The Clight type `char **` of `argv`, for the given signedness of `char`. -/
 def argumentVectorType
     (signedness : Clight.Signedness) :
     Clight.CType :=
@@ -352,6 +381,9 @@ def ResultDeclarationLowering
         kind := .variable
       }
 
+/-- Every successful lowering of `resultDeclaration` is a `ResultDeclarationLowering`: `res` has an
+identifier, the statement is `skip`, and the final state binds `res` as a variable of the
+object-pointer type. -/
 theorem ResultDeclarationLowering.ofLowering
     {context : ToClight.Context}
     {initialState finalState : ToClight.State}
@@ -422,14 +454,19 @@ def EntryBindings
         kind := .variable
       }
 
+/-- The Clight variable `argc` at the identifier `identifier`, of type `int`. -/
 def argcExpression (identifier : Clight.Ident) : Clight.Expr :=
   .variable identifier EntryAdapter.signedIntType
 
+/-- The Clight variable `argv` at the identifier `identifier`, of type `char **`
+(`argumentVectorType`). -/
 def argvExpression
     (signedness : Clight.Signedness)
     (identifier : Clight.Ident) : Clight.Expr :=
   .variable identifier (argumentVectorType signedness)
 
+/-- The Clight function type `char **(int, char **)` of `lean_setup_args`, with the default calling
+convention. -/
 def setupArgumentsFunctionType
     (signedness : Clight.Signedness) : Clight.CType :=
   .function
@@ -437,6 +474,8 @@ def setupArgumentsFunctionType
     (argumentVectorType signedness)
     Clight.defaultCallingConvention
 
+/-- The global `identifier` as a callee of type `setupArgumentsFunctionType`, the callee
+`lean_setup_args`. -/
 def setupArgumentsFunction
     (signedness : Clight.Signedness)
     (identifier : Clight.Ident) : Clight.Expr :=
@@ -532,6 +571,9 @@ theorem lowerIntegerOneArgument_ofLowering
       cases lowering
       exact ⟨rfl, rfl, rfl⟩
 
+/-- When the initial state has the bindings `EntryBindings` of `argc`, `argv` and `res`, every
+successful lowering of `setupArguments` is a `SetupArgumentsLowering`: the call of `lean_setup_args`
+on `argc` and `argv` into a fresh temporary, then the assignment of that temporary to `argv`. -/
 theorem SetupArgumentsLowering.ofLowering
     {context : ToClight.Context}
     {signedness : Clight.Signedness}
@@ -587,13 +629,18 @@ theorem SetupArgumentsLowering.ofLowering
     resultTemporary, argcIdentifier_eq, argvIdentifier_eq,
     hfunctionIdentifier, hresultTemporary, rfl⟩
 
+/-- The Clight type of a prototyped function with no parameter and the result type `void`, with the
+default calling convention. -/
 def voidNoArgumentFunctionType : Clight.CType :=
   .function [] .void Clight.defaultCallingConvention
 
+/-- The global `identifier` as a callee of type `voidNoArgumentFunctionType`. -/
 def voidNoArgumentFunction
     (identifier : Clight.Ident) : Clight.Expr :=
   .variable identifier voidNoArgumentFunctionType
 
+/-- The Surface-C runtime function `name` with no parameter and the result type `void`
+(`Direct.runtimeFunction`). -/
 def voidNoArgumentSurfaceFunction
     (name : String) : Surface.Expr :=
   Direct.runtimeFunction name .void []
@@ -615,6 +662,9 @@ def VoidNoArgumentCallLowering
         (.call none
           (voidNoArgumentFunction functionIdentifier) [])
 
+/-- Every successful lowering of the statement `name();`, a call of the no-argument void runtime
+function `name`, is a `VoidNoArgumentCallLowering`: the call of the identifier of `name` at
+`voidNoArgumentFunctionType` after a `skip`, with the state unchanged. -/
 theorem VoidNoArgumentCallLowering.ofLowering
     {context : ToClight.Context}
     {name : String}
@@ -710,22 +760,27 @@ theorem UnprototypedVoidCallLowering.ofLowering
   obtain ⟨rfl, rfl⟩ := lowering
   exact ⟨functionIdentifier, hfunctionIdentifier, rfl, rfl⟩
 
+/-- The Clight variable `res` at the identifier `identifier`, of the object-pointer type. -/
 def resultExpression
     (context : ToClight.Context)
     (identifier : Clight.Ident) : Clight.Expr :=
   .variable identifier (objectPointerType context)
 
+/-- The Clight function type `lean_object *(uint8_t)` of a module initializer, with the default
+calling convention. -/
 def initializationFunctionType
     (context : ToClight.Context) : Clight.CType :=
   .function [ScalarClight.uint8Type]
     (objectPointerType context)
     Clight.defaultCallingConvention
 
+/-- The global `identifier` as a callee of type `initializationFunctionType`. -/
 def initializationFunction
     (context : ToClight.Context)
     (identifier : Clight.Ident) : Clight.Expr :=
   .variable identifier (initializationFunctionType context)
 
+/-- The Surface-C arguments of the module-initializer call: the integer literal `1`. -/
 def initializationSurfaceArguments : List Surface.Expr :=
   [EntryPointClight.integer 1]
 
@@ -757,6 +812,9 @@ def InitializeModuleLowering
           (.tempVariable resultTemporary
             (objectPointerType context)))
 
+/-- When `res` has the identifier `resultIdentifier` and the initial state binds it as a variable of
+the object-pointer type, every successful lowering of the statement `res = name(1);` is an
+`InitializeModuleLowering`. -/
 theorem InitializeModuleLowering.ofLowering
     {context : ToClight.Context}
     {name : String}
@@ -815,6 +873,8 @@ theorem InitializeModuleLowering.ofLowering
   rw [setup_eq, values_eq]
   rfl
 
+/-- A successful `ToClight.addParameter` of a parameter with the name `name` gives the identifier of
+`name` and the lowering of the parameter type, and its result is that pair. -/
 theorem addParameter_decompose
     {context : ToClight.Context}
     {parameter : Surface.Parameter}
@@ -834,6 +894,8 @@ theorem addParameter_decompose
     with identifier clightType _
   exact ⟨identifier, clightType, hidentifier, hclightType, lowering.1.symm⟩
 
+/-- A successful lowering of two parameters (`mapM` of `ToClight.addParameter`) is the lowering of
+the first followed by that of the second, and its results are the two results. -/
 theorem lowerParameters_two_decompose
     {context : ToClight.Context}
     {first second : Surface.Parameter}

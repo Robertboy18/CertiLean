@@ -297,11 +297,6 @@ theorem exists_usizeGetExecution
 
 end ConstructorSetter
 
-/-- The checked result type of a scalar projection is the Clight value type of its field type. -/
-theorem scalarResultType_eq (type : ScalarFieldType) :
-    Projection.scalarResultType type = ScalarSetHeaderClight.clightValueType type := by
-  cases type <;> rfl
-
 namespace GeneratedFunctionStateRelation
 
 section ScalarProjectionAssignment
@@ -365,9 +360,9 @@ theorem scalarProjectionAssignment
         loweringState declaration)
     (fresh :
       ToClight.FreshTemporaryCertificate LP64ClightContext.context loweringState
-        (Projection.scalarResultType fieldType))
+        (ScalarSetHeaderClight.clightValueType fieldType))
     (destinationType :
-      destination.generatedLocal.binding.type = Projection.scalarResultType fieldType)
+      destination.generatedLocal.binding.type = ScalarSetHeaderClight.clightValueType fieldType)
     {destinationBlock : Block}
     (destinationLookup :
       locals destination.generatedLocal.binding.identifier =
@@ -384,7 +379,7 @@ theorem scalarProjectionAssignment
             (.executing caller
               (CertiLean.EmitC.Simulation.projectionClightStatement destination
                 (Projection.scalarFunctionExpression ids.projection fieldType) arguments
-                (Projection.scalarResultType fieldType) fresh)
+                (ScalarSetHeaderClight.clightValueType fieldType) fresh)
               continuation locals temps memory)
             traces
             (.executing caller .skip continuation locals
@@ -438,15 +433,14 @@ theorem scalarProjectionAssignment
       ClightSemantics.functionType
           (Clight1Header.scalarGetFunction ConstructorSetter.identifiers
             (ScalarSetHeaderClight.clightValueType fieldType)) =
-        Projection.functionType ids.projection (Projection.scalarResultType fieldType) := by
-    rw [scalarResultType_eq]
+        Projection.functionType ids.projection (ScalarSetHeaderClight.clightValueType fieldType) := by
     rfl
   let resolution :=
     certificate.resolveInternal runtime (memory := memory) functionType_eq
       (getters.scalarGetMember fieldType) getterAbsent
   have destinationByValue :
       ClightSemantics.ByValueType destination.generatedLocal.binding.type := by
-    rw [destinationType, scalarResultType_eq]
+    rw [destinationType]
     exact ConstructorSetter.valueType_byValue fieldType
   obtain ⟨finalMemory, assignResult⟩ :=
     laterRelation.callerLocals.toStoresAvailable.scalar
@@ -459,15 +453,14 @@ theorem scalarProjectionAssignment
     simpa [clightModel] using assignResult
   have canonicalDestination :
       Scalar.CanonicalFor destination.generatedLocal.binding.type target := by
-    rw [destinationType, scalarResultType_eq]
+    rw [destinationType]
     exact canonical
   have castResult :
-      (clightModel program runtime).cast target (Projection.scalarResultType fieldType)
+      (clightModel program runtime).cast target (ScalarSetHeaderClight.clightValueType fieldType)
           destination.generatedLocal.binding.type calleeMemory =
         some target := by
     rw [destinationType]
-    have canonicalResult : Scalar.CanonicalFor (Projection.scalarResultType fieldType) target := by
-      rw [scalarResultType_eq]
+    have canonicalResult : Scalar.CanonicalFor (ScalarSetHeaderClight.clightValueType fieldType) target := by
       exact canonical
     simpa [clightModel] using
       (Scalar.cast_canonical (memory := calleeMemory) (Memory.scalarContext program.composites)
@@ -485,7 +478,7 @@ theorem scalarProjectionAssignment
       (functionExpression := Projection.scalarFunctionExpression ids.projection fieldType)
       (arguments := arguments)
       (argumentTypes := Projection.clightParameters ids.projection)
-      (resultType := Projection.scalarResultType fieldType)
+      (resultType := ScalarSetHeaderClight.clightValueType fieldType)
       (convention := Clight.defaultCallingConvention)
       (calledFunction :=
         .internal

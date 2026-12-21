@@ -9,7 +9,7 @@ import CertiLean.Tactic.Header.IntArith
 /-!
 # `lean_int_emod` on small `Int`s: its word arithmetic
 
-The 64-bit fast path of `lean_int_emod` (lean.h:2045-2058, Lean 4.35.0) on two scalar objects:
+The 64-bit fast path of `lean_int_emod` (lean.h:2143-2156, Lean 4.37.0) on two scalar objects:
 
 ```c
 int64_t n = lean_scalar_to_int64(a1);
@@ -162,8 +162,8 @@ private theorem emodCorrection_ofNat_emod {a b : Int} (secondSmall : IntSmall b)
     exact remainder
 
 /-- **The remainder of `lean_int_emod` on small `Int`s.** The C remainder `n % d` of two
-`int64_t` (`FixedWord.rem?` at `.signed`, the `%` of `Cop.lean:856`) of the words of a small `a` and a
-small `b ≠ 0` is defined, and the signed value of its word is `Int.tmod a b`. -/
+`int64_t` (`FixedWord.rem?` at `.signed`, the `.mod` case of `Scalar.evaluateWord`) of the words
+of a small `a` and a small `b ≠ 0` is defined, and the signed value of its word is `Int.tmod a b`. -/
 theorem rem?_ofNat_emod {a b : Int} (firstSmall : IntSmall a) (secondSmall : IntSmall b)
     (nonzero : b ≠ 0) :
     ∃ r, FixedWord.rem? .signed (UInt64.ofNat (a % 2 ^ 64).toNat)

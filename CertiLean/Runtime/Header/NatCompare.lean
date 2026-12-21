@@ -85,6 +85,8 @@ structure Arguments (model : Model) (locals : LocalEnvironment model) (memory : 
   firstCast : model.cast x pointer pointer memory = some x
   secondCast : model.cast y pointer pointer memory = some y
 
+/-- At every temporary environment, the two parameters, each cast to `pointer`, evaluate as an
+argument list to `[x, y]`. -/
 theorem Arguments.list {model : Model} {locals : LocalEnvironment model} {memory : model.Memory}
     {pointer : Clight.CType} {ids : Identifiers} {x y : model.Value}
     (arguments : Arguments model locals memory pointer ids x y)

@@ -33,6 +33,7 @@ namespace CertiLean.EmitC.Clight1.InitializationHeader
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- A source binding, an identifier with its Clight type (`RestoreLiftedBindings.Binding`). -/
 abbrev Binding := RestoreLiftedBindings.Binding
 
 /-- The sole source local lifted from `lean_io_result_mk_ok`. -/
@@ -136,6 +137,9 @@ def unsignedToNatBody
         (.tempVariable ids.firstCallTemporary
           (LiteralInlineClight.objectPointerType context))))
 
+/-- For every context, when the parameter `ids.parameter` differs from both call temporaries, the
+body of the Clight1 `lean_usize_to_nat` is the branch on `smallNatCondition` between
+`usizeToNatSmallBranch` and `usizeToNatLargeBranch`. -/
 theorem usizeToNatFunction_body
     (context : ToClight.Context)
     (initializationIds : InitializationHeaderClight.Identifiers)
@@ -167,6 +171,8 @@ theorem usizeToNatFunction_body
     usizeToNatLargeBranch, parameter_ne_first,
     parameter_ne_second, width]
 
+/-- When the parameter `ids.parameter` differs from `ids.firstCallTemporary`, the body of the
+Clight1 `lean_unsigned_to_nat` is `unsignedToNatBody`. -/
 theorem unsignedToNatFunction_body
     (context : ToClight.Context)
     (ids : LiteralInlineClight.Identifiers)
@@ -182,6 +188,7 @@ theorem unsignedToNatFunction_body
     LiteralInlineClight.usizeToNatFunctionExpression,
     unsignedToNatBody, parameter_ne_first]
 
+/-- The Clight1 `lean_usize_to_nat` has the single parameter `ids.parameter` of type `size_t`. -/
 @[simp]
 theorem usizeToNatFunction_parameters
     (context : ToClight.Context)
@@ -191,6 +198,7 @@ theorem usizeToNatFunction_parameters
       [(ids.parameter, LiteralInlineClight.sizeType context)] := by
   rfl
 
+/-- The Clight1 `lean_usize_to_nat` has no local variables. -/
 @[simp]
 theorem usizeToNatFunction_variables
     (context : ToClight.Context)
@@ -199,6 +207,8 @@ theorem usizeToNatFunction_variables
     (usizeToNatFunction context initializationIds ids).variables = [] := by
   rfl
 
+/-- The Clight1 `lean_usize_to_nat` has the function type `lean_object *(size_t)`
+(`InitializationHeaderClight.boxFunctionType`). -/
 theorem usizeToNatFunction_type
     (context : ToClight.Context)
     (initializationIds : InitializationHeaderClight.Identifiers)
@@ -208,6 +218,8 @@ theorem usizeToNatFunction_type
       InitializationHeaderClight.boxFunctionType context := by
   rfl
 
+/-- The Clight1 `lean_unsigned_to_nat` has the single parameter `ids.parameter` of type
+`unsigned` (`uint32Type`). -/
 @[simp]
 theorem unsignedToNatFunction_parameters
     (context : ToClight.Context)
@@ -216,6 +228,7 @@ theorem unsignedToNatFunction_parameters
       [(ids.parameter, LiteralInlineClight.uint32Type)] := by
   rfl
 
+/-- The Clight1 `lean_unsigned_to_nat` has no local variables. -/
 @[simp]
 theorem unsignedToNatFunction_variables
     (context : ToClight.Context)
@@ -223,6 +236,8 @@ theorem unsignedToNatFunction_variables
     (unsignedToNatFunction context ids).variables = [] := by
   rfl
 
+/-- The Clight1 `lean_unsigned_to_nat` has the function type `lean_object *(unsigned)`
+(`LiteralInlineClight.unsignedToNatFunctionType`). -/
 theorem unsignedToNatFunction_type
     (context : ToClight.Context)
     (ids : LiteralInlineClight.Identifiers) :
@@ -251,10 +266,13 @@ open CertiLean.EmitC
 
 export CertiLean.EmitC.ToClight (Result)
 
-/-- Construct one stage-consistent Clight1 runtime header: the internal helpers `lean_box`,
-`lean_io_result_mk_ok`, `lean_usize_to_nat`, `lean_unsigned_to_nat`, `lean_alloc_ctor` and
-`lean_ctor_set`, then the external declarations of
-`RuntimeHeaderClight.withInitializers` of `RuntimeHeaderClight.externalSpecs`. -/
+/-- The Clight1 runtime header for the imported initialization functions
+`importedInitializationFunctions`: the header of `RuntimeHeaderClight.build` with its four internal
+helpers `lean_box`, `lean_io_result_mk_ok`, `lean_usize_to_nat` and `lean_unsigned_to_nat` in their
+Clight1 forms. The external fundefs of `lean_alloc_ctor` and `lean_ctor_set`, the lowered external
+declarations of `RuntimeHeaderClight.withInitializers` of `RuntimeHeaderClight.externalSpecs`, the
+`lean_once_cell_t` composite and the public-name order are those of `RuntimeHeaderClight.build`.
+Fails when the context lacks one of the identifiers it resolves. -/
 def build
     (context : ToClight.Context)
     (importedInitializationFunctions : List String) :
@@ -407,7 +425,8 @@ structure InitializationIdentifierCertificate
   ctorSetIdentifier_eq :
     context.identifier "lean_ctor_set" = some ids.ctorSet
 
-/-- Successful initialization-identifier resolution exposes every lookup. -/
+/-- Successful initialization-identifier resolution exposes its seven name lookups (the fresh
+temporary `mkOkAllocTemporary` is not recorded). -/
 theorem initializationIdentifierCertificate_of_identifiers
     (context : ToClight.Context)
     (ids : InitializationHeaderClight.Identifiers)
@@ -614,6 +633,8 @@ open CertiLean.EmitC
 
 export CertiLean.EmitC.BoxHeaderClight (boxName Identifiers boxFunctionType)
 
+/-- The Clight1 `lean_box` (`InitializationHeader.boxFunction`), which reads its parameter `n`
+from memory. -/
 def boxFunction
     (context : ToClight.Context)
     (ids : Identifiers) : Clight.Function :=
@@ -627,6 +648,7 @@ structure HeaderBoundaryCertificate
 
 namespace HeaderBoundaryCertificate
 
+/-- The initialization identifiers of the underlying runtime-header certificate. -/
 def ids
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -634,6 +656,7 @@ def ids
     Identifiers :=
   certificate.runtime.ids
 
+/-- The identifier of `lean_box` in the certificate's initialization identifiers. -/
 def boxIdentifier
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -714,6 +737,7 @@ structure BoundaryCertificate
 
 namespace BoundaryCertificate
 
+/-- The initialization identifiers of the certificate's inline slice. -/
 def initializationIds
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -721,6 +745,7 @@ def initializationIds
     InitializationHeaderClight.Identifiers :=
   certificate.inline.initializationIds
 
+/-- The natural-literal helper identifiers of the certificate's inline slice. -/
 def literalIds
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}

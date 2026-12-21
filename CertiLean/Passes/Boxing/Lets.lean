@@ -1750,8 +1750,11 @@ inductive ExplicitLiteralSourceReady : LitValue → Expr → Prop where
       ExplicitLiteralSourceReady (.usize value) ImpureType.usize
 
 /--
-Public specification of the literal branch of Lean 4.35's private
-`tryCorrectLetDeclType` helper.
+Public specification of the literal branch of the private `tryCorrectLetDeclType` helper of
+Lean's `explicitBoxing` pass. It follows Lean 4.35, which tags a natural number literal up to
+`Lean.maxSmallNat`; Lean 4.37 instead keeps the source type of a natural number literal for which
+`Nat.isPossibleRef` holds (above `2 ^ 31 - 1`) and tags the smaller ones. For a string literal it
+gives `tobject`, where Lean gives `object`.
 -/
 def explicitLiteralTargetType
     (sourceType : Expr) : LitValue → Expr
@@ -2230,7 +2233,15 @@ theorem explicitLiteralSimulation_exists
 
 /--
 Source-ready literals simulate at the exact target type selected
-by the public Lean 4.35 literal specification.
+by `explicitLiteralTargetType`, which follows Lean 4.35's literal branch
+(Lean 4.37 tags only the natural number literals up to `2 ^ 31 - 1`).
+Besides the source readiness of the literal, it assumes
+`Lean64ImmediateNatContract` (`Lean.maxSmallNat + 1` is the 64-bit runtime's
+small-natural bound), a result name fresh for `context`, a source state whose
+objects lie below `next` and reference only addresses below it, a value of every
+source local of `context` in that state referencing only addresses below `next`,
+a target state well formed for `RuntimeLimits.lean64`, and the related values
+and heap correspondence of the two states under `embedding`.
 -/
 theorem ExplicitLiteralSourceReady.simulation_exists
     {primitives : Primitives}

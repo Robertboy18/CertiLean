@@ -12,7 +12,7 @@ import CertiLean.Tactic.Kernel
 
 `dropExport p` ignores its argument `p : Option UInt32 × Nat` and returns the
 `UInt32` literal `7`. The definition is exported under the C name
-`t3_drop_export`, so Lean 4.35's code generator keeps its parameter owned. A
+`t3_drop_export`, so Lean 4.37's code generator keeps its parameter owned. A
 pair is always a heap object, so the parameter has the impure type `obj`, and
 the body releases it with an unchecked decrement before returning the literal:
 
@@ -41,9 +41,10 @@ compute for the one-declaration call `emitCForDecls Source #[dropExport]`:
 `check_bridge recording` at the end of the file runs the real compiler,
 preparation and emitter in this module's environment and fails the build unless
 they compute the recorded declarations, environment answers, closure-arity limit
-and C text. The certificate module defines `output`, the C text of the
-transparent emitter on these data, and checks with `#guard` that the transparent
-emitter on the recording returns it. It ties the recorded data to Lean; no proof
+and C text. The certificate module adds `output`, the C text of these data, by
+`certilean_certificate`, and the kernel checks that the transparent emitter on
+the recording produces its function section and initialization text (`emit_eq`,
+`initializationText_eq`). `check_bridge` ties the recorded data to Lean; no proof
 depends on it.
 -/
 

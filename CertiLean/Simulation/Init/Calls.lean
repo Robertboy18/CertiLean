@@ -888,18 +888,11 @@ theorem ImportedDecrementLoweringData.nonempty
   rw [InitializationClight.decrementResult, InitializationClight.Statement.toSurface] at actual
   exact VoidCallLowering.nonempty_of_resultCall (lowering.bindingsAfterGuard bindings).result actual
 
-/-- The exact checked function type of generated `lean_box` calls. -/
-def boxFunctionType (context : ToClight.Context) : Clight.CType :=
-  .function
-    [InitializationHeaderClight.sizeType context]
-    (InitializationHeaderClight.objectPointerType context)
-    Clight.defaultCallingConvention
-
 /-- The exact checked function expression of a generated `lean_box` call. -/
 def boxFunction
     (context : ToClight.Context)
     (identifier : Clight.Ident) : Clight.Expr :=
-  .variable identifier (boxFunctionType context)
+  .variable identifier (InitializationHeaderClight.boxFunctionType context)
 
 /--
 The checked function type of generated `lean_io_result_mk_ok` calls.
@@ -950,12 +943,12 @@ theorem ofType_boxFunction
     ToClight.ofType context
         (.function InitializationClight.objectPointer
           [.size]) =
-      .ok (boxFunctionType context) := by
+      .ok (InitializationHeaderClight.boxFunctionType context) := by
   rcases context.targetValid.2 with pointerBits | pointerBits
   · simp [InitializationClight.objectPointer,
       Surface.CType.leanObjectPointer,
       ToClight.ofType, ToClight.ofTypes,
-      ToClight.sizeType, boxFunctionType,
+      ToClight.sizeType, InitializationHeaderClight.boxFunctionType,
       InitializationHeaderClight.sizeType, InitializationHeaderClight.uint32Type,
       ToClight.intType, pointerBits,
       InitializationHeaderClight.objectPointerType,
@@ -964,7 +957,7 @@ theorem ofType_boxFunction
   · simp [InitializationClight.objectPointer,
       Surface.CType.leanObjectPointer,
       ToClight.ofType, ToClight.ofTypes,
-      ToClight.sizeType, boxFunctionType,
+      ToClight.sizeType, InitializationHeaderClight.boxFunctionType,
       InitializationHeaderClight.sizeType, pointerBits,
       InitializationHeaderClight.objectPointerType,
       ToClight.pointerType, Bind.bind, Except.bind,

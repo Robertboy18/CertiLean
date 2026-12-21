@@ -11,9 +11,9 @@ import CertiLean.Source.Claim.ArrayRep
 /-!
 # The contract of `lean_array_pop`
 
-`Array.pop` is `lean_array_pop` (lean.h:1164), a static inline function of `lean.h` whose body the
+`Array.pop` is `lean_array_pop` (lean.h:1192), a static inline function of `lean.h` whose body the
 LP64 header does not hold, so a program that calls it through its prototype calls an external. It
-makes the array exclusive (`lean_ensure_exclusive_array`, lean.h:1125) and returns it at once when
+makes the array exclusive (`lean_ensure_exclusive_array`, lean.h:1153) and returns it at once when
 `m_size` is 0; otherwise it stores `m_size - 1` into `m_size`, releases the old last element
 (`lean_dec`) and returns the array. This module states its calls as a contract, in the style of
 `Contract.Entry`, on the branch that writes in place and releases nothing: on an exclusive array

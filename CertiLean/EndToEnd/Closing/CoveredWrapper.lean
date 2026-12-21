@@ -653,9 +653,8 @@ theorem TaggedCallRunsAbove.of_calls
   run := fun signature_eq typed entry scope tagged valuesTagged allocated call =>
     let ⟨reads, covered⟩ := calls signature_eq call
     ⟨reads, fun headroom bounded =>
-      (CountedClightCallRunAt.true_iff.2
-        (((covered _ entry scope allocated).1 tagged valuesTagged typed headroom
-          bounded).callRun)).above⟩
+      ((covered _ entry scope allocated).1 tagged valuesTagged typed headroom
+        bounded).callRun.above⟩
   contract := by
     intro callee flags cost arguments state state' result frame headroom flags_eq call entry
       scope fits allocated boxedArguments bounded

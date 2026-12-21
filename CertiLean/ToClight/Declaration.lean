@@ -7,6 +7,29 @@ Authors: Robert Joseph George
 import CertiLean.CompCert.V318.Semantics.Eval
 import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
 
+/-!
+# Lowering function declarations
+
+`lowerFunctionDeclaration` lowers a function declaration of the C file to its identifier and a
+Clight function at the lowered argument and result types. The calling convention is
+`declarationCallingConvention`: CompCert's default for a prototype, and the unprototyped one
+otherwise.
+
+`declaredFundef` resolves the function. A declaration inherited from `lean.h` (linkage
+`.fromHeader row`) gets the internal body of `row`. Three checks come first: `row` is the header
+row of the name, the body's names resolve, and the body has the declared type. Any other linkage
+gives an external function.
+
+* `lowerFunctionDeclaration_isFunction`: the result is a function, not a variable.
+* `lowerFunctionDeclaration_callShape`: the identifier is that of the name, and the type is built
+  from the lowered parameter and result types.
+
+`checkHeaderRedeclarations` checks the items against the names that the header owns
+(`Surface.HeaderFunction.lookup`). A prototype of such a name must have the linkage `.fromHeader`
+with its row, and it must lower. A prototype of any other name must not have that linkage. A
+function or global definition may neither use a name the header owns nor have header linkage.
+-/
+
 namespace CertiLean.EmitC.ToClight
 
 open CertiLean.CompCert.V318

@@ -19,10 +19,10 @@ process entry point over the runtime names they use.
 ## Lean runtime boundary for complete generated Clight programs
 
 This module closes the generated program over the Lean 4.37.0 runtime names
-used by module initialization and the process entry point. `lean_box` and
-`lean_io_result_mk_ok` use their independently reconstructed header bodies.
-The remaining operations are named external semantic boundaries with the
-exact types used by the generated calls.
+used by module initialization and the process entry point. `lean_box`,
+`lean_io_result_mk_ok`, `lean_usize_to_nat` and `lean_unsigned_to_nat` use their
+independently reconstructed header bodies. The remaining operations are named
+external semantic boundaries with the exact types used by the generated calls.
 -/
 
 namespace CertiLean.EmitC.RuntimeHeaderClight
@@ -37,26 +37,38 @@ export CertiLean.EmitC.ScalarClight (boolType signedIntType uint8Type uint16Type
 export CertiLean.EmitC.InitializationHeaderClight (uint32Type objectPointerType
   objectSetParameters)
 
+/-- The Clight type `void *`. -/
 def voidPointerType : Clight.CType :=
   .pointer .void Clight.noAttr
 
+/-- The Clight type of C `char`: an 8-bit integer with the signedness of `char` on the
+context's target. -/
 def charType (context : ToClight.Context) : Clight.CType :=
   .int .i8 context.target.charSignedness
     Clight.noAttr
 
+/-- The Clight type `char *` (of `charType context`); the header also gives it to the string
+parameters that `lean.h` declares `char const *`. -/
 def charPointerType (context : ToClight.Context) : Clight.CType :=
   .pointer (charType context) Clight.noAttr
 
+/-- The Clight type `char **` of `argv`. -/
 def argumentVectorType (context : ToClight.Context) : Clight.CType :=
   .pointer (charPointerType context) Clight.noAttr
 
+/-- The Clight function type `lean_object *(int, char **)` of the `main_fn` callback that
+`lean_run_main` receives. -/
 def runMainFunctionType (context : ToClight.Context) : Clight.CType :=
   .function [signedIntType, argumentVectorType context]
     (objectPointerType context) Clight.defaultCallingConvention
 
+/-- The Clight type of a pointer to `runMainFunctionType context`, the first parameter type of
+`lean_run_main`. -/
 def runMainPointerType (context : ToClight.Context) : Clight.CType :=
   .pointer (runMainFunctionType context) Clight.noAttr
 
+/-- A runtime function that a header declares as a Clight external function: its C name, its
+Clight parameter types and its Clight result type. `externalFundef` gives its external fundef. -/
 structure ExternalSpec where
   name : String
   arguments : List Clight.CType
@@ -193,6 +205,14 @@ def scalarOnceColdSpec (context : ToClight.Context)
       Clight.noAttr]
   result := scalarOnceSlotType context kind
 
+/-- The fixed table of runtime functions that `build` declares as Clight external functions,
+besides `lean_alloc_ctor` and `lean_ctor_set` (which `build` declares on its own) and before the
+imported initialization functions: the 41 rows listed here (from
+`lean_internal_panic_unreachable` to `lean_io_result_show_error`), the sixteen `lean_apply_<n>`
+(`closureApplySmallSpecs`), `lean_apply_m`, `lean_alloc_closure`, `lean_closure_set`,
+`lean_obj_once_cold`, and the cold paths of the seven scalar once reads. `lean.h` defines several
+of them `static inline` (among them `lean_inc`, `lean_dec`, the constructor setters and the scalar
+box and unbox helpers). -/
 def externalSpecs (context : ToClight.Context) :
     List ExternalSpec :=
   let object := objectPointerType context
@@ -248,6 +268,8 @@ def externalSpecs (context : ToClight.Context) :
       closureSetSpec context, onceColdSpec context] ++
     OnceHeaderClight.ScalarOnceKind.all.map (scalarOnceColdSpec context)
 
+/-- The external declaration of the imported module initialization function `name`: one
+`uint8_t` parameter and result `lean_object *`. -/
 def importedInitializationSpec
     (context : ToClight.Context)
     (name : String) : ExternalSpec :=
@@ -307,6 +329,9 @@ theorem withInitializers_eq
           (importedInitializationSpec context) := by
   rw [withInitializers, importedInitializationSpecs_eq]
 
+/-- The Clight external fundef of the declaration `specification`: `ToClight.externalFunction`
+of its name at its signature, with its parameter and result types, under the default calling
+convention. -/
 def externalFundef
     (context : ToClight.Context)
     (specification : ExternalSpec) : Clight.Fundef :=
@@ -319,6 +344,9 @@ def externalFundef
     specification.arguments specification.result convention
 
 set_option backward.match.sparseCases false in
+/-- The header entry of the declaration `specification`: the identifier that the context assigns
+to its name, paired with `externalFundef context specification`. Fails with `missingIdentifier`
+when the context assigns none. -/
 def lowerExternal
     (context : ToClight.Context)
     (specification : ExternalSpec) :
@@ -351,6 +379,13 @@ theorem lowerExternal_mem_of_mapM
   subst hheadDefinition
   exact ⟨identifier, hidentifier, definitionMember⟩
 
+/-- The reconstructed runtime header for the imported initialization functions
+`importedInitializationFunctions`: the `lean_once_cell_t` composite; as definitions, the internal
+bodies of `lean_box`, `lean_io_result_mk_ok`, `lean_usize_to_nat` and `lean_unsigned_to_nat`, the
+external fundefs of `lean_alloc_ctor` and `lean_ctor_set`, then the lowered external declarations
+of `withInitializers (externalSpecs context)`; as public names, `lean_alloc_ctor`, `lean_ctor_set`
+and the external declarations, in that order. Fails when the context lacks one of the identifiers
+it resolves. -/
 def build
     (context : ToClight.Context)
     (importedInitializationFunctions : List String) :
@@ -442,14 +477,13 @@ end CertiLean.EmitC.RuntimeHeaderClight
 /-!
 ## Internal boxing helper in the reconstructed Lean runtime header
 
-The pinned runtime header defines `lean_box` as an internal Clight function.
-This module isolates that exact program boundary from any instruction that
-happens to call it:
+The reconstructed runtime header defines `lean_box` (`static inline` in `lean.h`)
+as an internal Clight function. This module isolates that exact program boundary
+from any instruction that happens to call it:
 
 * the resolved runtime-header identifier;
 * membership of the exact internal fundef;
-* agreement of the fundef and generated-call types;
-* reconstruction from a successful runtime-header build.
+* agreement of the fundef and generated-call types.
 
 Lowering and execution are handled by `Box` and `BoxExecution`.
 -/
@@ -459,16 +493,22 @@ namespace CertiLean.EmitC.BoxHeaderClight
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The C name `lean_box`. -/
 def boxName : String :=
   "lean_box"
 
+/-- The identifiers of `InitializationHeaderClight.Identifiers`, which include `lean_box` and its
+parameter `n`. -/
 abbrev Identifiers :=
   InitializationHeaderClight.Identifiers
 
+/-- The Clight function type `lean_object *(size_t)` of `lean_box`. -/
 def boxFunctionType
     (context : ToClight.Context) : Clight.CType :=
   InitializationHeaderClight.boxFunctionType context
 
+/-- The internal Clight body of `lean_box` (`InitializationHeaderClight.boxFunction`): it returns
+its `size_t` parameter shifted left by one with the low bit set, cast to `lean_object *`. -/
 def boxFunction
     (context : ToClight.Context)
     (ids : Identifiers) : Clight.Function :=
@@ -485,6 +525,7 @@ structure HeaderBoundaryCertificate
 
 namespace HeaderBoundaryCertificate
 
+/-- The identifier of `lean_box` recorded by the certificate. -/
 def boxIdentifier
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -492,6 +533,7 @@ def boxIdentifier
     Clight.Ident :=
   certificate.ids.box
 
+/-- The context assigns `certificate.boxIdentifier` to the name `lean_box`. -/
 theorem boxIdentifier_eq
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -500,6 +542,8 @@ theorem boxIdentifier_eq
   simpa [boxName, boxIdentifier] using
     certificate.initialization.boxIdentifier_eq
 
+/-- `header.definitions` contains the internal body `boxFunction` of `lean_box` at
+`certificate.boxIdentifier`. -/
 theorem boxMember
     {context : ToClight.Context}
     {header : Program.HeaderBoundary}
@@ -512,6 +556,8 @@ theorem boxMember
 
 end HeaderBoundaryCertificate
 
+/-- The Clight type of the internal body of `lean_box` is `boxFunctionType context`,
+`lean_object *(size_t)`. -/
 theorem boxFunction_type
     (context : ToClight.Context)
     (ids : Identifiers) :

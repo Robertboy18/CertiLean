@@ -1385,26 +1385,6 @@ structure LoweredFunctionDeclaredJoinPlacement
               placement.surfaceCodeBefore
 
 /--
-The selected generated-function placement additionally retains the
-fact that every parameter of the selected join was declared in the exact code
-prefix preceding its label.
--/
-structure GeneratedFunctionDeclaredJoinPlacement
-    {generated : GeneratedCodeBodySimulation simulation}
-    {label : Clight.Ident}
-    (target : FunDecl .impure)
-    (placement :
-      GeneratedFunctionJoinPlacement generated label) : Prop where
-  parameterDeclaration :
-    ∀ {parameter : Param .impure},
-      parameter ∈ target.params.toList →
-        ∃ surfaceType,
-          Direct.ofImpureType parameter.type = .ok surfaceType ∧
-            .declare .automatic surfaceType
-                (Direct.binderName parameter.binderName) none ∈
-              placement.surfaceCodeBefore
-
-/--
 On the boxed path of the real function emitter, the placement's
 outer prefix is exactly the emitted boxed-argument declaration list, and its
 entry statement is exactly the emitted `_start` code statement.

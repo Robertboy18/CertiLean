@@ -23,7 +23,7 @@ environments of `create_undef_temps` and `bind_parameter_temps`.
 
 It then defines the mutual r-value and l-value judgments `EvalExpr` and `EvalLValue`,
 with lemmas on constants, `sizeof`, binary operands, local and global variables,
-automatic arrays, and the memory independence of local addresses, followed by
+and the memory independence of local addresses, followed by
 left-to-right argument evaluation `EvalExprList`. Finally it covers switch-case
 selection, continuations, the executing, calling and returning `State`s, `findLabel`
 with its behavior on `sourceSeq` statement lists, and the `FunctionEntry` relation type.
@@ -117,6 +117,7 @@ structure FunctionEntry1MemoryLaws
   assignmentPreservesStoresAvailable :
     ByValueLocalStorePreservation model
 
+/-- `set identifier binding` maps `identifier` to `binding`. -/
 @[simp]
 theorem LocalEnvironment.set_self
     {model : Model}
@@ -126,6 +127,7 @@ theorem LocalEnvironment.set_self
     environment.set identifier binding identifier = some binding := by
   simp [LocalEnvironment.set]
 
+/-- `set identifier binding` leaves the lookup of every other identifier unchanged. -/
 theorem LocalEnvironment.set_of_ne
     {model : Model}
     (environment : LocalEnvironment model)
@@ -422,6 +424,10 @@ def bindParameterTemps
   | _, _, _ =>
       none
 
+/--
+Set the temporary `identifier` to `value` when an identifier is given; with `none` the
+environment is unchanged.
+-/
 def setOptionalTemp
     {model : Model}
     (identifier : Option Clight.Ident)
@@ -432,6 +438,10 @@ def setOptionalTemp
   | none => environment
   | some identifier => environment.set identifier value
 
+/--
+The C function type of an internal function: its parameter types, return type and calling
+convention.
+-/
 def functionType (function : Clight.Function) :
     Clight.CType :=
   .function
@@ -439,6 +449,7 @@ def functionType (function : Clight.Function) :
     function.returnType
     function.callingConvention
 
+/-- The C function type of a function definition, internal or external. -/
 def fundefType : Clight.Fundef → Clight.CType
   | .internal function =>
       functionType function
@@ -871,6 +882,9 @@ theorem EvalExprList.singletonTemp
       [.tempVariable identifier type] [type] [value] :=
   .cons (.temp parameter) argumentCast .nil
 
+/--
+The suffix of a switch body that starts at its first `default` case, or `nil` if it has none.
+-/
 def selectSwitchDefault :
     Clight.LabeledStatements → Clight.LabeledStatements
   | .nil =>
@@ -880,6 +894,10 @@ def selectSwitchDefault :
   | .cons (some _) _ tail =>
       selectSwitchDefault tail
 
+/--
+The suffix of a switch body that starts at the first `case value`, or `none` if no case
+carries `value`.
+-/
 def selectSwitchCase
     (value : Int) :
     Clight.LabeledStatements → Option Clight.LabeledStatements
@@ -891,6 +909,10 @@ def selectSwitchCase
       if candidate = value then some statements
       else selectSwitchCase value tail
 
+/--
+The suffix of a switch body selected by `value`: from the first `case value` if there is one,
+otherwise from the first `default` case, and `nil` if there is neither.
+-/
 def selectSwitch
     (value : Int)
     (statements : Clight.LabeledStatements) :
@@ -899,6 +921,10 @@ def selectSwitch
   | some selected => selected
   | none => selectSwitchDefault statements
 
+/--
+The bodies of a switch body in order, without their case labels, as a right-nested
+`sequence` ending in `skip`.
+-/
 def sequenceOfLabeledStatements :
     Clight.LabeledStatements → Clight.Statement
   | .nil =>
@@ -906,6 +932,11 @@ def sequenceOfLabeledStatements :
   | .cons _ statement tail =>
       .sequence statement (sequenceOfLabeledStatements tail)
 
+/--
+Clight continuations: `stop` is empty, `sequence` runs a statement next, `loopBody` and
+`loopIncrement` are inside the body or increment of a loop, `switch` is inside a switch, and
+`call` returns to a caller with its function, locals and temporaries.
+-/
 inductive Continuation (model : Model) where
   | stop
   | sequence
@@ -926,6 +957,10 @@ inductive Continuation (model : Model) where
       (temps : TempEnvironment model)
       (continuation : Continuation model)
 
+/--
+Drop the `sequence`, loop and `switch` frames of a continuation, down to the nearest
+`call` or `stop`.
+-/
 def Continuation.callContinuation
     {model : Model} :
     Continuation model → Continuation model
@@ -937,6 +972,7 @@ def Continuation.callContinuation
   | continuation =>
       continuation
 
+/-- A continuation is a call continuation when it is `stop` or `call`. -/
 def Continuation.IsCall
     {model : Model} :
     Continuation model → Prop
@@ -946,6 +982,11 @@ def Continuation.IsCall
   | _ =>
       False
 
+/--
+Clight states: executing a statement of a function with its continuation, locals, temporaries
+and memory; calling a function definition on argument values; returning a value to a
+continuation.
+-/
 inductive State (model : Model) where
   | executing
       (function : Clight.Function)
@@ -966,6 +1007,11 @@ inductive State (model : Model) where
 
 mutual
 
+  /--
+  Search `statement` for the label `label`, first match in source order. On success return the
+  body of the labeled statement and the continuation it runs in, built from `continuation` and
+  the enclosing sequences, loops and switches.
+  -/
   def findLabel
       {model : Model}
       (label : Clight.Ident)
@@ -1000,6 +1046,10 @@ mutual
     | _ =>
         none
 
+  /--
+  Search the cases of a switch body in order for `label`. A body found inside a case runs
+  with the bodies of the later cases sequenced before `continuation`.
+  -/
   def findLabelInLabeled
       {model : Model}
       (label : Clight.Ident)
@@ -1173,6 +1223,10 @@ theorem findLabel_sourceSeq_insert_statement
         rw [hequality] at hlookup
         simp [findLabel] at hlookup
 
+/--
+The type of a function-entry relation: for a function, argument values and memory, it gives
+the local environment, temporaries and memory at which the body starts.
+-/
 abbrev FunctionEntry (model : Model) :=
   Clight.Function → List model.Value → model.Memory →
     LocalEnvironment model → TempEnvironment model →

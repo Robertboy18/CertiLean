@@ -24,15 +24,19 @@ open CertiLean.EmitC
 
 export CertiLean.EmitC.ToClight (Result)
 
+/-- The C name of the once-cell typedef, `lean_once_cell_t`. -/
 def typeName : String :=
   "lean_once_cell_t"
 
+/-- The C name of the first field of `lean_once_cell_t`, `state`. -/
 def stateName : String :=
   "state"
 
+/-- The C name of the second field of `lean_once_cell_t`, `lock`. -/
 def lockName : String :=
   "lock"
 
+/-- The C name of the once-cell initializer macro, `LEAN_ONCE_CELL_INITIALIZER`. -/
 def initializerName : String :=
   "LEAN_ONCE_CELL_INITIALIZER"
 

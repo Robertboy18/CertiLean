@@ -28,7 +28,7 @@ closed term of a real Lean definition, at the program that certify certified
 
 * `pickC` is a `@[noinline]` function from `Bool` to `Char` (`'a'` or `'b'`), and `coldChar` is
   `pickC true`. Lean's compiler does not fold the call: `coldChar` reads the closed term
-  `coldChar._closed_0` through `lean_uint32_once` (lean.h:3525-3566), whose initializer
+  `coldChar._closed_0` through `lean_uint32_once` (lean.h:3830-3871), whose initializer
   `_init_lp_certiLean_OnceInit_coldChar___closed__0` calls the internal function
   `lp_certiLean_OnceInit_pickC` on 1. Lake prefixes the C names of this package with
   `lp_certiLean_`.

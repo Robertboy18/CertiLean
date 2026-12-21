@@ -9,12 +9,15 @@ import CertiLean.Tactic.Decide
 /-!
 # Tests for `certified_decide` (kernel mode)
 
-`certified_decide` proves `10 < 2 ^ 5`, a conjunction of two `UInt8` facts, `True` and
-`¬ (2 ^ 5 < 10)` from the level-(3) claims of their roots, with the axioms `propext`,
+`certified_decide` proves `10 < 2 ^ 5`, `True` and `¬ (2 ^ 5 < 10)`, which have no fixed-width
+integer literal, from the level-(3) claims of their roots, with the axioms `propext`,
 `Classical.choice` and `Quot.sound` only; the proof of `10 < 2 ^ 5` is
 `Source.Claim.TotalCorrect.of_totalCorrect_true` applied to `root.certified.total` and
-`root.observed`. It rejects the false propositions `10 > 2 ^ 5` and `(3 : UInt8) = 4` (the
-certified program returns `false`). The root of `[1, 2, 3].all (· < 5) = true` calls the
+`root.observed`. It proves a conjunction of two `UInt8` facts on the run route:
+`EndToEnd.Replay.of_checkRounds` applied to the level-(3) claim of the decision function, whose
+parameters are the four literals, and to the checked run `root.certified.run`. It rejects the
+false propositions `10 > 2 ^ 5` (the certified program of the root returns `false`) and
+`(3 : UInt8) = 4` (the run of the decision function on its literals returns `false`). The root of `[1, 2, 3].all (· < 5) = true` calls the
 specialization `List.all._at_.….spec_0`, on which the routes of `certify` give no level-(3) claim:
 `certified_decide` proves it by checked Clight replay of the closed call (`Decide.replayRoot?`),
 with `root.certified.total` and `root.observed` from `Replay.total` at the execution equation
@@ -53,6 +56,23 @@ theorem uint8_facts : (3 : UInt8) < 5 ∧ (7 : UInt8) ≠ 2 := by certified_deci
 #guard_msgs in
 #print axioms uint8_facts
 
+-- The proof of `uint8_facts` is `Replay.of_checkRounds` applied to the level-(3) claim of its
+-- decision function, whose parameters are the four literals, and to the checked run on them. It
+-- does not use the kernel route's observation.
+run_meta do
+  let .thmInfo info ← getConstInfo ``uint8_facts | throwError "uint8_facts is not a theorem"
+  let root := ``uint8_facts ++ `certified_decide_1_1
+  unless info.value.getAppFn.isConstOf ``EndToEnd.Replay.of_checkRounds do
+    throwError "the proof of uint8_facts is not an application of Replay.of_checkRounds"
+  for used in [root ++ `certified ++ `total, root ++ `certified ++ `run] do
+    unless info.value.getUsedConstants.contains used do
+      throwError "the proof of uint8_facts does not use {used}"
+  if (← getEnv).contains (root ++ `observed) then
+    throwError "the run route of uint8_facts adds the observation {root ++ `observed}"
+  let .defnInfo g ← getConstInfo root | throwError "{root} is not a definition"
+  unless g.type.isArrow do
+    throwError "the decision function {root} has no parameter"
+
 theorem true_fact : True := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.true_fact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -72,7 +92,7 @@ error: certified_decide: the proposition is false: the certified program of the 
 example : 10 > 2 ^ 5 := by certified_decide
 
 /--
-error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests._example.certified_decide_1 returns false (the kernel checks its level-3 claim for the constant false)
+error: certified_decide: the proposition is false: the C function of its decision function CertiLean.Tactic.DecideTests._example.certified_decide_1, certified at level 3, returns false on its literals (the kernel checks the run `CertiLean.Tactic.DecideTests._example.certified_decide_1.certified.run`)
 -/
 #guard_msgs in
 example : (3 : UInt8) = 4 := by certified_decide

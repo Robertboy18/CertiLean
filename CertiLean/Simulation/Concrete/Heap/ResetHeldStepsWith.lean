@@ -509,7 +509,7 @@ whose calls of the names of `signatures` are `CoveredCallRuns`, with the image l
 `LocatedEntryRelation.countedHeldIncCellsKeptRecursive`,
 `LocatedEntryRelation.countedHeldProjectionIncCellsKeptRecursive`,
 `LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive` and
-`LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursive` (a tagged box under the facts that
+`LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith` (a tagged box under the facts that
 its step carries). -/
 theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursive
     (innerRecursive :
@@ -668,9 +668,9 @@ is `LocatedEntryRelation.countedScalarLiteralLetRecursive` with
 `ScalarSetters.countedScalarSetRecursiveWith` with `ResetReuseEntryHeldCells.scalarSet` and a
 machine-word set `ScalarSetters.countedUSizeSetRecursiveWith` with
 `ResetReuseEntryHeldCells.usizeSet`; a `Nat` literal `let` is
-`LocatedEntryRelation.countedHeldNaturalCellsRecursive`, a tagged box
-`LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursive` at the fact `True`, under the facts
-that its step carries, and a constructor `let` is
+`LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive`, a tagged box
+`LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith` at the fact `True`, under the
+facts that its step carries, and a constructor `let` is
 `countedReferenceConstructorLetRecursiveScalar` with `ResetReuseEntryHeldCells.constructorLet` at
 the same masked locals. It is `LocatedEntryRelation.countedResetHeldCellsKeptRecursive` at the fact
 `True` and no guarded local. -/

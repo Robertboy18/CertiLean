@@ -24,8 +24,7 @@ claim with its self tail calls:
   functions that maps no name of the member;
 * `closedCallRunShapedTailsAtWarm_of_ready`: the members of a module, each certified in the module
   without self tail calls or alone with them, run from warm caller worlds with the calls of the
-  module closed;
-* `closedCallRunShapedAtWarm_of_ready`: the same at a module whose members make no self tail call.
+  module closed.
 
 They hold for every program, every module, every pair of tables and every such `warm`.
 -/
@@ -280,8 +279,8 @@ by `CountedShapedReadyAt … P … false` (no self tail call), or calls only its
 no member of `P`, partially applies no name, and is certified alone by
 `CountedShapedReadyAt … [d] … true` at a table that maps no name of `d` and every other name as
 `functions` does, with the premises of `SelfTailCallee.memberRefinesShapedAtWarm` on `d`. Under
-the premises on `good`, `warm`, the shapes, the reads of both tables and the primitive calls of
-`closedCallRunShapedAtWarm_of_ready`: every terminating run of the body `code` of a declaration
+the premises on `good`, `warm`, the shapes, the reads of both tables and the primitive calls:
+every terminating run of the body `code` of a declaration
 `d` of `P` in the model of `primitives.closeCalls P`, entered with arguments of the parameter types
 and shapes of `d` bound in the frame `Source.Model.enter state` of a state below its heap frontier,
 is a `ClightCallRunAtWarm (WithCounts 0 good) warm` of the function that `functions` maps the name
@@ -491,102 +490,6 @@ theorem closedCallRunShapedTailsAtWarm_of_ready
           (rt := CertiLean.Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))
           (primitives.closeCalls P).call _ _ _).symm.trans bound)
       restricted)
-
-/--
-**The counted shaped members of a module with ground and once reads run from warm caller worlds
-with the calls of the module closed.** `closedCallRunShapedTailsAtWarm_of_ready` at a module whose
-members make no self tail call: let every declaration `d` of `P` have a generated callee whose
-function `functions` maps `d` to, whose ground statics `pointers` are placed at every warm caller
-world, and whose body is certified by `CountedShapedReadyAt … P … false` (`callees`). Then every
-terminating run of the body `code` of a declaration `d` of `P` in the model of
-`primitives.closeCalls P`, entered with arguments of the parameter types and shapes of `d` bound
-in the frame `Source.Model.enter state` of a state below its heap frontier, is a
-`ClightCallRunAtWarm (WithCounts 0 good) warm` of the function that `functions` maps the name of
-`d` to, from `state` to `Source.Model.leave state bodyState`. It holds for every program, every
-module, every pair of tables and every such `warm`.
--/
-theorem closedCallRunShapedAtWarm_of_ready
-    (checkedProgramInput : program.input = certified.program) {P : List (Decl .impure)}
-    {pointers : List (Name × Clight.Ident)}
-    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop} (value : Name → SourceValue)
-    {claims : ObjectShape → Prop} {signature : ShapeSignature}
-    {excluded : List Name} {checked : List (Decl .impure)}
-    (callees :
-      ∀ d ∈ P, ∃ callee : GeneratedCallee program runtime,
-        callee.declaration = d ∧ callee.baseContext = resolved.context runtimeBoundary ∧
-          functions d.name = some callee.lowered.function ∧
-          (∀ ⦃reserved allocation memory⦄, warm reserved allocation memory →
-            (StaticValues.mk pointers value).PlacedAt callee.directContext program.input reserved
-              allocation memory) ∧
-          CountedShapedReadyAt certified program runtime projectionIds P
-            (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions callee pointers cells
-            claims (signature.locals d.name) false
-            (fun leaf => ContractLine.checkCounted excluded checked leaf = true) callee.code)
-    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (keeps : TieKeeps projectionIds good) (keepsIncrement : KeepsIncrementZero good)
-    (keepsStore : KeepsReplaceStore good) (keepsPreserve : KeepsPreserveTarget good)
-    (keepsLet : KeepsLetAssign good)
-    (transport : WarmTransport warm) (mono : WarmMono warm)
-    (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
-    (cellsWarm :
-      ∀ ⦃reserved allocation memory⦄, warm reserved allocation memory →
-        (OnceStatics.mk (cells.map fun entry => (entry.1, entry.2.2)) value).Warm program.input
-          reserved allocation memory)
-    (tagRuns :
-      ∀ {shapes : ShapeContext} {ids : GeneratedMain.InlineHeaderClight.Identifiers}
-        {base : Runtime.Interface} {discriminant : FVarId} {claimed : ObjectShape},
-        IsScalarRuntimeLayer.Clight1ObjectTagSlice program ids → claims claimed →
-          ShapeImplies (shapes discriminant) (some claimed) = true →
-            ObjectTagCalleeRuns program base ids projectionIds (HeapInvariant shapes)
-              [WithCounts 0 good] discriminant)
-    (literal :
-      CertiLean.Runtime.LiteralRefinement (primitives.withPartialApply (GlobalInfo.ofDecls P))
-        RuntimeLimits.lean64)
-    (boxing :
-      CertiLean.Runtime.BoxingRefinement (primitives.withPartialApply (GlobalInfo.ofDecls P)))
-    (primitiveCalls :
-      CallsShaped P signature (primitives.withPartialApply (GlobalInfo.ofDecls P)).call)
-    (module : ModuleShaped P signature)
-    (staticReads :
-      ∀ entry ∈ pointers, ∀ {arguments state finalState result},
-        Source.closedCall
-            (rt := CertiLean.Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))
-            P (primitives.withPartialApply (GlobalInfo.ofDecls P)).call Source.Model.enter
-            Source.Model.leave entry.1 arguments state finalState result →
-          finalState = state ∧ result = value entry.1)
-    (onceReads :
-      ∀ entry ∈ cells, ∀ {arguments state finalState result},
-        Source.closedCall
-            (rt := CertiLean.Runtime.model (primitives.withPartialApply (GlobalInfo.ofDecls P)))
-            P (primitives.withPartialApply (GlobalInfo.ofDecls P)).call Source.Model.enter
-            Source.Model.leave entry.1 arguments state finalState result →
-          finalState = state ∧ result = value entry.1)
-    (outside :
-      ∀ name arguments state finalState result,
-        primitives.call name arguments state finalState result → ∀ d ∈ P, d.name ≠ name)
-    (primitiveRuns :
-      CallsRefineAt (WithCounts 0 good) program runtime projectionIds P functions primitives.call)
-    {d : Decl .impure} (member : d ∈ P) {code : Code .impure} (isCode : d.value = .code code)
-    {function : Clight.Function} (mapped : functions d.name = some function) :
-    ∀ arguments state entryState result bodyState,
-      ParametersTyped d.params.toList arguments →
-      ParametersShaped (signature.locals d.name) state.heap d.params.toList arguments →
-      state.HeapBelowNext →
-      bindParams (CertiLean.Runtime.model (primitives.closeCalls P)) d.params.toList arguments
-          (Source.Model.enter state) = some entryState →
-      Exec (CertiLean.Runtime.model (primitives.closeCalls P)) .empty entryState code
-          (.returned result bodyState) →
-      ClightCallRunAtWarm (WithCounts 0 good) warm program runtime projectionIds function
-        (GeneratedValueType · d.type) arguments state (Source.Model.leave state bodyState)
-        result :=
-  closedCallRunShapedTailsAtWarm_of_ready checkedProgramInput value
-    (fun d member =>
-      let ⟨callee, named, baseContext_eq, functionLookup, placed, ready⟩ := callees d member
-      ⟨callee, named, baseContext_eq, functionLookup, placed, .inl ready⟩)
-    keeps keepsIncrement keepsStore keepsPreserve keepsLet transport mono valueTyped cellsWarm
-    tagRuns literal boxing primitiveCalls module staticReads onceReads outside primitiveRuns member
-    isCode mapped
 
 end OnceShapedTails
 

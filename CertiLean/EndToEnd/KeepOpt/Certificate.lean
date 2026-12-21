@@ -20,8 +20,9 @@ recorded in `EndToEnd.KeepOpt.Source`:
 * the function-section, file-envelope, and translation-unit certificates for
   `output`, the C file the real emitter produces for the module; `output`,
   `functionSection`, `initializationText`, `resolved` and `runtime` are added by
-  `certilean_certificate`, and `#guard` checks that the transparent emitter on
-  `recording` returns `output`;
+  `certilean_certificate`, and the kernel checks that the transparent emitter on
+  `recording` produces `functionSection` and `initializationText` (`emit_eq`,
+  `initializationText_eq`);
 * `header`, the replacement runtime header computed by
   `InlineRuntimeHeaderClight.build` for the LP64 context (the header of
   `Config.lp64InlineClosure`), with the source-stage `lean_box` and literal
@@ -45,8 +46,8 @@ Each computation is evaluated by the kernel (`decide +kernel` or `kernel_rfl`),
 except `loweredUnit`, which the interpreter computes and the kernel checks
 (`kernel_eval`); the `ofChecks` constructors of
 `EndToEnd.Evaluation.Certificates` build the translation-unit certificate from
-these checks; no proof runs an emitter (the `#guard` on `recording` runs the
-transparent emitter outside any proof).
+these checks; no proof runs Lean's compiler or emitter (`check_bridge recording`
+in `EndToEnd.KeepOpt.Source` runs them outside any proof).
 -/
 
 namespace CertiLean.EndToEnd.KeepOpt
@@ -103,6 +104,8 @@ initializer is added: generated code declares those itself.
 noncomputable def header : Program.HeaderBoundary :=
   lp64InlineClosureHeader
 
+/-- `InlineRuntimeHeaderClight.build` succeeds on the LP64 context with no imported initializer, with the result
+`header`. -/
 theorem header_eq :
     InlineRuntimeHeaderClight.build clightContext [] = .ok header :=
   lp64InlineClosureHeader_eq

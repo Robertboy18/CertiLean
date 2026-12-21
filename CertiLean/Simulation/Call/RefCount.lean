@@ -101,6 +101,9 @@ abbrev ArgumentExecution
   ArgumentListExecution model targetLocals targetTemps memory clightArguments
     (clightParameters clightContext) (CallArguments model read.targetValue)
 
+/-- For a captured object local whose source surface type is `lean_object *` and a direct-deletion lowering certificate,
+the lowered `lean_del_object` arguments evaluate in Clight to the one value `read.targetValue`: an `ArgumentExecution`
+exists. -/
 theorem argumentsExecute
     {rt : RuntimeModel}
     {model : ClightSemantics.Model}
@@ -156,6 +159,8 @@ abbrev ResolvedTarget
     (clightParameters clightContext) .void
     (RuntimeHeaderClight.externalFundef clightContext (DeleteHeaderClight.spec clightContext))
 
+/-- Resolve the `lean_del_object` call in the certified program `certified.program`, given its global environment laws,
+the function classification laws, and the absence of a local named by the header's identifier. -/
 def resolvedTarget
     {moduleName : Name}
     {declarationNames : Array Name}

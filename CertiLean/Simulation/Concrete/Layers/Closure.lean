@@ -14,9 +14,9 @@ import CertiLean.Simulation.Concrete.Layers.Union
 The external calls that a partial application emits (`Direct.emitPartialApplication`), with their
 CompCert memory transitions:
 
-* `lean_alloc_closure(fun, arity, num_fixed)` (`lean.h:957`) allocates one fresh closure block,
+* `lean_alloc_closure(fun, arity, num_fixed)` (`lean.h:985`) allocates one fresh closure block,
   `closureAllocationMemory`, under the assertions `arity > 0` and `num_fixed < arity`;
-* `lean_closure_set(o, i, a)` (`lean.h:971`) stores `a` in `m_objs[i]`, under the assertions
+* `lean_closure_set(o, i, a)` (`lean.h:999`) stores `a` in `m_objs[i]`, under the assertions
   that `o` is a closure (`lean_to_closure`) and `i < num_fixed`.
 
 Both are `static inline` in `lean.h`; this layer states them as external contracts of the names

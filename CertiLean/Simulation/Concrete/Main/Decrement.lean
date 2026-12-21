@@ -13,7 +13,7 @@ import CertiLean.Simulation.Concrete.Main.DecRef
 
 Generated `main` ends each branch of its final result test with
 `lean_dec_ref(res)` on the result object that `lean_run_main` returned and
-that the caller owns. The real `lean_dec_ref` (`lean.h:721-727` of Lean 4.35)
+that the caller owns. The real `lean_dec_ref` (`lean.h:741-747` of Lean 4.37)
 writes the object's count or frees it, so the call cannot keep every block of
 the memory. This module states what the caller may rely on instead, in the
 framed-call pattern of `Memory.State.PreservesReservedBlocks`: the call runs

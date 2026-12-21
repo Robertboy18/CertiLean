@@ -11,15 +11,14 @@ import CertiLean.Runtime.Concrete.Alloc
 # String objects in CompCert memory
 
 The memory effect of `lean_mk_string_unchecked(s, sz, len)` on the LP64 layout of
-`lean_string_object` (`lean.h:221-227`, Lean 4.35): `m_rc` at offset 0, the carrier of `m_cs_sz`,
+`lean_string_object` (`lean.h:239-245`, Lean 4.37): `m_rc` at offset 0, the carrier of `m_cs_sz`,
 `m_other` and `m_tag` at offset 4, `m_size` at 8, `m_capacity` at 16, `m_length` at 24 and
 `m_data` from 32.
 
 `lean_mk_string_unchecked` is compiled C++ (`object.cpp`, not installed). Read by hand, its
-machine code in `object.cpp.o` of the 4.35 `lib/lean/libleanrt.a` (offsets `0x6b00-0x6b75`, the
-same bytes in 4.36's) computes
-`rsz = sz + 1`, panics when `32 + rsz` overflows, calls `mi_malloc(32 + rsz)` (the inlined
-`lean_alloc_string(rsz, rsz, len)`, `lean.h:1400-1407`), writes the 8-byte word
+machine code in `object.cpp.o` of the 4.37 `lib/lean/libleanrt.a` (offsets `0x6ff0-0x7065`)
+computes `rsz = sz + 1`, panics when `32 + rsz` overflows, calls `mi_malloc(32 + rsz)` (the inlined
+`lean_alloc_string(rsz, rsz, len)`, `lean.h:1432-1439`), writes the 8-byte word
 `0xf900000000000001` at offset 0 (`m_rc = 1`, `m_cs_sz = 0`, `m_other = 0`,
 `m_tag = LeanString`), `rsz` at 8 and 16 and `len` at 24, calls `memcpy(o + 32, s, sz)` and
 writes the byte 0 at `32 + sz`. `stringAllocationMemory` models this sequence in CompCert's
@@ -65,11 +64,11 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 
-/-- `sizeof(lean_string_object)` on LP64 (`lean.h:221-227`), the offset of `m_data`. -/
+/-- `sizeof(lean_string_object)` on LP64 (`lean.h:239-245`), the offset of `m_data`. -/
 def stringDataOffset : Nat := 32
 
 /-- The carrier at offset 4 of a fresh string: `m_cs_sz = 0`, `m_other = 0` and
-`m_tag = LeanString` (`LeanHeader.constants.stringTag`, `lean.h:107`). -/
+`m_tag = LeanString` (`LeanHeader.constants.stringTag`, `lean.h:124`). -/
 def stringHeaderWord : UInt32 :=
   setHeaderTagOther (sizeFieldCarrier 0) LeanHeader.constants.stringTag 0
 

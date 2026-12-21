@@ -47,7 +47,7 @@ import CertiLean.Simulation.Concrete.Heap.CoveredJoins
   `count` object fields, or a selected arm of `x` fixes a constructor with `count` object fields;
   `readShapes fields index y shapes` gives the local `y` of a field read the layouts of its
   position, and `ResetFieldsShaped.write_read` passes `ResetFieldsShaped` to the read.
-* `objectTyped`, `emitsNoJoins` (`objectTyped_sound`, `emitsNoJoins_sound`): the type and join
+* `JoinBodyReady.objectCheck`, `JoinBodyReady.joinFreeArm` (in `Jump.Check`): the type and join
   point tests of the check `checkCoveredJoinsOn`; `ResetPositions.of_released` moves
   `ResetPositions` to pairs with the same positions.
 
@@ -536,36 +536,6 @@ theorem OwnedJoinsFact.objectLocalsBoxed {context : Direct.Context}
   cases objectType : Direct.isObjectType type
   · rfl
   · cases held.tagged member read lookup objectType
-
-/-- `objectTyped context id`: the local `id` has an object type in `context`. -/
-def objectTyped (context : Direct.Context) (id : FVarId) : Bool :=
-  match context.localType id with
-  | some type => Direct.isObjectType type
-  | none => false
-
-/-- A local that passes `objectTyped` has an object type. -/
-theorem objectTyped_sound {context : Direct.Context} {id : FVarId}
-    (checked : objectTyped context id = true) :
-    ∃ type, context.localType id = some type ∧ Direct.isObjectType type = true := by
-  unfold objectTyped at checked
-  split at checked
-  · rename_i type lookup
-    exact ⟨type, lookup, checked⟩
-  · cases checked
-
-/-- `emitsNoJoins context code`: `code` emits no join point. -/
-def emitsNoJoins (context : Direct.Context) (code : Code .impure) : Bool :=
-  match Direct.emitJoinPoints context code with
-  | .ok [] => true
-  | _ => false
-
-/-- A body that passes `emitsNoJoins` emits no join point. -/
-theorem emitsNoJoins_sound {context : Direct.Context} {code : Code .impure}
-    (checked : emitsNoJoins context code = true) : Direct.emitJoinPoints context code = .ok [] := by
-  unfold emitsNoJoins at checked
-  split at checked
-  · assumption
-  · cases checked
 
 section ByteComparisons
 

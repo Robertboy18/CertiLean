@@ -48,8 +48,8 @@ open CertiLean.EmitC.RuntimeRefinement
 
 /-- Whether `name` is the C name of a big-number function of `lean.h`: it starts with
 `lean_nat_big_`, `lean_int_big_` or `lean_big_`, or it ends with `_of_big_int`
-(`lean_int8_of_big_int` to `lean_isize_of_big_int`, `lean.h` lines 2369, 2510, 2650, 2790 and
-2932) (a definition of the runtime model, no claim level). -/
+(`lean_int8_of_big_int` to `lean_isize_of_big_int`, `lean.h` lines 2499, 2640, 2780, 2920 and
+3062) (a definition of the runtime model, no claim level). -/
 def bignumName (name : String) : Bool :=
   name.startsWith "lean_nat_big_" || name.startsWith "lean_int_big_" ||
     name.startsWith "lean_big_" || name.endsWith "_of_big_int"

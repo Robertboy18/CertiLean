@@ -207,4 +207,16 @@ theorem bytesOfNat_uint8 (value : UInt8) :
   apply UInt8.toNat.inj
   simp
 
+/-- A store of an `int32` at offset 0 of a block, the count word, keeps every load at offset 4 or
+above, in every block. -/
+theorem State.load_store_count {memory stored : Memory.State} {block : Block} {value : Value}
+    (store : memory.store .int32 block 0 value = some stored) (other : Block)
+    (chunk : Clight.MemoryChunk) {offset : Int} (above : 4 ≤ offset) :
+    stored.load chunk other offset = memory.load chunk other offset := by
+  by_cases same : other = block
+  · subst same
+    exact Memory.State.load_store_other_same_block store
+      (Or.inl (by simp [Memory.chunkSize]; omega))
+  · exact ((Memory.State.store_agreesAt_of_ne same store).load chunk offset).symm
+
 end CertiLean.CompCert.V318.Concrete.Memory

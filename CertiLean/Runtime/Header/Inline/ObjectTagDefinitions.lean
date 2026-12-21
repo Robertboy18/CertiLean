@@ -6,6 +6,44 @@ Authors: Robert Joseph George
 
 import CertiLean.Runtime.Header.Inline.DecDefinitions
 
+/-!
+# The Clight bodies of `lean_unbox`, `lean_ptr_tag` and `lean_obj_tag`
+
+Lean 4.37's `lean.h` defines
+
+```c
+static inline size_t lean_unbox(lean_object * o) { return (size_t)(o) >> 1; }
+```
+
+```c
+static inline uint8_t lean_ptr_tag(lean_object * o) {
+    return o->m_tag;
+}
+```
+
+```c
+static inline unsigned lean_obj_tag(lean_object * o) {
+    if (lean_is_scalar(o)) return lean_unbox(o); else return lean_ptr_tag(o);
+}
+```
+
+This module gives their CompCert 3.18 Clight on the LP64 types (`size_t` is `unsigned long`):
+
+* `LeanObjectTagClight.unboxFunction`, `pointerTagFunction` and `objectTagFunction`: the forms
+  after `SimplLocals`, where the parameter `o` is a temporary. The body `objectTagBody` of
+  `lean_obj_tag` calls `lean_is_scalar` into a temporary and branches to the call of `lean_unbox`
+  (`scalarBranch`) or of `lean_ptr_tag` (`heapBranch`), as `SimplExpr` writes it.
+* `GeneratedMain.Clight1Header.unboxFunction`, `pointerTagFunction` and `objectTagFunction`: the
+  Clight1 forms (`withoutLiftedLocals`), which read `o` from memory, over the identifiers
+  `InlineHeaderClight.objectTagIdentifiers` of the inline slice.
+* `Clight1Execution.ObjectTag.unboxFunction_body`, `pointerTagFunction_body` and
+  `IsScalarRuntimeLayer.clight1ObjectTagFunction_body`: the bodies of the three Clight1 forms; the
+  last needs the parameter to differ from the three temporaries.
+
+The module holds definitions and these equations only; `Runtime.Header.Inline.OriginalObjectTag`
+runs the Clight1 `lean_unbox` and `lean_obj_tag` on an immediate.
+-/
+
 namespace CertiLean.EmitC.LeanObjectTagClight
 
 open CertiLean.CompCert.V318
@@ -13,6 +51,9 @@ open CertiLean.EmitC
 
 export CertiLean.EmitC.ScalarClight (signedIntType uint8Type uint32Type uint64Type)
 
+/-- The identifiers of `lean_unbox`, `lean_ptr_tag` and `lean_obj_tag`: the `lean_object` layout
+and the parameter `o` (`ObjectHeaderIdentifiers`), the functions `lean_is_scalar`, `lean_unbox`,
+`lean_ptr_tag` and `lean_obj_tag`, and the three call temporaries of `lean_obj_tag`. -/
 structure Identifiers extends ObjectHeaderIdentifiers where
   isScalar : Clight.Ident
   unbox : Clight.Ident
@@ -22,6 +63,7 @@ structure Identifiers extends ObjectHeaderIdentifiers where
   pointerTagTemporary : Clight.Ident
   isScalarTemporary : Clight.Ident
 
+/-- The designator of the unary helper `identifier`, of type `result (lean_object *)`. -/
 def functionExpression
     (identifier : Clight.Ident)
     (ids : Identifiers)
@@ -31,18 +73,23 @@ def functionExpression
 
 export CertiLean.EmitC.ScalarClight (one)
 
+/-- The expression `(size_t)(o) >> 1` of `lean_unbox`, with `o` read as a temporary. -/
 def unboxExpression (ids : Identifiers) : Clight.Expr :=
   .binary .shiftRight
     (.cast ids.objectArgument uint64Type)
     one
     uint64Type
 
+/-- The expression `o->m_tag` of `lean_ptr_tag`: the bit field `tagField` of `*o`, of type `int`,
+with `o` read as a temporary. -/
 def pointerTagExpression (ids : Identifiers) : Clight.Expr :=
   .field
     (.dereference ids.objectArgument ids.objectType)
     ids.tagField
     signedIntType
 
+/-- `lean_unbox` after `SimplLocals`: one `lean_object *` parameter, the result type
+`unsigned long`, and the body `return unboxExpression`. -/
 def unboxFunction (ids : Identifiers) : Clight.Function where
   returnType := uint64Type
   callingConvention := Clight.defaultCallingConvention
@@ -51,6 +98,8 @@ def unboxFunction (ids : Identifiers) : Clight.Function where
   temporaries := []
   body := .return (some (unboxExpression ids))
 
+/-- `lean_ptr_tag` after `SimplLocals`: one `lean_object *` parameter, the result type `uint8_t`,
+and the body `return pointerTagExpression`. -/
 def pointerTagFunction (ids : Identifiers) : Clight.Function where
   returnType := uint8Type
   callingConvention := Clight.defaultCallingConvention
@@ -59,21 +108,26 @@ def pointerTagFunction (ids : Identifiers) : Clight.Function where
   temporaries := []
   body := .return (some (pointerTagExpression ids))
 
+/-- The call of `lean_is_scalar` on `o` into `isScalarTemporary`. -/
 def isScalarCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.isScalarTemporary)
     (functionExpression ids.isScalar ids uint8Type)
     [ids.objectArgument]
 
+/-- The call of `lean_unbox` on `o` into `unboxTemporary`. -/
 def unboxCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.unboxTemporary)
     (functionExpression ids.unbox ids uint64Type)
     [ids.objectArgument]
 
+/-- The call of `lean_ptr_tag` on `o` into `pointerTagTemporary`. -/
 def pointerTagCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.pointerTagTemporary)
     (functionExpression ids.pointerTag ids uint8Type)
     [ids.objectArgument]
 
+/-- The branch `return lean_unbox(o);` of `lean_obj_tag`: `unboxCall`, then the return of
+`unboxTemporary`. -/
 def scalarBranch (ids : Identifiers) : Clight.Statement :=
   .sequence
     (Clight.Statement.makeSeq [unboxCall ids])
@@ -81,6 +135,8 @@ def scalarBranch (ids : Identifiers) : Clight.Statement :=
       (some
         (.tempVariable ids.unboxTemporary uint64Type)))
 
+/-- The branch `return lean_ptr_tag(o);` of `lean_obj_tag`: `pointerTagCall`, then the return of
+`pointerTagTemporary`. -/
 def heapBranch (ids : Identifiers) : Clight.Statement :=
   .sequence
     (Clight.Statement.makeSeq [pointerTagCall ids])
@@ -88,9 +144,13 @@ def heapBranch (ids : Identifiers) : Clight.Statement :=
       (some
         (.tempVariable ids.pointerTagTemporary uint8Type)))
 
+/-- The condition of `lean_obj_tag`: the `uint8_t` temporary that holds the result of
+`lean_is_scalar`. -/
 def objectTagCondition (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.isScalarTemporary uint8Type
 
+/-- The body of `lean_obj_tag` after `SimplLocals`: `isScalarCall`, then `scalarBranch` when its
+result is nonzero and `heapBranch` otherwise. -/
 def objectTagBody (ids : Identifiers) : Clight.Statement :=
   .sequence
     (Clight.Statement.makeSeq [isScalarCall ids])
@@ -173,16 +233,21 @@ open CertiLean.CompCert.V318
 open CertiLean.EmitC
 open InlineHeaderClight
 
+/-- The parameter `o` of the Clight1 helpers, read from memory as a `lean_object *` variable. -/
 def objectArgument (ids : Identifiers) : Clight.Expr :=
   .variable ids.projection.objectParameter
     ((objectTagIdentifiers ids).objectPointerType)
 
+/-- The Clight1 expression `(size_t)(o) >> 1` of `lean_unbox`, with `o` read from memory
+(`objectArgument`). -/
 def unboxExpression (ids : Identifiers) : Clight.Expr :=
   .binary .shiftRight
     (.cast (objectArgument ids) LeanObjectTagClight.uint64Type)
     LeanObjectTagClight.one
     LeanObjectTagClight.uint64Type
 
+/-- The Clight1 expression `o->m_tag` of `lean_ptr_tag`, with `o` read from memory
+(`objectArgument`). -/
 def pointerTagExpression (ids : Identifiers) : Clight.Expr :=
   .field
     (.dereference (objectArgument ids)
@@ -190,6 +255,7 @@ def pointerTagExpression (ids : Identifiers) : Clight.Expr :=
     ids.projection.tagField
     LeanObjectTagClight.signedIntType
 
+/-- The body of the Clight1 `lean_unbox` returns the Clight1 `unboxExpression`. -/
 @[simp]
 theorem unboxFunction_body (ids : Identifiers) :
     (Clight1Header.unboxFunction ids).body =
@@ -207,6 +273,7 @@ theorem unboxFunction_body (ids : Identifiers) :
     InlineHeaderClight.objectTagIdentifiers,
     unboxExpression, objectArgument]
 
+/-- The body of the Clight1 `lean_ptr_tag` returns the Clight1 `pointerTagExpression`. -/
 @[simp]
 theorem pointerTagFunction_body (ids : Identifiers) :
     (Clight1Header.pointerTagFunction ids).body =

@@ -24,6 +24,8 @@ inductive Immediate : LitValue → Expr → Nat → Prop where
   | short (v : UInt16) : Immediate (.uint16 v) ImpureType.uint16 v.toNat
   | word (v : UInt32) : Immediate (.uint32 v) ImpureType.uint32 v.toNat
 
+/-- For an `Immediate lit ty tag` literal there is a scalar to which `lit` evaluates in every state at the `lean64`
+limits, and which boxing at type `ty` (little-endian) turns into the tagged immediate `tag` in every state. -/
 theorem Immediate.steps {lit : LitValue} {ty : Expr} {tag : Nat} (h : Immediate lit ty tag) :
     ∃ scalar, (∀ s, CertiLean.Runtime.LiteralEvaluation RuntimeLimits.lean64 lit s s scalar) ∧
       ∀ s, CertiLean.Runtime.BoxEvaluation .little ty scalar s s (.tagged tag) := by
@@ -32,6 +34,10 @@ theorem Immediate.steps {lit : LitValue} {ty : Expr} {tag : Nat} (h : Immediate 
   | short => exact ⟨_, fun _ => .uint16, fun _ => .uint16⟩
   | word => exact ⟨_, fun _ => .uint32, fun _ => .uint32⟩
 
+/-- If `input.code` is `let first := lit` for an `Immediate lit ty tag` literal, then `let size := n` for a `Nat`
+literal `n`, then `let box := box first` at type `ty`, then `let result := Array.replicate _ size box`, then
+`return result`, where `first` and `size` have distinct names, `size` and `box` have distinct names, and
+`24 + 8 * n < 2 ^ 64`, then `Literal input n tag` holds. -/
 theorem boxedLiteral (input : Input) (first size box result : LetDecl .impure)
     (lit : LitValue) (ty : Expr) (n tag : Nat) (immediate : Immediate lit ty tag)
     (code : input.code = .let first (.let size (.let box (.let result (.return result.fvarId)))))
@@ -75,6 +81,9 @@ theorem boxedLiteral (input : Input) (first size box result : LetDecl .impure)
         trivial, .inl ⟨_, rfl⟩, rfl, .taggedChecked _ _ _⟩
   exact .return (read_write_of_name_eq rfl)
 
+/-- The conclusion of `direct`: `input.code` begins with the declaration of `read`, and the program has an initial
+memory from which, under the array runtime of every `MpzGhost`, the call of `read.initFunction` and its publication
+(`Run`) end in a memory where `Reader input read (marked n tag) 0` holds. -/
 def DirectRuns (input : Input) (read : input.ObjectColdRead) (n tag : Nat) : Prop :=
   (∃ rest, input.code = .let read.declaration rest) ∧
   ∃ initial, Global.initialMemory input.program.input = some initial ∧

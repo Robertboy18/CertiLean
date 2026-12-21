@@ -326,13 +326,20 @@ local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound
   `(namespace $W
     attribute [local header_simp] FloatCastClight.unsignedCast $targetFn:ident
     variable {first temporary : Clight.Ident}
+    /-- The `double` upper bound `2 ^ N` of the unsigned cast to this `N`-bit word unpacks to a
+    positive finite float of significand `2 ^ 52`. -/
     theorem bound_unpack :
         (Binary64.model $bound).unpack = .finite .positive (2 ^ 52) $e (by decide) := rfl
+    /-- The significand `2 ^ 52` and the exponent of the upper bound are in the canonical binary64
+    form (`Canonical`). -/
     theorem bound_canonical : Canonical .binary64 (2 ^ 52) $e :=
       ⟨by decide, by decide, fun _ => by decide⟩
+    /-- The upper bound scaled by `2 ^ (-minExponent)` (`scaled`) is `2 ^ N` times that factor:
+    its integral value is `2 ^ N`. -/
     theorem bound_scaled :
         scaled .binary64 (2 ^ 52) $e = 2 ^ $j * 2 ^ (-Format.binary64.minExponent).toNat :=
       scaled_two_pow (by decide)
+    /-- `ofNatClamp` of this word is constant from the word's maximum `2 ^ N - 1`. -/
     theorem ofNatClamp_max (n : Nat) (h : $U ≤ n) : $ofNatClamp n = $ofNatClamp $U := by
       simp only [$ofNatClamp:ident]
       congr 1
@@ -517,28 +524,45 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
   `(namespace $W
     attribute [local header_simp] FloatCastClight.signedCast $targetFn:ident
     variable {first result temporary : Clight.Ident}
+    /-- The negation of the `double` constant of the lower test of the signed cast to this `N`-bit
+    word, the bound `-2 ^ (N - 1) - 1` (`-2 ^ 63` at `N = 64`), unpacks to a negative finite
+    float. -/
     theorem low_unpack : (Binary64.model (FloatFormat.neg $c)).unpack =
         .finite .negative $ml $el (by decide) := rfl
+    /-- The significand and exponent of the lower bound are in the canonical binary64 form
+    (`Canonical`). -/
     theorem low_canonical : Canonical .binary64 $ml $el :=
       ⟨by decide, by decide, fun _ => by decide⟩
+    /-- The magnitude of the lower bound scaled by `2 ^ (-minExponent)` (`scaled`) is
+    `2 ^ (N - 1) + 1` (`2 ^ 63` at `N = 64`) times that factor. -/
     theorem low_scaled :
         scaled .binary64 $ml $el = $Nl * 2 ^ (-Format.binary64.minExponent).toNat := by
       decide +kernel
+    /-- The `double` upper bound `2 ^ (N - 1)` of the signed cast unpacks to a positive finite
+    float of significand `2 ^ 52`. -/
     theorem high_unpack : (Binary64.model $d).unpack =
         .finite .positive (2 ^ 52) $e (by decide) := rfl
+    /-- The significand `2 ^ 52` and the exponent of the upper bound are in the canonical
+    binary64 form (`Canonical`). -/
     theorem high_canonical : Canonical .binary64 (2 ^ 52) $e :=
       ⟨by decide, by decide, fun _ => by decide⟩
+    /-- The upper bound scaled by `2 ^ (-minExponent)` (`scaled`) is `2 ^ (N - 1)` times that
+    factor: its integral value is `2 ^ (N - 1)`. -/
     theorem high_scaled :
         scaled .binary64 (2 ^ 52) $e = $Nh * 2 ^ (-Format.binary64.minExponent).toNat := by
       decide +kernel
+    /-- The minimum of this signed word is `-2 ^ (N - 1)`. -/
     theorem minValue_toInt : ($minValue).toInt = $L := by decide
+    /-- The maximum of this signed word is `2 ^ (N - 1) - 1`. -/
     theorem maxValue_toInt : ($maxValue).toInt = $U := by decide
+    /-- `ofIntClamp` of this word is constant up to the word's minimum `-2 ^ (N - 1)`. -/
     theorem ofIntClamp_min (i : Int) (h : i ≤ $L) : $ofIntClamp i = $ofIntClamp $L := by
       by_cases hi : i = $L
       · rw [hi]
       · rw [show $ofIntClamp $L = $minValue by decide]
         unfold $ofIntClamp:ident
         rw [dite_eq_right (by rw [minValue_toInt]; omega)]
+    /-- `ofIntClamp` of this word is constant from the word's maximum `2 ^ (N - 1) - 1`. -/
     theorem ofIntClamp_max (i : Int) (h : $U ≤ i) : $ofIntClamp i = $ofIntClamp $U := by
       by_cases hi : i = $U
       · rw [hi]

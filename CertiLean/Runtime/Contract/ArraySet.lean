@@ -8,10 +8,10 @@ import CertiLean.Runtime.Contract.ArrayGet
 /-!
 # The contracts of `lean_array_fset` and `lean_array_uset`
 
-`Array.set` is `lean_array_fset` (lean.h:1149), a static inline function of `lean.h` whose body the
+`Array.set` is `lean_array_fset` (lean.h:1177), a static inline function of `lean.h` whose body the
 LP64 header does not hold, so a program that calls it through its prototype calls an external. It is
-`lean_array_uset(a, lean_unbox(i), v)` (lean.h:1141): it makes the array exclusive
-(`lean_ensure_exclusive_array`, lean.h:1125), releases the old element of slot `i` (`lean_dec`),
+`lean_array_uset(a, lean_unbox(i), v)` (lean.h:1169): it makes the array exclusive
+(`lean_ensure_exclusive_array`, lean.h:1153), releases the old element of slot `i` (`lean_dec`),
 stores `v` there and returns the array. This module states its calls as a contract, in the style of
 `Contract.Entry`, on the branch that writes in place and releases nothing: on an exclusive array
 (`m_rc = 1`) whose slot `i` holds a scalar object (`lean_dec` of a scalar does nothing), the call

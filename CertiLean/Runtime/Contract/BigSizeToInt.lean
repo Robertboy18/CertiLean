@@ -11,8 +11,8 @@ import CertiLean.Simulation.Concrete.RefCount
 # Model ghosts for the allocating contracts and the ghost of the contract route
 
 The registry entry `Contract.bigSizeToIntEntry` (Runtime/Contract.lean) states the contract of
-`lean_object * lean_big_size_t_to_int(size_t)` (lean.h:1844), the big branch of `lean_nat_to_int`
-(lean.h:1879-1889), as the rule `Contract.BigSizeToInt` over the ghost reading of the MPZ objects,
+`lean_object * lean_big_size_t_to_int(size_t)` (lean.h:1942), the big branch of `lean_nat_to_int`
+(lean.h:1977-1987), as the rule `Contract.BigSizeToInt` over the ghost reading of the MPZ objects,
 and the contracts of the runtime functions that return a new `Nat` or `Int` object
 (`Contract.NatArith`, `Contract.IntArith`) are premises of the same kind. Their results are fresh
 blocks, which the ghost of an entry heap (`MpzGhost.ofHeap`) reads as `none`; this module gives the

@@ -49,9 +49,61 @@ private theorem freshOffGlobals {next : BlockAllocation} {n : Memory.State}
   · rw [pushed, CertiLean.Runtime.State.allocate_preserves_lookup _ _ _ eq] at found
     exact nz (all _ _ found)
 
+/-- An array of the entry heap keeps its image through the call and the publication: its
+block agrees with the entry memory at return, the slot and cell stores miss it, and the walk
+writes only count words. -/
+theorem Image.ofKept {b : SourceAddress} {c : Nat} {us : List SourceValue}
+    {next : BlockAllocation} {n stored walked published released : Memory.State}
+    {slot cell : Block} {target : Value} (image : Image w s m b c us)
+    (relation : AllocationStateRelation ids reserved w s m) (ext : w.Extends next)
+    (kept : Entry.Kept ⟨s, w, m⟩ next (pushed s cap vs v) n)
+    (start : MarkState ids reserved next 0 (pushed s cap vs v) n)
+    (rs : reserved slot) (rc : reserved cell)
+    (store : n.store .int64 slot 0 target = some stored)
+    (walk : MarkPersistentMemoryRun input.program.input [target] stored [] walked)
+    (publish : walked.store .int32 cell 0 (.int 1) = some published)
+    (release : published.store .int32 cell 4 (.int 0) = some released)
+    (finish : MarkState ids reserved next 0 (marked s cap vs v) released) :
+    Image next (marked s cap vs v) released b c us := by
+  have below := relation.sourceWellFormed.heapBelowNext
+  obtain ⟨found, embedded, agrees⟩ := kept b _ image.source
+  have embedded : next.embedding b = w.embedding b := embedded
+  have agrees : m.AgreesAt n (w.embedding b) := agrees
+  have final := markedLookup (cap := cap) (vs := vs) (v := v) below image.source
+  have outside := start.relation.heapBlock_not_reserved found
+  have first : n.AgreesAt stored (next.embedding b) :=
+    Memory.State.store_agreesAt_of_ne (fun eq => outside (eq ▸ rs)) store
+  have apart : next.embedding b ≠ cell := fun eq => outside (eq ▸ rc)
+  have last := (Memory.State.store_agreesAt_of_ne apart publish).trans
+    (Memory.State.store_agreesAt_of_ne apart release)
+  have high : ∀ chunk (offset : Int), 4 ≤ offset →
+      released.load chunk (next.embedding b) offset = m.load chunk (w.embedding b) offset := by
+    intro chunk offset above
+    rw [← last.load, walkKeepsAbove walk.markPersistentMemory _ _ above, ← first.load, embedded,
+      ← agrees.load]
+  obtain ⟨xs, ⟨-, -, ⟨⟨carrier, header⟩, size, capacity, le, fits⟩, cells, -⟩, len, slots⟩ :=
+    image.target
+  obtain ⟨rc', load, encoded⟩ := (finish.counts _ _ final).1
+  change rc' = 0 at encoded
+  subst rc'
+  have children := fun y mem => markedPersistent (cap := cap) (vs := vs) (v := v) below
+    (image.children y mem)
+  obtain ⟨_, _, _, _, _, objects⟩ := relation.sourceWellFormed.validObjects _ _ image.source
+  refine ⟨final, children, xs, ⟨finish.relation.heapBlockValid final, load,
+    ⟨⟨carrier, by rw [high _ _ (by decide)]; exact header⟩, by rw [high _ _ (by decide)]; exact size,
+      by rw [high _ _ (by decide)]; exact capacity, le, fits⟩,
+    fun i h => by rw [high _ _ (by simp only [arrayDataOffset]; omega)]; exact cells i h, ?_⟩,
+    len, fun i hv hx => (slots i hv hx).transport ext⟩
+  intro x mem
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp mem
+  have hv : i < us.length := by omega
+  exact wordOfPersistent finish.relation finish.counts (children _ (List.getElem_mem hv))
+    (objects _ (List.getElem_mem hv)) ((slots i hv hi).transport ext)
+
 /-- A checked two-read initializer executes in Clight. After publication all counts
-are zero, and the image includes the newly appended element. The reserved-block
-frame and the four publication steps support subsequent cell initialization. -/
+are zero, and the image includes the newly appended element. Every array image of the entry
+heap still holds. The reserved-block frame and the four publication steps support subsequent cell
+initialization. -/
 theorem Checked.publish {table : Table input.program} (checked : Checked input runtime table)
     (includes : ContractLayer.IncludesOf [arrayPushCopyEntry] runtime ghost)
     {item array : Name} (builder : Builder item array input.code)
@@ -97,10 +149,11 @@ theorem Checked.publish {table : Table input.program} (checked : Checked input r
       (∀ b o, final.heap b = some o → o.header.references = .uncounted) ∧
       (OnceStatics.mk [(name, slotIdent, cellIdent)] fun _ => .heap s.next).Warm input.program.input
         reserved next released ∧
-      Image next final released s.next (expandedCapacity cap) (vs ++ [v]) := by
+      Image next final released s.next (expandedCapacity cap) (vs ++ [v]) ∧
+      ∀ b c us, Image w s m b c us → Image next final released b c us := by
   obtain ⟨last, execution, restored⟩ :=
     builder.run itemOther arrayOther itemRead arrayRead image all object live fits
-  obtain ⟨target, n, next, traces, steps, ext, frame, start, result⟩ :=
+  obtain ⟨target, n, next, traces, steps, ext, frame, start, result, kept⟩ :=
     checked.run includes relation counts valid image warm typed execution restored
       caller locals temps k dst
   obtain ⟨stored, walked, published, released, store, walk, pub, release, read, finish, warm⟩ :=
@@ -114,6 +167,7 @@ theorem Checked.publish {table : Table input.program} (checked : Checked input r
   exact ⟨target, n, next, traces, stored, walked, published, released, steps, ext, frame, store,
     walk, pub, release, read, finish.relation, finish.counts, markedAll all, warm,
     afterPublication start rs rc store walk pub release finish
-      (markedChildren relation.sourceWellFormed.heapBelowNext image.children live)⟩
+      (markedChildren relation.sourceWellFormed.heapBelowNext image.children live),
+    fun _ _ _ old => old.ofKept relation ext kept start rs rc store walk pub release finish⟩
 
 end CertiLean.Tactic.Certify.ArrayCall.PersistentPush

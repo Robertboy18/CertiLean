@@ -45,16 +45,17 @@ private def pushReads (functions : Resolve.FunctionTable) (code : Code .impure)
   let onces ← mkListLit (mkApp (mkConst ``OnceTarget) program) (← reads.mapM (targetE init))
   return mkApp3 (mkConst ``pushTable) init statics onces
 
-/-- Find the requested once read in the caller's leading lets, including the case
-where a ground element is read before the already published array. -/
-private def pushRead (functions : Resolve.FunctionTable) (input init : Expr)
+/-- Find the object once read of the cell `name` in the leading lets of the caller's body
+`code`, whose expression is `codeE`, with the initializer function of the input `init`: any of
+the reads of a caller that reads several cells and statics. -/
+def namedObjectRead (functions : Resolve.FunctionTable) (input init : Expr)
     (name : Name) (code : Code .impure) (codeE : Expr) : MetaM Expr := do
   let .let _ tail := code | throwError "no leading object read of {name}"
   let some (d, next) ← letParts? codeE | throwError "expected a leading let"
   if let some read := onceRead? functions code then
     if read.name == name && read.once == OnceHeaderClight.onceName then
       return ← objectReadAt input d read (mkApp (mkConst ``Closing.Input.function) init)
-  pushRead functions input init name tail next
+  namedObjectRead functions input init name tail next
 
 private def pushBuilder (item array : Expr) (code : Expr) : MetaM Expr := do
   let some (first, next) ← letParts? code | throwError "expected an item read"
@@ -109,7 +110,7 @@ private def prepare (evaluation : Evaluation) (job : PushJob) : TermElabM Pendin
   let .fap array _ := e.value | throwError "expected an array"
   let item := toExpr item
   let array := toExpr array
-  let read ← pushRead evaluation.functions input init defn.declaration.name body
+  let read ← namedObjectRead evaluation.functions input init defn.declaration.name body
     (mkApp (mkConst ``Closing.Input.code) input)
   let table ← pushReads evaluation.functions code init
   let codeE := mkApp (mkConst ``Closing.Input.code) init
@@ -153,15 +154,5 @@ def certifyStageInputs (batch : Name) (evaluation : Evaluation) (jobs : Array Pu
   for stage in stages, bundle in bundles do
     let _ ← exportStage stage bundle
   return objects
-
-/-- Check one push in isolation, with the same theorem names as a batch. -/
-def certifyPushStage (ns : Name) (evaluation : Evaluation) (input init ready : Expr)
-    (caller initializer : Nat) : TermElabM (Name × Nat) := do
-  let (name, cost) ← withHeartbeats do
-    let stage ← prepare evaluation ⟨ns, input, init, ready, caller, initializer⟩
-    let key := ns ++ `pushCertificates
-    addDefinition key stage.type stage.term "The checked array initializer."
-    exportStage stage (mkConst key)
-  return (name, cost / 1000)
 
 end CertiLean.Tactic.Certify.Once

@@ -12,7 +12,7 @@ import CertiLean.Simulation.Concrete.Body.OnceRead
 /-!
 # Ground statics: the pointer globals of closed terms
 
-Lean 4.35's compiler extracts the closed terms of a declaration `f` as declarations `f._closed_N`.
+Lean 4.37's compiler extracts the closed terms of a declaration `f` as declarations `f._closed_N`.
 For a simple ground closed term the C file has a static pointer global `l_f___closed__N` that
 points to a static object, and the body of `f` reads the global
 (`x = ((lean_object*)(l_f___closed__N));`). This module states, for a table of such globals, that a
@@ -93,7 +93,7 @@ namespace CertiLean.Source.Model
 
 open Lean CertiLean.Runtime
 
-/-- `name` is the name Lean 4.35's compiler gives a closed term it extracts from a declaration
+/-- `name` is the name Lean 4.37's compiler gives a closed term it extracts from a declaration
 (`f._closed_N`): its last component is a string that starts with `_closed_`. -/
 def closedTermName : Name → Bool
   | .str _ component => "_closed_".toList.isPrefixOf component.toList

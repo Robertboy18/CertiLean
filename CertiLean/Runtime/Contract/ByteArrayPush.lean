@@ -8,7 +8,7 @@ import CertiLean.Runtime.Contract.ByteArray
 /-!
 # The contract of `lean_byte_array_push`
 
-`ByteArray.push` is the extern `lean_byte_array_push` (declared at lean.h:1310), compiled C++ of
+`ByteArray.push` is the extern `lean_byte_array_push` (declared at lean.h:1338), compiled C++ of
 the runtime, outside `lean.h`, so this module states what it does as a contract, in the style of
 `Contract.Entry`. The contract covers the branch that writes in place: on an exclusive byte array
 (`m_rc = 1`, `lean_is_exclusive`) with a free byte (`m_size < m_capacity`), the runtime stores the
@@ -47,12 +47,8 @@ open CertiLean.EmitC
 open CertiLean.Source.Claim (arrayDataOffset byteArrayRep)
 
 /-- The `uint8_t` zero extension of a byte is its own `(uint8_t)` cast. -/
-theorem cast_uint8 (b : UInt8) : Word32.cast .i8 .unsigned b.toUInt32 = b.toUInt32 := by
-  have small := b.toNat_lt
-  simp only [Word32.cast, Word32.ofBits, FixedWidth.zeroExtend]
-  apply UInt32.toBitVec_inj.mp
-  apply BitVec.eq_of_toNat_eq
-  simp [BitVec.toNat_setWidth] <;> omega
+theorem cast_uint8 (b : UInt8) : Word32.cast .i8 .unsigned b.toUInt32 = b.toUInt32 :=
+  Laws.cast_unsigned_of_lt (.inl ⟨rfl, rfl⟩) (by simpa using UInt8.toNat_lt b)
 
 /-- The stores of the in-place branch of `lean_byte_array_push` on the byte array at `block` of
 size `size`: the pushed byte `b` at offset `arrayDataOffset + size`, then `m_size = size + 1` at

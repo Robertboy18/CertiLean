@@ -18,7 +18,7 @@ field value encodes a logical count and proves that, on encoded counts, the mode
 in `Runtime.RefCount.Headroom` and `Runtime.RefCount.Sticky`.
 
 `RefCount.stuck` encodes every word of the drop band, at or below `LEAN_RC_STICKY_DROP`
-(`RcModel.isDropStopped`, `lean.h:638-652`), which no drop ever frees; the other counts encode
+(`RcModel.isDropStopped`, `lean.h:659-672`), which no drop ever frees; the other counts encode
 words outside the band. So the four cases of `RefCount.Encodes` are disjoint in the word, but a
 stuck count has many encodings: `Encodes.unique` and `Encodes.refCountNat` exclude it.
 `Encodes.run` restates the model's `run_spec` for a count that a `RefCount` encodes; for a stuck
@@ -31,7 +31,7 @@ namespace CertiLean.Runtime
 `rc` is the `m_rc` field of an object whose logical count is `references`: zero for an uncounted
 object, the count itself for a single-threaded one, the negated count, above
 `LEAN_RC_STICKY_DROP`, for a thread-shared one, and any word at or below `LEAN_RC_STICKY_DROP`
-(`RcModel.isDropStopped`, the drop band of `lean.h:638-652`) for a stuck one.
+(`RcModel.isDropStopped`, the drop band of `lean.h:659-672`) for a stuck one.
 -/
 def RefCount.Encodes : RefCount → Int32 → Prop
   | .uncounted, rc => rc = 0
@@ -82,6 +82,8 @@ theorem refCountNat (h : references.Encodes rc) (hne : references ≠ .stuck) :
 
 end RefCount.Encodes
 
+/-- A final count (one reference, single-threaded or thread-shared) has no non-final decrement:
+`RefCount.decrementNonfinal` is `none`. -/
 theorem RefCount.Final.decrementNonfinal_eq_none {references : RefCount}
     (h : references.Final) : references.decrementNonfinal = none := by
   cases h <;> rfl

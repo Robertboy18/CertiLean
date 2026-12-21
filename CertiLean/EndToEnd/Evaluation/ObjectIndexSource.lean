@@ -6,6 +6,17 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Call.Module
 
+/-! # Source side of the object-index body
+
+`exec_objectIndex_iff` characterizes the executions, under the default primitives with any partial
+application, of a body that binds `getObjTagNat` applied to an erased argument and a local `input`
+and returns the result: it returns `.tagged tag` exactly when `objectTag?` reads the tag `tag` of
+the value of `input`. `Primitives.closeCalls_nil` shows that closing no declarations gives the
+primitives with partial application over the empty global info. `ObjectIndexBody` records a
+two-parameter declaration whose body is this call on its second parameter; its lemmas give the
+entry frame after binding, the closed executions and the state after leaving the call.
+-/
+
 namespace CertiLean.Source.Model
 
 open Lean Compiler.LCNF CertiLean.Runtime

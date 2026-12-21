@@ -8,6 +8,19 @@ import CertiLean.CompCert.V318.Concrete.Laws
 import CertiLean.Runtime.Header.Inline.Eval
 import CertiLean.Runtime.Header.Inline.UInt
 
+/-!
+# The run of a one-parameter header function
+
+`unary_return_steps` covers `UIntHeaderClight.unaryFunction type returnType parameter expression`,
+the Clight function with the single parameter `parameter : type`, no local variables or
+temporaries, and the body `return expression;`. Its premises: `type` is passed by value, `argument`
+is already cast to `type`, and the return statement returns `result` (`execStmt?`) for every
+variable reader that gives `argument` for `parameter` at `type`, in every temporary environment and
+memory. Then the call of the function on `argument` returns `result` in two silent steps of the
+CompCert 3.18 Clight1 semantics (function entry and return), for every continuation, and keeps
+every existing block.
+-/
+
 namespace CertiLean.Runtime.Header.Inline
 
 open CertiLean.CompCert.V318

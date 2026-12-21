@@ -11,11 +11,11 @@ import CertiLean.Tactic.Certify.Certify
 
 The C of a function that converts a `Nat` to a word with `UInt8.ofNat`, `UInt16.ofNat`,
 `UInt32.ofNat`, `UInt64.ofNat` or `USize.ofNat` (`Nat.toUInt8`, …, `Nat.toUSize`) calls the inline
-`lean_uint8_of_nat`, …, `lean_usize_of_nat` of `lean.h` (lean.h:2154, 2192, 2229, 2267, 2313),
+`lean_uint8_of_nat`, …, `lean_usize_of_nat` of `lean.h` (lean.h:2252, 2290, 2327, 2365, 2443),
 whose scalar branch calls `lean_is_scalar` and `lean_unbox` and whose big branch calls the runtime
 function `lean_uintN_of_big_nat`. The signed conversions `Int8.ofNat`, …, `ISize.ofNat`
-(`Nat.toInt8`, …, `Nat.toISize`) call `lean_int8_of_nat`, …, `lean_isize_of_nat` (lean.h:2382,
-2523, 2663, 2803, 2945), whose scalar branch stores the signed cast of `lean_unbox(a)` in a local
+(`Nat.toInt8`, …, `Nat.toISize`) call `lean_int8_of_nat`, …, `lean_isize_of_nat` (lean.h:2512,
+2653, 2793, 2933, 3075), whose scalar branch stores the signed cast of `lean_unbox(a)` in a local
 `res` and returns it cast back to the unsigned word, and whose big branch calls
 `lean_intN_of_big_int`. The lowering defines their bodies (`ToClight.ofNatBodies`,
 `ToClight.intOfNatBodies`), and `certilean` certifies such functions on the contract route
@@ -39,8 +39,8 @@ examples), so the claims say nothing about the big branch, which no theorem mode
 slice of the kind `uint8`.
 
 The conversions of an `Int` `Int8.ofInt`, …, `ISize.ofInt` (`Int.toInt8`, …, `Int.toISize`) call
-`lean_int8_of_int`, …, `lean_isize_of_int` (lean.h:2370, 2511, 2651, 2791, 2933), whose scalar
-branch stores the signed cast of `lean_scalar_to_int64(a)` (lean.h:1863, the sign-extended
+`lean_int8_of_int`, …, `lean_isize_of_int` (lean.h:2500, 2641, 2781, 2921, 3063), whose scalar
+branch stores the signed cast of `lean_scalar_to_int64(a)` (lean.h:1961, the sign-extended
 payload) in `res`, and whose big branch calls `lean_intN_of_big_int`. The lowering defines their
 bodies and that of `lean_scalar_to_int64` (`ToClight.ofIntBodies`,
 `ToClight.scalarToInt64Bodies`), and `certilean` certifies `fromInt8` (`i.toInt8`),

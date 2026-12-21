@@ -45,7 +45,7 @@ through this module: the certificate of every closing input, `Closing.Input.prog
 `definedCertificate`. For a unit that defines no header declaration the filtered header is the
 header (`withoutDefined_eq`); `Closing.Input.ofDefinedChecks` takes the units that do.
 
-Scope: the OfBitVec development models lean.h:2156's sequence (the borrowed conversion, then
+Scope: the OfBitVec development models lean.h:2254's sequence (the borrowed conversion, then
 `lean_dec`, then the scalar) and restricts itself to tagged inputs below `2^63`, with no claim for
 the heap-backed decrement case.
 -/

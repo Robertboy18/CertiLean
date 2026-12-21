@@ -350,7 +350,7 @@ callee's own run (`ObjectTagDiscriminant.keptTags_of_closedCall_cases`). For eve
 runtime, module, callee and body. -/
 theorem papCallNodeCases {cases : Cases .impure} {targets : Name → Option Clight.Function}
     {declaration : LetDecl .impure} {next : Code .impure} {counted : Bool}
-    {owned borrowed : List FVarId} {room : Nat}
+    {owned borrowed : List FVarId}
     (refines :
       ∀ {code : Name → Value},
         CountedApplicationsRefine runtime projectionIds code primitives.applyClosure 0 →
@@ -363,16 +363,15 @@ theorem papCallNodeCases {cases : Cases .impure} {targets : Name → Option Clig
           (Source.closedCall (rt := Runtime.model primitives) P primitives.call
             Source.Model.enter Source.Model.leave))
     (calleeBase : callee.baseContext = resolved.context runtimeBoundary)
-    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool) {targetRoom : Nat}
+    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool)
     (member : target.declaration ∈ P)
     (paramsNodup : (target.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
     (baseContext_eq : target.baseContext = resolved.context runtimeBoundary)
     (ready :
       ClosureCasesReady certified program runtime projectionIds P primitives functions target paps
-        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] targetRoom
+        ((target.declaration.params.toList.filter keep).map Param.fvarId) []
         ((target.declaration.params.toList.filter (discriminantTagged cases.discr)).map
           Param.fvarId) [] target.code)
-    (roomFit : targetRoom ≤ room)
     (nextReady :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] next)
@@ -400,7 +399,7 @@ theorem papCallNodeCases {cases : Cases .impure} {targets : Name → Option Clig
       ∀ value, GeneratedValueType value target.declaration.type →
         GeneratedValueType value declaration.type) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-      paps owned borrowed room (.let declaration next) := by
+      paps owned borrowed (.let declaration next) := by
   have value_eq : target.declaration.value = .code (.cases cases) :=
     target.value.trans (congrArg DeclValue.code body_eq)
   refine .ownedPapCall call notTail variables ?_ nextReady leaf
@@ -422,7 +421,7 @@ theorem papCallNodeCases {cases : Cases .impure} {targets : Name → Option Clig
       relation.sourceWellFormed
   exact (ClosureOwnedCallsRefine.ownedPapCallRunTagged refines callee calleeBase target keep
     (discriminantTagged cases.discr) member paramsNodup baseContext_eq ready name_eq function_eq
-    parameterTypes fewer roomFit resultType applications resultsObjects codePointers holds fits
+    parameterTypes fewer resultType applications resultsObjects codePointers holds fits
     sourceTyped evaluation taggedValues closed).2 reserved allocation memory argumentValues caller
     callerLocals callerTemps continuation temporary above relation counts good valid
     argumentsRelated casted

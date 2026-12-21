@@ -14,7 +14,7 @@ constructor whose `size_t` fields and scalar bytes are all `0`, while
 `lean_alloc_ctor` (`ConstructorAllocationMemory`) leaves that area of the C
 block undefined, except that `lean_alloc_ctor_memory` stores `0` in the last
 8-byte word of the block when the rounded size `constructorBlockBytes`
-exceeds the requested size (`lean.h:536-548`,
+exceeds the requested size (`lean.h:554-566`,
 `ConstructorAllocationMemory.lastWordRead`).
 
 A constructor without `size_t` fields and with fewer than 8 scalar bytes has

@@ -17,7 +17,7 @@ shaped validator: every member refines its body under the closed calls of the mo
 contracts over the warm cells, from arguments of the parameter shapes of the member in a heap
 below its frontier. The members may case on objects, at the claims of their shapes.
 
-It is the module knot on shaped arguments (`closedCallRunShapedAtWarm_of_ready`) at the tie of the
+It is the module knot on shaped arguments at the tie of the
 framed ghost of every entry world and entry heap, over the primitives that read the stored values
 of the cells. A member may instead call itself in tail position when its body calls no other
 member of the module: it is then certified alone, at a function map without its own name, by the

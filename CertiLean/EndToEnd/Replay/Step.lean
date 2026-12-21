@@ -40,6 +40,9 @@ structure Effect (r : Runtime.Interface) (ef : Clight.ExternalFunction) (args : 
   call : ∃ t, r.externalCall ef args m t out.1 out.2
   unique : ∀ {t v m'}, r.externalCall ef args m t v m' → v = out.1 ∧ m' = out.2
 
+/-- A checker for the external calls of `r`: on an external function, argument values and
+memory it returns the result value and memory with their `Effect`, or `none` when it does not
+decide the call. `next` uses it for external function calls and builtins. -/
 abbrev Handler (r : Runtime.Interface) :=
   (ef : Clight.ExternalFunction) → (args : List Value) → (m : Memory.State) →
     Option { out // Effect r ef args m out }

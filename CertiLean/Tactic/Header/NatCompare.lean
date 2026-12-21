@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Header.Inline.CallSite
+import CertiLean.Runtime.Contract.IntArith
 import CertiLean.Runtime.Contract.NatCompare
 import CertiLean.Tactic.Header.UnboxCall
 
@@ -13,12 +14,12 @@ import CertiLean.Tactic.Header.UnboxCall
 `lean_is_scalar` layer
 
 `computes_intDec_small` states that the Clight1 `lean_int_dec_eq`, `lean_int_dec_lt` and
-`lean_int_dec_le` (`NatCompareClight.clight1DecFunction`, lean.h:2077-2103, :2124-2128, behind the
+`lean_int_dec_le` (`NatCompareClight.clight1DecFunction`, lean.h:2175-2201, :2222-2226, behind the
 externs `Int.decEq`, `Int.decLt` and `Int.decLe`), run by the concrete model on the scalar objects
 `taggedWord (intPayload a)` and `taggedWord (intPayload b)` of two `Int`s `a` and `b` between
 `-2 ^ 31` and `2 ^ 31` (`Source.Model.IntSmall`), return the C `uint8_t` of `c.test a b`.
 `computes_natDec_small` states the same of `lean_nat_dec_eq`, `lean_nat_dec_lt` and
-`lean_nat_dec_le` (lean.h:1734-1778) on the scalar objects `taggedWord m` and `taggedWord n` of
+`lean_nat_dec_le` (lean.h:1807-1851) on the scalar objects `taggedWord m` and `taggedWord n` of
 two `Nat`s below `Source.Model.bound`. Both hold at every runtime that includes the adapted
 `lean_is_scalar` (`IsScalarRuntimeLayer.Includes`) and in every program in which
 `lean_is_scalar` is that adapted external, the `dec` wrapper calls the comparison
@@ -163,7 +164,7 @@ theorem computes_scalarToIntAt {unbox first temporary : Clight.Ident} {returnTyp
 
 /-- **`lean_scalar_to_int` on a word.** In every program whose `lean_unbox` at `unbox` is the
 inline header's body `Clight1Header.unboxFunction headerIds` (`CallTarget`), the Clight1
-`lean_scalar_to_int` (`clight1ScalarToIntFunction`, lean.h:1871-1877) over the `lean_object *` of
+`lean_scalar_to_int` (`clight1ScalarToIntFunction`, lean.h:1969-1975) over the `lean_object *` of
 `headerIds` returns, on every word `w`, the `int` of the low 32 bits of `w >>> 1`
 (`(int)(unsigned)lean_unbox(a)`): `computes_scalarToIntAt` at the return type `int`. -/
 theorem computes_scalarToInt {unbox first temporary : Clight.Ident}
@@ -424,23 +425,6 @@ theorem computes_dec_of_read (c : NatComparison)
   exact computes_dec_tagged c compareTarget isScalarTarget scalarToIntTarget unboxTarget isScalar
     first_ne_second firstInt_ne_secondInt (odd readX) (odd readY)
 
-/-- Every ghost reads the scalar object `taggedWord (intPayload i)` of an `Int` `i` between
-`-2 ^ 31` and `2 ^ 31` (`Source.Model.IntSmall`, `lean_box((unsigned)i)`) as `i`, at every
-memory. -/
-theorem intOf_taggedWord (ghost : MpzGhost) (memory : Memory.State) {i : Int}
-    (small : Source.Model.IntSmall i) :
-    ghost.intOf memory (.long (taggedWord (Source.Model.intPayload i))) = some i := by
-  have fits := Source.Model.intPayload_lt i
-  have below : Source.Model.intPayload i < Source.Model.bound := by
-    have bound : Source.Model.bound = 2 ^ 63 := rfl
-    omega
-  have half : (taggedWord (Source.Model.intPayload i)).toNat / 2 = Source.Model.intPayload i := by
-    rw [MpzGhost.taggedWord_toNat below]
-    omega
-  simp only [MpzGhost.intOf]
-  rw [half, ite_eq_left ⟨MpzGhost.taggedWord_odd below, fits⟩,
-    Source.Model.intOfPayload_intPayload small]
-
 /-- **`lean_int_dec_eq`, `lean_int_dec_lt` and `lean_int_dec_le` on two small `Int`s.** For an
 `Int` comparison `c` (`c.domain = .int`), in every program whose `dec` wrapper calls the
 comparison of `c` at `ids.compare`, whose `lean_is_scalar` at `ids.isScalar` is the adapted
@@ -472,8 +456,8 @@ theorem computes_intDec_small (c : NatComparison) (int : c.domain = .int)
       (.int (if c.test a b then 1 else 0)) :=
   computes_dec_of_read c compareTarget isScalarTarget scalarToIntTarget unboxTarget isScalar
     first_ne_second firstInt_ne_secondInt (ghost := ⟨fun _ _ => none⟩) (memory := Memory.empty)
-    (by rw [int]; exact intOf_taggedWord ⟨fun _ _ => none⟩ Memory.empty smallA)
-    (by rw [int]; exact intOf_taggedWord ⟨fun _ _ => none⟩ Memory.empty smallB)
+    (by rw [int]; exact Contract.IntArith.intOf_tagged ⟨fun _ _ => none⟩ Memory.empty smallA)
+    (by rw [int]; exact Contract.IntArith.intOf_tagged ⟨fun _ _ => none⟩ Memory.empty smallB)
 
 /-- **`lean_nat_dec_eq`, `lean_nat_dec_lt` and `lean_nat_dec_le` on two small `Nat`s.** For a
 `Nat` comparison `c` (`c.domain = .nat`, fast path on the two words), in every program whose `dec`

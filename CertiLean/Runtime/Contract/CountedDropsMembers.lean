@@ -650,8 +650,8 @@ calls of the module, from typed arguments at a precondition `pre` of its name, i
 arguments at the parameters that are not void (`nonvoidEntries`), for every tie `good` with the
 laws of the drops (`keeps`, `DropsKeeps`) that gives the tie of the headed ghost of a ghost `ghost`
 (`ties`) and survives the assignments of a self tail call (`jumps`, `KeepsJump`), and every family
-`invariant` of invariants of the source states, one per member, with the premises of
-`SelfTailCallee.countedInvariantCallRefinesAt` at each member (`dropsBig`, `incKeeps`,
+`invariant` of invariants of the source states, one per member, with the premises on the
+invariant at each member (`dropsBig`, `incKeeps`,
 `scalarKeeps`, `usizeKeeps`, `decKeeps`, `lets`, `callsPre`, `entered`), when the calls of names
 that no member has refine under every call relation `R` of closed calls under `WithCounts 0 good`
 from the calls of `pre` (`refined`, `CallsRefineOn`), and the map of each member maps the name of

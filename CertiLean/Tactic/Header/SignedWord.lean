@@ -13,10 +13,10 @@ import CertiLean.Tactic.Header.SignedConversion
 
 `lean.h` passes an `ISize` as the `size_t` of its bits and defines its arithmetic and its
 conversions on that word: `lean_isize_add`, `_sub`, `_mul` and `_neg` are `return a1 + a2;`,
-`return a1 - a2;`, `return 1U * a1 * a2;` and `return -a;` on `size_t` (lines 2962-2980), the
+`return a1 - a2;`, `return 1U * a1 * a2;` and `return -a;` on `size_t` (lines 3092-3110), the
 bodies of `lean_int64_add` … `lean_int64_neg` on the LP64 targets, where `size_t` is
-`unsigned long`; `lean_intN_to_isize` is `return (size_t)(ptrdiff_t)(intN_t)a;` (lines 2506, 2647,
-2787, 2929) and `lean_isize_to_intN` is `return (uintN_t)(intN_t)(ptrdiff_t)a;` (lines 3070-3073),
+`unsigned long`; `lean_intN_to_isize` is `return (size_t)(ptrdiff_t)(intN_t)a;` (lines 2636, 2777,
+2917, 3059) and `lean_isize_to_intN` is `return (uintN_t)(intN_t)(ptrdiff_t)a;` (lines 3200-3203),
 the bodies `SignedHeaderClight.conversion` of the `Int64` conversions, `ptrdiff_t` being `long`.
 
 `isize_word_header_theorems` declares, for each of the 12 rows of the one table

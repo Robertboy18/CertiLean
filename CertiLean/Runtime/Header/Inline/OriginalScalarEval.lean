@@ -7,6 +7,22 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Inline.OriginalScalar
 import CertiLean.Runtime.Header.Inline.UnaryReturn
 
+/-!
+# Evaluating the Clight1 `lean_is_scalar`
+
+Runs of `OriginalScalarClight.function`, the Clight1 body of `lean_is_scalar` of the unmodified
+header, in the CompCert 3.18 Clight model of every program and runtime interface:
+
+* `exec_word`: when the parameter holds a 64-bit integer word `word`, the body returns
+  `Scalar.valueOfBool (word.toNat % 2 == 1)`, after the conversion to `uint8_t`;
+* `exec_pointer`: when the parameter holds a pointer, the body has no result: the model does not
+  mask the address of a block;
+* `word_steps`: the call of the function on an integer word returns its low bit in two silent steps,
+  for every continuation, and keeps every existing block.
+
+So this body decides only integer words; it does not give the test on a heap object.
+-/
+
 namespace CertiLean.EmitC.OriginalScalarClight
 
 open CertiLean.CompCert.V318

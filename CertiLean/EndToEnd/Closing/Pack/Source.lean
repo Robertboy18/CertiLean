@@ -5,6 +5,18 @@ import CertiLean.Source.Ownership.MarkTotal
 import CertiLean.EndToEnd.Closing.ForwardedInitializer
 import CertiLean.Source.Readback
 
+/-! # Evaluating constructor-building initializers
+
+`Graph` and `Frame` describe the source states of such an initializer: the heap lies below the
+allocation frontier, which is at least a base, and every counted object lies at an address at
+least that base and is a constructor with present fields; the listed roots are persistent and
+present, and locals are present. `evaluate` and `run?` evaluate let values and a body of lets, persistent increments
+and a returned heap address, passing calls to a `Handler`. Assuming `Sound` for the handler and the
+stored values of the listed roots, `evaluate_sound` and `run_sound` show that each successful
+evaluation is a source execution in `machine P stored` that keeps the graph, and `build` adds a
+persistence walk of the result after leaving the frame.
+-/
+
 namespace CertiLean.EndToEnd.Closing.Pack
 
 open Lean Lean.Compiler.LCNF
@@ -114,7 +126,8 @@ theorem Frame.args (f : Frame base names value s) {as : List (Arg .impure)} {vs 
     · exact ih v rest
 
 
-/-- The recursive evaluator only calls verified bodies from this program. -/
+/-- A call handler: from a callee name, argument values and a state it returns the final state
+and the result, or `none`. `Sound` states when its successful results are source calls. -/
 abbrev Handler := Name → List Value → State → Option (State × Value)
 
 /-- Each successful helper call must implement the source call relation
@@ -128,8 +141,10 @@ def Sound (P : List (Decl .impure)) (stored : Name → Option Value) (names : Li
 
 variable {call : Handler}
 
-/-- Read the real arguments before allocating. The evaluator accepts only
-object values, small naturals and reads from the listed persistent roots. -/
+/-- Evaluate one let value. A constructor reads its arguments before allocating; a `.fap` of a
+listed name without arguments returns the value of that persistent root; any other `.fap`
+evaluates its arguments and passes them to `call`; a natural literal below `smallNatBound` gives a
+tagged value; an erased value stays erased. Any other let value gives `none`. -/
 def evaluate (call : Handler) (P : List (Decl .impure)) (stored : Name → Option Value)
     (names : List Name) (value : Name → Value) (s : State) :
     LetValue .impure → Option (State × Value)
@@ -181,7 +196,7 @@ theorem evaluate_sound (sound : Sound P stored names value call) (f : Frame base
   · cases eq; exact ⟨.erased, f, trivial, fun _ _ h => h⟩
   · contradiction
 
-/-- Compute the result of a sequence of constructor bindings, reads and
+/-- Compute the result of a sequence of let bindings evaluated by `evaluate` and
 persistent increments. Require a pointer result for the object publisher. -/
 def run? (call : Handler) (P : List (Decl .impure)) (stored : Name → Option Value)
     (names : List Name) (value : Name → Value) (s : State) :

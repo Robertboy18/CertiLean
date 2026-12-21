@@ -173,12 +173,12 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.generatedValueType
       have scalar : type = ImpureType.uint8 := typed
       subst scalar
       exact .scalar _
-  | utf8Get =>
+  | utf8Get | internalGet =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := step
       have scalar : type = ImpureType.uint32 := typed
       subst scalar
       exact .scalar _
-  | utf8Byte =>
+  | utf8Byte | internalByte =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := step
       have scalar : type = ImpureType.uint8 := typed
       subst scalar
@@ -188,7 +188,7 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.generatedValueType
       have scalar : type = ImpureType.uint32 := typed
       subst scalar
       exact .scalar _
-  | extract | rawExtract =>
+  | extract | rawExtract | internalExtract =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, allocated⟩ := step
       obtain ⟨-, rfl⟩ := Prod.mk.inj allocated
       exact .heap _ _ (emission rfl)
@@ -206,18 +206,18 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.generatedValueType
       have scalar : type = ImpureType.usize := typed
       subst scalar
       exact .scalar _
-  | utf8Next | utf8Prev =>
+  | utf8Next | utf8Prev | internalNext =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := step
       exact .tagged _ _ (emission rfl)
   | posNext =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := step
       exact .tagged _ _ (emission rfl)
-  | atEnd =>
+  | atEnd | internalAtEnd =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := step
       have scalar : type = ImpureType.uint8 := typed
       subst scalar
       exact .scalar _
-  | length =>
+  | length | internalLength =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := step
       exact .tagged _ _ (emission rfl)
   | rawNextFast =>
@@ -243,6 +243,12 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.generatedValueType
   | swapIfInBounds =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
       exact .heap _ _ (emission rfl)
+  | memcmp | memcmpLt | memcmpCompare =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+        _, _, _, _, rfl⟩ := step
+      have scalar : type = ImpureType.uint8 := typed
+      subst scalar
+      exact .scalar _
 
 /-- `isVariableArgument argument`: the argument is a variable, not `◾`. -/
 def isVariableArgument : Arg .impure → Bool

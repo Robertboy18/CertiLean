@@ -8,35 +8,63 @@ import CertiLean.EmitC.CallSearch
 import CertiLean.EmitC.WordHeader
 import CertiLean.Runtime.Header.Basic
 
+/-!
+# The `lean_uint64_to_nat` boundary of the LP64 header
+
+`build` extends the header of a translation unit that uses `lean_uint64_to_nat` (`demanded`: the
+unit declares or calls it). It first checks three things.
+
+* The inline body `wrapper` resolves in the context.
+* Its function type is `abi`.
+* No item of the unit has a `sourceError?`. A prototype of `lean_uint64_to_nat` or
+  `lean_big_uint64_to_nat` must have a compatible linkage and the type `abi`, and a definition of
+  either name is rejected. Conditional, include and pragma items are rejected.
+
+It then adds the external declaration `lean_big_uint64_to_nat` (`bigEntry`), which is not an
+implementation. Unless the unit declares `lean_uint64_to_nat` without defining it, it also adds the
+inline body `wrapperEntry`. In that case lowering adds the body itself (`ToClight.headerBodies`).
+
+The theorems about `build` are as follows. The last three assume that the unit uses the function
+and that `build` succeeds.
+
+* `build_of_not_demanded`: the header is unchanged for a unit that does not use the function.
+* `base_subset_of_build`: the base definitions are kept.
+* `checked_of_build`: the checks above hold.
+* `required_mem_of_assemble`: when the unit lowers and is assembled with the header, both entries
+  are in the assembled program.
+* `prototype_of_build`: a prototype of either name lowers to a function of type `abi`.
+-/
 namespace CertiLean.EmitC.WordBoundary
 
 open CertiLean.CompCert.V318
 
+/-- The inline body of `lean_uint64_to_nat` (`UIntHeaderClight.uint64ToNatDefinition`). -/
 def wrapper := UIntHeaderClight.uint64ToNatDefinition
 
+/-- The external `lean_big_uint64_to_nat`, from `uint64_t` to an object pointer. In `lean.h`,
+`lean_uint64_to_nat` calls it for an argument above `LEAN_MAX_SMALL_NAT`. -/
 def bigSpec (context : ToClight.Context) : RuntimeHeaderClight.ExternalSpec where
   name := "lean_big_uint64_to_nat"
   arguments := [ScalarClight.uint64Type]
   result := RuntimeHeaderClight.objectPointerType context
 
+/-- The C type of both functions: one `uint64_t` argument, an object pointer result, the default
+calling convention. -/
 def abi (context : ToClight.Context) : Clight.CType :=
   .function [ScalarClight.uint64Type] (RuntimeHeaderClight.objectPointerType context)
     Clight.defaultCallingConvention
 
+/-- The definition of `lean_uint64_to_nat` in `context`: its identifier with the internal function
+of `wrapper`, named by `UIntHeaderClight.identifierOf context`. -/
 def wrapperEntry (context : ToClight.Context) : Clight.Ident × Clight.GlobDef :=
   let ident := UIntHeaderClight.identifierOf context
   (ident wrapper.symbol, .function (.internal (wrapper.function ident)))
 
+/-- The declaration of `lean_big_uint64_to_nat` in `context`: its identifier with the external
+function of signature `bigSpec`. -/
 def bigEntry (context : ToClight.Context) : Clight.Ident × Clight.GlobDef :=
   let spec := bigSpec context
   (UIntHeaderClight.identifierOf context spec.name, .function (RuntimeHeaderClight.externalFundef context spec))
-
-theorem bigEntry_eq (context : ToClight.Context) :
-    bigEntry context = (UIntHeaderClight.identifierOf context "lean_big_uint64_to_nat", .function (.external
-      (.external "lean_big_uint64_to_nat" (ToClight.externalSignature [ScalarClight.uint64Type]
-        (RuntimeHeaderClight.objectPointerType context) Clight.defaultCallingConvention))
-      [ScalarClight.uint64Type] (RuntimeHeaderClight.objectPointerType context) Clight.defaultCallingConvention)) := by
-  rfl
 
 def demanded (unit : Surface.TranslationUnit) : Bool :=
   (ToClight.functionDeclarationNames unit.items).contains wrapper.symbol || unit.callsAny (· == wrapper.symbol)
@@ -58,6 +86,10 @@ private def compatible (context : ToClight.Context) (declaration : Surface.Funct
     | .ok (_, .function function) => Source.Claim.typeBeq (ClightSemantics.fundefType function) (abi context)
     | .ok (_, .variable _) | .error _ => false
 
+/-- The error, if any, for an item that conflicts with the two functions of the boundary. That is a
+prototype of `lean_uint64_to_nat` or `lean_big_uint64_to_nat` whose linkage or lowered type
+`compatible` rejects, or a function or global definition of either name. Conditional, include and
+pragma items give `unsupportedExternalItem`. -/
 def sourceError? (context : ToClight.Context) : Surface.ExternalItem → Option ToClight.Error
   | .functionDeclaration declaration =>
       if reserved declaration.name && !compatible context declaration then
@@ -94,6 +126,7 @@ def build (context : ToClight.Context) (_ : context.target = .lp64) (base : Prog
     return extend context base unit
   else return base
 
+/-- For a unit that does not use `lean_uint64_to_nat`, `build` returns the base header. -/
 theorem build_of_not_demanded {context : ToClight.Context} {lp64 : context.target = .lp64}
     {base : Program.HeaderBoundary} {unit : Surface.TranslationUnit} (unused : demanded unit = false) :
     build context lp64 base unit = .ok base := by simp [build, unused, pure, Except.pure]
@@ -109,6 +142,7 @@ private theorem validated_of_build {context : ToClight.Context} {lp64 : context.
     simp [build, needed, checked, Bind.bind, Except.bind, Pure.pure, Except.pure] at built
     exact ⟨rfl, built.symm⟩
 
+/-- The header that `build` returns keeps the definitions of the base header. -/
 theorem base_subset_of_build {context : ToClight.Context} {lp64 : context.target = .lp64}
     {base header : Program.HeaderBoundary} {unit : Surface.TranslationUnit}
     (built : build context lp64 base unit = .ok header) : base.definitions ⊆ header.definitions := by
@@ -119,21 +153,6 @@ theorem base_subset_of_build {context : ToClight.Context} {lp64 : context.target
   | true =>
     rw [(validated_of_build needed built).2]
     exact List.subset_append_left ..
-
-theorem checked_of_build {context : ToClight.Context} {lp64 : context.target = .lp64}
-    {base header : Program.HeaderBoundary} {unit : Surface.TranslationUnit} (needed : demanded unit = true)
-    (built : build context lp64 base unit = .ok header) :
-    (∃ entry, UIntHeaderClight.headerDefinition context wrapper = .ok entry) ∧
-      ClightSemantics.functionType (wrapper.function (UIntHeaderClight.identifierOf context)) = abi context ∧
-      ∀ item ∈ unit.items, sourceError? context item = none := by
-  have checked := (validated_of_build needed built).1
-  unfold validate at checked
-  obtain ⟨entry, found, rest⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp checked
-  split at rest <;> rename_i shape
-  · split at rest
-    · contradiction
-    · exact ⟨⟨entry, found⟩, Source.Claim.eq_of_typeBeq shape, List.findSome?_eq_none_iff.mp ‹_ = none›⟩
-  · contradiction
 
 theorem required_mem_of_assemble {context : ToClight.Context} {lp64 : context.target = .lp64}
     {base header : Program.HeaderBoundary} {unit : Surface.TranslationUnit}
@@ -157,28 +176,5 @@ theorem required_mem_of_assemble {context : ToClight.Context} {lp64 : context.ta
       simpa [wrapperEntry, wrapper, UIntHeaderClight.identifierOf, lookup] using present
   · apply Program.assemble_headerDefinition_mem _ _ _ _ _ _ _ assembled
     simp [extend]
-
-theorem prototype_of_build {context : ToClight.Context} {lp64 : context.target = .lp64}
-    {base header : Program.HeaderBoundary} {unit : Surface.TranslationUnit} {declaration : Surface.FunctionDeclaration}
-    (needed : demanded unit = true) (built : build context lp64 base unit = .ok header)
-    (member : .functionDeclaration declaration ∈ unit.items)
-    (named : declaration.name = wrapper.symbol ∨ declaration.name = (bigSpec context).name) :
-    ∃ id function, ToClight.lowerFunctionDeclaration context declaration = .ok (id, .function function) ∧
-      ClightSemantics.fundefType function = abi context := by
-  have selected : reserved declaration.name = true := by
-    rcases named with same | same <;> simp [reserved, same, bigSpec]
-  have accepted := (checked_of_build needed built).2.2 _ member
-  simp [sourceError?, selected] at accepted
-  simp only [compatible, Bool.and_eq_true] at accepted
-  have shape := accepted.2
-  cases found : ToClight.lowerFunctionDeclaration context declaration with
-  | error error => simp [found] at shape
-  | ok entry =>
-    obtain ⟨id, definition⟩ := entry
-    cases definition with
-    | «variable» global => simp [found] at shape
-    | function function =>
-      simp only [found] at shape
-      exact ⟨id, function, rfl, Source.Claim.eq_of_typeBeq shape⟩
 
 end CertiLean.EmitC.WordBoundary

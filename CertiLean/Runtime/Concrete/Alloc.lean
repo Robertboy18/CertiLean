@@ -20,22 +20,22 @@ runtime objects).
 /-!
 ## Concrete `lean_alloc_ctor` memory image
 
-The pinned 4.35.0 runtime is built with `LEAN_MIMALLOC` (`config.h:10`). The
-`lean_object` header (`lean.h:161-166`) is the 32-bit `m_rc` at offset 0 and
+The pinned 4.37.0 runtime is built with `LEAN_MIMALLOC` (`config.h:10`). The
+`lean_object` header (`lean.h:179-184`) is the 32-bit `m_rc` at offset 0 and
 one 32-bit carrier at offset 4 holding `m_cs_sz` in bits 0-15, `m_other` in
 bits 16-23 and `m_tag` in bits 24-31. `lean_alloc_ctor(tag, num_objs,
-scalar_sz)` (`lean.h:836-841`) does the following.
+scalar_sz)` (`lean.h:864-869`) does the following.
 
 * It calls `lean_alloc_ctor_memory(sz)` with
   `sz = sizeof(lean_ctor_object) + 8 * num_objs + scalar_sz`
   (`constructorAllocationBytes`).
-* `lean_alloc_ctor_memory` (`lean.h:532-553`) obtains the object from
-  `lean_alloc_small_object(sz)` (`lean.h:509-522`), which rounds `sz` up to
+* `lean_alloc_ctor_memory` (`lean.h:550-571`) obtains the object from
+  `lean_alloc_small_object(sz)` (`lean.h:527-540`), which rounds `sz` up to
   `sz1 = lean_align(sz, LEAN_OBJECT_SIZE_DELTA)` (`constructorBlockBytes`;
-  `LEAN_OBJECT_SIZE_DELTA = 8` at `lean.h:32`) and initializes the 16-bit
-  `m_cs_sz` with `sz1` (`lean.h:499-500` and `lean.h:521`). When `sz1 > sz`
-  it then stores 0 in the last 8-byte word of the object (`lean.h:536-548`).
-* `lean_set_st_header` (`lean.h:792-800`) stores the reference count 1 in
+  `LEAN_OBJECT_SIZE_DELTA = 8` at `lean.h:49`) and initializes the 16-bit
+  `m_cs_sz` with `sz1` (`lean.h:517-518` and `lean.h:539`). When `sz1 > sz`
+  it then stores 0 in the last 8-byte word of the object (`lean.h:554-566`).
+* `lean_set_st_header` (`lean.h:820-828`) stores the reference count 1 in
   `m_rc` and assigns `m_tag` and `m_other`; under `LEAN_MIMALLOC` it keeps
   `m_cs_sz`.
 
@@ -68,7 +68,7 @@ def constructorScalarBytes (usizeFields scalarBytes : Nat) : Nat :=
 
 /--
 The size `sz = sizeof(lean_ctor_object) + 8 * num_objs + scalar_sz` that
-`lean_alloc_ctor` passes to `lean_alloc_ctor_memory` (`lean.h:838`) on the
+`lean_alloc_ctor` passes to `lean_alloc_ctor_memory` (`lean.h:866`) on the
 pinned LP64 runtime, with `num_objs = objectFields` and
 `scalar_sz = constructorScalarBytes usizeFields scalarBytes`.
 -/
@@ -79,8 +79,8 @@ def constructorAllocationBytes
       constructorScalarBytes usizeFields scalarBytes)
 
 /--
-`lean_align(size, LEAN_OBJECT_SIZE_DELTA)` (`lean.h:480-482`, with
-`LEAN_OBJECT_SIZE_DELTA = 8` at `lean.h:32`):
+`lean_align(size, LEAN_OBJECT_SIZE_DELTA)` (`lean.h:498-500`, with
+`LEAN_OBJECT_SIZE_DELTA = 8` at `lean.h:49`):
 `(size / 8) * 8 + 8 * (size % 8 != 0)`.
 -/
 def alignObjectSize (size : Int) : Int :=
@@ -89,7 +89,7 @@ def alignObjectSize (size : Int) : Int :=
 /--
 The size `sz1 = lean_align(sz, LEAN_OBJECT_SIZE_DELTA)` of the object that
 `lean_alloc_ctor_memory` returns for `sz = constructorAllocationBytes …`
-(`lean.h:534-535`). `lean_alloc_small_object` stores it in `m_cs_sz`.
+(`lean.h:552-553`). `lean_alloc_small_object` stores it in `m_cs_sz`.
 -/
 def constructorBlockBytes
     (objectFields usizeFields scalarBytes : Nat) : Int :=
@@ -98,7 +98,7 @@ def constructorBlockBytes
 
 /--
 The 32-bit carrier at offset 4 after `lean_alloc_small_object` initializes
-`m_cs_sz` (bits 0-15) with `blockBytes` (`lean.h:521`). The model writes the
+`m_cs_sz` (bits 0-15) with `blockBytes` (`lean.h:539`). The model writes the
 whole carrier with bits 16-31 (`m_other` and `m_tag`) zero;
 `lean_set_st_header` assigns both before `lean_alloc_ctor` returns.
 -/
@@ -109,7 +109,7 @@ def sizeFieldCarrier (blockBytes : Int) : UInt32 :=
 /--
 The carrier at offset 4 after `lean_set_st_header` assigns `m_other = other`
 (bits 16-23) and `m_tag = tag` (bits 24-31) in `carrier`. Bits 0-15
-(`m_cs_sz`) are those of `carrier` (`lean.h:792-800`, `LEAN_MIMALLOC`).
+(`m_cs_sz`) are those of `carrier` (`lean.h:820-828`, `LEAN_MIMALLOC`).
 -/
 def setHeaderTagOther (carrier : UInt32) (tag other : Nat) : UInt32 :=
   Memory.insertBitfield 24 8
@@ -206,7 +206,7 @@ theorem eight_le_constructorAllocationBytes
   omega
 
 /--
-The memory after `lean_alloc_ctor_memory(size)` returns (`lean.h:532-553`,
+The memory after `lean_alloc_ctor_memory(size)` returns (`lean.h:550-571`,
 `LEAN_MIMALLOC`) with the allocator modeled by CompCert's `malloc`
 (`Memory.State.malloc`): a fresh block with bounds `[-8, alignObjectSize size)`
 whose word at `-8` holds `alignObjectSize size`, whose carrier at offset 4 is
@@ -409,7 +409,7 @@ theorem constructorBlockMemory_sizeWordRead
 
 /--
 When `lean_align` rounds the size up, the last word of `constructorBlockMemory`
-is 0 (`lean.h:536-548`).
+is 0 (`lean.h:554-566`).
 -/
 theorem constructorBlockMemory_lastWordRead
     {memory blockMemory : Memory.State}
@@ -447,9 +447,9 @@ theorem constructorBlockMemory_of_aligned
     rfl
 
 /--
-The stores of `lean_alloc_ctor` (`lean.h:836-841`) after
+The stores of `lean_alloc_ctor` (`lean.h:864-869`) after
 `lean_alloc_ctor_memory` returned the block `constructorBlockMemory`:
-`lean_set_st_header` (`lean.h:792-800`) stores the reference count 1 in
+`lean_set_st_header` (`lean.h:820-828`) stores the reference count 1 in
 `m_rc` at offset 0, then assigns `m_tag` and `m_other` in the 32-bit carrier
 at offset 4. A Clight bitfield assignment loads the carrier and stores it with
 the field inserted; `packedHeaderStore` stores the carrier with both fields
@@ -474,7 +474,7 @@ structure ConstructorAllocationMemoryCore
           some finalMemory
 
 /--
-The concrete memory transition performed by `lean_alloc_ctor` (`lean.h:836-841`
+The concrete memory transition performed by `lean_alloc_ctor` (`lean.h:864-869`
 under `LEAN_MIMALLOC`): `lean_alloc_ctor_memory` followed by
 `lean_set_st_header`. The allocator is CompCert's `malloc`, whose size word sits
 at byte `-8` of the block; mimalloc's own metadata is outside CompCert memory, and
@@ -847,7 +847,7 @@ theorem headerRead
 
 /--
 When `constructorBlockBytes` exceeds `constructorAllocationBytes`, the last
-word of the fresh constructor is 0 (`lean.h:536-548`).
+word of the fresh constructor is 0 (`lean.h:554-566`).
 -/
 theorem lastWordRead
     {memory finalMemory : Memory.State}
@@ -1010,7 +1010,7 @@ end CertiLean.CompCert.V318.Concrete.Runtime
 ## Concrete memory images of allocating scalar boxes
 
 On the pinned LP64 runtime, `lean_box_uint64`, `lean_box_usize`,
-`lean_box_float`, and `lean_box_float32` (`lean.h:3117-3151`) call
+`lean_box_float`, and `lean_box_float32` (`lean.h:3247-3281`) call
 `lean_alloc_ctor(0, 0, 8)` (respectively `lean_alloc_ctor(0, 0, 4)` for
 `float32`) and then store one typed scalar at byte offset eight. The request
 is `sz = 16` (`sz = 12` for `float32`) and the block has `sz1 = 16` bytes in
@@ -1090,6 +1090,10 @@ def scalarBytes : AllocatingBoxedScalar → Nat
 def payloadOffset : Int :=
   8
 
+/--
+The payload chunk of an allocating box has as many bytes as its constructor's scalar area
+`8 * usizeFields + scalarBytes`: 8 for `UInt64`, `USize` and `Float`, 4 for `Float32`.
+-/
 @[simp]
 theorem chunkSize_eq (scalar : AllocatingBoxedScalar) :
     Memory.chunkSize scalar.memoryChunk =
@@ -1097,6 +1101,7 @@ theorem chunkSize_eq (scalar : AllocatingBoxedScalar) :
   cases scalar <;>
     rfl
 
+/-- The payload chunk of an allocating box is aligned at the payload offset 8. -/
 @[simp]
 theorem payloadAligned (scalar : AllocatingBoxedScalar) :
     Memory.aligned scalar.memoryChunk payloadOffset = true := by
@@ -1104,6 +1109,7 @@ theorem payloadAligned (scalar : AllocatingBoxedScalar) :
     simp [memoryChunk, payloadOffset, Memory.aligned,
       Memory.chunkAlignment]
 
+/-- The Clight payload type of an allocating box is read and written by value with its chunk. -/
 @[simp]
 theorem accessMode_eq (scalar : AllocatingBoxedScalar) :
     accessMode scalar.clightType =
@@ -1111,6 +1117,7 @@ theorem accessMode_eq (scalar : AllocatingBoxedScalar) :
   cases scalar <;>
     rfl
 
+/-- The CompCert value written by the boxing helper is canonical (`Scalar.CanonicalFor`) for the payload type. -/
 @[simp]
 theorem canonical (scalar : AllocatingBoxedScalar) :
     Scalar.CanonicalFor scalar.clightType scalar.targetValue := by
@@ -1143,6 +1150,7 @@ theorem initialObject_eq (scalar : AllocatingBoxedScalar) :
   cases scalar <;>
     rfl
 
+/-- The little-endian source object of an allocating box has constructor tag 0. -/
 @[simp]
 theorem initialObject_tag (scalar : AllocatingBoxedScalar) :
     (Runtime.HeapObject.initialBoxedScalar .little scalar.sourceScalar).header.tag =

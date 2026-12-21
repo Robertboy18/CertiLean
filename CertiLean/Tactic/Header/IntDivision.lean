@@ -13,7 +13,7 @@ import CertiLean.Tactic.Header.IntMod
 # The four `Int` division functions of lean.h on small `Int`s
 
 The 64-bit fast paths of `lean_int_div`, `lean_int_mod`, `lean_int_ediv` and `lean_int_emod`
-(lean.h:1930-2075, Lean 4.35.0, behind the externs `Int.tdiv`, `Int.tmod`, `Int.ediv` and
+(lean.h:2028-2173, Lean 4.37.0, behind the externs `Int.tdiv`, `Int.tmod`, `Int.ediv` and
 `Int.emod`; `IntArithClight.Division`) on two scalar objects read both arguments as `int64_t`,
 return `lean_box(0)` (the quotients) or `a1` (the remainders) on a zero divisor, and otherwise
 `lean_int64_to_int` of the C quotient or remainder, corrected towards the Euclidean result for
@@ -312,7 +312,7 @@ quotients, `lean_scalar_to_int64` for the remainders) is
 `NatCompareClight.clight1ScalarToIntFunction` at `op.readType` over a `lean_unbox` that is the
 inline header's body or the external of its contract (`Unbox.UnboxCall`), at every runtime that
 includes the adapted `lean_is_scalar`, the Clight1 body of
-`op` (`IntArithClight.Division.function op`, lean.h:1930-2075), from every temporaries and the reader of the parameters `a1` and `a2` as the
+`op` (`IntArithClight.Division.function op`, lean.h:2028-2173), from every temporaries and the reader of the parameters `a1` and `a2` as the
 scalar objects of every small `a` and every small `b` (`IntSmall`), `b = 0` included, reaches a
 state of `divisionStop` (`CallsReach`) when the names of its parameters and of its locals differ
 (`names_nodup`): both arguments are scalars, the test `sizeof(void *) == 8` holds, so the 64-bit
@@ -782,7 +782,7 @@ remainders) is `NatCompareClight.clight1ScalarToIntFunction` at `op.readType` ov
 `IntArithClight.clight1Int64ToIntFunction` over the Clight1 `lean_box` of LP64, whose `lean_box`
 is that Clight1 `lean_box` for the quotients (`zeroBoxTarget`), and whose `lean_object *` is that
 of `headerIds` and of LP64 (`boxPointer`), at every runtime that includes the adapted
-`lean_is_scalar`, the Clight1 body of `op` (`IntArithClight.Division.function op`, lean.h:1930-2075)
+`lean_is_scalar`, the Clight1 body of `op` (`IntArithClight.Division.function op`, lean.h:2028-2173)
 has an execution returning, on the scalar objects of every small `a` and every small `b`
 (`IntSmall`), `b = 0` included, the scalar object of `op.contract.apply a b` when that is small
 (`resultSmall`; `apply_small_of_remainder` gives it for the remainders), when the names of its

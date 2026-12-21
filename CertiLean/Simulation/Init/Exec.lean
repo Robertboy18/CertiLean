@@ -21,7 +21,7 @@ and the flag read and write are supplied as concrete memory resources, and
 real function body.
 
 `RuntimeInitializationExecutionResources` covers the call to
-`lean_initialize_runtime_module` or `lean_initialize` that Lean 4.35 emits in the module
+`lean_initialize_runtime_module` or `lean_initialize` that Lean 4.37 emits in the module
 initializer rather than in `main`: its traces and steps, the resolution of the
 initializer and of the runtime initializer in the final adapted program, and the
 construction of the call resources from the retained external declaration.
@@ -1390,11 +1390,11 @@ theorem executeFunctionBodyFlagPrefix
       actionExecution
 
 /--
-Semantic resources for the runtime-initializer external call that Lean 4.35
-moved from generated `main` into the module initializer: the no-argument call
+Semantic resources for the runtime-initializer external call that Lean 4.37
+emits in the module initializer, not in generated `main`: the no-argument call
 to `lean_initialize_runtime_module`, or to `lean_initialize` for modules that
 use the `Lean` package, emitted right after the initialization flag is set.
-The call is modeled exactly as generated `main` modeled it before Lean 4.35:
+The call is modeled exactly as the void calls of generated `main` are:
 a resolved no-argument void call whose callee execution is a runtime-boundary
 premise, threaded from the memory after the flag write to `finalMemory`.
 -/
@@ -1436,8 +1436,8 @@ structure RuntimeInitializationExecutionResources
 
 /--
 The runtime-initializer resources supply, at every continuation, the exact
-void-call package that generated `main` used for the same call before Lean
-4.35.
+void-call package of generated `main`,
+`GeneratedMainSimulation.ResolvedVoidCallResources`.
 -/
 noncomputable def RuntimeInitializationExecutionResources.voidCall
     {moduleName : Name}
@@ -1488,7 +1488,7 @@ def runtimeInitializationSourceSeqTraces
       ClightSemantics.sourceSeqHeadTraces model remainingStatements [])
 
 /--
-Execute the runtime-initializer call that Lean 4.35 moved into the selected
+Execute the runtime-initializer call that Lean 4.37 emits in the selected
 initializer, from the source sequence it heads to the exact recursively
 lowered remainder of imported calls, local actions, and final return.
 -/
@@ -1673,7 +1673,7 @@ noncomputable def SelectedOccurrence.targetInAdapter
       (classification.classifyFunctionType _ _ _)
 
 /--
-Both runtime initializers that Lean 4.35 can select are distinct from the two
+Both runtime initializers that Lean 4.37 can select are distinct from the two
 locals allocated by a generated module initializer.
 -/
 theorem runtimeInitializationFunction_ne_initializerLocals
@@ -1769,7 +1769,7 @@ noncomputable def RuntimeInitializationLoweringData.targetInAdapter
 /--
 Construct the runtime-initializer call resources from the external declaration
 retained by the assembled program. Target resolution and call typing are
-derived; as for generated `main` before Lean 4.35, the remaining premise is
+derived; as for the void calls of generated `main`, the remaining premise is
 precisely the callee's execution.
 -/
 noncomputable def RuntimeInitializationExecutionResources.inAdapter

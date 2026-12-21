@@ -11,7 +11,7 @@ import CertiLean.Tactic.Kernel
 # A one-declaration module: a function out of `Empty`
 
 `emptyByte` is an ordinary Lean definition with an uninhabited parameter.
-Lean 4.35's code generator compiles it while this module is elaborated, and
+Lean 4.37's code generator compiles it while this module is elaborated, and
 the impure LCNF it stores is `def emptyByte e : UInt8 := ⊥`: the whole body is
 `unreach`, and the parameter, which no value inhabits, is a `UInt8` scalar.
 

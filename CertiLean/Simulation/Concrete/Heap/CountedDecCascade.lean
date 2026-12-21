@@ -55,7 +55,7 @@ reach count zero and is freed by the cascade of `lean_del_core`:
 The runs on owned locals that use these steps are in `Heap/CountedCascade.lean`.
 `lean_dec_ref_cold` is an external function: its behavior here is the contract
 `RefCountRuntimeLayer.ColdRelease` of the reference-count runtime layer, a model of the loop of
-Lean 4.35 `object.cpp`; the C++ implementation itself is not verified.
+Lean 4.37 `object.cpp`; the C++ implementation itself is not verified.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -1135,124 +1135,6 @@ theorem countedCheckedDecCascadeRecursiveOver
         loweringState loweringState _ _ _ _ functionLowering argumentsLowering)
       statementSteps (by intro equality; cases equality)⟩
 
-/--
-**The checked decrement that frees an object and every object its release reaches.** A
-nonpersistent single decrement `dec x 1 true false none`, emitted as `lean_dec(x)`, extends a
-simulation of its continuation `next` under the entry premises `CountsReady headroom`, `nextFact`
-and `extra` to one of the `dec` under `CountsReady headroom`, `fact` and `extra`, at every result
-relation, on the concrete model whose runtime includes the adapted `lean_is_scalar`
-(`IsScalarRuntimeLayer.extend base`) and the reference-count layer (`includes`), when at every
-state with `fact` the local `x` reads an object of single-threaded count 1 whose worklist
-`[.heap address]` is `ReleaseReady` (`ready`: every object that the release reaches is uncounted
-or a single-threaded constructor, or when `closures` holds a closure, whose count covers its
-references; at `closures = true`, `extra` relates the closures of the source heap to their blocks,
-`closureHeap`, so the deletion loop frees closures and drops their fixed arguments; when `scalars`
-holds, also a string or a scalar array, whose block has the header of its kind by `extra`,
-`scalarHeaders`, closed by `nofun` at `scalars = false`), and every
-source decrement of the value of `x` from a state with `fact` reaches a state with `nextFact`
-(`transport`). The
-target runs the heap path of `lean_dec`, whose `lean_dec_ref` reads the count 1 and calls
-`lean_dec_ref_cold`, whose deletion loop frees every object of the release whose count reaches
-zero (`GeneratedFunctionStateRelation.exists_coldRelease`,
-`DecRef.exists_decHeapColdExecution_of_coldRelease`), as the external contract
-`RefCountRuntimeLayer.ColdRelease` states it. The rest of the heap is framed: the cascade writes
-only counts of the objects that the release reaches and frees their blocks. `extra` is kept by
-count writes (`KeepsDecrement`), by the erasure of a heap object with the free of its block
-(`KeepsRelease`) and by target-only activity that preserves every existing block
-(`KeepsPreserveTarget`). The other premises are those of `countedCheckedDecFreeableRecursiveWith`,
-which frees one object only. It holds for every program, function and continuation.
--/
-theorem countedCheckedDecCascadeRecursiveWith
-    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : CtorReleaseHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program (IsScalarRuntimeLayer.extend base)) → Prop}
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (checkedProgramInput : program.input = certified.program)
-    (release :
-      GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate
-        LP64ClightContext.context runtimeHeader ids)
-    (includes : RefCountRuntimeLayer.Includes (IsScalarRuntimeLayer.extend base))
-    (objectLayout :
-      program.composites ids.projection.objectComposite =
-        some ids.projection.objectLayout)
-    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program (IsScalarRuntimeLayer.extend base))
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    {objectId : FVarId}
-    {next : Code .impure}
-    {headroom : Nat}
-    {fact nextFact : Runtime.State → Prop}
-    {closures scalars : Bool}
-    (ready :
-      ∀ {source : Runtime.State}, fact source →
-        ∃ address object, source.read objectId = some (.heap address) ∧
-          source.heap address = some object ∧
-            object.header.references = .singleThreaded 1 ∧
-              CertiLean.Runtime.ReleaseReady source [.heap address] closures false scalars)
-    (transport :
-      ∀ {source later : Runtime.State} {value : Runtime.Value},
-        fact source → source.read objectId = some value →
-          CertiLean.Runtime.ReferenceDecrement value 1 true false none source later →
-            nextFact later)
-    (extraDecrement : KeepsDecrement extra)
-    (extraRelease : KeepsRelease extra)
-    (extraPreserve : KeepsPreserveTarget extra)
-    (closureHeap :
-      closures = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
-        {memory : Memory.State}, extra allocation source memory →
-          ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
-    (nextRecursive :
-      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
-        (IsScalarRuntimeLayer.extend base) primitives ids.projection directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-        sourceResult resultRelation next
-        (entryPremises :=
-          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra]))
-    (scalarHeaders :
-      scalars = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
-        {memory : Memory.State}, extra allocation source memory →
-          PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory := by
-      nofun) :
-    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
-      (IsScalarRuntimeLayer.extend base) primitives ids.projection directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation (.dec objectId 1 true false none next)
-      (entryPremises :=
-        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
-  exact countedCheckedDecCascadeRecursiveOver (certified := certified)
-    decrementRefinement checkedProgramInput (.internal release objectLayout) includes namesNodup
-    functionNames ready transport extraDecrement extraRelease extraPreserve closureHeap
-    nextRecursive scalarHeaders
-
 /-- Dispatch final and nonfinal checked decrements using the release
 implementation proved for this particular program. -/
 theorem countedCheckedDecFreeingRecursiveOver
@@ -1380,7 +1262,7 @@ a constructor whose object fields stay alive, or a big number with its header;
 `[.heap address]` is `ReleaseReady ... closures false scalars` (with `closureHeap` when `closures`
 holds and `scalarHeaders` when `scalars` holds), which
 the deletion loop frees together with every object of
-its release whose count reaches zero (`countedCheckedDecCascadeRecursiveWith`). Each state takes
+its release whose count reaches zero (`countedCheckedDecCascadeRecursiveOver`). Each state takes
 the step of its case (`CountedLocatedRecursiveWith.of_casesWith`). The other premises are those of
 the two steps. It holds for every program, function and continuation.
 -/

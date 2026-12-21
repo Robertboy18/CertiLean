@@ -11,7 +11,7 @@ import CertiLean.Tactic.Certify.Statics
 /-!
 # The join route with object `cases` on parameters in the certification decision
 
-Blocks of `certifyRecordedCostingWith` (`Tactic.Certify.Verdict`) for a body that `selectBody`
+Blocks of `certifyRecordedCostingWithRoots` (`Tactic.Certify.Verdict`) for a body that `selectBody`
 gives the fragment `joinShaped`, a candidate of the join route with object `cases` on parameters
 (`JoinShaped.candidate?`), each over the values of the decision that it reads:
 

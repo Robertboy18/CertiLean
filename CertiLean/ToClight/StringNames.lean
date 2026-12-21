@@ -29,6 +29,8 @@ def StringNamesCovered (context : Context) (initialState finalState : State) : P
       ∃ index : Nat,
         context.identifier ("__stringlit_" ++ toString index) = some entry.2
 
+/-- `StringNamesCovered context` is a string relation: it is transitive, and it relates two states whose string tables
+have the same entries. -/
 instance StringNamesCovered.stringRelation (context : Context) :
     StringRelation (StringNamesCovered context) where
   trans head tail entry member := by
@@ -37,6 +39,8 @@ instance StringNamesCovered.stringRelation (context : Context) :
     · exact Or.inr named
   ofProjections entries _ entry member := Or.inl (entries ▸ member)
 
+/-- `StringNamesCovered context` is closed under string registration at `context`: the new entry has the resolved name
+`__stringlit_N` of the next string index `N`, and the other entries are inherited. -/
 instance StringNamesCovered.registerClosed (context : Context) :
     RegisterClosed context (StringNamesCovered context) where
   register _ _ _ resolved entry member := by

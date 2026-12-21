@@ -30,7 +30,7 @@ it calls `lean_int_to_nat` (lean.h:2204-2211):
         }
     }
 
-The `assert` is empty, as `lean.h` defines it under `NDEBUG` (lean.h:71-78). This module holds
+The `assert` is empty, as `lean.h` defines it under `NDEBUG` (lean.h:88-95). This module holds
 definitions only:
 
 * `toNatFunction`: `lean_int_to_nat` before `SimplLocals` (the parameter `a` lives in memory),

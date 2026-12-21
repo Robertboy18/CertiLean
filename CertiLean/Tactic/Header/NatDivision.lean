@@ -10,7 +10,7 @@ import CertiLean.Tactic.Header.NatArithBig
 /-!
 # `lean_nat_div` and `lean_nat_mod`: the small path and the calls under the contracts
 
-The Clight1 `lean_nat_div` and `lean_nat_mod` (`NatArithClight.Division.function`, lean.h:1694-1705
+The Clight1 `lean_nat_div` and `lean_nat_mod` (`NatArithClight.Division.function`, lean.h:1767-1778
 and :1721-1732, behind the externs `Nat.div` and `Nat.mod`), for both operations at once:
 
 * `divRem?_ofNat`: the C quotient and remainder of two `size_t` words of numbers below `2 ^ 64` by a
@@ -112,7 +112,7 @@ at `ids.unbox` is the inline header's body or the contract header's external (`U
 and whose `lean_box` at `ids.box` is the Clight1 `lean_box` of LP64 (`CallTarget`), over the
 `lean_object *` of `headerIds` and of LP64 (`boxPointer`), at every runtime that includes the
 adapted `lean_is_scalar`, the Clight1 `lean_nat_div` or `lean_nat_mod` (`op`,
-`NatArithClight.Division.function`, lean.h:1694-1705, :1721-1732) has an execution returning, on
+`NatArithClight.Division.function`, lean.h:1767-1778, :1794-1805) has an execution returning, on
 the tagged words of every `a < 2 ^ 63` and `b < 2 ^ 63`, the tagged word of `a / b` or `a % b`
 (`op.contract.apply a b`), `b = 0` included, when its parameters `a1` and `a2` and its locals
 `n1` and `n2` differ. Its slow path is not called. The statement is `Computes`: for every initial

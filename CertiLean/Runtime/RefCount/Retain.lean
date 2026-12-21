@@ -6,6 +6,22 @@ Authors: Robert Joseph George
 
 import CertiLean.Runtime.RefCount.ReleaseReady
 
+/-!
+# Keeping the fields of a constructor alive
+
+Three facts about `KeptFields state fields`, the premise that each heap object named in `fields` is
+uncounted, stuck, or single-threaded with a count above the number of times `fields` names it:
+
+* `KeptFields.of_heap_eq`: it holds in every state with the same heap.
+* `KeptFields.retain`: a non-persistent increment by one of `v` (`Increment v 1 check false s t`)
+  takes `KeptFields s fields` to `KeptFields t (fields ++ [v])`, when the object of `v`, if `v` is a
+  heap value, is uncounted, stuck, or single-threaded with a positive count. `v` may equal earlier
+  fields. A count that reaches `2 ^ 31` becomes stuck. Multi-threaded objects are not covered.
+* `ReleaseReady.keptFields`: if `ReleaseReady s roots` holds, the address `parent < s.next` holds a
+  constructor with the fields `fields`, and every heap value among `fields` is in `roots`, then
+  `KeptFields s fields`, also when fields alias.
+-/
+
 namespace CertiLean.Runtime
 
 /-- A local write between projections leaves the retained multiplicities unchanged. -/

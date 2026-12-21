@@ -11,7 +11,7 @@ import CertiLean.Simulation.Entry.Args
 
 End-to-end executions of a generated boxed function from its Clight internal-call state.
 The first theorem derives the boxed-argument execution resources from the pointer and
-`function_entry1` laws of the pinned CompCert 3.18 audit, with every assignment memory
+`function_entry1` laws of CompCert 3.18 (`CompCertV318BoxedEntryLaws`), with every assignment memory
 constructed from the emitted prefix.
 `GeneratedBoxedArgumentExecutionResources.execution` then runs the complete declaration
 prefix, and `emittedFunctionPrefix` plugs it into the
@@ -21,7 +21,8 @@ The `emittedInternalFunctionExecution` family carries the emitted function throu
 argument declaration and the selected join prefix to the target state of the verified
 impure-LCNF body, starting from execution resources (memory-side resources give them by
 `GeneratedBoxedArgumentMemoryResources.emittedExecutionResources`), store-only resources (under
-either form of `BoxedArgumentMemoryLaws`), or from the audited CompCert memory laws alone; the entry relation, the entry and the single
+either form of `BoxedArgumentMemoryLaws`), or from the CompCert memory laws and the initialized
+incoming argument array; the entry relation, the entry and the single
 `_args` pointer come as one `BoxedArgumentEntry`, and the CompCert memory laws as one
 `CompCertV318BoxedEntryLaws`. The module ends with `lowerTagEquality`, the
 checked lowering of a tag expression compared with a constructor-index literal.

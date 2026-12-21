@@ -1,0 +1,344 @@
+{
+ "name": "rocq-vs-lean",
+ "title": "The Rocq and Lean compilation pipelines",
+ "description": "Rocq: a Gallina definition is elaborated to a kernel term (CIC, PCUIC), which MetaRocq's verified type checker checks; MetaRocq's verified erasure takes it to the untyped language λ□, CertiRocq's verified compiler to Clight and CompCert to assembly, while the OCaml of Rocq's extraction is not verified. Lean: a Lean definition is elaborated to an Expr, which Lean4Lean checks; Lean's compiler, not verified, lowers it to LCNF and impure LCNF, and EmitC prints the C. For each function, CertiLean proves that the C, as Clight, matches the impure LCNF (level 1) and, for some functions, that the C computes the definition (level 3). CompCert4Lean takes the C to x86-64 assembly; clang or gcc builds the native code, not verified.",
+ "panels": [
+  {
+   "title": "Rocq",
+   "nodes": [
+    {
+     "id": "def",
+     "title": "Gallina definition",
+     "at": [
+      330,
+      0
+     ]
+    },
+    {
+     "id": "checker",
+     "title": "**MetaRocq**: verified",
+     "lines": [
+      "type checker"
+     ],
+     "style": "note",
+     "at": [
+      100,
+      0
+     ]
+    },
+    {
+     "id": "kernel",
+     "title": "kernel term",
+     "lines": [
+      "CIC / PCUIC"
+     ],
+     "at": [
+      225,
+      1.2
+     ]
+    },
+    {
+     "id": "erased",
+     "title": "λ□",
+     "lines": [
+      "erased, untyped"
+     ],
+     "at": [
+      125,
+      2.6
+     ]
+    },
+    {
+     "id": "ocaml",
+     "title": "OCaml",
+     "lines": [
+      "what most people run"
+     ],
+     "style": "plain",
+     "at": [
+      390,
+      2.6
+     ]
+    },
+    {
+     "id": "clight",
+     "title": "Clight",
+     "at": [
+      125,
+      4
+     ]
+    },
+    {
+     "id": "asm",
+     "title": "assembly",
+     "at": [
+      125,
+      5
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "def",
+     "to": "kernel",
+     "label": "elaboration"
+    },
+    {
+     "from": "checker",
+     "to": "kernel",
+     "style": "note",
+     "shift": [
+      0,
+      -0.3
+     ]
+    },
+    {
+     "from": "kernel",
+     "to": "erased",
+     "style": "proved",
+     "label": "**MetaRocq**:\nverified erasure",
+     "side": "left"
+    },
+    {
+     "from": "kernel",
+     "to": "ocaml",
+     "label": "extraction\n(not verified)"
+    },
+    {
+     "from": "erased",
+     "to": "clight",
+     "style": "proved",
+     "label": "**CertiRocq**: verified compiler"
+    },
+    {
+     "from": "clight",
+     "to": "asm",
+     "style": "proved",
+     "label": "**CompCert**"
+    }
+   ]
+  },
+  {
+   "title": "Lean",
+   "ours": true,
+   "nodes": [
+    {
+     "id": "def",
+     "title": "Lean definition",
+     "at": [
+      240,
+      0
+     ]
+    },
+    {
+     "id": "expr",
+     "title": "kernel term",
+     "lines": [
+      "Expr"
+     ],
+     "at": [
+      240,
+      1
+     ]
+    },
+    {
+     "id": "lcnf",
+     "title": "LCNF",
+     "lines": [
+      "optimizer passes"
+     ],
+     "at": [
+      240,
+      2
+     ]
+    },
+    {
+     "id": "impure",
+     "title": "impure LCNF",
+     "lines": [
+      "boxing, reference counts"
+     ],
+     "at": [
+      240,
+      3
+     ]
+    },
+    {
+     "id": "c",
+     "title": "C",
+     "lines": [
+      "Lean's EmitC"
+     ],
+     "at": [
+      240,
+      4
+     ]
+    },
+    {
+     "id": "asm",
+     "title": "x86-64 assembly",
+     "at": [
+      150,
+      5
+     ]
+    },
+    {
+     "id": "native",
+     "title": "native code",
+     "lines": [
+      "what lake build runs"
+     ],
+     "style": "plain",
+     "at": [
+      365,
+      5
+     ]
+    },
+    {
+     "id": "level3",
+     "title": "CertiLean",
+     "lines": [
+      "the C computes",
+      "the definition",
+      "(level 3)"
+     ],
+     "style": "ours",
+     "at": [
+      76,
+      2
+     ]
+    },
+    {
+     "id": "level1",
+     "title": "CertiLean",
+     "lines": [
+      "the C, as Clight,",
+      "matches the",
+      "impure LCNF (level 1)"
+     ],
+     "style": "ours",
+     "at": [
+      432,
+      3.5
+     ]
+    },
+    {
+     "id": "lean4lean",
+     "title": "**Lean4Lean**: kernel",
+     "lines": [
+      "checked in Lean"
+     ],
+     "style": "note",
+     "at": [
+      425,
+      1
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "def",
+     "to": "expr",
+     "label": "elaboration"
+    },
+    {
+     "from": "expr",
+     "to": "lcnf",
+     "label": "Lean's compiler\n(not verified)"
+    },
+    {
+     "from": "lcnf",
+     "to": "impure"
+    },
+    {
+     "from": "impure",
+     "to": "c",
+     "label": "EmitC\n(not verified)"
+    },
+    {
+     "from": "c",
+     "to": "asm",
+     "style": "proved",
+     "label": "**CompCert4Lean**",
+     "side": "left"
+    },
+    {
+     "from": "c",
+     "to": "native",
+     "label": "clang/gcc"
+    },
+    {
+     "from": "level3",
+     "to": "def",
+     "style": "checked",
+     "curve": true,
+     "sides": [
+      "top",
+      "left"
+     ]
+    },
+    {
+     "from": "level3",
+     "to": "c",
+     "style": "checked",
+     "curve": true,
+     "sides": [
+      "bottom",
+      "left"
+     ]
+    },
+    {
+     "from": "level1",
+     "to": "impure",
+     "style": "checked",
+     "curve": true,
+     "sides": [
+      "left",
+      "right"
+     ],
+     "shift": [
+      -0.25,
+      0
+     ]
+    },
+    {
+     "from": "level1",
+     "to": "c",
+     "style": "checked",
+     "curve": true,
+     "sides": [
+      "left",
+      "right"
+     ],
+     "shift": [
+      0.25,
+      0
+     ]
+    },
+    {
+     "from": "lean4lean",
+     "to": "expr",
+     "style": "note",
+     "sides": [
+      "left",
+      "right"
+     ]
+    }
+   ]
+  }
+ ],
+ "legend": [
+  {
+   "style": "proved",
+   "label": "proved correct once, for every input"
+  },
+  {
+   "style": "checked",
+   "label": "checked for each function Lean's compiler produces"
+  },
+  {
+   "style": "unverified",
+   "label": "not verified"
+  }
+ ]
+}

@@ -13,7 +13,7 @@ import CertiLean.Simulation.Concrete.Data.Release
 /-!
 # `lean_int_to_nat` on the concrete model
 
-The Clight1 `lean_int_to_nat` of `Runtime/Header/NatAbs.lean` (lean.h:2106-2113), which
+The Clight1 `lean_int_to_nat` of `Runtime/Header/NatAbs.lean` (lean.h:2204-2211), which
 `lean_nat_abs` calls on both of its branches, in the concrete model `clightModel program runtime`,
 where `runtime` includes the adapted `lean_is_scalar` (`IsScalarRuntimeLayer.Includes`):
 
@@ -27,7 +27,7 @@ where `runtime` includes the adapted `lean_is_scalar` (`IsScalarRuntimeLayer.Inc
   `ids.big` (`ExternalTarget`) on its argument and returns what it returns, from every caller
   frame, for every outcome of the external that keeps the frontier from going down and changes no
   block that is fresh since the call.
-* `Slow`, `family`: the contract of `lean_big_int_to_nat` (lean.h:2105), which
+* `Slow`, `family`: the contract of `lean_big_int_to_nat` (lean.h:2203), which
   `lean_int_to_nat` calls on an `Int` that is not a tagged word, as a `Contract.Family` of its
   own, apart from `Contract.NatArith.family`, so that only the claims of functions that call
   `lean_int_to_nat` assume it: on a value that is not a tagged word and that the ghost reads as an
@@ -117,8 +117,8 @@ theorem Slice.lp64 {program : CheckedProgram}
 
 /-! ## The contract of `lean_big_int_to_nat` -/
 
-/-- The runtime function that `lean_int_to_nat` (lean.h:2106-2113, which `lean_nat_abs` calls)
-calls on an `Int` that is not a tagged word: `lean_big_int_to_nat` (lean.h:2105). -/
+/-- The runtime function that `lean_int_to_nat` (lean.h:2204-2211, which `lean_nat_abs` calls)
+calls on an `Int` that is not a tagged word: `lean_big_int_to_nat` (lean.h:2203). -/
 inductive Slow
   | bigIntToNat
 

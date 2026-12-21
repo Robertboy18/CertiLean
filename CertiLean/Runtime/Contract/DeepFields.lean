@@ -13,9 +13,9 @@ the inner object is then itself projected, and is written by a `let`. This modul
 a depth and proves, for every program, state and step (not one example), that the steps of such
 bodies keep the big numbers at each depth:
 
-* `State.DeepBigAt`: at depth `0` a big number (`State.BigAt`), at depth `depth + 1` an address
-  below the frontier whose object has heap fields at depth `depth`; depth `1` is
-  `State.BigFieldsAt` (`State.deepBigAt_one`);
+* `State.DeepBigAt` (in `BigFields`): at depth `0` a big number (`State.BigAt`), at depth
+  `depth + 1` an address below the frontier whose object has heap fields at depth `depth`; depth
+  `1` is `State.BigFieldsAt` (`State.deepBigAt_one`);
 * `State.DeepBigAt.kept`: a step that keeps the big numbers below the frontier (`MpzKeptBelow`) and
   the heap fields there (`FieldsKeptBelow`) keeps `State.DeepBigAt` at every depth;
 * `ObjectProjection.deepBigAt`: a projection of the object at an address of depth `depth + 1` has
@@ -42,16 +42,6 @@ bodies keep the big numbers at each depth:
 namespace CertiLean.Runtime
 
 open Lean Lean.Compiler.LCNF
-
-/-- `state.DeepBigAt depth address`: at depth `0`, `state.BigAt address`; at depth `depth + 1`,
-`address` lies below the allocation frontier `state.next` and every heap field
-(`HeapObject.HeapField`) of the object of `state` at `address` is `state.DeepBigAt depth`. -/
-def State.DeepBigAt (state : State) : Nat → Address → Prop
-  | 0, address => state.BigAt address
-  | depth + 1, address =>
-      address < state.next ∧
-        ∀ ⦃object : HeapObject⦄, state.heap address = some object →
-          ∀ ⦃field : Address⦄, object.HeapField field → state.DeepBigAt depth field
 
 /-- At depth `1`, `State.DeepBigAt` is `State.BigFieldsAt`. -/
 theorem State.deepBigAt_one {state : State} {address : Address} :

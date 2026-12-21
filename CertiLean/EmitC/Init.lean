@@ -13,7 +13,7 @@ import CertiLean.Tactic.LoweringCases
 # Module initializer emission
 
 The C text of a module initializer and its checked Clight lowering. `Initialization`
-gives the text Lean 4.35 emits: per-declaration initialization with error returns and
+gives the text Lean 4.37 emits: per-declaration initialization with error returns and
 persistence marking, calls to imported module initializers and the runtime initializer,
 and the per-phase and legacy initializer bodies assembled by
 `moduleInitializationsText`.

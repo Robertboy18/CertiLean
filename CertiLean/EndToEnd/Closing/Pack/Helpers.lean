@@ -2,6 +2,15 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Closing.Pack.Source
+
+/-! # A fuel-bounded call handler
+
+`Frame.bind` and `Frame.restore` keep a `Frame` across parameter binding and the return to the
+caller. `invoke` interprets a call by name: it finds the declaration in `P`, binds its parameters
+and runs its body with `run?`, with fuel bounding the nesting of calls. `invoke_sound` proves
+`Sound` for it at every fuel when the listed roots have their stored values.
+-/
+
 namespace CertiLean.EndToEnd.Closing.Pack
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318.Concrete.Runtime

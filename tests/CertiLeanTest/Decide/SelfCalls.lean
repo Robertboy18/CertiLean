@@ -22,9 +22,11 @@ every branch from the values of the arguments or splits on its conditions.
   order would overwrite `x` before the assignment of `y` reads it: the emitter assigns them
   through `_tmp_` locals in a block (`EmitC.Direct.overwritesLaterParameter`), and the same
   induction, of three parameters, covers that block;
-* `parity` calls itself outside tail position, so its C function calls itself: the root of
-  `parity 3 = true` is certified on the closure route (`root.certified.closureComputes`), and
-  `parity 4 = true` is rejected, its certified program returning `false`.
+* `parity` calls itself outside tail position, so its C function calls itself. The decision
+  function of `parity 3 = true`, with the literal `3` as a parameter, has no level-(3) claim (its
+  call graph is recursive), so `certified_decide` takes the kernel route: the root of the goal is
+  certified on the closure route (`root.certified.closureComputes`), and `parity 4 = true` is
+  rejected, its certified program returning `false`.
 -/
 
 namespace CertiLean.Tactic.DecideTests.SelfCalls

@@ -49,7 +49,7 @@ object, whatever its count and whatever its elements:
   end state of the cells from `s.next` on, for every list of values; `ConsCells.cells`, its
   instance at the end state; `ConsCells.back`: the objects of the end state below `s.next` are
   those of `s` with their payloads.
-* `Old n v` (`v` names no address from `n` on), `ChildrenOld n s` (the objects below `n` have old
+* `Value.Below n v` (`v` names no address from `n` on), `ChildrenOld n s` (the objects below `n` have old
   children), `step_keeps` and `release_keeps`: a synchronous release from a worklist of old
   values, on a heap whose old objects have old children, leaves every address from `n` on as it
   is; `replace_back`: after a change of a count every object is one before it with its payload.
@@ -209,6 +209,7 @@ def Keeps (n : Address) (s t : State) : Prop :=
   ∀ b o, n ≤ b → s.heap b = some o →
     ∃ o', t.heap b = some o' ∧ o'.header.tag = o.header.tag ∧ o'.payload = o.payload
 
+/-- `Keeps n` is transitive. -/
 theorem Keeps.trans {n : Address} {s t u : State} (first : Keeps n s t) (second : Keeps n t u) :
     Keeps n s u := fun b o le found => by
   obtain ⟨o', found', tag, payload⟩ := first b o le found
@@ -305,19 +306,16 @@ theorem ConsCells.back {vs : List Value} {s s' : State} {r : Value}
       obtain ⟨o₂, found₂, same₂⟩ := ih hs lt found₁
       exact ⟨o₂, found₂, same₁.trans same₂⟩
 
-/-- `Old n v`: `v` names no address from `n` on. -/
-def Old (n : Address) (v : Value) : Prop := ∀ b, v = .heap b → b < n
-
 /-- `ChildrenOld n s`: every object of `s` below `n` has old children. -/
 def ChildrenOld (n : Address) (s : State) : Prop :=
   ∀ b o, b < n → s.heap b = some o → ∀ children,
-    o.payload.synchronousChildren? = some children → ∀ c ∈ children, Old n c
+    o.payload.synchronousChildren? = some children → ∀ c ∈ children, c.Below n
 
 /-- One release step from old values keeps them old and leaves every address from `n` on. -/
 theorem step_keeps {n : Address} {w w' : List Value} {s s' : State}
     (step : SynchronousReleaseStep w s w' s') :
-    (∀ v ∈ w, Old n v) → ChildrenOld n s →
-      (∀ v ∈ w', Old n v) ∧ ChildrenOld n s' ∧ ∀ b, n ≤ b → s'.heap b = s.heap b := by
+    (∀ v ∈ w, v.Below n) → ChildrenOld n s →
+      (∀ v ∈ w', v.Below n) ∧ ChildrenOld n s' ∧ ∀ b, n ≤ b → s'.heap b = s.heap b := by
   match step with
   | .tagged _ _ _ =>
     intro old children
@@ -351,7 +349,7 @@ values below `n`, on a heap whose objects below `n` have children below `n`, lea
 address from `n` on as it is. -/
 theorem release_keeps {n : Address} {w w' : List Value} {s s' : State}
     (release : SynchronousRelease w s w' s') :
-    (∀ v ∈ w, Old n v) → ChildrenOld n s → ∀ b, n ≤ b → s'.heap b = s.heap b := by
+    (∀ v ∈ w, v.Below n) → ChildrenOld n s → ∀ b, n ≤ b → s'.heap b = s.heap b := by
   induction release with
   | refl => exact fun _ _ _ _ => rfl
   | tail step _ ih =>
@@ -374,7 +372,7 @@ theorem Step.list {t : Value} {a : Address} {o : HeapObject} {n c : Nat} {elemen
     rw [payload] at payload'
     cases payload'
     rfl
-  have old : ∀ v, PresentValue s v → Old s.next v := fun v here b named => by
+  have old : ∀ v, PresentValue s v → v.Below s.next := fun v here b named => by
     subst named
     obtain ⟨object, lookup⟩ := Option.isSome_iff_exists.mp here
     exact hs _ _ lookup

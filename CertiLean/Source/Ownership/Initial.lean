@@ -26,24 +26,14 @@ parameters to the source arguments. The checker starts from `paramState params` 
   `Values` holds for `paramState params` in the bound state.
 * `Tracks.initial` bundles both.
 
-The facts about the source state of an image (`HeapImage.sourceFrom_next`,
-`HeapImage.read_sourceFrom`, `HeapImage.sourceFrom_heapBelowNext`, `HeapImage.sourceFrom_isSome`,
+The facts about the source state of an image (`HeapImage.read_sourceFrom`,
+`HeapImage.sourceFrom_heapBelowNext`, `HeapImage.sourceFrom_isSome`,
 `HeapImage.sourceFrom_heapOwnedCountExcept`, `HeapImage.source_references`) hold for every image.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean Lean.Compiler.LCNF
-
-/-- Allocating a heap image moves `next` past one address per object. -/
-theorem HeapImage.sourceFrom_next :
-    ∀ (image : HeapImage) (state : CertiLean.Runtime.State),
-      (HeapImage.sourceFrom state image).next = state.next + image.length
-  | [], _ => rfl
-  | _ :: rest, state => by
-      rw [HeapImage.sourceFrom, HeapImage.sourceFrom_next rest]
-      show state.next + 1 + rest.length = state.next + (rest.length + 1)
-      exact (Nat.add_right_comm _ _ _).trans (Nat.add_assoc _ _ _)
 
 /-- Allocating a heap image keeps the local variables. -/
 theorem HeapImage.read_sourceFrom :

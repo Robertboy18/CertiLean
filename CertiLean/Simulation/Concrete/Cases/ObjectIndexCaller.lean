@@ -241,22 +241,4 @@ theorem clightCallRun {program : CheckedProgram} {runtime : Concrete.Runtime.Int
   exact ⟨_, final, later, _, (run (.call (some temporary) caller locals temps continuation)).trans
     (.single .returnState), extension, frame.preservesReservedBlocks valid, laterWorld, result.transport extension, typed⟩
 
-/-- Return with the incoming count headroom unchanged, without a heap-shape premise.
-Apply `CountedClightCallReturn.callRun` to resume the enclosing caller. -/
-theorem countedReturn {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
-    (included : Includes runtime) (bindings : Bindings program) {layout : Layout} {fn : Clight.Function}
-    (matched : layout.Matches fn) {projectionIds : ProjectionHeaderClight.Identifiers} (headroom : Nat)
-    (ignored : List CertiLean.Runtime.Value) (arity : layout.ignored.length = ignored.length)
-    {state value tag} (read : Source.Model.objectTag? state value = some tag)
-    {resultTyped : CertiLean.Runtime.Value → Prop} (typed : resultTyped (.tagged tag)) :
-    CountedClightCallReturn program runtime projectionIds fn resultTyped headroom headroom (ignored ++ [value])
-      state state (.tagged tag) := by
-  intro reserved allocation memory arguments world counts valid related _casted
-  obtain ⟨front, target, rfl, length, valueRel⟩ := splitArguments ignored related
-  obtain ⟨result, final, frame, traces, run⟩ := framed included bindings matched world valueRel read front
-    (arity.trans length)
-  obtain ⟨later, extension, _, laterWorld⟩ := world.preserveTarget frame
-  exact ⟨_, final, later, _, run .stop, extension, frame.preservesReservedBlocks valid, laterWorld,
-    counts.preserveTarget world extension frame, result.transport extension, typed⟩
-
 end CertiLean.EmitC.ObjectIndexTarget

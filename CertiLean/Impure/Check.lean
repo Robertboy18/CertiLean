@@ -44,6 +44,8 @@ private def fvarIdDecEq (left right : FVarId) : Decidable (left = right) :=
   | isFalse h =>
       isFalse fun hEq => h (congrArg FVarId.name hEq)
 
+/-- Decidable equality of `FVarId` by the equality of the names (`fvarIdDecEq`), local to this
+module. -/
 local instance : DecidableEq FVarId := fvarIdDecEq
 
 private def listMemDecidable [DecidableEq α] (value : α) :
@@ -144,27 +146,36 @@ structure CheckScope where
   joins : List (FVarId × Nat) := []
   used : List FVarId := []
 
+/-- The `Scope` a `CheckScope` stands for: membership in its three lists. -/
 def CheckScope.denote (scope : CheckScope) : Scope where
   variables := fun fvarId => fvarId ∈ scope.variables
   joins := fun fvarId arity => (fvarId, arity) ∈ scope.joins
   used := fun fvarId => fvarId ∈ scope.used
 
+/-- The check scope with three empty lists; it denotes `Scope.empty` (`CheckScope.denote_empty`). -/
 def CheckScope.empty : CheckScope := {}
 
+/-- `scope` with `fvarId` prepended to the variables and to the used identifiers; the list form of
+`Scope.addVariable`. -/
 def CheckScope.addVariable (scope : CheckScope) (fvarId : FVarId) : CheckScope :=
   { scope with
     variables := fvarId :: scope.variables
     used := fvarId :: scope.used }
 
+/-- `scope` with `(fvarId, arity)` prepended to the joins and `fvarId` to the used identifiers; the
+list form of `Scope.addJoin`. -/
 def CheckScope.addJoin (scope : CheckScope) (fvarId : FVarId)
     (arity : Nat) : CheckScope :=
   { scope with
     joins := (fvarId, arity) :: scope.joins
     used := fvarId :: scope.used }
 
+/-- `scope` with the parameter added as a variable; the list form of `Scope.addParam`. -/
 def CheckScope.addParam (scope : CheckScope) (param : Param .impure) : CheckScope :=
   scope.addVariable param.fvarId
 
+/-- `scope` with the parameters added as variables from left to right; the list form of
+`Scope.addParams`. -/
 def CheckScope.addParams (scope : CheckScope) : List (Param .impure) → CheckScope
   | [] => scope
   | param :: params => (scope.addParam param).addParams params
@@ -251,6 +262,7 @@ private instance (globals : GlobalInfo) (limits : RuntimeLimits)
   | .unbox _ _ => by simp only [LetReady]; infer_instance
   | .isShared _ _ => by simp only [LetReady]; infer_instance
 
+/-- Two scopes are equal when their variable, join and used predicates are pointwise equivalent. -/
 theorem Scope.extensionality {left right : Scope}
     (hvariables : ∀ fvarId, left.variables fvarId ↔ right.variables fvarId)
     (hjoins : ∀ fvarId arity, left.joins fvarId arity ↔ right.joins fvarId arity)
@@ -266,17 +278,20 @@ theorem Scope.extensionality {left right : Scope}
   cases right
   simp_all
 
+/-- `CheckScope.empty` denotes `Scope.empty`. -/
 @[simp]
 theorem CheckScope.denote_empty :
     CheckScope.empty.denote = Scope.empty := by
   apply Scope.extensionality <;> simp [CheckScope.denote, CheckScope.empty, Scope.empty]
 
+/-- `CheckScope.addVariable` denotes `Scope.addVariable`. -/
 @[simp]
 theorem CheckScope.denote_addVariable (scope : CheckScope) (fvarId : FVarId) :
     (scope.addVariable fvarId).denote = scope.denote.addVariable fvarId := by
   apply Scope.extensionality <;>
     simp [CheckScope.denote, CheckScope.addVariable, Scope.addVariable]
 
+/-- `CheckScope.addJoin` denotes `Scope.addJoin`. -/
 @[simp]
 theorem CheckScope.denote_addJoin (scope : CheckScope) (fvarId : FVarId)
     (arity : Nat) :
@@ -285,12 +300,14 @@ theorem CheckScope.denote_addJoin (scope : CheckScope) (fvarId : FVarId)
   apply Scope.extensionality <;>
     simp [CheckScope.denote, CheckScope.addJoin, Scope.addJoin, and_comm]
 
+/-- `CheckScope.addParam` denotes `Scope.addParam`. -/
 @[simp]
 theorem CheckScope.denote_addParam (scope : CheckScope)
     (param : Param .impure) :
     (scope.addParam param).denote = scope.denote.addParam param := by
   simp [CheckScope.addParam, Scope.addParam]
 
+/-- `CheckScope.addParams` denotes `Scope.addParams`. -/
 @[simp]
 theorem CheckScope.denote_addParams (scope : CheckScope)
     (params : List (Param .impure)) :
@@ -300,6 +317,8 @@ theorem CheckScope.denote_addParams (scope : CheckScope)
   | cons param params ih =>
       simp [CheckScope.addParams, Scope.addParams, ih]
 
+/-- The reason the readiness checker rejects: the kind of the condition that failed, or `outOfFuel`
+when the fuel ran out. -/
 inductive CheckError where
   | outOfFuel
   | invalidLetValue
@@ -313,6 +332,7 @@ inductive CheckError where
   | invalidDecrement
   | invalidSignature
 
+/-- Decide `proposition`: a proof of it, or the error `error` if it is false. -/
 def requireProof (error : CheckError) (proposition : Prop)
     [Decidable proposition] : Except CheckError (PLift proposition) :=
   if h : proposition then
@@ -320,6 +340,8 @@ def requireProof (error : CheckError) (proposition : Prop)
   else
     .error error
 
+/-- Decide `LetReady` of a `let` value in the denoted scope; a failure is
+`CheckError.invalidLetValue`. -/
 def checkLetValue (globals : GlobalInfo) (limits : RuntimeLimits)
     (scope : CheckScope) (resultType : Expr) (value : LetValue .impure) :
     Except CheckError
@@ -474,6 +496,12 @@ def checkCodeWithFuel : (fuel : Nat) → (globals : GlobalInfo) →
           let ⟨hnext⟩ ← checkCodeWithFuel fuel globals limits scope next
           return ⟨hcode.symm ▸ .delete hvalue hnext⟩
 
+/--
+Checks `DeclReady`: the arity of the declaration in `globals.functionArity` is its parameter count,
+its parameters are pairwise distinct (and fresh for the empty scope), and a body (not an `extern`
+value) passes `checkCodeWithFuel fuel` in the scope of the parameters. Returns a proof of
+`DeclReady` or the first `CheckError`.
+-/
 def checkDeclWithFuel (fuel : Nat) (globals : GlobalInfo)
     (limits : RuntimeLimits) (decl : Decl .impure) :
     Except CheckError (PLift (DeclReady globals limits decl)) := do
@@ -506,17 +534,21 @@ def checkDeclWithFuel (fuel : Nat) (globals : GlobalInfo)
         body := by simpa [DeclValueReady, hvalue] using hcode
       }⟩
 
+/-- `checkDeclWithFuel` with the fuel `declValueFuel decl.value + 1`. -/
 def checkDecl (globals : GlobalInfo) (limits : RuntimeLimits)
     (decl : Decl .impure) :
     Except CheckError (PLift (DeclReady globals limits decl)) :=
   checkDeclWithFuel (declValueFuel decl.value + 1) globals limits decl
 
+/-- Whether `checkDecl` accepts the declaration. -/
 def validateDecl (globals : GlobalInfo) (limits : RuntimeLimits)
     (decl : Decl .impure) : Bool :=
   match checkDecl globals limits decl with
   | .ok _ => true
   | .error _ => false
 
+/-- **Soundness of the checker.** If `validateDecl` returns `true`, the declaration is
+`DeclReady`. -/
 theorem validateDecl_sound
     (h : validateDecl globals limits decl = true) :
     DeclReady globals limits decl := by

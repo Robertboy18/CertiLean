@@ -10,7 +10,7 @@ import CertiLean.Simulation.Concrete.Heap.Boundary
 # The memory walk of `lean_mark_persistent`
 
 `lean_obj_once_cold` marks the value of a closed term persistent with `lean_mark_persistent`
-(`object.cpp` of Lean 4.35). The function keeps a worklist that starts as its
+(`object.cpp` of Lean 4.37). The function keeps a worklist that starts as its
 argument. It pops the top word and skips it when it is a tagged scalar (low bit 1) or an object
 whose `m_rc` is 0; otherwise it stores `m_rc = 0`, reads the header word at byte 4 and pushes the
 object fields of the object in field order, so that the last field is on top: for a constructor

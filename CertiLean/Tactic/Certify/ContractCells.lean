@@ -104,14 +104,16 @@ def doc (ns f refinesName cellsName : Name) (atClaim : Bool) : String :=
 /-- `attempt`, the addition of a claim of the once cells of `f` or a reading of its form, with half
 of the heartbeats left, `scale` times over for an attempt that certifies `scale - 1` initializers of
 its own, and at most three quarters of them, so that the decision that runs it keeps a quarter for
-its own steps: its result, or `none` with the environment of before when it throws anything but an
-interrupt (a closed term with no meaning, an initializer that the call route rejects, a rejection by
-the kernel, the end of its heartbeats), or when fewer than two heartbeats are left. A reading of the
-form of a claim (`onceArguments?`, `reachedArguments?`, `NestedCells.nestedClosure?`) runs as an
-attempt of its own at `scale := 2`, with three quarters of the heartbeats left, before the attempt
-of the claim, whose share is then computed from the heartbeats left after the reading. -/
-def bounded {α : Type} (f : Name) (attempt : TermElabM α) (scale : Nat := 1) :
-    TermElabM (Option α) := do
+its own steps; with all of the heartbeats left when `whole`: its result, or `none` with the
+environment of before when it throws anything but an interrupt (a closed term with no meaning, an
+initializer that the call route rejects, a rejection by the kernel, the end of its heartbeats), or
+when fewer than two heartbeats are left. A reading of the form of a claim (`onceArguments?`,
+`reachedArguments?`, `NestedCells.nestedClosure?`) runs as an attempt of its own with `whole`, as it
+ran within the decision before it was bounded, before the attempt of the claim, whose share is then
+computed from the heartbeats left after the reading: a reading that fits in the heartbeats left is
+never cut short, and one that does not adds nothing and throws nothing but an interrupt. -/
+def bounded {α : Type} (f : Name) (attempt : TermElabM α) (scale : Nat := 1)
+    (whole : Bool := false) : TermElabM (Option α) := do
   let env ← getEnv
   let now ← IO.getNumHeartbeats
   let ctx ← readThe Core.Context
@@ -123,7 +125,8 @@ def bounded {α : Type} (f : Name) (attempt : TermElabM α) (scale : Nat := 1) :
     else
       let rest := ctx.maxHeartbeats - used
       { ctx with
-        initHeartbeats := now, maxHeartbeats := min (scale * (rest / 2)) (rest - rest / 4) }
+        initHeartbeats := now
+        maxHeartbeats := if whole then rest else min (scale * (rest / 2)) (rest - rest / 4) }
   tryCatchRuntimeEx (some <$> withTheReader Core.Context halved attempt) fun e => do
     setEnv env
     if e.isInterrupt then throw e
@@ -144,7 +147,7 @@ at the runtime map of the claim (`ContractLayer.extend (base ghost) ghost` at th
 `MpzGhost.withWord entry entryHeap`), where the call route takes the initializers with the
 contracts they call (`WarmModule.closedCells` with `runtime?`), as that of a small `Int` literal
 under the LP64 header. Its name with the kernel's heartbeats; nothing when `refines` has another
-form or when its form cannot be read within three quarters of the heartbeats left, or when, at
+form or when its form cannot be read within the heartbeats left, or when, at
 both maps, a closed term has no meaning, the call route rejects an initializer or the kernel
 rejects the claim (with half of the heartbeats left at each, and the environment of before then).
 -/
@@ -155,7 +158,7 @@ def add (hooks : Module.Hooks) (context : Module.Context) (reads : List Once.Rea
   let closedName := ns ++ `refines_initial_closed
   if reads.isEmpty then return #[]
   let some info := (← getEnv).find? refinesName | return #[]
-  let some (some kept) ← bounded context.f (onceArguments? info.type) (scale := 2) | return #[]
+  let some (some kept) ← bounded context.f (onceArguments? info.type) (whole := true) | return #[]
   let (baseE, idsE, declarationsE, functionE, declarationE, codeE) :=
     (kept[0]!, kept[1]!, kept[2]!, kept[3]!, kept[4]!, kept[5]!)
   if (← getEnv).contains closedName then
@@ -323,7 +326,7 @@ def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List O
   let some info := (← getEnv).find? reachedName
     | trace[CertiLean.kernel] "no closed cells claim of {context.f}: no {reachedName}"
       return #[]
-  let some (some kept) ← bounded context.f (reachedArguments? info.type) (scale := 2)
+  let some (some kept) ← bounded context.f (reachedArguments? info.type) (whole := true)
     | trace[CertiLean.kernel] "no closed cells claim of {context.f}: {reachedName} has \
         another form"
       return #[]

@@ -27,16 +27,19 @@ def ownedAddressCount (address : Address) : List Value → Nat
   | value :: values =>
       value.ownedAddressCount address + ownedAddressCount address values
 
+/-- The empty list owns no address. -/
 @[simp]
 theorem ownedAddressCount_nil (address : Address) :
     ownedAddressCount address [] = 0 := rfl
 
+/-- The owning occurrences in a cons are those of the head plus those of the tail. -/
 @[simp]
 theorem ownedAddressCount_cons
     (address : Address) (value : Value) (values : List Value) :
     ownedAddressCount address (value :: values) =
       value.ownedAddressCount address + ownedAddressCount address values := rfl
 
+/-- The owning occurrences in an append are those of the left list plus those of the right list. -/
 theorem ownedAddressCount_append
     (address : Address) (left right : List Value) :
     ownedAddressCount address (left ++ right) =
@@ -47,12 +50,17 @@ theorem ownedAddressCount_append
   | cons value values ih =>
       simp [ownedAddressCount, ih, Nat.add_assoc]
 
+/-- The number of owning occurrences of `target` among the synchronous children of `object`
+(`Payload.synchronousChildren?`); zero for an object without them (promises, tasks, external objects and the
+invalid tags). -/
 def HeapObject.synchronousOwnedCount
     (object : HeapObject) (target : Address) : Nat :=
   match object.payload.synchronousChildren? with
   | none => 0
   | some children => ownedAddressCount target children
 
+/-- The number of owning occurrences of `target` among the synchronous children of the object at `source`;
+zero when `source` holds no object. -/
 def Heap.ownedContribution
     (heap : Heap) (source target : Address) : Nat :=
   match heap source with
@@ -72,6 +80,7 @@ def Heap.ownedCountUpTo
       heap.ownedCountUpTo bound target +
         heap.ownedContribution bound target
 
+/-- `Heap.ownedCountUpTo` at a successor bound adds the contribution of the address `bound`. -/
 @[simp]
 theorem Heap.ownedCountUpTo_succ
     (heap : Heap) (bound target : Address) :
@@ -79,6 +88,7 @@ theorem Heap.ownedCountUpTo_succ
       heap.ownedCountUpTo bound target +
         heap.ownedContribution bound target := rfl
 
+/-- An insertion at an address at or above `bound` leaves `ownedCountUpTo bound` unchanged. -/
 theorem Heap.ownedCountUpTo_insert_above
     (heap : Heap) (address : Address) (replacement : HeapObject)
     (bound target : Address)
@@ -99,6 +109,8 @@ theorem Heap.ownedCountUpTo_insert_above
       have haddress : bound ≠ address := Nat.ne_of_lt hlt
       simp [Heap.ownedContribution, Heap.insert_other, haddress]
 
+/-- Replacing the object at an address below `bound` by an object with the same payload leaves `ownedCountUpTo
+bound` unchanged. -/
 theorem Heap.ownedCountUpTo_insert_samePayload
     (heap : Heap) (address : Address)
     (previous replacement : HeapObject)
@@ -128,6 +140,7 @@ theorem Heap.ownedCountUpTo_insert_samePayload
         have hother : bound ≠ address := fun h => hlast h.symm
         simp [Heap.ownedContribution, Heap.insert_other, hother]
 
+/-- Erasing an address at or above `bound` leaves `ownedCountUpTo bound` unchanged. -/
 theorem Heap.ownedCountUpTo_erase_above
     (heap : Heap) (address bound target : Address)
     (hbound : bound ≤ address) :
@@ -147,6 +160,8 @@ theorem Heap.ownedCountUpTo_erase_above
       have haddress : bound ≠ address := Nat.ne_of_lt hlt
       simp [Heap.ownedContribution, Heap.erase_other, haddress]
 
+/-- For an address below `bound`, `ownedCountUpTo bound target` is the contribution of that address plus
+`ownedCountUpTo bound target` of the heap with that address erased. -/
 theorem Heap.ownedCountUpTo_erase
     (heap : Heap) (address bound target : Address)
     (haddress : address < bound) :
@@ -177,9 +192,13 @@ theorem Heap.ownedCountUpTo_erase
         rw [hcontribution]
         omega
 
+/-- The number of owning occurrences of `target` among the synchronous children of the objects at the
+addresses below `state.next`. -/
 def State.heapOwnedCount (state : State) (target : Address) : Nat :=
   state.heap.ownedCountUpTo state.next target
 
+/-- Replacing an object below `state.next` by an object with the same payload leaves `State.heapOwnedCount`
+unchanged. -/
 theorem State.replaceObject_heapOwnedCount
     (state : State) (address target : Address)
     (previous replacement : HeapObject)
@@ -192,6 +211,8 @@ theorem State.replaceObject_heapOwnedCount
     state.heap address previous replacement state.next target
     hlookup hpayload haddress
 
+/-- Erasing an object below `state.next` whose synchronous children are `children` lowers `heapOwnedCount
+target` by the owning occurrences of `target` in `children`. -/
 theorem State.eraseObject_heapOwnedCount
     (state : State) (address target : Address)
     (object : HeapObject) (children : List Value)
@@ -218,22 +239,27 @@ def RefCount.count? : RefCount → Option Nat
   | .singleThreaded references | .multiThreaded references =>
       some references
 
+/-- A tagged value owns no address. -/
 @[simp]
 theorem Value.ownedAddressCount_tagged
     (payload address : Nat) :
     (Value.tagged payload).ownedAddressCount address = 0 := rfl
 
+/-- `.heap address` owns `address` once. -/
 @[simp]
 theorem Value.ownedAddressCount_heap_self (address : Address) :
     (Value.heap address).ownedAddressCount address = 1 := by
   simp [Value.ownedAddressCount]
 
+/-- `.heap source` does not own an address other than `source`. -/
 @[simp]
 theorem Value.ownedAddressCount_heap_other
     (source target : Address) (haddress : source ≠ target) :
     (Value.heap source).ownedAddressCount target = 0 := by
   simp [Value.ownedAddressCount, haddress]
 
+/-- If a non-final decrement turns `references` into `next` and `next` has the logical count `count`, then
+`references` has the logical count `count + 1`. -/
 theorem RefCount.count?_of_decrementNonfinal
     (references next : RefCount) (count : Nat)
     (hdecrement : references.decrementNonfinal = some next)
@@ -272,6 +298,7 @@ theorem RefCount.decrementNonfinal_eq_self_of_count?_eq_none {references next : 
       exact hdecrement.symm
   | singleThreaded current | multiThreaded current => simp [RefCount.count?] at hnone
 
+/-- A final count has the logical count 1. -/
 theorem RefCount.Final_count?
     (references : RefCount) (hfinal : references.Final) :
     references.count? = some 1 := by
@@ -350,6 +377,8 @@ theorem SynchronousReleaseStep.final_has_no_other_owners_of_covers
     Value.ownedAddressCount_heap_self] at hcount
   omega
 
+/-- In a state balanced for `roots` and the worklist `.heap address :: rest`, an object at `address` with a
+final count has no other owner: none among `roots`, the heap or `rest`. -/
 theorem SynchronousReleaseStep.final_has_no_other_owners
     (roots rest : List Value) (state : State)
     (address : Address) (object : HeapObject)
@@ -363,6 +392,8 @@ theorem SynchronousReleaseStep.final_has_no_other_owners
   final_has_no_other_owners_of_covers roots rest state address object hbalanced.covers
     hlookup hfinal
 
+/-- One synchronous release step from a state whose objects lie below `next` preserves
+`State.OwnershipBalanced roots`, from the old worklist to the new one. -/
 theorem SynchronousReleaseStep.preserves_ownershipBalanced_of_heapBelowNext
     (roots worklist worklist' : List Value) (state state' : State)
     (hstep : SynchronousReleaseStep worklist state worklist' state')
@@ -447,8 +478,9 @@ theorem SynchronousReleaseStep.preserves_ownershipBalanced_of_heapBelowNext
       omega
 
 /--
-The heap frontier invariant is sufficient for one release step to preserve
-ownership balance.
+One release step from a well-formed state preserves ownership balance: the
+frontier invariant of `State.WellFormed` is all that
+`SynchronousReleaseStep.preserves_ownershipBalanced_of_heapBelowNext` uses.
 -/
 theorem SynchronousReleaseStep.preserves_ownershipBalanced
     (roots worklist worklist' : List Value) (state state' : State)
@@ -460,6 +492,8 @@ theorem SynchronousReleaseStep.preserves_ownershipBalanced
     roots worklist worklist' state state'
     hstate.heapBelowNext hbalanced
 
+/-- A synchronous release (a sequence of release steps) from a state whose objects lie below `next` preserves
+`State.OwnershipBalanced roots`, from the first worklist to the last one. -/
 theorem SynchronousRelease.preserves_ownershipBalanced_of_heapBelowNext
     (roots worklist worklist' : List Value) (state state' : State)
     (hrelease : SynchronousRelease worklist state worklist' state')
@@ -531,6 +565,9 @@ theorem HeapObject.synchronousOwnedCount_withObjectField_erased
   exact ownedAddressCount_set_erased
     objectFields index child target hfield
 
+/-- Replacing the constructor at an address below `bound` by the same object with the field `index` set to
+`Value.erased` lowers `ownedCountUpTo bound target` by the owning occurrences of `target` in the old field
+value `child`. -/
 theorem Heap.ownedCountUpTo_insert_withObjectField_erased
     (heap : Heap) (address bound target : Address)
     (object : HeapObject)
@@ -1197,8 +1234,10 @@ theorem ConstructorReleaseField.preserves_ownershipBalanced_withRoots
     hrootLookup hrootReferences
 
 /--
-Releasing a constructor-field prefix preserves ownership balance and retains
-the count-one reset object.
+In a well-formed state balanced for `roots` and the empty worklist, where `roots`
+own the reset object once and its count is single-threaded 1, releasing `count`
+consecutive constructor fields from index `start` preserves that balance and
+leaves an object of count single-threaded 1 at the reset address.
 -/
 theorem ConstructorReleaseFields.preserves_ownershipBalanced_withRoots
     (hreleaseFields :
@@ -1258,7 +1297,8 @@ theorem ownedAddressCount_pos_of_mem {address : Address} {values : List Value}
       · have := ih h; omega
 
 /-- The references of the object at `address` that the owners `roots`, the heap and
-`worklist` do not account for (zero for an uncounted or a missing object). -/
+`worklist` do not account for (zero for a missing object and for an object whose count has no
+logical value, uncounted or stuck). -/
 def State.surplusCount (state : State) (roots worklist : List Value) (address : Address) : Nat :=
   match state.heap address with
   | some object =>

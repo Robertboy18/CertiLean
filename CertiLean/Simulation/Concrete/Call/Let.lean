@@ -584,21 +584,6 @@ def CallLet.toFundef {program : CheckedProgram} {directContext : Direct.Context}
   parametersNonempty := by
     simpa [CallLetTarget.toFundef] using call.parametersNonempty
 
-/-- Reuse the ordinary call emitted at a fixed global identifier when another program defines
-that identifier at the same Clight function type. The caller and its local bindings do not change. -/
-def FundefCallLet.atDefinition {program other : CheckedProgram} {context : Direct.Context}
-    {caller : Clight.Function} {declaration : LetDecl .impure}
-    (call : FundefCallLet program context caller declaration) (fundef : Clight.Fundef)
-    (typed : ClightSemantics.fundefType fundef = ClightSemantics.fundefType call.fundef)
-    (member : (call.identifier, .function fundef) ∈ other.input.definitions)
-    (distinct : (other.input.definitions.map Prod.fst).Nodup) :
-    FundefCallLet other context caller declaration :=
-  { call with
-    fundef := fundef
-    fundefTyped := typed.trans call.fundefTyped
-    member := member
-    definitionNamesNodup := distinct }
-
 /-- Dropping the parameters that satisfy `drop` keeps every argument when no parameter satisfies
 it: `filterArguments_eq_present` at `presentEntries_of_present`. -/
 theorem filterArguments_of_present {drop : Param .impure → Bool}

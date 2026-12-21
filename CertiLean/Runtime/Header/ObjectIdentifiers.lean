@@ -56,7 +56,7 @@ def unaryFunctionType (ids : ObjectHeaderIdentifiers) (result : Clight.CType) : 
 def getRcFunctionExpression (ids : ObjectHeaderIdentifiers) (getRc : Clight.Ident) : Clight.Expr :=
   .variable getRc (ids.unaryFunctionType signedIntType)
 
-/-- The `lean_object` composite of Lean 4.35's header: `int m_rc` and the bit fields
+/-- The `lean_object` composite of Lean 4.37's header: `int m_rc` and the bit fields
 `m_cs_sz : 16`, `m_other : 8` and `m_tag : 8`. -/
 def composite (ids : ObjectHeaderIdentifiers) : Clight.CompositeDefinition where
   name := ids.objectComposite

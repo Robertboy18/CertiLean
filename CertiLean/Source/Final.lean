@@ -13,13 +13,13 @@ The observation is read only through the exit status. A terminating behaviour ca
 the 32-bit `int` that the operating-system `main` returns (CompCert's `Terminates t r`, `r : int`).
 
 `ExitStatus` is that `int` for a result of the process entry point `main : IO α`, exactly as Lean
-4.35's emitter computes it (`emitMainFn`, `Lean/Compiler/LCNF/EmitC.lean:1141-1151`): for an
+4.37's emitter computes it (`emitMainFn`, `Lean/Compiler/LCNF/EmitC.lean:1148-1158`): for an
 `EST.Out.ok` result it is `lean_unbox_uint32(lean_io_result_get_value(res))` when `main : IO UInt32`
 (`hasExitCode`) and `0` when `main : IO Unit`; for an `EST.Out.error` result it is `1`, returned
 after `lean_io_result_show_error(res)`. `MainABI` says how such a result is represented;
 `Model.mainAbi` is its instance on the concrete source model (`lean_io_result_mk_ok` and
 `lean_io_result_mk_error` allocate a constructor with tag `0` or `1` and one object field,
-lean.h:3190-3199).
+lean.h:3320-3329).
 
 `MainReturns` is the theorem requested from the bottom half: every closed run of `main`, called
 with the erased world from the entry state `s₀`, whose result has exit status `code` gives a
@@ -48,7 +48,7 @@ inductive Behavior (Trace : Type) where
 variable {rt : RuntimeModel} {Prog Trace : Type} (Behaves : Prog → Behavior Trace → Prop)
 
 /-- How the result of a process entry point `main : IO α` is represented in the state it returns
-in: Lean 4.35 compiles `IO α` to `EST.Out`, with the constructors `ok` (the value) and `error`. -/
+in: Lean 4.37 compiles `IO α` to `EST.Out`, with the constructors `ok` (the value) and `error`. -/
 structure MainABI (rt : RuntimeModel) where
   /-- `ok s r v`: in `s`, `r` is an `EST.Out.ok` result holding `v`. -/
   ok : rt.State → rt.Value → rt.Value → Prop
@@ -57,7 +57,7 @@ structure MainABI (rt : RuntimeModel) where
   /-- The boxed `UInt32` `n`, as `lean_box_uint32` represents it. -/
   uint32 : UInt32 → rt.Value
 
-/-- `ExitStatus abi hasExitCode s r code`: the operating-system `main` that Lean 4.35 emits returns
+/-- `ExitStatus abi hasExitCode s r code`: the operating-system `main` that Lean 4.37 emits returns
 `code` when `main` returned `r` in `s`, where `hasExitCode` says that `main : IO UInt32` (otherwise
 `main : IO Unit`). Its `else` branch is taken for every result with a nonzero tag; `error` covers
 the `EST.Out.error` results. -/
@@ -81,7 +81,7 @@ def MainReturns (F : Frame rt) (prim : CallRel rt) (abi : MainABI rt) (P : List 
 
 /-- The representation of `main`'s result on the concrete source model: an `EST.Out.ok` or
 `EST.Out.error` result is a heap constructor with tag `0` or `1` and one object field, as
-`lean_io_result_mk_ok` and `lean_io_result_mk_error` allocate it (lean.h:3190-3199), and a boxed
+`lean_io_result_mk_ok` and `lean_io_result_mk_error` allocate it (lean.h:3320-3329), and a boxed
 `UInt32` is the tagged scalar of its value (`Runtime.BoxEvaluation.uint32`). -/
 def Model.mainAbi : MainABI Model.rt where
   ok := fun (s : Runtime.State) (r v : Runtime.Value) =>

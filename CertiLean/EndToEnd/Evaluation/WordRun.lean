@@ -7,6 +7,18 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Evaluation.Assembly
 import CertiLean.Simulation.Concrete.WordProgram
 
+/-! # The linked word-to-natural wrapper on small words
+
+`wrapperResolution` shows, for any configuration, that the assembled program resolves the wrapper
+symbol to its internal body when the file demands the word boundary (`WordBoundary.demanded`). The
+other results fix the 64-bit `clight1` configuration: `programBoundary` builds a
+`WordProgramBoundary` for the linked program, and for a word below `2 ^ 63`, `smallWordReturns`
+shows that the `lean_uint64_to_nat` body returns the tagged word internally at any runtime and
+memory, and `smallWordCall` shows that a call through the `lean_uint64_to_nat` symbol returns to
+the caller with the tagged word in the result temporary, with empty traces and existing blocks
+preserved.
+-/
+
 namespace CertiLean.EndToEnd.Config.WordLinked
 
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete CertiLean.EmitC

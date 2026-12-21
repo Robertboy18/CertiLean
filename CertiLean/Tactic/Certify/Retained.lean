@@ -4,6 +4,35 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.EndToEnd.Closing.RetainedRoute
 import CertiLean.Tactic.Certify.Total
 
+/-!
+# The total of a body that returns a retained argument
+
+`retainedTotal?` builds the statement and proof of `f.certified.total`, which
+`Tactic.Certify.Verdict` adds for a counted root. It needs `ns.refines_reached`.
+
+The impure body must be one of two shapes. It either increments and returns its one parameter
+that is not erased (`inc x; return x`), or projects field 0 of that parameter and increments and
+returns the field. The other parameters are erased, and the leading ones must match erased
+parameters of the Lean function.
+
+* For a direct return, the Lean function after these parameters has type `α → α` with `α : Type`,
+  and no parameter follows.
+* For a projection, the argument has an inductive type with several constructors and no index.
+  `projection?` selects the first constructor with one field of a type in `Type` for which two
+  things hold. The trailing parameters of the function must be equations that hold by `isDefEq`.
+  The function applied to the constructor must then reduce to its field.
+
+The proof applies `Closing.Input.retainedUnary` (through `Closing.Input.retainedHeader` for a
+projection), for every `Encoding` of the field type. The result is `TotalCorrect` on the tree
+inputs of the program, at its generated runtime with the empty interface. The call graph, the
+external calls, the signature and the equation of the computed result are premises checked by
+kernel reduction.
+
+It returns `none` when the body or the Lean function does not have this shape or
+`ns.refines_reached` is missing. It throws an error when the type of `ns.refines_reached` or of
+the applied `retainedUnary` does not have the expected form (`routeProof`).
+-/
+
 namespace CertiLean.Tactic.Certify
 
 open Lean Lean.Compiler.LCNF Meta Elab EndToEnd Source.Claim

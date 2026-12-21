@@ -23,7 +23,10 @@ countedDropsModuleCallRefinesOver_linked` proves the claim at every base runtime
 `Closing.Input.CalleeEntryReady.countedModulePrimitivesRefineAt` at the headed ghost
 (`MpzGhost.Framed.headed`): `CountedDropsModuleCallRefines` at `dispatcher program` and
 `dispatcherIds`, `HeaderCountedDropsModuleCallRefines` at the data runtime layers. It holds for
-every program.
+every program. `Closing.Input.CalleeEntryReady.countedDropsModuleCallRefinesOverWithBoxes_linked`
+is the same claim for a module whose `let`s pass `countedBigLetsModuleWithBoxes`, from
+`Closing.Input.countedDropsModuleCallRefinesOverWithBoxes`; the claim at `countedBigLetsModule` is
+its instance.
 -/
 
 namespace CertiLean.EndToEnd
@@ -63,6 +66,54 @@ namespace Input
 
 variable {input : Input}
 
+/-- The linked contract route retains its exact claim while admitting tagged boxed locals. -/
+theorem CalleeEntryReady.countedDropsModuleCallRefinesOverWithBoxes_linked (ready : input.CalleeEntryReady)
+    {members : List Input} (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (isScalar : IsScalarRuntimeLayer.Includes runtime)
+    {selection : ContractSelection} (sliced : selection.Slices input.program)
+    {intIds : NatToIntClight.Identifiers} {drops : Bool}
+    (callees :
+      ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
+        ∀ d ∈ members.map Input.declaration,
+          ∃ callee : GeneratedCallee input.program
+              (ContractLayer.extend runtime (MpzGhost.withWord entry entryHeap).headed),
+            callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
+            input.contractModuleFunctions members links selection false intIds d.name =
+              some callee.lowered.function ∧
+            CalleeBodyReadyWith input.programCertificate input.program
+              (ContractLayer.extend runtime (MpzGhost.withWord entry entryHeap).headed)
+              projectionIds (members.map Input.declaration)
+              (Source.Model.prims.withPartialApply
+                (GlobalInfo.ofDecls (members.map Input.declaration)))
+              (input.contractModuleFunctions members links selection false intIds) callee true []
+              [] false drops callee.code)
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    {checked : List (Decl .impure)} {excluded : List Name}
+    (lines :
+      ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
+        ContractLine.checkCountedWith drops excluded checked code = true)
+    {names : List Name}
+    (bodies :
+      ∀ d ∈ members.map Input.declaration, d.name ∈ names → ∀ code, d.value = .code code →
+        bigResultBody (members.map Input.declaration) names code = true)
+    (bigLets : countedBigLetsModuleWithBoxes (members.map Input.declaration) names = true)
+    {declaration : Decl .impure} (member : declaration ∈ members.map Input.declaration)
+    {code : Code .impure} (value : declaration.value = .code code) {function : Clight.Function}
+    (mapped :
+      input.contractModuleFunctions members links selection false intIds declaration.name =
+        some function) :
+    CountedDropsContractModuleCallRefinesOver (fun _ => runtime) MpzGhost.withWord input.program
+      projectionIds (members.map Input.declaration) function declaration code :=
+  countedDropsModuleCallRefinesOverWithBoxes MpzGhost.withWord_framed
+    (fun entry entryHeap => (ready.countedModulePrimitivesRefineAt notExtern links linked isScalar
+      sliced (MpzGhost.withWord_framed entry entryHeap).headed).on)
+    callees lines bodies bigLets member value mapped
+    (notExtern := fun _ found => by
+      obtain ⟨entry, entryMember, rfl⟩ := List.mem_map.mp found
+      exact notExtern entry entryMember)
+
 /-- **`CountedDropsModuleCallRefines` and `HeaderCountedDropsModuleCallRefines` (claim level 1
 under the contract scope): the members of a module with checked drops refine from big arguments at
 every base runtime.** `countedDropsModuleCallRefinesOver` at the base runtime
@@ -77,7 +128,8 @@ every entry world and entry heap (`callees`), every body passing
 `ContractLine.checkCountedWith drops excluded checked` (`lines`), the bodies of the names `names`
 passing `bigResultBody` (`bodies`; `bigResultMembers_sound (bigResultNames_members _)` at
 `names = bigResultNames P`, for every module) and the `let`s passing `countedBigLetsModule` at
-`names` (`bigLets`). -/
+`names` (`bigLets`). It is `CalleeEntryReady.countedDropsModuleCallRefinesOverWithBoxes_linked`
+(`countedBigLetsModuleWithBoxes_of_countedBigLetsModule`). -/
 theorem CalleeEntryReady.countedDropsModuleCallRefinesOver_linked (ready : input.CalleeEntryReady)
     {members : List Input} (links : List (Name × Clight.Function))
     (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
@@ -117,13 +169,9 @@ theorem CalleeEntryReady.countedDropsModuleCallRefinesOver_linked (ready : input
         some function) :
     CountedDropsContractModuleCallRefinesOver (fun _ => runtime) MpzGhost.withWord input.program
       projectionIds (members.map Input.declaration) function declaration code :=
-  countedDropsModuleCallRefinesOver MpzGhost.withWord_framed
-    (fun entry entryHeap => (ready.countedModulePrimitivesRefineAt notExtern links linked isScalar
-      sliced (MpzGhost.withWord_framed entry entryHeap).headed).on)
-    callees lines bodies bigLets member value mapped
-    (notExtern := fun _ found => by
-      obtain ⟨entry, entryMember, rfl⟩ := List.mem_map.mp found
-      exact notExtern entry entryMember)
+  ready.countedDropsModuleCallRefinesOverWithBoxes_linked links linked isScalar sliced callees
+    notExtern lines bodies (countedBigLetsModuleWithBoxes_of_countedBigLetsModule bigLets) member
+    value mapped
 
 end Input
 

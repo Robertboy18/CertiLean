@@ -192,6 +192,8 @@ that module (`Imported.recordImported`).
 -/
 syntax (name := recordCertiLean) "certilean_record " ident+ : command
 
+/-- Elaborates `certilean_record f g ...` for declarations of the current module: resolves each name to one constant
+and adds their recording with `addRecording`. -/
 @[command_elab recordCertiLean] def elabRecordCertiLean : CommandElab := fun stx => do
   match stx with
   | `(certilean_record $ids*) =>

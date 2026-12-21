@@ -9,7 +9,7 @@ import CertiLean.EndToEnd.Config
 /-!
 # The helpers of the LP64 header
 
-`Config.lp64Facts.header`, the Clight1 slice of Lean 4.35's `lean.h` linked under
+`Config.lp64Facts.header`, the Clight1 slice of Lean 4.37's `lean.h` linked under
 `Config.lp64`, defines the Clight1 `lean_box` (`lp64BoxHeader`) and the
 natural-literal helpers (`lp64LiteralHeader`). Both are read off the header
 equation `Config.lp64Facts.header_eq`; the examples that use them do not

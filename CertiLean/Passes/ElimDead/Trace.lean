@@ -38,7 +38,7 @@ namespace Runtime
 
 /--
 Transparent specification of the impure `LetValue.safeToElim` decision used by
-Lean 4.35's `elimDeadVars` pass.
+Lean 4.37's `elimDeadVars` pass.
 -/
 def deadLetValueSafeToElim : LetValue .impure → Bool
   | .ctor ..
@@ -102,7 +102,7 @@ def deadCollectLetValue
 mutual
 
   /--
-  A proof-carrying structural plan for Lean 4.35's impure dead-local
+  A proof-carrying structural plan for Lean 4.37's impure dead-local
   elimination.
 
   Retained instructions preserve their syntax. Erased lets and
@@ -287,7 +287,7 @@ def LetValue.checkStateNeutral :
 mutual
 
   /--
-  A proof-carrying execution trace for Lean 4.35's backward used-local
+  A proof-carrying execution trace for Lean 4.37's backward used-local
   analysis.
 
   The first set is the state before visiting the source code. The second set

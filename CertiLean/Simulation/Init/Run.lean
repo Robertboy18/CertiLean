@@ -1100,10 +1100,11 @@ theorem PhaseBodyRemainderExecutionResources.steps
 
 /--
 All resources needed to execute the selected initializer from its exact
-CompCert function-entry state through the successful terminal return. Since
-Lean 4.35 this includes the runtime-initializer external call, executed right
-after the initialization flag is set; earlier Lean versions emitted that call
-in generated `main` before calling the module initializer.
+CompCert function-entry state through the successful terminal return. In
+Lean 4.37, as since Lean 4.34, this includes the runtime-initializer external
+call, executed right after the initialization flag is set; earlier Lean
+versions emitted that call in generated `main` before calling the module
+initializer.
 -/
 structure InitializerBodyExecutionResources
     {moduleName : Name}
@@ -1146,8 +1147,8 @@ structure InitializerBodyExecutionResources
     InitializationFlagWriteResources flag model
       entry.allocationResources.locals entry.entryMemory flagResolution
   /--
-  The runtime-initializer external call that Lean 4.35 moved from generated
-  `main` into the module initializer, threaded from the memory after the flag
+  The runtime-initializer external call that Lean 4.37 emits in the module
+  initializer, not in generated `main`, threaded from the memory after the flag
   write to the memory in which the imported initializers run.
   -/
   runtimeInitialization :
@@ -1552,7 +1553,7 @@ noncomputable def initializeSelectedModuleCallInAdapter
 /--
 Assemble generated `main`'s initialization prefix with the exact selected
 module initializer execution. The module result and its complete callee trace,
-including the runtime-initializer call that Lean 4.35 moved into the module
+including the runtime-initializer call that Lean 4.37 emits in the module
 initializer, are derived from `initializer`; only the two runtime-boundary
 callees of `main` and the two generated local assignments remain explicit
 premises.

@@ -8,6 +8,17 @@ import CertiLean.Runtime.Concrete.TaggedWord
 import CertiLean.Runtime.Header.Inline.BoxDefinitions
 import CertiLean.Runtime.Header.Inline.UnaryReturn
 
+/-!
+# The run of the Clight1 `lean_box` on LP64
+
+`Clight1.InitializationHeader.box_word_steps`: in a lowering context with 64-bit pointers, the
+call of the Clight1 `lean_box` (`Clight1.InitializationHeader.boxFunction`) on any 64-bit word
+`word` returns `taggedWord word.toNat`, the word `2 * word.toNat + 1` modulo `2 ^ 64`, in two
+silent steps, for every program, runtime interface and continuation, and keeps every existing
+block. The proof goes through `Concrete.Runtime.Clight1Literal.boxTaggedWord_eq_taggedWord` and
+`unary_return_steps`.
+-/
+
 namespace CertiLean.EmitC.Clight1.InitializationHeader
 
 open CertiLean.CompCert.V318

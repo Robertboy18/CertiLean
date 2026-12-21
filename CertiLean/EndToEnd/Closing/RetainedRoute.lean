@@ -6,6 +6,20 @@ import CertiLean.Source.Claim.Retained.Bounds
 import CertiLean.EndToEnd.Dispatcher
 import CertiLean.EndToEnd.Runtime.CalledExternalsKey
 
+/-! # Unary retained results at the generated runtime
+
+The inputs are one operand, possibly the field of a unary constructor with a given tag
+(`retainedRoot`), between `before` and `after` erased parameters passed as tagged zeros
+(`retainedImages`); `RetainedValue` admits the operands whose image fits. `retainedHelpers` and
+`retainedExternals` list the projection accessors and the two increment externals `lean_inc` and
+`lean_inc_ref`, and `retainedFunctional` shows that the externals called from the function and
+these helpers are functional. `retainedHeader` transfers `CountedReachedRuns` from the inline
+header program to the checked program, and `retainedUnary` proves `TotalCorrect` at
+`GeneratedRuntime Interface.empty` from `CountedReachedRuns` at that runtime, the tree signature
+of the parameters (`treeParameters`), the lookup of the function's definition in the program, the
+call graph checks, the arity and the equation computed by `retainedResult?`.
+-/
+
 namespace CertiLean.EndToEnd.Closing.Input
 
 open Lean Lean.Compiler.LCNF CompCert.V318 Concrete Concrete.Runtime EmitC Source.Claim

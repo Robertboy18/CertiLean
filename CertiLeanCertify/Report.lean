@@ -24,7 +24,9 @@ components that are not identifiers, `nameLt` orders the rows), and the row of o
 (`Entry.json`, with the step costs `StepCost.json` under `--timings`), the ground route's status
 (`groundStatus`), the blockers with the ground fallback and the runtime exception marked
 (`withGroundFallback`, `withRuntimeException`, `Entry.reportBlockers`), the auxiliaries without a
-row of their own (`unreportedAuxiliaries`) and the text of an external function (`externText`).
+row of their own (`unreportedAuxiliaries`), the entry of a function with `@[implemented_by]` from
+that of its target (`Entry.replacedBy`, `replaceImplemented`) and the text of an external function
+(`externText`).
 These are definitions of the report only; no theorem is stated here.
 -/
 
@@ -228,11 +230,13 @@ structure Entry where
   that is not certified; the JSON report has them only when there are any. -/
   premises : Array String := #[]
   /-- The stated assumptions (`@[certilean_assumption]`, `Assumption.assumptionsIn`) that occur in
-  the claims of a certified function (every claim the report lists and every theorem that its
-  certification generated, the claims grafted from a second decision included), directly or inside
-  the definitions that they name, none for a function that is not certified: hypotheses of its
-  theorems for which no general proof exists yet. The plain report prints each as a line
-  `  assumption: ...` and the JSON report has them in the field `assumptions` when there are any. -/
+  the statements of the theorems of a certified function (every claim the report lists and every
+  theorem that its certification added to the certifying environment, `addedTheorems`: the claims
+  and facts of nested certificates and initializers and the claims grafted from a second decision
+  included), directly or inside the definitions that they name, not inside proofs; none for a
+  function that is not certified: hypotheses of its theorems for which no general proof exists
+  yet. The plain report prints each as a line `  assumption: ...` and the JSON report has them in
+  the field `assumptions` when there are any. -/
   assumptions : Array Name := #[]
   /-- The domains of the source steps of the externs that the code of a certified function calls
   (`Tactic.Header.stepDomains`), none for a function that is not certified: the source model has
@@ -270,11 +274,15 @@ structure Entry where
   the JSON report as the fields `reachedScope` and `otherMemoryPremises` (`reachedFields`). -/
   reachedMemories? : Option ReachedMemories := none
   /-- The claim from the memories reached from the initial memory of a certified function, named
-  after its source claim `n` as `n_reached` (`claimTheorem`), when its certification generated one
-  (`generatedNames`); none otherwise.
+  after its source claim `n` as `n_reached` (`claimTheorem`), when its certification added one
+  (`addedTheorems`); none otherwise.
   The plain report names it after the source claim and the JSON report lists it in the field
   `theorems`. -/
   reached? : Option Name := none
+  /-- The claim from argument trees of a certified function, `f.certified.refines_trees`
+  (`claimTrees?`), when its certification generated one; none otherwise. The plain report names it
+  after the reached claim and the JSON report lists it in the field `theorems`. -/
+  trees? : Option Name := none
   /-- Total correctness at the dispatcher from one shared initialized memory. -/
   warmTotal? : Option Name := none
   /-- The cold claim of a certified function of the once route, `f.certified.refines_cold`, with the
@@ -292,6 +300,16 @@ structure Entry where
   prints it as the lines `  initial-memory claim: ...` and `    initial-memory premise: ...`,
   the JSON report has it in the field `reachedInitialClaim`. -/
   reachedInitial? : Option (Name × Array String × String) := none
+  /-- The claims that the verdict lists whose premises `premises` does not give, with their roles
+  and the premises of each statement, none for one that certify does not classify
+  (`listedPremises` of `listedRoles`): every listed claim but the one that `premises` reads and the
+  cold, initial and initial-memory claims, which carry theirs, so the principal claim when the
+  report reads another, the trees, returns, total, warm-total and header-row claims; and the claim
+  from the initial cells (`refines_initial_cells`) when the certification added it beside another
+  principal claim. The plain report prints those with premises as the lines `  <role> claim: ...` and
+  `    <role> premise: ...` and those it does not classify as `  <role> claim: ... (unclassified)`,
+  the JSON report all of them in the field `listedClaims` when there are any. -/
+  listedPremises : Array (String × Name × Option (Array String)) := #[]
   /-- With `--blockers`, the JSON of the blockers of the module route (`Blockers.blockersJson`). -/
   blockers? : Option Json := none
   /-- The header row of a function certified by the header route (fragment `header`,
@@ -368,6 +386,72 @@ def Entry.reportBlockers (entry : Entry) (scope : Blockers.Scope) : Json :=
 def unreportedAuxiliaries (env : Environment) (scope : Blockers.Scope) (functions : Array Name) : Array Name :=
   Blockers.auxiliaryNames scope.declarations (functions ++ functions.filterMap (ctorIdxImplementation? env))
 
+/-- The claims of `roles`, the claims that a verdict lists with their roles, whose premises the
+report lists beside those of the claim `selected` that `Entry.premises` gives: every one but
+`selected` and the cold, initial and initial-memory claims, which carry their premises
+(`Entry.coldClaim?`, `Entry.initialClaim?`, `Entry.reachedInitial?`). -/
+def listedRoles (roles : List (String × Name)) (selected : Name) : List (String × Name) :=
+  roles.filter fun (role, claim) =>
+    claim != selected && !["cold", "initial", "reachedInitial"].contains role
+
+/-- The roles of `listedPremises` and of the rows of `statements?` whose theorems are about the
+definition of the function, not about its code: the return, total and warm-total claims. -/
+def definitionRoles : List String := ["returns", "returnsAtCalls", "returnsValue", "total", "warmTotal"]
+
+/-- The entry of the function `f` with `@[implemented_by]` and no `@[extern]` from the entry
+`replacement` of the end `g` of its chain (`implementationOf`) in the same report. Lean's compiler
+emits no code for `f` (`Lean.Compiler.LCNF.shouldGenerateCode`) and replaces each call of `f` by a
+call of its target on the same arguments (`Lean.Compiler.LCNF.Simp.applyImplementedBy?`), so the C
+that runs for `f` is `g`'s. A `g` certified by a refinement of its impure LCNF body gives `f` its
+level-(1) claims, with `g` as the implementation (or the implementation of `g`), and the premises,
+assumptions, callees and blockers of its entry; the return, total and warm-total theorems of
+`g` (`definitionRoles`) are about the definition of `g`, not of `f`, and `f` gets none of them,
+with the reason (`isOpaque` when `f` is an opaque constant, whose value no theorem gives). A `g` not
+certified, or certified by a theorem about its definition (`computes` or `total`), leaves `f` not
+certified, with the reason. -/
+def Entry.replacedBy (f : Name) (isOpaque : Bool) (replacement : Entry) : Entry :=
+  let g := replacement.name
+  let replaced := { replacement with name := f, implementation? := some (replacement.implementation?.getD g) }
+  match replacement.verdict with
+  | .certified certified =>
+    if certified.kind != .refines then
+      { replaced with verdict := .rejected { phase := "R (record)", reason := s!"implemented_by \
+          {g}, whose code Lean's compiler runs for {f}, is certified by a theorem about its \
+          definition ({certified.kind.text}), not by a refinement of its impure LCNF body" } }
+    else
+      { replaced with
+        verdict := .certified { certified with
+          returns? := none, returnsAtCalls? := none, returnsValue? := none, returnsReason? := none,
+          total? := none, totalScope? := none
+          totalReason? := some <| if isOpaque then
+              s!"no level 3: implemented_by: {f} is an opaque constant, whose value no theorem \
+                gives; Lean's compiler runs the code of {g} for it"
+            else s!"no level 3: implemented_by: the claims are about the code of {g}, which \
+              Lean's compiler runs for {f}; no theorem relates {g} to the definition of {f}" }
+        warmTotal? := none
+        listedPremises := replacement.listedPremises.filter (!definitionRoles.contains ·.1)
+        statements? := replacement.statements?.map (·.filter fun row =>
+          !(row.getObjValAs? String "role" |>.toOption).any definitionRoles.contains) }
+  | .rejected rejection =>
+    { replaced with verdict := .rejected { rejection with
+        reason := s!"implemented_by {g}, whose code Lean's compiler runs for {f}, is not \
+          certified: {rejection.phase}: {rejection.reason}" } }
+
+/-- The entries `entries` of a report with the entry of each function `f` that the decision
+rejected because of its `@[implemented_by]` (`replacedReason`) replaced by `Entry.replacedBy`
+from the entry of the end of its chain (`implementationOf`), when the report has one; the
+other entries unchanged. -/
+def replaceImplemented (env : Environment) (entries : Array Entry) : Array Entry :=
+  let byName : NameMap Entry := entries.foldl (init := {}) fun map entry => map.insert entry.name entry
+  entries.map fun entry =>
+    let f := entry.name
+    let g := implementationOf env f
+    match entry.verdict, Compiler.getImplementedBy? env f, byName.find? g with
+    | .rejected rejection, some target, some replacement =>
+      if rejection.reason != replacedReason f target || g == f then entry
+      else replacement.replacedBy f (env.find? f matches some (.opaqueInfo _))
+    | _, _, _ => entry
+
 /--
 One line of the plain report: the names as `nameText` prints them (the total once when it is the
 principal certificate, kind `total`), the reason on one line with the
@@ -405,6 +489,7 @@ def Entry.line (entry : Entry) : String :=
         | none => ""
       s!"certified {name}: {nameText certified.refines}\
         {match entry.reached? with | some reached => s!", {nameText reached}" | none => ""}\
+        {match entry.trees? with | some trees => s!", {nameText trees}" | none => ""}\
         {match certified.returns? with | some returns => s!", {nameText returns}" | none => ""}\
         {match certified.total? with
           | some total => if total == certified.refines then "" else s!", {nameText total}"
@@ -463,6 +548,12 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
     (entry.reachedInitial?.map fun (initial, premises, scope) => ("reachedInitialClaim",
       Json.mkObj [("theorem", toJson initial.toString), ("premises", toJson premises),
         ("scope", toJson scope)])).toList ++
+    (if entry.listedPremises.isEmpty then []
+      else [("listedClaims", Json.arr (entry.listedPremises.map fun (role, claim, premises?) =>
+        Json.mkObj ([("role", toJson role), ("theorem", toJson claim.toString)] ++
+          match premises? with
+          | some premises => [("premises", toJson premises)]
+          | none => [("claim", toJson "unclassified")])))]) ++
     (entry.unlisted?.map fun reason => ("headerCallsUnlisted", toJson reason)).toList ++
     (entry.ground?.map fun ground => ("ground", Json.mkObj [("status", ground.status),
       ("reason", ground.reason)])).toList ++
@@ -479,7 +570,8 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
         ("fragment", certified.fragment),
         ("level1Scope", entry.level1Scope),
         ("theorems", toJson ((#[certified.refines] ++ entry.reached?.toArray ++
-          certified.returns?.toArray ++ certified.returnsAtCalls?.toArray).map toString)),
+          entry.trees?.toArray ++ certified.returns?.toArray ++
+          certified.returnsAtCalls?.toArray).map toString)),
         ("total", toJson (certified.total?.map toString)),
         ("level3Scope", (certified.totalScope?.map TotalScope.toJson).getD Json.null),
         ("totalReason", toJson certified.totalReason?),

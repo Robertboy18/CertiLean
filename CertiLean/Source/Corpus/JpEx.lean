@@ -12,7 +12,7 @@ import CertiLean.Source.Sx
 /-!
 # Top-half check for `jpEx 7 = 3`: one join point
 
-The program is the recorded compiled code of `CertiLean.Source.Corpus`: real Lean 4.35
+The program is the recorded compiled code of `CertiLean.Source.Corpus`: real Lean 4.37
 compiler output, under the RC-off pass configuration of `CertiLean.Source.DropRC`, recorded by
 `#record_impure` (`jpEx`, the root's `_redArg` and the root), with the externs `Nat.add`,
 `Nat.sub`, `Nat.mul`, `Nat.decLt` and `Nat.decEq`. The compiled `jpEx` declares the join point

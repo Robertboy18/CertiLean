@@ -10,7 +10,7 @@ import CertiLean.Program.Assemble
 # Exclusivity helpers
 
 The Clight of `lean_internal_get_rc`, `lean_is_st` and `lean_is_exclusive` as
-CompCert 3.18 compiles them from Lean 4.35's header, their executions, their
+CompCert 3.18 compiles them from Lean 4.37's header, their executions, their
 resolution in an assembled program, and the concrete composition of the
 single-threaded branch.
 -/
@@ -19,7 +19,7 @@ single-threaded branch.
 ## Pinned Clight shape of Lean's exclusivity helpers
 
 This module records the CompCert 3.18 Clight generated from the release
-preprocessed Lean 4.35.0 definitions of:
+preprocessed Lean 4.37.0 definitions of:
 
 * `lean_internal_get_rc`
 * `lean_is_st`
@@ -30,7 +30,7 @@ the two header helpers return C `_Bool`, comparison expressions have signed
 `int` type, and logical negation also produces signed `int` before the
 generated assignment converts it to `uint8_t`.
 
-Lean 4.35 reads `m_rc` through `lean_internal_get_rc`. `LEAN_TSAN` is not
+Lean 4.37 reads `m_rc` through `lean_internal_get_rc`. `LEAN_TSAN` is not
 defined outside ThreadSanitizer builds, so that helper is the plain field
 load, and every use of it is a separate Clight call whose `int` result lands
 in a fresh temporary. CompCert's `SimplExpr` translates both branches of an
@@ -58,10 +58,12 @@ structure Identifiers extends ObjectHeaderIdentifiers where
   callTemporary : Clight.Ident
   secondCallTemporary : Clight.Ident
 
+/-- The Clight type `_Bool (lean_object *)` of `lean_is_st` and `lean_is_exclusive`. -/
 def helperFunctionType (ids : Identifiers) : Clight.CType :=
   .function [ids.objectPointerType] boolType
     Clight.defaultCallingConvention
 
+/-- The field read `o->m_rc` of type signed `int`, through the `lean_object *` parameter `o`. -/
 def referenceCount (ids : Identifiers) : Clight.Expr :=
   .field
     (.dereference ids.objectArgument ids.objectType)
@@ -83,12 +85,18 @@ def getRcCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.callTemporary)
     (ids.getRcFunctionExpression ids.getRc) [ids.objectArgument]
 
+/-- The `int` temporary `_t'1` that holds the result of `lean_internal_get_rc(o)`. -/
 def countTemporary (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.callTemporary signedIntType
 
+/-- The returned expression of `lean_is_st`: `_t'1 > 0`, typed signed `int`. -/
 def isStExpression (ids : Identifiers) : Clight.Expr :=
   .binary .greater (countTemporary ids) zero signedIntType
 
+/--
+`lean_is_st` as Clight: `_t'1 = lean_internal_get_rc(o); return _t'1 > 0;`, with `_Bool` result and the one
+`int` temporary `_t'1`.
+-/
 def isStFunction (ids : Identifiers) : Clight.Function where
   returnType := boolType
   callingConvention := Clight.defaultCallingConvention
@@ -100,16 +108,20 @@ def isStFunction (ids : Identifiers) : Clight.Function where
       (getRcCall ids)
       (.return (some (isStExpression ids)))
 
+/-- The designator of `lean_is_st` at the identifier `isSt`, with type `helperFunctionType`. -/
 def isStFunctionExpression (ids : Identifiers) : Clight.Expr :=
   .variable ids.isSt (helperFunctionType ids)
 
+/-- The call `_t'2 = lean_is_st(o);` that opens `lean_is_exclusive`. -/
 def isStCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.secondCallTemporary)
     (isStFunctionExpression ids) [ids.objectArgument]
 
+/-- The `if` condition of `lean_is_exclusive`: the `_Bool` temporary `_t'2` holding the `lean_is_st` result. -/
 def isExclusiveCondition (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.secondCallTemporary boolType
 
+/-- The returned expression of the single-threaded branch: `_t'1 == 1`, typed signed `int`. -/
 def isExclusiveExpression (ids : Identifiers) : Clight.Expr :=
   .binary .equal (countTemporary ids) one signedIntType
 
@@ -119,6 +131,10 @@ def isExclusiveThen (ids : Identifiers) : Clight.Statement :=
     (getRcCall ids)
     (.return (some (isExclusiveExpression ids)))
 
+/--
+`lean_is_exclusive` as Clight: `_t'2 = lean_is_st(o);` then, if `_t'2`, the count read and `return _t'1 == 1;`,
+otherwise `return 0;`. Its temporaries are `_t'2 : _Bool` and `_t'1 : int`.
+-/
 def isExclusiveFunction (ids : Identifiers) : Clight.Function where
   returnType := boolType
   callingConvention := Clight.defaultCallingConvention
@@ -136,9 +152,14 @@ def isExclusiveFunction (ids : Identifiers) : Clight.Function where
         (isExclusiveThen ids)
         (.return (some zero)))
 
+/-- The designator of `lean_is_exclusive` at the identifier `isExclusive`, with type `helperFunctionType`. -/
 def isExclusiveFunctionExpression (ids : Identifiers) : Clight.Expr :=
   .variable ids.isExclusive (helperFunctionType ids)
 
+/--
+The three internal global definitions `lean_internal_get_rc`, `lean_is_st` and `lean_is_exclusive`, in
+that order.
+-/
 def definitions (ids : Identifiers) :
     List (Clight.Ident × Clight.GlobDef) := [
   (ids.getRc, .function (.internal (getRcFunction ids))),
@@ -221,12 +242,13 @@ end CertiLean.EmitC.IsSharedHeaderClight
 /-!
 ## Execution of Lean's pinned exclusivity helpers
 
-This module proves the internal Clight execution of `lean_internal_get_rc`,
-`lean_is_st`, and `lean_is_exclusive` exactly as reconstructed in
-`IsSharedHeaderClight`. The semantic premises name the concrete field load,
-comparison, `_Bool` conversion, condition test, and logical negation
-operations. Calls between the helpers are internal callee executions;
-`IsExclusiveConcreteExecution` fills them with the exact bodies.
+This section states the target-model resources for the internal Clight
+execution of `lean_internal_get_rc` as reconstructed in
+`IsSharedHeaderClight`: the by-reference load of the signed `m_rc` field,
+the function entry, the return cast and the release of the locals. The
+premises for the comparison, `_Bool` conversion and condition test of
+`lean_is_st` and `lean_is_exclusive` are in `IsExclusiveConcreteExecution`,
+which also fills the calls between the helpers with the exact bodies.
 -/
 
 namespace CertiLean.EmitC.IsSharedExecution
@@ -289,11 +311,12 @@ end CertiLean.EmitC.IsSharedExecution
 /-!
 ## Concrete composition of Lean's exclusivity helpers
 
-The exact `lean_is_exclusive` execution in `IsSharedExecution` calls
-`lean_is_st`, which calls `lean_internal_get_rc`; the single-threaded branch
-of `lean_is_exclusive` calls `lean_internal_get_rc` once more. This module
-fills every nested call with the exact generated-C body, so callers receive
-one closed execution certificate for either branch of `lean_is_exclusive`.
+`Execution` below follows `lean_is_exclusive`, which calls `lean_is_st`,
+which calls `lean_internal_get_rc`; the single-threaded branch of
+`lean_is_exclusive` calls `lean_internal_get_rc` once more. Every nested call
+is filled with the execution of its generated-C body (`IsStExecution`,
+`IsSharedExecution.GetRcBodyExecution`), so callers receive one closed
+execution certificate for either branch of `lean_is_exclusive`.
 
 The frame structures below contain only model operations and function-entry
 facts. Every internal call is supplied by a concrete generated-C body.

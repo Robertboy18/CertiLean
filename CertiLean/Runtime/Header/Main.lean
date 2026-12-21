@@ -21,7 +21,7 @@ executions together with the object-tag and projection primitives they call.
 /-!
 ## Transparent generated-main helpers from the Lean runtime header
 
-The generated process entry calls three functions whose pinned Lean 4.35.0
+The generated process entry calls three functions whose pinned Lean 4.37.0
 definitions are static-inline header code:
 
 * `lean_unbox_uint32`
@@ -51,17 +51,22 @@ export CertiLean.EmitC.ToClight (Result)
 
 export CertiLean.EmitC.ScalarClight (boolType)
 
+/-- `lean_object`, the object type of the shared projection identifiers. -/
 def objectType (ids : Identifiers) : Clight.CType :=
   ids.projection.objectType
 
+/-- `lean_object *`, the object pointer type of the shared projection identifiers. -/
 def objectPointerType (ids : Identifiers) : Clight.CType :=
   ids.projection.objectPointerType
 
+/-- The parameter `r` of `lean_io_result_is_ok` and `lean_io_result_get_value` as a `lean_object *`
+temporary. -/
 def resultArgument (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.resultParameter (objectPointerType ids)
 
 export CertiLean.EmitC.ScalarClight (zero)
 
+/-- The designator of the unary helper `identifier`, of type `result (lean_object *)`. -/
 def functionExpression
     (ids : Identifiers)
     (identifier : Clight.Ident)
@@ -72,9 +77,13 @@ def functionExpression
 def unboxTemporaryExpression (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.secondCallTemporary LeanObjectTagClight.uint64Type
 
+/-- The call temporary `_t'1` (`inlineCallTemporary`) at `uint8_t`: the `lean_ptr_tag` result inside
+`lean_io_result_is_ok`. -/
 def tagTemporaryExpression (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.inlineCallTemporary LeanObjectTagClight.uint8Type
 
+/-- The call temporary `_t'1` (`inlineCallTemporary`) at `lean_object *`: the `lean_ctor_get` result
+inside `lean_io_result_get_value`. -/
 def resultTemporaryExpression (ids : Identifiers) : Clight.Expr :=
   .tempVariable ids.inlineCallTemporary (objectPointerType ids)
 
@@ -133,11 +142,13 @@ def unboxUInt32Function (ids : Identifiers) : Clight.Function where
       (unboxUInt32NarrowBranch ids)
       (unboxUInt32WideBranch ids)
 
+/-- The call `_t'1 = lean_ptr_tag(r);` of `lean_io_result_is_ok`, with `r` a temporary. -/
 def resultIsOkCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.inlineCallTemporary)
     (functionExpression ids ids.pointerTag LeanObjectTagClight.uint8Type)
     [resultArgument ids]
 
+/-- The comparison `_t'1 == 0`, of type `int`, returned by `lean_io_result_is_ok`. -/
 def resultIsOkExpression (ids : Identifiers) : Clight.Expr :=
   .binary .equal (tagTemporaryExpression ids) zero LeanObjectTagClight.signedIntType
 
@@ -153,11 +164,13 @@ def resultIsOkFunction (ids : Identifiers) : Clight.Function where
       (resultIsOkCall ids)
       (.return (some (resultIsOkExpression ids)))
 
+/-- The designator of `lean_ctor_get`, of type `lean_object *(lean_object *, unsigned)`. -/
 def objectGetFunctionExpression (ids : Identifiers) : Clight.Expr :=
   .variable ids.projection.objectGet
     (ProjectionHeaderClight.getterFunctionType ids.projection
       (objectPointerType ids))
 
+/-- The call `_t'1 = lean_ctor_get(r, 0);` of `lean_io_result_get_value`, with `r` a temporary. -/
 def resultGetValueCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.inlineCallTemporary)
     (objectGetFunctionExpression ids)
@@ -180,6 +193,8 @@ def resultGetValueFunction (ids : Identifiers) : Clight.Function where
       (resultGetValueCall ids)
       (.return (some (resultTemporaryExpression ids)))
 
+/-- The three generated-main inline helpers `lean_unbox_uint32`, `lean_io_result_is_ok` and
+`lean_io_result_get_value` as internal functions at their identifiers. -/
 def inlineDefinitions
     (ids : Identifiers) :
     List (Clight.Ident × Clight.GlobDef) := [
@@ -204,6 +219,7 @@ def definitions
     ProjectionHeaderClight.definitions ids.projection ++
       inlineDefinitions ids
 
+/-- The two composites of the slice: `lean_object` and `lean_ctor_object`. -/
 def compositeTypes
     (ids : Identifiers) : List Clight.CompositeDefinition := [
   ids.projection.composite,
@@ -422,6 +438,8 @@ structure UnboxExecution
     model.freeLocals (model.blocksOfLocals locals)
       bodyMemory finalMemory
 
+/-- Given an `UnboxExecution`, the return expression `(size_t)(o) >> 1` of `lean_unbox`, with `o`
+read from its block, evaluates to `shiftedValue` in the body memory. -/
 theorem UnboxExecution.evaluation
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -439,6 +457,8 @@ theorem UnboxExecution.evaluation
   · exact .constInt
   · exact execution.shift
 
+/-- An `UnboxExecution` as the `UnaryReturnExecution` of the Clight1 `lean_unbox`, whose return
+expression evaluates to `shiftedValue`. -/
 def UnboxExecution.toUnaryReturn
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -459,6 +479,7 @@ def UnboxExecution.toUnaryReturn
   returnCast := execution.returnCast
   freeLocals := execution.freeLocals
 
+/-- One call `result = lean_unbox(o)` of the Clight1 body, for every caller and continuation. -/
 def UnboxExecution.callee
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -520,6 +541,8 @@ structure PointerTagExecution
     model.freeLocals (model.blocksOfLocals locals)
       bodyMemory finalMemory
 
+/-- Given a `PointerTagExecution`, the return expression `o->m_tag` of `lean_ptr_tag`, with `o` read
+from its block, evaluates to `loadedValue` in the body memory. -/
 theorem PointerTagExecution.evaluation
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -550,6 +573,8 @@ theorem PointerTagExecution.evaluation
       (.structField dereferenceEvaluation rfl execution.fieldOffset)
       execution.fieldLoad
 
+/-- A `PointerTagExecution` as the `UnaryReturnExecution` of the Clight1 `lean_ptr_tag`, whose
+return expression evaluates to `loadedValue`. -/
 def PointerTagExecution.toUnaryReturn
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -570,6 +595,7 @@ def PointerTagExecution.toUnaryReturn
   returnCast := execution.returnCast
   freeLocals := execution.freeLocals
 
+/-- One call `result = lean_ptr_tag(o)` of the Clight1 body, for every caller and continuation. -/
 def PointerTagExecution.callee
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -622,20 +648,29 @@ def objectArgument (ids : ProjectionHeaderClight.Identifiers) : Clight.Expr :=
 def indexArgument (ids : ProjectionHeaderClight.Identifiers) : Clight.Expr :=
   .variable ids.indexParameter ProjectionHeaderClight.uint32Type
 
+/-- The Clight1 return expression `(lean_ctor_object *) o` of `lean_to_ctor`, with `o` read from its
+block. -/
 def toCtorExpression (ids : Identifiers) : Clight.Expr :=
   .cast (objectArgument ids.projection)
     (ProjectionHeaderClight.ctorPointerType ids.projection)
 
+/-- The designator of `lean_to_ctor`, of type `lean_ctor_object *(lean_object *)`. -/
 def toCtorFunctionExpression (ids : Identifiers) : Clight.Expr :=
   ProjectionHeaderClight.toCtorFunctionExpression ids.projection
 
+/-- The Clight1 call `$t = lean_to_ctor(o);` of `lean_ctor_obj_cptr`, with `o` read from its
+block. -/
 def toCtorCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.projection.callTemporary)
     (toCtorFunctionExpression ids) [objectArgument ids.projection]
 
+/-- The call temporary `$t` at `lean_ctor_object *`, which holds the `lean_to_ctor` result inside
+`lean_ctor_obj_cptr`. -/
 def toCtorTemporary (ids : Identifiers) : Clight.Expr :=
   ProjectionHeaderClight.toCtorTemporary ids.projection
 
+/-- The return expression `$t->m_objs` of `lean_ctor_obj_cptr`: the field `m_objs` of `*$t` at its
+zero-length array type. -/
 def objectPointerDataReturnExpression
     (ids : Identifiers) : Clight.Expr :=
   .field
@@ -650,15 +685,20 @@ def objectPointerDataCall (ids : ProjectionHeaderClight.Identifiers) : Clight.St
   .call (some ids.callTemporary) (ProjectionHeaderClight.objectPointerDataFunctionExpression ids)
     [objectArgument ids]
 
+/-- The Clight1 pointer `$t + i` of `lean_ctor_get`, with `$t` the `lean_ctor_obj_cptr` result and
+`i` read from its block. -/
 def indexedObjectPointer (ids : Identifiers) : Clight.Expr :=
   .binary .add (ProjectionHeaderClight.objectPointerDataTemporary ids.projection)
     (indexArgument ids.projection)
     (ProjectionHeaderClight.objectPointerPointerType ids.projection)
 
+/-- The return expression `*($t + i)` of `lean_ctor_get`, at `lean_object *`. -/
 def objectGetReturnExpression (ids : Identifiers) : Clight.Expr :=
   .dereference (indexedObjectPointer ids)
     ids.projection.objectPointerType
 
+/-- The body of the Clight1 `lean_to_ctor` is `return (lean_ctor_object *) o;`, with `o` read from
+its block (`toCtorExpression`). -/
 @[simp]
 theorem toCtorFunction_body (ids : Identifiers) :
     (Clight1Header.toCtorFunction ids).body =
@@ -673,6 +713,8 @@ theorem toCtorFunction_body (ids : Identifiers) :
     ObjectHeaderIdentifiers.objectArgument,
     toCtorExpression, objectArgument]
 
+/-- If the parameter `o` is not the call temporary, the body of the Clight1 `lean_ctor_obj_cptr` is
+`$t = lean_to_ctor(o); return $t->m_objs;`. -/
 @[simp]
 theorem objectPointerDataFunction_body
     (ids : Identifiers)
@@ -697,6 +739,8 @@ theorem objectPointerDataFunction_body
     objectPointerDataReturnExpression, toCtorTemporary,
     objectParameter_ne_temporary]
 
+/-- If the parameters `o` and `i` and the call temporary are pairwise distinct, the body of the
+Clight1 `lean_ctor_get` is `$t = lean_ctor_obj_cptr(o); return *($t + i);`. -/
 @[simp]
 theorem objectGetFunction_body
     (ids : Identifiers)
@@ -764,6 +808,8 @@ structure ToCtorExecution
     model.freeLocals (model.blocksOfLocals locals)
       bodyMemory finalMemory
 
+/-- Given a `ToCtorExecution`, the return expression `(lean_ctor_object *) o` of `lean_to_ctor`
+evaluates to `ctorValue` in the body memory. -/
 theorem ToCtorExecution.evaluation
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -777,6 +823,8 @@ theorem ToCtorExecution.evaluation
       bodyMemory (toCtorExpression ids) ctorValue :=
   .cast execution.parameter.evaluation execution.pointerCast
 
+/-- A `ToCtorExecution` as the `UnaryReturnExecution` of the Clight1 `lean_to_ctor`, whose return
+expression evaluates to `ctorValue`. -/
 def ToCtorExecution.toUnaryReturn
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -797,6 +845,7 @@ def ToCtorExecution.toUnaryReturn
   returnCast := execution.returnCast
   freeLocals := execution.freeLocals
 
+/-- One call `result = lean_to_ctor(o)` of the Clight1 body, for every caller and continuation. -/
 def ToCtorExecution.callee
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -834,6 +883,9 @@ abbrev ObjectPointerDataExecution
     (objectPointerDataReturnExpression ids)
     initialMemory bodyMemory callMemory finalMemory
 
+/-- Builds an `ObjectPointerDataExecution` from the function entry, the read and cast of `o`, the
+classification and resolution of `lean_to_ctor`, one call of it into the call temporary, the field
+read `$t->m_objs` and the deallocation of the locals. -/
 def ObjectPointerDataExecution.of
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -906,6 +958,8 @@ def ObjectPointerDataExecution.of
   returnCast := field.returnCast
   freeLocals := freeLocals
 
+/-- One call `result = lean_ctor_obj_cptr(o)` of the Clight1 body, for every caller and
+continuation, when the parameter `o` is not the call temporary. -/
 def ObjectPointerDataExecution.callee
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -955,6 +1009,8 @@ structure ObjectReadExecution
       ids.projection.objectPointerType
       memory resultBlock resultOffset model.fullBitfield loadedValue
 
+/-- Given an `ObjectReadExecution`, once the call temporary `$t` holds `dataPointerValue`, the
+return expression `*($t + i)` of `lean_ctor_get` evaluates to `loadedValue`. -/
 theorem ObjectReadExecution.evaluation
     {model : ClightSemantics.Model}
     {ids : Identifiers}
@@ -1005,6 +1061,9 @@ abbrev ObjectGetExecution
     (objectGetReturnExpression ids)
     initialMemory bodyMemory callMemory finalMemory
 
+/-- Builds an `ObjectGetExecution` from the function entry, the read and cast of `o`, the
+classification and resolution of `lean_ctor_obj_cptr`, one call of it into the call temporary, the
+indexed read `*($t + i)`, the return cast and the deallocation of the locals. -/
 def ObjectGetExecution.of
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -1084,6 +1143,8 @@ def ObjectGetExecution.of
   returnCast := returnCast
   freeLocals := freeLocals
 
+/-- One call `result = lean_ctor_get(o, i)` of the Clight1 body, for every caller and continuation,
+when `o`, `i` and the call temporary are pairwise distinct. -/
 def ObjectGetExecution.callee
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -1137,10 +1198,13 @@ open CertiLean.EmitC.GeneratedMain
 
 export CertiLean.EmitC.GeneratedMain.InlineHeaderClight (Identifiers)
 
+/-- The Clight1 parameter `o` of `lean_unbox_uint32`, read from its block. -/
 def objectArgument (ids : Identifiers) : Clight.Expr :=
   .variable ids.projection.objectParameter
     (InlineHeaderClight.objectPointerType ids)
 
+/-- The Clight1 parameter `r` of `lean_io_result_is_ok` and `lean_io_result_get_value`, read from
+its block. -/
 def resultArgument (ids : Identifiers) : Clight.Expr :=
   .variable ids.resultParameter
     (InlineHeaderClight.objectPointerType ids)
@@ -1171,17 +1235,23 @@ def unboxUInt32Body (ids : Identifiers) : Clight.Statement :=
     (.sequence (unboxUInt32Call ids)
       (.return (some (InlineHeaderClight.unboxTemporaryExpression ids))))
 
+/-- The Clight1 call `_t'1 = lean_ptr_tag(r);` of `lean_io_result_is_ok`, with `r` read from its
+block. -/
 def resultIsOkCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.inlineCallTemporary)
     (InlineHeaderClight.functionExpression
       ids ids.pointerTag LeanObjectTagClight.uint8Type)
     [resultArgument ids]
 
+/-- The Clight1 call `_t'1 = lean_ctor_get(r, 0);` of `lean_io_result_get_value`, with `r` read from
+its block. -/
 def resultGetValueCall (ids : Identifiers) : Clight.Statement :=
   .call (some ids.inlineCallTemporary)
     (InlineHeaderClight.objectGetFunctionExpression ids)
     [resultArgument ids, InlineHeaderClight.zero]
 
+/-- If the parameter `o` is neither call temporary (`_t'1`, `_t'2`), the body of the Clight1
+`lean_unbox_uint32` is `unboxUInt32Body`. -/
 @[simp]
 theorem unboxUInt32Function_body
     (ids : Identifiers)
@@ -1211,6 +1281,8 @@ theorem unboxUInt32Function_body
     unboxUInt32Body, unboxUInt32NarrowCall, unboxUInt32Call,
     objectArgument, parameter_ne_temporary, parameter_ne_secondTemporary]
 
+/-- If the parameter `r` is not `_t'1`, the body of the Clight1 `lean_io_result_is_ok` is
+`_t'1 = lean_ptr_tag(r); return _t'1 == 0;`. -/
 @[simp]
 theorem resultIsOkFunction_body
     (ids : Identifiers)
@@ -1235,6 +1307,8 @@ theorem resultIsOkFunction_body
     InlineHeaderClight.zero,
     resultIsOkCall, resultArgument, parameter_ne_temporary]
 
+/-- If the parameter `r` is not `_t'1`, the body of the Clight1 `lean_io_result_get_value` is
+`_t'1 = lean_ctor_get(r, 0); return _t'1;`. -/
 @[simp]
 theorem resultGetValueFunction_body
     (ids : Identifiers)
@@ -1293,6 +1367,10 @@ structure UnboxUInt32Execution
         InlineHeaderClight.wordSizeTest.typeOf bodyMemory =
       some false
 
+/-- Builds an `UnboxUInt32Execution` from the function entry, the comparison `sizeof(void*) == 4`
+and its false truth value, the read and cast of `o`, the classification and resolution of
+`lean_unbox`, one call of it into `_t'2`, the return cast from `size_t` to `unsigned` and the
+deallocation of the locals. -/
 def UnboxUInt32Execution.of
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -1388,6 +1466,9 @@ def UnboxUInt32Execution.traces
     List model.Trace :=
   model.emptyTrace :: execution.call.traces
 
+/-- If the body of the Clight1 `lean_unbox_uint32` is `unboxUInt32Body`, a call
+`result = lean_unbox_uint32(o)` runs through the false word-size test and the LP64 branch to the
+caller's continuation with `result` set to `resultValue`, emitting `execution.traces`. -/
 theorem UnboxUInt32Execution.steps
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -1422,6 +1503,8 @@ theorem UnboxUInt32Execution.steps
     execution.call.returnEvaluation, execution.call.returnCast,
     execution.call.freeLocals]
 
+/-- One call `result = lean_unbox_uint32(o)` of the Clight1 body, for every caller and continuation,
+when the parameter `o` is neither call temporary. -/
 def UnboxUInt32Execution.callee
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -1449,6 +1532,8 @@ def UnboxUInt32Execution.callee
         parameter_ne_secondTemporary)
       caller result callerLocals callerTemps continuation
 
+/-- Source-stage execution of `lean_io_result_is_ok`: the `CallReturnExecution` that calls
+`lean_ptr_tag(r)` into `_t'1` and returns `_t'1 == 0`. -/
 abbrev ResultIsOkExecution
     (model : ClightSemantics.Model)
     (functionEntry : ClightSemantics.FunctionEntry model)
@@ -1468,6 +1553,9 @@ abbrev ResultIsOkExecution
     (InlineHeaderClight.resultIsOkExpression ids)
     initialMemory bodyMemory callMemory finalMemory
 
+/-- Builds a `ResultIsOkExecution` from the function entry, the read and cast of `r`, the
+classification and resolution of `lean_ptr_tag`, one call of it into `_t'1`, the comparison
+`_t'1 == 0`, its cast to `bool` and the deallocation of the locals. -/
 def ResultIsOkExecution.of
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -1542,6 +1630,8 @@ def ResultIsOkExecution.of
   returnCast := returnCast
   freeLocals := freeLocals
 
+/-- One call `result = lean_io_result_is_ok(r)` of the Clight1 body, for every caller and
+continuation, when the parameter `r` is not `_t'1`. -/
 def ResultIsOkExecution.callee
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -1584,6 +1674,9 @@ abbrev ResultGetValueExecution
     (InlineHeaderClight.resultTemporaryExpression ids)
     initialMemory bodyMemory callMemory finalMemory
 
+/-- Builds a `ResultGetValueExecution` from the function entry, the read and cast of `r`, the cast
+of the literal 0 to `unsigned`, the classification and resolution of `lean_ctor_get`, one call of it
+into `_t'1`, the return cast and the deallocation of the locals. -/
 def ResultGetValueExecution.of
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -1660,6 +1753,8 @@ def ResultGetValueExecution.of
   returnCast := returnCast
   freeLocals := freeLocals
 
+/-- One call `result = lean_io_result_get_value(r)` of the Clight1 body, for every caller and
+continuation, when the parameter `r` is not `_t'1`. -/
 def ResultGetValueExecution.callee
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -1729,6 +1824,8 @@ section ByteComparisons
 attribute [local instance high] Utf8.decEq
 attribute [-instance] String.instLinearOrderPackage
 
+/-- Whether `name` is in `transparentNames`, testing string equality by UTF-8 bytes
+(`Utf8.decEq`). -/
 def isTransparentName (name : String) : Bool :=
   transparentNames.contains name
 

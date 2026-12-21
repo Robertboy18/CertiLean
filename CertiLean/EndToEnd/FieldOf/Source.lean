@@ -11,7 +11,7 @@ import CertiLean.Tactic.Kernel
 # A two-declaration module whose callee projects and unboxes: `field` and `fieldOf := field p`
 
 `field : UInt32 × UInt32 → UInt32` (`@[noinline]`) is `fun p => p.1`, and `fieldOf p := field p`
-calls it. Lean 4.35 compiles them to two impure declarations on a borrowed `tobj` parameter:
+calls it. Lean 4.37 compiles them to two impure declarations on a borrowed `tobj` parameter:
 
 ```
 def field @&p : UInt32 :=

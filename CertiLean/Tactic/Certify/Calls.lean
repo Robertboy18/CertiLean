@@ -1108,7 +1108,7 @@ def boolRowResult? (function : Name) (parts : Array Expr) (value : Expr) :
     MetaM (Option (Expr × Expr)) := do
   unless value.isAppOfArity ``Concrete.Value.int 1 && value.appArg!.isAppOfArity ``ite 5 do
     return none
-  tryFresh (withTheReader Core.Context (fun c => { c with maxHeartbeats := 20000000 }) do
+  tryFresh (withTheReader Core.Context (capHeartbeats 20000000) do
     let application := mkAppN (mkConst function) parts
     let resultType ← whnfR (← inferType application)
     unless resultType.isAppOfArity ``Decidable 1 do return none

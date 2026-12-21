@@ -99,6 +99,10 @@ certilean_certificate function
 /-- The Clight lowering of the C function of `flipLoop`. -/
 certilean_certificate lowered (function := function)
 
+/--
+The emitted C function of `flipLoop` is named
+`lp_certiLean_CertiLean_EndToEnd_FlipLoop_flipLoop`.
+-/
 theorem function_name :
     function.definition.name = "lp_certiLean_CertiLean_EndToEnd_FlipLoop_flipLoop" := by
   decide +kernel

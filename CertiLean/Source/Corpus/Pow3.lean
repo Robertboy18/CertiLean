@@ -11,7 +11,7 @@ import CertiLean.Source.Sx
 /-!
 # Top-half check for `pow3 5 = 243`
 
-The program is the recorded compiled code of `CertiLean.Source.Corpus`: real Lean 4.35
+The program is the recorded compiled code of `CertiLean.Source.Corpus`: real Lean 4.37
 compiler output, under the RC-off pass configuration of `CertiLean.Source.DropRC`, recorded by
 `#record_impure` (`pow3`, the root's `_redArg` and the root). The externs are `Nat.decEq`,
 `Nat.sub`, `UInt32.mul` and `UInt32.decEq`: `pow3` recurses on a represented `Nat` and returns an

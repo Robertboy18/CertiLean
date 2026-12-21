@@ -117,7 +117,7 @@ parameters, to the closure blocks of the pointed code maps (claim level 1).**
 
 Under the premises of `ClosureOwnedCallsRefine.ownedPapCallRunTagged` (`refines` at every code map
 whose closure applications refine, at the partially applied functions `paps`, `target`, `keep`,
-the tagged parameters `tagged`, the parameter types, `fewer`, `roomFit` and `resultType`), when the
+the tagged parameters `tagged`, the parameter types, `fewer` and `resultType`), when the
 calls are also `ClosureOwnedCallsRefineAt` at a last index `after` at those code maps that point
 at the emitted C function of every function of a generated callee `caller` (`refinesAt`), the
 body of `target` is certified at `after target` (`ready`) and `caller` is of the base context of
@@ -168,17 +168,17 @@ theorem ClosureOwnedCallsRefineAt.ownedPapCallRunTagged
             code f = .pointer block Offset.zero) →
         ClosureOwnedCallsRefineAt certified program runtime projectionIds P primitives functions
           code paps calls after)
-    (target : GeneratedCallee program runtime) (keep tagged : Param .impure → Bool) {room : Nat}
+    (target : GeneratedCallee program runtime) (keep tagged : Param .impure → Bool)
     (member : target.declaration ∈ P)
     (paramsNodup : (target.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
     (baseContext_eq : target.baseContext = resolved.context runtimeBoundary)
     (ready :
       ClosureCasesReady certified program runtime projectionIds P primitives functions target paps
-        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        ((target.declaration.params.toList.filter keep).map Param.fvarId) []
         ((target.declaration.params.toList.filter tagged).map Param.fvarId) [] target.code
         (after target))
     (callerBase : caller.baseContext = resolved.context runtimeBoundary)
-    {owned borrowed : List FVarId} {callerRoom : Nat}
+    {owned borrowed : List FVarId}
     {name : Name} {arguments : List (Arg .impure)} {function : Clight.Function} {type : Expr}
     (name_eq : target.declaration.name = name)
     (function_eq : target.lowered.function = function)
@@ -190,7 +190,6 @@ theorem ClosureOwnedCallsRefineAt.ownedPapCallRunTagged
         ParametersTyped target.declaration.params.toList values →
         ∀ value, (keptArguments keep target.declaration.params.toList values).count value ≤
           (owned.filterMap sourceState.read).count value)
-    (roomFit : room ≤ callerRoom)
     (resultType :
       ∀ value, GeneratedValueType value target.declaration.type → GeneratedValueType value type) :
     ∀ {code : Name → Value},
@@ -207,7 +206,7 @@ theorem ClosureOwnedCallsRefineAt.ownedPapCallRunTagged
       ∀ {sourceState evaluatedState : Runtime.State} {values : List Runtime.Value}
         {result : Runtime.Value},
         CertiLean.Runtime.OwnedLocalsReady owned borrowed sourceState true →
-        CountsFit callerRoom sourceState →
+        CountsFit 0 sourceState →
         SourceStateTyped caller.directContext sourceState →
         EvalArgs (Runtime.model primitives) sourceState arguments values →
         (∀ value ∈ keptArguments tagged target.declaration.params.toList values,
@@ -234,7 +233,7 @@ theorem ClosureOwnedCallsRefineAt.ownedPapCallRunTagged
       simp
     have readyAt :
         ClosureCasesReady certified program runtime projectionIds P primitives functions target paps
-          ((target.declaration.params.toList.filter keep).map Param.fvarId) [] room
+          ((target.declaration.params.toList.filter keep).map Param.fvarId) []
           ((target.declaration.params.toList.filter tagged).map Param.fvarId)
           ((target.declaration.params.toList.filter fun _ => false).map Param.fvarId)
           target.code (after target) := by
@@ -244,7 +243,7 @@ theorem ClosureOwnedCallsRefineAt.ownedPapCallRunTagged
       refinesAt applications resultsObjects pointers target keep tagged (fun _ => false)
         member paramsNodup baseContext_eq
         (codePointers_of_baseContext (baseContext_eq.trans callerBase.symm) pointers) readyAt call
-        typed (holds.argumentsReady (fewer evaluation typed)) (fits.mono roomFit) taggedValues
+        typed (holds.argumentsReady (fewer evaluation typed)) fits taggedValues
         (by rw [keptArguments_false typed]; intro _ member; exact nomatch member)
         (fun _ _ => rfl)
     exact ⟨reads,
@@ -254,7 +253,7 @@ theorem ClosureOwnedCallsRefineAt.ownedPapCallRunTagged
       ClosureOwnedCallsRefine.ownedPapCallRunTagged refines caller callerBase target keep tagged
         member paramsNodup baseContext_eq
         (ClosureCasesReadyOn.mono_after (fun _ _ _ _ _ => trivial) ready) name_eq function_eq
-        parameterTypes fewer roomFit resultType applications resultsObjects papPointers holds fits
+        parameterTypes fewer resultType applications resultsObjects papPointers holds fits
         sourceTyped evaluation taggedValues call
     exact ⟨reads,
       CountedClightCallRunAboveTo.mono_after (fun _ _ _ given => absurd @given pointers) run⟩
@@ -264,7 +263,7 @@ theorem ClosureOwnedCallsRefineAt.ownedPapCallRunTagged
 pointed code maps (claim level 1).**
 
 Under the premises of `ClosureOwnedCallsRefine.ownedCallRun` (`refines` at every code map whose
-closure applications refine, `target`, `keep`, the parameter types, `fewer`, `roomFit` and
+closure applications refine, `target`, `keep`, the parameter types, `fewer` and
 `resultType`), when the calls are also `ClosureOwnedCallsRefineAt` at a last index `after` at
 those code maps that point at the emitted C function of every function of a generated callee
 `caller` (`refinesAt`), the body of `target` is certified at `after target` (`ready`) and
@@ -317,16 +316,16 @@ theorem ClosureOwnedCallsRefineAt.ownedCallRun
             code f = .pointer block Offset.zero) →
         ClosureOwnedCallsRefineAt certified program runtime projectionIds P primitives functions
           code [] calls after)
-    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool) {room : Nat}
+    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool)
     (member : target.declaration ∈ P)
     (paramsNodup : (target.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
     (baseContext_eq : target.baseContext = resolved.context runtimeBoundary)
     (ready :
       ClosureCasesReady certified program runtime projectionIds P primitives functions target []
-        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] room [] []
+        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] [] []
         target.code (after target))
     (callerBase : caller.baseContext = resolved.context runtimeBoundary)
-    {owned borrowed : List FVarId} {callerRoom : Nat}
+    {owned borrowed : List FVarId}
     {name : Name} {arguments : List (Arg .impure)} {function : Clight.Function} {type : Expr}
     (name_eq : target.declaration.name = name)
     (function_eq : target.lowered.function = function)
@@ -338,7 +337,6 @@ theorem ClosureOwnedCallsRefineAt.ownedCallRun
         ParametersTyped target.declaration.params.toList values →
         ∀ value, (keptArguments keep target.declaration.params.toList values).count value ≤
           (owned.filterMap sourceState.read).count value)
-    (roomFit : room ≤ callerRoom)
     (resultType :
       ∀ value, GeneratedValueType value target.declaration.type → GeneratedValueType value type) :
     ∀ {code : Name → Value},
@@ -350,7 +348,7 @@ theorem ClosureOwnedCallsRefineAt.ownedCallRun
       ∀ {sourceState evaluatedState : Runtime.State} {values : List Runtime.Value}
         {result : Runtime.Value},
         CertiLean.Runtime.OwnedLocalsReady owned borrowed sourceState true →
-        CountsFit callerRoom sourceState →
+        CountsFit 0 sourceState →
         SourceStateTyped caller.directContext sourceState →
         EvalArgs (Runtime.model primitives) sourceState arguments values →
         calls name values sourceState evaluatedState result →
@@ -368,7 +366,7 @@ theorem ClosureOwnedCallsRefineAt.ownedCallRun
     simp
   exact ClosureOwnedCallsRefineAt.ownedPapCallRunTagged refines refinesAt target keep
     (fun _ => false) member paramsNodup baseContext_eq (by rw [none]; exact ready) callerBase
-    name_eq function_eq parameterTypes fewer roomFit resultType applications resultsObjects
+    name_eq function_eq parameterTypes fewer resultType applications resultsObjects
     (fun member => nomatch member) holds fits sourceTyped evaluation
     (by rw [keptArguments_false typed]; exact fun _ member => nomatch member) call
 
@@ -382,7 +380,7 @@ a last index `after` at every code map whose closure applications refine and whi
 emitted C function of every function of the caller `callee` (`refinesAt`), the body
 of `target` is certified at `after target` (`ready`) and the caller `callee` is emitted in the base
 context of the function section (`callerBase`), `.let declaration next` is certified by
-`ClosureOwnedBodyReady … paps owned borrowed room` at `PointedClosureRelation`, with the runs of
+`ClosureOwnedBodyReady … paps owned borrowed` at `PointedClosureRelation`, with the runs of
 `ClosureOwnedCallsRefineAt.ownedCallRun`.
 For every program, runtime, module, callee, body and last index `after`.
 -/
@@ -401,7 +399,7 @@ theorem ClosureOwnedBodyReady.ofCheckCallAt
     {profile : BodyProfile program runtime projectionIds header primitives}
     {targets : Name → Option Clight.Function} {module : BodyModule program targets}
     {index : Nat} {declaration : LetDecl .impure} {next : Code .impure} {counted : Bool}
-    {owned borrowed : List FVarId} {room : Nat}
+    {owned borrowed : List FVarId}
     {after :
       GeneratedCallee program runtime → (Name → Value) → BlockAllocation → Runtime.State →
         Memory.State → Prop}
@@ -436,14 +434,14 @@ theorem ClosureOwnedBodyReady.ofCheckCallAt
           (Source.closedCall (rt := Runtime.model primitives) P primitives.call
             Source.Model.enter Source.Model.leave)
           after)
-    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool) {targetRoom : Nat}
+    (target : GeneratedCallee program runtime) (keep : Param .impure → Bool)
     (member : target.declaration ∈ P)
     (paramsNodup : (target.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
     (baseContext_eq : target.baseContext = resolved.context runtimeBoundary)
     (callerBase : callee.baseContext = resolved.context runtimeBoundary)
     (ready :
       ClosureCasesReady certified program runtime projectionIds P primitives functions target []
-        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] targetRoom [] []
+        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] [] []
         target.code (after target))
     {arguments : Array (Arg .impure)} {passed : List FVarId}
     (value : declaration.value = .fap target.declaration.name arguments)
@@ -452,19 +450,18 @@ theorem ClosureOwnedBodyReady.ofCheckCallAt
       keptArguments keep target.declaration.params.toList arguments.toList =
         passed.map Arg.fvar)
     (nodup : (passed.map FVarId.name).Nodup) (sub : ∀ fvarId ∈ passed, fvarId ∈ owned)
-    (roomFit : targetRoom ≤ room)
     (nextReady :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] next)
     (leaf : ClosureLeafReady primitives next) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-      paps owned borrowed room (.let declaration next)
+      paps owned borrowed (.let declaration next)
       (PointedClosureRelation program runtime callee.directContext) :=
   ofCheckCallWith checked ordinary target keep member value lookup kept nodup sub
     fun call notTail variables name_eq function_eq parameterTypes fewer resultType =>
       .ownedCall call notTail variables
         (ClosureOwnedCallsRefineAt.ownedCallRun refines refinesAt target keep member paramsNodup
-          baseContext_eq ready callerBase name_eq function_eq parameterTypes fewer roomFit
+          baseContext_eq ready callerBase name_eq function_eq parameterTypes fewer
           resultType)
         nextReady leaf
 
@@ -529,11 +526,11 @@ theorem ClosureOwnedBodyReady.closureCountedRecursivePointed
           code f = .pointer block Offset.zero)
     {paps : List Name}
     {owned borrowed : List FVarId}
-    {room : Nat}
+   
     {body : Code .impure}
     (ready :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps owned borrowed room body (PointedClosureRelation program runtime callee.directContext))
+        paps owned borrowed body (PointedClosureRelation program runtime callee.directContext))
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
     {functionContinuation executionContinuation :
@@ -556,7 +553,7 @@ theorem ClosureOwnedBodyReady.closureCountedRecursivePointed
           executionContinuation.callContinuation targetLocals rootAllocation))
       code 0
       (fun source =>
-        CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit room source)
+        CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit 0 source)
       body := by
   have pointed := PointedClosureRelation.eq_of_pointers codePointers
   exact ClosureOwnedBodyReady.closureCountedRecursiveOn checkedProgramInput closed applications
@@ -612,7 +609,7 @@ theorem ClosureOwnedCallsRefineAt.mono_after
         code paps calls after) :
     ClosureOwnedCallsRefineAt certified program runtime projectionIds P primitives functions code
       paps calls stronger := by
-  intro callee keep tagged shared room closures member paramsNodup baseContext_eq codePointers
+  intro callee keep tagged shared closures member paramsNodup baseContext_eq codePointers
     ready
   exact refines callee keep tagged shared member paramsNodup baseContext_eq codePointers
     (ClosureCasesReadyOn.mono_after (weaken callee) ready)

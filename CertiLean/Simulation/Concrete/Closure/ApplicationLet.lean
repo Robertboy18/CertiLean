@@ -28,6 +28,8 @@ block, so this module adds the closure blocks to the entry premises:
   one under every list of entry premises that gives them;
 * `LocatedEntryRelation.ClosureCountedRecursive.strengthen`: a closure simulation at a fact is one
   at every stronger fact;
+* `LocatedEntryRelation.ClosureCountedRecursive.strengthenFits`: the same at every fact that gives
+  it together with the room of the counts at the headroom, which `CountsReady` gives;
 * `closureApplicationLowering`: the emission of `let x := f y₁ … yₙ` and its lowering to the setup
   of the arguments, the call of `lean_apply_n` into a fresh temporary and the store of the
   temporary, for every `n ≤ closureMaxArgs` and every function and arguments of object-pointer
@@ -190,29 +192,40 @@ theorem LocatedRecursiveWith.of_entryPremises_imp
 
 namespace LocatedEntryRelation
 
+variable {program : CheckedProgram} {runtime : Runtime.Interface} {primitives : Runtime.Primitives}
+  {projectionIds : ProjectionHeaderClight.Identifiers} {directContext : Direct.Context}
+  {lowered : ToClight.LoweredFunction}
+  {functionContinuation executionContinuation :
+    ClightSemantics.Continuation (clightModel program runtime)}
+  {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+  {rootAllocation : BlockAllocation} {reserved : Block → Prop} {rootMemory : Memory.State}
+  {sourceJoins : JoinEnv} {sourceResult : ExecResult (Runtime.model primitives)}
+  {resultRelation :
+    ExecResult (Runtime.model primitives) →
+      ClightSemantics.State (clightModel program runtime) → Prop}
+  {code : Name → Value} {headroom : Nat} {fact stronger : Runtime.State → Prop}
+  {body : Code .impure}
+
+/-- A closure simulation at a fact is one at every fact that gives it together with the room of
+the counts at its headroom: the fact is an entry premise, and the entry premise
+`CountsReady headroom` gives that room (`CountsFit.of_countsReady`). -/
+theorem ClosureCountedRecursive.strengthenFits
+    (simulation :
+      ClosureCountedRecursive program runtime primitives projectionIds directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+        sourceJoins sourceResult resultRelation code headroom fact body)
+    (implies : ∀ state, stronger state → CountsFit headroom state → fact state) :
+    ClosureCountedRecursive program runtime primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+      sourceJoins sourceResult resultRelation code headroom stronger body := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
+    closures sourceTyped rootExtension rootFrame execution
+  exact simulation reservedValid rootAvoids rootBelow localsUnreserved located counts
+    (implies _ holds (CountsFit.of_countsReady counts)) closures sourceTyped rootExtension rootFrame
+    execution
+
 /-- A closure simulation at a fact is one at every stronger fact: the fact is an entry premise. -/
 theorem ClosureCountedRecursive.strengthen
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {code : Name → Value}
-    {headroom : Nat}
-    {fact stronger : Runtime.State → Prop}
-    {body : Code .impure}
     (simulation :
       ClosureCountedRecursive program runtime primitives projectionIds directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
@@ -220,11 +233,8 @@ theorem ClosureCountedRecursive.strengthen
     (implies : ∀ state, stronger state → fact state) :
     ClosureCountedRecursive program runtime primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation code headroom stronger body := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located counts holds
-    closures sourceTyped rootExtension rootFrame execution
-  exact simulation reservedValid rootAvoids rootBelow localsUnreserved located counts
-    (implies _ holds) closures sourceTyped rootExtension rootFrame execution
+      sourceJoins sourceResult resultRelation code headroom stronger body :=
+  strengthenFits simulation fun state holds _ => implies state holds
 
 end LocatedEntryRelation
 

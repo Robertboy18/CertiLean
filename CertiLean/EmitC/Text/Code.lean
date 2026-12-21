@@ -44,9 +44,10 @@ def parameterDeclarations? :
       let rest ← parameterDeclarations? parameters
       pure ((type, Direct.binderName parameter.binderName) :: rest)
 
-/-- The (type, name) pairs of the variables declared at the top of the code block `code`: its let binders before a tail
-call and the parameters of its join points, skipping `inc`, `dec`, `del`, `setTag`, `sset`, `uset` and `oset` and
-stopping at `cases`, `return`, `jmp` or `unreach`; `none` if some type has no Surface-C type. -/
+/-- The (type, name) pairs of the variables declared at the top of the code block `code`: its let binders and the
+parameters of its join points, skipping `inc`, `dec`, `del`, `setTag`, `sset`, `uset` and `oset` and stopping at a tail
+call (`Direct.isTailCall`, whose binder is not declared), `cases`, `return`, `jmp` or `unreach`; `none` if some type has
+no Surface-C type. -/
 def declarations?
     (context : Direct.Context) :
     Code .impure → Option (List (Surface.CType × String))
@@ -225,6 +226,9 @@ decreasing_by all_goals decreasing_tactic
 
 mutual
 
+  /-- The C text of the arms of a `switch` over `alternatives`: each arm is `case i:` (constructor index `i`) or
+  `default: `, followed by the `codeFull?` text of its body; when `replaceFinal` holds, a final constructor arm is
+  rendered as `default: `. `none` if some body has no text. -/
   def switchArmsFull?
       (context : Direct.Context) :
       Bool → List (Alt .impure) → Option String
@@ -263,6 +267,10 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- The C text of a case split on the tag text `tag`: for two alternatives whose first is a constructor of index
+  `i` and whose second is a constructor or the default, `if (tag == i)` with the two bodies as branches; otherwise a
+  `switch(tag)` whose arms are `switchArmsFull?` at `Direct.switchReplacesFinal alternatives`. `none` if some body
+  has no text or `i` has no literal. -/
   def caseAlternativesFull?
       (context : Direct.Context) (tag : String) :
       List (Alt .impure) → Option String
@@ -294,6 +302,8 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- The C text of `cases`: `caseAlternativesFull?` of its alternatives on the emitted tag of its discriminant;
+  `none` if the discriminant has no local value or no local type. -/
   def casesFull?
       (context : Direct.Context) :
       Cases .impure → Option String
@@ -312,6 +322,10 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- The C text of the basic block of `code`: the statements of its instructions in order, with join-point
+  declarations and persistent `inc` and `dec` skipped, ending at a tail call (its `tailCall?` text), a `cases`
+  (`casesFull?`), a `return`, a `jmp` (`none` if the argument count differs from the join point's parameter count) or
+  `unreach`. `none` if some instruction has no text. -/
   def basicBlockFull?
       (context : Direct.Context) :
       Code .impure → Option String
@@ -418,6 +432,9 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- The C text of the join points declared along the instruction sequence of `code`: for each `jp`, its label
+  line and the `codeFull?` text of its body, in order. It does not enter the bodies of `cases`. `none` if some body
+  has no text. -/
   def joinPointsFull?
       (context : Direct.Context) :
       Code .impure → Option String
@@ -448,6 +465,8 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- The C text of the code block `code`: `{`, the declarations of `declarations?` (followed by one more newline when
+  there are any), the `basicBlockFull?` text, the `joinPointsFull?` text, and `}`. -/
   def codeFull?
       (context : Direct.Context)
       (code : Code .impure) : Option String := do
@@ -978,6 +997,8 @@ theorem emitBasicBlock_nonempty
 
 mutual
 
+  /-- If `Direct.emitSwitchArms context replaceFinal alternatives` succeeds with `arms`, then
+  `switchArmsFull?` on the same arguments is the rendering of `arms`. -/
   theorem emitSwitchArmsFull_text
       {context : Direct.Context}
       {replaceFinal : Bool}
@@ -1025,6 +1046,8 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- If `Direct.emitCaseAlternatives context tag alternatives` succeeds with `statement`, then
+  `caseAlternativesFull?` at the rendered `tag` is `statement.render`. -/
   theorem emitCaseAlternativesFull_text
       {context : Direct.Context}
       {tag : Surface.Expr}
@@ -1094,6 +1117,8 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- If `Direct.emitCases context cases` succeeds with `statement`, then `casesFull? context cases` is
+  `statement.render`. -/
   theorem emitCasesFull_text
       {context : Direct.Context}
       {cases : Cases .impure}
@@ -1119,6 +1144,8 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- If `Direct.emitBasicBlock context code` succeeds with `statements`, then `basicBlockFull? context code` is
+  their rendering. -/
   theorem emitBasicBlockFull_text
       {context : Direct.Context}
       {code : Code .impure}
@@ -1203,6 +1230,8 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- If `Direct.emitJoinPoints context code` succeeds with `statements`, then `joinPointsFull? context code` is
+  their rendering. -/
   theorem emitJoinPointsFull_text
       {context : Direct.Context}
       {code : Code .impure}
@@ -1250,6 +1279,8 @@ mutual
       | decreasing_tactic
       | omega
 
+  /-- If `Direct.emitCode context code` succeeds with `statement`, then `codeFull? context code` is
+  `statement.render`. -/
   theorem emitCodeFull_text
       {context : Direct.Context}
       {code : Code .impure}

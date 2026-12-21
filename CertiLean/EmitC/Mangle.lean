@@ -9,7 +9,7 @@ import Lean.Elab.Command
 /-!
 # Kernel-evaluable name mangling
 
-Lean 4.35 mangles names with `String.mangleAux` and `checkDisambiguation`,
+Lean 4.37 mangles names with `String.mangleAux` and `checkDisambiguation`,
 which recurse on `String.Pos` by well-founded recursion. The kernel cannot
 unfold them, so no transparent emitter stage that names a C local or a module
 initializer can be evaluated by the kernel when it calls `Name.mangle`.
@@ -32,7 +32,7 @@ namespace Upstream
 
 open Lean Meta Elab Command in
 /--
-Add an `abbrev` alias for each private Lean 4.35 mangling definition, and an
+Add an `abbrev` alias for each private Lean 4.37 mangling definition, and an
 `eq_def` theorem for each recursive one, restated over the aliases.
 -/
 elab "expose_pinned_name_mangling" : command => do

@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Tactic.Header.Domain
 import CertiLean.Source.Claim.ArrayCall
+import CertiLeanCertify.Returns
+import CertiLeanCertify.Trees
 
 /-!
 # The claims of certified functions, as certify reports them
@@ -25,7 +27,9 @@ fragment or a route's name:
 * `claimTheorem`: the theorem the report classifies, the claim from every reached memory when
   certify generated one, and `claimReachedInitial?`: beside it, its corollary from the initial
   memory of the program at an entry with scalar parameters (the JSON field
-  `reachedInitialClaim`);
+  `reachedInitialClaim`), and `claimTrees?`: its corollary from argument trees, whose premises
+  `treesForm?` reads (`CertiLeanCertify.Trees`), and `returnsForm?` the premises of the return
+  claims of a scalar function (`CertiLeanCertify.Returns`);
 * `arrayDomains`, at a claim of the array route (`claimArray`): the restrictions of the source
   steps of the `Array` calls (`Source.Model.ArrayOp.Step`), which the report prints as domains, not
   as premises: the source model has no step of `Array.push` on a shared or full array;
@@ -1290,10 +1294,13 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   arguments` at `deepSetsArguments P deep name` (a claim of a module with projected parameter
   fields), `ParametersShaped entry` (none at the empty shape context), `ParametersRepresent entry`
   or `ParametersOfTypes entry` at a premise of that head on the source heap (a shaped counted
-  claim); at a constant map `fun _ _ => r` (a counted claim at the runtime `r`) `<runtime>` of
-  `r`, otherwise (a counted contract claim or a claim with checked drops at the runtime of the
-  ghost of the caller's world and heap) the scope of the counted contract claim at `runtime`
-  (`contractReachedScope?`); then `countedReachedScope`, at the runtime
+  claim), none at `ArgumentsRepresent` (a claim `m_assumed` under the stated
+  assumption that the arguments represent Lean values of the parameter types, which the report
+  lists in `assumptions`, `Tactic.Certify.Assumed.add?`); at a constant map `fun _ _ => r` (a
+  counted claim at the runtime `r`) `<runtime>` of `r`, otherwise (a counted contract claim or a
+  claim with checked drops at the runtime of the ghost of the caller's world and heap) the scope
+  of the counted contract claim at `runtime` (`contractReachedScope?`); then
+  `countedReachedScope`, at the runtime
   `contractArrayRuntimeOver base` followed by ` and ` and `readPremise`. A runtime map or a
   premise of no such form is unclassified. `ScalarEntry declaration claim` at the same claim from
   the initial memory of the program (`CountedReachedInitialRuns`, with the same arguments): the
@@ -1306,7 +1313,8 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   `Closing.TablesWarm`), then `countedBigArguments caller arguments` at `countedBigArguments P
   name`, `SourceReps caller arguments` at `Runtime.SourceReps types` or `countedBigArgumentsAt marks
   caller arguments` at `countedBigArgumentsAt P marks name`, nothing at the premise `True`
-  (`CountedStaticReachedRuns.of_free`), `ParametersShaped entry` at `ParametersShaped shapes` (none
+  (`CountedStaticReachedRuns.of_free`) and at the assumption `ArgumentsRepresent`
+  (`Tactic.Certify.Assumed.add?`), `ParametersShaped entry` at `ParametersShaped shapes` (none
   at the empty shape context; the shaped members of a module with once reads,
   `ContractOnceShapedModuleCallRefinesOver.staticReachedRuns`); the scope of the counted contract
   claim at `runtime` (`contractReachedScope?`) then `staticReachedScope`. A runtime map or a premise
@@ -1347,8 +1355,10 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   parameters' types (the recursive fields included), so the premise is never dropped;
   `<runtime>`. `CountedTableTypedCallRefines`, `CountedTableTypedModuleCallRefines`: the same, and
   `CountsReady entry`.
+- `ArgumentsModuleCallRefines` (those two typed claims under the stated assumption
+  `ArgumentsRepresent`, `f.certified.typed_assumed`): none; `<runtime>`.
 - `ArgumentsCountedRefines`: `ArgumentsReady entry`, `CountsReady entry`; `<runtime> from callers
-  whose arguments are ArgumentsReady and whose memory is CountsReady at the headroom: uncounted
+  whose arguments are ArgumentsReady and whose memory is CountsReady at the headroom: saturated
   objects and single-threaded constructors only, one thread`. `TaggedArgumentsCountedRefines` (a
   body of object `cases`): also `ConstructorsTagged entry` (every local and every object field of
   a constructor object of the entered frame holds a constructor value) and
@@ -1687,11 +1697,6 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
     some ⟨premises, scope, reached?⟩ else
   let body := type.consumeMData.getForallBody.consumeMData
   let arguments := body.getAppArgs
-  let runtimeText (runtime : Expr) : String :=
-    if runtime.consumeMData.isBVar then "every runtime interface"
-    else if runtime.consumeMData.getAppFn.isConstOf ``CertiLean.EndToEnd.dispatcher then
-      "EndToEnd.dispatcher"
-    else s!"runtime {runtime.consumeMData.getAppFn.constName?.getD Name.anonymous}"
   let atArg (index : Nat) (premises : Array String) : Option ClaimForm :=
     arguments[index]?.map fun runtime => ⟨premises, runtimeText runtime, none⟩
   let closed (arity : Nat) (premises : Array String) (scope : String) : Option ClaimForm :=
@@ -1713,6 +1718,8 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         else if fixed.isAppOf `CertiLean.Simulation.Concrete.Heap.ParametersShaped then
           if fixed.getAppArgs[0]?.any (emptyContext env ``Option.none) then some #[]
           else some #["ParametersShaped entry"]
+        -- the claim under the stated assumption (`Tactic.Certify.Assumed.add?`)
+        else if fixed.isAppOf `CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent then some #[]
         else none
     | pre => match pre.getAppFn.constName? with
       | some `CertiLean.CompCert.V318.Concrete.Runtime.countedBigArguments => some #[big]
@@ -1721,6 +1728,21 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
           some #["HeapImage.WellFormed entry", "ImageUnshared entry []"]
       | some `CertiLean.Runtime.SourceReps => some #["SourceReps caller arguments"]
       | _ => none
+  -- The premises of the premise `pre` on the state, the arguments and the forwarded values of the
+  -- claim of a wrapper (`ClosureWrapperRootsUnder`, `AccumulatorWrapperRootsUnder`): none under
+  -- the stated assumption or the forwarded spines (`ClosureWrapperRootsRefines.assumed`).
+  let forwardedPremises? (pre : Expr) : Option (Array String) :=
+    match pre.consumeMData with
+    | .lam _ _ (.lam _ _ (.lam _ _ body _) _) _ =>
+        let body := body.consumeMData
+        if body.isAppOfArity ``Or 2 && body.appFn!.appArg!.consumeMData.isAppOf
+            `CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent then some #[]
+        else none
+    | _ => none
+  let wrapperRootsScope := " The forwarded values selected by the loop are owned roots. " ++
+    "The run starts in a heap reached by closure and constructor placements."
+  let accumulatorRootsScope := " The forwarded arguments and retained caller values must be " ++
+    "roots of a heap reached by closure and constructor placements."
   let head := body.getAppFn.constName?.getD Name.anonymous
   -- `ParametersShaped entry` of the shape context at `index`, and `ParametersClaimed entry` of
   -- the claim context at 5, unless the context is empty (`emptyContext`) and the binder of `head`
@@ -1791,6 +1813,9 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
               else some #["ParametersShaped entry"]
           | some `CertiLean.Simulation.Concrete.Heap.ParametersRepresent => some represent
           | some `CertiLean.Simulation.Concrete.Heap.ParametersOfTypes => some ofTypes
+          -- the claim under the stated assumption (`Tactic.Certify.Assumed.add?`), which
+          -- `assumptions` lists
+          | some `CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent => some #[]
           | _ => none
       | some pre =>
           match pre.getAppFn.constName? with
@@ -1922,6 +1947,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.CompCert.V318.Concrete.Runtime.CountedTypedModuleCallRefines =>
       atArg 1 (represent ++ counts)
   | `CertiLean.CompCert.V318.Concrete.Runtime.TableTypedModuleCallRefines => atArg 1 ofTypes
+  | `CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsModuleCallRefines => atArg 1 #[]
   | `CertiLean.CompCert.V318.Concrete.Runtime.CountedTableTypedCallRefines
   | `CertiLean.CompCert.V318.Concrete.Runtime.CountedTableTypedModuleCallRefines =>
       atArg 1 (ofTypes ++ counts)
@@ -1948,14 +1974,14 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCountedRefines =>
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "CountsReady entry"],
         s!"{runtimeText runtime} from callers whose arguments are ArgumentsReady and whose memory \
-          is CountsReady at the headroom: uncounted objects and single-threaded constructors \
+          is CountsReady at the headroom: saturated objects and single-threaded constructors \
           only, one thread", none⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.TaggedArgumentsCountedRefines =>
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "ConstructorsTagged entry",
           "ObjectTagDiscriminant arguments", "CountsReady entry"],
         s!"{runtimeText runtime} from callers whose arguments are ArgumentsReady constructor \
           values in a ConstructorsTagged entry frame and whose memory is CountsReady at the \
-          headroom: uncounted objects and single-threaded constructors only, one thread", none⟩
+          headroom: saturated objects and single-threaded constructors only, one thread", none⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.StaticsCountedRefines =>
       atArg 1 (tables ++ #["CountedArgumentsReady entry", "Persistent statics entry",
         "CountsReady entry"])
@@ -1973,14 +1999,14 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
           runtimeText runtime ++ staticReachedScope, some .static⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCountedStaticReachedAt =>
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry"],
-        s!"{runtimeText runtime} from callers whose arguments are ArgumentsReady: uncounted \
+        s!"{runtimeText runtime} from callers whose arguments are ArgumentsReady: saturated \
           objects and single-threaded constructors only, one thread" ++ staticReachedScope,
         some .static⟩
   | `CertiLean.CompCert.V318.Concrete.Runtime.TaggedArgumentsCountedStaticReachedAt =>
       arguments[1]?.map fun runtime => ⟨#["ArgumentsReady entry", "ConstructorsTagged entry",
           "ObjectTagDiscriminant arguments"],
         s!"{runtimeText runtime} from callers whose arguments are ArgumentsReady constructor \
-          values in a ConstructorsTagged entry frame: uncounted objects and single-threaded \
+          values in a ConstructorsTagged entry frame: saturated objects and single-threaded \
           constructors only, one thread" ++ staticReachedScope, some .static⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureCountedRefinesWith =>
       atArg 1 #["CountsReady entry", "EmbeddedClosureHeapRelation caller"]
@@ -2032,15 +2058,20 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       arguments[1]?.map fun runtime => ⟨#[], runtimeText runtime ++ closureRootsScope, some .layout⟩
   | `CertiLean.EndToEnd.ClosureWrapperRootsRefines =>
       arguments[2]?.map fun runtime => ⟨#["ParametersSpines on forwarded arguments"],
-        runtimeText runtime ++ " The forwarded values selected by the loop are owned roots. " ++
-          "The run starts in a heap reached by closure and constructor placements.", none⟩
+        runtimeText runtime ++ wrapperRootsScope, none⟩
+  | `CertiLean.EndToEnd.ClosureWrapperRootsUnder => do
+      let premises ← forwardedPremises? (← arguments[12]?)
+      arguments[2]?.map fun runtime => ⟨premises, runtimeText runtime ++ wrapperRootsScope, none⟩
   | `CertiLean.EndToEnd.AccumulatorWrapperRootsRefines =>
       arguments[2]?.map fun runtime => ⟨#["ParametersSpines on forwarded arguments"],
-        runtimeText runtime ++ " The forwarded arguments and retained caller values must be " ++
-          "roots of a heap reached by closure and constructor placements.", none⟩
+        runtimeText runtime ++ accumulatorRootsScope, none⟩
+  | `CertiLean.EndToEnd.AccumulatorWrapperRootsUnder => do
+      let premises ← forwardedPremises? (← arguments[11]?)
+      arguments[2]?.map fun runtime => ⟨premises, runtimeText runtime ++ accumulatorRootsScope,
+        none⟩
   | `CertiLean.EndToEnd.AccumulatorWrapperRefines =>
       arguments[2]?.map fun runtime => ⟨#["ArgumentsReady on forwarded and retained values",
-        "CountsFit for the increments of one iteration", "ParametersSpines on forwarded arguments"],
+        "CountsFit at the room of the loop claim", "ParametersSpines on forwarded arguments"],
         runtimeText runtime ++ " The loop returns an owned constructor. The caller may inspect " ++
           "its tag and retain a field under the joint ownership and count conditions.", none⟩
   | `CertiLean.EndToEnd.ScalarWrapperRefines =>
@@ -2405,52 +2436,62 @@ such as `f.certified.owned_big` with no reached claim to itself. The claim from 
 of the program at an entry with scalar parameters, `refines_reached_initial`, is a corollary of
 `refines_reached` at one memory; the report lists it beside the reached claim
 (`claimReachedInitial?`), never in its place. With `generated? = some names`, the names of the
-theorems the certification generated (`generatedNames`), `refines_reached` is taken only when it
+theorems the certification added (`addedTheorems`), `refines_reached` is taken only when it
 is among them, never by its name alone: a constant of such a name that certify did not generate
-is not the claim of the function. -/
+is not the claim of the function. In place of the claim `m` so selected, the claim `m_assumed`
+named after it, under the same conditions: `m` under the assumption that the arguments represent
+Lean values of the parameter types in place of its premise on them
+(`Tactic.Certify.Assumed.add?`), which gives `m` again. -/
 def claimTheorem (env : Environment) (refines : Name) (generated? : Option (Array Name) := none) :
     Name :=
+  let found (name : Name) := match generated? with
+    | some generated => generated.contains name
+    | none => env.contains name
   let reached := refines.appendAfter "_reached"
-  let found := match generated? with
-    | some generated => generated.contains reached
-    | none => env.contains reached
-  if found then reached else refines
+  let selected := if found reached then reached else refines
+  let assumed := selected.appendAfter "_assumed"
+  if found assumed then assumed else selected
 
-/-- The names of the theorems that the certification of the function `f` generated, from the
-names of its checked steps (`Certified.kernelHeartbeats`, relative to `f.certified`), for
-`claimTheorem`. -/
-def generatedNames (f : Name) (kernelHeartbeats : Array (String × Nat)) : Array Name :=
-  kernelHeartbeats.map fun (step, _) => f ++ `certified ++ step.toName
+/-- The stated assumptions (`@[certilean_assumption]`, `Assumption.assumptionsIn`) of the
+statements of the theorems `claims`, each once, in the order of `claims`: the claims that a verdict
+lists and the theorems that its certification added (`addedTheorems`), so that an assumption
+of a claim other than the principal one is reported too. A name without a constant has none. -/
+def claimAssumptions (env : Environment) (claims : List Name) : Array Name :=
+  let types := claims.eraseDups.filterMap fun n => (env.find? n).map (·.type)
+  types.foldl (fun found type => (CertiLean.Assumption.assumptionsIn env type).foldl
+    (fun found n => if found.contains n then found else found.push n) found) #[]
+
+/-- The names of the theorems that one certification added to the certifying environment, read
+off the environments `before` and `after` it: every theorem of `after` that `before` lacks, other
+than the constants of the module that it copied (`copied`). Its claims, the facts and the claims of
+the nested certificates and initializers that it proves (`NestedCells.certifyCell`) and the
+grafted claims of a second decision are among them, whatever the step that added them; for
+`claimTheorem` and `claimAssumptions`. -/
+def addedTheorems (before after : Environment) (copied : NameSet := {}) : Array Name :=
+  after.constants.map₂.foldl (init := #[]) fun added name info =>
+    match info with
+    | .thmInfo _ => if before.contains name || copied.contains name then added else added.push name
+    | _ => added
 
 /-- The named premises among the leading hypotheses of the statement `type`, which the head of its
-conclusion does not state: `ApplicationsReturnConstructors`, and the two premises of the claim of
-a wrapper around an accumulator loop (`CaseWrapperRefines.accumulator`), `ApplicationsKeepCounts`
-(closure applications keep the counts in range) and `SelfTailCallsFrom (HeapCountsFit <room>)` for
-`Closing.SelfTailCallsFrom … (Closing.HeapCountsFit room)` (every run of the loop makes its calls
-from heaps whose counts have the room `room`), with `room` when the room is a numeral. -/
+conclusion does not state: `ApplicationsReturnConstructors` (closure applications return
+constructors). -/
 def namedRunPremises (type : Expr) : Array String := Id.run do
   let mut premises := #[]
   let mut rest := type.consumeMData
   while true do
     let .forallE _ domain body _ := rest | break
     let domain := domain.consumeMData
-    if domain.isAppOf ``CertiLean.CompCert.V318.Concrete.Runtime.ApplicationsKeepCounts then
-      premises := premises.push "ApplicationsKeepCounts"
     -- A branch on the object returned by an application needs a constructor
     -- result. Report the premise only when the checked statement contains it.
     if domain.isAppOf ``CertiLean.CompCert.V318.Concrete.Runtime.ApplicationsReturnConstructors then
       premises := premises.push "ApplicationsReturnConstructors"
-    if domain.isAppOf ``CertiLean.EndToEnd.Closing.SelfTailCallsFrom then
-      let room := domain.getAppArgs.back?.bind fun fits =>
-        if fits.consumeMData.isAppOfArity ``CertiLean.EndToEnd.Closing.HeapCountsFit 1 then
-          fits.consumeMData.appArg!.consumeMData.nat?
-        else none
-      premises := premises.push
-        s!"SelfTailCallsFrom (HeapCountsFit {(room.map toString).getD "room"})"
     rest := body.consumeMData
   return premises
 
-/-- Read the premise report, runtime scope and reached-memory restrictions from one statement. -/
+/-- Read the premise report, runtime scope and reached-memory restrictions from one statement
+(`claimForm?`, `treesForm?` for a claim from argument trees and `returnsForm?` for a return
+claim). -/
 def claimReportWithReached (env : Environment) (selected : Name) :
     (Option (Array String) × String) × Option ReachedMemories :=
   match env.find? selected with
@@ -2459,14 +2500,24 @@ def claimReportWithReached (env : Environment) (selected : Name) :
       match claimForm? env info.type with
       | some form => ((some (form.premises ++ namedRunPremises info.type), form.scope),
           form.reached?)
-      | none => ((none, s!"unclassified statement \
-          {(info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName?).getD
-            Name.anonymous}"), none)
+      | none => match (treesForm? info.type).orElse fun _ => returnsForm? env info.type with
+        | some (premises, scope) => ((some (premises ++ namedRunPremises info.type), scope), none)
+        | none => ((none, s!"unclassified statement \
+            {(info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName?).getD
+              Name.anonymous}"), none)
 
 /-- Read the premises and runtime scope of the selected theorem from the same statement.
 An absent theorem or an unclassified head has no premise report, not a report of no premises. -/
 def claimReport (env : Environment) (selected : Name) : Option (Array String) × String :=
   (claimReportWithReached env selected).1
+
+/-- The premises of each of the claims `claims` (its role in the report and its theorem), each read
+off its own statement (`claimReport`): none for a theorem that certify does not classify, not a
+report of no premises. The report lists them for the claims of a verdict whose premises
+`Entry.premises` does not give. -/
+def listedPremises (env : Environment) (claims : List (String × Name)) :
+    Array (String × Name × Option (Array String)) :=
+  claims.eraseDups.toArray.map fun (role, claim) => (role, claim, (claimReport env claim).1)
 
 /-- The premises of the claim of the certified function whose refinement theorem is `refines`, in
 `env`, the environment where certify proved it (`claimForm?` of `claimTheorem` at the generated
@@ -2499,7 +2550,7 @@ named after the reached claim `refines_reached` (`EndToEnd.ScalarEntry` of
 `EndToEnd.CountedReachedInitialRuns`, `ShapedReached.addInitial?`), with the premises and the
 scope of its statement (`claimForm?`), when there is one and certify classifies it; none
 otherwise. With `generated? = some names` it is taken only when it is among the names of the
-theorems the certification generated (`generatedNames`). It is reported beside the claim of
+theorems the certification added (`addedTheorems`). It is reported beside the claim of
 `claimTheorem` (from every reached memory, with its premises at any other memory), whose
 corollary at the initial memory it is. -/
 def claimReachedInitial? (env : Environment) (refines : Name)

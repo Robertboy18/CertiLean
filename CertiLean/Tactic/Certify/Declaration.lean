@@ -9,6 +9,7 @@ import CertiLean.Tactic.Certify.ObjectIndexRoute
 import CertiLean.Tactic.Certify.GroundVerdict
 import CertiLean.Tactic.Certify.ClosureForward
 import CertiLean.Tactic.Certify.RetainedHelper
+import CertiLean.Tactic.Certify.Heartbeats
 
 /-!
 # The certification of one declaration and the names of its certificates
@@ -16,8 +17,8 @@ import CertiLean.Tactic.Certify.RetainedHelper
 `certifyDeclaration f` decides whether the C code Lean's emitter produces for the declaration `f`
 of the current module is certified, adding the theorems that certify it: it records `f` (R,
 `recordDeclaration`), checks the bridge (B, `bridgeRecorded`) and decides the recording with
-`certifyRecorded`. `certifyRecorded` runs `certifyRecordedCosting`, which runs the decision
-`certifyRecordedCostingWith` (`Tactic.Certify.Verdict`, the phases K to A) with the shaped route
+`certifyRecorded`. `certifyRecorded` runs `certifyRecordedCostingWithMembers`, which runs the decision
+`certifyRecordedCostingWithRoots` (`Tactic.Certify.Verdict`, the phases K to A) with the shaped route
 and, when that route takes the body and does not certify it, again without it; when
 `optionParameter f` holds, first at the object-tag route and then under `Config.lp64`. A simple
 ground declaration goes to the ground route first (`groundVerdict?`).
@@ -36,8 +37,8 @@ open CertiLean.EndToEnd
 open CertiLean.Tactic
 
 /--
-`certifyRecordedCostingWith true`: when a candidate of the shaped route is not certified by it
-(`taken` is set and the attempt fails), `certifyRecordedCostingWith false` decides `f` in the
+`certifyRecordedCostingWithRoots true`: when a candidate of the shaped route is not certified by it
+(`taken` is set and the attempt fails), `certifyRecordedCostingWithRoots false` decides `f` in the
 environment and with the costs before the attempt, so that the reason of its rejection is the
 one without the shaped route. When the line route takes a body after a failed call route
 (`callsFailure` is set), a rejection or an error (other than an interrupt) is the call route's
@@ -54,7 +55,8 @@ first one. A body that reads through its once cell a closed term whose body is a
 literal, which the routes evaluate under the inline-closure header (`intInitSeen` is set), is
 decided again from the start without that flag when that decision rejects it or runs out of
 heartbeats, in the environment and with the costs before it and without counting the heartbeats
-of the first decision; the verdict is then the one of that second decision. Such a body that
+of the first decision (counting them under `certified.sharedHeartbeats`, `skipHeartbeats`); the
+verdict is then the one of that second decision. Such a body that
 the first decision certifies with a claim at a reached memory (`refines_reached`), or with a
 cold claim (`refines_cold`) and no claim from the initial memory of the once route, and without
 the claim from the cells stored (`refines_initial_cells`, which the initializers of nested cells
@@ -74,11 +76,15 @@ kind are the second's (a claim about `ns.again.*` where the two differ). When th
 rejects the body, the graft fails or the audit rejects a grafted claim (other than by an
 interrupt), the verdict is the first one as it is, in the first environment and with the first
 costs.
+
+At the pass `last?` (`Verdict.Last`) of `certifyRecordedWithMembers` the routes take that pass, and
+the decision marks the passes in `seen?` (each with its test), which a pass does not set.
 -/
 def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (f : Name)
     (recording : Recording) (counts : List (Option Nat)) (optionParameter : Bool)
     (closeResidual? : Option (MVarId → TermElabM Bool) := none)
-    (noTotal? : Option String := none) (memberRoots : List Name := []) :
+    (noTotal? : Option String := none) (memberRoots : List Name := [])
+    (last? : Option Verdict.Last := none) (seen? : Option Verdict.Last.Seen := none) :
     DecisionM Certified := do
   let env ← getEnv
   let before ← spent.get
@@ -99,7 +105,7 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
         (tryCatchThe Exception
           (certifyRecordedCostingWithRoots shaped taken casesLast callsFailure runCases runCasesSeen spent
             f recording counts optionParameter closeResidual? noTotal? (some contractSeen)
-            contractModule memberRoots intInit (some intInitSeen))
+            contractModule memberRoots intInit (some intInitSeen) last? seen?)
           fun error => do
             let some rejection ← callsFailure.get | throw error
             if error.isInterrupt || error.isRuntime then throw error
@@ -189,8 +195,8 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
     -- An interrupt is the error of the whole decision; any other error of the second decision
     -- keeps the first verdict.
     let againTry : TermElabM (Option (Except Rejection Certified)) :=
-      tryCatchRuntimeEx (some <$> withTheReader Core.Context (fun context => { context with
-        initHeartbeats := context.initHeartbeats + skipped }) (decision false).run)
+      tryCatchRuntimeEx (some <$> withTheReader Core.Context (skipHeartbeats skipped)
+        (decision false).run)
         fun error => do
           if error.isInterrupt then throw error
           pure none
@@ -207,8 +213,7 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
         setEnv firstEnv
         -- A failure of the graft or of the audit of its axioms (other than an interrupt), or a
         -- rejection of the audit, keeps the first verdict.
-        if let some axioms ← withTheReader Core.Context (fun context =>
-            { context with initHeartbeats := context.initHeartbeats + skipped })
+        if let some axioms ← withTheReader Core.Context (skipHeartbeats skipped)
             (graftAudited secondEnv env ns claims) then
           spent.set firstSpent
           let axioms := certified.axioms ++ axioms.filter (!certified.axioms.contains ·)
@@ -229,17 +234,7 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
   setEnv env
   spent.set before
   let skipped := (← IO.getNumHeartbeats) - start
-  ExceptT.mk <| withTheReader Core.Context (fun context => { context with
-    initHeartbeats := context.initHeartbeats + skipped }) (decision false).run
-
-/-- The original entry point, with no explicitly requested members. -/
-def certifyRecordedCosting (spent : IO.Ref (Nat × Array StepCost)) (f : Name)
-    (recording : Recording) (counts : List (Option Nat)) (optionParameter : Bool)
-    (closeResidual? : Option (MVarId → TermElabM Bool) := none)
-    (noTotal? : Option String := none) :
-    DecisionM Certified :=
-  certifyRecordedCostingWithMembers spent f recording counts optionParameter closeResidual? noTotal?
-    []
+  ExceptT.mk <| withTheReader Core.Context (skipHeartbeats skipped) (decision false).run
 
 /--
 The principal claims that state the run of the C function from the arguments of the parameters of
@@ -365,32 +360,67 @@ def voidParameterCheck (f : Name) (recording : Recording) (certified : Certified
     parameter at a void one, does not take; only {nonvoidClaims} state the run from the arguments \
     of the parameters that are not void"
 
+/-- What `certifyRecordedWithMembers` decides: the decision before the last passes and, when it
+rejects the body, the passes (`whole`); that decision alone, marking the passes in `seen` (`old`);
+or the passes alone that `seen` marks (`passes`). -/
+inductive Verdict.Last.Stage where
+  | whole
+  | old (seen : Verdict.Last.Seen)
+  | passes (seen : Verdict.Last.Seen)
+
 /--
-`certifyRecordedCosting`, with the nodes of the impure LCNF body and the
+`certifyRecordedCostingWithMembers`, with the nodes of the impure LCNF body and the
 costs of the steps in the result, or in the rejection when `f` is not
 certified. When `optionParameter` holds and the object-tag route does not take
 the body (the rejection in S starts with `objectTagRejection`), the other
-routes decide under `Config.lp64` (`certifyRecordedCosting` with
+routes decide under `Config.lp64` (`certifyRecordedCostingWithMembers` with
 `optionParameter` false) in the environment before the first attempt; the
 reason of a rejection of theirs in S ends with the reason of the object-tag
 route. A declaration with a void parameter is certified only by a claim of
 `nonvoidClaims` (`voidParameterCheck`). The verdict of the ground route on a simple ground
 declaration (`groundVerdict?`) comes first; when the route does not certify it, a rejection in S
 ends with the reason of the route.
+
+That is the decision before the last passes (`Verdict.Last`), which marks the passes it would
+take in `seen` (each with its test). At the stage `.whole`, a body that it rejects is decided again
+at each pass that it marked with a test that holds (the test is evaluated only then), in their
+order: the shaped candidate at `fieldMembers` (`Shaped.candidate?`), the contract module route at
+the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry, and the contract route at the reads
+of the `Array` table at header rows, those conversions and a body that the array route leaves to
+the residual. A pass is the decision of the routes above (with the retry under `Config.lp64`,
+without the ground, forwarding and constructor-index routes, which do not depend on it) at that
+pass, which marks nothing, in the environment before the first decision and without counting the
+heartbeats since its start (counting them under `certified.sharedHeartbeats`); the verdict is the one of the first pass that certifies the body, and
+when none does (a rejection or an error other than an interrupt), the rejection is the first one.
+At `.old seen` it is the decision before the passes alone, marking them in `seen`; at `.passes seen`
+it is the passes alone that `seen` marks. A caller with a fallback after the decision runs `.old`,
+its fallbacks, and `.passes` only when they rejected the body: certify for every function it
+decides, those of its report and the auxiliaries of `--blockers`, after the rerun of
+`generateVerdict` with the module's proof of the residual and, for a function of its report, the
+linked retry (`decideLast`), and `certified_decide` after its replay (`checkedTotals`). The callers
+at `.whole`, the `certilean` command, `Imported.certifyImported` and the diagnostics of
+`calleeVerdicts`, have no fallback after the decision. So for every caller a function that the
+decision before the passes, with the fallbacks of its caller, certifies keeps that verdict, and
+those routes run with the heartbeats they have without the passes: the passes run only after all of
+them rejected it.
 -/
 def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List (Option Nat))
     (optionParameter : Bool) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
-    (noTotal? : Option String := none) (memberRoots : List Name := []) :
+    (noTotal? : Option String := none) (memberRoots : List Name := [])
+    (stage : Verdict.Last.Stage := .whole) :
     DecisionM Certified := do
   let original ← getEnv
-  let ground ← if memberRoots.isEmpty then groundVerdict? f recording else pure none
-  if let some (.ok certified) := ground then return certified
-  -- The other routes; a rejection of theirs in S ends with the reason of the ground route.
-  let routes : DecisionM Certified := do
+  let start ← IO.getNumHeartbeats
+  let seen : Verdict.Last.Seen ← match stage with
+    | .whole => IO.mkRef []
+    | .old seen | .passes seen => pure seen
+  -- The other routes, at the pass `last?`.
+  let routes (last? : Option Verdict.Last) : DecisionM Certified := do
     let attempt (object : Bool) : DecisionM Certified := do
       let spent ← IO.mkRef (0, #[])
       tryCatchThe Rejection
-        (certifyRecordedCostingWithMembers spent f recording counts object closeResidual? noTotal? memberRoots)
+        (certifyRecordedCostingWithMembers spent f recording counts object closeResidual? noTotal?
+          memberRoots last? (if last?.isNone then some seen else none))
         fun rejection => do
           let (nodes, costs) ← spent.get
           throwThe Rejection { rejection with nodes, costs := rejection.costs ++ costs }
@@ -407,39 +437,64 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
           throwThe Rejection { other with reason := s!"{other.reason}\n  {rejection.reason}" }
         throwThe Rejection other
     voidParameterCheck f recording certified
-  let previous : DecisionM Certified := do
-    let some (.error reason) := ground | routes
-    tryCatchThe Rejection routes fun rejection => do
-      if rejection.phase == "S (selection)" then
-        throwThe Rejection { rejection with reason := s!"{rejection.reason}; {reason}" }
-      throwThe Rejection rejection
-  unless memberRoots.isEmpty do return ← previous
-  -- Keep stronger results when available. Only retry an unresolved call into
-  -- a recorded loop, and leave explicit residual tactics in control.
-  let previous := tryCatchThe Rejection previous fun rejection => do
-    unless closeResidual?.isNone && rejection.phase == "G (residual)" do
-      throwThe Rejection rejection
-    let some (target, nodes) := Forward.candidate? f recording | throwThe Rejection rejection
-    let .ok e := evaluate Config.lp64InlineClosure recording | throwThe Rejection rejection
-    setEnv original
-    voidParameterCheck f recording (← Forward.build f target e nodes)
-  let spec := specName original f
-  unless ctorIdxImplementation? original spec == some f do return ← previous
-  let boxed := hasBoxedIndexBody recording f
-  unless boxed || (byteEnumeration? original spec.getPrefix).isSome do return ← previous
-  tryCatchThe Rejection previous fun rejection => do
-    if rejection.phase == "A (audit)" then throwThe Rejection rejection
-    setEnv original
-    tryCatchThe Rejection (if boxed then objectIndexRoute spec f else byteIndexRoute spec f) fun error => do
+  let old : DecisionM Certified := do
+    let ground ← if memberRoots.isEmpty then groundVerdict? f recording else pure none
+    if let some (.ok certified) := ground then return certified
+    -- The other routes; a rejection of theirs in S ends with the reason of the ground route.
+    let previous : DecisionM Certified := do
+      let some (.error reason) := ground | routes none
+      tryCatchThe Rejection (routes none) fun rejection => do
+        if rejection.phase == "S (selection)" then
+          throwThe Rejection { rejection with reason := s!"{rejection.reason}; {reason}" }
+        throwThe Rejection rejection
+    unless memberRoots.isEmpty do return ← previous
+    -- Keep stronger results when available. Only retry an unresolved call into
+    -- a recorded loop, and leave explicit residual tactics in control.
+    let previous := tryCatchThe Rejection previous fun rejection => do
+      unless closeResidual?.isNone && rejection.phase == "G (residual)" do
+        throwThe Rejection rejection
+      let some (target, nodes) := Forward.candidate? f recording | throwThe Rejection rejection
+      let .ok e := evaluate Config.lp64InlineClosure recording | throwThe Rejection rejection
       setEnv original
-      throwThe Rejection { error with reason := s!"{error.reason}\n  Other routes: {rejection.reason}" }
+      voidParameterCheck f recording (← Forward.build f target e nodes)
+    let spec := specName original f
+    unless ctorIdxImplementation? original spec == some f do return ← previous
+    let boxed := hasBoxedIndexBody recording f
+    unless boxed || (byteEnumeration? original spec.getPrefix).isSome do return ← previous
+    tryCatchThe Rejection previous fun rejection => do
+      if rejection.phase == "A (audit)" then throwThe Rejection rejection
+      setEnv original
+      tryCatchThe Rejection (if boxed then objectIndexRoute spec f else byteIndexRoute spec f)
+        fun error => do
+          setEnv original
+          throwThe Rejection { error with reason := s!"{error.reason}\n  Other routes: {rejection.reason}" }
+  -- The passes that `seen` marks with a test that holds; `rejection` when none certifies `f`.
+  let passes (rejection : Rejection) : DecisionM Certified := do
+    let failed ← getEnv
+    for last in ([.fieldMembers, .registry, .arrays] : List Verdict.Last) do
+      unless (← seen.get).any fun (pass, applies) => pass == last && applies () do continue
+      setEnv original
+      let skipped := (← IO.getNumHeartbeats) - start
+      let pass : TermElabM (Option (Except Rejection Certified)) :=
+        tryCatchRuntimeEx (some <$> (withTheReader Core.Context (skipHeartbeats skipped)
+            (routes (some last)).run)) fun error => do
+          if error.isInterrupt then throw error
+          pure none
+      if let some (.ok certified) ← pass then return certified
+    setEnv failed
+    throwThe Rejection rejection
+  match stage with
+  | .whole => tryCatchThe Rejection old passes
+  | .old _ => old
+  | .passes _ => passes { phase := "S (selection)", reason := s!"no last pass certifies {f}" }
 
 /-- The original entry point, with no explicitly requested members. -/
 def certifyRecorded (f : Name) (recording : Recording) (counts : List (Option Nat))
     (optionParameter : Bool) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
-    (noTotal? : Option String := none) :
+    (noTotal? : Option String := none) (stage : Verdict.Last.Stage := .whole) :
     DecisionM Certified := do
   let result ← certifyRecordedWithMembers f recording counts optionParameter closeResidual? noTotal? []
+    stage
   if result.fragment == "objectIndex" && noTotal?.isNone then
     return ← objectIndexTotal (specName (← getEnv) f) result
   return result
@@ -452,7 +507,8 @@ it adds them; `sections`, `sections_render`, `params`, `declaration`,
 after its source claim `n` as `n_reached` (`refines_reached`, `typed_reached`,
 `refines_initial_closed_reached`, `refines_initial_nested_reached`), and those from the initial
 memory as `n_reached_initial` (`refines_reached_initial`, `typed_reached_initial`) and from
-argument trees as `refines_trees` or `typed_layout`, only in some cases. Every name
+argument trees as `refines_trees` or `typed_layout`, and the reported claim `m` under the
+assumption on the arguments as `m_assumed` (`Assumed.sources`), only in some cases. Every name
 of the list is reserved: certify rejects a function one of whose names exists already. The call
 route (`certifyCalls`) also adds `callee.g.input` and `callee.g.computes` for each callee `g` of
 `f`, and the
@@ -469,7 +525,8 @@ def certificateSuffixes : List Name :=
     `refines_published_tagged, `refines_published_array, `refines_packed,
     `refines_initial_nested_reached, `refines_reached_initial, `typed_reached_initial,
     `initializers, `initializers_eq, `byteIndex, `byteIndexBody, `byteIndexRuns, `byteIndexEncoding,
-    `objectIndex, `objectIndexLayout, `objectIndexClosure, `objectIndexCallRun, `runtime, `returnsValue]
+    `objectIndex, `objectIndexLayout, `objectIndexClosure, `objectIndexCallRun, `runtime,
+    `returnsValue] ++ Assumed.sources.map (·.appendAfter "_assumed")
 
 /--
 The function `f` when `name`, without a private prefix, is named like a constant that
@@ -522,9 +579,11 @@ def certificateSuffix (ns name : Name) : Name :=
     .anonymous
 
 /-- Record and bridge the declaration once. The returned action runs the general
-routes on that recording, so closed decisions can choose the order of proof search. -/
+routes on that recording at a stage of the last passes (`certifyRecordedWithMembers`), so closed
+decisions can choose the order of proof search. -/
 def prepareDeclaration (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
-    (memberSpecs : List Name := []) : DecisionM (Name × Recording × DecisionM Certified) := do
+    (memberSpecs : List Name := []) :
+    DecisionM (Name × Recording × (Verdict.Last.Stage → DecisionM Certified)) := do
   let env ← getEnv
   unless memberSpecs.isEmpty do
     for spec in (f :: memberSpecs).eraseDups do
@@ -561,10 +620,10 @@ def prepareDeclaration (f : Name) (closeResidual? : Option (MVarId → TermElabM
   -- B
   bridgeRecorded recordName recording
   let bridgeCost ← StepCost.since start "bridge" []
-  return (recordName, recording, do
+  return (recordName, recording, fun stage => do
     let certified ← tryCatchThe Rejection
       (certifyRecordedWithMembers f recording (← constructorCounts f) (← optionParameter f) closeResidual?
-        (← noTotalReason? (specName env f)) memberRoots)
+        (← noTotalReason? (specName env f)) memberRoots stage)
       fun rejection => throwThe Rejection
         { rejection with costs := #[recordCost, bridgeCost] ++ rejection.costs }
     return { certified with costs := #[recordCost, bridgeCost] ++ certified.costs })
@@ -581,7 +640,7 @@ def certifyDeclarationWithMembers (f : Name) (closeResidual? : Option (MVarId �
     DecisionM Certified := do
   let (name, recording, certify) ← prepareDeclaration f closeResidual? memberSpecs
   liftM (afterBridge name recording)
-  certify
+  certify .whole
 
 /-- The original entry point, with no explicitly requested members. -/
 def certifyDeclaration (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none) :

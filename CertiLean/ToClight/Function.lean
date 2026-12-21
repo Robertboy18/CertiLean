@@ -158,11 +158,6 @@ def strictBodies (items : List Surface.ExternalItem) : List EmitC.UIntHeaderClig
 def scalarBodies (items : List Surface.ExternalItem) : List EmitC.UIntHeaderClight.Definition :=
   headerBodies items ++ strictBodies items
 
-/-- At a unit that selects no strict Boolean operator, `scalarBodies` is `headerBodies`. -/
-theorem scalarBodies_of_strictBodies_nil {items : List Surface.ExternalItem}
-    (noStrict : strictBodies items = []) : scalarBodies items = headerBodies items := by
-  simp [scalarBodies, noStrict]
-
 /-- Whether `lowerTranslationUnit` adds `lean_nat_abs` (`lean.h` lines 2213-2220, which `lean.h`
 defines `static inline`; the C function of `Int.natAbs`), the `lean_int_to_nat` that it calls
 (lines 2204-2211, also `static inline`) and the external `lean_big_int_to_nat` (line 2203) that
@@ -1261,7 +1256,7 @@ attribute [-instance] String.instLinearOrderPackage
 
 /--
 Whether `items` declares the function of `declaration` again with the same declaration. Lean
-4.35's EmitC prints one declaration for each Lean declaration that the module uses, and two
+4.37's EmitC prints one declaration for each Lean declaration that the module uses, and two
 Lean declarations may name one C function (`Array.mkEmpty` and `Array.emptyWithCapacity` are
 both `lean_mk_empty_array_with_capacity`); C makes the declarations of one name with external
 linkage one function (C11 6.2.2:2), as `clightgen` does.

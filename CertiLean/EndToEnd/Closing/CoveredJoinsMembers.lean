@@ -29,12 +29,11 @@ import CertiLean.Simulation.Concrete.Body.CoveredCallAt
   `CoveredJoinsPresentEntryRefines` and `CoveredScalarJoinsPresentEntryRefines`, at the arguments of
   the parameters that are not void; the `At` claims above are their corollaries when the
   parameters are not void.
-* `Closing.Input.MembersReadyAt`, `Closing.Input.MembersReady` and
-  `Closing.Input.coveredMembersModule`: the premises of the claims other than the check of the body
-  (`MembersReady` adds `nonvoid` to `MembersReadyAt`), and from them the covered module of the input
-  and its members and the call check of the call table, which the claims take.
-  `Closing.Input.coveredMembersModuleAt` gives them from the premises one by one, without `unboxed`
-  and `nonvoid`.
+* `Closing.Input.MembersReadyAt` and `Closing.Input.MembersReady`: the premises of the claims
+  other than the check of the body (`MembersReady` adds `nonvoid` to `MembersReadyAt`).
+  `Closing.Input.coveredMembersModuleAt` gives from the premises one by one, without `unboxed` and
+  `nonvoid`, the covered module of the input and its members and the call check of the call table,
+  which the claims take.
 -/
 
 namespace CertiLean.EndToEnd
@@ -195,33 +194,6 @@ theorem coveredMembersModuleAt (input : Input) (inline : input.inlineClosure = t
     BodyModule.coveredCallsCheckedAt covers covered.declaration_eq
       (fun name signature some_eq => (onlyMembers name signature some_eq).2)
   exact ⟨signatures, covered.cons input.declaration fresh, calls⟩
-
-/--
-**The module of an input in front of the members it calls is covered, with the call check of its
-call table.** At the premises `facts` (`MembersReady`) of an input and the members `members`: some
-signatures cover the module of the input's and the members' declarations, and the call check
-`BodyModule.coveredCallAt` of the call table at the emitter context and the function of the input
-is `CoveredCallsChecked` at the joined callee of the input and those signatures
-(`CoveredModule.exists_of_header`, `CoveredModule.cons`, `BodyModule.coveredCallsCheckedAt`).
--/
-theorem coveredMembersModule (input : Input) (inline : input.inlineClosure = true)
-    {members : List Input} (facts : input.MembersReady inline members) :
-    ∃ signatures : Name → Option (CountedSignature input.programCertificate
-        (input.headerProgram inline) (input.headerRuntime inline)),
-      CoveredModule Program.GeneratedMainInlineHeader.identifiers.projection
-          (Source.Model.prims.withPartialApply
-            (GlobalInfo.ofDecls (input.declaration :: members.map Input.declaration)))
-          (input.declaration :: members.map Input.declaration) signatures ∧
-        CoveredCallsChecked
-          (facts.ready.joinedCallee (input.headerProgram inline)
-            (input.headerRuntime inline)).directContext
-          (facts.ready.joinedCallee (input.headerProgram inline)
-            (input.headerRuntime inline)).lowered.function signatures
-          (facts.module.coveredCallAt facts.callProfile (members.map Input.declaration)
-            input.directContext input.function facts.costs) := by
-  obtain ⟨⟨callProfile, module, costs, callees, ready, -, notExtern, nodup, distinct⟩, -⟩ := facts
-  exact input.coveredMembersModuleAt inline callProfile module costs callees ready notExtern nodup
-    distinct
 
 /--
 **A body whose object `cases` arms may declare reset blocks and that calls the members of its

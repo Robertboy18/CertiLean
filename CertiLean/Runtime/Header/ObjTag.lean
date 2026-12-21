@@ -14,7 +14,8 @@ The runtime-header slice used by the object-tag proof, in the Clight that CompCe
 produces: the `Identifiers` it refers to, the internal helpers `lean_unbox` and
 `lean_ptr_tag`, the adapted external `lean_is_scalar` declaration, `lean_obj_tag` with
 its temporaries, and the object-header composite. `ProgramInputCertificate`
-certifies that the assembled program contains exactly these definitions.
+certifies that the assembled program contains these four definitions, in exactly these forms, and
+the composite.
 
 For executions, `ScalarHelperExecutions` and `HeapHelperExecutions` describe the helper
 calls reachable from the scalar and heap branches, and `TaggedScalarOperatorExecution`
@@ -30,21 +31,29 @@ open CertiLean.CompCert.V318
 
 open CertiLean.EmitC
 
+/-- The 64-bit model value of the tagged word `2 * payload + 1`
+(`RuntimeRefinement.taggedObjectWord`) modulo 2^64: the pointer value of the boxed scalar
+`payload`. -/
 def taggedScalarObjectValue
     (model : ClightSemantics.Model)
     (payload : Nat) : model.Value :=
   model.longValue
     (UInt64.ofNat (RuntimeRefinement.taggedObjectWord payload))
 
+/-- The 32-bit model value 1, the result of `lean_is_scalar` on a tagged scalar. -/
 def taggedScalarTrueValue
     (model : ClightSemantics.Model) : model.Value :=
   model.intValue (UInt32.ofNat 1)
 
+/-- The 64-bit model value of `payload` modulo 2^64, the result of `lean_unbox` on the tagged
+scalar `payload`. -/
 def taggedScalarPayloadValue
     (model : ClightSemantics.Model)
     (payload : Nat) : model.Value :=
   model.longValue (UInt64.ofNat payload)
 
+/-- The 32-bit model value of `payload` modulo 2^32, the `unsigned` result of `lean_obj_tag` on the
+tagged scalar `payload`. -/
 def taggedScalarResultValue
     (model : ClightSemantics.Model)
     (payload : Nat) : model.Value :=
@@ -54,6 +63,8 @@ def taggedScalarResultValue
 def isScalarFundef (ids : Identifiers) : Clight.Fundef :=
   AdaptedHeader.isScalarFundef ids.objectPointerType
 
+/-- The four function definitions of the object-tag slice, in order: the adapted external
+`lean_is_scalar` and the internal `lean_unbox`, `lean_ptr_tag` and `lean_obj_tag`. -/
 def definitions (ids : Identifiers) :
     List (Clight.Ident × Clight.GlobDef) := [
   (ids.isScalar, .function (isScalarFundef ids)),
@@ -87,11 +98,13 @@ structure ProgramInputCertificate
       .function (.internal (objectTagFunction ids))) ∈
         program.definitions
 
+/-- `lean_unbox` has the function type `unsigned long (lean_object *)` (`uint64Type`). -/
 theorem unboxFunction_type (ids : Identifiers) :
     ClightSemantics.functionType (unboxFunction ids) =
       ids.unaryFunctionType uint64Type := by
   rfl
 
+/-- `lean_ptr_tag` has the function type `uint8_t (lean_object *)`. -/
 theorem pointerTagFunction_type (ids : Identifiers) :
     ClightSemantics.functionType (pointerTagFunction ids) =
       ids.unaryFunctionType uint8Type := by
@@ -328,6 +341,8 @@ structure UnboxBodyExecution
   freeLocals :
     model.freeLocals (model.blocksOfLocals locals) memory memory
 
+/-- Under the facts of an `UnboxBodyExecution`, the returned expression `(size_t)(o) >> 1` of
+`lean_unbox` evaluates to `shiftedValue` in the entry environments. -/
 theorem UnboxBodyExecution.evaluation
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -346,6 +361,9 @@ theorem UnboxBodyExecution.evaluation
   · exact .constInt
   · exact execution.shift
 
+/-- Package an `UnboxBodyExecution` as the one value return
+`Clight1.InternalExecution.UnaryReturnExecution` of `lean_unbox`, with the same memory at entry, in
+the body and after freeing the locals. -/
 def UnboxBodyExecution.toUnaryReturn
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -365,6 +383,10 @@ def UnboxBodyExecution.toUnaryReturn
   returnCast := execution.returnCast
   freeLocals := execution.freeLocals
 
+/-- On the tagged scalar `payload`, the operator facts `operators`, an entry of `lean_unbox` that
+binds `o` to `taggedScalarObjectValue model payload` without changing memory, and a free of its
+locals that leaves memory unchanged give an `UnboxBodyExecution` with result
+`taggedScalarPayloadValue model payload`. -/
 def TaggedScalarOperatorExecution.unboxBody
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -434,6 +456,8 @@ structure PointerTagBodyExecution
   freeLocals :
     model.freeLocals (model.blocksOfLocals locals) memory memory
 
+/-- Under the facts of a `PointerTagBodyExecution`, the returned expression `o->m_tag` of
+`lean_ptr_tag` evaluates to `loadedValue` in the entry environments. -/
 theorem PointerTagBodyExecution.evaluation
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -474,6 +498,9 @@ theorem PointerTagBodyExecution.evaluation
         execution.fieldOffset
   exact .lvalue fieldLValue execution.fieldLoad
 
+/-- Package a `PointerTagBodyExecution` as the one value return
+`Clight1.InternalExecution.UnaryReturnExecution` of `lean_ptr_tag`, with the same memory at entry,
+in the body and after freeing the locals. -/
 def PointerTagBodyExecution.toUnaryReturn
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}

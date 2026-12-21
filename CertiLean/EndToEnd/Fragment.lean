@@ -226,6 +226,8 @@ def literalTyped (declaration : LetDecl .impure) : Bool :=
       | none => true
   | _ => true
 
+/-- The type of a literal `let` that passes `literalTyped` is ready for its literal
+(`LiteralTypeReady`). -/
 theorem literalTypeReady_of_literalTyped {declaration : LetDecl .impure} {literal : LitValue}
     (value : declaration.value = .lit literal) (typed : literalTyped declaration = true) :
     LiteralTypeReady declaration.type literal := by
@@ -304,6 +306,7 @@ def ctorCheck (info : CtorInfo) : Bool :=
     RuntimeLimits.lean64.wordBytes * info.usize + info.ssize <
       RuntimeLimits.lean64.maxCtorScalarBytes)
 
+/-- A constructor that passes `ctorCheck` is `CtorReady` for `RuntimeLimits.lean64`. -/
 theorem ctorReady_of_ctorCheck {info : CtorInfo} (checked : ctorCheck info = true) :
     CtorReady RuntimeLimits.lean64 info := by
   have ready := of_decide_eq_true checked
@@ -329,6 +332,7 @@ def casesCheck (globals : GlobalInfo) (cases : Cases .impure) : Bool :=
     (decide (defaultCount cases.alts = 1) ||
       (caseTags globals cases.alts).all fun tag => (explicitTags cases.alts).contains tag)
 
+/-- A `cases` block that passes `casesCheck globals` meets `CasesReady globals`. -/
 theorem casesReady_of_casesCheck {globals : GlobalInfo} {cases : Cases .impure}
     (checked : casesCheck globals cases = true) : CasesReady globals cases := by
   simp only [casesCheck, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at checked
@@ -361,6 +365,8 @@ theorem argumentsCheck_eq (bound : List FVarId) (arguments : Array (Arg .impure)
         | .fvar fvarId => bound.contains fvarId := by
   rw [argumentsCheck, Utf8.FVarId.bytesBEq_eq]
 
+/-- An argument list that passes `argumentsCheck bound` is `ArgsReady` in every scope that has
+every variable of `bound`. -/
 theorem argsReady_of_argumentsCheck {scope : Scope} {bound : List FVarId}
     (variables : ∀ fvarId ∈ bound, scope.variables fvarId) {arguments : Array (Arg .impure)}
     (checked : argumentsCheck bound arguments = true) : ArgsReady scope arguments :=
@@ -402,12 +408,14 @@ theorem valueBound_eq (bound : List FVarId) (value : LetValue .impure) :
 mutual
 
 /--
-Whether, starting from the bound variables `bound`, every `let` of a body binds
-a variable not bound before, has the type of its literal and reads only bound
-variables (`valueBound`), every `inc` increments a bound variable, every `cases`
-block inspects a bound variable and meets the tag conditions in `globals`
-(`casesCheck`), every constructor of an alternative is within the limits
-`RuntimeLimits.lean64`, and every returned variable is bound.
+Whether, starting from the bound variables `bound`, a body is made of `return`,
+`let`, `inc` and `cases` only (any other code fails), every `let` of it binds
+a variable not bound before, has the type of its literal when it binds a
+fixed-width scalar literal (`literalTyped`; natural and string literals are not
+checked) and reads only bound variables (`valueBound`), every `inc` increments a
+bound variable, every `cases` block inspects a bound variable and meets the tag
+conditions in `globals` (`casesCheck`), every constructor of an alternative is
+within the limits `RuntimeLimits.lean64`, and every returned variable is bound.
 -/
 def lexicalCheck (globals : GlobalInfo) : List FVarId → Code .impure → Bool
   | bound, .return fvarId => bound.contains fvarId
@@ -447,6 +455,8 @@ def lexicalCheckAlternative (globals : GlobalInfo) (bound : List FVarId) :
 
 end
 
+/-- Every member of an alternative list that passes `lexicalCheckAlternativeList` passes
+`lexicalCheckAlternative`. -/
 theorem lexicalCheckAlternativeList_of_mem {globals : GlobalInfo} {bound : List FVarId} :
     ∀ {alternatives : List (Alt .impure)},
       lexicalCheckAlternativeList globals bound alternatives = true →
@@ -893,6 +903,8 @@ def casesCheckBody (root : Code .impure) (cases : Cases .impure) : Bool :=
       (caseTags (bodyGlobals root) cases.alts).all fun tag =>
         (explicitTags cases.alts).contains tag)
 
+/-- A `cases` block that passes `casesCheckBody root` passes `casesCheck (bodyGlobals root
+functionArity)`, for every `functionArity`. -/
 theorem casesCheck_of_casesCheckBody {root : Code .impure} {cases : Cases .impure}
     {functionArity : Name → Option Nat} (checked : casesCheckBody root cases = true) :
     casesCheck (bodyGlobals root functionArity) cases = true := by

@@ -34,6 +34,13 @@ namespace CertiLean.EmitC.Pipeline
 
 open CertiLean.CompCert.V318
 
+/--
+Evidence that `output` contains the transparent rendering of the function section `resolved` and that
+this section lowers to Clight: the runtime and Clight contexts have the same target, the section passes
+`FunctionSectionReadiness`, `resolved.emit runtime` returns the Surface-C unit `unit`, which passes the
+partial-application callable check, `output = before ++ unit.render ++ after`, and
+`ToClight.lowerTranslationUnit clightContext unit` returns `lowered`. It contains no emitter run.
+-/
 structure FunctionSectionCertificate
     (resolved : Resolve.FunctionSection)
     (runtime : Resolve.RuntimeBoundary)
@@ -58,6 +65,11 @@ structure FunctionSectionCertificate
     ToClight.lowerTranslationUnit clightContext unit =
       .ok lowered
 
+/--
+`output` contains the function section of `resolved`: `resolved.emit runtime` returns some Surface-C
+unit whose rendering occurs in `output` between two strings, and that unit lowers to Clight under
+`clightContext`.
+-/
 def ContainsLoweredFunctionSection
     (resolved : Resolve.FunctionSection)
     (runtime : Resolve.RuntimeBoundary)
@@ -77,6 +89,7 @@ variable {resolved : Resolve.FunctionSection} {runtime : Resolve.RuntimeBoundary
 
 include certificate
 
+/-- A function-section certificate proves `ContainsLoweredFunctionSection` for the same inputs and output. -/
 theorem FunctionSectionCertificate.sound :
     ContainsLoweredFunctionSection
       resolved runtime clightContext output := by
@@ -231,6 +244,10 @@ theorem FunctionSectionCertificate.codeReturnTypesReady
       code :=
   certificate.readiness.codeReturnTypesReady declarationMember value
 
+/--
+The text constructor `functionSectionFull?` on the internalized declarations of `resolved` returns the
+rendering of the certificate's emitted unit.
+-/
 theorem FunctionSectionCertificate.text_eq :
     ConstructorCorrespondence.functionSectionFull?
         (resolved.context runtime)
@@ -283,6 +300,10 @@ theorem FunctionSectionCertificate.emittedLoweredFunction_mem
         declarationMember emitted)
       certificate.lower_eq
 
+/--
+`output` is the certificate's `before`, then the text returned by `functionSectionFull?` on the
+internalized declarations of `resolved`, then `after`.
+-/
 theorem FunctionSectionCertificate.output_contains_text :
     ∃ text,
       ConstructorCorrespondence.functionSectionFull?
@@ -297,6 +318,11 @@ theorem FunctionSectionCertificate.output_contains_text :
 
 end Certificate
 
+/--
+Build a `FunctionSectionCertificate` for caller-supplied `before` and `after` strings. Returns `none`
+when the targets differ, a readiness check fails, the emitter or the Clight lowering fails, or
+`output` is not `before ++ unit.render ++ after`.
+-/
 def validateFunctionSection
     (resolved : Resolve.FunctionSection)
     (runtime : Resolve.RuntimeBoundary)
@@ -431,8 +457,9 @@ def Public.ResolvedEmitCForDeclsRun.toEmitterBridge
 /--
 The checked generated-C file envelope around an exact resolved function
 section. The header lists the imports of `resolved.environment`;
-`initializationAndMain` is precisely the remaining text emitted by module
-initialization and the optional executable entry point.
+`initializationAndMain` is the text between the function section and the
+file footer. This structure does not check that text against the
+initialization renderer; `GeneratedCTranslationUnitCertificate` does.
 -/
 structure FileEnvelopeCertificate
     (moduleName : Lean.Name)
@@ -490,6 +517,11 @@ def FunctionSectionCertificate.certifyFileEnvelope
   else
     none
 
+/--
+Under a file-envelope certificate, `output` is the file header for the imports of
+`resolved.environment`, the rendered function-section unit, `initializationAndMain`, and the file
+footer, in that order.
+-/
 theorem FileEnvelopeCertificate.output_eq
     {moduleName : Lean.Name}
     {declarationNames : Array Lean.Name}
@@ -522,6 +554,10 @@ theorem FileEnvelopeCertificate.output_eq
       rw [certificate.header_eq, certificate.footer_eq]
       simp only [String.append_assoc]
 
+/--
+Under a file-envelope certificate, `functionSectionFull?` returns some text, and `output` is the file
+header, that text, `initializationAndMain`, and the file footer, in that order.
+-/
 theorem FileEnvelopeCertificate.output_contains_text
     {moduleName : Lean.Name}
     {declarationNames : Array Lean.Name}
@@ -637,6 +673,10 @@ def validateGeneratedCTranslationUnit
     functionSection.certifyFileEnvelope moduleName declarationNames
   envelope.certifyGeneratedCTranslationUnit
 
+/--
+Under a generated-C certificate, `output` is the file header, the rendered function-section unit, the
+checked `initializationText`, and the file footer, in that order.
+-/
 theorem GeneratedCTranslationUnitCertificate.output_eq
     {moduleName : Lean.Name}
     {declarationNames : Array Lean.Name}
@@ -670,6 +710,11 @@ theorem GeneratedCTranslationUnitCertificate.output_eq
           Envelope.fileFooterText := by
       rw [certificate.envelope_initialization_eq]
 
+/--
+Under a generated-C certificate, `functionSectionFull?` returns some text `functionText`,
+`initializationAndMainText` returns some text `initializationText`, and `output` is the file header,
+`functionText`, `initializationText`, and the file footer, in that order.
+-/
 theorem GeneratedCTranslationUnitCertificate.output_contains_text
     {moduleName : Lean.Name}
     {declarationNames : Array Lean.Name}
@@ -705,9 +750,10 @@ theorem GeneratedCTranslationUnitCertificate.output_contains_text
       certificate.output_eq⟩
 
 /--
-The recursive function-section constructor, pure initialization/entry-point
-renderer, and checked Clight lowering of the function section hold together
-for one generated C file.
+A generated-C certificate gives three facts together: the initialization and
+entry-point renderer returns `initializationText`, the emitted function-section
+unit lowers to the certificate's Clight unit, and `output` is the file header,
+the rendered unit, `initializationText`, and the file footer, in that order.
 -/
 theorem GeneratedCTranslationUnitCertificate.sound
     {moduleName : Lean.Name}
@@ -768,6 +814,7 @@ structure Trace where
   initializationAndMain : String
   footer : String
 
+/-- The output of a stage trace: header, function section, initialization and `main`, and footer, concatenated. -/
 def Trace.render (trace : Trace) : String :=
   trace.header ++
     trace.functionSection ++
@@ -930,6 +977,10 @@ def certify
   else
     none
 
+/--
+Under a verified stage trace, `output` is the file header, the rendered function-section unit, the
+traced initialization and `main` text, and the file footer, in that order.
+-/
 theorem VerifiedStageTrace.output_eq_append
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -1061,8 +1112,9 @@ theorem VerifiedStageTrace.sound
     trace.toGeneratedCTranslationUnitCertificate.sound⟩
 
 /--
-The exact remaining universal output-refinement goal for a successful pinned
-public-emitter run.
+Some verified stage trace for `runtime` and `clightContext` has `run` as its
+public-emitter run. Proving this for every successful run is the open
+universal output-refinement goal.
 -/
 def HasVerifiedStageTrace
     {moduleName : Name}
@@ -1080,6 +1132,11 @@ def HasVerifiedStageTrace
         runtime clightContext,
     trace.run = run
 
+/--
+If `run` has a verified stage trace, then `resolved.emit runtime` returns some unit, the initialization
+renderer returns some text, the unit lowers to Clight, and `output` is the file header, the rendered
+unit, that text, and the file footer, in that order.
+-/
 theorem HasVerifiedStageTrace.sound
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -1163,6 +1220,10 @@ def ofGeneratedCTranslationUnitCertificate
   output_eq := certificate.output_eq
 }
 
+/--
+A generated-C certificate and a public-emitter run for the same output give `HasVerifiedStageTrace`
+for that run, through `ofGeneratedCTranslationUnitCertificate`.
+-/
 theorem Pipeline.GeneratedCTranslationUnitCertificate.hasVerifiedStageTrace
     {moduleName : Name}
     {declarationNames : Array Name}

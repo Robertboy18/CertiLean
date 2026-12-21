@@ -30,6 +30,7 @@ namespace CertiLean.Runtime
 open Lean
 open Lean.Compiler.LCNF
 
+/-- The native byte order of the target: little-endian or big-endian. -/
 inductive ByteOrder where
   | little
   | big
@@ -100,20 +101,28 @@ def Scalar.storedBytesLE? : Scalar → Option (List UInt8)
         (bits >>> 24).toUInt8
       ]
 
+/-- The bytes of `scalar` in the scalar region of a constructor under `byteOrder`: the
+little-endian bytes `storedBytesLE?`, reversed for big-endian, and `none` for `USize`. -/
 def Scalar.storedBytes? (byteOrder : ByteOrder)
     (scalar : Scalar) : Option (List UInt8) :=
   match byteOrder with
   | .little => scalar.storedBytesLE?
   | .big => scalar.storedBytesLE?.map List.reverse
 
+/-- `scalar` has the impure LCNF type `type`. -/
 def Scalar.MatchesType (scalar : Scalar) (type : Expr) : Prop :=
   scalar.impureType = type
 
+/-- `values` with the elements from position `offset` on overwritten by `replacement`: the first
+`offset` elements, then `replacement`, then the elements from position
+`offset + replacement.length` on. -/
 def replaceRange
     (values : List α) (offset : Nat) (replacement : List α) : List α :=
   values.take offset ++ replacement ++
     values.drop (offset + replacement.length)
 
+/-- An in-bounds `replaceRange` (`offset + replacement.length ≤ values.length`) keeps the length of
+`values`. -/
 theorem List.length_replaceRange
     (values replacement : List α) (offset : Nat)
     (hbound : offset + replacement.length ≤ values.length) :
@@ -123,6 +132,8 @@ theorem List.length_replaceRange
     List.length_drop]
   omega
 
+/-- After an in-bounds `replaceRange` (`offset + replacement.length ≤ values.length`), the
+`replacement.length` elements from position `offset` are `replacement`. -/
 theorem List.read_replaceRange
     (values replacement : List α) (offset : Nat)
     (hbound : offset + replacement.length ≤ values.length) :
@@ -132,6 +143,9 @@ theorem List.read_replaceRange
   have hoffset : offset ≤ values.length := by omega
   simp [replaceRange, List.length_take_of_le hoffset]
 
+/-- For a constructor object, overwrite its scalar bytes from position `offset` with `bytes`
+(`replaceRange`); the header and the object and `USize` fields are unchanged, and any other object
+is returned as is. -/
 def HeapObject.withScalarBytes
     (object : HeapObject) (offset : Nat) (bytes : List UInt8) : HeapObject :=
   match object.payload with
@@ -142,6 +156,8 @@ def HeapObject.withScalarBytes
             (replaceRange scalarBytes offset bytes) }
   | _ => object
 
+/-- Overwriting the scalar bytes of a valid constructor object stays valid under `limits` when
+`offset + bytes.length` is at most the length of its scalar region. -/
 theorem HeapObject.withScalarBytes_valid
     (object : HeapObject) (offset : Nat) (bytes : List UInt8)
     (hobject : object.Valid limits)
@@ -198,6 +214,7 @@ inductive ScalarSet (byteOrder : ByteOrder) :
         (state.replaceObject address <|
           object.withScalarBytes offset bytes)
 
+/-- A scalar projection leaves the state unchanged. -/
 theorem ScalarProjection.preservesState
     (hprojection :
       ScalarProjection byteOrder wordIndex offset resultType object
@@ -206,6 +223,7 @@ theorem ScalarProjection.preservesState
   cases hprojection
   rfl
 
+/-- A scalar write keeps a state well formed under `limits`. -/
 theorem ScalarSet.preserves_wellFormed
     (hset :
       ScalarSet byteOrder object wordIndex offset value type state state')

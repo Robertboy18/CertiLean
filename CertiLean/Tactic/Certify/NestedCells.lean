@@ -451,7 +451,7 @@ def add (hooks : Module.Hooks) (context : Module.Context) (recording : Recording
     unless (← whnfD kept[6]!).isAppOf ``List.nil do return none
     let some (cells, scale) ← nestedClosure? recording context.evaluation reads | return none
     return some (kept, cells, scale)
-  let some (some (kept, cells, scale)) ← ContractCells.bounded context.f reading (scale := 2)
+  let some (some (kept, cells, scale)) ← ContractCells.bounded context.f reading (whole := true)
     | return #[]
   let (leaves, nested) := cells.partition (·.reads.isEmpty)
   let attempt : TermElabM Nat := do
@@ -547,7 +547,7 @@ def addOnce (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
     let some (cells, scale) ← nestedClosure? recording context.evaluation reads | return none
     return some ((function, declaration, code), cells, scale)
   let some (some ((function, declaration, code), cells, scale)) ←
-      ContractCells.bounded context.f reading (scale := 2)
+      ContractCells.bounded context.f reading (whole := true)
     | return #[]
   let (leaves, nested) := cells.partition (·.reads.isEmpty)
   let attempt : TermElabM Nat := do

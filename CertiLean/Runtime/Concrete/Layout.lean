@@ -22,7 +22,7 @@ environment of the LP64 object composites gives them the layouts
 /-!
 ## Pinned LP64 Lean object offsets
 
-These are the byte offsets used by Lean 4.35.0's `lean_object` and
+These are the byte offsets used by Lean 4.37.0's `lean_object` and
 `lean_ctor_object` layouts. They are kept in one low-level module so the
 general heap relation and the generated-main specialization use
 the same arithmetic.
@@ -70,7 +70,7 @@ end CertiLean.EmitC.ObjectHeaderIdentifiers
 /-!
 ## Concrete layouts of generated runtime composites
 
-This module connects the exact reconstructed Lean 4.35.0 runtime composites
+This module connects the exact reconstructed Lean 4.37.0 runtime composites
 to the executable CompCert 3.18 layout mirror. The equalities here expose the
 sizes and alignments used by generated field accesses, pointer arithmetic, and
 by-copy operations.
@@ -109,16 +109,25 @@ def ctorLayout (ids : Identifiers) : Composite where
   alignment := 8
   rank := 1
 
+/-- The composite environment whose one entry is `lean_object` (`ids.objectComposite`), at
+`ids.objectLayout`. -/
 def objectEnvironment (ids : Identifiers) : CompositeEnvironment :=
   CompositeEnvironment.set CompositeEnvironment.empty
     ids.objectComposite ids.objectLayout
 
+/-- In the empty environment, `compositeOfDefinition` gives `lean_object` the layout
+`ids.objectLayout`. -/
 theorem objectComposite_layout (ids : Identifiers) :
     compositeOfDefinition CompositeEnvironment.empty
         ids.composite =
       .ok ids.objectLayout := by
   rfl
 
+/--
+When the identifiers of `lean_ctor_object` and `lean_object` differ, `compositeOfDefinition` in
+`objectEnvironment ids` gives `lean_ctor_object` the layout `ctorLayout ids`: 8 bytes, aligned to 8,
+rank 1.
+-/
 theorem ctorComposite_layout
     (ids : Identifiers)
     (hdistinct : ids.ctorComposite ≠ ids.objectComposite) :

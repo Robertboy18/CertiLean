@@ -43,8 +43,8 @@ and memory:
   payloads are functional (`ClightSemantics.ExternalsFunctional`) when `base` has no transition
   for them, for example `Runtime.Interface.empty`.
 
-`lean_inc_ref_huge_n` (`lean.h:691`) is not an external of the generated program: `lean_inc_ref_n`
-calls it for an amount above `LEAN_RC_INC_MAX` (`lean.h:699-702`), and the `heapIncN` rule covers
+`lean_inc_ref_huge_n` (`lean.h:711`) is not an external of the generated program: `lean_inc_ref_n`
+calls it for an amount above `LEAN_RC_INC_MAX` (`lean.h:719-722`), and the `heapIncN` rule covers
 that case through `RcModel.incRefN`, which takes `RcModel.incRefHugeN` there. The other external
 calls of the generated runtime (`lean_alloc_ctor`, `lean_ctor_set`, `lean_is_scalar`) are functional
 by `GeneratedRuntime.externalsFunctional` (`Data/GeneratedRuntime.lean`).
@@ -610,7 +610,7 @@ theorem KnownDrops.functional {block : Block} {index count : Nat}
       exact ih rest'
 
 /-- The memory effect of `lean_dec_ref_known(o, n)` on the object at `block`, the two branches of
-`lean.h:848-858` of Lean 4.35: `lean_dec_ref` when the count is not 1, else the field loop
+`lean.h:876-886` of Lean 4.37: `lean_dec_ref` when the count is not 1, else the field loop
 (`KnownDrops`) and `lean_free_object` (`ConstructorFree`). -/
 def KnownEffect (memory : Memory.State) (block : Block) (objects : UInt32)
     (finalMemory : Memory.State) : Prop :=

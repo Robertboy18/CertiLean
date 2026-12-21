@@ -13,8 +13,8 @@ import CertiLean.Runtime.Concrete.CtorData
 
 `lean_alloc_ctor` leaves the `size_t` and scalar area of a fresh constructor
 undefined, except that it zeroes the last 8-byte word of a block whose size is
-not a multiple of 8 (lean.h 4.35, `lean_alloc_ctor_memory` under
-`LEAN_MIMALLOC`, which the 4.35 `config.h` defines; `Data/ScalarAlloc.lean`
+not a multiple of 8 (lean.h 4.37, `lean_alloc_ctor_memory` under
+`LEAN_MIMALLOC`, which the 4.37 `config.h` defines; `Data/ScalarAlloc.lean`
 uses this); the setter calls the emitter places after the allocation fill it.
 This module relates that area and says how the setters fill it:
 

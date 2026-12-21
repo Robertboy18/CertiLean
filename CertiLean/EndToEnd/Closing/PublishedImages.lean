@@ -9,6 +9,18 @@ import CertiLean.Tactic.Certify.ArrayPersistent.Cold
 import CertiLean.Simulation.Concrete.Heap.CoveredImage
 import CertiLean.Source.Claim.ImageList
 
+/-! # Publishing constructor images in once cells
+
+`HeapImage.markClosed` and `HeapImage.markStart` place a well-formed constructor image above a
+memory, relate its root and give a persistence walk over it. `PublishedImages` states that for any
+well-formed image and root, the slot store, the mark walk and the two cell stores give a memory
+where the cell is warm and a postcondition holds. `OnceImageRuns` takes `OnceRunsAt` as the
+postcondition and `OnceImageReturns` the return of a nullary reader. `OnceImageRuns.of_checked`
+proves the first from an object type, `cellsDefinedCheck` and a `OnceCallRefines` claim for every
+typed value, and `OnceImageRuns.getter` derives the second for a nullary body recognized by
+`readsStored`. No initializer is shown to compute the image.
+-/
+
 namespace CertiLean.EndToEnd
 open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime

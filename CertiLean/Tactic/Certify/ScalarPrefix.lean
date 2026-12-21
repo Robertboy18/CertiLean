@@ -17,7 +17,7 @@ getters of the header, which the program of that header has.
 
 * `prefixRead`: whether the spine of a body starts with join declarations and `let`s, one of them
   a scalar or `usize` field read; `JoinData.candidate` at `prefixRead` gives the candidates, which
-  `Verdict.routeFlags` evaluates at the inline-closure header (`joinDataHeader`), where
+  `Verdict.routeFlagsWithRoots` evaluates at the inline-closure header (`joinDataHeader`), where
   `selectBody` with `joinData` takes such a body when `Closing.scalarPrefixBodyCheck` accepts it;
 * `claimName`, `bodyE`, `claim` and `claimDoc`: for a body with such a prefix (`reads`), the name
   of the closing theorem, the body facts `Closing.Input.ScalarPrefixBody.of_check` of the kernel's

@@ -9,7 +9,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # Tests for the tied contract route of `Int.ofNat`
 
-The C of a function that calls `Int.ofNat` calls `lean_nat_to_int` (lean.h:1879-1889): on a
+The C of a function that calls `Int.ofNat` calls `lean_nat_to_int` (lean.h:1977-1987): on a
 tagged natural at most `LEAN_MAX_SMALL_INT` it returns the argument, on a larger tagged natural the
 fresh MPZ object of the runtime function `lean_big_size_t_to_int`, and on an MPZ natural the
 argument. The lowering defines its Clight1 body and declares `lean_big_size_t_to_int`

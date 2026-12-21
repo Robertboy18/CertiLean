@@ -10,25 +10,29 @@ import CertiLean.Runtime.Header.Basic
 /-!
 # The exclusive saturating case of `lean_apply_n`
 
-`lean_apply_n(f, a_1, …, a_n)` (`1 ≤ n ≤ closureMaxArgs`) of the Lean 4.35 runtime
+`lean_apply_n(f, a_1, …, a_n)` (`1 ≤ n ≤ closureMaxArgs`) of the Lean 4.37 runtime
 (`src/runtime/apply.cpp`, in `libleanrt.a`, generated for every `n` from one template) on a
 closure `f` with `m_arity = k + n` and `m_num_fixed = k` (the saturating case) has two calling
-conventions, separated by `LEAN_CLOSURE_MAX_ARGS = 16` (`lean.h:31`;
+conventions, separated by `LEAN_CLOSURE_MAX_ARGS = 16` (`lean.h:48`;
 `RuntimeHeaderClight.closureMaxArgs` of `Runtime/Header/Basic.lean`, written `closureMaxArgs`
 below, the number of fixed-arity `lean_apply_N` entry points of the header; the limit
 `Lean.closureMaxArgs` of the code generator, above which a boxed function takes
-`lean_object** _args`, `EmitC.lean:949`, is the same number, read from the runtime by an opaque
+`lean_object** _args`, `EmitC.lean:951`, is the same number, read from the runtime by an opaque
 function):
 
 * `k + n ≤ 16`: it calls `m_fun(m_objs[0], …, m_objs[k - 1], a_1, …, a_n)` and returns its
-  result. If `f`
-  is exclusive (`m_rc = 1`), the call runs in the memory as it is, passing the ownership of the
-  fixed arguments to the callee, and after the callee returns `lean_free_object(f)` frees the
-  closure block. If `f` is shared, it increments every fixed argument before the call and runs
-  `lean_dec_ref(f)` after it.
-* `k + n > 16`, exclusive or shared: it copies the fixed arguments, incrementing each heap one,
-  and then `a_1, …, a_n` into an array on its stack, calls `m_fun` with the address of that array
-  and runs `lean_dec_ref(f)` after it. This module does not specify that case.
+  result. If `f` is exclusive (`m_rc = 1`), it reads `m_fun` and the fixed arguments, frees the
+  closure block with `lean_free_object(f)` and then makes the call, passing the ownership of the
+  fixed arguments to the callee. If `f` is shared, it increments every fixed argument, reads them
+  and `m_fun`, runs `lean_dec_ref(f)` and then makes the call.
+* `k + n > 16`: it copies `a_1, …, a_n` and the fixed arguments into an array on its stack,
+  incrementing each heap fixed argument if `f` is shared, frees the closure block (exclusive) or
+  runs `lean_dec_ref(f)` (shared), and then calls `m_fun` with the address of that array. This
+  module does not specify that case.
+
+This module follows the order of Lean 4.35's `lean_apply_n`, which made the exclusive direct call
+in the memory as it is and freed the closure block with `lean_free_object(f)` after the callee
+returned; Lean 4.37 frees the block, or runs `lean_dec_ref(f)`, before the call.
 
 The callee is a function of the Clight program, and a CompCert external call cannot call back
 into the program, so this behaviour is not an external-call rule of a runtime layer. This module
@@ -39,9 +43,9 @@ derives both from `ClosureBlockRelation`, at every `n`:
 * `ApplyExclusiveCall`: the callee and its arguments in the exclusive saturating case of arity
   at most `closureMaxArgs`, for the nonempty applied arguments `applied` (`n = applied.length`,
   `1 ≤ n`, as `EmitC` emits `lean_apply_n` only on a nonempty argument list);
-* `ApplyOneExclusiveRelease`: the free of the closure block after the callee returns, CompCert's
-  `free` (`Memory.State.mallocFree`, `extcall_free_sem`): it reads the size word at byte `-8` and
-  frees the block from byte `-8`;
+* `ApplyOneExclusiveRelease`: the free of the closure block after the callee returns (Lean 4.35's
+  order), CompCert's `free` (`Memory.State.mallocFree`, `extcall_free_sem`): it reads the size
+  word at byte `-8` and frees the block from byte `-8`;
 * `ClosureBlockRelation.exists_closureArgumentLoads`: the loads of a related block return targets
   that represent the fixed arguments;
 * `ClosureBlockRelation.exists_applyExclusiveCall`: a related block of arity
@@ -52,11 +56,6 @@ derives both from `ClosureBlockRelation`, at every `n`:
   agrees on the block with a memory in which the block is related;
 * `ApplyOneExclusiveRelease.agreesAt_of_ne`, `ApplyOneExclusiveRelease.nextBlock_eq`: every other
   block and the frontier are unchanged by the free.
-
-A conformance check runs the real `lean_apply_n` against these clauses for every `n` from 1 to
-16 on saturating closures of arity `n` to 20, checks that `LEAN_CLOSURE_MAX_ARGS` is
-`closureMaxArgs`, and shows the array convention, which `ApplyExclusiveCall` excludes, for
-arities 17 to 20. The gcc build covers every `n`; the CompCert build covers `n = 1` only.
 -/
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -79,10 +78,10 @@ for `n ≥ 1`), and the arity `fixedCount + applied.length` is at most
 `closureMaxArgs` (above it `lean_apply_n` passes an argument array instead, a case this relation
 excludes); `closure` points to the start of a block with `m_rc = 1`,
 `m_arity = fixedCount + applied.length` and `m_num_fixed = fixedCount`; `callee` is `m_fun`; and
-`arguments` are `m_objs[0..fixedCount)` followed by `applied`. In this case `lean_apply_n` calls
-`callee` on `arguments` in `memory` itself, then frees the closure block
-(`ApplyOneExclusiveRelease`) and returns what the callee returned. `lean_apply_1(closure, a)` is
-the case `applied = [a]`.
+`arguments` are `m_objs[0..fixedCount)` followed by `applied`. In this case Lean 4.35's
+`lean_apply_n` calls `callee` on `arguments` in `memory` itself, then frees the closure block
+(`ApplyOneExclusiveRelease`) and returns what the callee returned; Lean 4.37's frees the block
+after these loads and before the call. `lean_apply_1(closure, a)` is the case `applied = [a]`.
 -/
 def ApplyExclusiveCall (memory : Memory.State) (closure : Value) (applied : List Value)
     (callee : Value) (arguments : List Value) (fixedCount : Nat) : Prop :=
@@ -102,7 +101,7 @@ def ApplyExclusiveCall (memory : Memory.State) (closure : Value) (applied : List
 `ApplyOneExclusiveRelease closure returnMemory exitMemory`: after the callee of the exclusive
 saturating case of `lean_apply_n` (every `n`) returns in `returnMemory`, `lean_free_object(closure)`
 frees the closure block with CompCert's `free` (`Memory.State.mallocFree`, `extcall_free_sem`),
-giving `exitMemory`.
+giving `exitMemory`. This is Lean 4.35's order; Lean 4.37 frees the block before the call.
 -/
 def ApplyOneExclusiveRelease (closure : Value) (returnMemory exitMemory : Memory.State) : Prop :=
   ∃ block, closure = .pointer block Offset.zero ∧ returnMemory.mallocFree block = some exitMemory

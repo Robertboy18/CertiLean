@@ -9,13 +9,13 @@ import CertiLean.Runtime.Concrete.Alloc
 /-!
 # Closure objects in CompCert memory
 
-The memory effect of `lean_alloc_closure` (`lean.h:957-966`, Lean 4.35, `LEAN_MIMALLOC`) on the
-LP64 layout of `lean_closure_object` (`lean.h:233-239`): `m_rc` at offset 0, the carrier of
+The memory effect of `lean_alloc_closure` (`lean.h:985-994`, Lean 4.37, `LEAN_MIMALLOC`) on the
+LP64 layout of `lean_closure_object` (`lean.h:251-257`): `m_rc` at offset 0, the carrier of
 `m_cs_sz`, `m_other` and `m_tag` at offset 4, `m_fun` at 8, `m_arity` at 16, `m_num_fixed` at 18
 and `m_objs[i]` at `24 + 8 * i`.
 
 `lean_alloc_closure(fun, arity, num_fixed)` calls the exported `lean_alloc_object(24 + 8 *
-num_fixed)`, which in the 4.35 `libleanrt.a` is `mi_malloc` followed by `m_cs_sz = 0` (an object
+num_fixed)`, which in the 4.37 `libleanrt.a` is `mi_malloc` followed by `m_cs_sz = 0` (an object
 that is not small), then `lean_set_st_header(o, LeanClosure, 0)` (`m_rc = 1`, `m_tag = 245`,
 `m_other = 0`) and the three field stores. The fixed-argument slots stay uninitialized. The
 allocator is modeled by CompCert's own `malloc` (`Memory.State.malloc`, CompCert 3.18
@@ -38,19 +38,19 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 
-/-- The offset of `m_objs[index]` in a `lean_closure_object` (`lean.h:238`) on LP64. -/
+/-- The offset of `m_objs[index]` in a `lean_closure_object` (`lean.h:256`) on LP64. -/
 def closureArgumentOffset (index : Nat) : Int :=
   Int.ofNat (24 + 8 * index)
 
 /--
 The size `sizeof(lean_closure_object) + sizeof(void*) * num_fixed` that `lean_alloc_closure`
-passes to `lean_alloc_object` (`lean.h:960`) on LP64. It is the offset of `m_objs[num_fixed]`,
+passes to `lean_alloc_object` (`lean.h:988`) on LP64. It is the offset of `m_objs[num_fixed]`,
 one past the last fixed argument, because `m_objs` is the trailing array of the object.
 -/
 def closureAllocationBytes (numFixed : Nat) : Int :=
   closureArgumentOffset numFixed
 
-/-- `LeanClosure` (`lean.h:103`), the tag of a closure object. -/
+/-- `LeanClosure` (`lean.h:120`), the tag of a closure object. -/
 def closureTag : Nat := 245
 
 /--

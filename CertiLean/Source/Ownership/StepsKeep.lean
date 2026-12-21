@@ -15,8 +15,7 @@ the run, for every program and every condition:
 
 * `layoutCheckedLets c l types code`: a decidable check that every `let` of `code` passes `l`,
   that no join point parameter binds a variable of `types` (`untyped`), that every `cases` passes
-  `c`, and that `code` has no `setTag`. `layoutCheckedLets_value`, `casesLayoutCheckedLets_alt`:
-  the check of the code of a join point and of every alternative.
+  `c`, and that `code` has no `setTag`.
 * `knownCheckedLets c l types known code`: `layoutCheckedLets` at a condition `l known` of the
   `let`s that reads the case tags `known` at each `let`: the code of a constructor alternative of
   a `cases` of `discr` knows also the tag of its constructor at `discr` (`knownAt`), the code of a
@@ -111,19 +110,6 @@ def altLayoutCheckedLets (c : FVarId → List (Alt .impure) → Bool) (l : LetDe
   | .default k => layoutCheckedLets c l types k
   termination_by structural alt => alt
 end
-
-section Checked
-variable {types : List (FVarId × Name)}
-
-/-- `layoutCheckedLets` of a join point gives it of its code. -/
-theorem layoutCheckedLets_value {c : FVarId → List (Alt .impure) → Bool}
-    {l : LetDecl .impure → Bool} {decl : FunDecl .impure}
-    (h : funLayoutCheckedLets c l types decl = true) :
-    layoutCheckedLets c l types decl.value = true := by
-  obtain ⟨_, _, _, _, _⟩ := decl
-  exact ((Bool.and_eq_true _ _).mp h).2
-
-end Checked
 
 mutual
 /-- `knownCheckedLets c l types known code`: `layoutCheckedLets` at a condition `l` of the `let`s
@@ -275,15 +261,6 @@ theorem altLayoutCheckedLets_known {c : FVarId → List (Alt .impure) → Bool}
   | .alt _ _ k _, _, _ | .ctorAlt _ k _, _, _ | .default k, _, _ => by
       simp only [altKnownCheckedLets, altLayoutCheckedLets, layoutCheckedLets_known k]
 end
-
-/-- `layoutCheckedLets` of a `cases` gives it of the code of every alternative
-(`casesKnownCheckedLets_alt` by `layoutCheckedLets_known`). -/
-theorem casesLayoutCheckedLets_alt {c : FVarId → List (Alt .impure) → Bool}
-    {l : LetDecl .impure → Bool} {cs : Cases .impure}
-    (h : casesLayoutCheckedLets c l types cs = true) :
-    ∀ alt ∈ cs.alts.toList, layoutCheckedLets c l types alt.getCode = true :=
-  fun alt hmem => (layoutCheckedLets_known _ (knownAt cs.discr [] alt)).symm.trans
-    (casesKnownCheckedLets_alt ((casesLayoutCheckedLets_known cs []).trans h) alt hmem)
 
 end Known
 

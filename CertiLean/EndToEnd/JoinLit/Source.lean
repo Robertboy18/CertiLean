@@ -47,9 +47,10 @@ compute for the one-declaration call `emitCForDecls Source #[joinLit]`:
 `check_bridge recording` at the end of the file runs the real compiler,
 preparation and emitter in this module's environment and fails the build unless
 they compute the recorded declarations, environment answers, closure-arity limit
-and C text. The certificate module defines `output`, the C text of the
-transparent emitter on these data, and checks with `#guard` that the transparent
-emitter on the recording returns it.
+and C text. The certificate module adds `output`, the C text of these data, by
+`certilean_certificate`, and the kernel checks that the transparent emitter on
+the recording produces its function section and initialization text (`emit_eq`,
+`initializationText_eq`).
 -/
 
 namespace CertiLean.EndToEnd.JoinLit

@@ -18,11 +18,10 @@ that byte slice). This module states the call as an allocation contract, in the 
 allocator, copying the `e - b` bytes from offset `32 + b` of the source object.
 
 The rule is an external assumption: nothing here proves that the machine code of either function
-refines it. Read by hand, the 4.35 machine code of both allocates one block of `33 + (e - b)`
+refines it. Read by hand, the 4.37 machine code of both allocates one block of `33 + (e - b)`
 bytes with `mi_malloc` at two positions `b < e`, and one of 33 bytes, the empty string, at
 `e ≤ b`, writes the count 1, the header word, the size, capacity and length words, the bytes and a
-NUL, and writes nothing else; `docs/TRUST.md` records this reading and a conformance run of the
-real runtime against the rule.
+NUL, and writes nothing else.
 
 * `StringExtractFast`: the rule, on a string object and two tagged valid positions.
 * `stringExtractEntry symbol`: the entry `lean_object * symbol(lean_object *, lean_object *,
@@ -173,8 +172,8 @@ attribute [contract_row "lean_string_utf8_extract_fast" stringExtractFast_alloca
   stringExtractFastEntry
 
 /-! The contract row of `lean_string_utf8_extract`: the entry `stringExtractRawEntry`, met by the
-same allocation, for `String.Pos.Raw.extract`. -/
+same allocation, for `String.Pos.Raw.extract` and `String.Internal.extract` (one C function). -/
 attribute [contract_row "lean_string_utf8_extract" stringExtractFast_allocates
-  String.Pos.Raw.extract] stringExtractRawEntry
+  String.Pos.Raw.extract String.Internal.extract] stringExtractRawEntry
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

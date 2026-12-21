@@ -12,11 +12,11 @@ import CertiLean.Tactic.Kernel
 /-!
 # `lean_nat_div_exact`: the call under the contract of `lean_nat_big_div_exact`
 
-`lean_nat_div_exact` (lean.h:1707-1719, behind the extern `Nat.divExact`) is the text of
-`lean_nat_div` (lean.h:1694-1705) with the slow path `lean_nat_big_div_exact` (lean.h:1623) in
+`lean_nat_div_exact` (lean.h:1780-1792, behind the extern `Nat.divExact`) is the text of
+`lean_nat_div` (lean.h:1767-1778) with the slow path `lean_nat_big_div_exact` (lean.h:1696) in
 place of `lean_nat_big_div`. So its Clight1 function is `NatArithClight.Division.div.function` at
 identifiers whose `big` names `lean_nat_big_div_exact`, and its slow path is under the contract
-`Contract.NatDivExact.family`, whose domain holds the pairs `a`, `b` with `b ∣ a` (lean.h:1707
+`Contract.NatDivExact.family`, whose domain holds the pairs `a`, `b` with `b ∣ a` (lean.h:1780
 assumes `a1 % a2 = 0`).
 
 * `natDivExact_callReturn`: in every program with the call targets of

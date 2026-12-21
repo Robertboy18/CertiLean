@@ -14,7 +14,7 @@ import CertiLean.Tactic.Certify.Certify
 # The once read on the callee route
 
 Three functions of Lean 4.35's library read an extracted closed term through its once cell
-(`lean_obj_once`, lean.h:3516-3521) and return it: `Std.LinearOrderPackage.ofLE._auto_1`
+(`lean_obj_once`, lean.h:3821-3826) and return it: `Std.LinearOrderPackage.ofLE._auto_1`
 (Init.Data.Order.PackageFactories), the syntax of the default tactic of an auto-bound argument;
 `Lean.«term∀__,_»` (Init.BinderPredicates), the parser descriptor of a `syntax` command of the
 category `term`; and `Lean.Parser.Attr.cbvSimprocAttr` (Init.CbvSimproc), that of a `syntax`
@@ -51,7 +51,7 @@ structure field with the text of `Std.Packages.LinearPreorderOfLEArgs.le_total._
 `Once.maxDeclarations`. The
 once route takes `onceScalar`, as
 `Int8.maxValueSealed` (Init.Data.Range.Polymorphic.SInt), whose body reads its closed term
-through the scalar once read `lean_uint8_once` (lean.h:3525-3530) at the IR type `UInt8`, with the
+through the scalar once read `lean_uint8_once` (lean.h:3830-3835) at the IR type `UInt8`, with the
 same theorem `onceCellsCallRefines` at the slot type `uint8_t` (`onceScalar_refines` at the byte 127;
 `Certify/OnceScalar.lean` has a closed term at each of the five scalar once reads). At `onceScalar`
 it also states `f.certified.refines_cold`, the claim from a caller world whose once cell is cold or
@@ -95,7 +95,7 @@ and a once cell is warm.
 
 `LocatedRecursiveWith.onceReadLet` (Simulation/Concrete/Body/OnceReadLet.lean) steps a callee body
 whose first statement reads one closed term through its once cell (`lean_obj_once`,
-lean.h:3516-3521, or a scalar once read, lean.h:3525-3566) under `RootFrame.OnceFilled` of the
+lean.h:3821-3826, or a scalar once read, lean.h:3830-3871) under `RootFrame.OnceFilled` of the
 frame; `Closing.Input.CalleeEntryReady.onceCellsCallRefines` (EndToEnd/Closing/Once.lean) applies
 it at the root frame of a call from a caller world whose once cells read are warm (`OnceStatics.Warm`:
 the once cell of the closed term holds the state 1 and its slot a target value related to the

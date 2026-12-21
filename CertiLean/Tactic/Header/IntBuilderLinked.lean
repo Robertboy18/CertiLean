@@ -7,6 +7,29 @@ import CertiLean.Tactic.Header.IntArithDropsTables
 import CertiLean.Simulation.Concrete.Heap.IntBuilderRun
 import CertiLean.EndToEnd.Closing.WarmEntries
 
+/-!
+# Calling an `Int` builder of a helper module
+
+`IntBuilderCallRefines input members base projectionIds cells` is the refinement of a root
+`input` over a helper module `members`, used for a root that calls an `Int` builder of `members`.
+It takes every typed value of the once
+`cells` and every terminating source run of the root. The run starts from a well-formed, unshared
+input image, and its calls are closed over the members and the warm cells. Each such run must be
+matched by a `ClightCallRunAtWarm` of the generated function, at the `Int` arithmetic runtime with
+the ghost `MpzGhost.withMalloc`, in caller memory where the tables are warm (`TablesWarm`).
+
+`Closing.Input.LineCalleeReady.intBuilderCallRefines` proves it for a `LineCalleeReady` root under
+these premises.
+
+* The root's body has the shape of an `IntBuilder.Site` whose call is `builder args`, for a
+  `builder` of `members`, and passes `sourceCheck` and `targetCheck`.
+* The members pass the checks of the table route: `checkCountedWith`, `warmBigLetsModule` and the
+  generated callees. Their names are distinct, are not primitives and differ from the cell names.
+* There are no pointer statics, and the cells pass `onceCellsCheck`.
+* The extern links are `Header.ExternLink`s, the base runtime includes `IsScalarRuntimeLayer`,
+  and the selected runtime slices are in the program.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean

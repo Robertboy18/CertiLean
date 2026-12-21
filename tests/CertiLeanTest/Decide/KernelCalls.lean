@@ -13,10 +13,12 @@ import CertiLean.Tactic.Decide
 `both true (negate false) = true`, whose roots call the `@[noinline]` functions `negate` and
 `both` on `Bool`, with the axioms `propext`, `Classical.choice` and `Quot.sound` only: `certify`
 certifies those roots at level (3) on the call route, and the observation is built on that route
-(`Tactic.Decide.callsConstantTotal?`). It proves `byte 3 = 3`, whose root calls the `@[noinline]`
-function `byte` on `UInt8` and the function `lean_uint8_dec_eq` of `lean.h`: the observation takes
-the header node of `certify` (`Calls.headerNodes`), and its proof uses the header row
-`Tactic.Header.UInt8.computes_decEq`. It rejects the false `negate true = true`. No
+(`Tactic.Decide.callsConstantTotal?`). It proves `byte 3 = 3`, whose decision function calls the
+`@[noinline]` function `byte` on `UInt8` and the function `lean_uint8_dec_eq` of `lean.h`, on the
+run route: the `Computes` theorem of that function takes the header node of `certify`
+(`Calls.headerNodes`) and uses the header row `Tactic.Header.UInt8.computes_decEq`. The same goal
+with `UInt8.ofNat` of `Nat` literals has no `UInt8` literal; it is proved on the kernel route,
+and its observation uses the same header row. It rejects the false `negate true = true`. No
 declaration of this file or of the roots it adds is an axiom. The goals whose roots call no other
 function are in `CertiLeanTest.Decide.Kernel`.
 -/
@@ -79,16 +81,25 @@ theorem byte_fact : byte 3 = 3 := by certified_decide
 #guard_msgs in
 #print axioms byte_fact
 
--- The observation of the root of `byte_fact` is built on the call route with the header row of
--- `lean_uint8_dec_eq` at its call node.
+/-- The goal of `byte_fact` without a `UInt8` literal (`UInt8.ofNat` of `Nat` literals), so that
+`certified_decide` proves it on the kernel route. -/
+theorem byte_ofNat_fact : byte (UInt8.ofNat 3) = UInt8.ofNat 3 := by certified_decide
+
+/-- info: 'CertiLean.Tactic.DecideTests.byte_ofNat_fact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms byte_ofNat_fact
+
+-- The `Computes` theorem of the decision function of `byte_fact` (run route) and the observation
+-- of the root of `byte_ofNat_fact` (kernel route) are built on the call route with the header row
+-- of `lean_uint8_dec_eq` at its call node.
 run_meta do
-  let root := ``byte_fact ++ `certified_decide_1_1
-  let .thmInfo observed ← getConstInfo (root ++ `observed)
-    | throwError "no observation of the root of byte_fact"
-  unless observed.value.getUsedConstants.contains
-      ``CertiLean.Tactic.Header.UInt8.computes_decEq do
-    throwError "the observation of the root of byte_fact does not use the header row of \
-      lean_uint8_dec_eq"
+  for (fact, theoremName) in [(``byte_fact, `certified ++ `computes),
+      (``byte_ofNat_fact, `observed)] do
+    let name := fact ++ `certified_decide_1_1 ++ theoremName
+    let .thmInfo info ← getConstInfo name | throwError "{name} is not a theorem"
+    unless info.value.getUsedConstants.contains
+        ``CertiLean.Tactic.Header.UInt8.computes_decEq do
+      throwError "{name} does not use the header row of lean_uint8_dec_eq"
 
 -- No constant of this file's environment outside the imports is an axiom.
 run_meta do

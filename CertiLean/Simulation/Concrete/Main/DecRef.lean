@@ -20,7 +20,7 @@ decrement of one imported initializer group:
 
 * `DecRefRuntimeLayer.Release` (`Layers/RefCount.lean`, where the
   reference-count rule `RefCountRuntimeLayer.Call.heapDec` uses it too): the
-  memory effect of `lean_dec_ref(o)` (`lean.h:721-727` of Lean 4.35): above a
+  memory effect of `lean_dec_ref(o)` (`lean.h:741-747` of Lean 4.37): above a
   count of 1 it stores the count minus 1; at a nonzero count of at most 1 it
   has the effect of `lean_dec_ref_cold(o)`, `RefCountRuntimeLayer.ColdRelease`;
   at count 0 it does nothing;

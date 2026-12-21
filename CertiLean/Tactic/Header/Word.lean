@@ -22,8 +22,8 @@ unsigned widths of `Runtime.Header.Inline.UInt`:
   `UInt32` itself (`UInt32.cast_i8_unsigned`, `UInt32.toLong_unsigned`, …); a `uint64_t` value is
   the `UInt64` itself (`UInt64.toInt_i8_unsigned`, …); a `size_t` value is its `UInt64`, and the
   `USize` operation is the `UInt64` operation of the `UInt64`s (`USize.toUInt64_div`, …), when
-  `System.Platform.numBits = 64` for `add`, `sub`, `complement`, `neg` (`USize.toUInt64_add`, …)
-  and for `UInt64.toUSize` (`UInt64.toUSize_toUInt64`).
+  `System.Platform.numBits = 64` for `add`, `sub`, `mul`, `complement`, `neg`
+  (`USize.toUInt64_add`, …) and for `UInt64.toUSize` (`UInt64.toUSize_toUInt64`).
 
 The lemmas that the widths share are instances of the `UIntWidth` lemmas
 (`Runtime.Header.Inline.Width`), proved once over the width: the local commands
@@ -66,7 +66,9 @@ set_option hygiene false in
 /-- The `header_simp` lemmas `T.div a b = a / b` and `T.mod a b = a % b` (`rfl`) of an unsigned
 width `T`, shared by `promoted_header_simp` and `word_header_simp`. -/
 local macro "div_mod_header_simp " T:ident : command => `(
+/-- The division `div` of the unsigned width is `/` (`rfl`). -/
 @[header_simp] theorem div_eq (a b : $T) : a.div b = a / b := rfl
+/-- The remainder `mod` of the unsigned width is `%` (`rfl`). -/
 @[header_simp] theorem mod_eq (a b : $T) : a.mod b = a % b := rfl)
 
 set_option hygiene false in
@@ -75,62 +77,100 @@ below `modulus = 2 ^ bits`): `T.div` and `T.mod` are `/` and `%` (`div_mod_heade
 instances at `width` of the `UIntWidth` lemmas, stated on the operations of `T`. -/
 local macro "promoted_header_simp " T:ident width:ident bits:num modulus:num : command => `(
 div_mod_header_simp $T
+/-- The zero-extension of a promoted word to 32 bits is `0#32` exactly when the word is `0`. -/
 @[header_simp] theorem setWidth_eq_zero_iff (b : $T) : BitVec.setWidth 32 b.toBitVec = 0#32 ↔ b = 0 :=
   UIntWidth.setWidth_eq_zero_iff $width (by decide) b
+/-- The zero-extension of a promoted word to 32 bits is injective. -/
 @[header_simp] theorem setWidth_inj (a b : $T) :
     BitVec.setWidth 32 a.toBitVec = BitVec.setWidth 32 b.toBitVec ↔ a = b :=
   UIntWidth.setWidth_inj $width (by decide) a b
+/-- The `int` sum (`FixedWord.add`) of the zero-extended operands, reduced modulo `2 ^ bits`, is the
+zero-extension of the Lean sum. -/
 @[header_simp] theorem add_toUInt32 (a b : $T) :
     FixedWord.add a.toUInt32 b.toUInt32 % $modulus = (a.add b).toUInt32 :=
   UIntWidth.add_toUInt32 $width (by decide) a b
+/-- The `int` difference (`FixedWord.sub`) of the zero-extended operands, reduced modulo `2 ^ bits`,
+is the zero-extension of the Lean difference. -/
 @[header_simp] theorem sub_toUInt32 (a b : $T) :
     FixedWord.sub a.toUInt32 b.toUInt32 % $modulus = (a.sub b).toUInt32 :=
   UIntWidth.sub_toUInt32 $width (by decide) a b
+/-- The `UInt32` product of the zero-extended operands, reduced modulo `2 ^ bits`, is the
+zero-extension of the Lean product. -/
 @[header_simp] theorem mul_toUInt32 (a b : $T) : a.toUInt32 * b.toUInt32 % $modulus = (a.mul b).toUInt32 :=
   UIntWidth.mul_toUInt32 $width (by decide) a b
+/-- The `int` bitwise and (`FixedWord.bitAnd`) of the zero-extended operands, reduced modulo
+`2 ^ bits`, is the zero-extension of the Lean bitwise and. -/
 @[header_simp] theorem land_toUInt32 (a b : $T) :
     FixedWord.bitAnd a.toUInt32 b.toUInt32 % $modulus = (a.land b).toUInt32 :=
   UIntWidth.land_toUInt32 $width (by decide) a b
+/-- The `int` bitwise or (`FixedWord.bitOr`) of the zero-extended operands, reduced modulo
+`2 ^ bits`, is the zero-extension of the Lean bitwise or. -/
 @[header_simp] theorem lor_toUInt32 (a b : $T) :
     FixedWord.bitOr a.toUInt32 b.toUInt32 % $modulus = (a.lor b).toUInt32 :=
   UIntWidth.lor_toUInt32 $width (by decide) a b
+/-- The `int` exclusive or (`FixedWord.bitXor`) of the zero-extended operands, reduced modulo
+`2 ^ bits`, is the zero-extension of the Lean exclusive or. -/
 @[header_simp] theorem xor_toUInt32 (a b : $T) :
     FixedWord.bitXor a.toUInt32 b.toUInt32 % $modulus = (a.xor b).toUInt32 :=
   UIntWidth.xor_toUInt32 $width (by decide) a b
+/-- The signed `int` comparison `FixedWord.signedLess` of the zero-extended operands is the Lean
+`<`. -/
 @[header_simp] theorem signedLess_toUInt32 (a b : $T) :
     FixedWord.signedLess a.toUInt32 b.toUInt32 = decide (a < b) :=
   UIntWidth.signedLess_toUInt32 $width (by decide) a b
+/-- The signed `int` comparison `FixedWord.signedLessEqual` of the zero-extended operands is the
+Lean `≤`. -/
 @[header_simp] theorem signedLessEqual_toUInt32 (a b : $T) :
     FixedWord.signedLessEqual a.toUInt32 b.toUInt32 = decide (a ≤ b) :=
   UIntWidth.signedLessEqual_toUInt32 $width (by decide) a b
+/-- For a nonzero divisor `b`, the signed 32-bit division `FixedWidth.signedDiv?` of the
+zero-extended operands is defined and is their unsigned `UInt32` quotient. -/
 @[header_simp] theorem signedDiv?_setWidth (a b : $T) (h : b ≠ 0) :
     FixedWidth.signedDiv? (BitVec.setWidth 32 a.toBitVec) (BitVec.setWidth 32 b.toBitVec) =
       some (a.toUInt32 / b.toUInt32).toBitVec :=
   UIntWidth.signedDiv?_setWidth $width (by decide) a b h
+/-- For a nonzero divisor `b`, the signed 32-bit remainder `FixedWidth.signedRem?` of the
+zero-extended operands is defined and is their unsigned `UInt32` remainder. -/
 @[header_simp] theorem signedRem?_setWidth (a b : $T) (h : b ≠ 0) :
     FixedWidth.signedRem? (BitVec.setWidth 32 a.toBitVec) (BitVec.setWidth 32 b.toBitVec) =
       some (a.toUInt32 % b.toUInt32).toBitVec :=
   UIntWidth.signedRem?_setWidth $width (by decide) a b h
+/-- The signed 32-bit remainder `FixedWidth.signedRem?` of the zero-extended shift amount `b` by the
+number of bits of the width is defined and is the unsigned remainder of `b.toUInt32`. -/
 @[header_simp] theorem signedRem?_bits (b : $T) :
     FixedWidth.signedRem? (BitVec.setWidth 32 b.toBitVec) (BitVec.ofNat 32 $bits) =
       some (b.toUInt32 % $bits).toBitVec :=
   UIntWidth.signedRem?_bits $width (by decide) b
+/-- The `UInt32` quotient of two zero-extended operands is below `2 ^ bits`: reducing it modulo
+`2 ^ bits` keeps it. -/
 @[header_simp] theorem div_toUInt32_mod (a b : $T) :
     a.toUInt32 / b.toUInt32 % $modulus = a.toUInt32 / b.toUInt32 :=
   UIntWidth.div_toUInt32_mod $width (by decide) a b
+/-- The `UInt32` remainder of two zero-extended operands is below `2 ^ bits`: reducing it modulo
+`2 ^ bits` keeps it. -/
 @[header_simp] theorem mod_toUInt32_mod (a b : $T) :
     a.toUInt32 % b.toUInt32 % $modulus = a.toUInt32 % b.toUInt32 :=
   UIntWidth.mod_toUInt32_mod $width (by decide) a b
+/-- The `int` complement (`FixedWord.bitNot`) of the zero-extended operand, reduced modulo
+`2 ^ bits`, is the zero-extension of the Lean complement. -/
 @[header_simp] theorem complement_toUInt32 (a : $T) :
     FixedWord.bitNot a.toUInt32 % $modulus = a.complement.toUInt32 :=
   UIntWidth.complement_toUInt32 $width (by decide) a
+/-- The `int` negation (`FixedWord.neg`) of the zero-extended operand, reduced modulo `2 ^ bits`, is
+the zero-extension of the Lean negation. -/
 @[header_simp] theorem neg_toUInt32 (a : $T) : FixedWord.neg a.toUInt32 % $modulus = a.neg.toUInt32 :=
   UIntWidth.neg_toUInt32 $width (by decide) a
+/-- A shift amount modulo the number of bits of the promoted width is below 32. -/
 @[header_simp] theorem toNat_mod_lt (b : $T) : b.toNat % $bits < 32 :=
   UIntWidth.toNat_mod_lt $width (by decide) b
+/-- The `UInt32` shift left of the zero-extended operand by the amount modulo the number of bits,
+reduced modulo `2 ^ bits`, is the zero-extension of the Lean shift left. -/
 @[header_simp] theorem shiftLeft_toUInt32 (a b : $T) :
     a.toUInt32 <<< UInt32.ofNat (b.toNat % $bits) % $modulus = (a.shiftLeft b).toUInt32 :=
   UIntWidth.shiftLeft_toUInt32 $width (by decide) a b
+/-- CompCert's arithmetic shift right (`FixedWidth.signedShiftRight`) of the zero-extended operand
+by the amount modulo the number of bits, reduced modulo `2 ^ bits`, is the zero-extension of the
+Lean (logical) shift right. -/
 @[header_simp] theorem signedShiftRight_toUInt32 (a b : $T) :
     ({ toBitVec := FixedWidth.signedShiftRight (BitVec.setWidth 32 a.toBitVec) (b.toNat % $bits) } :
       UInt32) % $modulus = (a.shiftRight b).toUInt32 :=
@@ -143,10 +183,13 @@ instances at `width` of the `UIntWidth` lemmas on the bit vectors. -/
 local macro "word_header_simp " T:ident width:ident bits:num lt:ident : command => `(
 div_mod_header_simp $T
 @[header_simp] theorem $lt (b : $T) : b.toNat % $bits < $bits := UIntWidth.toNat_mod_bits_lt $width b
+/-- A word is `0` exactly when its bit vector is `BitVec.ofNat bits 0`. -/
 @[header_simp] theorem toBitVec_eq_zero_iff (a : $T) : a.toBitVec = BitVec.ofNat $bits 0 ↔ a = 0 :=
   UIntWidth.toBitVec_eq_zero_iff $width a
+/-- The unsigned comparison `BitVec.ult` of the bit vectors of two words is the Lean `<`. -/
 @[header_simp] theorem ult_toBitVec (a b : $T) : a.toBitVec.ult b.toBitVec = decide (a < b) :=
   UIntWidth.ult_toBitVec $width a b
+/-- The unsigned comparison `BitVec.ule` of the bit vectors of two words is the Lean `≤`. -/
 @[header_simp] theorem ule_toBitVec (a b : $T) : a.toBitVec.ule b.toBitVec = decide (a ≤ b) :=
   UIntWidth.ule_toBitVec $width a b)
 
@@ -273,6 +316,7 @@ theorem ofNat_size (numBits : System.Platform.numBits = 64) : UInt64.ofNat USize
   apply UInt64.toNat_inj.mp
   rw [UInt64.toNat_ofNat', _root_.USize.size_eq_two_pow, numBits, Nat.mod_self, UInt64.toNat_zero]
 
+/-- On 64-bit targets the `UInt64` of a `USize` sum is the `UInt64` sum of the `UInt64`s. -/
 @[header_simp]
 theorem toUInt64_add (numBits : System.Platform.numBits = 64) (a b : USize) :
     (USize.add a b).toUInt64 = UInt64.add a.toUInt64 b.toUInt64 := by
@@ -281,12 +325,15 @@ theorem toUInt64_add (numBits : System.Platform.numBits = 64) (a b : USize) :
   rw [_root_.USize.toNat_add, UInt64.toNat_add, _root_.USize.toNat_toUInt64,
     _root_.USize.toNat_toUInt64, numBits]
 
+/-- On 64-bit targets the `UInt64` of a `USize` difference is the `UInt64` difference of the
+`UInt64`s. -/
 @[header_simp]
 theorem toUInt64_sub (numBits : System.Platform.numBits = 64) (a b : USize) :
     (USize.sub a b).toUInt64 = UInt64.sub a.toUInt64 b.toUInt64 := by
   change (a - b).toUInt64 = a.toUInt64 - b.toUInt64
   rw [_root_.USize.toUInt64_sub, ofNat_size numBits, UInt64.mod_zero]
 
+/-- On 64-bit targets the `UInt64` of a `USize` product is the `UInt64` product of the `UInt64`s. -/
 @[header_simp]
 theorem toUInt64_mul (numBits : System.Platform.numBits = 64) (a b : USize) :
     (USize.mul a b).toUInt64 = UInt64.mul a.toUInt64 b.toUInt64 := by
@@ -295,37 +342,50 @@ theorem toUInt64_mul (numBits : System.Platform.numBits = 64) (a b : USize) :
   rw [_root_.USize.toNat_mul, UInt64.toNat_mul, _root_.USize.toNat_toUInt64,
     _root_.USize.toNat_toUInt64, numBits]
 
+/-- The `UInt64` of a `USize` quotient is the `UInt64` quotient of the `UInt64`s, with no hypothesis
+on `System.Platform.numBits`. -/
 @[header_simp]
 theorem toUInt64_div (a b : USize) :
     (USize.div a b).toUInt64 = UInt64.div a.toUInt64 b.toUInt64 :=
   _root_.USize.toUInt64_div a b
 
+/-- The `UInt64` of a `USize` remainder is the `UInt64` remainder of the `UInt64`s, with no
+hypothesis on `System.Platform.numBits`. -/
 @[header_simp]
 theorem toUInt64_mod (a b : USize) :
     (USize.mod a b).toUInt64 = UInt64.mod a.toUInt64 b.toUInt64 :=
   _root_.USize.toUInt64_mod a b
 
+/-- The `UInt64` of a `USize` bitwise and is the bitwise and of the `UInt64`s, with no hypothesis on
+`System.Platform.numBits`. -/
 @[header_simp]
 theorem toUInt64_land (a b : USize) :
     (USize.land a b).toUInt64 = UInt64.land a.toUInt64 b.toUInt64 :=
   _root_.USize.toUInt64_and a b
 
+/-- The `UInt64` of a `USize` bitwise or is the bitwise or of the `UInt64`s, with no hypothesis on
+`System.Platform.numBits`. -/
 @[header_simp]
 theorem toUInt64_lor (a b : USize) :
     (USize.lor a b).toUInt64 = UInt64.lor a.toUInt64 b.toUInt64 :=
   _root_.USize.toUInt64_or a b
 
+/-- The `UInt64` of a `USize` exclusive or is the exclusive or of the `UInt64`s, with no hypothesis
+on `System.Platform.numBits`. -/
 @[header_simp]
 theorem toUInt64_xor (a b : USize) :
     (USize.xor a b).toUInt64 = UInt64.xor a.toUInt64 b.toUInt64 :=
   _root_.USize.toUInt64_xor a b
 
+/-- On 64-bit targets the `UInt64` of a `USize` complement is the complement of its `UInt64`. -/
 @[header_simp]
 theorem toUInt64_complement (numBits : System.Platform.numBits = 64) (a : USize) :
     (USize.complement a).toUInt64 = UInt64.complement a.toUInt64 := by
   change (~~~a).toUInt64 = ~~~a.toUInt64
   rw [_root_.USize.toUInt64_not, ofNat_size numBits, UInt64.mod_zero]
 
+/-- On 64-bit targets the `UInt64` of a `USize` negation is the `UInt64` negation of its
+`UInt64`. -/
 @[header_simp]
 theorem toUInt64_neg (numBits : System.Platform.numBits = 64) (a : USize) :
     (USize.neg a).toUInt64 = UInt64.neg a.toUInt64 := by

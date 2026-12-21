@@ -145,6 +145,10 @@ elab "entries% " entries:term:max : term => do
 to its cons cells) is `a` up to definitional equality, with `l[i]? = some a` by `rfl`. -/
 syntax (name := memByIndex) "mem_by_index" : tactic
 
+/-- Runs `mem_by_index` on a goal `a ∈ l` (after `whnfR`): walks the cons cells of `l` and, at the first
+entry definitionally equal to `a`, at index `i`, closes the goal with
+`exact List.mem_of_getElem? (i := i) rfl`. It fails when the goal is not a membership or the cells
+end without such an entry. -/
 @[tactic memByIndex] def evalMemByIndex : Tactic := fun _ => withMainContext do
   let target ← whnfR (← getMainTarget)
   let (``Membership.mem, #[_, _, _, list, element]) := target.getAppFnArgs

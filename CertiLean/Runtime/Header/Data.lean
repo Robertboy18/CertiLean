@@ -13,7 +13,7 @@ import CertiLean.Tactic.Kernel
 # The runtime header with the reference-count bodies
 
 `DataRuntimeHeaderClight.build` is `InlineRuntimeHeaderClight.build` with six
-more static-inline helpers of Lean 4.35's `lean.h` supplied by their pinned
+more static-inline helpers of Lean 4.37's `lean.h` supplied by their pinned
 bodies:
 
 * `lean_internal_get_rc`, `lean_internal_sub_rc`, `lean_dec_ref` and
@@ -98,6 +98,7 @@ def internalNames : List String := [
   "lean_is_exclusive"
 ]
 
+/-- Whether `name` is one of the six `internalNames`. -/
 def isInternalName (name : String) : Bool :=
   internalNames.contains name
 

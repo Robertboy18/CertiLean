@@ -4,6 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.EndToEnd.Closing.Once
 import CertiLean.Simulation.Concrete.Body.OnceCold
 
+/-! # Readers after publishing a once cell
+
+`OnceRunsAt` states that a reader runs at a given world and memory: each typed source run with
+`withWarmCells` and related, cast arguments gives `ClightCallReturns` at the dispatcher runtime.
+`OnceCallRefines.atWarm` specializes a `OnceCallRefines` claim to a related memory where the cells
+are warm. `OnceCallRefines.publishPersistentStores` treats one cell whose slot and cell globals are
+distinct, reserved and writable, and whose related object lies outside the reserved blocks and has
+a header count word of 0: the stores of its pointer in the slot and of 1 and 0 in the cell exist,
+the mark walk changes nothing, and `OnceRunsAt` holds afterwards.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean

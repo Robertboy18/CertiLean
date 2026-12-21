@@ -10,7 +10,7 @@ import CertiLean.Program.GroundStatic
 /-!
 # Constructor statics in the initial memory of a certified program
 
-Lean 4.35 prints a simple ground declaration `x` whose value is a constructor as a static
+Lean 4.37 prints a simple ground declaration `x` whose value is a constructor as a static
 `lean_ctor_object` `l_x_value` and a pointer `l_x = (const lean_object*)&l_x_value`. The object
 is the header `{m_rc, m_cs_sz, m_other, m_tag}` and the words of `m_objs`: first the object
 fields, each the address `&l_y_value` of another static or a boxed scalar
@@ -227,7 +227,7 @@ theorem lp64ClightContext_lowerGlobalDefinition_groundObject
 Every global of a static object type other than `lean_string_object` of the translation unit of
 an LP64 complete-program certificate whose initializer `GroundObject.ofInitializer?` reads (a
 static `lean_ctor_object`, `lean_closure_object`, `lean_array_object` or `lean_sarray_object` of
-Lean 4.35) has a valid block in the initial memory of the certified program, named by the
+Lean 4.37) has a valid block in the initial memory of the certified program, named by the
 identifier of its name; every address among the initializers `GroundObject.initializers` of the
 object names a symbol of the program, and the block holds each integer and address initializer
 at its offset, readable (`InitializersReadback`).
@@ -289,7 +289,7 @@ theorem Certificate.groundObject_initializersReadback
     exact readback
 
 /--
-The constructor statics of Lean 4.35 in the initial memory of an LP64 complete-program
+The constructor statics of Lean 4.37 in the initial memory of an LP64 complete-program
 certificate: every `lean_ctor_object` global of the translation unit whose initializer
 `GroundObject.ofInitializer?` reads as the header `header` and the words `objects` of `m_objs`
 has a valid block in the initial memory of the certified program, named by the identifier of its
@@ -337,7 +337,7 @@ theorem Certificate.groundConstructorObject_readback
   exact ⟨identifier, block, identifier_eq, symbol, valid, referenceCount, carrier, words⟩
 
 /--
-The ground constructor of Lean 4.35 in the initial memory of an LP64 complete-program
+The ground constructor of Lean 4.37 in the initial memory of an LP64 complete-program
 certificate: if the translation unit has a pointer global `l_x` whose initializer `constantWord`
 reads as the address of a `lean_ctor_object` global `l_x_value` of the unit whose initializer
 `GroundObject.ofInitializer?` reads as the header `header` and the words `objects`, then the

@@ -8,6 +8,25 @@ import CertiLean.Runtime.Header.Inline.ObjTagNatSteps
 import CertiLean.Runtime.Header.Inline.OriginalBox
 import CertiLean.Runtime.Header.Inline.OriginalObjectTag
 
+/-!
+# The Clight1 `lean_obj_tag_nat` on an immediate
+
+`lean_obj_tag_nat(o)` of Lean 4.37's `lean.h` returns `lean_box(lean_obj_tag(o))`.
+
+* `ObjectTagNatClight.ImmediateSlice`: the premises in one program: a 64-bit target, the
+  `lean_object` type of the context, distinct definition names, the internal `lean_is_scalar` of
+  the unmodified header, the Clight1 `lean_unbox`, `lean_obj_tag` and `lean_box` among the
+  definitions, and the separation of the `lean_obj_tag` parameter from its three temporaries and
+  from `lean_is_scalar` and `lean_unbox`.
+* `ImmediateSlice.boxTypeEq`: the Clight1 `lean_box` then has the type `lean_object *(unsigned long)`
+  (`boxType`) of the `lean_box` call in `objectTagNat`.
+* `immediate_steps`: under an `ImmediateSlice`, the call of the Clight1 `lean_obj_tag_nat`
+  (`objectTagNat`) on the tagged word of `payload < 2 ^ 63` returns
+  `taggedWord (UInt32.ofNat payload).toNat`, the boxed low 32 bits of the payload, in 31 silent
+  steps, for every runtime interface and continuation, and keeps every existing block. It also
+  assumes that the parameter of the wrapper differs from the names of its two callees.
+-/
+
 namespace CertiLean.EmitC.ObjectTagNatClight
 
 open CertiLean.CompCert.V318

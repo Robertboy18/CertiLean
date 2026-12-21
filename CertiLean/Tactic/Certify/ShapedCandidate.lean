@@ -614,12 +614,14 @@ parameter, that the search leaves without holes, that has shaped members, object
 projected out of parameters or calls that pass such fields at the parameter of a shaped member
 (`Candidate.fields`), and that passes no parameter to a member (`Candidate.others` is empty), is a
 candidate with field reads too; the decision tries it only after every other route rejected the
-body (`Verdict.routeFlagsWithRoots`). -/
+body (`Verdict.routeFlagsWithRoots`). `fieldMembersSeen?` is set when the body is such a candidate
+and no case before it takes the body: the result at `fieldMembers` is then that candidate, and
+otherwise the result without `fieldMembers`. -/
 def candidate? (parameters : Array (Param .impure)) (code : Code .impure)
     (targetNames : Array (Option Name) := #[]) (headerNames : Array (Option Name) := #[])
     (scalarReads : Bool := false) (members : List Module.ShapedMember := [])
     (memberNames : Array Name := #[]) (moduleReads : Bool := false) (otherCases : Bool := false)
-    (fieldMembers : Bool := false) :
+    (fieldMembers : Bool := false) (fieldMembersSeen? : Option (IO.Ref Bool) := none) :
     MetaM (Option Candidate) := do
   let trees := treeArguments members code
   -- A body that starts with field reads of a parameter, whose object `cases` are on fields of
@@ -656,8 +658,11 @@ def candidate? (parameters : Array (Param .impure)) (code : Code .impure)
           -- parameters, `memberClaims`).
           let reads ← fieldReadTree context code (objectCases := false) (objects := objects)
             (memberNames := memberNames)
-          if reads == some true || (fieldMembers && reads == some false && !fields.isEmpty &&
-              !members.isEmpty && others.isEmpty) then
+          let fieldCandidate := reads == some false && !fields.isEmpty && !members.isEmpty &&
+            others.isEmpty
+          if fieldCandidate then
+            if let some seen := fieldMembersSeen? then seen.set true
+          if reads == some true || fieldMembers && fieldCandidate then
             return some
               { discriminant := objectId, constructors := [], scalarReads := true, others, fields,
                 members, trees }

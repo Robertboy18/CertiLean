@@ -7,6 +7,26 @@ Authors: Robert Joseph George
 import CertiLean.Impure.Ready
 import CertiLean.Runtime.Header.Constants
 
+/-!
+# Constructor limits of `lean_alloc_ctor`
+
+`lean_alloc_ctor(tag, num_objs, scalar_sz)` of Lean 4.37's `lean.h` asserts
+`tag <= LeanMaxCtorTag && num_objs <= LEAN_MAX_CTOR_NUM_OBJS && scalar_sz <= LEAN_MAX_CTOR_SCALARS_SIZE`,
+and that header sets these macros to 243, 255 and 1023. Lean's emitter passes
+`sizeof(size_t)*usize + ssize` as `scalar_sz`, which is `8 * usize + ssize` on LP64. This module
+relates the limits of `RuntimeLimits.lean64` to the generated record `constants` of
+`Runtime.Header.Constants`:
+
+* `runtimeLimits_lean64`: the tag bound and the exclusive field and scalar-byte bounds of
+  `RuntimeLimits.lean64` are the fields `maxCtorTag`, `maxCtorFields` and `maxCtorScalarsSize` of
+  `constants`;
+* `ctorLimits_exclusive_eq`: the two exclusive bounds are the successors of the inclusive macro
+  values `ctorHeaderMaxima.maxNumObjs` (255) and `ctorHeaderMaxima.maxScalarsSize` (1023);
+* `ctorReady_lean64_iff`: `CtorReady RuntimeLimits.lean64 info` holds iff `info.cidx` is at most
+  `constants.maxCtorTag`, `info.size` at most `maxNumObjs` and `8 * info.usize + info.ssize` at
+  most `maxScalarsSize`, the three assertions of `lean_alloc_ctor` in inclusive form.
+-/
+
 namespace CertiLean.LeanHeader
 
 /-- The model's tag and exclusive constructor-size bounds agree with the generated record. -/

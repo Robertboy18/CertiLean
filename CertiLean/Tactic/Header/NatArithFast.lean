@@ -12,7 +12,7 @@ import CertiLean.Tactic.Header.NatSub
 # The Clight bodies of `lean_nat_add` and `lean_nat_sub` on the fast path of `NatArith.Inline`
 
 `Contract.NatArith.Inline runtime op x y memory result finalMemory` is the meaning of the inline
-function of `op` (lean.h:1658-1676 for `add` and `sub`): its fast path on two tagged words
+function of `op` (lean.h:1731-1749 for `add` and `sub`): its fast path on two tagged words
 (`NatArith.fastPath`), with the memory unchanged, or the call of its runtime function. This module
 runs the Clight1 bodies on the first branch:
 

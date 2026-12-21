@@ -173,6 +173,8 @@ structure ScalarReadExecution
     model.dereference type memory resultBlock resultOffset
       model.fullBitfield loadedValue
 
+/-- With the data pointer `dataPointerValue` in `$t`, the facts of a `ScalarReadExecution`
+evaluate the field read `scalarLocation ids type` to `loadedValue`. -/
 theorem ScalarReadExecution.evaluation
     {model : ClightSemantics.Model}
     {ids : Identifiers}
@@ -224,6 +226,9 @@ abbrev ScalarGetExecution
     (scalarLocation ids type)
     initialMemory bodyMemory callMemory finalMemory
 
+/-- A `ScalarGetExecution` from its parts: the entry of the Clight1 getter at `type`, the read and
+cast of `o`, the classification, resolution and call of `lean_ctor_obj_cptr` into `$t`, the field
+read (`ScalarReadExecution`), the return cast at `type` and the release of the locals. -/
 def ScalarGetExecution.of
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}
@@ -366,6 +371,8 @@ structure USizeReadExecution
     model.dereference ProjectionHeaderClight.uint64Type memory resultBlock
       resultOffset model.fullBitfield loadedValue
 
+/-- With the data pointer `dataPointerValue` in `$t`, the facts of a `USizeReadExecution`
+evaluate the word read `usizeLocation ids` to `loadedValue`. -/
 theorem USizeReadExecution.evaluation
     {model : ClightSemantics.Model}
     {ids : Identifiers}
@@ -415,6 +422,9 @@ abbrev USizeGetExecution
     (usizeLocation ids)
     initialMemory bodyMemory callMemory finalMemory
 
+/-- A `USizeGetExecution` from its parts: the entry of the Clight1 `lean_ctor_get_usize`, the
+read and cast of `o`, the classification, resolution and call of `lean_ctor_obj_cptr` into `$t`,
+the word read (`USizeReadExecution`), the return cast at `size_t` and the release of the locals. -/
 def USizeGetExecution.of
     {model : ClightSemantics.Model}
     {functionEntry : ClightSemantics.FunctionEntry model}

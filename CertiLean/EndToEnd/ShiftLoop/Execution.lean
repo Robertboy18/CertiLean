@@ -22,12 +22,14 @@ tail recursion of `SelfTail.Closed` and composes the closed execution theorem:
 * `callee` is `shiftLoop` as a `GeneratedCallee`: its declaration, lowered function, placement at
   `_start` and the facts of its function section; its parameter origins and parameter facts come
   from the check `Closing.calleeParametersCheck` (`Closing.checkedOrigins`).
-* `selfTailFunction` is `shiftLoop` as a `SelfTailFunction`: `callee`, its distinct and
-  non-`void` parameters, and its located body `bodyRecursive` under every restart premise
-  `SelfTailRestart`. The restart itself is the generic `SelfTailFunction.recursiveUnder`.
+* `selfTailFunction` is `shiftLoop` as a `SelfTailFunction`: `callee`, the distinct names of its
+  parameters, the fact that no modeled extern is named `shiftLoop` (`Source.primNames`), and its
+  located body `bodyRecursive` under every restart premise `SelfTailRestart`. The restart itself
+  is the generic `SelfTailFunction.recursiveUnder`.
 * `execution_closed` is the closed theorem for `closedPrimitives`: the call of the Clight function
   on the bytes of `b`, `x` and `y` takes Clight1 steps to a state related to the source result,
-  by the generic entry `SelfTailFunction.execution_closed` from the empty heap.
+  by `SelfTailFunction.execution_closed_scalars`, the generic entry
+  `SelfTailFunction.execution_closed` from the empty heap.
 * `sourceExecution` runs the body from the entry state to `shiftLoop b x y`, the `true` arm
   through the closed call of the body on `false`, `y` and `y` (`Source.closedCall_body`).
 
@@ -54,6 +56,8 @@ noncomputable section
 
 /-! ## The frame at `_start` -/
 
+/-- The parameters of `declaration` are `bParameter`, `xParameter` and `yParameter`, in this
+order (checked by the kernel). -/
 theorem params_eq : declaration.params.toList = [bParameter, xParameter, yParameter] := by
   kernel_rfl
 
@@ -127,11 +131,13 @@ def entryState (b : Bool) (x y : UInt8) : CertiLean.Runtime.State :=
   ((CertiLean.Runtime.State.empty.write (uniqFVarId 1) (.scalar (.uint8 b.toUInt8))).write
       (uniqFVarId 2) (.scalar (.uint8 x))).write (uniqFVarId 3) (.scalar (.uint8 y))
 
+/-- `entryState b x y` binds `b.1` (`_uniq.1`) to the byte `b.toUInt8`. -/
 theorem entryState_read_b {b : Bool} {x y : UInt8} :
     (entryState b x y).read (uniqFVarId 1) = some (.scalar (.uint8 b.toUInt8)) := by
   simp [entryState, CertiLean.Runtime.State.write,
     CertiLean.Runtime.State.read]
 
+/-- `entryState b x y` binds `x.2` (`_uniq.2`) to `x`. -/
 theorem entryState_read_x {b : Bool} {x y : UInt8} :
     (entryState b x y).read (uniqFVarId 2) = some (.scalar (.uint8 x)) := by
   simp [entryState, CertiLean.Runtime.State.write,

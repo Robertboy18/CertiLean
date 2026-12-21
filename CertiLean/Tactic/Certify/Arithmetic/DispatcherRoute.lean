@@ -4,6 +4,27 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.EndToEnd.Runtime.OnceDispatcher
 import CertiLean.Tactic.Certify.CallRoute
 
+/-!
+# The dispatcher premises of the `Int` scaling route
+
+`Scale.dispatcherProofs?` builds three premises of `Scale.total` from the call graph of the root of
+a module whose lowered file defines the `Int` function of `lean.h` of the kind `kind` (for the
+route, `lean_int_mul`, `lean_int_div` or `lean_int_ediv`; `Scale.Op.header`):
+
+* the header slice of that function (`IntArithRun.SliceCore`, from `Calls.intArithNode?` under the
+  inline-closure header, through `IntArithRun.Slice.toSliceCore` for a kind that builds);
+* the membership of the inline-closure `lean_unbox` in the program (`Calls.dispatcherMember?`);
+* determinism of the root's Clight system at `EndToEnd.dispatcher` from every call at the stop
+  continuation (`EndToEnd.warmDeterministic`), from the closed checks (`Calls.closedChecks`) over
+  the functions that the root reaches (`Calls.reachedFunctions`), untaken branches included, at the
+  externals `lean_obj_once_cold` (`EndToEnd.coldExternal`), `EndToEnd.dispatcherExternals` and the
+  big-number functions that the functions call (`Calls.calledBignums`).
+
+It returns `none` when a lookup fails, and throws an error (in `Calls.calledBignums`) when a
+reached function calls another external. The closed checks are the components of one auxiliary
+lemma (`Calls.sharedChecks`), which the kernel checks, by evaluation, when the lemma is added.
+-/
+
 namespace CertiLean.Tactic.Certify.Scale
 open Lean Meta
 open CertiLean.CompCert.V318

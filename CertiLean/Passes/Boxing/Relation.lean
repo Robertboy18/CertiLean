@@ -13,8 +13,7 @@ The relation between pre-boxing source states and boxed target states.
 `AddressEmbedding` maps allocated source addresses injectively into target addresses and
 leaves room for target-only boxing allocations. It can grow its target bound or be
 extended by one paired allocation, and embeddings are ordered by
-`AddressEmbedding.Extends`. `HeapCorrespondence` embeds a source heap in a target heap
-under any object relation.
+`AddressEmbedding.Extends`.
 
 `ExplicitValueRelation` relates values at an impure type, with scalars held directly or
 boxed according to `ScalarRepresentation`. It extends to optional values, object-field
@@ -180,23 +179,6 @@ theorem AddressEmbedding.extend_old
       embedding.toTarget address := by
   have hne : address ≠ sourceNext := Nat.ne_of_lt haddress
   simp [AddressEmbedding.extend, hne]
-
-/--
-A source heap is embedded in a target heap using a caller-supplied object
-relation.
-
-The target may contain additional objects introduced by explicit boxing.
--/
-structure HeapCorrespondence
-    (objectRelation : HeapObject → HeapObject → Prop)
-    (source target : State)
-    (embedding : AddressEmbedding source.next target.next) : Prop where
-  relates :
-    ∀ address sourceObject,
-      source.heap address = some sourceObject →
-      ∃ targetObject,
-        target.heap (embedding.toTarget address) = some targetObject ∧
-          objectRelation sourceObject targetObject
 
 /--
 Type-indexed relation between a pre-boxing source value and a concrete target

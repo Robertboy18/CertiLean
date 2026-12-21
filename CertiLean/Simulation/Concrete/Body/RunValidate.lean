@@ -24,8 +24,8 @@ function whose body passes it on its parameters: its runs from callers whose arg
 The route is separate from `BodyModule.checkAt`: a `CalleeBodyReadyWith` body is simulated at
 every caller state (`CalleeBodyReadyWith.countedReturnRecursive`), while the release of a
 nonpersistent `dec` needs the entry precondition `Runtime.ArgumentsReady` of the arguments (a
-`ReleaseReady` worklist on a single-threaded heap below its frontier), which the call contract of
-this route carries (`LocalsRunReady.countedClightCallReturn`).
+`ReleaseReady` worklist on a heap of single-threaded or saturated objects below its frontier),
+which the call contract of this route carries (`LocalsRunReady.countedClightCallReturn`).
 
 * `OwnedLocals.has`, `.fresh`, `.take`, `.takeAll`, `.ofArguments`: the list operations of the
   check on local identifiers, compared by the UTF-8 bytes of their names
@@ -58,10 +58,11 @@ this route carries (`LocalsRunReady.countedClightCallReturn`).
   `Runtime.CountedArgumentsReady` arguments, which may share the heap with the caller's other
   values (the form of a call of the function from another run).
 
-Scope of the `dec` node: the object is a single-threaded constructor or an uncounted value; the
-target model has no release rule for thread-shared counts or for objects other than
-constructors (closures, arrays, strings, big numbers, thunks, references, tasks), and
-`ArgumentsReady` excludes them. Scope of the `call` node: ordinary calls of the functions of
+Scope of the `dec` node: the object is a single-threaded constructor, a saturated object or an
+uncounted value; the target model has no release rule for thread-shared counts or for freeing
+objects other than constructors (closures, arrays, strings, big numbers, thunks, references,
+tasks), and `ArgumentsReady` excludes thread-shared counts and single-threaded reached objects of
+those kinds. Scope of the `call` node: ordinary calls of the functions of
 `runCalls`, whose facts are premises of the target. Not covered: other calls and partial
 applications in the body,
 `lean_dec` (`dec x 1 true false none`) without the external decrement header, scalar
@@ -587,18 +588,19 @@ from `headroom` to `finalHeadroom`, from `state` to `Source.Model.leave state bo
 are `ArgumentsReady` in `state`.
 
 The premise `ArgumentsReady arguments state`, stated on the source state of the caller: every
-object that the arguments reach (through the object fields of single-threaded constructors and
-the fixed arguments of single-threaded closures) is allocated and is uncounted or a
-single-threaded constructor whose count is at least the number of times the arguments, the
-object fields of the constructors of the heap and the fixed arguments of the closures of the heap
-name it (`State.heapRefs`); every object of the heap is single-threaded, below the allocation
-frontier, and names only addresses below it. A closure of the heap that names a reached object
-counts against that object's count, whether or not it is reached; on a heap without closures
-this is the premise that counts constructor fields only. The target
-model has no release rule for thread-shared counts or for objects other than constructors
-(closures, arrays, strings, big numbers, thunks, references, tasks), and the premise excludes
-them. `CountedClightCallReturn` adds the caller-side premises `AllocationStateRelation` and
-`CountsReady headroom` of the memory.
+object that the arguments reach (through the object fields of single-threaded or saturated
+constructors and the fixed arguments of single-threaded or saturated closures) is allocated and is
+saturated (`stuck`, never freed) or a single-threaded constructor whose count is at least the
+number of times the arguments, the object fields of the constructors of the heap and the
+fixed arguments of the closures of the heap name it (`State.heapRefs`); every object of the heap is
+single-threaded or saturated (`State.SingleOrStuckHeap`), below the allocation frontier, and names
+only addresses below it. A closure of the heap that names a reached object counts against that
+object's count, whether or not it is reached; on a heap without closures this is the premise that
+counts constructor fields only. The target model has no release rule for thread-shared counts or
+for freeing objects other than constructors (closures, arrays, strings, big numbers, thunks,
+references, tasks), and the premise excludes uncounted and thread-shared counts and
+single-threaded reached objects other than constructors. `CountedClightCallReturn` adds the
+caller-side premises `AllocationStateRelation` and `CountsReady headroom` of the memory.
 -/
 def ArgumentsCountedRefines (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (primitives : Runtime.Primitives)

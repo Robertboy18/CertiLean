@@ -96,9 +96,10 @@ end StringPosition
 
 /-! The contract rows of `lean_string_utf8_next` and `lean_string_utf8_prev`: the entries
 `stringUtf8NextEntry` and `stringUtf8PrevEntry`, met by `stringReadModel (stringPositionRead op)`
-(`stringRead_model`), for `String.Pos.Raw.next` and `String.Pos.Raw.prev`. -/
-attribute [contract_row "lean_string_utf8_next" stringRead_model String.Pos.Raw.next]
-  stringUtf8NextEntry
+(`stringRead_model`), for `String.Pos.Raw.next` with `String.Internal.next` (one C function) and
+`String.Pos.Raw.prev`. -/
+attribute [contract_row "lean_string_utf8_next" stringRead_model String.Pos.Raw.next
+  String.Internal.next] stringUtf8NextEntry
 
 attribute [contract_row "lean_string_utf8_prev" stringRead_model String.Pos.Raw.prev]
   stringUtf8PrevEntry

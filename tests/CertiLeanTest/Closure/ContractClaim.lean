@@ -94,7 +94,7 @@ example {applies : Bool} {spines : List (FVarId × List Nat)}
             ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
             functions callee paps applies [] false spines
               (input.contractFunctionsTied links selection false intIds)
-            ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+            ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
             ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
             ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code ∧
             ∀ {f : Name}, f ∈ paps → ∀ {info : Direct.FunctionInfo}

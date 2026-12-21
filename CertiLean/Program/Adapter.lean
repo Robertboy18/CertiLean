@@ -24,9 +24,16 @@ open CertiLean.EmitC
 
 export CertiLean.EmitC.ScalarClight (signedIntType)
 
+/--
+The Clight integer constant `0` of type `signedIntType`.
+-/
 def zeroArgument : Clight.Expr :=
   .constInt 0 signedIntType
 
+/--
+The arguments of the wrapper's call of generated `main`: `zeroArgument` twice,
+that is `main(0, 0)`.
+-/
 def callArguments : List Clight.Expr :=
   [zeroArgument, zeroArgument]
 
@@ -97,6 +104,10 @@ noncomputable def RunMainOccurrence.select
       lowering_eq := selectedLowered.2.1
       definitionMember := selectedLowered.2.2 }
 
+/--
+The identifier of a `RunMainOccurrence` is the identifier of the name `run_main`
+in `context`.
+-/
 theorem RunMainOccurrence.identifierLookup
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -180,6 +191,9 @@ noncomputable def MainOccurrence.select
       lowering_eq := selectedLowered.2.1
       definitionMember := selectedLowered.2.2 }
 
+/--
+The lowered generated `main` of a `MainOccurrence` has two parameters.
+-/
 theorem MainOccurrence.parameterCount
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -220,6 +234,12 @@ def wrapperFunction
       (.return
         (some (.tempVariable resultIdentifier signedIntType)))
 
+/--
+The program `program` with
+`wrapperFunction mainIdentifier resultIdentifier mainFunction` prepended to its
+definitions as the internal function `wrapperIdentifier`, and
+`wrapperIdentifier` as its `main`.
+-/
 def adaptProgram
     (program : Clight.ProgramInput)
     (wrapperIdentifier resultIdentifier : Clight.Ident)
@@ -237,8 +257,8 @@ def adaptProgram
     main := wrapperIdentifier }
 
 /--
-Fresh identifiers and the exact generated-main occurrence determine the
-adapted whole program.
+A fresh wrapper identifier, a result temporary and the exact generated `main`
+and `run_main` occurrences, which determine the adapted whole program.
 -/
 structure Certificate
     {moduleName : Name}
@@ -260,6 +280,12 @@ structure Certificate
     wrapperIdentifier ∉
       executable.assembled.program.definitions.map Prod.fst
 
+/--
+The `Certificate` of `executable` with the occurrences chosen by
+`MainOccurrence.select` and `RunMainOccurrence.select`, the wrapper identifier
+`wrapperIdentifier`, fresh for the assembled program, and the result temporary
+`resultIdentifier`.
+-/
 noncomputable def Certificate.ofExecutable
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -283,6 +309,10 @@ noncomputable def Certificate.ofExecutable
   resultIdentifier := resultIdentifier
   wrapperFresh := wrapperFresh
 
+/--
+The wrapper function of a certificate: `wrapperFunction` for the selected
+generated `main` and the result temporary of the certificate.
+-/
 def Certificate.wrapper
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -301,6 +331,10 @@ def Certificate.wrapper
     certificate.resultIdentifier
     certificate.occurrence.loweredFunction.function
 
+/--
+The adapted program of a certificate: `adaptProgram` of the assembled program,
+with the wrapper at `wrapperIdentifier` as `main`.
+-/
 def Certificate.program
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -343,6 +377,10 @@ theorem Certificate.wrapperFunctionType
         Clight.defaultCallingConvention := by
   rfl
 
+/--
+The definition names of the adapted program are pairwise distinct: the wrapper
+identifier is fresh and the names of the assembled program are distinct.
+-/
 theorem Certificate.definitionNamesNodup
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -362,6 +400,10 @@ theorem Certificate.definitionNamesNodup
       ⟨certificate.wrapperFresh,
         executable.assembled.definitionNamesNodup⟩
 
+/--
+The wrapper is an internal function definition of the adapted program, at
+`wrapperIdentifier`.
+-/
 theorem Certificate.wrapperDefinition_mem
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -380,6 +422,10 @@ theorem Certificate.wrapperDefinition_mem
         certificate.program.definitions := by
   simp [Certificate.program, Certificate.wrapper, adaptProgram]
 
+/--
+The selected lowered generated `main` remains an internal function definition of
+the adapted program, at its identifier.
+-/
 theorem Certificate.mainDefinition_mem
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -542,6 +588,10 @@ noncomputable def Certificate.originalFunctionDeclarationResolution
     certificate.definitionNamesNodup
     (certificate.originalFunctionDeclaration_mem member)
 
+/--
+Under global-environment laws for the adapted program, the wrapper resolves as
+the internal definition at `wrapperIdentifier`.
+-/
 noncomputable def Certificate.wrapperResolution
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -566,6 +616,10 @@ noncomputable def Certificate.wrapperResolution
     certificate.wrapperIdentifier certificate.wrapper
     certificate.wrapperDefinition_mem
 
+/--
+Under global-environment laws for the adapted program, the selected lowered
+generated `main` resolves as the internal definition at its identifier.
+-/
 noncomputable def Certificate.mainResolution
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -622,6 +676,12 @@ noncomputable def Certificate.runMainResolution
     certificate.runMainOccurrence.loweredFunction.function
     certificate.runMainDefinition_mem
 
+/--
+Entering the wrapper with no arguments, in any memory, allocates no variable,
+binds no parameter and leaves the memory unchanged: the body starts in the empty
+local environment with the undefined temporaries of the wrapper
+(`FunctionEntry1`).
+-/
 theorem Certificate.wrapperFunctionEntry
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -744,6 +804,11 @@ structure ExecutionResources
           (ClightSemantics.emptyLocalEnvironment model))
         mainMemory finalMemory
 
+/--
+Given `ExecutionResources`, in the empty local environment and the undefined
+temporaries of the wrapper, the callee expression of generated `main` evaluates
+to the pointer at offset zero of its resolved block (`mainResolution`).
+-/
 theorem Certificate.mainExpressionEvaluation
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -779,6 +844,10 @@ theorem Certificate.mainExpressionEvaluation
     (resources.globalLaws.functionDereference
       certificate.occurrence.loweredFunction.function resolution.block)
 
+/--
+Given `ExecutionResources`, the function found at offset zero of the resolved
+block of generated `main` is the selected lowered generated `main`.
+-/
 theorem Certificate.findMainFunction
     {moduleName : Name}
     {declarationNames : Array Name}

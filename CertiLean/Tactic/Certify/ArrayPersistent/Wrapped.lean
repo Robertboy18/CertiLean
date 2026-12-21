@@ -11,12 +11,16 @@ open Lean
 open Lean.Compiler.LCNF
 open CertiLean.CompCert.V318.Concrete.Runtime
 
+/-- The constructor object of `info` with the object fields `.tagged k` and the pointer to address 0, the array,
+with count `singleThreaded 1`. -/
 def record (info : CtorInfo) (k : Nat) :=
   CertiLean.Runtime.HeapObject.initialConstructor info [.tagged k, .heap 0]
 
+/-- The state `marked n tag` after allocating `record info k`, at address 1. -/
 def wrapped (n tag : Nat) (info : CtorInfo) (k : Nat) :=
   ((marked n tag).allocate (record info k)).1
 
+/-- `wrapped n tag info k` with the record at address 1 replaced by the same record with count `uncounted`. -/
 def sealedRecord (n tag : Nat) (info : CtorInfo) (k : Nat) :=
   (wrapped n tag info k).replaceObject 1 ((record info k).withReferences .uncounted)
 
@@ -30,12 +34,15 @@ theorem markRecord (n tag : Nat) (info : CtorInfo) (k : Nat) :
     (Source.Model.arrayObject n (elements n tag)).withReferences .uncounted) rfl rfl)
     (.tail (.tagged _ _ _) (.refl _ _))
 
+/-- In `sealedRecord n tag info k`, address 1 holds an object with count `uncounted`. -/
 theorem recordPersistent (n tag : Nat) (info : CtorInfo) (k : Nat) :
     (sealedRecord n tag info k).Persistent (.heap 1) := by
   intro a eq
   cases eq
   exact ⟨_, rfl, rfl⟩
 
+/-- Every object of the heap of `wrapped n tag info k` whose count is not `uncounted` is a constructor object: only
+the record at address 1 has such a count. -/
 theorem recordKinds (n tag : Nat) (info : CtorInfo) (k : Nat) {a o}
     (lookup : (wrapped n tag info k).heap a = some o) (live : o.header.references ≠ .uncounted) :
     ∃ fields us bytes, o.payload = .constructor fields us bytes := by
@@ -61,6 +68,11 @@ def Wrap (input : Input) (read : input.ObjectColdRead) (n tag : Nat)
       .empty (Source.Model.enter (marked n tag)) input.code (.returned (.heap 1) final) ∧
     Source.Model.leave (marked n tag) final = wrapped n tag info k
 
+/-- If `input.code` binds the once read `read.declaration` (`read.name` applied to no arguments), then
+`let size := k` for a `Nat` literal `k`, then an `inc` of the read value by `amount` with its `persistent` flag set,
+then binds `result` to the non-scalar constructor `info` of `size` and the read value, then returns `result`, where the
+read and `size` have distinct names and `k < 2 ^ 63`, then `Wrap input read n tag info k` holds. The read returns the
+persistent array at address 0, and an `inc` with the `persistent` flag set leaves the state unchanged. -/
 theorem wrap (input : Input) (read : input.ObjectColdRead) (n tag : Nat)
     (size result : LetDecl .impure) (info : CtorInfo) (k amount : Nat) (check : Bool)
     (code : input.code = .let read.declaration (.let size

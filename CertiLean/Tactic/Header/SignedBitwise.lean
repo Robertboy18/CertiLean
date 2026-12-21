@@ -34,7 +34,7 @@ the low `N` bits a sign extension is the identity, so the result is the operatio
 `Tactic.Header.Generate` (`land`, `lor`, `xor`, `complement`).
 
 The bitwise operations of `ISize`, `lean_isize_land`, `_lor`, `_xor` and `_complement`
-(`lean.h` lines 3000-3041), have the bodies of `lean_int64_*`: `ptrdiff_t` is `long` and `size_t`
+(`lean.h` lines 3130-3171), have the bodies of `lean_int64_*`: `ptrdiff_t` is `long` and `size_t`
 is `unsigned long` on the LP64 targets. `lean.h` passes an `ISize` as the `size_t` of its bits,
 `.long a.toUSize.toUInt64`, which on 64-bit targets (`System.Platform.numBits = 64`) is the
 `uint64_t` of `a.toInt64` (`ISize.toUSize_toUInt64`), and `ISize.toInt64` commutes with the four

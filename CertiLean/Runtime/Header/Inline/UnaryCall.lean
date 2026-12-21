@@ -6,6 +6,23 @@ Authors: Robert Joseph George
 
 import CertiLean.CompCert.V318.Concrete.Laws
 
+/-!
+# Calls of a unary function
+
+`UnaryCall program runtime symbol domain codomain argument result count` states that `program`
+defines `symbol` as a function of the Clight type with parameter type `domain`, return type
+`codomain` and the default calling convention, and that from every memory its call on `argument`
+returns `result` in `count` silent steps of the CompCert 3.18 Clight1 semantics, for every call
+continuation, keeping every existing block. It covers this one argument only.
+
+`UnaryCall.statement`: given a `UnaryCall`, distinct definition names, a local environment that
+does not bind `symbol`, and an argument expression that evaluates to `argument` at `domain` for
+every temporary environment, the call statement of `symbol` on that expression steps to `skip` in
+`count + 2` silent steps (the call, the run of the callee, the return), with `result` stored in the
+optional destination temporary (`setOptionalTemp`), for every temporary environment and
+continuation, keeping every existing block.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete
 
 open ClightSemantics

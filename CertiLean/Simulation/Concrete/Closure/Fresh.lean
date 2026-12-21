@@ -5,6 +5,19 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Closure.Let
 
+/-!
+# The fresh closure block of a partial-application let
+
+`PapLetMemoryRun.freshClosure`: for a memory run of the emitted code of a partial-application
+`let` (`PapLetMemoryRun`) whose local block is valid in the starting memory, with as many stored
+targets as fixed arguments, each target related by `embedding` to the fixed argument at its index,
+and only object values among the fixed arguments (`allObjectValues`), the fresh block
+`memory.nextBlock` is in the final memory a closure block (`ClosureBlockRelation`) with the header
+of `HeapObject.initialClosure function arity fixedArgs`. Nothing is assumed about the ownership of
+other closures, so captured persistent static closures need no `malloc` size word or freeable
+permission.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 open Lean CertiLean.EmitC CertiLean.CompCert.V318
 

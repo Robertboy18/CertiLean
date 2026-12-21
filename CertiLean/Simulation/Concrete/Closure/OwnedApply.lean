@@ -13,12 +13,12 @@ import CertiLean.Simulation.Concrete.Closure.OwnedBody
 locals (`ClosureOwnedBodyReady.apply`): every application of `applyClosure` returns a result that
 forms an `ArgumentsReady` worklist with any values `frame` that formed one with its closure and
 arguments. The claims of bodies whose owned head applies closures take it at the matched
-applications `MatchedApplyClosure call` of the call relation `call`. The room of the counts after
-an application is room 0 (`ApplicationsKeepRoom.zero`), which every count has.
+applications `MatchedApplyClosure call` of the call relation `call`. The counts after an
+application are in their range (`CountsFit 0`) by the C relation of its final state.
 
-* `ApplicationsKeepCounts`: applications that raise no count, the premise of the accumulator
-  loops (`ReturnLoop`); the applications that keep the state meet it
-  (`applicationsKeepCounts_tagged`);
+* `ApplicationsKeepCounts`: applications that raise no count; the applications that keep the
+  state meet it (`applicationsKeepCounts_tagged`), and they keep every room below that of a new
+  count (`ApplicationsKeepCounts.keepsRoom`);
 * `CountsFit.eraseObject`: erasing an object keeps the room of the counts;
 * `ArgumentsReady.eraseExclusiveClosure`: erasing an exclusive closure that a worklist names
   moves its fixed arguments into the worklist (through `ReachesWith.of_eraseClosure`);
@@ -64,12 +64,16 @@ theorem applicationsKeepCounts_tagged :
   subst same
   exact Or.inl ⟨kept, lookup, fun _ room => room⟩
 
-/-- Applications that raise no count keep every room that a new count has. -/
+/-- Applications that raise no count keep every room that a new count has: an application from a
+state whose counts have room for `room` increments to a state whose counts fit ends in a state
+whose counts have room for `room` increments. -/
 theorem ApplicationsKeepCounts.keepsRoom
     {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
       CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (keeps : ApplicationsKeepCounts applyClosure) {room : Nat} (small : room + 1 < 2 ^ 31) :
-    ApplicationsKeepRoom room applyClosure := by
+    ∀ ⦃closure values state finalState result⦄,
+      applyClosure closure values state finalState result →
+        CountsFit room state → CountsFit 0 finalState → CountsFit room finalState := by
   intro _ _ _ _ _ applied fits _ address kept lookup
   rcases keeps applied address kept lookup with ⟨object, before, roomKept⟩ | ⟨_, single⟩
   · exact roomKept room (fits address object before)

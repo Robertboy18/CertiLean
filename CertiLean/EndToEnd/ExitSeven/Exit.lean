@@ -17,7 +17,7 @@ impure declarations on the concrete source model (`Source.Model`):
   leaves the caller's state unchanged;
 * `main_exitStatus`: the real `main`, applied to the erased world, returns an `EST.Out.ok`
   constructor around `.tagged 7` on the heap, which is `ExitStatus Model.mainAbi true _ _ 7`: the
-  value Lean 4.35's generated `main` passes to `lean_unbox_uint32` is the boxed `7`;
+  value Lean 4.37's generated `main` passes to `lean_unbox_uint32` is the boxed `7`;
 * `boxedConstant_closedCall_inv` and `main_closedCall_ok`: conversely, every closed run of
   `main._boxed_const_1` returns `.tagged 7`, and every closed run of `main` returns that
   `EST.Out.ok` constructor;

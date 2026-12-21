@@ -9,7 +9,7 @@ import CertiLean.EmitC.Direct
 /-!
 # Primitive specifications for Lean's C emitter
 
-Most pure helpers in `LCNF.EmitC` are module-private in Lean 4.35.0. This
+Most pure helpers in `LCNF.EmitC` are module-private in Lean 4.37.0. This
 module records their pinned finite tables as transparent data and proves that
 the direct surface-C constructor uses those tables exactly. Agreement with the
 private execution is established only at the public
@@ -43,7 +43,7 @@ def SupportedType.surface : SupportedType → Surface.CType
   cases type <;>
     simp [SupportedType.surface, Surface.CType.leanObjectPointer]
 
-/-- Pinned Lean 4.35.0 `Expr.toCType` result. -/
+/-- Pinned Lean 4.37.0 `Expr.toCType` result. -/
 def SupportedType.cType : SupportedType → String
   | .float => "double"
   | .float32 => "float"
@@ -278,7 +278,7 @@ theorem ScalarFieldType.of_updateName
   next found => exact ⟨.uint64, Correspondence.SupportedType.ofExpr?_eq_some_iff.mp found, Option.some.inj selected⟩
   next => cases selected
 
-/-- Pinned Lean 4.35.0 `ctorScalarSizeExpression` result. -/
+/-- Pinned Lean 4.37.0 `ctorScalarSizeExpression` result. -/
 def scalarSizeExpression (usize scalarBytes : Nat) : String :=
   if usize = 0 then
     toString scalarBytes
@@ -288,7 +288,7 @@ def scalarSizeExpression (usize scalarBytes : Nat) : String :=
     "sizeof(size_t)*" ++ toString usize ++ " + " ++
       toString scalarBytes
 
-/-- Pinned Lean 4.35.0 `offsetExpression` result. -/
+/-- Pinned Lean 4.37.0 `offsetExpression` result. -/
 def emittedOffsetExpression (wordIndex offset : Nat) : String :=
   if wordIndex > 0 then
     if offset > 0 then

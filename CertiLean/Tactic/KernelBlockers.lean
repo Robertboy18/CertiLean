@@ -53,6 +53,7 @@ inductive Kind where
   | wellFounded
   deriving Repr
 
+/-- The name of a kind in a blocker report: `opaque`, `axiom` or `well-founded`. -/
 instance : ToString Kind where
   toString
     | .opaque => "opaque"
@@ -160,6 +161,8 @@ and its `@[kernel_exempt]` reason if it has one. It prints
 -/
 syntax (name := kernelBlockersCmd) "#kernel_blockers " term : command
 
+/-- Elaborates `#kernel_blockers e`: elaborates `e` and logs the blockers of `blockersOfTerm`, one per line
+(`KernelBlocker.describe`), or `no kernel blockers`. -/
 @[command_elab kernelBlockersCmd]
 def elabKernelBlockers : CommandElab := fun stx => do
   match stx with
@@ -185,6 +188,8 @@ untagged blockers and a path to each. It adds no declaration.
 syntax (name := assertKernelReducible)
   "#assert_kernel_reducible " ident,+ : command
 
+/-- Elaborates `#assert_kernel_reducible c₁, …, cₙ`: resolves each name to one constant, walks from them
+(`kernelBlockers`), and throws an error listing the blockers that have no `@[kernel_exempt]` reason. -/
 @[command_elab assertKernelReducible]
 def elabAssertKernelReducible : CommandElab := fun stx => do
   match stx with

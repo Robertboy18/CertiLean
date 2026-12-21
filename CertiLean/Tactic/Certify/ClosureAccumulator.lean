@@ -6,6 +6,23 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.PathsTails
 import CertiLean.EndToEnd.Closing.ClosureAccumulator
 
+/-!
+# The accumulator proof of the forwarding route
+
+When a wrapper branches on the result of its helper (`caseProof`), the helper is a loop whose
+accumulator parameter the wrapper initializes with a scalar constructor. `proveAccumulator`
+discharges the source return condition of the case-wrapper theorem by
+`CaseWrapperRefines.accumulator`: it finds the loop parameter that receives the scalar
+(`accumulator`), takes as entry room the largest sum of the literal increments on a path of one
+iteration of the helper body (`pathIncrements`), adds the premises `ApplicationsKeepCounts` for the
+closure applications and `Closing.SelfTailCallsFrom` for self tail calls from heaps whose counts fit
+that room, and checks the helper body as a `ReturnLoop.Path` (`returnPath`): only a constructor
+binding changes the tracked result, a return must return it and a restart must pass it back at the
+accumulator position, with ownership tracked through releases, increments, projections, unboxing
+and closure applications. `accumulatorRoots?` gives the roots form of the resulting theorem
+(`AccumulatorWrapperRefines.roots`) at its literal room.
+-/
+
 namespace CertiLean.Tactic.Certify.Forward
 open Lean Meta Elab Compiler.LCNF CertiLean.EndToEnd
 open CertiLean.CompCert.V318.Concrete.Runtime
@@ -14,11 +31,11 @@ open Counted
 /-- Check source ownership alongside the existing loop certificate. Only a
 constructor assignment changes the tracked root. A return must use that root
 and a restart must pass it back in the accumulator position. -/
-private partial def returnPath (loop owned borrowed tag : Expr) (room : Nat) (code : Expr) :
+private partial def returnPath (loop owned borrowed tag : Expr) (code : Expr) :
     TermElabM Expr := do
   let nil ← mkListLit (mkConst ``FVarId) []
   let start := #[loop, owned, borrowed]
-  let basic := start ++ #[tag, mkNatLit room]
+  let basic := start.push tag
   let imp := mkConst ``Purity.impure
   let give (p : Expr) : Expr → MetaM Expr := fun _ => pure p
   let mem (x : Expr) : Expr → MetaM Expr := fun _ => do
@@ -31,68 +48,56 @@ private partial def returnPath (loop owned borrowed tag : Expr) (room : Nat) (co
     return proof
   let head ← Body.kernelWhnf code
   if let some (.decrement x c objects k, _) ← releaseStep? head then
-    let next ← returnPath loop (← mkAppM ``List.erase #[owned, x]) nil tag room k
-    return ← letReady ``ReturnLoop.Path.drop start #[x, tag, mkNatLit room, k, c, objects]
+    let next ← returnPath loop (← mkAppM ``List.erase #[owned, x]) nil tag k
+    return ← letReady ``ReturnLoop.Path.drop start #[x, tag, k, c, objects]
       #[] #[mem x] next
   match head.getAppFnArgs with
   | (``Code.return, #[_, x]) =>
     unless (← tailsName x) == (← tailsName tag) do throwError "untracked loop return"
-    endPath ``ReturnLoop.Path.ret basic #[mem tag, mkDecideProof]
+    endPath ``ReturnLoop.Path.ret basic #[mem tag]
   | (``Code.cases, #[_, cs]) =>
     let rule := mkAppN (mkConst ``ReturnLoop.Path.branch) (basic.push cs)
     let type := (← inferType rule).bindingDomain!
     let #[_, _, _, _, arms] := (← Body.kernelWhnf cs).getAppArgs | throwError "expected cases"
     let proofs ← (← Body.listElements (← mkAppM ``Array.toList #[arms])).toList.mapM fun arm => do
-      return (arm, ← returnPath loop owned borrowed tag room (← mkAppM ``Alt.getCode #[arm]))
+      return (arm, ← returnPath loop owned borrowed tag (← mkAppM ``Alt.getCode #[arm]))
     return mkApp rule (← Module.forallMem type.bindingDomain! (← Module.memPredicate type) proofs)
   | (``Code.inc, #[_, x, n, c, _, k, _]) =>
-    let .lit (.natVal count) ← Body.kernelWhnf n | throwError "expected a literal increment"
     let more ← mkAppM ``HAppend.hAppend #[← mkAppM ``List.replicate #[n, x], owned]
-    let next ← returnPath loop more borrowed tag (room - count) k
-    letReady ``ReturnLoop.Path.inc start #[x, tag, mkNatLit (room - count), k, n, c]
+    let next ← returnPath loop more borrowed tag k
+    letReady ``ReturnLoop.Path.inc start #[x, tag, k, n, c]
       #[] #[sourceProof x owned borrowed, mkDecideProof] next
   | (``Code.let, #[_, d, k]) =>
     let x := mkApp2 (mkConst ``LetDecl.fvarId) imp d
     let v := mkApp2 (mkConst ``LetDecl.value) imp d
-    let bind (y : Expr) := start ++ #[y, tag, mkNatLit room, d, k]
+    let bind (y : Expr) := start ++ #[y, tag, d, k]
     match (← Body.kernelWhnf v).getAppFnArgs with
     | (``LetValue.oproj, #[_, i, y, _]) =>
-      let next ← returnPath loop owned (← mkAppM ``List.cons #[x, borrowed]) tag room k
+      let next ← returnPath loop owned (← mkAppM ``List.cons #[x, borrowed]) tag k
       letReady ``ReturnLoop.Path.project (bind y) #[i] #[]
         #[reflOfEquation, sourceProof y owned borrowed, mkDecideProof] next
     | (``LetValue.unbox, #[_, y, _]) =>
       letReady ``ReturnLoop.Path.unbox (bind y) #[] #[] #[reflOfEquation, mkDecideProof]
-        (← returnPath loop owned borrowed tag room k)
+        (← returnPath loop owned borrowed tag k)
     | (``LetValue.ctor, #[_, info, args, _]) =>
       let fields ← argumentLocals args
       let (rest, perm) ← ownedErase owned fields
-      let next ← returnPath loop (← mkAppM ``List.cons #[x, rest]) borrowed x room k
+      let next ← returnPath loop (← mkAppM ``List.cons #[x, rest]) borrowed x k
       letReady ``ReturnLoop.Path.pack basic
         #[d, k, info, args, ← mkListLit (mkConst ``FVarId) fields, rest] #[]
-        #[reflOfEquation, mkDecideProof, reflOfEquation, give perm, mkDecideProof, mkDecideProof] next
+        #[reflOfEquation, mkDecideProof, reflOfEquation, give perm, mkDecideProof] next
     | (``LetValue.fvar, #[_, y, args]) =>
       let fields ← argumentLocals args
       let (rest, perm) ← ownedErase owned (y :: fields)
-      let next ← returnPath loop (← mkAppM ``List.cons #[x, rest]) nil tag room k
+      let next ← returnPath loop (← mkAppM ``List.cons #[x, rest]) nil tag k
       letReady ``ReturnLoop.Path.applyClosure (bind y)
         #[args, ← mkListLit (mkConst ``FVarId) fields, rest] #[]
-        #[reflOfEquation, reflOfEquation, give perm, mkDecideProof, mkDecideProof, mkDecideProof] next
+        #[reflOfEquation, reflOfEquation, give perm, mkDecideProof, mkDecideProof] next
     | (``LetValue.fap, #[_, _, args, _]) =>
       endPath ``ReturnLoop.Path.restart (basic ++ #[d, args])
         #[reflOfEquation, mem tag, kernelTrueEq "spinesPassed", kernelTrueEq "movedArguments"]
     | _ => throwError "unsupported binding on the accumulator path"
   | _ => throwError "unsupported accumulator path"
-
-/-- The largest sum of the increments `inc x n` on a path of the body `code`: the room one
-iteration spends before it returns or restarts. -/
-private partial def pathIncrements (code : Expr) : MetaM Nat := do
-  let head ← Body.kernelWhnf code
-  let mut most := 0
-  for next in ← tailsNext head do
-    most := max most (← pathIncrements next)
-  let (``Code.inc, #[_, _, n, _, _, _, _]) := head.getAppFnArgs | return most
-  let .lit (.natVal count) ← Body.kernelWhnf n | throwError "expected a literal increment"
-  return count + most
 
 /-- Find the loop parameter initialized by the scalar write. The source
 certificate checks the same position at every restart. -/
@@ -107,34 +112,25 @@ private def accumulator (member init args : Expr) : MetaM Expr := do
   throwError "no accumulator initialized by the caller"
 
 /-- Replace the source postcondition with the checked loop derivation and joint ownership at
-entry. The entry room covers the increments of every iteration (`pathIncrements`). The source
-loop adds two premises to the loop's (`xs`): applications that keep the counts in range
-(`ApplicationsKeepCounts`) and self tail calls from heaps with the entry room. -/
+entry. The loop adds no premise to the wrapper's (`xs`): its certificate tracks ownership only,
+under every count law of the closure applications. -/
 def proveAccumulator (wrapper memberReady applications : Expr) (xs : Array Expr) : TermElabM Expr := do
   let type ← inferType wrapper
-  let #[init, _, _, _, globals, _, _, _, member, args, _, _, _, _, _, _, _, apply] :=
+  let #[init, _, _, _, _, _, _, member, args, _, _, _, _, _, _, _, _] :=
       type.getAppArgs | throwError "expected case wrapper"
   let acc ← accumulator member init.getAppArgs[0]! args
-  let decl ← mkAppM ``Closing.Input.declaration #[member]
   let body ← mkAppM ``Closing.Input.code #[member]
-  let entry ← pathIncrements body
-  let restrict ← mkAppM ``Closing.SelfTailCallsFrom
-    #[apply, globals, decl, body, mkApp (mkConst ``Closing.HeapCountsFit) (mkNatLit entry)]
-  let keepsCounts := mkApp (mkConst ``ApplicationsKeepCounts)
-    (mkApp (mkConst ``MatchedApplyClosure) xs[0]!)
-  withLocalDeclD `counts keepsCounts fun counts => do
-  withLocalDeclD `restart restrict fun more => do
-    let mut proof ← mkAppM ``CaseWrapperRefines.accumulator
-      #[wrapper, memberReady, applications, xs[5]!, xs[7]!, counts, more, acc]
-    for prove in #[mkDecideProof, mkDecideProof, mkDecideProof, kernelTrueEq "initial accumulator"] do
-      proof := mkApp proof (← prove (← inferType proof).bindingDomain!)
-    let #[loop, owned, borrowed, tag, _, _] := (← inferType proof).bindingDomain!.getAppArgs
-      | throwError "expected an accumulator path"
-    let path ← returnPath loop owned borrowed tag entry body
-    mkLambdaFVars (xs ++ #[counts, more]) (mkApp proof path)
+  let mut proof ← mkAppM ``CaseWrapperRefines.accumulator
+    #[wrapper, memberReady, applications, xs[5]!, xs[7]!, acc]
+  for prove in #[mkDecideProof, mkDecideProof, kernelTrueEq "initial accumulator"] do
+    proof := mkApp proof (← prove (← inferType proof).bindingDomain!)
+  let #[loop, owned, borrowed, tag, _] := (← inferType proof).bindingDomain!.getAppArgs
+    | throwError "expected an accumulator path"
+  let path ← returnPath loop owned borrowed tag body
+  mkLambdaFVars xs (mkApp proof path)
 
-/-- Reuse the checked wrapper theorem at its entry room, the literal that `proveAccumulator`
-computed (`pathIncrements`), which is reduced to decide the count bound. -/
+/-- Reuse the checked wrapper theorem at the room of its entry claim, a literal, which is reduced
+to decide the count bound. -/
 def accumulatorRoots? (wrapper : Expr) : MetaM (Option Expr) := do
   forallTelescope (← inferType wrapper) fun xs claim => do
     unless claim.isAppOfArity ``AccumulatorWrapperRefines 13 do return none

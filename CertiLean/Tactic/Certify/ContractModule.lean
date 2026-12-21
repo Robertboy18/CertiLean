@@ -8,7 +8,6 @@ import CertiLean.Tactic.Header.NatAbsCall
 import CertiLean.Tactic.Header.IntBuilderReached
 import CertiLean.Runtime.Contract.CountedModule
 import CertiLean.Runtime.Contract.DropsModule
-import CertiLean.Runtime.Contract.BoxDropsModule
 import CertiLean.Runtime.Contract.DropsOnceModule
 import CertiLean.Runtime.Contract.FieldsModule
 import CertiLean.Runtime.Contract.Module
@@ -42,7 +41,6 @@ import CertiLean.Tactic.Header.ObjectTagDrops
 import CertiLean.Tactic.Header.NatArithDropsModule
 import CertiLean.Tactic.Header.NatArithDropsReads
 import CertiLean.Tactic.Header.NatAbsDropsTables
-import CertiLean.Tactic.Header.NatAbsMarked
 import CertiLean.Tactic.Header.NatAbsNatArithTables
 import CertiLean.Tactic.Header.NatIntArithTables
 import CertiLean.Tactic.Header.NatIntArithDropsModule
@@ -69,41 +67,41 @@ declaration that decrements an object (a `dec` of a `Nat` temporary after the Na
 `lean.h`, as in `Fin.add`) when no route before it does (`alone`), with drops.
 
 This route takes such a body (`candidate`): every body of the module passes
-`ContractLine.check [] []`, and one of them calls a comparison of the registry or the Nat
-arithmetic of `lean.h` (`ContractHeader.callsContract`) or, in a module of more than one
-declaration, `Int.ofNat`. Its members are those
-of the module route (`Module.members?`), with their inputs and readiness theorems for the line
-route (`Module.addMembers`), evaluated with the inline-closure header when a body of the module
-projects or unboxes an object (`Module.projects`), as on the single-declaration contract route.
-Each member's body is certified at every entry world and entry heap by one kernel evaluation of
-`BodyModule.validate` under the contract profile (`ContractHeader.runtimeProfileOf`, at the
-header of the input's certificate), over the function map `Closing.Input.contractModuleFunctions`
-and a call table with one target per member, then the header targets and the comparison, `ofNat`
-and `ofInt` targets of the single-declaration route (`BodyModule.validate_sound`).
-`f.certified.refines` states `ContractModuleCallRefines`, from
+`ContractLine.check [] []`, and one of them calls a comparison of the registry or the Nat arithmetic
+of `lean.h` (`ContractHeader.callsContract`) or, in a module of more than one declaration,
+`Int.ofNat`; at the pass `Verdict.Last.registry` (`registry`) also an `ofNat`, `ofInt` or `ofBitVec`
+conversion of the registry (`Contract.callsRegistry`) when the call route at the dispatcher may not
+take the body. Its members are those of the module route (`Module.members?`), with their inputs and
+readiness theorems for the line route (`Module.addMembers`), evaluated with the inline-closure
+header when a body of the module projects or unboxes an object (`Module.projects`), as on the
+single-declaration contract route. Each member's body is certified at every entry world and entry
+heap by one kernel evaluation of `BodyModule.validate` under the contract profile
+(`ContractHeader.runtimeProfileOf`, at the header of the input's certificate), over the function map
+`Closing.Input.contractModuleFunctions` and a call table with one target per member, then the header
+targets and the comparison, `ofNat` and `ofInt` targets of the single-declaration route
+(`BodyModule.validate_sound`). `f.certified.refines` states `ContractModuleCallRefines`, from
 `Closing.Input.CalleeEntryReady.contractModuleCallRefines_linked`, or at the header
 `HeaderContractModuleCallRefines`, from `contractModuleCallRefinesTied_linked` at the data runtime
-layers over `dispatcherBase` at the generated-main projection identifiers (`headerRuntime`).
-When a body of the module calls `Int.ofNat`, the lowered `lean_nat_to_int` is a call target
+layers over `dispatcherBase` at the generated-main projection identifiers (`headerRuntime`). When a
+body of the module calls `Int.ofNat`, the lowered `lean_nat_to_int` is a call target
 (`Calls.natToIntNode?`, selected in the function map); with count steps only a module with drops at
 the LP64 header takes it, at the claim with the Nat arithmetic (whose selection of kinds may be
-empty), from `Closing.Input.CalleeEntryReady.countedDropsNatArithModuleCallRefines_linked`, or
-when a body calls the `Int` arithmetic below, at the claim with the `Int` arithmetic. A
-module with drops at the LP64 header without projected parameter fields whose bodies call an
-operation of the table of the exported `Nat` runtime functions (`Source.Model.NatCallOp`) is taken
-at the claim with the Nat arithmetic and the contracts of the table as external calls
-(`NatExternal.extend`), its bodies searched with node checks under `BodyProfile.natCallAt`:
+empty), from `Closing.Input.CalleeEntryReady.countedDropsNatArithModuleCallRefines_linked`, or when
+a body calls the `Int` arithmetic below, at the claim with the `Int` arithmetic. A module with drops
+at the LP64 header without projected parameter fields whose bodies call an operation of the table of
+the exported `Nat` runtime functions (`Source.Model.NatCallOp`) is taken at the claim with the Nat
+arithmetic and the contracts of the table as external calls (`NatExternal.extend`), its bodies
+searched with node checks under `BodyProfile.natCallAt`:
 `Closing.Input.CountedDropsNatCallModuleCallRefines`, from
-`Closing.Input.CalleeEntryReady.countedDropsNatCallModuleCallRefines_linked`, with the externals
-of the table by `Verdict.natExternals` and the function map without names of the table by
-`Closing.Input.contractModuleFunctionsNat_natCallOp`. When a
-body of the module calls the Nat arithmetic of `lean.h` (`Calls.callsNatArith`: `Nat.add`,
-`Nat.sub`, `Nat.mul`, `Nat.div`, `Nat.mod`), its lowered functions are call targets too
-(`Calls.natArithNode?`, `Calls.natArithSelection`), the function map is
-`Closing.Input.contractModuleFunctionsNat`, the runtime adds the Nat arithmetic contracts
-(`NatArithRun.extend`), and the claim is `NatArithModuleCallRefines`, from
-`Closing.Input.CalleeEntryReady.natArithModuleCallRefines_linked`, or at the header
-`HeaderNatArithModuleCallRefines`, from `natArithModuleCallRefinesOver_linked`;
+`Closing.Input.CalleeEntryReady.countedDropsNatCallModuleCallRefines_linked`, with the externals of
+the table by `Verdict.natExternals` and the function map without names of the table by
+`Closing.Input.contractModuleFunctionsNat_natCallOp`. When a body of the module calls the Nat
+arithmetic of `lean.h` (`Calls.callsNatArith`: `Nat.add`, `Nat.sub`, `Nat.mul`, `Nat.div`,
+`Nat.mod`), its lowered functions are call targets too (`Calls.natArithNode?`,
+`Calls.natArithSelection`), the function map is `Closing.Input.contractModuleFunctionsNat`, the
+runtime adds the Nat arithmetic contracts (`NatArithRun.extend`), and the claim is
+`NatArithModuleCallRefines`, from `Closing.Input.CalleeEntryReady.natArithModuleCallRefines_linked`,
+or at the header `HeaderNatArithModuleCallRefines`, from `natArithModuleCallRefinesOver_linked`;
 such a module needs no comparison. A module where a body calls `Nat.mod` (whose contract those two
 claims exclude by their premise `noMod`) or has a nonpersistent increment is certified with count
 steps (`BodyModule.validateAt` at `counted = true`, every body passing
@@ -548,17 +546,16 @@ def tailAlone (evaluation : Evaluation) (index : Nat) : Bool :=
   SelfTail.tailCalls evaluation index && Module.members? evaluation index true == some [index] &&
     tailBodies evaluation [index]
 
-/-- Whether the contract module route takes the definition `index` of `evaluation`, which makes
-self calls in tail position (`SelfTail.tailCalls`), in its module (`Module.members?` with
-`moduleAlone`) of several definitions, or of one whose body calls an operation of the table of the
-exported `Nat` runtime functions (`callsNatTable`), whose bodies pass `tailBodies` with the calls of
-the table: `certify` certifies every member at `tails = true`, with
-the claim of `Closing.Input.CalleeEntryReady.countedDropsNatArithModuleTailsCallRefines_linked`,
-with the deep sets
-`Closing.Input.CalleeEntryReady.deepSetsNatArithModuleTailsCallRefinesOver_linked`, or with the
+/-- Whether the contract module route takes the definition `index` of `evaluation`, which makes self
+calls in tail position (`SelfTail.tailCalls`), in its module (`Module.members?` with `moduleAlone`)
+of several definitions, or of one whose body calls an operation of the table of the exported `Nat`
+runtime functions (`callsNatTable`), whose bodies pass `tailBodies` with the calls of the table:
+`certify` certifies every member at `tails = true`, with the claim of
+`Closing.Input.CalleeEntryReady.countedDropsNatArithModuleTailsCallRefines_linked`, with the deep
+sets `Closing.Input.CalleeEntryReady.deepSetsNatArithModuleTailsCallRefinesOver_linked`, or with the
 calls of the table
-`Closing.Input.CalleeEntryReady.countedDropsNatCallModuleTailsCallRefines_linked`. Also a module,
-of one definition or more, in which a body calls a function of the `Array` table
+`Closing.Input.CalleeEntryReady.countedDropsNatCallModuleTailsCallRefines_linked`. Also a module, of
+one definition or more, in which a body calls a function of the `Array` table
 (`ArrayHeader.callsArray`): `certify` takes it at the reads of the table with drops and the Nat
 arithmetic (`tailMembers` and `array`), with the claim of
 `Closing.Input.CalleeEntryReady.countedContractArrayModuleCallRefinesOverWith_linked` at
@@ -604,42 +601,42 @@ def builderIndex (rows : List (Name × Nat)) (name : Name) : Nat :=
 
 /-- Whether the body of `f` in the evaluation under `Config.lp64` (`lp64Compiled?`) is a candidate
 of the contract module route, and then whether its module is evaluated with the inline-closure
-header: `f` reaches other definitions with impure bodies (`Module.memberBodies?`), or is the
-module of its definition alone (`moduleAlone`: it calls itself, fails
-`ContractLine.checkCounted [] []`, or reads ground statics, or once cells with an `Int`
-comparison or a comparison of a once read, and calls only `Nat` and `Int` comparisons and
-functions with a header row), every
-body of the module passes `ContractLine.check [] []` (a body may call a member), or every body
-passes `ContractLine.checkCounted [] []` (then `certify` certifies the module with count steps)
-or `ContractLine.checkCountedWith true [] []` (with count steps and drops) with the `let`s of
-`countedBigLetsModule` at `bigResultNames` (`Closing.Input.CalleeEntryReady.
-countedDropsModuleCallRefinesOver_linked`, with the Nat arithmetic
+header: `f` reaches other definitions with impure bodies (`Module.memberBodies?`), or is the module
+of its definition alone (`moduleAlone`: it calls itself, fails `ContractLine.checkCounted [] []`, or
+reads ground statics, or once cells with an `Int` comparison or a comparison of a once read, and
+calls only `Nat` and `Int` comparisons and functions with a header row), every body of the module
+passes `ContractLine.check [] []` (a body may call a member), or every body passes
+`ContractLine.checkCounted [] []` (then `certify` certifies the module with count steps) or
+`ContractLine.checkCountedWith true [] []` (with count steps and drops) with the `let`s of
+`countedBigLetsModule` at `bigResultNames`
+(`Closing.Input.CalleeEntryReady.countedDropsModuleCallRefinesOver_linked`, with the Nat arithmetic
 `countedDropsNatArithModuleCallRefines_linked`) or with the projections, calls and `let`s of
 `deepSetsModule` at the lists `deepSetsOf` and `bigResultNames`
-(`Closing.Input.CalleeEntryReady.deepSetsModuleCallRefinesOver_linked`, with the Nat
-arithmetic `deepSetsNatArithModuleCallRefinesOver_linked`),
-and one of them calls a comparison of the contract registry or an arithmetic operation
-(`ContractHeader.callsContract`), `Int.ofNat` (`Module.codeCalls`) or, with drops, a remainder of
-the `Int` arithmetic of `lean.h` (`callsIntRemainder`), also without drops at either header
-when a body reads a closed term through a once cell and none calls `Int.ofNat` or another function
-of `Int` (`remainderReads`, taken by `remainderCells` of `certify`); a body of a single
-declaration that calls `Int.ofNat` is left to the call route at the dispatcher
-(`Calls.dispatcherNodes`) unless a body that calls a comparison, an arithmetic operation or a
-remainder fails `ContractLine.checkCounted [] []`, no body projects or unboxes an object and no
-body calls a function of `Int` or of a signed fixed-width integer type other than `Int.ofNat`, the
-`Int` comparisons of the contract registry and the `Int` arithmetic of `lean.h`
-(`callsIntOther`; `withDrops`: the validator of the call route leaves a hole at that call, and
-`certify` takes the module with drops and `lean_nat_to_int` at the LP64 header, with that `Int`
-arithmetic when a body calls it; an `Int16` comparison, another operation or a conversion stays at
-the dispatcher, whose rows take it), and the header is taken when
-one of them projects or unboxes an object (`Module.projects`). So is a body alone that reads fields
-in front of checked drops (`EndToEnd.countedReadsBody`) and calls the Nat arithmetic, with no once
-read, `Int.ofNat` or other function of `Int`. A candidate that the route does not
-take, such as a module with count steps (`countSteps`) whose bodies call a name of
-`Calls.natToIntNames`, which `certify` rejects, is decided again without the route
-(`Declaration.certifyRecordedCosting`), where the call route at the dispatcher may take it. -/
-def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name) :
-    Option Bool :=
+(`Closing.Input.CalleeEntryReady.deepSetsModuleCallRefinesOver_linked`, with the Nat arithmetic
+`deepSetsNatArithModuleCallRefinesOver_linked`), and one of them calls a comparison of the contract
+registry or an arithmetic operation (`ContractHeader.callsContract`), with `registry` (the pass
+`Verdict.Last.registry`) an `ofNat`, `ofInt` or `ofBitVec` conversion of the registry
+(`Contract.callsRegistry`), `Int.ofNat` (`Module.codeCalls`) or, with drops, a remainder of the
+`Int` arithmetic of `lean.h` (`callsIntRemainder`), also without drops at either header when a body
+reads a closed term through a once cell and none calls `Int.ofNat` or another function of `Int`
+(`remainderReads`, taken by `remainderCells` of `certify`); a body of a single declaration that
+calls `Int.ofNat` is left to the call route at the dispatcher (`Calls.dispatcherNodes`) unless a
+body that calls a comparison, an arithmetic operation or a remainder fails
+`ContractLine.checkCounted [] []`, no body projects or unboxes an object and no body calls a
+function of `Int` or of a signed fixed-width integer type other than `Int.ofNat`, the `Int`
+comparisons of the contract registry and the `Int` arithmetic of `lean.h` (`callsIntOther`;
+`withDrops`: the validator of the call route leaves a hole at that call, and `certify` takes the
+module with drops and `lean_nat_to_int` at the LP64 header, with that `Int` arithmetic when a body
+calls it; an `Int16` comparison, another operation or a conversion stays at the dispatcher, whose
+rows take it), and the header is taken when one of them projects or unboxes an object
+(`Module.projects`). So is a body alone that reads fields in front of checked drops
+(`EndToEnd.countedReadsBody`) and calls the Nat arithmetic, with no once read, `Int.ofNat` or other
+function of `Int`. A candidate that the route does not take, such as a module with count steps
+(`countSteps`) whose bodies call a name of `Calls.natToIntNames`, which `certify` rejects, is
+decided again without the route (`Declaration.certifyRecordedCostingWithMembers`), where the call route at the
+dispatcher may take it. -/
+def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
+    (registry : Bool := false) : Option Bool :=
   match lp64Compiled? with
   | some (.ok evaluation) =>
     match evaluation.definitions.findIdx? (·.declaration.name == f) with
@@ -655,6 +652,7 @@ def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f :
             (evaluation.definitions[i]?).map (·.declaration)
           let ofNat := all.any fun body => (Module.codeCalls body).contains ``Int.ofNat
           let calls := all.any ContractHeader.callsContract ||
+            registry && all.any Contract.callsRegistry ||
             (alone && absCalls (Module.codeCalls code))
           let intCalls := all.any (callsIntOther · (declarations.map (·.name)))
           let header := all.any Module.projects
@@ -690,8 +688,8 @@ def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f :
 
 /-- The contract candidate with explicit measured members. Empty roots retain `candidate`. -/
 def candidateWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
-    (memberRoots : List Name := []) : Option Bool :=
-  if memberRoots.isEmpty then candidate lp64Compiled? f else
+    (memberRoots : List Name := []) (registry : Bool := false) : Option Bool :=
+  if memberRoots.isEmpty then candidate lp64Compiled? f registry else
   match lp64Compiled? with
   | some (.ok evaluation) =>
     match evaluation.definitions.findIdx? (·.declaration.name == f) with
@@ -708,6 +706,7 @@ def candidateWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluati
             (evaluation.definitions[i]?).map (·.declaration)
           let ofNat := all.any fun body => (Module.codeCalls body).contains ``Int.ofNat
           let calls := all.any ContractHeader.callsContract ||
+            registry && all.any Contract.callsRegistry ||
             (alone && absCalls (Module.codeCalls code))
           let intCalls := all.any (callsIntOther · (declarations.map (·.name)))
           let objectTags := all.any fun body => (Module.codeCalls body).contains ``getObjTagNat
@@ -1220,24 +1219,21 @@ def memberHolesText (evaluation : Evaluation) (name : Name) (witness : BodyWitne
 /--
 The contract module route for `f` (see the module docstring), with the inline-closure header if
 `header`, the header nodes `headers` of the module (`Calls.lineHeaders`) and their links `linksE`
-with the proof `linkedE` of `∀ link ∈ links, Header.ExternLink link.1 link.2`, and the once
-reads `reads` of the bodies (`moduleReads`), which the route takes with the `Int` arithmetic of
-`lean.h`, with its Nat arithmetic, and without them and without count steps, at the LP64 header
-with the ground statics that the bodies read (`Statics.staticReads`) too, as with count
-steps and drops at `dropsTables`.
-It adds the inputs, readiness theorems and `CalleeBodyReady` theorems of the members and
-`f.certified.refines` (with `f.certified.counted` at the claims of `DropsInitialClaim.initialHeads`
-when every parameter of `f` has a scalar type), and returns the names of the theorems with the
-kernel's heartbeats. It throws
-when a member is not of the line route or when the body validator certifies a member's body on
-neither the witness without node checks nor the witness with them. With the hook
-`arrayExternals?`, which builds the proof of `ArrayCallees.Externals` of the program from the proof
-that its definition names are distinct, it takes a module with count steps whose bodies call an
-operation of the `Array` table (see the module docstring). The table of the ground statics is
-closed under the fields of their constructor statics at the declarations `recorded`
-(`Statics.closeReads`). The certificates live under `ns?` when it is given (the inputs of the
-members prepared there), else under `f.certified`.
--/
+with the proof `linkedE` of `∀ link ∈ links, Header.ExternLink link.1 link.2`, and the once reads
+`reads` of the bodies (`moduleReads`), which the route takes with the `Int` arithmetic of `lean.h`,
+with its Nat arithmetic, and without them and without count steps, at the LP64 header with the
+ground statics that the bodies read (`Statics.staticReads`) too, as with count steps and drops at
+`dropsTables`. It adds the inputs, readiness theorems and `CalleeBodyReady` theorems of the members
+and `f.certified.refines` (with `f.certified.counted` at the claims of
+`DropsInitialClaim.initialHeads` when every parameter of `f` has a scalar type), and returns the
+names of the theorems with the kernel's heartbeats. It throws when a member is not of the line route
+or when the body validator certifies a member's body on neither the witness without node checks nor
+the witness with them. With the hook `arrayExternals?`, which builds the proof of
+`ArrayCallees.Externals` of the program from the proof that its definition names are distinct, it
+takes a module with count steps whose bodies call an operation of the `Array` table (see the module
+docstring). The table of the ground statics is closed under the fields of their constructor statics
+at the declarations `recorded` (`Statics.closeReads`). The certificates live under `ns?` when it is
+given (the inputs of the members prepared there), else under `f.certified`. -/
 def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context : Module.Context)
     (header : Bool) (headers : List Calls.HeaderNode) (linksE linkedE : Expr) (reads : List Once.Read)
     (arrayExternals? : Option (Expr → Expr → TermElabM Expr))
@@ -2573,7 +2569,7 @@ def rejection {α : Type} (attempt? : Option (Except String α)) (reason : Strin
   | some (.error error) => reason ++ failureMark ++ error
   | _ => reason
 
-/-- The reason `reason` of a rejection without the shaped routes (`certifyRecordedCosting`), with
+/-- The reason `reason` of a rejection without the shaped routes (`certifyRecordedCostingWithMembers`), with
 the error of the contract module route that the rejection `first?` with them gives
 (`rejection`), so that a candidate at the inline-closure header that the route does not take
 keeps the member the route does not take: `reason` itself when `first?` has no such error. -/

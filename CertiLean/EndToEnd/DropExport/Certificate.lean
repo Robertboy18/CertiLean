@@ -19,8 +19,9 @@ recorded in `EndToEnd.DropExport.Source`:
 * the function-section, file-envelope, and translation-unit certificates for
   `output`, the C file the real emitter produces for the module; `output`,
   `functionSection`, `initializationText`, `resolved` and `runtime` are added by
-  `certilean_certificate`, and `#guard` checks that the transparent emitter on
-  `recording` returns `output`;
+  `certilean_certificate`, and the kernel checks that the transparent emitter on
+  `recording` produces `functionSection` and `initializationText` (`emit_eq`,
+  `initializationText_eq`);
 * `header`, the runtime header of `DataRuntimeHeaderClight.build` for the LP64
   context, evaluated once by `kernel_eval`, which supplies the pinned Clight1
   bodies of `lean_dec_ref` and the helpers it calls, with the source-stage
@@ -39,8 +40,8 @@ recorded in `EndToEnd.DropExport.Source`:
   `_start` (`lowered_body`), and which `checked` defines (`function_mem`).
 
 Each computation is evaluated by the kernel (`decide +kernel`, `kernel_eval` or
-`kernel_rfl`); no proof runs an emitter (the `#guard` on `recording` runs the
-transparent emitter outside any proof). `FirstExport` reuses `header`,
+`kernel_rfl`); no proof runs Lean's compiler or emitter (`check_bridge recording`
+in `EndToEnd.DropExport.Source` runs them outside any proof). `FirstExport` reuses `header`,
 `prelude_nodup` and `checkedOf`.
 
 `lake exe certify` certifies `dropExport` on the counted route, under the premises

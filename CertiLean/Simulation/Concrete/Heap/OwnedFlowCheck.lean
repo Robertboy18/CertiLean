@@ -32,6 +32,7 @@ open Lean
 open Lean.Compiler.LCNF
 open CertiLean
 
+/-- `ReadLet` is decidable, by cases on the let value. -/
 instance : DecidablePred ReadLet := fun value => by
   cases value <;> dsimp only [ReadLet] <;> infer_instance
 

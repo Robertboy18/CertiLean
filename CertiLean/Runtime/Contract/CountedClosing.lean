@@ -30,10 +30,11 @@ the counts of every heap object (`CountsReady 0`, stuck counts accepted).
   module of one declaration (`countedFramedLocatedRecursive_at`,
   `ClightCallRunAt.of_locatedRecursive`; the counts reach the entry of the callee by
   `CountsReady.of_bindParams`).
-* `CalleeEntryReady.countedCallRunAt_linked`: the body with the calls of the declaration closed
-  runs under the contracts at every framed ghost; the claim `CountedContractCallRefines` of such a
-  body, `CalleeEntryReady.countedContractCallRefines_linked`, is proved with the counted contract
-  routes with `Int.ofNat`, as their instance without it.
+* `CalleeEntryReady.countedCallRunAt_with`: the body with the calls of the declaration closed
+  runs under the contracts at every framed ghost, with the calls of a further map `extra`; the
+  claim `CountedContractCallRefines` of such a body,
+  `CalleeEntryReady.countedContractCallRefines_linked`, is proved with the counted contract routes
+  with `Int.ofNat`, as their instance without it.
 
 All results are operational refinement statements (claim level (1)) for every program.
 -/
@@ -366,7 +367,7 @@ of the parameter types, is a `ClightCallRunAt (WithCounts 0 (MpzTied ghost entry
 `input.function` over `ContractLayer.extend runtime ghost`. The body is
 `CalleeEntryReady.countedBodiesRefineAt`, the primitive calls
 `CalleeEntryReady.countedPrimitivesRefineAt` joined with `extraRefined` (`CallsRefineAt.or`), the
-knot `CalleeEntryReady.closedCallRunAt`. `countedCallRunAt_linked` is it at the map of no name.
+knot `CalleeEntryReady.closedCallRunAt`.
 -/
 theorem CalleeEntryReady.countedCallRunAt_with (ready : input.CalleeEntryReady)
     (body : input.CalleeBody) (links : List (Name × Clight.Function))
@@ -407,46 +408,6 @@ theorem CalleeEntryReady.countedCallRunAt_with (ready : input.CalleeEntryReady)
   exact ready.closedCallRunAt own
     ((ready.countedPrimitivesRefineAt links linked isScalar sliced framed).or extraRefined)
     (ready.countedBodiesRefineAt body own framed (entry := entry) bodyReady line)
-
-/--
-**The body of a declaration with count steps runs under the counts and the tie at every framed
-ghost, linked with header-row and conversion functions and the comparisons (claim level 1 under
-the contract scope).**
-
-`CalleeEntryReady.countedCallRunAt_with` at the map `extra` of no name: every terminating run of
-the body with the calls of the declaration closed, entered with arguments of the parameter types,
-is a `ClightCallRunAt (WithCounts 0 (MpzTied ghost entry))` of `input.function` over
-`ContractLayer.extend runtime ghost`.
--/
-theorem CalleeEntryReady.countedCallRunAt_linked (ready : input.CalleeEntryReady)
-    (body : input.CalleeBody) (links : List (Name × Clight.Function))
-    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    (isScalar : IsScalarRuntimeLayer.Includes runtime)
-    {selection : ContractSelection} (sliced : selection.Slices input.program)
-    {intIds : NatToIntClight.Identifiers} {entry : BlockAllocation} {ghost : MpzGhost}
-    (framed : ghost.Framed)
-    (bodyReady :
-      CalleeBodyReadyAt input.programCertificate input.program
-        (ContractLayer.extend runtime ghost) projectionIds [input.declaration]
-        (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [input.declaration]))
-        (input.contractFunctionsTied links selection false intIds)
-        (ready.callee body input.program (ContractLayer.extend runtime ghost)) true [] input.code)
-    {excluded : List Name}
-    (line : ContractLine.checkCounted excluded [input.declaration] input.code = true) :
-    ∀ arguments state entryState result bodyState,
-      ParametersTyped input.declaration.params.toList arguments →
-      bindParams (CertiLean.Runtime.model (Source.Model.prims.closeCalls [input.declaration]))
-          input.declaration.params.toList arguments (Source.Model.enter state) = some entryState →
-      Exec (CertiLean.Runtime.model (Source.Model.prims.closeCalls [input.declaration])) .empty
-          entryState input.code (.returned result bodyState) →
-      ClightCallRunAt (WithCounts 0 (MpzTied ghost entry)) input.program
-        (ContractLayer.extend runtime ghost) projectionIds input.function
-        (GeneratedValueType · input.declaration.type) arguments state
-        (Source.Model.leave state bodyState) result :=
-  ready.countedCallRunAt_with body links linked isScalar sliced framed (extra := fun _ => none)
-    (fun _ _ _ _ _ _ _ mapped => nomatch mapped) (by simpa only [Option.or_none] using bodyReady)
-    line
 
 end Input
 

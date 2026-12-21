@@ -8,6 +8,25 @@ import CertiLean.Program.Assemble
 import CertiLean.Runtime.Header.Inline.LinkedByteTag
 import CertiLean.Tactic.LoweringCases
 
+/-!
+# Assembling the original immediate-object header
+
+`OriginalImmediateHeader.extend base ids` adds to the header boundary `base` the `lean_object`
+composite and the five internal definitions `OriginalImmediateHeader.definitions ids`
+(`lean_is_scalar` of the unmodified header and the Clight1 `lean_unbox`, `lean_ptr_tag`,
+`lean_obj_tag` and `lean_dec`), after it removes the external declarations of `base` that these
+define at the same Clight type (`Program.HeaderBoundary.withoutDefined`). The wrapper
+`lean_obj_tag_nat` is not added: the lowered translation unit defines it.
+
+* `box_identifiers_of_identifiers`: when `identifiers context` resolves to `ids`, the `lean_box`
+  identifiers of its release slice are those that `RuntimeHeaderClight.identifiers context`
+  resolves.
+* `required_mem_of_assemble`: if `base` contains the Clight1 `lean_box` over these identifiers, the
+  lowered unit contains `wrapperFunction ids`, and `Program.assemble` succeeds on `extend base ids`,
+  then every entry of `ByteTagCaller.required context ids` (the box, the wrapper and the five
+  additions) is a definition of the assembled program.
+-/
+
 namespace CertiLean.EmitC.OriginalImmediateHeader
 
 open CertiLean.CompCert.V318

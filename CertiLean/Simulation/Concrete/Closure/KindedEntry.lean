@@ -262,14 +262,14 @@ theorem ClosureCasesReadyOn.closureCountedCallRunToShaped
           PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
           code f = .pointer block Offset.zero)
-    (keep tagged shared kinded : Param .impure → Bool) {applies : Bool} {room : Nat}
+    (keep tagged shared kinded : Param .impure → Bool) {applies : Bool}
     {closures : Bool} {spines : List (FVarId × List Nat)}
     {contracts : Name → Option Clight.Function}
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions callee
         paps applies ((callee.declaration.params.toList.filter kinded).map Param.fvarId) false
         spines contracts
-        ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        ((callee.declaration.params.toList.filter keep).map Param.fvarId) []
         ((callee.declaration.params.toList.filter tagged).map Param.fvarId)
         ((callee.declaration.params.toList.filter shared).map Param.fvarId) callee.code)
     {shapes : ShapeContext}
@@ -279,7 +279,7 @@ theorem ClosureCasesReadyOn.closureCountedCallRunToShaped
     (entry :
       CertiLean.Runtime.ArgumentsReady
         (keptArguments keep callee.declaration.params.toList arguments) state closures)
-    (fits : CountsFit room state)
+    (fits : CountsFit 0 state)
     (tags :
       ∀ value ∈ keptArguments tagged callee.declaration.params.toList arguments,
         ObjectTagDiscriminant state value)

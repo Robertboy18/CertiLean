@@ -3,6 +3,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.ArrayPersistent.Publication
 
+/-! # Memory effects of a publication
+
+`Effect` states that a publication preserves read-only blocks, the frontier and the write
+permissions of globals, and changes no global other than the slot and the cell; `Effect.of_stores`
+proves it for the slot store, a mark walk and the two cell stores. `Access` and `Transition`
+describe what a later initializer may rely on, and `Effect.transition` composes a call frame with
+these stores into a `Transition`. `markKeeps` shows that the source-side mark run
+(`CertiLean.Runtime.MarkPersistentRun`) leaves uncounted heap objects unchanged.
+-/
+
 namespace CertiLean.EndToEnd.Closing.Pack
 open Lean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime CertiLean.EmitC CertiLean.EmitC.Simulation

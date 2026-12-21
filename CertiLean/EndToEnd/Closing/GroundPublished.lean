@@ -4,6 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.EndToEnd.Closing.PublishedImages
 import CertiLean.EndToEnd.Closing.GroundRun
 
+/-! # Publishing a constructor image in an ordinary global
+
+`Closing.Input.writablePointer` checks that a global is a writable, non-volatile 8-byte variable.
+`GroundImageReturns` states that, for any well-formed heap image placed above the initial memory
+and any object of it, storing the object's pointer in that global, marking it persistent and
+loading it back gives a memory in which the reader returns the object (`GroundReadReturnFrom`).
+`GroundImageReturns.of_checked` proves it from `writablePointer`, a body recognized by
+`readReturn?`, and a `GroundCallRefines` claim of the reader for every source address. The
+initializer that would build the image is not covered.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean Lean.Compiler.LCNF

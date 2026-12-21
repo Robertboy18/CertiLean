@@ -13,7 +13,7 @@ import CertiLean.Tactic.Kernel
 `pair x y := (x, y)` builds a pair of natural numbers, `applyTo f y := f y`
 applies a closure, and `pairWith x y := applyTo (pair x) y` passes the partial
 application `pair x` to `applyTo`. `pair` and `applyTo` are marked
-`@[noinline]` and `applyTo` is not specialized, so Lean 4.35's code generator
+`@[noinline]` and `applyTo` is not specialized, so Lean 4.37's code generator
 keeps both the partial application and the closure application. It stores the
 impure LCNF
 
@@ -57,9 +57,10 @@ compute for the call `emitCForDecls Source #[pair, applyTo, pairWith]`:
 `check_bridge recording` at the end of the file runs the real compiler,
 preparation and emitter in this module's environment and fails the build unless
 they compute the recorded declarations, environment answers, closure-arity limit
-and C text. The certificate module defines `output`, the C text of the
-transparent emitter on these data, and checks with `#guard` that the transparent
-emitter on the recording returns it. The kernel-checked certificates in
+and C text. The certificate module adds `output`, the C text of these data, by
+`certilean_certificate`, and the kernel checks that the transparent emitter on
+the recording produces its function section and initialization text (`emit_eq`,
+`initializationText_eq`). The kernel-checked certificates in
 `EndToEnd.PairWith.Certificate` are stated over the recorded data.
 -/
 

@@ -12,8 +12,9 @@ open CertiLean.CompCert.V318.Concrete.Runtime CertiLean.EmitC CertiLean.EmitC.Si
 open CertiLean.Tactic.Certify.ArrayCall.PersistentPush
 open CertiLean.CompCert.V318.Concrete.Laws
 
-variable {input : Input} {read : input.ObjectColdRead}
-  {ps : Pointers} {cs : Cells} {empty : Name} {path : Path} {capacity : Option Nat}
+variable {input : Input} {read : input.ObjectColdRead} {program : CheckedProgram}
+  {ps : Pointers} {cs : Cells} {empty : Option Name}
+  {done : List (Name × Clight.Ident × Clight.Ident)} {arrays : List (Name × Nat)} {path : Path}
 
 /-- The initial memory, executed stages, publication stores and warm getter.
 The initializer calls use the stated runtime for each stage. This is a setup
@@ -28,20 +29,26 @@ def ChainReturns (input : Input) (read : input.ObjectColdRead) (path : Path) : P
           reserved reserved input.function [] caller locals temps k dst m w
           (GeneratedValueType · input.declaration.type) s (.heap a)
 
-/-- A getter consumes the published pointer in the final world without
+/-- A getter consumes the pointer of a published cell in the final world without
 any caller-supplied heap, source execution or warm-cell premise. -/
-theorem Prefix.finish (priorRun : Prefix read ps cs empty capacity path)
+theorem Prefix.finish (priorRun : Prefix program ps cs empty done arrays path)
+    (same : input.program = program) (mem : (read.name, read.slot, read.cell) ∈ done)
     (object : Direct.ofImpureType read.declaration.type = .ok .leanObjectPointer)
     (args : input.declaration.params.toList = []) (params : input.function.parameters = [])
     (getter : readsStored read.name input.code = true)
     (reader : Publication.ReaderClaim input read) : ChainReturns input read path := by
+  subst same
   obtain ⟨_, _, initial, initialized, run⟩ := priorRun
   refine ⟨initial, initialized, path.mono run ?_⟩
-  rintro m ⟨w, s, a, world, prev, _⟩
-  have certified := reader (fun _ => .heap a) (by
+  rintro m ⟨w, s, addr, world, prior, -⟩
+  have prev : Published input.program read _ w s m (addr read.name) :=
+    ⟨prior.live _ mem, fun e h => by
+      obtain rfl := List.mem_singleton.mp h
+      exact prior.hot _ mem⟩
+  have certified := reader (fun _ => .heap (addr read.name)) (by
     intro e mem; obtain rfl := List.mem_singleton.mp mem; exact .heap _ _ object)
   have runs := certified.atWarm world.relation world.valid prev.hot
-  exact ⟨_, w, s, a, world.relation, world.counts, prev,
+  exact ⟨_, w, s, addr read.name, world.relation, world.counts, prev,
     runs.getter (name := read.name) (slot := read.slot) (cell := read.cell)
       List.mem_cons_self prev.live args params getter⟩
 

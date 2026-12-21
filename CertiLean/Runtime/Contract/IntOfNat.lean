@@ -11,7 +11,7 @@ import CertiLean.Runtime.Header.NatToInt
 /-!
 # `lean_nat_to_int` on the concrete model under the contracts
 
-The Clight1 `lean_nat_to_int` of `Runtime/Header/NatToInt.lean` (lean.h:1879-1889), the C body of
+The Clight1 `lean_nat_to_int` of `Runtime/Header/NatToInt.lean` (lean.h:1977-1987), the C body of
 `Int.ofNat`, in the concrete model `clightModel program runtime`, where `runtime` includes the
 adapted `lean_is_scalar` (`IsScalarRuntimeLayer.Includes`) and the contracts of the layer at a
 ghost `ghost` (`ContractLayer.IncludesOf Contract.layerRegistry`): `lean_unbox` and
@@ -512,7 +512,7 @@ theorem _root_.CertiLean.Source.Model.Prim.intOfNat_inv
 Under the slice, at a runtime that includes the adapted `lean_is_scalar` and the contracts of the
 layer (`lean_unbox` and `lean_big_size_t_to_int`) at a ghost `ghost` with the frame law, a source
 step of `Int.ofNat` (`Source.Model.Prim.intOfNat`) from `state` to `finalState` with the result
-`result` has a `ClightCallRunAt good` of the Clight1 `lean_nat_to_int` (lean.h:1879-1889), for every
+`result` has a `ClightCallRunAt good` of the Clight1 `lean_nat_to_int` (lean.h:1977-1987), for every
 invariant `good` of the world, the source state and the memory such that:
 * `keeps`: the call keeps `good` when the step keeps the state (an argument below `2 ^ 31` or an
   MPZ object): `good` at a world that `AllocationStateRelation` relates to a memory gives `good` at

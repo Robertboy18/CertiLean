@@ -9,11 +9,11 @@ import CertiLean.Simulation.Concrete.Call.Frame
 /-!
 # Once cells: the warm cells of extracted closed terms
 
-Lean 4.35's compiler emits, for an extracted closed term `c` whose value it does not lay out as a
+Lean 4.37's compiler emits, for an extracted closed term `c` whose value it does not lay out as a
 static object, a value slot and a once-cell,
 `static lean_once_cell_t c_once = LEAN_ONCE_CELL_INITIALIZER; static T c;`, and an initializer
 `static T _init_c(void)`. A read of `c` is `lean_obj_once(&c, &c_once, _init_c)`, which returns
-`c` once the state of `c_once` is 1 (`lean.h`, lines 3516-3521) and calls `lean_obj_once_cold`
+`c` once the state of `c_once` is 1 (`lean.h`, lines 3821-3826) and calls `lean_obj_once_cold`
 before. `lean_obj_once_cold` stores the initializer's result into `c`, marks it persistent and
 then stores 1 into the state of `c_once`. This module states, for a table
 of such cells, that a memory holds every cell filled (`OnceStatics.Warm`), and that the statement
@@ -56,7 +56,7 @@ open Lean
 
 /--
 `WarmCellRead cells name arguments state state' result` is the value of the reference
-`lean_obj_once(&name, &name_once, _init_name)` of Lean 4.35 for an extracted closed term `name`
+`lean_obj_once(&name, &name_once, _init_name)` of Lean 4.37 for an extracted closed term `name`
 whose once-cell is filled: `cells name` is the stored value, which is persistent, the read takes
 no arguments, the state is unchanged and the result is the stored value.
 -/
@@ -123,8 +123,8 @@ namespace OnceStatics
 
 /-- The memory chunk at which the slot of a once cell that holds `value` is read: the unsigned
 8-, 16- and 32-bit words of the `uint8_t`, `uint16_t` and `uint32_t` slots of `lean_uint8_once`,
-`lean_uint16_once` and `lean_uint32_once` (`lean.h`, lines 3525-3550), the floats of the `float`
-and `double` slots of `lean_float32_once` and `lean_float_once` (lines 3570-3584), and the 64-bit
+`lean_uint16_once` and `lean_uint32_once` (`lean.h`, lines 3830-3853), the floats of the `float`
+and `double` slots of `lean_float32_once` and `lean_float_once` (lines 3875-3889), and the 64-bit
 word of the `lean_object *`, `uint64_t` and `size_t` slots of `lean_obj_once`, `lean_uint64_once`
 and `lean_usize_once`. -/
 def slotChunk : SourceValue → Clight.MemoryChunk

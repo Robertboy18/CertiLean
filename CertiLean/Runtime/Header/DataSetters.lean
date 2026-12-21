@@ -11,7 +11,7 @@ import CertiLean.Runtime.Header.Setter
 # The runtime header with the integer and `size_t` setter bodies
 
 `DataSetterRuntimeHeaderClight.build` is `DataRuntimeHeaderClight.build` with
-five more static-inline helpers of Lean 4.35's `lean.h` supplied by their
+five more static-inline helpers of Lean 4.37's `lean.h` supplied by their
 Clight1 bodies (`Clight1Header.scalarSetFunction` and
 `Clight1Header.usizeSetFunction` of `CertiLean.Runtime.Header.Setter`):
 

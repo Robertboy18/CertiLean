@@ -16,7 +16,7 @@ import CertiLean.Simulation.Concrete.Root.Section
 # End to end: `keepOpt` on `Option UInt32`
 
 `keepOpt : @& Option UInt32 → Option UInt32` returns its borrowed argument.
-Lean 4.35 compiles it to the impure LCNF body `inc p.1; return p.1`, a
+Lean 4.37 compiles it to the impure LCNF body `inc p.1; return p.1`, a
 checked, nonpersistent increment of the borrowed `tobj` parameter followed by
 its return, and Lean's C emitter turns the one-declaration call
 `emitCForDecls Source #[keepOpt]` into the C file `output`, whose function
@@ -78,6 +78,7 @@ certilean_certificate declaration_mem
 
 certilean_certificate directContext
 
+/-- The C name of the parameter `p.1`. -/
 def parameterName : String := "v_p_1_"
 
 certilean_certificate parameterBinding (type := objectType)
@@ -99,6 +100,7 @@ certilean_certificate lowered_parameters
 
 certilean_certificate lowered_variables
 
+/-- The emitter context gives `p.1` the `lean_object *` local `v_p_1_`. -/
 theorem directContext_local :
     directContext.local internalParameter.fvarId =
       .ok (.local parameterName (.pointer .leanObject)) := by
@@ -115,20 +117,30 @@ certilean_certificate emitJoinPoints_eq
 
 certilean_certificate entryState (parameter := internalParameter)
 
+/--
+The only local of the entry state is `p.1`, bound to the source value `(objectSource o).2`
+of `o`.
+-/
 theorem entryState_read {o : Option UInt32} {fvarId : FVarId}
     {value : CertiLean.Runtime.Value}
     (read : (entryState o).read fvarId = some value) :
     fvarId = internalParameter.fvarId ∧ value = (objectSource o).2 :=
   CertiLean.Runtime.State.read_write_unbound (objectSource_locals o) read
 
+/-- The entry state binds `p.1` to the source value `(objectSource o).2` of `o`. -/
 theorem entryState_read_parameter (o : Option UInt32) :
     (entryState o).read internalParameter.fvarId = some (objectSource o).2 := by
   simp [entryState, CertiLean.Runtime.State.write,
     CertiLean.Runtime.State.read]
 
+/--
+The entry heap is the heap of `objectSource o`: empty on `none`, the `Option.some` cell on
+`some n`.
+-/
 theorem entryState_heap (o : Option UInt32) :
     (entryState o).heap = (objectSource o).1.heap := rfl
 
+/-- The next free address of the entry state is that of `objectSource o`. -/
 theorem entryState_next (o : Option UInt32) :
     (entryState o).next = (objectSource o).1.next := rfl
 
@@ -142,12 +154,14 @@ theorem entryState_lookup (n : UInt32) :
     CertiLean.Runtime.State.allocateConstructor,
     CertiLean.Runtime.State.allocate, CertiLean.Runtime.State.empty]
 
+/-- The entry state is typed by the compiler context: `p.1` holds a `tobj` value. -/
 theorem entryState_typed (o : Option UInt32) :
     SourceStateTyped directContext (entryState o) := by
   intro localId sourceValue read
   obtain ⟨rfl, rfl⟩ := entryState_read read
   exact ⟨tobj, directContext_localType, objectSource_typed o⟩
 
+/-- The C argument `(objectArgument initialMemory o).2` is a casted value of `lean_object *`. -/
 theorem objectType_casted
     {runtime : Concrete.Runtime.Interface} (o : Option UInt32)
     (initialMemory : Memory.State) :
@@ -217,6 +231,11 @@ theorem entryCounts (o : Option UInt32)
 
 /-! ## The root -/
 
+/--
+The compiler readiness of the body `inc p.1; return p.1`: the parameter it increments and
+returns is in scope, under the global information that gives every constructor name the tags
+`[0, 1]` of `Option`.
+-/
 theorem codeReady :
     CodeReady (.ofConstructorTags fun _ => [0, 1]) RuntimeLimits.lean64
       (Scope.empty.addParams [internalParameter]) code :=

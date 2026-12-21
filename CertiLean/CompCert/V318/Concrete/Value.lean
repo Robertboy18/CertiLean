@@ -24,17 +24,19 @@ modular pointer offsets to their mathematical values.
 /-!
 ## Concrete CompCert 3.18 fixed-width integers
 
-This module mirrors the executable integer operations used by pinned
-CompCert 3.18 `lib/Integers.v` and the guarded C operations in
+This section transcribes the integer operations of pinned CompCert 3.18
+`lib/Integers.v` that the concrete model uses, and the guarded C operations in
 `cfrontend/Cop.v`. The generic layer operates directly on `BitVec`, whose
 unsigned and two's-complement interpretations match CompCert's `unsigned`,
 `signed`, and `repr` operations.
 
-The `FixedWord` class defines the word operations once over the width, and
-its `Word32` and `Word64` instances retain the exact bit-pattern types carried
-by the repository's Clight syntax. Division and remainder expose the two
-undefined signed cases explicitly, and shifts reject an amount outside the
-width before applying modular bit-vector operations.
+The `FixedWord` class reads a word type as the bit patterns of one width, and the
+operations of its namespace are defined once over that width; its `Word32` and
+`Word64` instances are `UInt32` and `UInt64`, the bit-pattern types carried by
+the repository's Clight syntax. Division and remainder return `none` for a zero
+divisor and, when signed, for the overflowing least-word-by-minus-one pair, and
+shifts reject an amount outside the width before applying modular bit-vector
+operations.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete
@@ -44,6 +46,7 @@ open CertiLean.CompCert.V318
 /- Width-parametric operations shared by CompCert's 32- and 64-bit words. -/
 namespace FixedWidth
 
+/-- A machine word of `width` bits, a `BitVec width`. -/
 abbrev Word (width : Nat) :=
   BitVec width
 
@@ -59,9 +62,11 @@ def unsigned {width : Nat} (value : Word width) : Nat :=
 def signed {width : Nat} (value : Word width) : Int :=
   value.toInt
 
+/-- The word 0 of a width. -/
 def zero (width : Nat) : Word width :=
   repr width 0
 
+/-- The word -1 of a width (every bit set), `repr width (-1)`. -/
 def minusOne (width : Nat) : Word width :=
   repr width (-1)
 
@@ -69,30 +74,39 @@ def minusOne (width : Nat) : Word width :=
 def minSigned (width : Nat) : Int :=
   -(2 ^ (width - 1))
 
+/-- Whether two words of one width are equal. -/
 def equal {width : Nat} (left right : Word width) : Bool :=
   left == right
 
+/-- Signed less-than of two words (`BitVec.slt`). -/
 def signedLess {width : Nat} (left right : Word width) : Bool :=
   left.slt right
 
+/-- Signed less-or-equal of two words (`BitVec.sle`). -/
 def signedLessEqual {width : Nat} (left right : Word width) : Bool :=
   left.sle right
 
+/-- Unsigned less-than of two words (`BitVec.ult`). -/
 def unsignedLess {width : Nat} (left right : Word width) : Bool :=
   left.ult right
 
+/-- Unsigned less-or-equal of two words (`BitVec.ule`). -/
 def unsignedLessEqual {width : Nat} (left right : Word width) : Bool :=
   left.ule right
 
+/-- Two's-complement negation modulo `2 ^ width`. -/
 def neg {width : Nat} (value : Word width) : Word width :=
   -value
 
+/-- Addition modulo `2 ^ width`. -/
 def add {width : Nat} (left right : Word width) : Word width :=
   left + right
 
+/-- Subtraction modulo `2 ^ width`. -/
 def sub {width : Nat} (left right : Word width) : Word width :=
   left - right
 
+/-- Multiplication modulo `2 ^ width`. -/
 def mul {width : Nat} (left right : Word width) : Word width :=
   left * right
 
@@ -112,15 +126,19 @@ def unsignedDiv {width : Nat} (left right : Word width) : Word width :=
 def unsignedRem {width : Nat} (left right : Word width) : Word width :=
   left.umod right
 
+/-- Bitwise and. -/
 def bitAnd {width : Nat} (left right : Word width) : Word width :=
   left &&& right
 
+/-- Bitwise or. -/
 def bitOr {width : Nat} (left right : Word width) : Word width :=
   left ||| right
 
+/-- Bitwise exclusive or. -/
 def bitXor {width : Nat} (left right : Word width) : Word width :=
   left ^^^ right
 
+/-- Bitwise complement. -/
 def bitNot {width : Nat} (value : Word width) : Word width :=
   ~~~value
 
@@ -275,60 +293,79 @@ variable {Word : Type} {width : Nat} [FixedWord Word width]
 def repr (value : Int) : Word :=
   ofBits (FixedWidth.repr width value)
 
+/-- CompCert `unsigned`: the bit pattern of a word read as a natural number below `2 ^ width`. -/
 def unsigned (value : Word) : Nat :=
   FixedWidth.unsigned (toBits value)
 
+/-- CompCert `signed`: the bit pattern of a word read in two's complement. -/
 def signed (value : Word) : Int :=
   FixedWidth.signed (toBits value)
 
+/-- Whether two words have the same bit pattern. -/
 def equal (left right : Word) : Bool :=
   FixedWidth.equal (toBits left) (toBits right)
 
+/-- Signed less-than of two words, on their bit patterns. -/
 def signedLess (left right : Word) : Bool :=
   FixedWidth.signedLess (toBits left) (toBits right)
 
+/-- Signed less-or-equal of two words, on their bit patterns. -/
 def signedLessEqual (left right : Word) : Bool :=
   FixedWidth.signedLessEqual (toBits left) (toBits right)
 
+/-- Unsigned less-than of two words, on their bit patterns. -/
 def unsignedLess (left right : Word) : Bool :=
   FixedWidth.unsignedLess (toBits left) (toBits right)
 
+/-- Unsigned less-or-equal of two words, on their bit patterns. -/
 def unsignedLessEqual (left right : Word) : Bool :=
   FixedWidth.unsignedLessEqual (toBits left) (toBits right)
 
+/-- Two's-complement negation modulo `2 ^ width`, on the bit pattern. -/
 def neg (value : Word) : Word :=
   ofBits (FixedWidth.neg (toBits value))
 
+/-- Addition modulo `2 ^ width`, on the bit patterns. -/
 def add (left right : Word) : Word :=
   ofBits (FixedWidth.add (toBits left) (toBits right))
 
+/-- Subtraction modulo `2 ^ width`, on the bit patterns. -/
 def sub (left right : Word) : Word :=
   ofBits (FixedWidth.sub (toBits left) (toBits right))
 
+/-- Multiplication modulo `2 ^ width`, on the bit patterns. -/
 def mul (left right : Word) : Word :=
   ofBits (FixedWidth.mul (toBits left) (toBits right))
 
+/-- Checked division, signed or unsigned by `signedness` (`FixedWidth.div?` on the bit patterns):
+`none` for a zero divisor and, when signed, for the least signed word divided by -1. -/
 def div?
     (signedness : Clight.Signedness)
     (left right : Word) :
     Option Word :=
   (FixedWidth.div? signedness (toBits left) (toBits right)).map ofBits
 
+/-- Checked remainder, signed or unsigned by `signedness` (`FixedWidth.rem?` on the bit patterns):
+`none` for a zero divisor and, when signed, for the least signed word divided by -1. -/
 def rem?
     (signedness : Clight.Signedness)
     (left right : Word) :
     Option Word :=
   (FixedWidth.rem? signedness (toBits left) (toBits right)).map ofBits
 
+/-- Bitwise and of two words. -/
 def bitAnd (left right : Word) : Word :=
   ofBits (FixedWidth.bitAnd (toBits left) (toBits right))
 
+/-- Bitwise or of two words. -/
 def bitOr (left right : Word) : Word :=
   ofBits (FixedWidth.bitOr (toBits left) (toBits right))
 
+/-- Bitwise exclusive or of two words. -/
 def bitXor (left right : Word) : Word :=
   ofBits (FixedWidth.bitXor (toBits left) (toBits right))
 
+/-- Bitwise complement of a word. -/
 def bitNot (value : Word) : Word :=
   ofBits (FixedWidth.bitNot (toBits value))
 
@@ -356,19 +393,24 @@ end FixedWord
 /- CompCert's 32-bit `Int` module, represented by exact bit patterns. -/
 namespace Word32
 
+/-- A 32-bit word, carried as its `UInt32` bit pattern. -/
 abbrev Word :=
   UInt32
 
+/-- The `UInt32` with a given 32-bit pattern. -/
 def ofBits (value : BitVec 32) : Word :=
   UInt32.ofBitVec value
 
+/-- `UInt32` read as 32-bit patterns through `UInt32.toBitVec`. -/
 instance : FixedWord Word 32 where
   toBits := UInt32.toBitVec
   ofBits := Word32.ofBits
 
+/-- The 32-bit word 0. -/
 def zero : Word :=
   ofBits (FixedWidth.repr 32 0)
 
+/-- The 32-bit word 1. -/
 def one : Word :=
   ofBits (FixedWidth.repr 32 1)
 
@@ -403,6 +445,7 @@ def toLong
   | .unsigned =>
       UInt64.ofBitVec (value.toBitVec.zeroExtend 64)
 
+/-- `cast` to a 32-bit `int` type returns its argument, for either signedness. -/
 @[simp]
 theorem cast_i32
     (signedness : Clight.Signedness)
@@ -410,12 +453,14 @@ theorem cast_i32
     cast .i32 signedness value = value := by
   cases signedness <;> rfl
 
+/-- `cast` to `_Bool` maps `zero` to `zero`, for either signedness. -/
 @[simp]
 theorem cast_bool_zero
     (signedness : Clight.Signedness) :
     cast .ibool signedness zero = zero := by
   cases signedness <;> rfl
 
+/-- `cast` to `_Bool` maps `one` to `one`, for either signedness. -/
 @[simp]
 theorem cast_bool_one
     (signedness : Clight.Signedness) :
@@ -430,6 +475,7 @@ four more Std order classes. The local instances below find it through `LawfulBE
 equality's `instLawfulBEq` instead. -/
 attribute [local instance high] LawfulBEq.toReflBEq instLawfulBEq instEquivBEqOfLawfulBEq
 
+/-- Every 32-bit word is `FixedWord.equal` to itself. -/
 @[simp]
 theorem equal_self
     (value : Word) :
@@ -438,6 +484,7 @@ theorem equal_self
 
 end LawfulBEqFirst
 
+/-- The 32-bit words `one` and `zero` are not `FixedWord.equal`. -/
 @[simp]
 theorem equal_one_zero :
     FixedWord.equal one zero = false := by
@@ -449,6 +496,8 @@ theorem _root_.BitVec.setWidth_signExtend_of_le {w v : Nat} (x : BitVec w) (h : 
   ext i hi
   simp [BitVec.getElem_setWidth, BitVec.getElem_signExtend, show i < v by omega, hi]
 
+/-- `cast size signedness` is idempotent: casting a 32-bit word twice to the same integer type gives
+the word of casting it once. -/
 @[simp]
 theorem cast_idempotent
     (size : Clight.IntSize)
@@ -479,19 +528,24 @@ end Word32
 /- CompCert's 64-bit `Int64` module, represented by exact bit patterns. -/
 namespace Word64
 
+/-- A 64-bit word, carried as its `UInt64` bit pattern. -/
 abbrev Word :=
   UInt64
 
+/-- The `UInt64` with a given 64-bit pattern. -/
 def ofBits (value : BitVec 64) : Word :=
   UInt64.ofBitVec value
 
+/-- `UInt64` read as 64-bit patterns through `UInt64.toBitVec`. -/
 instance : FixedWord Word 64 where
   toBits := UInt64.toBitVec
   ofBits := Word64.ofBits
 
+/-- The 64-bit word 0. -/
 def zero : Word :=
   ofBits (FixedWidth.repr 64 0)
 
+/-- The 64-bit word 1. -/
 def one : Word :=
   ofBits (FixedWidth.repr 64 1)
 
@@ -514,7 +568,7 @@ end CertiLean.CompCert.V318.Concrete
 /-!
 ## Concrete CompCert 3.18 floating-point operations
 
-This module supplies the IEEE binary32 and binary64 operations used by pinned
+This section supplies the IEEE binary32 and binary64 operations used by pinned
 CompCert 3.18 on x86-64. Values remain raw bit patterns so every NaN sign and
 payload is retained at the Clight boundary.
 
@@ -556,18 +610,23 @@ namespace Binary64
 /-- A binary64 bit pattern: CompCert's `Float.to_bits` gives an `Int64.int`, a `Word64` word. -/
 abbrev Word := Word64.Word
 
+/-- The sign bit of a binary64 pattern (bit 63). -/
 def signMask : Word :=
   0x8000000000000000
 
+/-- The 11 exponent bits of a binary64 pattern (bits 52 to 62). -/
 def exponentMask : Word :=
   0x7ff0000000000000
 
+/-- The 52 fraction bits of a binary64 pattern (bits 0 to 51). -/
 def fractionMask : Word :=
   0x000fffffffffffff
 
+/-- The quiet bit of a binary64 NaN, the top fraction bit (bit 51). -/
 def quietMask : Word :=
   0x0008000000000000
 
+/-- Every bit of a binary64 pattern but the sign bit. -/
 def magnitudeMask : Word :=
   0x7fffffffffffffff
 
@@ -575,12 +634,16 @@ def magnitudeMask : Word :=
 def defaultNaN : Word :=
   0xfff8000000000000
 
+/-- The binary64 pattern of positive zero. -/
 def positiveZero : Word :=
   0
 
+/-- The `Float.Model` value a binary64 pattern reads as (`Float.Model.ofBits`, which reads every NaN
+pattern as the one NaN of the model). -/
 def model (value : Word) : Float.Model :=
   Float.Model.ofBits value
 
+/-- Absolute value on the bits: the sign bit cleared, a NaN's payload kept. -/
 def abs (value : Word) : Word :=
   value &&& magnitudeMask
 
@@ -590,15 +653,19 @@ end Binary64
 `FloatFormat` ones below. -/
 namespace Binary32
 
+/-- The sign bit of a binary32 pattern (bit 31). -/
 def signMask : Word32.Word :=
   0x80000000
 
+/-- The 8 exponent bits of a binary32 pattern (bits 23 to 30). -/
 def exponentMask : Word32.Word :=
   0x7f800000
 
+/-- The 23 fraction bits of a binary32 pattern (bits 0 to 22). -/
 def fractionMask : Word32.Word :=
   0x007fffff
 
+/-- The quiet bit of a binary32 NaN, the top fraction bit (bit 22). -/
 def quietMask : Word32.Word :=
   0x00400000
 
@@ -606,9 +673,12 @@ def quietMask : Word32.Word :=
 def defaultNaN : Word32.Word :=
   0xffc00000
 
+/-- The binary32 pattern of positive zero. -/
 def positiveZero : Word32.Word :=
   0
 
+/-- The `Float32.Model` value a binary32 pattern reads as (`Float32.Model.ofBits`, which reads every
+NaN pattern as the one NaN of the model). -/
 def model (value : Word32.Word) : Float32.Model :=
   Float32.Model.ofBits value
 
@@ -617,31 +687,52 @@ end Binary32
 /-- The exact model of an IEEE binary format: the operations of Lean's `Float.Model` (binary64)
 and `Float32.Model` (binary32) that CompCert's float semantics reads. -/
 class FloatModel (Model : Type) where
+  /-- Whether a value is a NaN. -/
   isNaN : Model → Bool
+  /-- Addition. -/
   add : Model → Model → Model
+  /-- Subtraction. -/
   sub : Model → Model → Model
+  /-- Multiplication. -/
   mul : Model → Model → Model
+  /-- Division. -/
   div : Model → Model → Model
+  /-- IEEE equality. -/
   beq : Model → Model → Bool
+  /-- IEEE less-than. -/
   lt : Model → Model → Bool
+  /-- IEEE less-or-equal. -/
   le : Model → Model → Bool
+  /-- The conversion of an integer. -/
   ofInt : Int → Model
+  /-- The conversion of a natural number. -/
   ofNat : Nat → Model
+  /-- The value as an unpacked float: NaN, an infinity, a signed zero, or a finite sign, mantissa and
+  exponent. -/
   unpack : Model → Float.Model.UnpackedFloat
 
 /-- An IEEE binary format of CompCert's x86-64 floats: its bit patterns `Word`, the exact float
 `model` each pattern reads as, the bits `toBits` of a model, and the masks and the default NaN of
 the format. -/
 class FloatFormat (Word : Type) (Model : outParam Type) [FloatModel Model] where
+  /-- The model value a bit pattern reads as. -/
   model : Word → Model
+  /-- The bit pattern of a model value. -/
   toBits : Model → Word
+  /-- The sign bit. -/
   signMask : Word
+  /-- The exponent bits. -/
   exponentMask : Word
+  /-- The fraction bits. -/
   fractionMask : Word
+  /-- The quiet bit of a NaN. -/
   quietMask : Word
+  /-- The default NaN, the result of an invalid operation without a NaN operand. -/
   defaultNaN : Word
+  /-- The pattern of positive zero. -/
   positiveZero : Word
 
+/-- `Float.Model`, Lean's model of binary64 floats, with its own operations. -/
 instance binary64Model : FloatModel Float.Model where
   isNaN := Float.Model.isNaN
   add := Float.Model.add
@@ -655,6 +746,7 @@ instance binary64Model : FloatModel Float.Model where
   ofNat := Float.Model.ofNat
   unpack := Float.Model.unpack
 
+/-- `Float32.Model`, Lean's model of binary32 floats, with its own operations. -/
 instance binary32Model : FloatModel Float32.Model where
   isNaN := Float32.Model.isNaN
   add := Float32.Model.add
@@ -727,35 +819,45 @@ def binary
     let result := operation (model left) (model right)
     if FloatModel.isNaN result then defaultNaN else toBits result
 
+/-- Addition of two floats of the format: `binary` of the model's addition. -/
 def add (left right : Word) : Word :=
   binary FloatModel.add left right
 
+/-- Subtraction of two floats of the format: `binary` of the model's subtraction. -/
 def sub (left right : Word) : Word :=
   binary FloatModel.sub left right
 
+/-- Multiplication of two floats of the format: `binary` of the model's multiplication. -/
 def mul (left right : Word) : Word :=
   binary FloatModel.mul left right
 
+/-- Division of two floats of the format: `binary` of the model's division. -/
 def div (left right : Word) : Word :=
   binary FloatModel.div left right
 
 end Bits
 
+/-- IEEE equality of two floats of the format: `FloatModel.beq` of their models. -/
 def equal (left right : Word) : Bool :=
   FloatModel.beq (model left) (model right)
 
+/-- The negation of `equal`. -/
 def notEqual (left right : Word) : Bool :=
   !(equal left right)
 
+/-- IEEE less-than of two floats of the format: `FloatModel.lt` of their models. -/
 def less (left right : Word) : Bool :=
   FloatModel.lt (model left) (model right)
 
+/-- IEEE less-or-equal of two floats of the format: `FloatModel.le` of their models. -/
 def lessEqual (left right : Word) : Bool :=
   FloatModel.le (model left) (model right)
 
+/-- `less` with the operands swapped. -/
 def greater (left right : Word) : Bool :=
   less right left
 
+/-- `lessEqual` with the operands swapped. -/
 def greaterEqual (left right : Word) : Bool :=
   lessEqual right left
 
@@ -840,7 +942,7 @@ end CertiLean.CompCert.V318.Concrete
 /-!
 ## Concrete CompCert 3.18 values
 
-This module fixes the value and pointer-offset representation used by the
+This section fixes the value and pointer-offset representation used by the
 concrete LP64 Clight model. The constructors are the six constructors of
 CompCert 3.18 `Values.val`; integer and floating values retain their exact bit
 patterns, and pointer offsets use 64-bit modular arithmetic.
@@ -879,16 +981,19 @@ def ofInt (value : Int) : Offset :=
 def add (left right : Offset) : Offset :=
   left + right
 
+/-- `Offset.ofInt 0` is `Offset.zero`. -/
 @[simp]
 theorem ofInt_zero :
     ofInt 0 = zero := by
   rfl
 
+/-- Adding `Offset.zero` on the right leaves an offset unchanged. -/
 @[simp]
 theorem add_zero (offset : Offset) :
     add offset zero = offset := by
   simp [add, zero]
 
+/-- Adding `Offset.zero` on the left leaves an offset unchanged. -/
 @[simp]
 theorem zero_add (offset : Offset) :
     add zero offset = offset := by

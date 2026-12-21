@@ -149,7 +149,7 @@ theorem Input.CalleeEntryReady.headerEntryClosureOwnedCallsRefines {input : Inpu
         (ready.callee body (input.headerProgram inline)
           (ClosureApplicationRuntimeLayer.extend (input.headerProgram inline)
             (input.headerRuntime inline)))
-        paps ((input.declaration.params.toList.filter keep).map Param.fvarId) [] room
+        paps ((input.declaration.params.toList.filter keep).map Param.fvarId) []
         ((input.declaration.params.toList.filter tagged).map Param.fvarId)
         ((input.declaration.params.toList.filter shared).map Param.fvarId) input.code)
     (guarded : CertiLean.Runtime.declsGuarded false (members.map Input.declaration) = true) :

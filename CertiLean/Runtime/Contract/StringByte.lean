@@ -12,16 +12,16 @@ import CertiLean.Source.Claim.Fresh
 # The contracts of the string reads at a byte position
 
 Four inline functions of `lean.h` read a string at a byte position without a bounds check.
-`String.getUTF8Byte` is the extern `lean_string_get_byte_fast` (lean.h:1470), which returns
+`String.getUTF8Byte` is the extern `lean_string_get_byte_fast` (lean.h:1534), which returns
 `lean_string_cstr(s)[lean_unbox(i)]`, the byte at the unboxed index of the string's data.
-`String.decodeChar` is the extern `lean_string_utf8_get_fast` (lean.h:1463), which returns that
+`String.decodeChar` is the extern `lean_string_utf8_get_fast` (lean.h:1527), which returns that
 byte when it is below `0x80` and otherwise the result of `lean_string_utf8_get_fast_cold`,
 compiled C++ of the runtime that decodes the UTF-8 sequence starting there; `String.Pos.Raw.get'`
 is the same extern. `String.Pos.next` is
-the extern `lean_string_utf8_next_fast` (lean.h:1481), which returns `lean_box(i + 1)` when the
+the extern `lean_string_utf8_next_fast` (lean.h:1545), which returns `lean_box(i + 1)` when the
 byte at `i` is below `0x80` and otherwise the result of `lean_string_utf8_next_fast_cold`,
 compiled C++ of the runtime that adds the length of the UTF-8 sequence that the leading byte
-announces. `String.Pos.Raw.atEnd` is the extern `lean_string_utf8_at_end` (lean.h:1491), which
+announces. `String.Pos.Raw.atEnd` is the extern `lean_string_utf8_at_end` (lean.h:1555), which
 returns whether the position is not a scalar or its unboxed value is at least
 `lean_string_size(s) - 1`, the UTF-8 size. This module states all four as one family of
 contracts, in the style of `Contract.Entry`:
@@ -35,9 +35,12 @@ contracts, in the style of `Contract.Entry`:
 * `StringRead.result_eq`, `StringRead.det`, `StringRead.memory_eq`: the result of every rule of
   the family is the reading of the string of the object at the position, so the rule is
   deterministic; it has no memory effect.
+* `stringTextModel`, `stringTextModel_of_holds`: the string of a string object as an
+  implementation reads it, the size word and the data bytes of the object decoded as UTF-8
+  (`String.fromUTF8?`), which is the string of every string object.
 * `stringReadModel read`, `stringRead_model`: an implementation that meets every rule of the
-  family, which reads the size word and the data bytes of the object, decodes them as UTF-8
-  (`String.fromUTF8?`) and applies `read` at the unboxed position.
+  family, which applies `read` to the string of the object (`stringTextModel`) at the unboxed
+  position.
 * `stringByteRead`, `stringGetByteEntry`: the member of `lean_string_get_byte_fast`, the byte
   `text.getUTF8Byte ⟨n⟩ _` as a `uint8_t` at a position before the end
   (`stringByteRead_of_lt`).
@@ -291,25 +294,46 @@ theorem det (call : StringRead read arguments memory result finalMemory)
 
 end StringRead
 
+/-- The string of the string object at `block` as a model implementation reads it: the size word
+`m_size` at offset 8 of the block and the `m_size - 1` data bytes from offset `stringDataOffset`,
+decoded as UTF-8 (`String.fromUTF8?`). -/
+def stringTextModel (memory : Memory.State) (block : Block) : Option String :=
+  match memory.load .int64 block 8 with
+  | some (.long size) =>
+      match memory.loadBytes block (stringDataOffset : Int) ((size.toNat - 1 : Nat) : Int) with
+      | some cells =>
+          match Memory.projectBytes cells with
+          | some bytes => String.fromUTF8? ⟨bytes.toArray⟩
+          | none => none
+      | none => none
+  | _ => none
+
+/-- On a string object of `text` (`stringRep`), `stringTextModel` reads `text`. -/
+theorem stringTextModel_of_holds {memory : Memory.State} {block : Block} {text : String}
+    (holds : stringRep.holds memory text (.pointer block Offset.zero)) :
+    stringTextModel memory block = some text := by
+  obtain ⟨block', same, bounded, -, size, -, -, data, -⟩ := holds
+  simp only [Value.pointer.injEq, and_true] at same
+  subst same
+  have count : (UInt64.ofNat (text.utf8ByteSize + 1)).toNat - 1 = text.utf8ByteSize := by
+    unfold stringDataOffset at bounded
+    rw [UInt64.toNat_ofNat_of_lt' (by omega)]
+    omega
+  simp only [stringTextModel, size, count, data, Memory.projectBytes_injectBytes]
+  have valid : ByteArray.IsValidUTF8 ⟨text.toUTF8.data.toList.toArray⟩ := by
+    simpa using text.isValidUTF8
+  simp only [String.fromUTF8?, valid, ↓reduceDIte]
+  rfl
+
 /--
-A model implementation of a reading `read` of strings. On a pointer and a word it reads the size
-word `m_size` at offset 8 of the block and the `m_size - 1` data bytes from offset
-`stringDataOffset`, decodes them as UTF-8 (`String.fromUTF8?`), and returns `read` of that
-string at the unboxed word (`lean_unbox`, the word divided by 2).
+A model implementation of a reading `read` of strings. On a pointer and a word it reads the string
+of the object (`stringTextModel`) and returns `read` of that string at the unboxed word
+(`lean_unbox`, the word divided by 2).
 -/
 def stringReadModel (read : String → Nat → Option Value) (memory : Memory.State) :
     List Value → Option Value
   | [.pointer block _, .long position] =>
-      match memory.load .int64 block 8 with
-      | some (.long size) =>
-          match memory.loadBytes block (stringDataOffset : Int) ((size.toNat - 1 : Nat) : Int) with
-          | some cells =>
-              match Memory.projectBytes cells with
-              | some bytes => (String.fromUTF8? ⟨bytes.toArray⟩).bind fun text =>
-                  read text (position.toNat / 2)
-              | none => none
-          | none => none
-      | _ => none
+      (stringTextModel memory block).bind fun text => read text (position.toNat / 2)
   | _ => none
 
 /-- **NON-VACUITY of `StringRead`.** On every string object and every scalar position where
@@ -325,28 +349,21 @@ theorem stringRead_model (read : String → Nat → Option Value) {memory : Memo
     ∃ result, stringReadModel read memory [x, .long (taggedWord n)] = some result ∧
       StringRead read [x, .long (taggedWord n)] memory result memory := by
   refine ⟨result, ?_, x, text, n, rfl, holds, small, reads, rfl⟩
-  obtain ⟨block, rfl, bounded, -, size, -, -, data, -⟩ := holds
-  have count : (UInt64.ofNat (text.utf8ByteSize + 1)).toNat - 1 = text.utf8ByteSize := by
-    unfold stringDataOffset at bounded
-    rw [UInt64.toNat_ofNat_of_lt' (by omega)]
-    omega
+  obtain ⟨block, rfl, -⟩ := id holds
   have unbox : (taggedWord n).toNat / 2 = n := by
     rw [MpzGhost.taggedWord_toNat small]
     omega
-  simp only [stringReadModel, size, count, data, Memory.projectBytes_injectBytes, unbox]
-  have valid : ByteArray.IsValidUTF8 ⟨text.toUTF8.data.toList.toArray⟩ := by
-    simpa using text.isValidUTF8
-  simp only [String.fromUTF8?, valid, ↓reduceDIte, Option.bind_some]
+  simp only [stringReadModel, stringTextModel_of_holds holds, Option.bind_some, unbox]
   exact reads
 
 /-! The contract rows of `lean_string_get_byte_fast`, `lean_string_utf8_get_fast`,
 `lean_string_utf8_next_fast` and `lean_string_utf8_at_end`: the entries `stringGetByteEntry`,
 `stringDecodeCharEntry`, `stringNextFastEntry` and `stringAtEndEntry`, met by `stringReadModel`
-(`stringRead_model`), for `String.getUTF8Byte`, `String.decodeChar` with `String.Pos.Raw.get'`
-(one C function), `String.Pos.next` with `String.Pos.Raw.next'` (one C function) and
-`String.Pos.Raw.atEnd`. -/
-attribute [contract_row "lean_string_get_byte_fast" stringRead_model String.getUTF8Byte]
-  stringGetByteEntry
+(`stringRead_model`), for `String.getUTF8Byte` with `String.Internal.getUTF8Byte`,
+`String.decodeChar` with `String.Pos.Raw.get'`, `String.Pos.next` with `String.Pos.Raw.next'` and
+`String.Pos.Raw.atEnd` with `String.Internal.atEnd` (one C function for each pair). -/
+attribute [contract_row "lean_string_get_byte_fast" stringRead_model String.getUTF8Byte
+  String.Internal.getUTF8Byte] stringGetByteEntry
 
 attribute [contract_row "lean_string_utf8_get_fast" stringRead_model String.decodeChar
   String.Pos.Raw.get'] stringDecodeCharEntry
@@ -354,7 +371,7 @@ attribute [contract_row "lean_string_utf8_get_fast" stringRead_model String.deco
 attribute [contract_row "lean_string_utf8_next_fast" stringRead_model String.Pos.next
   String.Pos.Raw.next'] stringNextFastEntry
 
-attribute [contract_row "lean_string_utf8_at_end" stringRead_model String.Pos.Raw.atEnd]
-  stringAtEndEntry
+attribute [contract_row "lean_string_utf8_at_end" stringRead_model String.Pos.Raw.atEnd
+  String.Internal.atEnd] stringAtEndEntry
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

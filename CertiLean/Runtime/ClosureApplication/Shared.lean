@@ -16,7 +16,7 @@ the closure is a heap object whose count is not the single-threaded count one, s
 `lean_is_exclusive` fails (a single-threaded count other than one, a thread-shared, persistent
 or stuck count). Its payload `.closure function arity fixedArgs` is saturated by the applied
 arguments (`arity = fixedArgs.length + arguments.length`), and the arity is at most 16
-(`LEAN_CLOSURE_MAX_ARGS`, `lean.h:31`).
+(`LEAN_CLOSURE_MAX_ARGS`, `lean.h:48`).
 
 The application has three parts:
 

@@ -11,7 +11,7 @@ import CertiLean.Source.Sx
 /-!
 # Top-half checks for `isEven 10` and `isEven 7`
 
-The programs are the recorded compiled code of `CertiLean.Source.Corpus`: real Lean 4.35 compiler
+The programs are the recorded compiled code of `CertiLean.Source.Corpus`: real Lean 4.37 compiler
 output, under the RC-off pass configuration of `CertiLean.Source.DropRC`, recorded by
 `#record_impure` (`isEven`, the root's `_redArg` and the root), with the externs `Nat.decEq` and
 `Nat.sub`. For each certificate `C`, `C.topHalf` (`Model.Certificate.topHalf`) says that the

@@ -127,23 +127,29 @@ def _root_.CertiLean.Source.Program.annotateResults (results : List (Name × Cto
 def annotateResultsJoins (results : List (Name × CtorInfo)) (J : JoinEnv) : JoinEnv :=
   fun x => (J x).map (annotateResultsFunDecl results)
 
+/-- Annotating a join point keeps its variable. -/
 @[simp] theorem annotateResultsFunDecl_fvarId (results : List (Name × CtorInfo))
     (d : FunDecl .impure) : (annotateResultsFunDecl results d).fvarId = d.fvarId := by
   cases d; rfl
 
+/-- Annotating a join point keeps its parameters. -/
 @[simp] theorem annotateResultsFunDecl_params (results : List (Name × CtorInfo))
     (d : FunDecl .impure) : (annotateResultsFunDecl results d).params = d.params := by
   cases d; rfl
 
+/-- The body of an annotated join point is the annotation of its body. -/
 @[simp] theorem annotateResultsFunDecl_value (results : List (Name × CtorInfo))
     (d : FunDecl .impure) :
     (annotateResultsFunDecl results d).value = annotateResults results d.value := by
   cases d; rfl
 
+/-- Annotating a `cases` keeps its discriminant. -/
 @[simp] theorem annotateResultsCases_discr (results : List (Name × CtorInfo))
     (cs : Cases .impure) : (annotateResultsCases results cs).discr = cs.discr := by
   cases cs; rfl
 
+/-- Annotating the join points after inserting `d` is inserting the annotated `d` into the
+annotated join points. -/
 theorem annotateResultsJoins_insert (results : List (Name × CtorInfo)) (J : JoinEnv)
     (d : FunDecl .impure) :
     annotateResultsJoins results (J.insert d) =
@@ -152,9 +158,12 @@ theorem annotateResultsJoins_insert (results : List (Name × CtorInfo)) (J : Joi
   simp only [annotateResultsJoins, JoinEnv.insert, annotateResultsFunDecl_fvarId]
   split <;> rfl
 
+/-- The annotation of the empty join-point environment is empty. -/
 theorem annotateResultsJoins_empty (results : List (Name × CtorInfo)) :
     annotateResultsJoins results .empty = .empty := rfl
 
+/-- `findCtorBody? tag` on the annotated alternatives gives the annotation of the code it gives on
+the original alternatives (`none` when that is `none`). -/
 theorem findCtorBody?_annotateResults (results : List (Name × CtorInfo)) (tag : Nat) :
     ∀ alts : List (Alt .impure),
       findCtorBody? tag (annotateResultsAltList results alts) =
@@ -169,6 +178,8 @@ theorem findCtorBody?_annotateResults (results : List (Name × CtorInfo)) (tag :
       simp only [annotateResultsAltList, annotateResultsAlt, findCtorBody?]
       exact findCtorBody?_annotateResults results tag alts
 
+/-- `findDefaultBody?` on the annotated alternatives gives the annotation of the code it gives on
+the original alternatives (`none` when that is `none`). -/
 theorem findDefaultBody?_annotateResults (results : List (Name × CtorInfo)) :
     ∀ alts : List (Alt .impure),
       findDefaultBody? (annotateResultsAltList results alts) =

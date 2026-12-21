@@ -10,7 +10,7 @@ import CertiLean.ToClight.Scalar
 /-!
 # The adapted `lean_is_scalar` boundary
 
-Lean 4.35.0's `lean.h` defines
+Lean 4.37.0's `lean.h` defines
 
     static inline uint8_t lean_is_scalar(lean_object * o) {
       return ((size_t)(o) & 1) == 1;

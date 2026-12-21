@@ -396,7 +396,7 @@ where no primitive answers the name of `target` (`notPrimitive`): the tags of th
 runtime, module, callee and body. -/
 theorem papCallNodePaths {targets : Name → Option Clight.Function}
     {declaration : LetDecl .impure} {next : Code .impure} {counted : Bool}
-    {owned borrowed : List FVarId} {room : Nat}
+    {owned borrowed : List FVarId}
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (refines :
       ∀ {code : Name → Value},
@@ -411,7 +411,7 @@ theorem papCallNodePaths {targets : Name → Option Clight.Function}
             Source.Model.enter Source.Model.leave))
     (calleeBase : callee.baseContext = resolved.context runtimeBoundary)
     (target : GeneratedCallee program runtime) (keep tagged : Param .impure → Bool)
-    {targetRoom : Nat}
+   
     (member : target.declaration ∈ P)
     (paramsNodup : (target.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
     (baseContext_eq : target.baseContext = resolved.context runtimeBoundary)
@@ -420,9 +420,8 @@ theorem papCallNodePaths {targets : Name → Option Clight.Function}
         EmitC.Direct.isObjectType parameter.type = true)
     (ready :
       ClosureCasesReady certified program runtime projectionIds P primitives functions target paps
-        ((target.declaration.params.toList.filter keep).map Param.fvarId) [] targetRoom
+        ((target.declaration.params.toList.filter keep).map Param.fvarId) []
         ((target.declaration.params.toList.filter tagged).map Param.fvarId) [] target.code)
-    (roomFit : targetRoom ≤ room)
     (nextReady :
       CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
         counted [] next)
@@ -449,7 +448,7 @@ theorem papCallNodePaths {targets : Name → Option Clight.Function}
       ∀ value, GeneratedValueType value target.declaration.type →
         GeneratedValueType value declaration.type) :
     ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-      paps owned borrowed room (.let declaration next) := by
+      paps owned borrowed (.let declaration next) := by
   refine .ownedPapCall call notTail variables ?_ nextReady leaf
   intro code applications resultsObjects codePointers sourceState evaluatedState values result
     holds fits sourceTyped evaluation closed
@@ -468,7 +467,7 @@ theorem papCallNodePaths {targets : Name → Option Clight.Function}
       relation.sourceWellFormed
   exact (ClosureOwnedCallsRefine.ownedPapCallRunTagged refines callee calleeBase target keep
     tagged member paramsNodup baseContext_eq ready name_eq function_eq parameterTypes fewer
-    roomFit resultType applications resultsObjects codePointers holds fits sourceTyped evaluation
+    resultType applications resultsObjects codePointers holds fits sourceTyped evaluation
     taggedValues closed).2 reserved allocation memory argumentValues caller callerLocals
     callerTemps continuation temporary above relation counts good valid argumentsRelated casted
 

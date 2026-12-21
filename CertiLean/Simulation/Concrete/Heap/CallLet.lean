@@ -13,14 +13,9 @@ import CertiLean.Simulation.Concrete.Heap.ModuleCall
 states the step for the counted simulations `CountedLocatedRecursiveWith` (`Heap/Run.lean`), from
 the callee's `CountedClightCallRun`:
 
-* `CountedClightCallRunAt good`: `CountedClightCallRun` from and to the worlds, source states and
-  memories of `good`; at the predicate that always holds it is `CountedClightCallRun`
-  (`CountedClightCallRunAt.true_iff`);
 * `CountedClightCallRunAboveTo above good after`: `CountedClightCallRun` from the caller worlds of
   `above` and the worlds, source states and memories of `good`, to those of `after`;
-  `CountedClightCallRunAbove above good` is its case `after = good`, which is
-  `CountedClightCallRunAt good` from the caller worlds of `above` only
-  (`CountedClightCallRunAt.above`);
+  `CountedClightCallRunAbove above good` is its case `after = good`;
 * `LocatedEntryRelation.countedPresentCallLetRecursiveWith_of_lowering`: the step below at a
   `PresentLetTarget`, whose internal callee runs from the arguments of its present parameters;
 * `LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering`: the step below at a third entry
@@ -71,81 +66,8 @@ open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 
 /--
-`CountedClightCallRun` restricted to the worlds `allocation`, source states `state` and memories
-`memory` that satisfy `good`: the call of `function` runs as `CountedClightCallRun` states from
-every such state at which `AllocationStateRelation` and `CountsReady headroom` hold, and the final
-world, source state and memory satisfy `good` again, next to `CountsReady finalHeadroom`. At the
-predicate that always holds it is `CountedClightCallRun` (`CountedClightCallRunAt.true_iff`).
--/
-def CountedClightCallRunAt
-    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
-    (program : CheckedProgram)
-    (runtime : Runtime.Interface)
-    (projectionIds : ProjectionHeaderClight.Identifiers)
-    (function : Clight.Function)
-    (resultTyped : Runtime.Value → Prop)
-    (headroom finalHeadroom : Nat)
-    (arguments : List Runtime.Value)
-    (state finalState : Runtime.State)
-    (result : Runtime.Value) : Prop :=
-  ∀ (reserved : Block → Prop) (allocation : BlockAllocation) (memory : Memory.State)
-    (argumentValues : List Value) (caller : Clight.Function)
-    (callerLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
-    (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
-    (continuation : ClightSemantics.Continuation (clightModel program runtime))
-    (temporary : Clight.Ident),
-    AllocationStateRelation projectionIds reserved allocation state memory →
-    CountsReady headroom allocation state memory →
-    good allocation state memory →
-    (∀ block, reserved block → memory.validBlock block) →
-    allocation.ArgumentsRelation arguments argumentValues →
-    ArgumentsCasted program runtime memory (function.parameters.map Prod.snd) argumentValues →
-    ∃ resultValue finalMemory finalAllocation traces,
-      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
-        (.calling (.internal function) argumentValues
-          (.call (some temporary) caller callerLocals callerTemps continuation) memory)
-        traces
-        (.executing caller .skip continuation callerLocals
-          (callerTemps.set temporary resultValue) finalMemory) ∧
-      allocation.Extends finalAllocation ∧
-      memory.PreservesReservedBlocks reserved finalMemory ∧
-      AllocationStateRelation projectionIds reserved finalAllocation finalState finalMemory ∧
-      CountsReady finalHeadroom finalAllocation finalState finalMemory ∧
-      good finalAllocation finalState finalMemory ∧
-      finalAllocation.ValueRelation result resultValue ∧
-      resultTyped result
-
-/-- `CountedClightCallRunAt` at the predicate that always holds is `CountedClightCallRun`. -/
-theorem CountedClightCallRunAt.true_iff {program : CheckedProgram}
-    {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
-    {function : Clight.Function} {resultTyped : Runtime.Value → Prop}
-    {headroom finalHeadroom : Nat} {arguments : List Runtime.Value}
-    {state finalState : Runtime.State} {result : Runtime.Value} :
-    CountedClightCallRunAt (fun _ _ _ => True) program runtime projectionIds function resultTyped
-        headroom finalHeadroom arguments state finalState result ↔
-      CountedClightCallRun program runtime projectionIds function resultTyped headroom
-        finalHeadroom arguments state finalState result := by
-  constructor
-  · intro run reserved allocation memory argumentValues caller callerLocals callerTemps
-      continuation temporary relation counts valid related casted
-    obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
-        finalCounts, _, valueRelated, typed⟩ :=
-      run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-        temporary relation counts trivial valid related casted
-    exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
-      finalCounts, valueRelated, typed⟩
-  · intro run reserved allocation memory argumentValues caller callerLocals callerTemps
-      continuation temporary relation counts _ valid related casted
-    obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
-        finalCounts, valueRelated, typed⟩ :=
-      run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-        temporary relation counts valid related casted
-    exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
-      finalCounts, trivial, valueRelated, typed⟩
-
-/--
-`CountedClightCallRunAt` from the caller worlds of `above` and the states of `good`, to the states
-of `after`: the call runs as `CountedClightCallRunAt` states from every set `reserved` of caller
+`CountedClightCallRun` from the caller worlds of `above` and the states of `good`, to the states
+of `after`: the call runs as `CountedClightCallRun` states from every set `reserved` of caller
 blocks, world `allocation` and memory `memory` with `above reserved allocation memory` and `good`
 at the call, and the final world, source state and memory satisfy `after`. A callee that needs
 caller blocks with a content, such as placed statics, runs from the caller worlds that hold them; a
@@ -192,32 +114,13 @@ def CountedClightCallRunAboveTo
       finalAllocation.ValueRelation result resultValue ∧
       resultTyped result
 
-/-- `CountedClightCallRunAboveTo above good good`: `CountedClightCallRunAt good` from the caller
-worlds of `above` only. -/
+/-- `CountedClightCallRunAboveTo above good good`: the call keeps `good`. -/
 abbrev CountedClightCallRunAbove
     (above : (Block → Prop) → BlockAllocation → Memory.State → Prop)
     (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop) :=
   CountedClightCallRunAboveTo above good good
 
-/-- A `CountedClightCallRunAt` runs from the caller worlds of every `above`. -/
-theorem CountedClightCallRunAt.above {program : CheckedProgram}
-    {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
-    {function : Clight.Function} {resultTyped : Runtime.Value → Prop}
-    {headroom finalHeadroom : Nat} {arguments : List Runtime.Value}
-    {state finalState : Runtime.State} {result : Runtime.Value}
-    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}
-    (run :
-      CountedClightCallRunAt good program runtime projectionIds function resultTyped headroom
-        finalHeadroom arguments state finalState result) :
-    CountedClightCallRunAbove above good program runtime projectionIds function resultTyped
-      headroom finalHeadroom arguments state finalState result :=
-  fun reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary _ => run reserved allocation memory argumentValues caller callerLocals callerTemps
-      continuation temporary
-
-/-- A `CountedClightCallRun` runs from the caller worlds of every `above`
-(`CountedClightCallRunAt.true_iff`, `CountedClightCallRunAt.above`). -/
+/-- A `CountedClightCallRun` runs from the caller worlds of every `above`. -/
 theorem CountedClightCallRun.above {program : CheckedProgram}
     {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
     {function : Clight.Function} {resultTyped : Runtime.Value → Prop}
@@ -228,8 +131,15 @@ theorem CountedClightCallRun.above {program : CheckedProgram}
       CountedClightCallRun program runtime projectionIds function resultTyped headroom
         finalHeadroom arguments state finalState result) :
     CountedClightCallRunAbove above (fun _ _ _ => True) program runtime projectionIds function
-      resultTyped headroom finalHeadroom arguments state finalState result :=
-  (CountedClightCallRunAt.true_iff.2 run).above
+      resultTyped headroom finalHeadroom arguments state finalState result := by
+  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+    temporary _ relation counts _ valid related casted
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
+      finalCounts, valueRelated, typed⟩ :=
+    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
+      temporary relation counts valid related casted
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
+    finalCounts, trivial, valueRelated, typed⟩
 
 /-- A `CountedClightCallRunAboveTo` with a stronger result type, more room at the call and less room
 at the return gives one with the weaker result type and the other room. -/

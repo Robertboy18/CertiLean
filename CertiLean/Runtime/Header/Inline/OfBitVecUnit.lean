@@ -11,7 +11,7 @@ import CertiLean.Runtime.Header.Inline.OfNatDefinitions
 # The lowered definitions of the `UIntN.ofBitVec` calls
 
 `ofBitVecUnit context` lists the definitions that a lowered unit calling `lean_uintN_of_nat_mk`
-(lean.h:2156, :2194, :2231, :2269 and :2315, the C of `UInt8.ofBitVec`, …, `USize.ofBitVec`)
+(lean.h:2254, :2292, :2329, :2367 and :2445, the C of `UInt8.ofBitVec`, …, `USize.ofBitVec`)
 needs in the context `context`, for all five kinds of `Kind.all`. There are four parts:
 
 * the adapted `lean_is_scalar` (`AdaptedHeader.isScalarFundef`), as `ToClight.ofNatDefinitions`
@@ -28,7 +28,7 @@ return type and calling convention (`Program.definesDeclaration`, under `declara
 the unit assembles against `Program.HeaderBoundary.withoutDefined` of the LP64 header, and the
 external `lean_dec_ref` stays the header's.
 
-Scope: the OfBitVec development models lean.h:2156's sequence (the borrowed conversion, then
+Scope: the OfBitVec development models lean.h:2254's sequence (the borrowed conversion, then
 `lean_dec`, then the scalar) and restricts itself to tagged inputs below `2^63`, with no claim for
 the heap-backed decrement case. This module only builds the definitions and proves nothing about
 their execution. `ToClight.lowerTranslationUnit` adds the bodies of the kinds a unit declares, and

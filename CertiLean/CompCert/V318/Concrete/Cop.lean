@@ -25,7 +25,7 @@ generated-C simulation needs.
 /-!
 ## Concrete CompCert 3.18 operator classification
 
-This module mirrors the executable type-classification layer of pinned
+This section transcribes the executable type-classification layer of pinned
 CompCert 3.18 `cfrontend/Cop.v` for the x86-64 LP64 target. These functions
 select the exact scalar, pointer, aggregate, and failure cases used by casts,
 truth tests, unary operations, binary operations, calls, and switches.
@@ -210,6 +210,9 @@ inductive NegativeCase where
   | long (signedness : Clight.Signedness)
   | default
 
+/-- The negation class of a type: `.int .unsigned` for `unsigned int`, `.int .signed` for every other
+`int` type, `.float` for `double`, `.single` for `float`, `.long` with its signedness for `long`,
+and `.default` for any other type. -/
 def classifyNegative : Clight.CType → NegativeCase
   | .int .i32 .unsigned _ => .int .unsigned
   | .int _ _ _ => .int .signed
@@ -224,6 +227,8 @@ inductive NotIntCase where
   | long (signedness : Clight.Signedness)
   | default
 
+/-- The bitwise-complement class of a type: `.int .unsigned` for `unsigned int`, `.int .signed` for
+every other `int` type, `.long` with its signedness for `long`, and `.default` for any other type. -/
 def classifyNotInt : Clight.CType → NotIntCase
   | .int .i32 .unsigned _ => .int .unsigned
   | .int _ _ _ => .int .signed
@@ -239,6 +244,11 @@ inductive BinaryArithmeticCase where
   | default
   deriving Repr
 
+/-- The class of the usual binary conversions for two operand types: for two `int` types, unsigned
+when either is `unsigned int` and signed otherwise; for two `long`s, signed only when both are; for
+a `long` and an `int`, the signedness of the `long`; `.single` for two `float`s or a `float` with an
+integer, `.float` for any other pair of floats or a `double` with an integer; `.default` for any
+other pair. The types are read as given, without `typeConversion`. -/
 def classifyBinaryArithmetic
     (left right : Clight.CType) :
     BinaryArithmeticCase :=
@@ -294,6 +304,9 @@ inductive AddCase where
   | default
   deriving Repr
 
+/-- The addition class of two operand types after `typeConversion`: a pointer plus an `int` (with the
+`int` signedness) or plus a `long`, the same two cases with the operands swapped, each with the
+pointer element type, and `.default` (arithmetic addition) for any other pair. -/
 def classifyAdd (left right : Clight.CType) : AddCase :=
   match typeConversion left, typeConversion right with
   | .pointer element _, .int _ signedness _ =>
@@ -315,6 +328,9 @@ inductive SubtractCase where
   | default
   deriving Repr
 
+/-- The subtraction class of two operand types after `typeConversion`: a pointer minus an `int` (with
+the `int` signedness), minus a pointer, or minus a `long`, each with the left element type, and
+`.default` (arithmetic subtraction) for any other pair. -/
 def classifySubtract (left right : Clight.CType) : SubtractCase :=
   match typeConversion left, typeConversion right with
   | .pointer element _, .int _ signedness _ =>
@@ -334,6 +350,9 @@ inductive ShiftCase where
   | longInt (signedness : Clight.Signedness)
   | default
 
+/-- The shift class of two operand types after `typeConversion`: the widths (`int` or `long`) of the
+left and the right operand, with the signedness of the left operand (`unsigned` among the `int`
+types only for `unsigned int`), and `.default` for any other pair. -/
 def classifyShift (left right : Clight.CType) : ShiftCase :=
   match typeConversion left, typeConversion right with
   | .int .i32 .unsigned _, .int _ _ _ =>
@@ -361,6 +380,9 @@ inductive CompareCase where
   | default
   deriving Repr
 
+/-- The comparison class of two operand types after `typeConversion`: two pointers, a pointer and an
+`int` (with the `int` signedness) on either side, a pointer and a `long` on either side, and
+`.default` (arithmetic comparison) for any other pair. -/
 def classifyCompare (left right : Clight.CType) : CompareCase :=
   match typeConversion left, typeConversion right with
   | .pointer _ _, .pointer _ _ =>
@@ -384,6 +406,8 @@ inductive FunctionCase where
       (callingConvention : Clight.CallingConvention)
   | default
 
+/-- The function class of a callee type: a function type, or a pointer to one, gives its argument
+types, result type and calling convention; any other type gives `.default`. -/
 def classifyFunction : Clight.CType → FunctionCase
   | .function arguments result callingConvention
   | .pointer (.function arguments result callingConvention) _ =>
@@ -398,6 +422,8 @@ inductive SwitchCase where
   | default
   deriving Repr
 
+/-- The switch class of a discriminant type: `.int` for every `int` type, `.long` for `long`, and
+`.default` for any other type. -/
 def classifySwitch : Clight.CType → SwitchCase
   | .int _ _ _ => .int
   | .long _ _ => .long
@@ -409,8 +435,9 @@ end CertiLean.CompCert.V318.Concrete
 ## Context for concrete CompCert scalar operations
 
 Scalar Clight operations depend on composite sizes and on the current
-memory's pointer-validity predicate. This module isolates those two inputs
-from the numeric operation definitions.
+memory's pointer-validity predicate. This section isolates those two inputs
+in `Context`, and defines the six comparisons with the integer, float, and
+pointer comparisons built on them.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Scalar
@@ -419,15 +446,19 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
 /--
-The memory-dependent inputs used by CompCert's scalar operations.
+The inputs of CompCert's scalar operations besides the operands, their types and
+the memory: the composite environment and the pointer-validity test of a memory.
 
 The offset of `validPointer` is an integer rather than a modular word because
 CompCert tests `unsigned offset - 1` when recognizing a one-past pointer.
 -/
 structure Context (Memory : Type) where
+  /-- The composite environment, which gives the sizes of struct and union types. -/
   composites : CompositeEnvironment
+  /-- Whether an integer offset of a block is a valid pointer in a memory. -/
   validPointer : Memory → Block → Int → Bool
 
+/-- The size in bytes of a type in the composite environment of the context (`Concrete.sizeOf`). -/
 def Context.sizeOf
     {Memory : Type}
     (context : Context Memory)
@@ -435,6 +466,8 @@ def Context.sizeOf
     Int :=
   Concrete.sizeOf context.composites type
 
+/-- Weak pointer validity: the unsigned value of `offset` in `block` is valid in `memory`, or the
+offset one below it is (a one-past-the-end pointer). -/
 def Context.weakValidPointer
     {Memory : Type}
     (context : Context Memory)
@@ -456,6 +489,8 @@ inductive Comparison where
   | greaterEqual
   deriving Repr
 
+/-- The comparison of a Clight binary operation: `some` of the matching `Comparison` for the six
+comparison operators, `none` for any other operation. -/
 def comparisonOfOperation :
     Clight.BinaryOperation → Option Comparison
   | .equal => some .equal
@@ -473,6 +508,9 @@ def valueOfBool (value : Bool) : Value :=
   else
     .int Word32.zero
 
+/-- The result of a comparison between two pointers known to differ (into different blocks, or null
+against a weakly valid pointer): `==` is false, `!=` is true, and the four order comparisons are
+`none`. -/
 def compareDifferentBlocks : Comparison → Option Bool
   | .equal => some false
   | .notEqual => some true
@@ -563,11 +601,13 @@ def pointerCompare
   | _, _ =>
       none
 
+/-- `valueOfBool true` is the `int` word 1. -/
 @[simp]
 theorem valueOfBool_true :
     valueOfBool true = .int Word32.one := by
   rfl
 
+/-- `valueOfBool false` is the `int` word 0. -/
 @[simp]
 theorem valueOfBool_false :
     valueOfBool false = .int Word32.zero := by
@@ -587,6 +627,13 @@ namespace CertiLean.CompCert.V318.Concrete.Scalar
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
+/-- CompCert's cast of `value` from type `source` to type `target` on LP64, by the class
+`classifyCast source target`: the integer, long and float conversions on the bits (a float converts
+to an integer through the 32- or 64-bit word of the target signedness, `none` outside its range),
+truth conversion to `_Bool` (a pointer converts to 1 when `weakValidPointer` holds in `memory` and
+fails otherwise), pointers and longs unchanged between long and pointer types, struct and union
+pointers unchanged only between types of the same name, and any value unchanged for a `void`
+target; `none` for a value of another form than the class expects and for the `.default` class. -/
 def cast
     {Memory : Type}
     (context : Context Memory)
@@ -716,6 +763,10 @@ def cast
   | .default =>
       none
 
+/-- The C truth value of `value` at `type`, by `classifyBool type`: an `int` or `long` word is true
+when not zero, a `double` or `float` by `FloatFormat.truth` (NaNs true, both zeros false), and a
+pointer is true when `weakValidPointer` holds in `memory` and `none` otherwise; `none` for a value
+of another form than the class expects and for the `.default` class. -/
 def boolValue
     {Memory : Type}
     (context : Context Memory)
@@ -761,6 +812,8 @@ theorem boolValue_int
     boolValue context (.int bits) type memory = some (!(FixedWord.equal bits Word32.zero)) := by
   simp only [boolValue, int]
 
+/-- The switch discriminant of `value` at `type`: the unsigned value of an `int` word at an `int`
+type or of a `long` word at a `long` type, and `none` otherwise. -/
 def switchArgument
     (value : Value)
     (type : Clight.CType) :
@@ -782,7 +835,7 @@ end CertiLean.CompCert.V318.Concrete.Scalar
 /-!
 ## Concrete CompCert common arithmetic
 
-This module implements CompCert's usual binary conversions and the numeric
+This section implements CompCert's usual binary conversions and the numeric
 operation selected after both operands have been cast to the common type.
 -/
 
@@ -854,6 +907,10 @@ def evaluateFloat {Word Model : Type} [FloatModel Model] [FloatFormat Word Model
   | .shiftRight =>
       none
 
+/-- The usual binary conversions followed by the arithmetic or comparison `operation`: both operands
+are cast to the common type `binaryArithmeticType (classifyBinaryArithmetic leftType rightType)`,
+then evaluated by `evaluateWord` at `int` or `long` and by `evaluateFloat` at `double` or
+`float`; `none` when a cast fails, for the `.default` class, or when the operation fails. -/
 def binaryArithmetic
     {Memory : Type}
     (context : Context Memory)
@@ -894,18 +951,24 @@ namespace CertiLean.CompCert.V318.Concrete.Scalar
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
+/-- A 32-bit index as a 64-bit pointer offset, sign or zero extended by `signedness`
+(`Word32.toLong`). -/
 def offsetOfWord32
     (signedness : Clight.Signedness)
     (value : UInt32) :
     Offset :=
   Word32.toLong signedness value
 
+/-- The byte offset of `index` elements of size `size`: `repr size * index` modulo `2 ^ 64`. -/
 def scaledOffset
     (size : Int)
     (index : UInt64) :
     Offset :=
   FixedWord.mul (FixedWord.repr size : Word64.Word) index
 
+/-- Pointer plus `int`: the offset of a pointer (or a `long` address) plus the `int` word, extended by
+`signedness` and scaled by the size of `element`, modulo `2 ^ 64`; `none` for operands of another
+form. -/
 def addPointerInt
     {Memory : Type}
     (context : Context Memory)
@@ -929,6 +992,8 @@ def addPointerInt
   | _, _ =>
       none
 
+/-- Pointer plus `long`: the offset of a pointer (or a `long` address) plus the `long` word scaled by
+the size of `element`, modulo `2 ^ 64`; `none` for operands of another form. -/
 def addPointerLong
     {Memory : Type}
     (context : Context Memory)
@@ -949,6 +1014,9 @@ def addPointerLong
   | _, _ =>
       none
 
+/-- Clight `+` at the operand types: the pointer cases of `classifyAdd` by `addPointerInt` and
+`addPointerLong` (with the integer operand on either side), and any other pair by
+`binaryArithmetic` with `.add`. -/
 def add
     {Memory : Type}
     (context : Context Memory)
@@ -970,6 +1038,9 @@ def add
   | .default =>
       binaryArithmetic context .add left leftType right rightType memory
 
+/-- Pointer minus `int`: the offset of a pointer (or a `long` address) minus the `int` word, extended
+by `signedness` and scaled by the size of `element`, modulo `2 ^ 64`; `none` for operands of
+another form. -/
 def subtractPointerInt
     {Memory : Type}
     (context : Context Memory)
@@ -993,6 +1064,8 @@ def subtractPointerInt
   | _, _ =>
       none
 
+/-- Pointer minus `long`: the offset of a pointer (or a `long` address) minus the `long` word scaled
+by the size of `element`, modulo `2 ^ 64`; `none` for operands of another form. -/
 def subtractPointerLong
     {Memory : Type}
     (context : Context Memory)
@@ -1013,6 +1086,9 @@ def subtractPointerLong
   | _, _ =>
       none
 
+/-- Pointer minus pointer: for two pointers into the same block and an element size `size` with
+`0 < size ≤ 2 ^ 63 - 1`, the signed 64-bit quotient of the offset difference by `size`, as a
+`long`; `none` otherwise. -/
 def subtractPointers
     {Memory : Type}
     (context : Context Memory)
@@ -1034,6 +1110,9 @@ def subtractPointers
   | _, _ =>
       none
 
+/-- Clight binary `-` at the operand types: the pointer cases of `classifySubtract` by
+`subtractPointerInt`, `subtractPointers` and `subtractPointerLong`, and any other pair by
+`binaryArithmetic` with `.sub`. -/
 def subtract
     {Memory : Type}
     (context : Context Memory)
@@ -1053,6 +1132,10 @@ def subtract
   | .default =>
       binaryArithmetic context .sub left leftType right rightType memory
 
+/-- Clight `<<` and `>>` (`operation` is `.shiftLeft` or `.shiftRight`), by `classifyShift`: the
+`int` or `long` left operand shifted by the unsigned value of the `int` or `long` right operand,
+with an arithmetic right shift for a signed class; `none` when that amount is not below the width
+of the left operand, for any other operation, and for operands of another form. -/
 def shift
     (operation : Clight.BinaryOperation)
     (left : Value)
@@ -1102,6 +1185,9 @@ def shift
   | _, _, _ =>
       none
 
+/-- Clight comparison `comparison` at the operand types, by `classifyCompare`: the pointer cases by
+`pointerCompare` (an `int` operand first extended to a `long` by its signedness), as the `int`
+word 0 or 1, and any other pair by `binaryArithmetic` with the matching comparison operator. -/
 def compare
     {Memory : Type}
     (context : Context Memory)
@@ -1166,6 +1252,8 @@ namespace CertiLean.CompCert.V318.Concrete.Scalar
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
+/-- Clight `!`: the `int` word 1 when `boolValue` of `value` at `type` is false, 0 when it is true,
+and `none` when it is `none`. -/
 def notBool
     {Memory : Type}
     (context : Context Memory)
@@ -1176,6 +1264,8 @@ def notBool
   (boolValue context value type memory).map
     (fun truth => valueOfBool (!truth))
 
+/-- Clight `~`: the bitwise complement of an `int` or `long` word at a type of the matching
+`classifyNotInt` class, and `none` otherwise. -/
 def notInt
     (value : Value)
     (type : Clight.CType) :
@@ -1185,6 +1275,9 @@ def notInt
   | .long _, .long bits => some (.long (FixedWord.bitNot bits))
   | _, _ => none
 
+/-- Clight unary `-`: negation modulo `2 ^ 32` or `2 ^ 64` of an `int` or `long` word, and the sign
+bit flipped (`FloatFormat.neg`) for a `double` or `float`, at a type of the matching
+`classifyNegative` class; `none` otherwise. -/
 def negative
     (value : Value)
     (type : Clight.CType) :
@@ -1196,6 +1289,9 @@ def negative
   | .long _, .long bits => some (.long (FixedWord.neg bits))
   | _, _ => none
 
+/-- The `absFloat` operation: the binary64 absolute value (`Binary64.abs`) of a `double`, of a `float`
+widened by `Binary64.ofSingle`, or of an `int` or `long` converted to `double` by its signedness,
+at a type of the matching `classifyNegative` class, always as a `double`; `none` otherwise. -/
 def absFloat
     (value : Value)
     (type : Clight.CType) :
@@ -1212,6 +1308,7 @@ def absFloat
   | _, _ =>
       none
 
+/-- A Clight unary operation on `value` at `type`: `notBool`, `notInt`, `negative` or `absFloat`. -/
 def unary
     {Memory : Type}
     (context : Context Memory)
@@ -1231,9 +1328,9 @@ end CertiLean.CompCert.V318.Concrete.Scalar
 /-!
 ## Concrete CompCert 3.18 scalar semantics
 
-This facade assembles casts, truth conversion, unary operations, binary
-arithmetic, pointer operations, comparisons, shifts, and switch arguments
-for the pinned x86-64 LP64 target.
+This section defines `binary`, which dispatches each Clight binary operation
+to the addition, subtraction, common arithmetic, shift, or comparison semantics
+above, for the pinned x86-64 LP64 target.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Scalar
@@ -1241,6 +1338,9 @@ namespace CertiLean.CompCert.V318.Concrete.Scalar
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
+/-- A Clight binary operation on `left` at `leftType` and `right` at `rightType`: `+` by `add`,
+`-` by `subtract`, `*`, `/`, `%`, `&`, `|` and `^` by `binaryArithmetic`, the shifts by `shift`,
+and the six comparisons by `compare`. -/
 def binary
     {Memory : Type}
     (context : Context Memory)
@@ -1285,8 +1385,10 @@ end CertiLean.CompCert.V318.Concrete.Scalar
 /-!
 ## Properties of the concrete CompCert 3.18 scalar semantics
 
-This module proves the semantic closure properties required by the
-IR-to-generated-C simulation.
+This section defines `CanonicalFor`, the values a same-type cast keeps, and
+proves the closure properties of casts that the IR-to-generated-C simulation
+uses: a successful cast yields a canonical value, a canonical value is fixed by
+a cast to its type, and so casts are idempotent.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Scalar
@@ -1342,6 +1444,8 @@ theorem valueOfBool_not_equal_of_bool_canonical
   cases equalEquation : FixedWord.equal bits Word32.zero <;>
     simp_all [valueOfBool]
 
+/-- `valueOfBool truth` is canonical for every `_Bool` type, of either signedness and with any
+attributes. -/
 @[simp]
 theorem canonicalFor_valueOfBool
     (signedness : Clight.Signedness)

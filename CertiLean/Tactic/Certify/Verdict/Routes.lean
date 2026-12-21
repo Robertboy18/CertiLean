@@ -47,9 +47,9 @@ import CertiLean.EndToEnd.Closing.ClosedIntInit
 /-!
 # The routes of the certification decision
 
-The route flags of `certifyRecordedCostingWith` (`Tactic.Certify.Verdict`): which route may take the
+The route flags of `certifyRecordedCostingWithRoots` (`Tactic.Certify.Verdict`): which route may take the
 body of a declaration, decided on its evaluation under `Config.lp64` before G, and whether the body
-is evaluated under `Config.lp64InlineClosure` (`RouteFlags.inline`). `routeFlags` is the block of
+is evaluated under `Config.lp64InlineClosure` (`RouteFlags.inline`). `routeFlagsWithRoots` is the block of
 the decision that computes them, over the values of the decision that it reads; it is meta code and
 states no theorem. `closureMemberBodies` gives the bodies of the other members of a module that the
 search before G reads when the counted route may call them (`ClosureStep.call`). The candidate of
@@ -67,7 +67,7 @@ open Lean.Compiler.LCNF
 open CertiLean.EndToEnd
 open CertiLean.Tactic
 
-/-- The route flags of `certifyRecordedCostingWith`, computed by `routeFlags` on the evaluation of a
+/-- The route flags of `certifyRecordedCostingWithRoots`, computed by `routeFlagsWithRoots` on the evaluation of a
 declaration under `Config.lp64` before G: a flag or a candidate per route, in the order of the
 decision, and the configuration flag `inline`. -/
 structure RouteFlags where
@@ -128,7 +128,7 @@ structure RouteFlags where
   /-- The contract route for a module with members (`ContractModule.candidate`), for a body that no
   route above takes, at the inline-closure header when a body of the module projects or unboxes an
   object; a candidate at the header that the route does not take is rejected, and
-  `certifyRecordedCosting` decides it again under `Config.lp64`. -/
+  `certifyRecordedCostingWithMembers` decides it again under `Config.lp64`. -/
   contractModule? : Option Bool
   /-- Whether the contract route for a module with members takes the body at the inline-closure
   header (`contractModule? = some true`). -/
@@ -249,10 +249,16 @@ self call in tail position (`ContractShaped.candidate`) are left to the other ro
 `casesLast` is unset, which is then set. With `runCases` (the pass of the run-check route with `cases`), a body of object `cases`
 that this route may take (`runCandidateWith true`) is evaluated under `Config.lp64InlineClosure`.
 A candidate of the contract module route sets `contractSeen?`; without `contractModule` the body is
-no candidate of that route, and the routes below it decide it (`certifyRecordedCosting`). So does a
-reader of a closed small `Int` literal for `intInitSeen?` and `intInit`. A body that only
-`Shaped.candidate?` at `fieldMembers` takes sets `fieldMembersSeen?` without `fieldMembers`, and is
-that candidate of the shaped route with `fieldMembers`. -/
+no candidate of that route, and the routes below it decide it (`certifyRecordedCostingWithMembers`). So does a
+reader of a closed small `Int` literal for `intInitSeen?` and `intInit`. At a last pass of the
+decision (`last?`, `Last`) a body is the candidate of that pass or rejected at once: at
+`.fieldMembers` the candidate of `Shaped.candidate?` at `fieldMembers`, at `.registry` a module that
+only the conversions of the registry make a candidate of the contract module route (`registry`).
+Without `last?`, a body with no shaped candidate that is the candidate at `fieldMembers`
+(`fieldMembersSeen?` of `Shaped.candidate?`) marks `.fieldMembers` in `seen?`, and a body evaluated
+under `Config.lp64` while the contract module route is on marks `.registry` with the test that only
+the conversions make its module a candidate, which runs only after the decision before the last
+passes rejected the body. -/
 def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
     (candidate? : Evaluation → MetaM (Option Nat)) (recording : Recording) (casesLast : IO.Ref Bool)
     (taken : IO.Ref Bool) (spent : IO.Ref (Nat × Array StepCost)) (object : Bool)
@@ -260,8 +266,27 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
     (contractSeen? : Option (IO.Ref Bool) := none) (contractModule : Bool := true)
     (memberRoots : List Name := [])
     (intInit : Bool := true) (intInitSeen? : Option (IO.Ref Bool) := none)
-    (fieldMembers : Bool := false) (fieldMembersSeen? : Option (IO.Ref Bool) := none) :
+    (last? : Option Last := none) (seen? : Option Last.Seen := none) :
     DecisionM RouteFlags := do
+  -- At the pass `Last.registry`, the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry
+  -- (`Contract.callsRegistry`) make a module a candidate of the contract module route while that
+  -- route is on and the call route at the dispatcher may not take the body: the call route may not
+  -- take it (`candidate?`), or no lowered body calls a function with a node at the dispatcher
+  -- (`Calls.bodiesCallDispatcher`), whose rows give the call route's level-(3) claim.
+  let registry := last? == some .registry
+  let conversions (_ : Unit) := contractModule &&
+    (ContractModule.candidateWithRoots lp64Compiled? f memberRoots true).isSome &&
+    (ContractModule.candidateWithRoots lp64Compiled? f memberRoots).isNone
+  match lp64Compiled? with
+  | some (.ok evaluation) =>
+    if registry then
+      unless conversions () do
+        reject "S (selection)" "no candidate of the contract module route at the conversions"
+      unless (← candidate? evaluation).isNone ||
+          !Calls.bodiesCallDispatcher evaluation (some (← getEnv)) do
+        reject "S (selection)" "the call route at the dispatcher may take the body"
+    else if contractModule then Last.see seen? .registry conversions
+  | _ => if registry then reject "S (selection)" "no evaluation under Config.lp64"
   unless memberRoots.isEmpty do
     unless contractModule && !object do
       reject "S (selection)" "with_members requires the contract module route"
@@ -272,7 +297,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
     let some _ := Module.membersWithRoots? evaluation index memberRoots
         (ContractModule.moduleAlone evaluation index)
       | reject "S (selection)" "with_members: a requested member has no unique emitted code body"
-    let some header := ContractModule.candidateWithRoots lp64Compiled? f memberRoots
+    let some header := ContractModule.candidateWithRoots lp64Compiled? f memberRoots registry
       | reject "S (selection)" "with_members: the contract module route does not accept all members"
     return {
       shapedCandidate? := none, wrapperCandidate? := none,
@@ -303,20 +328,19 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
             -- the empty witness: no `oset`, join point, closure, `setTag`, `reset`, `reuse`, `pap`
             -- or copy of a local).
             let takesCases := CoveredRoute.takesCases evaluation index
-            let shapedWith (fieldMembers : Bool) : MetaM (Option Shaped.Candidate) :=
-              Shaped.candidate? definition.declaration.params code targets headerNames
-                (scalarReads := true) members
-                (moduleReads := !takesCases &&
-                  Simulation.Concrete.Heap.releaseShapeOk [] ⟨fun _ => .none, fun _ => none⟩
-                    .none none code) (fieldMembers := fieldMembers)
-            let shaped ← shapedWith fieldMembers
-            -- A body that only the candidate at `fieldMembers` takes is left to every other route,
-            -- and `fieldMembersSeen?`, when given, is set. The decision
-            -- (`certifyRecordedCostingWithMembers`) gives none and runs no retry with
-            -- `fieldMembers`.
-            if !fieldMembers && shaped.isNone && !members.isEmpty then
-              if let some seen := fieldMembersSeen? then
-                if (← shapedWith true).isSome then seen.set true
+            let fieldMembers := last? == some .fieldMembers
+            let fieldCandidate ← IO.mkRef false
+            let shaped ← Shaped.candidate? definition.declaration.params code targets headerNames
+              (scalarReads := true) members
+              (moduleReads := !takesCases &&
+                Simulation.Concrete.Heap.releaseShapeOk [] ⟨fun _ => .none, fun _ => none⟩
+                  .none none code) (fieldMembers := fieldMembers)
+              (fieldMembersSeen? := some fieldCandidate)
+            -- A body with no candidate that is the candidate at `fieldMembers` marks the pass
+            -- `Last.fieldMembers`, which takes only that candidate.
+            if shaped.isNone then
+              if fieldMembers then reject "S (selection)" "no shaped candidate at field members"
+              if ← fieldCandidate.get then Last.see seen? .fieldMembers
             let shaped := if takesCases then shaped
               else shaped.map (·.countedModule code targets)
             -- Else a body with field reads whose members are counted
@@ -337,7 +361,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
                   else Shaped.tailCandidate? definition.declaration (counts := false) headerNames
                 if tail.isSome || ContractHeader.candidate lp64Compiled? f ||
                     CoveredContract.candidate lp64Compiled? f ||
-                    (ContractModule.candidate lp64Compiled? f).isSome ||
+                    (ContractModule.candidate lp64Compiled? f registry).isSome ||
                     (← ContractShaped.candidate lp64Compiled? f).isSome then
                   pure tail
                 else
@@ -366,8 +390,10 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   -- tail route of the contract scope (`Wrapper.Candidate.tailContract`) is only taken by that
   -- decision again.
   let wrapperCandidate? ← Wrapper.candidate? f lp64Compiled? shapedCandidate?
-  let wrapperCandidate? := if contractModule && (ContractModule.candidate lp64Compiled? f).isSome
-    then wrapperCandidate?.filter (!·.contract) else wrapperCandidate?
+  let wrapperCandidate? :=
+    if contractModule && (ContractModule.candidate lp64Compiled? f registry).isSome then
+      wrapperCandidate?.filter (!·.contract)
+    else wrapperCandidate?
   let wrapperCandidate? := if contractModule then wrapperCandidate?.filter (!·.tailContract)
     else wrapperCandidate?
   -- The counted route at the inline-closure header (`Counted.Context.header`): a body that is not
@@ -523,14 +549,14 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   -- The contract route for a module with members (`ContractModule.candidate`), for a body that no
   -- route above takes, at the inline-closure header when a body of the module projects or unboxes
   -- an object. A candidate that the route does not take is decided again without the route
-  -- (`contractModule` unset, `certifyRecordedCosting`), where the call route at the dispatcher below
+  -- (`contractModule` unset, `certifyRecordedCostingWithMembers`), where the call route at the dispatcher below
   -- may take it.
   -- Try a concrete recursive derivation before a contract that cannot give a total.
   let concreteRecursion := match lp64Compiled? with
     | some (.ok e) => (ClosureRoute.candidate? e f).any (·.2.isNone)
     | _ => false
   let contractModule? := if contractModule && !routed && !contractHeader && !concreteRecursion then
-      ContractModule.candidate lp64Compiled? f
+      ContractModule.candidate lp64Compiled? f registry
     else none
   if contractModule?.isSome then
     if let some seen := contractSeen? then seen.set true
@@ -791,7 +817,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   -- `Int64.ofNat` (`Calls.intOfNatKinds`), whose node of `lean_intN_of_nat` is at the
   -- dispatcher too (`Once.addObjectScalarClaim`). Such a
   -- body sets `intInitSeen?`, and a rejection there is decided again from the start without
-  -- `intInit` (`certifyRecordedCosting`), by the routes that decide it without this flag.
+  -- `intInit` (`certifyRecordedCostingWithMembers`), by the routes that decide it without this flag.
   let onceIntInit := intInit && intInitSeen?.isSome && !inline && shapedCandidate?.isNone &&
     wrapperCandidate?.isNone &&
     match lp64Compiled? with
@@ -914,7 +940,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
         let .code code := definition.declaration.value | pure false
         let others ← if !CompCert.V318.Concrete.Runtime.CodeJoinFree.check code then pure false
           else do pure ((← candidate? evaluation).isSome ||
-            contractModule && (ContractModule.candidate lp64Compiled? f).isSome ||
+            contractModule && (ContractModule.candidate lp64Compiled? f registry).isSome ||
             CoveredRoute.takesCases evaluation index ||
             CoveredReadRoute.takesAt true evaluation index ||
             TaggedCall.candidate evaluation index code ||
@@ -959,17 +985,6 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
     coveredJoinsCalls := coveredJoinsCalls, joinFields := joinFields, callsJoin := callsJoin,
     joinsWrapper? := joinsWrapper?, joinMembers? := joinMembers? }
 
-/-- The original entry point, with no explicitly requested members. -/
-def routeFlags (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
-    (candidate? : Evaluation → MetaM (Option Nat)) (recording : Recording) (casesLast : IO.Ref Bool)
-    (taken : IO.Ref Bool) (spent : IO.Ref (Nat × Array StepCost)) (object : Bool)
-    (lineAllowed : Evaluation → MetaM Bool) (runCases : Bool)
-    (contractSeen? : Option (IO.Ref Bool) := none) (contractModule : Bool := true)
-    (intInit : Bool := true) (intInitSeen? : Option (IO.Ref Bool) := none) :
-    DecisionM RouteFlags :=
-  routeFlagsWithRoots lp64Compiled? f candidate? recording casesLast taken spent object lineAllowed
-    runCases contractSeen? contractModule [] intInit intInitSeen?
-
 /-- Whether the contract route of the body `code` calls `lean_nat_to_int`: the body calls
 `Int.ofNat` (`Module.codeCalls`), at a hole or after one, since a hole covers its continuation (the
 arms of a `cases` after a comparison, the rest of the body after a call of the arithmetic). -/
@@ -988,7 +1003,7 @@ def closureMemberBodies (projections : Bool) :
   | none => none
 
 /-- The candidate of the call route for the body of `f` on `evaluation` (`callsCandidate?`); none
-when `skip` holds (`certifyRecordedCostingWith` with `noTotal?` or with requested members: the
+when `skip` holds (`certifyRecordedCostingWithRoots` with `noTotal?` or with requested members: the
 routes of level (1) and (2) only). -/
 def callCandidate? (f : Name) (object skip : Bool) (evaluation : Evaluation) :
     MetaM (Option Nat) :=
@@ -1014,7 +1029,7 @@ def lineAllowed (f : Name) (candidate? : Evaluation → MetaM (Option Nat))
     return ((← scalarSignature? name parameters) matches .error _) ||
       (← charSignature name) || (← LeanScalar.wrapSignature name)
 
-/-- S of `certifyRecordedCostingWith` on the evaluation `compiled` of the recording of `f` under
+/-- S of `certifyRecordedCostingWithRoots` on the evaluation `compiled` of the recording of `f` under
 the configuration `configName` of the route flags `flags`, before the kernel steps: none when the
 evaluation fails or its lowered globals fail the tests of `globalsRejection?` (K runs first and
 reports why), else the selection of `selectBody`, at the line route when `lineAllowed` holds and

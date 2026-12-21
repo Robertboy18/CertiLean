@@ -669,6 +669,10 @@ hypothesis of another form is left unchanged.
 syntax (name := loweringCases) "lowering_cases " ident
   (" [" term,* "]")? (" with" (ppSpace colGt loweringPat)+)? : tactic
 
+/-- Runs `lowering_cases h [d₁, …, dₖ] with p₁ … pₙ` on the main goal: keeps the listed terms that
+are not definitions (`isDefinition`) as step-evaluation facts, reads the patterns into step names,
+fails unless `h` is a hypothesis, and runs `invert` on `h` with a fuel of 64. The goals it returns
+come before the other goals. -/
 @[tactic loweringCases] def evalLoweringCases : Tactic := fun stx => do
   match stx with
   | `(tactic| lowering_cases $hypothesis:ident $[[$terms,*]]?

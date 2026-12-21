@@ -4,6 +4,22 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.Tactic.Certify.ArrayPersistent
 import CertiLean.Simulation.Concrete.Heap.SetTag
 
+/-!
+# Simulating the walk of `lean_mark_persistent` on mixed heaps
+
+`MarkState` relates a source state to a Clight memory for the walk of `lean_mark_persistent`: the
+allocation relation (`AllocationStateRelation`), count words ready for increments (`CountsReady`),
+and for each counted object one branch of `Traversable`: a constructor, an array with its
+`ArrayBlock` and related elements, or an object without children whose header tag is an `AtomTag`.
+`MarkState.stepOffGlobals` simulates one step of the source walk (`Runtime.MarkPersistentStep`) by
+one step of the memory walk (`MarkPersistentMemoryStep`) on related worklists, keeping `MarkState`
+and the reserved blocks, when no counted object sits at the block of a global (`OffGlobals`);
+`MarkState.runOffGlobals` extends it to finite runs. `MarkState.step` and `MarkState.run` are the
+forms where every global block is reserved (`MarkState.offGlobals`). `MarkState.of_constructors`
+and `MarkState.of_arrays` build the state for heaps whose counted objects are constructors, or
+constructors and arrays tied by `ArrayTie`.
+-/
+
 namespace CertiLean.Tactic.Certify.ArrayCall
 
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime

@@ -6,6 +6,20 @@ Authors: Robert Joseph George
 
 import Lean
 
+/-!
+# JSON observation of theorem statements
+
+`nameComponents` writes a name as the JSON array of its components, numbers as numbers and strings
+as strings, so a string component that contains a dot stays one component. `Statement.expr` writes
+a closed kernel expression as JSON: bound variables as de Bruijn indices, universe parameters by
+their position in the theorem's list, binder names and metadata dropped, binder kinds, constant
+names, literals and projections kept. It fails on loose bound variables, free variables,
+metavariables and universe parameters missing from the list. `Statement.observe role name` reads
+the theorem `name` in the current environment and returns its role, its name, its number of
+universe parameters, its type written this way and the sorted list of its axioms
+(`collectAxioms`); it fails when `name` is not a theorem.
+-/
+
 namespace CertiLeanCertify
 
 open Lean

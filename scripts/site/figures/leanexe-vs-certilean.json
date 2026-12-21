@@ -1,0 +1,306 @@
+{
+ "name": "leanexe-vs-certilean",
+ "title": "LeanExe and CertiLean side by side",
+ "description": "LeanExe: verified_compile reflects a Lean definition of a first-order subset into a typed source language, with a proof checked per program; a verified compiler, with one theorem for every program, produces a WebAssembly module, which a translator takes to C as their Lean copy of Clight, and CompCert in Rocq to assembly, and direct back ends with Lean machine models to AArch64 and Cortex-M7 machine code. CertiLean: Lean's compiler, not verified, takes an ordinary Lean definition through Expr, LCNF and impure LCNF to C. For each function, CertiLean proves that the C, as Clight, matches the impure LCNF (level 1) and, for some functions, that the C computes the definition (level 3). CompCert4Lean takes the C to x86-64 assembly; clang or gcc builds the native code that lake build runs, not verified.",
+ "panels": [
+  {
+   "title": "LeanExe",
+   "nodes": [
+    {
+     "id": "def",
+     "title": "Lean definition",
+     "lines": [
+      "first-order subset"
+     ],
+     "at": [
+      200,
+      0
+     ]
+    },
+    {
+     "id": "typed",
+     "title": "typed source language",
+     "at": [
+      200,
+      1.4
+     ]
+    },
+    {
+     "id": "wasm",
+     "title": "WebAssembly module",
+     "at": [
+      200,
+      2.8
+     ]
+    },
+    {
+     "id": "clight",
+     "title": "C, as Clight",
+     "lines": [
+      "their Lean copy"
+     ],
+     "at": [
+      110,
+      4
+     ]
+    },
+    {
+     "id": "machine",
+     "title": "AArch64, Cortex-M7",
+     "lines": [
+      "machine code"
+     ],
+     "at": [
+      370,
+      4.3
+     ]
+    },
+    {
+     "id": "asm",
+     "title": "assembly",
+     "at": [
+      110,
+      5
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "def",
+     "to": "typed",
+     "style": "checked",
+     "label": "**verified_compile**: reflection,\nproof checked per program"
+    },
+    {
+     "from": "typed",
+     "to": "wasm",
+     "style": "proved",
+     "label": "verified compiler\n(one theorem for every program)"
+    },
+    {
+     "from": "wasm",
+     "to": "clight",
+     "style": "proved",
+     "label": "translator",
+     "side": "left"
+    },
+    {
+     "from": "wasm",
+     "to": "machine",
+     "style": "proved",
+     "label": "direct back ends\n(Lean machine models)"
+    },
+    {
+     "from": "clight",
+     "to": "asm",
+     "style": "proved",
+     "label": "**CompCert** (Rocq)"
+    }
+   ]
+  },
+  {
+   "title": "CertiLean",
+   "ours": true,
+   "nodes": [
+    {
+     "id": "def",
+     "title": "Lean definition",
+     "lines": [
+      "ordinary Lean"
+     ],
+     "at": [
+      240,
+      0
+     ]
+    },
+    {
+     "id": "expr",
+     "title": "kernel term",
+     "lines": [
+      "Expr"
+     ],
+     "at": [
+      240,
+      1
+     ]
+    },
+    {
+     "id": "lcnf",
+     "title": "LCNF",
+     "lines": [
+      "optimizer passes"
+     ],
+     "at": [
+      240,
+      2
+     ]
+    },
+    {
+     "id": "impure",
+     "title": "impure LCNF",
+     "lines": [
+      "boxing, reference counts"
+     ],
+     "at": [
+      240,
+      3
+     ]
+    },
+    {
+     "id": "c",
+     "title": "C",
+     "lines": [
+      "Lean's EmitC"
+     ],
+     "at": [
+      240,
+      4
+     ]
+    },
+    {
+     "id": "asm",
+     "title": "x86-64 assembly",
+     "at": [
+      150,
+      5
+     ]
+    },
+    {
+     "id": "native",
+     "title": "native code",
+     "lines": [
+      "what lake build runs"
+     ],
+     "style": "plain",
+     "at": [
+      365,
+      5
+     ]
+    },
+    {
+     "id": "level3",
+     "title": "CertiLean",
+     "lines": [
+      "the C computes",
+      "the definition",
+      "(level 3)"
+     ],
+     "style": "ours",
+     "at": [
+      76,
+      2
+     ]
+    },
+    {
+     "id": "level1",
+     "title": "CertiLean",
+     "lines": [
+      "the C, as Clight,",
+      "matches the",
+      "impure LCNF (level 1)"
+     ],
+     "style": "ours",
+     "at": [
+      432,
+      3.5
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "def",
+     "to": "expr",
+     "label": "elaboration"
+    },
+    {
+     "from": "expr",
+     "to": "lcnf",
+     "label": "Lean's compiler\n(not verified)"
+    },
+    {
+     "from": "lcnf",
+     "to": "impure"
+    },
+    {
+     "from": "impure",
+     "to": "c",
+     "label": "EmitC\n(not verified)"
+    },
+    {
+     "from": "c",
+     "to": "asm",
+     "style": "proved",
+     "label": "**CompCert4Lean**",
+     "side": "left"
+    },
+    {
+     "from": "c",
+     "to": "native",
+     "label": "clang/gcc"
+    },
+    {
+     "from": "level3",
+     "to": "def",
+     "style": "checked",
+     "curve": true,
+     "sides": [
+      "top",
+      "left"
+     ]
+    },
+    {
+     "from": "level3",
+     "to": "c",
+     "style": "checked",
+     "curve": true,
+     "sides": [
+      "bottom",
+      "left"
+     ]
+    },
+    {
+     "from": "level1",
+     "to": "impure",
+     "style": "checked",
+     "curve": true,
+     "sides": [
+      "left",
+      "right"
+     ],
+     "shift": [
+      -0.25,
+      0
+     ]
+    },
+    {
+     "from": "level1",
+     "to": "c",
+     "style": "checked",
+     "curve": true,
+     "sides": [
+      "left",
+      "right"
+     ],
+     "shift": [
+      0.25,
+      0
+     ]
+    }
+   ]
+  }
+ ],
+ "legend": [
+  {
+   "style": "proved",
+   "label": "proved correct once, for every input"
+  },
+  {
+   "style": "checked",
+   "label": "checked for each program or function"
+  },
+  {
+   "style": "unverified",
+   "label": "not verified"
+  }
+ ]
+}

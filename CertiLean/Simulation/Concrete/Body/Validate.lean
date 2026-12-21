@@ -99,7 +99,7 @@ open CertiLean.EmitC.Simulation
 /--
 `BodyProfile program runtime projectionIds runtimeHeader primitives` is the profile of the body
 validator: the semantic facts that the constructors of `CalleeBodyReady` take, for bodies of the
-impure phase of the Lean 4.35 compiler emitted for the LP64 little-endian ABI
+impure phase of the Lean 4.37 compiler emitted for the LP64 little-endian ABI
 (`LP64ClightContext.context`) against the runtime header `runtimeHeader`, run over the runtime
 layers of `runtime` and the primitive steps `primitives` in the checked program `program`. Each
 field is optional; the validator rejects a construct whose facts are `none`. The header
@@ -491,7 +491,7 @@ reference mode, the parameters, the global designator and its type, the identifi
 name, the parameter count and the result type of the declarations of `P`. The C names are
 compared by `decide` of their equality with the instance `EmitC.Utf8.decEq` (their UTF-8 bytes;
 it is `instDecidableEqString` by `EmitC.Utf8.decEq_eq`), not by `==`, whose `String` instance at
-Lean 4.36 is `Std.PreorderPackage.toBEq` of `String.instLinearOrderPackage`; the void parameter
+Lean 4.37 is `Std.PreorderPackage.toBEq` of `String.instLinearOrderPackage`; the void parameter
 types are recognized by the UTF-8 bytes of their names (`EmitC.Utf8.Expr.bytesIsVoid`). -/
 def CallTarget.checkOrdinary (target : CallTarget program functions) (P : List (Decl .impure))
     (name : Name) (type : Expr) (info : Direct.FunctionInfo) : Bool :=
@@ -1785,13 +1785,6 @@ theorem BodyProfile.checkSetTag_sound
   obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp checked.1
   obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp checked.2
   exact .setTag counted_eq includes header nextReady
-
-/-- The explicit-context check preserves the existing generated-callee check exactly. -/
-theorem BodyModule.checkGroundRead_eq_checkGroundReadAt
-    (module : BodyModule program functions) (callee : GeneratedCallee program runtime)
-    (declaration : LetDecl .impure) :
-    module.checkGroundRead callee declaration =
-      module.checkGroundReadAt callee.directContext callee.lowered.function declaration := rfl
 
 /-- An accepted object-static read has exactly the hypotheses of
 `LocatedRecursiveWith.groundReadLet`, independently of a generated-callee witness. -/

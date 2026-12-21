@@ -26,8 +26,6 @@ simulation with a proposition about that execution. It is used by `RefinedJumpEx
 and `jumpRefinedAssignments` for the jump boundary (argument evaluation, parameter
 assignments, label transfer, join body, and the relation after `bindParams`) and by
 `referenceConstructorRefinedExternalCalls` for reference constructors.
-`ConstructorRuntimeExecution` packages one allocation and all of its setters as an
-end-to-end certificate.
 -/
 
 namespace CertiLean.EmitC.RuntimeRefinement
@@ -838,53 +836,5 @@ noncomputable def referenceConstructorRefinedExternalCalls
         surfaceScalarSizeEmitted sourceArgumentsEvaluated
         execution.sourceAllocation simulation execution.targetExecution
   · exact execution.stateRelation_and_valueRelation
-
-/--
-One source allocation, the matching named `lean_alloc_ctor` call, and all
-indexed setter calls form an end-to-end runtime execution certificate.
--/
-structure ConstructorRuntimeExecution
-    {rt : RuntimeModel}
-    {model : ClightSemantics.Model}
-    {clightContext : ToClight.Context}
-    (refinement :
-      ConstructorRuntimeRefinement rt model clightContext)
-    (info : Lean.Compiler.LCNF.CtorInfo)
-    (sourceArguments : List rt.Value)
-    (sourceState evaluatedState : rt.State)
-    (sourceResult : rt.Value)
-    (targetMemory finalMemory : model.Memory) : Type where
-  allocationExternal : Clight.ExternalFunction
-  tagValue : model.Value
-  sizeValue : model.Value
-  scalarSizeValue : model.Value
-  targetResult : model.Value
-  allocationMemory : model.Memory
-  allocationTrace : model.Trace
-  initialRelation :
-    refinement.StateRelation sourceState targetMemory
-  sourceAllocation :
-    rt.allocCtor info sourceArguments sourceState evaluatedState sourceResult
-  sourceReadiness :
-    ConstructorSourceReadiness rt refinement.ObjectValue info sourceArguments
-  allocationNamed :
-    NamedExternal clightContext "lean_alloc_ctor" allocationExternal
-  tagRelated :
-    refinement.NaturalRelation info.cidx tagValue
-  sizeRelated :
-    refinement.NaturalRelation info.size sizeValue
-  scalarSizeRelated :
-    refinement.ScalarSizeRelation info.usize info.ssize scalarSizeValue
-  allocationCall :
-    model.externalCall allocationExternal
-      [tagValue, sizeValue, scalarSizeValue]
-      targetMemory allocationTrace targetResult allocationMemory
-  setters :
-    ConstructorSetterSteps refinement evaluatedState sourceResult info
-      sourceArguments targetResult 0 allocationMemory
-      (refinement.allocation initialRelation sourceAllocation sourceReadiness
-        allocationNamed tagRelated sizeRelated scalarSizeRelated
-        allocationCall)
-      finalMemory
 
 end CertiLean.EmitC.RuntimeRefinement

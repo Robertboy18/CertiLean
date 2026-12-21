@@ -136,6 +136,8 @@ success its report also names the full name that name resolution gave each
 syntax (name := assertAxiomsNamedCmd) (priority := high)
   "#assert_axioms " &"named " ident+ (axiomsOnly)? : command
 
+/-- Elaborates `#assert_axioms c₁ … cₙ`: resolves each name to one constant and runs `assertAxioms` on them with the
+axioms of the `only` clause, or `defaultAllowed` without one. -/
 @[command_elab assertAxiomsCmd]
 def elabAssertAxioms : CommandElab := fun stx => do
   match stx with
@@ -146,6 +148,8 @@ def elabAssertAxioms : CommandElab := fun stx => do
       assertAxioms consts within
   | _ => throwUnsupportedSyntax
 
+/-- Elaborates `#assert_axioms named c₁ … cₙ`: resolves each name to one constant and runs `assertAxiomsNamed` on
+them with the accepted axioms (`acceptedAxioms`). -/
 @[command_elab assertAxiomsNamedCmd]
 def elabAssertAxiomsNamed : CommandElab := fun stx => do
   match stx with
@@ -156,6 +160,8 @@ def elabAssertAxiomsNamed : CommandElab := fun stx => do
       assertAxiomsNamed consts within
   | _ => throwUnsupportedSyntax
 
+/-- Elaborates `#assert_axioms prefix P`: runs `assertAxioms` with the accepted axioms (`acceptedAxioms`) on the
+constants under `P` (`constantsUnder`), and fails when there is none. -/
 @[command_elab assertAxiomsPrefix]
 def elabAssertAxiomsPrefix : CommandElab := fun stx => do
   match stx with

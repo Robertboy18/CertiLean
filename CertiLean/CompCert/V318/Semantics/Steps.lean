@@ -20,11 +20,12 @@ resolved `goto`, and entry into an internal function. A group of lemmas handles 
 right-associated `sourceSeq` shape: exposing a nonempty head statement, continuing after
 it reduces to `skip`, and entering a label at the head.
 
-Most of the module executes the statement shapes CompCert's expression simplification
-produces: sequences and conditionals; void and non-void calls to external or resolved
-internal callees, with results placed in a fresh temporary, followed by a verified
-statement, or stored through an l-value; the `makeseq` forms of plain assignments and
-temporary updates; and value returns into the caller's result temporary. It closes with
+Most of the module executes the call shapes CompCert's expression simplification
+produces: a sequence whose sides run in turn (`Steps.sequence_then`); void and non-void
+calls after a `skip` to external or resolved internal callees, with results placed in a
+fresh temporary, followed by a verified statement, or stored through an l-value; and
+`skip; return e`, which frees the locals and passes the cast value of `e` to the call
+continuation. It closes with
 `InitialState`, the invocation of the program's `main`, and `FinalState`, normal
 termination with a 32-bit integer result.
 -/
@@ -48,6 +49,7 @@ inductive Steps
       Steps model functionEntry source
         (trace :: traces) target
 
+/-- One Clight transition is a `Steps` run with its single trace. -/
 theorem Steps.single
     {model : Model}
     {functionEntry : FunctionEntry model}
@@ -80,6 +82,7 @@ theorem Steps.goto
         continuation' locals temps memory) := by
   exact Steps.single (Step.goto hfind)
 
+/-- Two consecutive `Steps` runs compose into one, with their traces concatenated. -/
 theorem Steps.trans
     {model : Model}
     {functionEntry : FunctionEntry model}
@@ -779,6 +782,10 @@ theorem Steps.sequence_skip_resolved_call_result_assign
 
 end SequenceSkipResolvedCallResultThen
 
+/-- Execute `skip; return expression` in three transitions with empty traces: when `expression`
+evaluates to `value`, `value` casts to `converted` at the function's return type, and freeing
+the blocks of the locals takes `memory` to `memory'`, the run ends returning `converted` to the
+call continuation in `memory'`. -/
 theorem Steps.sequence_skip_return_some
     {model : Model}
     {functionEntry : FunctionEntry model}

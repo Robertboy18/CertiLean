@@ -118,10 +118,11 @@ them, one per operation of the table.
   arguments of `Array.swap`, the type argument of `Array.get!InternalBorrowed` and of
   `Array.swapIfInBounds`, and of the string externs only the proof argument of
   `String.getUTF8Byte`, `String.decodeChar`, `String.Pos.next`, `String.Pos.Raw.next'` and
-  `String.Pos.Raw.get'`; the steps of the string externs are
-  `StringCall.measureExternal_callRunAt`, `StringCall.decEqExternal_callRunAt`,
-  `StringCall.stringReadExternal_callRunAt`, `extractExternal_callRunAt` and
-  `StringCall.stringPositionExternal_callRunAt`); `callee_calls` gives it
+  `String.Pos.Raw.get'` and the two proof arguments of the comparisons of string slices; the steps
+  of the string externs are `StringCall.measureExternal_callRunAt`,
+  `StringCall.decEqExternal_callRunAt`, `StringCall.stringReadExternal_callRunAt`,
+  `extractExternal_callRunAt`, `StringCall.stringPositionExternal_callRunAt` and
+  `StringCall.memcmpExternal_callRunAt`); `callee_calls` gives it
   from every call of the name of an operation at the source model, with the local reads kept
   (`ArrayOp.Step.reads`).
 * `keptOp`, `keptCallee_callRunAt`: **the reads of the table**, the operations whose calls keep the
@@ -1630,14 +1631,19 @@ from their contract rows (`contract_rows%`): those of `lean_mk_empty_array_with_
 (`Contract.stringNextFastEntry`), `lean_string_utf8_at_end` (`Contract.stringAtEndEntry`),
 `lean_string_length` (`Contract.stringLengthEntry`), `lean_array_pop`
 (`Contract.arrayPopEntry`), `lean_array_fswap` (`Contract.arraySwapEntry`), `lean_thunk_get_own`
-(`Contract.thunkGetEntry`) and `lean_array_swap` (`Contract.arraySwapIfInBoundsEntry`). -/
+(`Contract.thunkGetEntry`), `lean_array_swap` (`Contract.arraySwapIfInBoundsEntry`) and
+`lean_string_memcmp`, `lean_string_memcmp_lt`, `lean_string_memcmp_compare`
+(`Contract.stringMemcmpEqEntry`, `Contract.stringMemcmpLtEntry`,
+`Contract.stringMemcmpCompareEntry`). -/
 def arrayEntries : List Contract.Entry :=
   contract_rows% [Array.mkEmpty, Array.emptyWithCapacity, Array.push, Array.size,
     String.utf8ByteSize, String.decEq, String.Pos.Raw.get, String.extract, String.Pos.Raw.extract,
     Array.getInternalBorrowed, Array.set, Array.usize, Array.ugetBorrowed, Array.uset,
     Array.getInternal, Array.uget, String.Pos.Raw.next, String.Pos.Raw.prev, Array.replicate,
     String.getUTF8Byte, String.decodeChar, Array.get!InternalBorrowed, String.Pos.next,
-    String.Pos.Raw.atEnd, String.length, Array.pop, Array.swap, Thunk.get, Array.swapIfInBounds]
+    String.Pos.Raw.atEnd, String.length, Array.pop, Array.swap, Thunk.get, Array.swapIfInBounds,
+    String.Slice.Pattern.Internal.memcmpStr, String.Slice.Pattern.Internal.memcmpStrLt,
+    String.Slice.Pattern.Internal.memcmpStrCompare]
 
 /-- The Clight definition that the call of each operation runs: the `EF_external` of its contract
 with the LP64 `lean_object *` parameters, and the `lean_object *` result or, for `String.decEq`
@@ -1650,7 +1656,9 @@ size and the element; `String.getUTF8Byte`: the `uint8_t` result; `String.decode
 `String.Pos.Raw.get'`: the `uint32_t` result; `Array.get!InternalBorrowed`: three
 `lean_object *` parameters;
 `String.Pos.next` and `String.Pos.Raw.next'`: the `lean_object *` result of the boxed position;
-`String.Pos.Raw.atEnd`: the `uint8_t` result). -/
+`String.Pos.Raw.atEnd`: the `uint8_t` result; the comparisons of string slices: five
+`lean_object *` parameters and the `uint8_t` result; an alias `String.Internal.*`: the callee of
+the function with its C function). -/
 def callee : ArrayOp → Clight.Fundef
   | .mkEmpty | .emptyWithCapacity =>
       .external Contract.arrayEmptyEntry.external [objectPointer] objectPointer
@@ -1667,13 +1675,13 @@ def callee : ArrayOp → Clight.Fundef
   | .decEq =>
       .external Contract.stringDecEqEntry.external [objectPointer, objectPointer]
         ScalarClight.uint8Type Clight.defaultCallingConvention
-  | .utf8Get =>
+  | .utf8Get | .internalGet =>
       .external Contract.stringUtf8GetEntry.external [objectPointer, objectPointer]
         ScalarClight.uint32Type Clight.defaultCallingConvention
   | .extract =>
       .external Contract.stringExtractFastEntry.external
         [objectPointer, objectPointer, objectPointer] objectPointer Clight.defaultCallingConvention
-  | .rawExtract =>
+  | .rawExtract | .internalExtract =>
       .external Contract.stringExtractRawEntry.external
         [objectPointer, objectPointer, objectPointer] objectPointer Clight.defaultCallingConvention
   | .getBorrowed =>
@@ -1700,7 +1708,7 @@ def callee : ArrayOp → Clight.Fundef
       .external Contract.arrayUgetEntry.external
         [objectPointer, ScalarClight.sizeType LP64ClightContext.context] objectPointer
         Clight.defaultCallingConvention
-  | .utf8Next =>
+  | .utf8Next | .internalNext =>
       .external Contract.stringUtf8NextEntry.external [objectPointer, objectPointer] objectPointer
         Clight.defaultCallingConvention
   | .utf8Prev =>
@@ -1709,7 +1717,7 @@ def callee : ArrayOp → Clight.Fundef
   | .replicate =>
       .external Contract.arrayReplicateEntry.external [objectPointer, objectPointer] objectPointer
         Clight.defaultCallingConvention
-  | .utf8Byte =>
+  | .utf8Byte | .internalByte =>
       .external Contract.stringGetByteEntry.external [objectPointer, objectPointer]
         ScalarClight.uint8Type Clight.defaultCallingConvention
   | .decodeChar =>
@@ -1721,10 +1729,10 @@ def callee : ArrayOp → Clight.Fundef
   | .posNext =>
       .external Contract.stringNextFastEntry.external [objectPointer, objectPointer] objectPointer
         Clight.defaultCallingConvention
-  | .atEnd =>
+  | .atEnd | .internalAtEnd =>
       .external Contract.stringAtEndEntry.external [objectPointer, objectPointer]
         ScalarClight.uint8Type Clight.defaultCallingConvention
-  | .length =>
+  | .length | .internalLength =>
       .external Contract.stringLengthEntry.external [objectPointer] objectPointer
         Clight.defaultCallingConvention
   | .rawNextFast =>
@@ -1745,18 +1753,35 @@ def callee : ArrayOp → Clight.Fundef
   | .swapIfInBounds =>
       .external Contract.arraySwapIfInBoundsEntry.external
         [objectPointer, objectPointer, objectPointer] objectPointer Clight.defaultCallingConvention
+  | .memcmp =>
+      .external Contract.stringMemcmpEqEntry.external
+        [objectPointer, objectPointer, objectPointer, objectPointer, objectPointer]
+        ScalarClight.uint8Type Clight.defaultCallingConvention
+  | .memcmpLt =>
+      .external Contract.stringMemcmpLtEntry.external
+        [objectPointer, objectPointer, objectPointer, objectPointer, objectPointer]
+        ScalarClight.uint8Type Clight.defaultCallingConvention
+  | .memcmpCompare =>
+      .external Contract.stringMemcmpCompareEntry.external
+        [objectPointer, objectPointer, objectPointer, objectPointer, objectPointer]
+        ScalarClight.uint8Type Clight.defaultCallingConvention
 
 /-- The parameter types of `callee op`. -/
 def calleeParameters : ArrayOp → List Clight.CType
-  | .mkEmpty | .emptyWithCapacity | .size | .utf8ByteSize | .usize | .length | .pop | .thunkGet =>
+  | .mkEmpty | .emptyWithCapacity | .size | .utf8ByteSize | .usize | .length | .pop | .thunkGet
+  | .internalLength =>
       [objectPointer]
   | .push | .decEq | .utf8Get | .getBorrowed | .getInternal | .utf8Next | .utf8Prev
-  | .replicate | .utf8Byte | .decodeChar | .posNext | .atEnd | .rawNextFast | .rawGetFast =>
+  | .replicate | .utf8Byte | .decodeChar | .posNext | .atEnd | .rawNextFast | .rawGetFast
+  | .internalGet | .internalNext | .internalAtEnd | .internalByte =>
       [objectPointer, objectPointer]
-  | .extract | .rawExtract | .set | .getBangBorrowed | .swap | .swapIfInBounds =>
+  | .extract | .rawExtract | .set | .getBangBorrowed | .swap | .swapIfInBounds
+  | .internalExtract =>
       [objectPointer, objectPointer, objectPointer]
   | .ugetBorrowed | .uget => [objectPointer, ScalarClight.sizeType LP64ClightContext.context]
   | .uset => [objectPointer, ScalarClight.sizeType LP64ClightContext.context, objectPointer]
+  | .memcmp | .memcmpLt | .memcmpCompare =>
+      [objectPointer, objectPointer, objectPointer, objectPointer, objectPointer]
 
 /-- The premises of `size_callRunAt` on `program` at `ids` and `boxIds`: `lean_array_size` at
 `ids.size`, `lean_to_array` at `ids.toString` and `lean_box` at `ids.box` are the bodies of
@@ -1806,7 +1831,8 @@ same memory and the same world (`arrayReadExternal_callRunAt` (twice),
 `StringCall.measureExternal_callRunAt` (twice), `StringCall.decEqExternal_callRunAt`,
 `StringCall.stringReadExternal_callRunAt` (seven times), `getBorrowedExternal_callRunAt`,
 `ugetBorrowedExternal_callRunAt`, `StringCall.stringPositionExternal_callRunAt` (twice),
-`getBangBorrowedExternal_callRunAt`, one per row). -/
+`getBangBorrowedExternal_callRunAt`, `StringCall.memcmpExternal_callRunAt` (three times), one per
+row). -/
 theorem keptCallee_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
@@ -1837,6 +1863,9 @@ theorem keptCallee_callRunAt {program : CheckedProgram} {runtime : Runtime.Inter
   have nextFast := includes.one Contract.stringNextFastEntry (by simp [arrayEntries])
   have ending := includes.one Contract.stringAtEndEntry (by simp [arrayEntries])
   have measured := includes.one Contract.stringLengthEntry (by simp [arrayEntries])
+  have memcmpEq := includes.one Contract.stringMemcmpEqEntry (by simp [arrayEntries])
+  have memcmpLt := includes.one Contract.stringMemcmpLtEntry (by simp [arrayEntries])
+  have memcmpCompare := includes.one Contract.stringMemcmpCompareEntry (by simp [arrayEntries])
   have prefixed : ∀ n k, op.dropped = List.replicate n true ++ List.replicate k false →
       presentBy op.dropped values = values.drop n := fun n k mask =>
     mask ▸ presentBy_prefix n k values
@@ -1856,7 +1885,7 @@ theorem keptCallee_callRunAt {program : CheckedProgram} {runtime : Runtime.Inter
       rw [prefixed 0 2 rfl]
       exact (StringCall.decEqExternal_callRunAt (strings rfl) decEq step
         typed).fundefCallRunAt _ _
-  | utf8Get =>
+  | utf8Get | internalGet =>
       rw [prefixed 0 2 rfl]
       obtain ⟨_, _, _, _, _, _, _, _, rfl, found, payload, encoded, small, position, rfl, rfl⟩ :=
         step
@@ -1874,7 +1903,7 @@ theorem keptCallee_callRunAt {program : CheckedProgram} {runtime : Runtime.Inter
   | ugetBorrowed =>
       exact (ugetBorrowedExternal_callRunAt arrays ugetBorrowed step
         typed).fundefCallRunAt _ _
-  | utf8Next =>
+  | utf8Next | internalNext =>
       rw [prefixed 0 2 rfl]
       obtain ⟨_, _, _, _, _, _, _, _, rfl, found, payload, encoded, fits, valid, rfl, rfl⟩ := step
       exact (StringCall.stringPositionExternal_callRunAt (strings rfl) next found
@@ -1886,7 +1915,7 @@ theorem keptCallee_callRunAt {program : CheckedProgram} {runtime : Runtime.Inter
       exact (StringCall.stringPositionExternal_callRunAt (strings rfl) prev found
         payload encoded small (Contract.StringPosition.prev_lt small) valid
         typed).fundefCallRunAt _ _
-  | utf8Byte =>
+  | utf8Byte | internalByte =>
       obtain ⟨_, _, _, _, _, _, _, _, _, rfl, found, payload, encoded, small, before, rfl, rfl⟩ :=
         step
       exact (StringCall.stringReadExternal_callRunAt (strings rfl) byte found
@@ -1910,12 +1939,12 @@ theorem keptCallee_callRunAt {program : CheckedProgram} {runtime : Runtime.Inter
         small (Contract.stringNextFastRead_of_next pos ne fits)
         (fun _ => ⟨.tagged _ (by rw [CertiLean.Runtime.smallNatBound_lean64]; exact fits),
           trivial⟩) typed).fundefCallRunAt _ _
-  | atEnd =>
+  | atEnd | internalAtEnd =>
       rw [prefixed 0 2 rfl]
       obtain ⟨_, _, _, _, _, _, _, _, rfl, found, payload, encoded, small, rfl, rfl⟩ := step
       exact (StringCall.stringReadExternal_callRunAt (strings rfl) ending found payload encoded
         small rfl (fun _ => ⟨.uint8 _, trivial⟩) typed).fundefCallRunAt _ _
-  | length =>
+  | length | internalLength =>
       rw [prefixed 0 1 rfl]
       exact (StringCall.measureExternal_callRunAt (strings rfl) measured
         (StringCall.length_measureStep step) typed).fundefCallRunAt _ _
@@ -1933,8 +1962,33 @@ theorem keptCallee_callRunAt {program : CheckedProgram} {runtime : Runtime.Inter
       exact (StringCall.stringReadExternal_callRunAt (strings rfl) decode found
         payload encoded small (Contract.stringCharRead_of_get' valid ne)
         (fun _ => ⟨.uint32 _, trivial⟩) typed).fundefCallRunAt _ _
+  | memcmp =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, found, payload, found',
+        payload', encoded, encoded', smallLeft, smallRight, smallLength, left, right, rfl, rfl⟩ :=
+        step
+      exact (StringCall.memcmpExternal_callRunAt (strings rfl)
+        (sourceCode := ArrayOp.memcmpCode .memcmp) (fun o => by cases o <;> rfl) memcmpEq found
+        payload found' payload' encoded encoded' smallLeft smallRight smallLength left right
+        typed).fundefCallRunAt _ _
+  | memcmpLt =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, found, payload, found',
+        payload', encoded, encoded', smallLeft, smallRight, smallLength, left, right, rfl, rfl⟩ :=
+        step
+      exact (StringCall.memcmpExternal_callRunAt (strings rfl)
+        (sourceCode := ArrayOp.memcmpCode .memcmpLt) (fun o => by cases o <;> rfl) memcmpLt found
+        payload found' payload' encoded encoded' smallLeft smallRight smallLength left right
+        typed).fundefCallRunAt _ _
+  | memcmpCompare =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, found, payload, found',
+        payload', encoded, encoded', smallLeft, smallRight, smallLength, left, right, rfl, rfl⟩ :=
+        step
+      exact (StringCall.memcmpExternal_callRunAt (strings rfl)
+        (sourceCode := ArrayOp.memcmpCode .memcmpCompare) (fun o => by cases o <;> rfl)
+        memcmpCompare found payload found' payload' encoded encoded' smallLeft smallRight
+        smallLength left right typed).fundefCallRunAt _ _
   | mkEmpty | emptyWithCapacity | push | extract | rawExtract | set
-  | uset | getInternal | uget | replicate | pop | swap | thunkGet | swapIfInBounds =>
+  | uset | getInternal | uget | replicate | pop | swap | thunkGet | swapIfInBounds
+  | internalExtract =>
       exact absurd kept (by decide)
 
 /-- **The call step of every operation of the table.** In every program, at every runtime that
@@ -1981,7 +2035,8 @@ theorem callee_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface
   cases op with
   | size | usize | utf8ByteSize | decEq | utf8Get | getBorrowed | ugetBorrowed
   | utf8Next | utf8Prev | utf8Byte | decodeChar | getBangBorrowed | posNext | atEnd | length
-  | rawNextFast | rawGetFast =>
+  | rawNextFast | rawGetFast | memcmp | memcmpLt | memcmpCompare | internalLength | internalGet
+  | internalNext | internalAtEnd | internalByte =>
       exact absurd rfl read
   | mkEmpty =>
       rw [prefixed 1 1 rfl]
@@ -1998,7 +2053,7 @@ theorem callee_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface
   | extract =>
       rw [prefixed 0 3 rfl]
       exact (extractExternal_callRunAt (used rfl) extract step typed).fundefCallRunAt _ _
-  | rawExtract =>
+  | rawExtract | internalExtract =>
       rw [prefixed 0 3 rfl]
       exact (extractExternal_callRunAt (used rfl) rawExtract step typed).fundefCallRunAt _ _
   | set =>
@@ -2055,25 +2110,25 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.Step.reads {op : ArrayOp}
   | decEq =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
       exact fun _ => rfl
-  | utf8Get | utf8Next | utf8Prev =>
+  | utf8Get | utf8Next | utf8Prev | internalGet | internalNext =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
       exact fun _ => rfl
-  | utf8Byte | decodeChar =>
+  | utf8Byte | decodeChar | internalByte =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
       exact fun _ => rfl
   | posNext =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
       exact fun _ => rfl
-  | atEnd =>
+  | atEnd | internalAtEnd =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
       exact fun _ => rfl
-  | length =>
+  | length | internalLength =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
       exact fun _ => rfl
   | rawNextFast | rawGetFast =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
       exact fun _ => rfl
-  | extract | rawExtract =>
+  | extract | rawExtract | internalExtract =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, allocated⟩ := step
       obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
       exact fun _ => rfl
@@ -2104,6 +2159,10 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.Step.reads {op : ArrayOp}
   | swapIfInBounds =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, ⟨_, _, _, _, _, rfl⟩ | ⟨_, rfl⟩⟩ := step <;>
         exact fun _ => rfl
+  | memcmp | memcmpLt | memcmpCompare =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+        _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
 
 /-- **The calls of the table.** In every program, at every runtime that includes the contracts of
 `arrayEntries`, every call of the name of an operation `op` at `Source.Model.prims` with the `Array`

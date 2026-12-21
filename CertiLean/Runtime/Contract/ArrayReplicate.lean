@@ -11,7 +11,7 @@ import CertiLean.Simulation.Concrete.Layers.RefCountFunctional
 /-!
 # The contract of `lean_mk_array`
 
-`Array.replicate n v` is `lean_mk_array(n, v)` (lean.h:1199), compiled C++ of the runtime,
+`Array.replicate n v` is `lean_mk_array(n, v)` (lean.h:1227), compiled C++ of the runtime,
 outside `lean.h`, so this module states what it does as a contract, in the style of
 `Contract.Entry`. On a scalar size `n` whose object size fits, the C function allocates an array
 object of size and capacity `n` (`m_rc = 1`, the tag `LeanArray`), stores `v` into each of its `n`

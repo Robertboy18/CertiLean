@@ -35,7 +35,7 @@ namespace CertiLeanCertify
 
 open Lean
 
-/-- `env` with the passes of Lean's compiler set to the built-in passes of Lean 4.35 in certify's
+/-- `env` with the passes of Lean's compiler set to the built-in passes of Lean 4.37 in certify's
 binary (`Lean.Compiler.LCNF.builtinPassManager`) and no pass installer, and the constant folders to
 the built-in ones (`Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders`) and no registered
 folder: the two environment extensions of the compiler that hold code. -/

@@ -18,36 +18,51 @@ claim `f.certified.typed` (`TypedModuleCallRefines`, `ShapedModuleCallRefines.ty
 of `f` passed at the discriminant of the copy's object `cases` has the layouts of all the
 constructors of its inductive type, so the claim takes parameters of the declared types with no
 shape premise; its premise `ParametersRepresent entry` (each argument is a value of one of those
-layouts) stays in the report, since no theorem ties the layouts to the values of the type. This
-file pins:
-* `isEmptyAt` (on `List α`) and `sideAt` (on `Sum α β`): `f.certified.typed` exists and its
-  premises are `#[ParametersRepresent entry]`, while `f.certified.refines` keeps
-  `ParametersShaped entry`;
+layouts) is the stated assumption `ArgumentsRepresent` at the types of the parameters, so the report
+reads the claim under the assumption (`f.certified.typed_assumed`, or `typed_reached_assumed` when
+the claim has a reached form) and lists no premise on the arguments. Each pin lists the assumptions
+of the principal claim and of the claim the report reads (`claimText`), `ArgumentsRepresent` at
+the typed claims, so that a report with no premise and no assumption would fail it. This file
+pins:
+* `isEmptyAt` (on `List α`) and `sideAt` (on `Sum α β`): `f.certified.typed` exists and the report
+  lists no premise of it, while `f.certified.refines` keeps `ParametersShaped entry`;
 * the copy of each keeps its shaped claim only: no typed claim is stated under
   `f.certified.callee`;
 * `headAt` (on `List α`, returning the head in a new `Option` cell): the copy increments the
   head, so both claims are counted; `f.certified.typed` is `CountedTypedModuleCallRefines`
-  (`CountedShapedModuleCallRefines.typed`), whose premises are
-  `#[ParametersRepresent entry, CountsReady entry]`, while
-  `f.certified.refines` keeps `ParametersShaped entry` beside it;
+  (`CountedShapedModuleCallRefines.typed`), whose claim at reached memories the report reads
+  under the assumption, `CountsReady entry` only outside them, while `f.certified.refines` keeps
+  `ParametersShaped entry` beside it;
 * `lastAt?` (on `List α`, whose copy calls the copy of `lastAt`): the counted typed claim over the
-  type table of its parameter, whose premises are `#[ParametersOfTypes entry, CountsReady entry]`;
+  type table of its parameter (`ParametersOfTypes entry`), read the same way;
 * `joinAt` (an unused parameter dropped, then an object `cases` on an `Option` whose arms jump to
-  a join point): the copy takes the join route, and `f.certified.typed` has the premises
-  `#[ParametersRepresent entry]`.
+  a join point): the copy takes the join route, and the report lists no premise of
+  `f.certified.typed`.
 -/
 
 open Lean CertiLeanCertify
 
 namespace CertiLean.Tactic.WrapperTypedTests
 
-/-- The premises and the scope of a claim (`claimPremises`, `claimScope`). -/
+/-- The premises and the scope of a claim (`claimPremises`, `claimScope`), and the assumptions of the
+principal claim `refines` and of the claim the report reads for it (`claimAssumptions`,
+`claimTheorem`). -/
 def claimText (refines : Name) : CoreM String := do
   let env ← getEnv
   let premises := match claimPremises env refines with
     | some premises => toString premises
     | none => "unclassified"
-  return s!"{premises} | {claimScope env refines}"
+  return s!"{premises} | {claimScope env refines} | assumptions \
+    {claimAssumptions env [refines, claimTheorem env refines]}"
+
+/-- The claim the report reads for the principal claim `refines` (`claimTheorem`), its premises
+(`claimPremises`), the assumptions of the principal claim alone, and those of the principal claim
+with the claim the report reads (`claimAssumptions`). -/
+def assumedText (refines : Name) : CoreM String := do
+  let env ← getEnv
+  let selected := claimTheorem env refines
+  return s!"{selected} | {claimPremises env selected} | {claimAssumptions env [refines]} | \
+    {claimAssumptions env [refines, selected]}"
 
 /-- Whether the list is empty, at every element type. -/
 def isEmptyAt {α : Type} (xs : List α) : Bool :=
@@ -73,16 +88,16 @@ example := (isEmptyAt.certified.typed :
 example := (sideAt.certified.typed :
   CertiLean.CompCert.V318.Concrete.Runtime.TypedModuleCallRefines _ _ _ _ _ _ _ _ _)
 
-/-- info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime" -/
+/-- info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | assumptions #[]" -/
 #guard_msgs in
 #eval claimText ``isEmptyAt.certified.refines
-/-- info: "#[ParametersRepresent entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime" -/
+/-- info: "#[] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]" -/
 #guard_msgs in
 #eval claimText ``isEmptyAt.certified.typed
-/-- info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime" -/
+/-- info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | assumptions #[]" -/
 #guard_msgs in
 #eval claimText ``sideAt.certified.refines
-/-- info: "#[ParametersRepresent entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime" -/
+/-- info: "#[] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]" -/
 #guard_msgs in
 #eval claimText ``sideAt.certified.typed
 
@@ -120,21 +135,21 @@ example := (headAt.certified.typed :
   CertiLean.CompCert.V318.Concrete.Runtime.CountedTypedModuleCallRefines _ _ _ _ _ _ _ _ _)
 
 /--
-info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry"
+info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``headAt.certified.refines
 /--
-info: "#[ParametersRepresent entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry"
+info: "#[] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]"
 -/
 #guard_msgs in
 #eval claimText ``headAt.certified.typed
 /--
-info: "#[ParametersOfTypes entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry"
+info: "#[] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]"
 -/
 #guard_msgs in
 #eval claimText ``lastAt?.certified.typed
-/-- info: "#[ParametersRepresent entry] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime" -/
+/-- info: "#[] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | assumptions #[CertiLean.Simulation.Concrete.Heap.ArgumentsRepresent]" -/
 #guard_msgs in
 #eval claimText ``joinAt.certified.typed
 

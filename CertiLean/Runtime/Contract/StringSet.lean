@@ -10,7 +10,7 @@ import CertiLean.Runtime.StringSet
 /-!
 # The contract of `lean_string_utf8_set`
 
-`String.Pos.Raw.set` is the extern `lean_string_utf8_set` (declared at lean.h:1490), compiled C++ of
+`String.Pos.Raw.set` is the extern `lean_string_utf8_set` (declared at lean.h:1554), compiled C++ of
 the runtime, outside `lean.h`. On a string `s`, a position object `i` and a code point `c` it
 returns `s` itself when `i` is no scalar or its unboxed value is at or past `lean_string_size(s)`
 minus 1 (the UTF-8 size); before that, when `s` is exclusive (`m_rc = 1`), the byte at the position

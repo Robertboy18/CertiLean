@@ -96,7 +96,7 @@ theorem objectPointer_declarationTypeBEq :
   simp [Program.declarationTypeBEq]
 
 /-- **`lean_to_string`.** In every program, the Clight1 `lean_to_string`
-(`StringSizeClight.toStringFunction`, lean.h:752) returns every pointer it is given: the cast
+(`StringSizeClight.toStringFunction`, lean.h:776) returns every pointer it is given: the cast
 from `lean_object *` to `lean_string_object *` keeps a pointer. -/
 theorem computes_toString (ids : Identifiers) (block : Block) (offset : Offset) :
     Computes program runtime (toStringFunction objectPointer ids) [.pointer block offset]
@@ -145,8 +145,8 @@ theorem evalExpr_sizeRead (ids : Identifiers)
 member `ids.sizeMember` of the structure `ids.stringObject` at byte 8 (`sizeOffset`), the call of
 `StringSizeClight.sizeFunction` on a pointer to offset 0 of a valid block whose 64-bit word at 8
 is `size` returns `size`, in a memory that preserves the blocks of the calling memory. With the
-string identifiers this is `lean_string_size` (lean.h:1423), with the array identifiers
-`lean_array_size` (lean.h:1012). -/
+string identifiers this is `lean_string_size` (lean.h:1454), with the array identifiers
+`lean_array_size` (lean.h:1040). -/
 theorem callReturnsFrom_sizeWord (ids : Identifiers)
     (toStringTarget : CallTarget program (sizeFunction objectPointer ids) ids.toString
       (toStringFunction objectPointer ids))
@@ -210,7 +210,7 @@ theorem callReturnsFrom_sizeWord (ids : Identifiers)
 /-- **`lean_string_size` on a string object.** In every program whose `lean_to_string` at
 `ids.toString` is `StringSizeClight.toStringFunction` (`CallTarget`) and whose composite
 environment places `m_size` of `lean_string_object` at byte 8 (`sizeOffset`, the LP64 layout),
-the call of the Clight1 `lean_string_size` (`StringSizeClight.sizeFunction`, lean.h:1423) on a
+the call of the Clight1 `lean_string_size` (`StringSizeClight.sizeFunction`, lean.h:1454) on a
 string object `text` at a valid block returns its `m_size` word, the UTF-8 size of `text` plus 1
 (`stringRep`), in a memory that preserves the blocks of the calling memory. -/
 theorem callReturnsFrom_size (ids : Identifiers)
@@ -233,7 +233,7 @@ theorem callReturnsFrom_size (ids : Identifiers)
 `ids.toString` is `StringSizeClight.toStringFunction` and whose `lean_box` at `ids.box` is the
 Clight1 `lean_box` of LP64 (`CallTarget`s), and whose composite environment places `m_size` of
 `lean_string_object` at byte 8 (`sizeOffset`), the call of the Clight1
-`lean_string_utf8_byte_size` (`StringSizeClight.byteSizeFunction`, lean.h:1495) on a string
+`lean_string_utf8_byte_size` (`StringSizeClight.byteSizeFunction`, lean.h:1559) on a string
 object `text` at a valid block (`stringRep`) returns `lean_box(text.utf8ByteSize)`, the word
 `taggedWord text.utf8ByteSize`, in a memory that preserves the blocks of the calling memory.
 The `m_size` word is `text.utf8ByteSize + 1` and below `2 ^ 64` (`stringRep`), so the

@@ -37,7 +37,7 @@ open Lean
 open Lean.Compiler.LCNF
 
 /--
-The environment queries made by Lean 4.35's C emitter, as plain data.
+The environment queries made by Lean 4.37's C emitter, as plain data.
 
 `ofEnvironment` reads each field from a real `Lean.Environment`. A concrete
 value lets the kernel evaluate the transparent emitter; whether it agrees with

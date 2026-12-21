@@ -7,6 +7,18 @@ Authors: Robert Joseph George
 import CertiLean.CompCert.V318.Concrete.Laws
 import CertiLean.Runtime.Concrete.Value
 
+/-! # Obligations for a one-byte function returning a small natural
+
+`FramedByteRuns program function parameter code contract payload` collects four facts about a
+function with one `uint8` parameter: the parameter type; `payload byte < smallNatBound` at the
+64-bit limits; on the source side, for primitives satisfying `contract`, each execution of `code`
+from the empty state with the parameter bound to the byte returns `.tagged (payload byte)` with
+an empty heap and allocation cursor 0; and on the target side, for every runtime interface, byte,
+memory and continuation, the Clight call on the byte as an `int` returns the tagged word of
+`payload byte` and preserves existing blocks. `FramedByteRuns.refines` (in
+`EndToEnd.FramedByteRefinement`) derives `Refines` from these facts.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean.Compiler.LCNF CompCert.V318 Concrete

@@ -5,6 +5,27 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Header.IntArithMarkedTables
 
+/-!
+# Helpers that return a marked parameter in the `Int` arithmetic table route
+
+A helper in `names` may return one of its parameters if that parameter is at a position that
+`marks` gives for the helper. At those positions the precondition `countedBigArgumentsAt` makes
+the arguments big numbers.
+
+* `unmarkedParams` lists the other parameters.
+* `forwardingResult` runs `bigResultBodyAt` on a helper body, which may not return an unmarked
+  parameter.
+* `forwardingWarm` combines `forwardingResult` with the module checks `warmBigLetsModuleAt` and
+  `closedMarks`, and requires that no name of `names` is in `reads`, the names with stored values.
+* `forwardingLets` proves from these checks that every counted `let` of each body is a `BigLet` at
+  the locals that the body drops or passes at a marked position, for any relation of closed calls.
+  It needs a module without `del` and stored values only at names of `reads`.
+* `Closing.Input.CalleeEntryReady.forwardingTables` uses `forwardingLets` to prove
+  `CountedDropsWarmModuleCallRefinesOn` for a member of the arithmetic table route. The
+  precondition is `countedBigArgumentsAt`, over the warm tables of `pointers` and `cells`. This is a
+  refinement of the member's terminating runs.
+-/
+
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 open Lean Lean.Compiler.LCNF

@@ -14,17 +14,19 @@ naturals on a target word, and `Lean64ImmediateNatContract` is the one opaque-FF
 linking `Lean.maxSmallNat` to that bound on the 64-bit runtime. UTF-8 facts bound the
 length of a string by its byte size, and `stringRuntimeBytes`,
 `HeapObject.initialString` and `HeapObject.initialMPZ` describe the objects created by
-`lean_mk_string_unchecked` and `lean_cstr_to_nat`.
+`lean_mk_string_unchecked` and by the big-number constructors of natural literals (in the C of
+Lean 4.37, `lean_uint64_to_nat` below `2 ^ 64` and `lean_cstr_to_nat` from `2 ^ 64` on).
 
-`LiteralEvaluation` evaluates every literal: immediate naturals and unboxed scalars
-leave the state unchanged, while large naturals and strings allocate one fresh object.
-It is total, deterministic and preserves well-formedness. `LiteralRefinement` and
-`Primitives.withConcreteLiteral` install it among the runtime primitives, and the
-simulation-side theorems give the exact source results for immediate naturals, MPZ
-naturals and string literals.
+`LiteralEvaluation` has a rule for each `LitValue` constructor: immediate naturals and
+unboxed scalars leave the state unchanged, while large naturals and strings allocate one
+fresh object, which is valid (`HeapObject.initialMPZ_valid`, `HeapObject.initialString_valid`).
+It is deterministic (`LiteralEvaluation.deterministic`). `LiteralRefinement` and
+`Primitives.withConcreteLiteral` install it among the runtime primitives. In
+`CertiLean.EmitC.Simulation`, `concreteLiteralEvaluation` turns a source literal step into
+it, and `naturalImmediateSourceResult` gives the source result of an immediate natural.
 
 Ground statics and persistent objects. `HeapObject.groundString` is the static string object
-that Lean 4.35 prints for a ground string, with `m_rc = 0` (`uncounted`). `GroundStaticRead`
+that Lean 4.37 prints for a ground string, with `m_rc = 0` (`uncounted`). `GroundStaticRead`
 reads a simple ground declaration: the address of its uncounted static object, state unchanged;
 `Primitives.withGroundStatics` answers the calls of those declarations with it.
 `MarkPersistentStep`, `MarkPersistentRun` and `MarkPersistent` model the worklist loop of
@@ -51,6 +53,7 @@ immediate range is exactly the naturals below this bound.
 def smallNatBound (limits : RuntimeLimits) : Nat :=
   2 ^ (8 * limits.wordBytes - 1)
 
+/-- On the 64-bit runtime `RuntimeLimits.lean64` the immediate-natural bound is `2 ^ 63`. -/
 theorem smallNatBound_lean64 :
     smallNatBound RuntimeLimits.lean64 = 2 ^ 63 := by
   rfl
@@ -112,6 +115,7 @@ theorem List.length_le_utf8Encode_size (characters : List Char) :
       simp only [List.length_cons]
       simpa [Nat.add_comm] using Nat.add_le_add hcharacter ih
 
+/-- The number of characters of a string is at most its UTF-8 byte size. -/
 theorem String.length_le_utf8ByteSize (text : String) :
     text.length ≤ text.utf8ByteSize := by
   rw [← String.length_toList, ← String.size_toByteArray,
@@ -122,6 +126,7 @@ theorem String.length_le_utf8ByteSize (text : String) :
 def stringRuntimeBytes (text : String) : List UInt8 :=
   text.toByteArray.data.toList ++ [0]
 
+/-- `stringRuntimeBytes text` has `text.utf8ByteSize + 1` bytes: the UTF-8 bytes and a `0`. -/
 @[simp]
 theorem stringRuntimeBytes_length (text : String) :
     (stringRuntimeBytes text).length = text.utf8ByteSize + 1 := by
@@ -138,6 +143,7 @@ def HeapObject.initialString (text : String) : HeapObject where
     .string (text.utf8ByteSize + 1) (text.utf8ByteSize + 1)
       text.length (stringRuntimeBytes text)
 
+/-- The fresh string object of `lean_mk_string_unchecked` is valid under any runtime limits. -/
 theorem HeapObject.initialString_valid (text : String) :
     (HeapObject.initialString text).Valid limits := by
   have hlength : text.length ≤ text.utf8ByteSize + 1 := by
@@ -146,7 +152,8 @@ theorem HeapObject.initialString_valid (text : String) :
   simp [HeapObject.Valid, HeapObject.initialString, RefCount.Live,
     stringRuntimeBytes_length, hlength]
 
-/-- Fresh arbitrary-precision natural object created by `lean_cstr_to_nat`. -/
+/-- Fresh arbitrary-precision natural object created by `lean_uint64_to_nat` or
+`lean_cstr_to_nat` for a natural literal above the immediate range. -/
 def HeapObject.initialMPZ (value : Nat) : HeapObject where
   header := {
     references := .singleThreaded 1
@@ -155,6 +162,7 @@ def HeapObject.initialMPZ (value : Nat) : HeapObject where
   }
   payload := .mpz (Int.ofNat value)
 
+/-- The fresh arbitrary-precision natural object is valid under any runtime limits. -/
 theorem HeapObject.initialMPZ_valid (value : Nat) :
     (HeapObject.initialMPZ value).Valid limits := by
   simp [HeapObject.Valid, HeapObject.initialMPZ, RefCount.Live]
@@ -195,6 +203,10 @@ inductive LiteralEvaluation (limits : RuntimeLimits) :
       LiteralEvaluation limits (.usize value) state state
         (.scalar (.usize value))
 
+/--
+Literal evaluation is deterministic: two evaluations of the same literal from the same state end in
+the same state with the same result.
+-/
 theorem LiteralEvaluation.deterministic
     (hleft : LiteralEvaluation limits literal state leftState leftResult)
     (hright : LiteralEvaluation limits literal state rightState rightResult) :
@@ -232,6 +244,7 @@ def Primitives.withConcreteLiteral
   { primitives with
     literal := LiteralEvaluation limits }
 
+/-- `primitives.withConcreteLiteral limits` satisfies `LiteralRefinement` for `limits`. -/
 theorem withConcreteLiteral_refines
     (primitives : Primitives) (limits : RuntimeLimits) :
     LiteralRefinement (primitives.withConcreteLiteral limits) limits := by
@@ -241,25 +254,27 @@ theorem withConcreteLiteral_refines
 /-! ### Ground statics and persistent objects -/
 
 /--
-The static `lean_string_object` that `emitGroundDecl` of Lean 4.35 prints for a ground string
+The static `lean_string_object` that `emitGroundDecl` of Lean 4.37 prints for a ground string
 `text`: the object of `lean_mk_string_unchecked` (`HeapObject.initialString`) with `m_rc = 0`,
 which the runtime reads as persistent (`lean_is_persistent`), so its count is `uncounted`.
 -/
 def HeapObject.groundString (text : String) : HeapObject :=
   (HeapObject.initialString text).withReferences .uncounted
 
+/-- The static ground string object has the count `uncounted` (`m_rc = 0`). -/
 @[simp]
 theorem HeapObject.groundString_references (text : String) :
     (HeapObject.groundString text).header.references = .uncounted :=
   rfl
 
+/-- The static ground string object is valid under any runtime limits. -/
 theorem HeapObject.groundString_valid (text : String) :
     (HeapObject.groundString text).Valid limits :=
   HeapObject.withReferences_valid _ _ (HeapObject.initialString_valid text) trivial
 
 /--
 `GroundStaticRead statics name arguments state state' result` is the value of the reference
-`((lean_object*)(name))` that `emitLeanFunReference` of Lean 4.35 prints for a simple ground
+`((lean_object*)(name))` that `emitLeanFunReference` of Lean 4.37 prints for a simple ground
 declaration `name`, which takes no arguments. `statics name` is the address of its static
 object. The object is uncounted (`m_rc = 0`), the state is unchanged and the result is the
 address.
@@ -319,7 +334,7 @@ theorem Primitives.withGroundStatics_call_other {primitives : Primitives}
   simp [Primitives.withGroundStatics, other]
 
 /--
-The objects that `lean_mark_persistent` of Lean 4.35 pushes on its worklist when it marks an
+The objects that `lean_mark_persistent` of Lean 4.37 pushes on its worklist when it marks an
 object, in field order, read from the machine code of `lean_mark_persistent` in `object.cpp.o` of
 `lib/lean/libleanrt.a` (`object.cpp` is not installed): the `m_other` object fields of a
 constructor, the `m_num_fixed` fixed arguments of a closure, the `m_size` elements of an array,
@@ -333,7 +348,7 @@ def Payload.persistentChildren? : Payload → Option (List Value)
   | .promise _ | .thunk .. | .task _ | .ref _ | .external .. | .structArray | .reserved => none
 
 /--
-One iteration of the worklist loop of `lean_mark_persistent` (Lean 4.35, `object.cpp`); the head
+One iteration of the worklist loop of `lean_mark_persistent` (Lean 4.37, `object.cpp`); the head
 of the list is the top of the runtime's stack. A tagged word is popped. An object with
 `m_rc = 0` (`uncounted`) is popped unchanged. Any other object gets `m_rc = 0` and its children
 (`Payload.persistentChildren?`) are pushed in field order, so the last field is on top.
@@ -461,7 +476,7 @@ theorem MarkPersistent.persistent {value : Value} {state state' : State}
 
 /--
 `ClosedConstantRead init cell state cell' state' result` is the value of the reference
-`lean_obj_once(&name, &name_once, name_init)` that `emitLeanFunReference` of Lean 4.35 prints for
+`lean_obj_once(&name, &name_once, name_init)` that `emitLeanFunReference` of Lean 4.37 prints for
 an extracted closed term `name`, from `lean_obj_once` in `lean.h` and the machine code of
 `lean_obj_once_cold` in `object.cpp.o` of `lib/lean/libleanrt.a`. `cell` is the stored value
 once the once-token's state is 1, and `none` before. The first read runs the initializer

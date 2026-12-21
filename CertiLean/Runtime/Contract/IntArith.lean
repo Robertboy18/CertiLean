@@ -12,7 +12,7 @@ import CertiLean.Runtime.Contract.Extent
 One family, `Contract.IntArith`, for the binary `Int` arithmetic externs `Int.add`, `Int.sub`,
 `Int.mul`, `Int.tdiv`, `Int.tmod`, `Int.ediv` and `Int.emod`, whose C functions
 (`lean_int_add`, `lean_int_sub`, `lean_int_mul`, `lean_int_div`, `lean_int_mod`, `lean_int_ediv`,
-`lean_int_emod`, lean.h:1906-2075 of Lean 4.35.0) return a `lean_object *`: a tagged word or a big
+`lean_int_emod`, lean.h:2004-2173 of Lean 4.37.0) return a `lean_object *`: a tagged word or a big
 integer. Every statement is made once over the family:
 
 * `IntArith.fastPath`: the scalar path of the inline function on two words on LP64: the
@@ -32,7 +32,7 @@ integer. Every statement is made once over the family:
   `Int.emod` (`ediv_value`, `emod_value`).
 * `IntArith.Slow`, `IntArith.family`: the runtime functions the family calls
   (`lean_int_big_add`, …, `lean_int_big_emod`, `lean_big_int64_to_int` and the slow path
-  `lean_int_big_neg` of `lean_int_neg`, lean.h:1891-1897) as a `Contract.Family`,
+  `lean_int_big_neg` of `lean_int_neg`, lean.h:1989-1995) as a `Contract.Family`,
   contracts of the contract layer (`family.entries`) with one rule for all of them: on the domain
   on which `lean.h` calls the function (`Slow.Domain`) it returns the integer of the Lean
   definition (`Returns`): its tagged word when it is small, with the memory unchanged, otherwise
@@ -85,6 +85,7 @@ namespace IntArith
 /-- Every operation of the family. -/
 def all : List IntArith := [.add, .sub, .mul, .tdiv, .tmod, .ediv, .emod]
 
+/-- Each of the seven operations is in `all`. -/
 theorem mem_all (op : IntArith) : op ∈ all := by
   cases op <;> simp [all]
 
@@ -124,7 +125,7 @@ theorem intOp_agrees (op : IntArith) (a b : Int) :
     op.intOp.name = op.source ∧ op.intOp.eval [a, b] = some (op.apply a b) := by
   cases op <;> exact ⟨rfl, rfl⟩
 
-/-- The C symbol of the slow path of the operation (lean.h:1829-1836). -/
+/-- The C symbol of the slow path of the operation (lean.h:1926-1933). -/
 def symbol : IntArith → String
   | .add => "lean_int_big_add"
   | .sub => "lean_int_big_sub"
@@ -183,11 +184,11 @@ theorem retained?_iff_effect (op : IntArith) {allocation : BlockAllocation}
       cases long
 
 /-- The `int64_t` value of a scalar on LP64, `(int)((unsigned)lean_unbox(a))`
-(`lean_scalar_to_int64` and `lean_scalar_to_int`, lean.h:1863-1877). -/
+(`lean_scalar_to_int64` and `lean_scalar_to_int`, lean.h:1961-1975). -/
 def scalar (w : UInt64) : Int :=
   intOfPayload ((w >>> 1).toNat % 2 ^ 32)
 
-/-- The scalar return of `lean_int64_to_int` (lean.h:1856-1861): the tagged word of the payload of
+/-- The scalar return of `lean_int64_to_int` (lean.h:1954-1959): the tagged word of the payload of
 `r` when `INT_MIN ≤ r ≤ INT_MAX`, `none` when it calls `lean_big_int64_to_int`. -/
 def box (r : Int) : Option UInt64 :=
   if IntSmall r then some (taggedWord (intPayload r)) else none
@@ -202,7 +203,7 @@ def early (op : IntArith) (x y : UInt64) : Option UInt64 :=
 
 /-- The `int64_t` value that the fast path passes to `lean_int64_to_int`: C's truncating `/` and
 `%` are `Int.tdiv` and `Int.tmod`, and `lean_int_ediv` and `lean_int_emod` correct a negative
-remainder (lean.h:2011-2075). -/
+remainder (lean.h:2109-2173). -/
 def value (op : IntArith) (x y : UInt64) : Int :=
   let n := scalar x
   let d := scalar y
@@ -425,9 +426,9 @@ theorem int64Word_inj {i j : Int} (fi : -2 ^ 63 ≤ i ∧ i < 2 ^ 63) (fj : -2 ^
 
 /--
 The runtime functions that the inline functions of the family call: the slow path `op.symbol`
-of an operation (`big op`), on two `lean_object *`, `lean_big_int64_to_int` (lean.h:1845),
+of an operation (`big op`), on two `lean_object *`, `lean_big_int64_to_int` (lean.h:1943),
 which `lean_int64_to_int` calls on an `int64_t` result outside `[INT_MIN, INT_MAX]`, and
-`lean_int_big_neg` (`neg`, lean.h:1828), which `lean_int_neg` calls on a big integer.
+`lean_int_big_neg` (`neg`, lean.h:1925), which `lean_int_neg` calls on a big integer.
 -/
 inductive Slow
   | big (op : IntArith)
@@ -583,7 +584,7 @@ def slowCall (op : IntArith) (x y : Value) : Slow × List Value :=
   | _, _ => (.big op, [x, y])
 
 /--
-The meaning of the inline function of `op` (lean.h:1906-2075) on the arguments `x`, `y` at
+The meaning of the inline function of `op` (lean.h:2004-2173) on the arguments `x`, `y` at
 `runtime` from `memory`: on two tagged words whose fast path returns (`fastPath`) that word with
 the memory unchanged, otherwise a call of the runtime function of `slowCall` with the empty trace.
 -/

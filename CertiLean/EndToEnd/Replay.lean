@@ -4,12 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Replay.Step
+import CertiLean.Source.Decide
 
 /-!
 # Checked execution of a closed Clight call
 
 Replay lifts certified steps to a whole call, with either single-step or batched fuel.
 A successful result covers all caller continuations in the same entry memory.
+`of_checkRounds` combines one successful replay with a level-3 claim for every input
+to prove the proposition that the replayed decision function decides.
 -/
 
 namespace CertiLean.EndToEnd.Replay
@@ -126,6 +129,13 @@ def entry? (p : CheckedProgram) (id : Clight.Ident) : Option Clight.Function :=
   | some (.function (.internal f)) => some f
   | _ => none
 
+/--
+Replay the call of the internal function at `id` of `p` on `args` from the entry memory
+`start`, with an empty caller continuation, external calls answered by `handler`, and at most
+`fuel` transitions. It returns the function and the value of the outer return, and `none` when
+`id` names no internal function of `p`, when `start` is `none`, or when the checked steps do not
+reach the outer return within `fuel` transitions.
+-/
 def checkFrom (start : Option Memory.State) (p : CheckedProgram) (handler : Handler r) (id : Clight.Ident)
     (args : List Value) (fuel : Nat) : Option (Clight.Function × Value) := do
   let f ← entry? p id
@@ -133,6 +143,7 @@ def checkFrom (start : Option Memory.State) (p : CheckedProgram) (handler : Hand
   let v ← run (p := p) handler fuel (.calling (.internal f) args .stop m)
   return (f, v)
 
+/-- `checkFrom` from the initial memory of the globals of `p` (`Global.initialMemory p.input`). -/
 def check (p : CheckedProgram) (handler : Handler r) (id : Clight.Ident)
     (args : List Value) (fuel : Nat) :=
   checkFrom (Global.initialMemory p.input) p handler id args fuel
@@ -189,6 +200,21 @@ def rounds (handler : Handler r) : Nat → Q → Option Value
     match terminal s with
     | some v => some v
     | none => (next handler s).bind fun t => rounds handler n t.val
+
+/-- `rounds handler n q` with the reason when it gives no value, in one run: the value, or the
+first round with no checked transition, counted from `i`, and the state there, or `none` when the
+rounds run out first. -/
+def roundsOrStuck (handler : Handler r) : Nat → Nat → Q → Except (Option (Nat × Q)) Value
+  | 0, _, q => match terminal q with
+    | some v => .ok v
+    | none => .error none
+  | n+1, i, q =>
+    let s := expose q
+    match terminal s with
+    | some v => .ok v
+    | none => match next handler s with
+      | none => .error (some (i, s))
+      | some t => roundsOrStuck handler n (i + 1) t.val
 
 /-- Any successful batch replay is also a single-step replay with at most four
 transitions per round. All results therefore use the same Clight soundness proof. -/
@@ -255,7 +281,10 @@ def checkRounds (start : Option Memory.State) (p : CheckedProgram) (handler : Ha
   let v ← rounds (p := p) handler fuel (.calling (.internal f) args .stop m)
   return (f, v)
 
-/-- One transition after at most three continuation changes. -/
+/--
+The single-step fuel `4 * fuel` that covers `fuel` rounds: a round is at most three
+continuation changes followed by one transition.
+-/
 def stepBound (fuel : Nat) := 4 * fuel
 
 /-- Convert a round certificate into the original single-step execution equation.
@@ -301,5 +330,20 @@ theorem total {B : Type} (p : CheckedProgram) (handler : Handler r) (id : Clight
     TotalCorrect (clightSystem p r f) (inputs p r args) (clightOutputs p r out inj)
       (fun _ => spec) :=
   totalFrom (Global.initialMemory p.input) p handler id f args fuel out inj spec h
+
+/-- **A decision from a checked run.** Level (3) for a Boolean function `g` over the calls of
+`f` in `p` and `r`, `g a = decide prop`, and a replay of the call on the arguments of `a` that
+returns the value of `true` prove `prop`. The kernel evaluates the C code, not `decide prop`. -/
+theorem of_checkRounds {A : Type} {f : Clight.Function} {enc : A → List Value}
+    {out : Bool → Value} {inj : ∀ b b', out b = out b' → b = b'} {g : A → Bool} {prop : Prop}
+    [Decidable prop]
+    (h : TotalCorrect (clightSystem p r f) (clightCallInputs p r enc) (clightOutputs p r out inj) g)
+    {a : A} (hr : g a = decide prop) (start : Option Memory.State) (handler : Handler r)
+    (id : Clight.Ident) (fuel : Nat)
+    (run : checkRounds start p handler id (enc a) fuel = some (f, out true)) : prop :=
+  h.of_totalCorrect_at hr (c := ())
+    (totalFrom start p handler id f (enc a) (stepBound fuel) out inj true
+      (checkFrom_of_rounds start p handler id (enc a) fuel _ run))
+    (x := ⟨enc a, start.getD Memory.empty, .stop⟩) ⟨rfl, trivial⟩ ⟨rfl, rfl, trivial⟩
 
 end CertiLean.EndToEnd.Replay

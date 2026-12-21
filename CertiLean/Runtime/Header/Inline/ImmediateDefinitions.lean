@@ -8,6 +8,21 @@ import CertiLean.Runtime.Header.Inline.ObjectTagDefinitions
 import CertiLean.Runtime.Header.Inline.OriginalScalar
 import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
 
+/-!
+# Definitions of the original immediate-object header
+
+The definitions that `OriginalImmediateHeader.extend` adds to the Clight1 header, over the
+identifiers `OriginalImmediateHeader.Identifiers` (the inline tag slice, the release slice, the
+wrapper `lean_obj_tag_nat` and its two temporaries):
+
+* `identifiers context`: resolves them from `context`;
+* `definitions ids`: the internal `lean_is_scalar` of the unmodified header
+  (`OriginalScalarClight.function`) and the Clight1 `lean_unbox`, `lean_ptr_tag`, `lean_obj_tag`
+  and `lean_dec`; the `lean_box` of the Clight1 header is not among them;
+* `wrapperFunction ids`: the Clight1 `lean_obj_tag_nat` (`ObjectTagNatClight.objectTagNat`), which
+  is not added to the header but looked up among the definitions of the lowered unit.
+-/
+
 namespace CertiLean.EmitC.OriginalImmediateHeader
 
 open CertiLean.CompCert.V318 GeneratedMain
@@ -20,6 +35,11 @@ structure Identifiers where
   tagTemporary : Clight.Ident
   boxTemporary : Clight.Ident
 
+/-- Resolve the identifiers of the original immediate-object header in `context`: the inline tag
+slice (`InlineHeaderClight.identifiers`), the release slice of
+`DataRuntimeHeaderClight.identifiers` over it and over `RuntimeHeaderClight.identifiers`, and the
+names `lean_obj_tag_nat`, `ObjectTagNatClight.tagTemporaryName` and
+`ObjectTagNatClight.boxTemporaryName`. It fails when one of these resolutions fails. -/
 def identifiers (context : ToClight.Context) : ToClight.Result Identifiers := do
   let tag ← InlineHeaderClight.identifiers context
   let boxing ← RuntimeHeaderClight.identifiers context

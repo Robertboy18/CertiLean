@@ -227,7 +227,9 @@ theorem byteArrayMkSteps_closedCall {primitives : CertiLean.Runtime.Primitives}
 theorem not_arrayCall_nil {name : Name} {state state' : CertiLean.Runtime.State}
     {result : Value} : ¬ Source.Model.ArrayOp.table.Call name [] state state' result := by
   rintro ⟨op, -, step⟩
-  cases op <;> simp [Source.Model.ArrayOp.table, Source.Model.ArrayOp.Step] at step
+  cases op <;>
+    simp [Source.Model.ArrayOp.table, Source.Model.ArrayOp.Step, Source.Model.ArrayOp.MemcmpStep]
+      at step
 
 /-- `NameBodyIn functions P prim declaration body`: the runs of `body`, the body of `declaration`,
 return the ground values of `nameCall?` at the name of `declaration`. For every relation `R` of

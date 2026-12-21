@@ -5,6 +5,24 @@ import CertiLean.Tactic.Header.ClaimDispatcher
 import CertiLean.Tactic.Certify.Arithmetic.Range
 import CertiLean.Tactic.Header.IntArithRoute
 
+/-!
+# `Int` arithmetic on small operands
+
+These theorems are about the header functions of the binary `Int` operations, linked as in
+`SliceCore` with the inline `lean_unbox`. Here an `Int` is small (`IntSmall`) when it lies in
+`[-2^31, 2^31)`.
+
+* `SliceCore.computesBinary` covers `+`, `-` and `*`, and `SliceCore.computesDivision` covers `Int.tdiv`,
+  `Int.tmod`, `/` and `%`. Each proves that the function computes the boxed result
+  from two small boxed operands whose result is small. The only runtime premise is the scalar
+  test (`IsScalarRuntimeLayer.Includes`).
+* `binaryKind` maps the Lean operation to its header function.
+* `SmallPair op` is the type of such pairs of operands.
+* `SliceCore.totalBinary` proves `TotalCorrect` for the function at the dispatcher on
+  `SmallPair op`. It needs the call checks: the reachable functions are closed, and the externals
+  they call are among the dispatcher externals and allowed bignum externals.
+-/
+
 namespace CertiLean.Tactic.Header.IntArithRun
 
 open CertiLean.CompCert.V318 Concrete Concrete.Runtime
@@ -74,7 +92,9 @@ def binaryKind : Contract.IntArith → IntArithClight.Kind
   | .ediv => .division .ediv
   | .emod => .division .emod
 
-/-- The entire signed fast path, including negative operands and asymmetric endpoints. -/
+/-- Pairs of small `Int`s (`IntSmall`, negative values and both ends of the range included) whose
+result under `op` is small too. The header's scalar path also runs on small operands whose result
+is not small, and those pairs are not here. -/
 def SmallPair (op : Contract.IntArith) :=
   { ab : Int × Int // IntSmall ab.1 ∧ IntSmall ab.2 ∧ IntSmall (op.apply ab.1 ab.2) }
 

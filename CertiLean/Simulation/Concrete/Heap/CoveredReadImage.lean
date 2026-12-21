@@ -222,7 +222,7 @@ theorem HeapImage.heapBoundary_sourceFrom (ids : ProjectionHeaderClight.Identifi
       (HeapImage.preservesExistingBlocks_targetFrom image baseMemory objects) address object
       lookup
   · have bound : address < base.next + image.length := by
-      rw [← HeapImage.next_sourceFrom, relation.runtime.sourceNext_eq]
+      rw [← HeapImage.sourceFrom_next, relation.runtime.sourceNext_eq]
       exact relation.runtime.heapAddressBelow lookup
     obtain ⟨j, rfl⟩ : ∃ j, address = base.next + j :=
       ⟨address - base.next, (Nat.add_sub_of_le (Nat.le_of_not_lt below)).symm⟩

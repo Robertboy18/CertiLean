@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Total
+import CertiLean.Tactic.Certify.Heartbeats
 
 /-!
 # The return equations of the call route
@@ -31,7 +32,7 @@ namespace CertiLean.Tactic.Certify.Calls
 
 open Lean Meta
 
-/-- `x`, with its heartbeats counted from its own start (`withCurrHeartbeats`), and `handler` on
+/-- `x`, with its heartbeats counted from its own start (`withFreshHeartbeats`), and `handler` on
 every exception of `x`, also those of the runtime (out of `maxHeartbeats`, at the maximal recursion
 depth; `tryCatchRuntimeEx`). Whether `x` fits in `maxHeartbeats` then depends on `x` alone, not on
 the steps of the command before it. The attempts of the decision whose failure leads to another
@@ -39,11 +40,12 @@ statement or proof (the `total` routes, the equation of a returned value in a br
 `certilean` elaborates them under `maxHeartbeats` and `lake exe certify` without a limit
 (`CertiLeanCertify.Context.run`), so an attempt that fits in `maxHeartbeats` on its own count
 gives both the same constants (V, `checkCertificate`). One that does not still fails in the
-elaboration only, and certify then rejects the function in V. -/
+elaboration only, and certify then rejects the function in V. In a publication retry of certify
+(`certified.sharedHeartbeats`) `x` has only what is left of the retry's limit. -/
 def _root_.CertiLean.Tactic.Certify.tryFresh {m : Type → Type} {α : Type} [Monad m]
     [MonadControlT CoreM m] [MonadRuntimeException m] (x : m α) (handler : Exception → m α) :
     m α :=
-  tryCatchRuntimeEx (withCurrHeartbeats x) handler
+  tryCatchRuntimeEx (withFreshHeartbeats x) handler
 
 /-- The notation of the arithmetic, bitwise and shift functions of `UInt8`, `UInt16`, `UInt32`,
 `UInt64` and `USize` (`HXor.hXor` for `UInt32.xor`), with their numbers of arguments. -/
@@ -95,7 +97,7 @@ def returnLemmas : MetaM SimpTheorems := do
 literal, `decide p = b`, `¬ b = true`, `==` and `!=` with `= true` or
 `= false`, `a == b` as `decide (a = b)` (`Bool.beq_eq_decide_eq`, for a lawful `BEq` with a
 decidable equality, so that the truth values of `a = b` decide it), `!b = true` as `b = false`
-(`Bool.not_eq_true'`: Lean 4.36's `String` decoder returns the discriminant
+(`Bool.not_eq_true'`: Lean 4.37's `String` decoder returns the discriminant
 `decide (b &&& 192 = 128)` of `if !b.isUTF8ContinuationByte then false else ..` in its `false`
 branch), `≠`, `¬` of `True` and `False`, `&&` and `||` with `= true`, `∧` and `∨` with
 `True` or `False`, implications from `False` and to `True` (the overlap premises of the equations
@@ -632,7 +634,7 @@ def needsEquation (a b : Expr) : MetaM Bool := do
 `maxHeartbeats`), for a value whose check the kernel is not asked (`kernelNotAsked`). -/
 def boundedDefEq (a b : Expr) : MetaM Bool :=
   tryFresh
-    (withTheReader Core.Context (fun c => { c with maxHeartbeats := 20000000 })
+    (withTheReader Core.Context (capHeartbeats 20000000)
       (withNewMCtxDepth (isDefEq a b)))
     fun _ => pure false
 

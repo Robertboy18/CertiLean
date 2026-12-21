@@ -10,7 +10,7 @@ import CertiLean.Tactic.Header.NatArithBig
 /-!
 # `lean_nat_lxor`: the small path
 
-The Clight1 `lean_nat_lxor` (`NatArithClight.xorFunction`, lean.h:1796-1802, behind the extern
+The Clight1 `lean_nat_lxor` (`NatArithClight.xorFunction`, lean.h:1869-1875, behind the extern
 `Nat.xor`):
 
 * `computes_natXor_small`: run by the concrete model on the tagged words of every `a < 2 ^ 63`
@@ -56,7 +56,7 @@ inline header's body or the contract header's external (`Unbox.UnboxCall`) and w
 `ids.box` is the Clight1 `lean_box` of LP64 over `boxIds` (`CallTarget`), over the
 `lean_object *` of `headerIds` and of LP64 (`boxPointer`), at every runtime that includes the
 adapted `lean_is_scalar`, the Clight1 `lean_nat_lxor` (`NatArithClight.xorFunction`,
-lean.h:1796-1802) has an execution returning, on the tagged words of every `a < 2 ^ 63` and
+lean.h:1869-1875) has an execution returning, on the tagged words of every `a < 2 ^ 63` and
 `b < 2 ^ 63`, the tagged word of `a ^^^ b`, when its parameters `a1` and `a2` differ and its two
 unbox temporaries differ. Its slow path `lean_nat_big_xor` is not called. The statement is
 `Computes`: for every initial memory there exists a final memory preserving its existing blocks

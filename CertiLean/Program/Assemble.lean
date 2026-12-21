@@ -38,13 +38,19 @@ namespace CertiLean.EmitC.Program
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The result of program assembly: `ToClight.Result`, a value or a lowering `Error`. -/
 abbrev Result := ToClight.Result
 
+/-- A runtime helper that CompCert's C frontend declares: its name, Clight result type, and Clight argument types. -/
 structure HelperType where
   name : String
   result : Clight.CType
   arguments : List Clight.CType
 
+/-- The nineteen runtime helpers that CompCert's C frontend declares, in order, with their Clight types: the four
+`__compcert_va_*` helpers and the fifteen `__compcert_i64_*` helpers. The size argument of
+`__compcert_va_composite` has type `ToClight.sizeType context`, so the list fails with
+`unsupportedPointerWidth` unless the target has 32-bit or 64-bit pointers. -/
 def helperTypes (context : ToClight.Context) :
     Result (List HelperType) := do
   let int32 :=
@@ -86,6 +92,9 @@ def helperTypes (context : ToClight.Context) :
   ]
 
 set_option backward.match.sparseCases false in
+/-- The Clight definition of a helper, at the identifier `context` gives its name (failing with `missingIdentifier`
+when there is none): an external runtime function (`.runtime`) with the signature `ToClight.externalSignature` of its
+types, its Clight argument and result types, and the default calling convention. -/
 def lowerHelper (context : ToClight.Context)
     (helper : HelperType) :
     Result (Clight.Ident × Clight.GlobDef) := do
@@ -101,6 +110,8 @@ def lowerHelper (context : ToClight.Context)
         (.runtime helper.name signature)
         helper.arguments helper.result callingConvention))
 
+/-- The helper definitions that `assemble` puts first: `lowerHelper` applied to each entry of `helperTypes context`,
+in order. It fails when `helperTypes` or some `lowerHelper` fails. -/
 def helperDefinitions (context : ToClight.Context) :
     Result (List (Clight.Ident × Clight.GlobDef)) := do
   (← helperTypes context).mapM (lowerHelper context)
@@ -618,19 +629,6 @@ theorem assemble_definitionNamesNodup
   obtain ⟨-, -, nodup, -⟩ := assemble_program_eq assembled
   exact nodup
 
-/-- The helpers actually built for a successful assembly and its header have distinct names,
-even when the assembler inserts string globals between them. -/
-theorem assemble_prelude {context : ToClight.Context} {header : HeaderBoundary}
-    {lowered : ToClight.LoweredTranslationUnit} {strings : StringGlobalOrder lowered.stringGlobals}
-    {main : Clight.Ident} {program : Clight.ProgramInput}
-    (assembled : assemble context header lowered strings main = .ok program) :
-    ∃ helpers, helperDefinitions context = .ok helpers ∧
-      ((helpers ++ header.definitions).map Prod.fst).Nodup := by
-  obtain ⟨helpers, rfl, nodup, _, built⟩ := assemble_program_eq assembled
-  refine ⟨helpers, built, ?_⟩
-  exact (List.Sublist.map Prod.fst (List.sublist_append_of_sublist_left
-    ((List.sublist_append_left helpers strings.ordered).append_right header.definitions))).nodup nodup
-
 /--
 Successful assembly stores the supplied entry atom unchanged in
 `prog_main`.
@@ -748,12 +746,16 @@ open Clight
 open CertiLean.EmitC.ScalarClight
   (signedIntType signedLongType uint32Type uint64Type float32Type float64Type)
 
+/-- A runtime helper of `runtimeHelpers`: its name, external signature, Clight argument types, and Clight result
+type. -/
 structure RuntimeHelper where
   name : String
   signature : Signature
   arguments : List CType
   result : CType
 
+/-- The global definition of a helper: an external runtime function (`.runtime`) with its name and signature, its
+Clight argument and result types, and the default calling convention. -/
 def RuntimeHelper.toGlobDef (helper : RuntimeHelper) : GlobDef :=
   .function <| .external
     (.runtime helper.name helper.signature)

@@ -4,6 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.EndToEnd.Closing.Published
 import CertiLean.Simulation.Concrete.Body.OnceCold
 
+/-! # Nullary getters of a once cell
+
+`readsStored name` recognizes a body that applies `name` to no arguments and returns the result,
+possibly after persistent increments of it (`returnsStored`). `readsStored.exec` shows that such a
+body runs in the source with warm cells and returns the stored value when `name` is one of the
+cells and that value is persistent, and that leaving the call restores the caller's state.
+`OnceRunsAt.getter` combines this with `OnceRunsAt` for a function without parameters: the getter
+returns the stored value for every Clight caller.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean

@@ -16,8 +16,8 @@ such a body:
 * `ClosureOwnedBodyReady.closureCountedCallRunAt`: from every caller whose memory has the counts
   of the caller state and relates its closure objects to their blocks by `code`, the call of the
   generated function returns with `CountsReady 0` and the closure blocks of the final state, when
-  the arguments of the owned parameters are `Runtime.ArgumentsReady` and the counts have room for
-  the body's room.
+  the arguments of the owned parameters are `Runtime.ArgumentsReady` and the counts are in their
+  range (`CountsFit 0`).
 
 The results hold for every program, runtime, primitives and code map.
 -/
@@ -44,14 +44,14 @@ closures, to the closure blocks (claim level (1)).**
 Under the premises of `closureCountedRecursiveAt` (`refined` and `entries` at the counts and the
 closure heap relation at `code`, `codePointers` at every function), when the body `callee.code` is
 certified by `ClosureOwnedBodyReady … paps` at the closure heap relation on the owned locals of the
-parameters that `keep` selects, no borrowed local and the room `room`, every terminating run of it,
+parameters that `keep` selects and no borrowed local, every terminating run of it,
 in the model of `primitives` with the calls `R`, entered with arguments of the parameter types
 bound in the frame `Source.Model.enter state` under distinct parameter names, to `result` in
 `bodyState`, is a `CountedClightCallRunAbove` of `callee.lowered.function` from headroom 0 to
 headroom 0 at the closure heap relation at `code`, from the caller worlds of every `above`, from
 the entries of `arguments` at the parameters that are not void (`nonvoidEntries`), from `state` to
 `Source.Model.leave state bodyState` with `result`, when the selected arguments are
-`Runtime.ArgumentsReady` in `state` (`entry`) and its counts have room for `room` (`fits`). The
+`Runtime.ArgumentsReady` in `state` (`entry`) and its counts are in their range (`fits`). The
 other arguments, closures among them, are unconstrained. It is
 `CountedClightCallRunAboveTo.of_closureCountedRecursiveAt` at `closureCountedRecursiveAt`, whose
 entry fact is `OwnedLocalsReady.of_bindParamsKept` with `CountsFit` of the bound state, whose heap
@@ -104,10 +104,10 @@ theorem closureCountedCallRunAt
           PartialApplicationSourceFunction callee.directContext LP64ClightContext.context f info)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
           code f = .pointer block Offset.zero)
-    {paps : List Name} (keep : Param .impure → Bool) {room : Nat}
+    {paps : List Name} (keep : Param .impure → Bool)
     (ready :
       ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions callee
-        paps ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] room callee.code
+        paps ((callee.declaration.params.toList.filter keep).map Param.fvarId) [] callee.code
         (fun code allocation sourceState memory =>
           EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory))
     {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
@@ -115,7 +115,7 @@ theorem closureCountedCallRunAt
     (entry :
       CertiLean.Runtime.ArgumentsReady
         (keptArguments keep callee.declaration.params.toList arguments) state true)
-    (fits : CountsFit room state)
+    (fits : CountsFit 0 state)
     (nodup : (callee.declaration.params.toList.map fun param => param.fvarId.name).Nodup)
     (typed : ParametersTyped callee.declaration.params.toList arguments)
     (bound :

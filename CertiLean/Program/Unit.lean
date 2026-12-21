@@ -27,15 +27,20 @@ open Lean.Compiler.LCNF
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
+/-- The failure of `build`: an error of the initialization build or of the entry-point build. -/
 inductive Error where
   | initialization (error : InitializationClight.Error)
   | entryPoint (error : EntryPointClight.Error)
   deriving Repr
 
+/-- The generated sections of a module after its function section: the initialization program and the entry-point
+program, if the module has a `main`. -/
 structure GeneratedSections where
   initialization : InitializationClight.Program
   entryPoint : Option EntryPointClight.Program
 
+/-- The C text of the generated sections: the rendered initialization program followed by the rendered entry point,
+if there is one. -/
 def GeneratedSections.render
     (sections : GeneratedSections) : String :=
   sections.initialization.render ++
@@ -45,6 +50,8 @@ def GeneratedSections.render
     | none =>
         ""
 
+/-- The Surface-C items of the generated sections: those of the initialization program followed by those of the
+non-Windows entry point at the character signedness `signedness`, if there is an entry point. -/
 def GeneratedSections.nonWindowsSurfaceUnit
     (sections : GeneratedSections)
     (signedness : Clight.Signedness) :
@@ -57,6 +64,8 @@ def GeneratedSections.nonWindowsSurfaceUnit
       | none =>
           []
 
+/-- The translation unit of the items of `functionSection` followed by the items of
+`sections.nonWindowsSurfaceUnit signedness`. -/
 def GeneratedSections.withFunctionSection
     (sections : GeneratedSections)
     (functionSection : Surface.TranslationUnit)
@@ -98,6 +107,12 @@ def build
 
 end ByteComparisons
 
+/--
+Evidence that a generated C file lowers to Clight as one non-Windows unit: a generated-C certificate `source`, the
+sections `build` returns for the local declarations of `resolved`, whose rendering is the certified initialization
+text, the partial-application callable check of the function section followed by those sections, and the Clight
+unit `lowered` that `ToClight.lowerTranslationUnit context` returns for it.
+-/
 structure Certificate
     (moduleName : Name)
     (declarationNames : Array Name)
@@ -127,6 +142,11 @@ structure Certificate
         source.envelope.functionSection.unit
         context.target.charSignedness) = .ok lowered
 
+/--
+`output` has a generated-C certificate whose function-section unit, followed by the sections `build` returns, lowers
+to Clight under `context`; the initialization renderer returns the rendering of those sections, and `output` is the
+file header, the rendered function-section unit, that rendering, and the file footer, in that order.
+-/
 def HasCheckedExecutableTranslationUnit
     (moduleName : Name)
     (declarationNames : Array Name)
@@ -159,6 +179,7 @@ def HasCheckedExecutableTranslationUnit
           sections.render ++
           Envelope.fileFooterText
 
+/-- Under a certificate, the initialization renderer returns the rendering of the certified sections. -/
 theorem Certificate.initializationAndMain_eq
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -177,6 +198,10 @@ theorem Certificate.initializationAndMain_eq
   rw [certificate.source.initialization_render_eq,
     certificate.render_eq]
 
+/--
+Under a certificate, `output` is the file header, the rendered function-section unit, the rendering of the certified
+sections, and the file footer, in that order.
+-/
 theorem Certificate.output_eq
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -212,6 +237,8 @@ theorem Certificate.output_eq
           Envelope.fileFooterText := by
       rw [certificate.render_eq]
 
+/-- Under a certificate, `InitializationClight.build` on the local declarations of `resolved` returns the
+certificate's initialization program. -/
 theorem Certificate.initializationBuild_eq
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -355,6 +382,7 @@ theorem Certificate.entryPointBuild_eq
               subst builtEntryPoint
               exact ⟨declaration, rfl, buildEntry_eq⟩
 
+/-- A certificate proves `HasCheckedExecutableTranslationUnit` for the same inputs and output. -/
 theorem Certificate.sound
     {moduleName : Name}
     {declarationNames : Array Name}

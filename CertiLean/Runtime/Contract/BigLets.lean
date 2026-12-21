@@ -112,10 +112,13 @@ theorem _root_.CertiLean.Source.Model.Prim.bigAt {name : Name} {values : List Va
 (`Array.size`, `String.utf8ByteSize`, `String.Pos.Raw.next`, `String.Pos.Raw.prev`,
 `String.Pos.next`, `String.length`, `String.Pos.Raw.next'`) or a scalar (`Array.usize`,
 `String.decEq`, `String.Pos.Raw.get`, `String.getUTF8Byte`, `String.decodeChar`,
-`String.Pos.Raw.atEnd`, `String.Pos.Raw.get'`). -/
+`String.Pos.Raw.atEnd`, `String.Pos.Raw.get'` and the comparisons of string slices), and the
+aliases `String.Internal.*` of these. -/
 def _root_.CertiLean.Source.Model.ArrayOp.immediate : Source.Model.ArrayOp → Bool
   | .size | .usize | .utf8ByteSize | .decEq | .utf8Get | .utf8Next | .utf8Prev | .utf8Byte
-  | .decodeChar | .posNext | .atEnd | .length | .rawNextFast | .rawGetFast => true
+  | .decodeChar | .posNext | .atEnd | .length | .rawNextFast | .rawGetFast | .memcmp | .memcmpLt
+  | .memcmpCompare | .internalLength | .internalGet | .internalNext | .internalAtEnd
+  | .internalByte => true
   | _ => false
 
 /-- A step of an operation of `immediate` returns no heap address. -/
@@ -124,7 +127,7 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.Step.not_heap {op : Source.Model.A
     (step : op.Step values state later result) (address : Address) : result ≠ .heap address := by
   rintro rfl
   cases op <;> simp [Source.Model.ArrayOp.immediate] at immediate <;>
-    simp [Source.Model.ArrayOp.Step] at step
+    simp [Source.Model.ArrayOp.Step, Source.Model.ArrayOp.MemcmpStep] at step
 
 /-- The `let` values of a body of the module `P` whose value is a big number at every heap address
 it evaluates to (`BigLet.of_bigCalls`): the literals other than strings and the full

@@ -33,7 +33,7 @@ the reset block and its reuse switch.
   `let` is `LocatedEntryRelation.countedScalarLiteralLetRecursive`; a scalar set is
   `ScalarSetters.countedScalarSetRecursiveWith`, a machine-word set
   `ScalarSetters.countedUSizeSetRecursiveWith` and a tagged box
-  `LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursive`.
+  `LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith`.
   `LocatedEntryRelation.countedResetHeldCellsRecursive` does it at `ResetReuseEntryHeldCells` of a
   list of open enclosing cells named by the frame, for code that calls no function unless that
   list is empty; the first is its case of no open cell.
@@ -44,7 +44,7 @@ the reset block and its reuse switch.
   `True`. `LocatedEntryRelation.countedHeldIncCellsKeptRecursive`,
   `LocatedEntryRelation.countedHeldProjectionIncCellsKeptRecursive`,
   `LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive` and
-  `LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursive` are its kept steps. These
+  `LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith` are its kept steps. These
   theorems on the whole code are in `CertiLean.Simulation.Concrete.Heap.ResetHeldStepsWith`,
   beside `LocatedEntryRelation.countedResetHeldCellsKeptRecursiveWith`, their form at a further
   entry premise; this module has the steps.
@@ -1705,41 +1705,6 @@ theorem LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive
       environment literalHeader literalRefinement valueShape range objectType fresh maskedFresh
       tokenFresh flagFresh guardedFresh keepWrite (extra := fun _ _ _ => True)
       (fun _ _ _ => trivial) (LocatedRecursiveWith.withTrue_iff.mpr nextRecursive))
-
-/--
-**A `Nat` literal `let` before the reuse switch of a reset block, with open enclosing cells.** A
-`let y := n` of a `Nat` literal below `UInt32.size` at an object type extends a counted
-simulation of its continuation `next` from `headroom` at `ResetReuseEntryHeldCells` of the owned
-locals `y :: held` to one of the `let` from `headroom` at `ResetReuseEntryHeldCells` of `held`,
-with the same frame, masked locals, indices, size, token, flag and open cells `cells`, at the same
-result relation, execution continuation, lexical root `root` and Clight tail `clightTail`, for
-every program, runtime, primitives, context, frame, list of locals, list of indices, list of cells
-and headroom, when `y` has a name that none of `held`, `masked`, `token` and `flag` has. It is
-`countedNaturalLetRecursive`: the `let` keeps the state and binds the tagged value of `n`
-(`naturalImmediateSourceResult`, as `n < 2 ^ 63`), which is no heap reference and no unboxed
-scalar (`ResetReuseEntryHeldCells.writeOwned`). It is
-`LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive` at the fact `True`.
--/
-theorem LocatedEntryRelation.countedHeldNaturalCellsRecursive
-    {headroom : Nat}
-    (nextRecursive :
-      CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-        sourceJoins sourceResult resultRelation headroom
-        (ResetReuseEntryHeldCells directContext frame (declaration.fvarId :: held) masked indices
-          size token flag cells) next root clightTail) :
-    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation headroom
-      (ResetReuseEntryHeldCells directContext frame held masked indices size token flag cells)
-      (.let declaration next) root clightTail := by
-  intro valid avoids below unreserved _ _ _ _ _ located counts holds
-  refine LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive (keep := fun _ => True)
-    (guarded := []) environment literalHeader literalRefinement valueShape range objectType fresh
-    maskedFresh tokenFresh flagFresh (fun _ member => absurd member List.not_mem_nil)
-    (fun _ _ => trivial) ?_ valid avoids below unreserved located counts ⟨holds, trivial⟩
-  intro valid avoids below unreserved _ _ _ _ _ located counts holds
-  exact nextRecursive valid avoids below unreserved located counts holds.1
 
 end HeldNaturalCells
 

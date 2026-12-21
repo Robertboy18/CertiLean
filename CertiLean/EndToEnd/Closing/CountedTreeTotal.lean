@@ -4,6 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.EndToEnd.Closing.CountedTrees
 import CertiLean.Source.Claim.Represent
 
+/-! # Level 3 for counted bodies on argument trees
+
+Given `CountedReachedRuns` for a counted body, an initial memory with a `GroundValueInitialWorld`
+for empty tables, tree parameters and buildable argument trees, `CountedReachedRuns.treeInputs`
+defines the Clight inputs that represent a source input: a reached memory with the initial layout
+of its trees and related, cast arguments. `CountedReachedRuns.totalCorrect_of_trees` proves
+`TotalCorrect` over these inputs at call continuations, with the outputs of a memory
+representation `M`, from closed external calls, functional externals, a result representation
+that transports to `M`, and the source premise that every laid-out input has a terminating
+execution whose result represents `f a`.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean Lean.Compiler.LCNF

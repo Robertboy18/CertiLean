@@ -11,7 +11,7 @@ import CertiLean.Tactic.Certify.Verdict.Steps
 /-!
 # The claims `refines` of the ground and array routes
 
-The definitions of this module are steps of the callee route of `certifyRecordedCostingWith`
+The definitions of this module are steps of the callee route of `certifyRecordedCostingWithRoots`
 (`Tactic.Certify.Verdict`): each is the body of one branch of that decision that adds
 `f.certified.refines` after `f.certified.body_ready`, and takes the values of the decision that it
 reads as explicit parameters, in the order of their first use. They are meta code; they state no
@@ -31,7 +31,7 @@ open CertiLean.EndToEnd
 open CertiLean.Tactic
 
 /--
-The branch of the ground route of `certifyRecordedCostingWith`: adds `refines` (`refinesName`) of
+The branch of the ground route of `certifyRecordedCostingWithRoots`: adds `refines` (`refinesName`) of
 the declaration `paramsE` of `f` at the ground statics `statics` (`staticsE`) of its body, read
 from the evaluation `evaluation` of the recording `recording` (`recordE`, `recordName`), with the
 header calls `headerCalls?`, and returns its kernel cost, the error of the claims at the initial
@@ -235,7 +235,7 @@ def groundRefines (evaluation : Evaluation) (statics : Array (Name × String))
   return (kernel, fallback?, reason)
 
 /--
-The branch of the array route of `certifyRecordedCostingWith`: adds `refines` (`refinesName`) of
+The branch of the array route of `certifyRecordedCostingWithRoots`: adds `refines` (`refinesName`) of
 the declaration `paramsE` of `f` at the externals `externalsE` of the `Array` table in the program
 `programE` (`ArrayCallees.Externals` from the mask `namesNodupE`), with the counts when
 `arrayCounted` holds and at the inline-closure header when `arrayHeader` holds, and returns its
@@ -523,7 +523,7 @@ def arrayRefines (code : Lean.Compiler.LCNF.Code .impure) (paramsE : Expr) (arra
     {← Verdict.swapNote externalsE}{← Verdict.thunkGetNote externalsE}")
 
 /--
-The branch of the array route with `nat` of `certifyRecordedCostingWith` at the reads of a byte
+The branch of the array route with `nat` of `certifyRecordedCostingWithRoots` at the reads of a byte
 array: adds `refines` (`refinesName`) of the declaration `paramsE` of `f` at the externals
 `externalsE` of the reads in the program `programE` (`ByteArrayCall.Externals`), whose definition
 names are distinct (`namesNodupE`), by `Closing.Input.CalleeEntryReady.byteArrayCallRefines`, with
@@ -565,7 +565,7 @@ def byteArrayRefines (paramsE : Expr)
     tie (`ByteArrayCallRefines`)")
 
 /--
-The branch of the array route with `nat` of `certifyRecordedCostingWith`: adds `refines`
+The branch of the array route with `nat` of `certifyRecordedCostingWithRoots`: adds `refines`
 (`refinesName`) of the declaration `paramsE` of `f` at the externals `externalsE` of the table of
 the exported `Nat` runtime functions in the program `programE` (`NatExternal.Externals`,
 `natExternals`), whose definition names are distinct (`namesNodupE`), by

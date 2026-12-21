@@ -867,12 +867,11 @@ theorem joinsMemberPresentRun (input : Input) (inline : input.inlineClosure = tr
   | false =>
     intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
       temporary aboveAt relation counts _
-    exact CountedClightCallRunAt.above (above := fun _ _ _ => True)
-      (CountedClightCallRunAt.true_iff.2
-        (CountedClightCallReturn.callRun
-          (joinsMemberCallReturnAt input inline module nodup callee baseContext_eq mem member
-            notBoxed calls checked notExtern closed typed entry holds.2 joins.tagged
-            argumentsTagged argumentShapes argumentFields headroom bounded)))
+    exact CountedClightCallRun.above (above := fun _ _ _ => True)
+      (CountedClightCallReturn.callRun
+        (joinsMemberCallReturnAt input inline module nodup callee baseContext_eq mem member
+          notBoxed calls checked notExtern closed typed entry holds.2 joins.tagged
+          argumentsTagged argumentShapes argumentFields headroom bounded))
       reserved allocation memory argumentValues caller callerLocals callerTemps continuation
       temporary aboveAt relation counts trivial
   | true =>

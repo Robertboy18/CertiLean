@@ -74,8 +74,8 @@ states its claim from cold or warm cells after.
 `Tactic.Certify.Verdict` takes the once route when the validator route leaves holes and the
 ground route does not apply, for a recording of at most `maxDeclarations` declarations
 (`onceReadsWithin`; past it the recording leaves the chains of the closed terms it reads out,
-`recordDeclaration`), and passes the names of the closed terms read to the G check of
-`uncheckedHoleRejection?`.
+`recordDeclaration`), or of at most `maxLinkedDeclarations` that keeps them, and passes the names
+of the closed terms read to the G check of `uncheckedHoleRejection?`.
 -/
 
 namespace CertiLean.Tactic.Certify.Once
@@ -156,11 +156,13 @@ partial def codeReads (functions : Resolve.FunctionTable) : Code .impure → Lis
   | .jmp .. | .return _ | .unreach _ => []
 
 /-- The once reads of the body `code` (`codeReads`), the first read of each closed term, in order,
-for a recording `recording` of at most `maxDeclarations` declarations, and none for a larger
-recording. -/
+for a recording `recording` of at most `maxDeclarations` declarations, or of at most
+`maxLinkedDeclarations` that keeps the chains of its closed terms (not `Recording.isCut`), and none
+for a larger recording. -/
 def onceReadsWithin (recording : Recording) (functions : Resolve.FunctionTable)
     (code : Code .impure) : List Read :=
-  if recording.declarationNames.size ≤ maxDeclarations then
+  if recording.declarationNames.size ≤ maxDeclarations ||
+      (!recording.isCut && recording.declarationNames.size ≤ maxLinkedDeclarations) then
     (codeReads functions code).foldl
       (fun reads read => if reads.any (·.name == read.name) then reads else reads ++ [read]) []
   else []

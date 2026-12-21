@@ -11,8 +11,8 @@ import CertiLean.Runtime.Contract.Extent
 
 One family, `Contract.NatArith`, for the `Nat` arithmetic externs `Nat.add`, `Nat.sub`,
 `Nat.mul`, `Nat.div`, `Nat.mod`, `Nat.land`, `Nat.lor`, `Nat.xor` and `Nat.shiftRight`, whose C
-functions (`lean_nat_add`, …, `lean_nat_shiftr`, lean.h:1635-1822 of
-Lean 4.35.0) return a `lean_object *`: a tagged word or a big number. Every statement is made once
+functions (`lean_nat_add`, …, `lean_nat_shiftr`, lean.h:1708-1919 of
+Lean 4.37.0) return a `lean_object *`: a tagged word or a big number. Every statement is made once
 over the family:
 
 * `NatArith.fastPath`: the scalar path of the inline `lean.h` function on two words, the word it
@@ -128,10 +128,10 @@ def apply : NatArith → Nat → Nat → Nat
   | .shiftRight, a, b => a >>> b
 
 /--
-A domain sufficient for the runtime function to return the Lean result (object.cpp, Lean 4.35.0),
+A domain sufficient for the runtime function to return the Lean result (object.cpp, Lean 4.37.0),
 not the exact set on which it returns: `lean_nat_big_shiftr` returns on an exponent at most
 `UINT_MAX` (`2 ^ 32 - 1`) or a result `0`. On a non-scalar exponent it returns `lean_box(0)` at
-once (object.cpp:1589-1592), which is not the Lean result when the shifted number is at least
+once (object.cpp:1614-1617), which is not the Lean result when the shifted number is at least
 `2 ^ b`; the domain excludes such pairs. The other operations return on every pair.
 -/
 def Guard : NatArith → Nat → Nat → Prop
@@ -150,7 +150,7 @@ theorem effect_long (op : NatArith) (wx wy : UInt64) : op.effect (.long wx) (.lo
   by cases op <;> rfl
 
 /-- The C symbol of the runtime function of the operation on arguments that are not both tagged
-words (lean.h:1618-1630, :1805): `lean_nat_big_add`, …, `lean_nat_big_xor` and
+words (lean.h:1691-1703, :1878): `lean_nat_big_add`, …, `lean_nat_big_xor` and
 `lean_nat_big_shiftr`. -/
 def symbol : NatArith → String
   | .add => "lean_nat_big_add"
@@ -163,7 +163,7 @@ def symbol : NatArith → String
   | .xor => "lean_nat_big_xor"
   | .shiftRight => "lean_nat_big_shiftr"
 
-/-- `LEAN_MAX_SMALL_NAT` on LP64, `SIZE_MAX >> 1` (lean.h:1609). -/
+/-- `LEAN_MAX_SMALL_NAT` on LP64, `SIZE_MAX >> 1` (lean.h:1688). -/
 def maxSmall : UInt64 := 0x7FFFFFFFFFFFFFFF
 
 /--
@@ -171,8 +171,8 @@ The scalar path of the inline function on the words `x` and `y` of two `lean_obj
 word it returns when it calls no runtime function, with `n1 = lean_unbox(a1)` and
 `n2 = lean_unbox(a2)` the words shifted right by one and `lean_box(r)` the tagged word of `r`:
 
-* `lean_nat_add` (lean.h:1658-1663): `lean_usize_to_nat(n1 + n2)`, the tagged sum when it is at
-  most `LEAN_MAX_SMALL_NAT` (lean.h:1635-1640), else a call of `lean_big_usize_to_nat`;
+* `lean_nat_add` (lean.h:1731-1736): `lean_usize_to_nat(n1 + n2)`, the tagged sum when it is at
+  most `LEAN_MAX_SMALL_NAT` (lean.h:1708-1713), else a call of `lean_big_usize_to_nat`;
 * `lean_nat_sub` (:1665-1676): `n1 < n2 ? lean_box(0) : lean_box(n1 - n2)`;
 * `lean_nat_mul` (:1678-1692): `a1` when `n1 == 0`, else with `r = n1 * n2` the tagged `r` when
   `r <= LEAN_MAX_SMALL_NAT && r / n1 == n2`, else a call of `lean_nat_overflow_mul(n1, n2)`;
@@ -432,9 +432,9 @@ theorem Returns.result_eq {ghost ghost' : MpzGhost} {memory finalMemory finalMem
 
 /--
 The runtime functions that the inline functions of the family call: the slow path `op.symbol`
-of an operation (`big op`), on two `lean_object *`, `lean_big_usize_to_nat` (lean.h:1633), which
+of an operation (`big op`), on two `lean_object *`, `lean_big_usize_to_nat` (lean.h:1706), which
 `lean_usize_to_nat` calls on the sum of `lean_nat_add` above `LEAN_MAX_SMALL_NAT`, and
-`lean_nat_overflow_mul` (lean.h:1621), which `lean_nat_mul` calls on an overflowing product.
+`lean_nat_overflow_mul` (lean.h:1694), which `lean_nat_mul` calls on an overflowing product.
 -/
 inductive Slow
   | big (op : NatArith)
@@ -610,7 +610,7 @@ theorem slowCall_effect (op : NatArith) (x y : Value) :
   · rfl
 
 /--
-The meaning of the inline function of `op` (lean.h:1658-1822) on the arguments `x`, `y` at
+The meaning of the inline function of `op` (lean.h:1731-1919) on the arguments `x`, `y` at
 `runtime` from `memory`: on two tagged words whose fast path returns (`fastPath`) that word with
 the memory unchanged, otherwise a call of the runtime function of `slowCall` with the empty trace.
 -/

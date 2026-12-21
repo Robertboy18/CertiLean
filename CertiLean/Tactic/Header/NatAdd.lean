@@ -12,7 +12,7 @@ import CertiLean.Tactic.Header.UnboxCall
 # The execution of `lean_usize_to_nat` and `lean_nat_add` on small `Nat`s
 
 * `computes_usizeToNat_small`: the Clight1 `lean_usize_to_nat`
-  (`Clight1.LiteralHeader.usizeToNatFunction`, lean.h:1635-1640) of LP64, run by the concrete model
+  (`Clight1.LiteralHeader.usizeToNatFunction`, lean.h:1708-1713) of LP64, run by the concrete model
   on every `size_t` word `n` with `n.toNat < 2 ^ 63` (`n <= LEAN_MAX_SMALL_NAT`), has an execution
   returning `taggedWord n.toNat` (`lean_box(n)`), in every program whose `lean_box` is the Clight1
   `lean_box` of LP64 (a `CallTarget`) and at every runtime. `Clight1Literal.usizeToNat_computes`
@@ -20,7 +20,7 @@ import CertiLean.Tactic.Header.UnboxCall
   body that calls `lean_usize_to_nat` (`lean_nat_add`) can use it in `CallsReturn.call`. Its large
   branch `lean_big_usize_to_nat` is not reached.
 * `computes_natAdd_small`: the Clight1 `lean_nat_add` (`NatAddClight.clight1NatAddFunction`,
-  lean.h:1658-1663, behind the extern `Nat.add`), run on the tagged words `taggedWord a` and
+  lean.h:1731-1736, behind the extern `Nat.add`), run on the tagged words `taggedWord a` and
   `taggedWord b` of every `a` and `b` with `a + b < 2 ^ 63`, has an execution returning
   `taggedWord (a + b)`, the scalar object of the sum. It holds at every runtime that includes the
   adapted `lean_is_scalar` (`IsScalarRuntimeLayer.Includes`) and in every program in which
@@ -123,7 +123,7 @@ inline header's body or the contract header's external (`Unbox.UnboxCall`), whos
 and whose `lean_box` at `initIds.box` is the Clight1 `lean_box` of LP64 (`CallTarget`s), over the
 `lean_object *` of `headerIds` and of LP64 (`boxPointer`), at every runtime that includes the
 adapted `lean_is_scalar`, the Clight1 `lean_nat_add` (`NatAddClight.clight1NatAddFunction`,
-lean.h:1658-1663) has an execution returning, on the tagged words of every `a` and `b` with
+lean.h:1731-1736) has an execution returning, on the tagged words of every `a` and `b` with
 `a + b < 2 ^ 63`, the tagged word of `a + b`, when its parameters `a1` and `a2` differ, its two
 unbox temporaries differ, and the parameter of `lean_usize_to_nat` differs from its temporaries.
 Neither `lean_nat_big_add` nor `lean_big_usize_to_nat` is called. The statement is `Computes`: for

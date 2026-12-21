@@ -245,7 +245,7 @@ theorem registerString_preservesRelation
   intro initialState result finalState lowered
   rw [registerString, Utf8.beq_eq] at lowered
   -- The predicate names the instance of `registerString`'s comparison after `Utf8.beq_eq`, `instBEqOfDecidableEq`
-  -- over `instDecidableEqString`: `==` on strings would name `String.instLinearOrderPackage` at Lean 4.36.
+  -- over `instDecidableEqString`: `==` on strings would name `String.instLinearOrderPackage` at Lean 4.37.
   cases hfind :
       initialState.stringTable.entries.find?
         (fun entry => @BEq.beq String instBEqOfDecidableEq entry.1 value) with
@@ -323,28 +323,11 @@ theorem PreservesLocals.bind
     PreservesLocals (computation >>= next) :=
   PreservesRelation.bind (relation := SameLocals) head tail
 
-/-- `getLocal name` leaves the local-binding stack unchanged. -/
-theorem getLocal_preservesLocals (name : String) :
-    PreservesLocals (getLocal name) :=
-  getLocal_preservesRelation (relation := SameLocals) name
-
 /-- `resolveIdentifier context name` leaves the local-binding stack unchanged. -/
 theorem resolveIdentifier_preservesLocals (context : Context)
     (name : String) :
     PreservesLocals (resolveIdentifier context name) :=
   resolveIdentifier_preservesRelation (relation := SameLocals) context name
-
-/-- `integerExpr context value suffix type` leaves the local-binding stack unchanged. -/
-theorem integerExpr_preservesLocals (context : Context) (value : Nat)
-    (suffix : Surface.IntegerSuffix) (type : Surface.CType) :
-    PreservesLocals (integerExpr context value suffix type) :=
-  integerExpr_preservesRelation (relation := SameLocals) context value suffix type
-
-/-- `freshTemporary context type` leaves the local-binding stack unchanged. -/
-theorem freshTemporary_preservesLocals (context : Context)
-    (type : Clight.CType) :
-    PreservesLocals (freshTemporary context type) :=
-  freshTemporary_preservesRelation (relation := SameLocals) context type
 
 /-- A successful `registerString` changes only the string table and the list of new strings of
 the lowering state. -/
@@ -357,7 +340,7 @@ theorem registerString_run_eq (context : Context) (value : String)
         { initialState with stringTable := stringTable, newStrings := newStrings } := by
   rw [registerString, Utf8.beq_eq] at lowered
   -- The predicate names the instance of `registerString`'s comparison after `Utf8.beq_eq`, `instBEqOfDecidableEq`
-  -- over `instDecidableEqString`: `==` on strings would name `String.instLinearOrderPackage` at Lean 4.36.
+  -- over `instDecidableEqString`: `==` on strings would name `String.instLinearOrderPackage` at Lean 4.37.
   cases hfind :
       initialState.stringTable.entries.find?
         (fun entry => @BEq.beq String instBEqOfDecidableEq entry.1 value) with
@@ -386,12 +369,6 @@ theorem registerString_run_eq (context : Context) (value : String)
             hidentifier] at lowered
           cases lowered
           exact ⟨_, _, rfl⟩
-
-/-- `registerString context value` leaves the local-binding stack unchanged. -/
-theorem registerString_preservesLocals (context : Context)
-    (value : String) :
-    PreservesLocals (registerString context value) :=
-  registerString_preservesRelation (relation := SameLocals) context value
 
 /--
 A checked-lowering computation preserves the exact accumulated Clight
@@ -441,28 +418,11 @@ theorem PreservesVariables.bind
     PreservesVariables (computation >>= next) :=
   PreservesRelation.bind (relation := SameVariables) head tail
 
-/-- `getLocal name` leaves the automatic-variable list unchanged. -/
-theorem getLocal_preservesVariables (name : String) :
-    PreservesVariables (getLocal name) :=
-  getLocal_preservesRelation (relation := SameVariables) name
-
 /-- `resolveIdentifier context name` leaves the automatic-variable list unchanged. -/
 theorem resolveIdentifier_preservesVariables (context : Context)
     (name : String) :
     PreservesVariables (resolveIdentifier context name) :=
   resolveIdentifier_preservesRelation (relation := SameVariables) context name
-
-/-- `integerExpr context value suffix type` leaves the automatic-variable list unchanged. -/
-theorem integerExpr_preservesVariables (context : Context) (value : Nat)
-    (suffix : Surface.IntegerSuffix) (type : Surface.CType) :
-    PreservesVariables (integerExpr context value suffix type) :=
-  integerExpr_preservesRelation (relation := SameVariables) context value suffix type
-
-/-- `freshTemporary context type` leaves the automatic-variable list unchanged. -/
-theorem freshTemporary_preservesVariables (context : Context)
-    (type : Clight.CType) :
-    PreservesVariables (freshTemporary context type) :=
-  freshTemporary_preservesRelation (relation := SameVariables) context type
 
 /-- `registerString context value` leaves the automatic-variable list unchanged. -/
 theorem registerString_preservesVariables (context : Context)

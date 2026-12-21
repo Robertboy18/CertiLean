@@ -11,7 +11,7 @@ import CertiLean.Tactic.Kernel
 # A two-declaration module whose callee allocates: `wrap` and `wrapOf := wrap x`
 
 `wrap : UInt32 → Option UInt32` (`@[noinline]`) is `fun x => some x`, and
-`wrapOf x := wrap x` calls it. Lean 4.35 compiles them to two impure
+`wrapOf x := wrap x` calls it. Lean 4.37 compiles them to two impure
 declarations, emitted as two C functions:
 
 ```

@@ -11,7 +11,7 @@ import CertiLean.Source.Sx
 /-!
 # Top-half check for `evenM 7 = false`: mutual recursion
 
-The program is the recorded compiled code of `CertiLean.Source.Corpus`: real Lean 4.35
+The program is the recorded compiled code of `CertiLean.Source.Corpus`: real Lean 4.37
 compiler output, under the RC-off pass configuration of `CertiLean.Source.DropRC`, recorded by
 `#record_impure` (the mutually recursive `evenM` and `oddM`, the root's `_redArg` and the root),
 with the externs `Nat.decEq` and `Nat.sub`. The two bodies are proved separately against one

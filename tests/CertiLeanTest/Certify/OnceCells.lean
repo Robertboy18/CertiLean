@@ -20,11 +20,11 @@ takes. Two first targets of the corpus, made in this module as `certilean` takes
 functions compiled in its own module:
 
 * `boolToInt` is `Bool.toInt` (Init.Data.Bool, `cond b 1 0`): its body reads the closed terms of
-  the integers `1` and `0` through `lean_obj_once` (lean.h:3516-3521), one in each arm of its
+  the integers `1` and `0` through `lean_obj_once` (lean.h:3821-3826), one in each arm of its
   `cases`. `boolToInt_refines` is the claim at every assignment of heap objects to the two
   closed terms.
 * `Signal.toInt32` is `Std.Async.Signal.toInt32` (Std.Async.Signal) on three signals: its body
-  reads the closed term of an `Int32` through `lean_uint32_once` (lean.h:3525-3566) in each of
+  reads the closed term of an `Int32` through `lean_uint32_once` (lean.h:3830-3871) in each of
   the three arms of its `cases`. `signal_refines` is the claim at every assignment of words to
   the three slots.
 

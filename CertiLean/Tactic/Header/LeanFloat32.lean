@@ -31,7 +31,7 @@ format (`LeanFloat.pack_unpack`, `LeanFloat.unpack_eq_notANumber`, `LeanFloat.un
 declare the theorems of the `float` functions `lean_float32_add`, `lean_float32_sub`,
 `lean_float32_mul`, `lean_float32_div`, `lean_float32_negate`, `lean_float32_beq`,
 `lean_float32_decLe` and `lean_float32_decLt`
-(`lean.h`, lines 3395-3402; the Clight bodies `EmitC.Float32HeaderClight.add` and the others),
+(`lean.h`, lines 3609-3616; the Clight bodies `EmitC.Float32HeaderClight.add` and the others),
 for every program, runtime, distinct parameter identifiers and argument values:
 
 * `Tactic.Header.Float32.computes_add` … `computes_div`, `computes_negate`: the call of the body
@@ -62,7 +62,7 @@ an `Int8`, …, `Int64`: `FloatFormat.ofWord .signed` of the sign extension
 `Float32.Model.ofInt`) of the value of `a`, Lean's binary32 model, for every `a`.
 
 So the nine conversions `lean_uint8_to_float32` … `lean_usize_to_float32` and
-`lean_int8_to_float32` … `lean_int64_to_float32` (`lean.h`, lines 3403-3411; the Clight bodies
+`lean_int8_to_float32` … `lean_int64_to_float32` (`lean.h`, lines 3617-3625; the Clight bodies
 `EmitC.Float32HeaderClight.ofUInt8` … `ofUInt64`, `ofUInt64` again at the LP64 `size_t`, and
 `ofInt8` … `ofInt64`) are header rows (`@[header_row]`, `Tactic.Header.Row`) of `UInt8.toFloat32`
 … `USize.toFloat32` and `Int8.toFloat32` … `Int64.toFloat32`:
@@ -75,10 +75,10 @@ body on the value of the word `a` (of the bits of `a`) returns the `float` of th
 
 `Tactic.Header.ISize.computes_toFloat32` is the header row of `ISize.toFloat32`, under the premise
 `System.Platform.numBits = 64`: on the LP64 targets the body of `lean_isize_to_float32`
-(`lean.h`, line 3412, `(float)(ptrdiff_t) a`) is `ofInt64`, and `ISize.toFloat32 a` is
+(`lean.h`, line 3626, `(float)(ptrdiff_t) a`) is `ofInt64`, and `ISize.toFloat32 a` is
 `Int64.toFloat32 a.toInt64`, so the row is that of `Int64` at `a.toInt64`.
 `lean_float_to_float32` and `lean_float32_to_float` have no link to Lean: `Float.toFloat32` and
-`Float32.toFloat` are `opaque` in Lean 4.35.
+`Float32.toFloat` are `opaque` in Lean 4.37.
 -/
 
 open Float.Model Float.Model.UnpackedFloat

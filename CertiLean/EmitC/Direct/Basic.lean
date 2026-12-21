@@ -14,7 +14,7 @@ import Lean.Compiler.LCNF.SimpleGroundExpr
 /-!
 # The transparent C emitter: contexts, names, types, calls and literals
 
-The first part of `Direct`, the function-body part of Lean 4.35's `LCNF.EmitC` written as
+The first part of `Direct`, the function-body part of Lean 4.37's `LCNF.EmitC` written as
 exhaustive pure functions over the real `Code .impure` syntax (`CertiLean.EmitC.Direct`): the
 Surface-C types, the resolution context `Direct.Context` with its `FunctionInfo` records, the
 emitter errors `Error`, binder names and their separation from reserved names, impure
@@ -28,7 +28,7 @@ the binder assignment. `Direct.Body` and `Direct.Ground` build on it.
 ### Direct construction of surface C from impure LCNF
 
 This module is a transparent, exhaustive counterpart of the function-body
-portion of Lean 4.35.0's `LCNF.EmitC`. It consumes the actual
+portion of Lean 4.37.0's `LCNF.EmitC`. It consumes the actual
 `Code .impure` syntax. Environment-dependent decisions are supplied through a
 resolution context so they can later be checked against the environment used
 by the public `emitCForDecls` entry point.
@@ -525,7 +525,7 @@ def runtimeCallWithPrototype
     arguments result
 
 /--
-The parameter types that `lean.h` (lines 3516-3583) declares for the once reads `lean_obj_once`,
+The parameter types that `lean.h` (lines 3821-3889) declares for the once reads `lean_obj_once`,
 `lean_uint8_once`, ..., `lean_float_once` of a closed term whose value has the C type `result`:
 `result *loc`, `lean_once_cell_t *tok` and `result (*init)(void)`. The `init` argument is the
 function designator `_init_c`, which C converts to this pointer type at the call; the prototype is

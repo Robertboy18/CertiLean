@@ -99,16 +99,6 @@ private def layer (p : CheckedProgram) (base : Runtime.Interface) : Runtime.Inte
     | some _ => Call p base ef vs m t v m'
     | none => base.externalCall ef vs m t v m'
 
-/-- Subtract the supplied arguments from the function type’s arity to recover
-the number of arguments stored in the closure. -/
-private theorem fixedEq {i j n : Nat} {f : Clight.Function}
-    (ty : functionType f = calleeFunctionType (i + n))
-    (ty' : functionType f = calleeFunctionType (j + n)) : i = j := by
-  have h := congrArg (fun t : Clight.CType => match t with
-    | .function params _ _ => params.length
-    | _ => 0) (ty.symm.trans ty')
-  simpa only [calleeFunctionType, List.length_replicate, Nat.add_right_cancel_iff] using h
-
 private structure Ready (p : CheckedProgram) (base : Runtime.Interface) (m : Memory.State) (b : Block) (xs : List Value)
     (rc : UInt32) (n : Nat) (fixed : List Value) (callee : Value) (f : Clight.Function) : Prop where
   fit : n + xs.length ≤ RuntimeHeaderClight.closureMaxArgs
@@ -163,7 +153,7 @@ private theorem effect {ef m b xs rc n fixed callee f mid v ret final}
       cases read.symm.trans read'
       cases lookup.symm.trans find
       rw [← length] at type
-      cases fixedEq ty type
+      cases fixedCount_eq_of_calleeType ty type
       cases loads.symm.trans loads'
       obtain ⟨rfl, rfl⟩ := run.unique steps
       obtain ⟨_, eq, freed⟩ := free
@@ -176,7 +166,7 @@ private theorem effect {ef m b xs rc n fixed callee f mid v ret final}
       cases read.symm.trans read'
       cases lookup.symm.trans find
       rw [← length] at type
-      cases fixedEq ty type
+      cases fixedCount_eq_of_calleeType ty type
       cases loads.symm.trans loads'
       cases before.functional inc
       obtain ⟨rfl, rfl⟩ := run.unique steps
@@ -248,7 +238,7 @@ private theorem scalarTier (p : CheckedProgram) (n : Nat) : Stack.ScalarTest (ti
 /-- Reuse proven caller rows inside a closure without changing the charge of one
 round per exposed statement. The returned path still uses the original model. -/
 private def executeClosure (ops : Stack.ScalarTest base) (handler : Handler base) :
-    Nat → (q : State M) → Stack.Frames (Stack.mem q) → Option { out // Returned q out }
+    Nat → (q : State M) → Stack.Frames q.memory → Option { out // Returned q out }
   | _, .returning v .stop m, _ => some ⟨(v, m), finished v m⟩
   | 0, _, _ => none
   | n+1, q, frames => do
@@ -492,6 +482,13 @@ private def onceHandlers (p : CheckedProgram) (fuel : Nat) : (n : Nat) → Handl
       let ⟨out, effect⟩ ← handlers p fuel 8 ef vs m
       return ⟨out, notOnce other effect (n+1)⟩
 
+/--
+The runtime of closed replay with closures and object initializers: eight
+`lean_obj_once_cold` layers, each running the initializer in the layer below when the cell is not
+yet initialized and otherwise reading the slot, over eight layers of the fixed-arity closure
+calls `lean_apply_1` to `lean_apply_16`, each running the callee in the layer below, over
+`literalRuntime p`. Initializer and closure calls nest at most eight deep each.
+-/
 def applicationRuntime (p : CheckedProgram) := onceTier p 8
 
 /-- Initializer layers forward the two tagged operations unchanged, so the
@@ -504,6 +501,12 @@ theorem applicationScalarTest (p : CheckedProgram) :
   · intro w m m' t v odd h
     exact (scalarTier p 8).drop odd h
 
+/--
+The handler of `applicationRuntime p`: a `lean_obj_once_cold` call runs the initializer when its
+cell is not yet initialized (and otherwise reads the slot), a call of `lean_apply_1` to
+`lean_apply_16` runs the callee, each for at most `fuel` rounds, and every other call is answered
+by `literals p fuel`.
+-/
 def applications (p : CheckedProgram) (fuel : Nat) : Handler (applicationRuntime p) :=
   onceHandlers p fuel 8
 

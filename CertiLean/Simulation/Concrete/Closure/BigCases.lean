@@ -22,12 +22,12 @@ the shape of the splitters of `match n, l with | 0, _ | _ + 1, [] | n + 1, _ :: 
 * `State.DropsBig.increment`: every source increment keeps `State.DropsBig drops`;
 * `State.read_of_natGrow` and `ObjectTagDiscriminant.natGrow`: a `Nat` call that keeps the state
   or allocates one big number keeps every local and every constructor value;
-* `ClosureBigCasesReadyOn … big owned borrowed room tagged code`: `code` reaches, through
+* `ClosureBigCasesReadyOn … big owned borrowed tagged code`: `code` reaches, through
   decrements of owned locals (with or without a field count), increments, field projections and
   object `cases` on the locals of `tagged`, closure applications each of which consumes the big
   local `big` beside owned locals, each in front of a body of `ClosureOwnedBodyReady`;
 * `ClosureBigCasesReadyOn.closureCountedRecursiveWith`: every such code has the closure simulation
-  at the fact that `owned` and `borrowed` are ready, the counts have room for `room`, the locals of
+  at the fact that `owned` and `borrowed` are ready, the counts are in their range, the locals of
   `tagged` hold constructor values and `big` reads big numbers only (`State.DropsBig [big]`), at
   every list of further entry premises that the steps keep, when the bodies after the applications
   have theirs (`leaf`);
@@ -81,13 +81,13 @@ open CertiLean.EmitC.GeneratedMain
 
 /--
 `ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee paps
-contracts big owned borrowed room tagged code`: `code` is a `cases` on a local `discriminant` among
+contracts big owned borrowed tagged code`: `code` is a `cases` on a local `discriminant` among
 `tagged` (`member`), of object type in the context of `callee` (`discriminantObject`), at a runtime
 with the object-tag layer (`layer`), whose arms emit no join point (`armsJoins`) and are certified
 at the same lists (`objectCases`), or a nonpersistent increment `inc x n c false` by
 `n ≤ LEAN_RC_INC_MAX` of a local `x` among `owned` or `borrowed` (`source`), at a runtime with the
-reference-count layer, in front of a code certified at `List.replicate n x ++ owned` and room 0
-(`increment`, at room 0), or a decrement `dec x 1 c false none` of an owned local
+reference-count layer, in front of a code certified at `List.replicate n x ++ owned`
+(`increment`), or a decrement `dec x 1 c false none` of an owned local
 `x` (`member`), at a runtime with the reference-count layer, in front of a code certified at
 `owned.erase x`, no borrowed local and the locals `kept` of `tagged` (`keptTagged`) that are owned
 other than `x` (`keptOwned`) (`decrementOwned`), or a field projection `let y := x.i` of an owned or
@@ -97,9 +97,8 @@ header, in front of a code certified at `y :: borrowed` (`projection`), or a clo
 `let z := f y₁ … yₙ` with the fields of `ClosureOwnedBodyReady.natArithApply` for its application,
 whose non-erased arguments are a permutation `order` of the owned locals `consumed` and `big`
 (`order_perm`, `arguments_eq`), `owned` a permutation of `f :: consumed ++ rest`, for primitives
-whose closure applications keep the worklists beside big numbers (`ApplicationsKeepReadyBig`) and
-the room (`ApplicationsKeepRoom`), in front of a code certified by
-`ClosureOwnedBodyReady … (z :: rest) [] room` at the Nat call map `contracts` (`applyBig`), or a
+whose closure applications keep the worklists beside big numbers (`ApplicationsKeepReadyBig`), in
+front of a code certified by `ClosureOwnedBodyReady … (z :: rest) []` at the Nat call map `contracts` (`applyBig`), or a
 decrement `dec x 1 c false (some n)` with the field count `n < 2 ^ 32` (`fit`) at the lists of
 `decrementOwned` (`decrementOwnedKnown`).
 -/
@@ -122,12 +121,12 @@ inductive ClosureBigCasesReadyOn
     (functions : Name → Option Clight.Function)
     (callee : GeneratedCallee program runtime) (paps : List Name)
     (contracts : Name → Option Clight.Function) (big : FVarId) :
-    List FVarId → List FVarId → Nat → List FVarId → Code .impure →
+    List FVarId → List FVarId → List FVarId → Code .impure →
       optParam ((Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop)
         (fun _ _ _ _ => True) → Prop where
   | objectCases
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
-      {owned borrowed : List FVarId} {room : Nat} {tagged : List FVarId}
+      {owned borrowed : List FVarId} {tagged : List FVarId}
       {discriminant : FVarId} {typeName : Name}
       {resultType : Expr}
       {alternatives : List (Alt .impure)}
@@ -141,9 +140,9 @@ inductive ClosureBigCasesReadyOn
       (armsReady :
         ∀ alternative ∈ alternatives,
           ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions
-            callee paps contracts big owned borrowed room tagged alternative.getCode after) :
+            callee paps contracts big owned borrowed tagged alternative.getCode after) :
       ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps contracts big owned borrowed room tagged
+        paps contracts big owned borrowed tagged
         (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) after
   | increment
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -156,14 +155,14 @@ inductive ClosureBigCasesReadyOn
       (source : objectId ∈ owned ∨ objectId ∈ borrowed)
       (nextReady :
         ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps contracts big (List.replicate count objectId ++ owned) borrowed 0 tagged
+          callee paps contracts big (List.replicate count objectId ++ owned) borrowed tagged
           next after) :
       ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps contracts big owned borrowed 0 tagged
+        paps contracts big owned borrowed tagged
         (.inc objectId count check false next) after
   | decrementOwned
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
-      {owned borrowed : List FVarId} {room : Nat} {tagged kept : List FVarId}
+      {owned borrowed : List FVarId} {tagged kept : List FVarId}
       {objectId : FVarId} {check : Bool} {next : Code .impure}
       (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
       (header :
@@ -175,12 +174,12 @@ inductive ClosureBigCasesReadyOn
       (keptOwned : ∀ x ∈ kept, x ∈ owned.erase objectId)
       (nextReady :
         ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps contracts big (owned.erase objectId) [] room kept next after) :
+          callee paps contracts big (owned.erase objectId) [] kept next after) :
       ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps contracts big owned borrowed room tagged (.dec objectId 1 check false none next) after
+        paps contracts big owned borrowed tagged (.dec objectId 1 check false none next) after
   | projection
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
-      {owned borrowed : List FVarId} {room : Nat} {tagged : List FVarId}
+      {owned borrowed : List FVarId} {tagged : List FVarId}
       {declaration : LetDecl .impure} {next : Code .impure} {index : Nat} {objectId : FVarId}
       (projectionIds_eq :
         projectionIds = Program.GeneratedMainInlineHeader.identifiers.projection)
@@ -195,12 +194,12 @@ inductive ClosureBigCasesReadyOn
       (bigFresh : big.name ≠ declaration.fvarId.name)
       (nextReady :
         ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps contracts big owned (declaration.fvarId :: borrowed) room tagged next after) :
+          callee paps contracts big owned (declaration.fvarId :: borrowed) tagged next after) :
       ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps contracts big owned borrowed room tagged (.let declaration next) after
+        paps contracts big owned borrowed tagged (.let declaration next) after
   | applyBig
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
-      {owned borrowed : List FVarId} {room : Nat} {tagged : List FVarId}
+      {owned borrowed : List FVarId} {tagged : List FVarId}
       {application : LetDecl .impure} {next : Code .impure}
       {closure : FVarId}
       {arguments : Array (Arg .impure)}
@@ -226,15 +225,14 @@ inductive ClosureBigCasesReadyOn
       (perm : owned.Perm (closure :: consumed ++ rest))
       (fresh : ∀ other ∈ rest, other.name ≠ application.fvarId.name)
       (keeps : CertiLean.Runtime.ApplicationsKeepReadyBig primitives.applyClosure)
-      (rooms : ApplicationsKeepRoom room primitives.applyClosure)
       (nextReady :
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-          callee paps (application.fvarId :: rest) [] room next after contracts) :
+          callee paps (application.fvarId :: rest) [] next after contracts) :
       ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps contracts big owned borrowed room tagged (.let application next) after
+        paps contracts big owned borrowed tagged (.let application next) after
   | decrementOwnedKnown
       {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
-      {owned borrowed : List FVarId} {room : Nat} {tagged kept : List FVarId}
+      {owned borrowed : List FVarId} {tagged kept : List FVarId}
       {objectId : FVarId} {check : Bool} {objects : Nat} {next : Code .impure}
       (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
       (header :
@@ -247,9 +245,9 @@ inductive ClosureBigCasesReadyOn
       (keptOwned : ∀ x ∈ kept, x ∈ owned.erase objectId)
       (nextReady :
         ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions
-          callee paps contracts big (owned.erase objectId) [] room kept next after) :
+          callee paps contracts big (owned.erase objectId) [] kept next after) :
       ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps contracts big owned borrowed room tagged
+        paps contracts big owned borrowed tagged
         (.dec objectId 1 check false (some objects) next) after
 
 /-- A constructor value stays one across a `Nat` call that either keeps the state or allocates one
@@ -303,11 +301,11 @@ that consume it, at further entry premises.**
 For every call relation `R` and closure primitive whose results are objects (`resultsObjects`), at
 the entry locals `targetLocals` of `callee.lowered.function` (`allocated`, so no local shadows
 `lean_obj_tag`), every code certified by `ClosureBigCasesReadyOn … paps contracts big owned borrowed
-room tagged` whose returns have the representation of `returnType` has a
+tagged` whose returns have the representation of `returnType` has a
 `ClosureCountedRecursiveWith` simulation over the primitives with calls `R` at the result relation
 `relation` of the call continuation framed at `returnType`, at `code`, headroom 0, the further
 entry premises `extra` and the fact that `owned` and `borrowed` are `OwnedLocalsReady` at
-`closures := true`, the counts have room for `room`, every local of `tagged` holds a constructor
+`closures := true`, the counts are in their range, every local of `tagged` holds a constructor
 value (`ObjectTagDiscriminant`) and `big` reads big numbers only (`State.DropsBig [big]`), when the
 closure applications of the certificate keep the members of `extra` (`applicationsWith`), every
 member of `extra` survives target-only activity that preserves every existing block (`preserves`),
@@ -328,19 +326,19 @@ entry premises also survive erasures and frees (`erases`, `frees`); for a field 
 `ClosureCountedRecursiveWith.projectionLet` (`OwnedLocalsReady.projection`, `CountsFit.write`,
 `ObjectTagDiscriminant.of_heap_eq`, `State.DropsBig.write` at a name other than `big`); for a
 closure application `ClosureCountedRecursiveWith.closureApplicationLet`, whose application keeps
-the owned locals ready beside the big numbers read by `big` (`OwnedLocalsReady.applyClosure_big`)
-and the room (`ApplicationsKeepRoom`), in front of `leaf`.
+the owned locals ready beside the big numbers read by `big` (`OwnedLocalsReady.applyClosure_big`),
+in front of `leaf`, whose counts the C relation gives back (`CountsFit.of_countsReady`).
 -/
 theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
     {callee : GeneratedCallee program runtime}
     (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
     {paps : List Name} {contracts : Name → Option Clight.Function} {big : FVarId}
-    {owned borrowed : List FVarId} {room : Nat} {tagged : List FVarId}
+    {owned borrowed : List FVarId} {tagged : List FVarId}
     {body : Code .impure}
     {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
     (ready :
       ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps contracts big owned borrowed room tagged body after)
+        paps contracts big owned borrowed tagged body after)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
     {functionContinuation executionContinuation :
@@ -370,10 +368,10 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
     (erases : ∀ premise ∈ extra, KeepsErase premise)
     (frees : ∀ premise ∈ extra, KeepsFree premise)
     (leaf :
-      ∀ {owned borrowed : List FVarId} {room : Nat} {body : Code .impure}
+      ∀ {owned borrowed : List FVarId} {body : Code .impure}
         {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)},
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-            callee paps owned borrowed room body after contracts →
+            callee paps owned borrowed body after contracts →
           ReturnTypeReadiness.CodeReady callee.directContext returnType body →
           ClosureCountedRecursiveWith program runtime { primitives with call := R }
             projectionIds callee.directContext callee.lowered functionContinuation
@@ -384,7 +382,7 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
             code 0
             (fun source =>
               CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-                CountsFit room source)
+                CountsFit 0 source)
             extra body) :
     ClosureCountedRecursiveWith program runtime { primitives with call := R } projectionIds
       callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
@@ -394,7 +392,7 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
       code 0
       (fun source =>
         (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-            CountsFit room source) ∧
+            CountsFit 0 source) ∧
           (∀ x ∈ tagged, ∀ value, source.read x = some value →
             ObjectTagDiscriminant source value) ∧
           source.DropsBig [big])
@@ -459,7 +457,7 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
             exact ObjectTagDiscriminant.increment step (holds.2.1 x member value valueRead))
           increments
           (nextRecursive returnsReady.increment_next leaf)
-  | @decrementOwned _ owned borrowed room tagged kept objectId check next decrementRefinement
+  | @decrementOwned _ owned borrowed tagged kept objectId check next decrementRefinement
       header includes member keptTagged keptOwned _ nextRecursive =>
       exact
         ClosureCountedRecursiveWith.decCall (certified := certified)
@@ -468,13 +466,13 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
           callee.functionNames
           (fact := fun source =>
             (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-                CountsFit room source) ∧
+                CountsFit 0 source) ∧
               (∀ x ∈ tagged, ∀ value, source.read x = some value →
                 ObjectTagDiscriminant source value) ∧
               source.DropsBig [big])
           (nextFact := fun source =>
             (CertiLean.Runtime.OwnedLocalsReady (owned.erase objectId) [] source true ∧
-                CountsFit room source) ∧
+                CountsFit 0 source) ∧
               (∀ x ∈ kept, ∀ value, source.read x = some value →
                 ObjectTagDiscriminant source value) ∧
               source.DropsBig [big])
@@ -493,7 +491,7 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
             | genericHeap _ release => exact heading.release read release)
           decrements releases preserves
           (nextRecursive returnsReady.decrement_next leaf)
-  | @projection _ owned borrowed room tagged declaration next index objectId
+  | @projection _ owned borrowed tagged declaration next index objectId
       projectionIds_eq certificate composites_eq valueShape objectType projected fresh outside
       bigFresh _ nextRecursive =>
       subst projectionIds_eq
@@ -512,9 +510,9 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
               obtain rfl := List.mem_singleton.mp member
               exact absurd same bigFresh)
           letAssigns (nextRecursive returnsReady.letDecl_next leaf)
-  | @applyBig _ owned borrowed room tagged application next closure arguments arity consumed
+  | @applyBig _ owned borrowed tagged application next closure arguments arity consumed
       rest order header value_eq size_eq objectType bounded argumentTypes erasedBox order_perm
-      arguments_eq perm fresh keeps rooms nextReady =>
+      arguments_eq perm fresh keeps nextReady =>
       intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
         allocation targetMemory sourceState located
       have functionAllocation := located.entry.invariant.localEntry.functionAllocation
@@ -537,13 +535,12 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
           argumentsSetup bounded argumentTypes applicationsWith resultsObjects
           (fact := fun source =>
             (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-                CountsFit room source) ∧
+                CountsFit 0 source) ∧
               (∀ x ∈ tagged, ∀ value, source.read x = some value →
                 ObjectTagDiscriminant source value) ∧
               source.DropsBig [big])
           (nextFact := fun source =>
-            CertiLean.Runtime.OwnedLocalsReady (application.fvarId :: rest) [] source true ∧
-              (CountsFit 0 source → CountsFit room source))
+            CertiLean.Runtime.OwnedLocalsReady (application.fvarId :: rest) [] source true)
           (fun {sourceState _ _} holds _ step => by
             rw [value_eq] at step
             obtain ⟨closureValue, values, read, evaluation, applied⟩ := step.closureApply_inv
@@ -554,10 +551,9 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
               rw [List.filterMap_append, List.append_assoc] at reads
               rw [List.append_assoc]
               exact reads.trans (List.Perm.append_left _ List.perm_append_comm)
-            refine ⟨CertiLean.Runtime.OwnedLocalsReady.applyClosure_big keeps holds.1.1 perm
+            refine CertiLean.Runtime.OwnedLocalsReady.applyClosure_big keeps holds.1.1 perm
                 read reads' erased ?_
-                applied (applicationsWith _ _ _ _ _ applied).1 fresh,
-              fun fits => (rooms applied holds.1.2 (fits.of_heap_eq rfl)).write _ _⟩
+                applied (applicationsWith _ _ _ _ _ applied).1 fresh
             intro value member address named
             obtain ⟨x, xMember, xRead⟩ := List.mem_filterMap.mp member
             exact holds.2.2 xMember (xRead.trans (congrArg some named)))
@@ -567,10 +563,9 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
               allocation targetMemory sourceState located counts holds
             exact
               leaf nextReady returnsReady.letDecl_next reservedValid rootAvoids rootBelow
-                localsUnreserved located counts
-                ⟨holds.1, holds.2 (CountsFit.of_countsReady counts)⟩)
+                localsUnreserved located counts ⟨holds, CountsFit.of_countsReady counts⟩)
           reservedValid rootAvoids rootBelow localsUnreserved located
-  | @decrementOwnedKnown _ owned borrowed room tagged kept objectId check objects next
+  | @decrementOwnedKnown _ owned borrowed tagged kept objectId check objects next
       decrementRefinement header includes fit member keptTagged keptOwned _ nextRecursive =>
       exact
         ClosureCountedRecursiveWith.decKnownCall (certified := certified)
@@ -579,13 +574,13 @@ theorem ClosureBigCasesReadyOn.closureCountedRecursiveWith
           directTarget callee.functionNames
           (fact := fun source =>
             (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-                CountsFit room source) ∧
+                CountsFit 0 source) ∧
               (∀ x ∈ tagged, ∀ value, source.read x = some value →
                 ObjectTagDiscriminant source value) ∧
               source.DropsBig [big])
           (nextFact := fun source =>
             (CertiLean.Runtime.OwnedLocalsReady (owned.erase objectId) [] source true ∧
-                CountsFit room source) ∧
+                CountsFit 0 source) ∧
               (∀ x ∈ kept, ∀ value, source.read x = some value →
                 ObjectTagDiscriminant source value) ∧
               source.DropsBig [big])
@@ -617,9 +612,9 @@ For every call relation `R` and closure primitive whose results are objects (`re
 tail call) whose source call either keeps the state or allocates one big number (`grows`), runs at
 the Nat call map `contracts` (`runs`, `natCalls`) and whose calls of `R` are closed calls of `P`
 (`calledClosed`), followed by a code certified by `ClosureBigCasesReadyOn … contracts
-declaration.fvarId owned borrowed room tagged`, has a `ClosureCountedRecursiveWith` simulation at
+declaration.fvarId owned borrowed tagged`, has a `ClosureCountedRecursiveWith` simulation at
 the further entry premises `extra` and the fact that `owned` and `borrowed` are `OwnedLocalsReady`
-at `closures := true`, the counts have room for `room` and every local of `tagged` holds a
+at `closures := true`, the counts are in their range and every local of `tagged` holds a
 constructor value, when `declaration` names no local of `owned`, `borrowed` or `tagged` and the
 steps keep the members of `extra` as in `ClosureBigCasesReadyOn.closureCountedRecursiveWith`, whose
 result gives the code after the `let` at the fact that adds `State.DropsBig [declaration.fvarId]`
@@ -629,7 +624,7 @@ theorem ClosureBigCasesReadyOn.natLetRecursiveWith
     {callee : GeneratedCallee program runtime}
     (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
     {paps : List Name} {contracts : Name → Option Clight.Function}
-    {owned borrowed : List FVarId} {room : Nat} {tagged : List FVarId}
+    {owned borrowed : List FVarId} {tagged : List FVarId}
     {declaration : LetDecl .impure} {next : Code .impure}
     {targets : Name → Option Clight.Function}
     {after : (Name → Value) → BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -683,7 +678,7 @@ theorem ClosureBigCasesReadyOn.natLetRecursiveWith
         ∀ {sourceState evaluatedState : Runtime.State} {values : List Runtime.Value}
           {result : Runtime.Value},
           CertiLean.Runtime.OwnedLocalsReady owned borrowed sourceState true →
-          CountsFit room sourceState →
+          CountsFit 0 sourceState →
           SourceStateTyped callee.directContext sourceState →
           EvalArgs (Runtime.model primitives) sourceState call.arguments.toList values →
           Source.closedCall (rt := Runtime.model primitives) P primitives.call
@@ -703,10 +698,9 @@ theorem ClosureBigCasesReadyOn.natLetRecursiveWith
     (freshOwned : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
     (freshBorrowed : ∀ other ∈ borrowed, other.name ≠ declaration.fvarId.name)
     (freshTagged : ∀ other ∈ tagged, other.name ≠ declaration.fvarId.name)
-    (roomFits : 1 + room < 2 ^ 31)
     (nextReady :
       ClosureBigCasesReadyOn certified program runtime projectionIds P primitives functions callee
-        paps contracts declaration.fvarId owned borrowed room tagged next after)
+        paps contracts declaration.fvarId owned borrowed tagged next after)
     {returnType : Expr}
     (returnsReady :
       ReturnTypeReadiness.CodeReady callee.directContext returnType (.let declaration next))
@@ -740,10 +734,10 @@ theorem ClosureBigCasesReadyOn.natLetRecursiveWith
       CallsRefineAt (WithCounts 0 (ClosureHeapAnd code extra)) program runtime projectionIds P
         contracts primitives.call)
     (leaf :
-      ∀ {owned borrowed : List FVarId} {room : Nat} {body : Code .impure}
+      ∀ {owned borrowed : List FVarId} {body : Code .impure}
         {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)},
         ClosureOwnedBodyReady certified program runtime projectionIds P primitives functions
-            callee paps owned borrowed room body after contracts →
+            callee paps owned borrowed body after contracts →
           ReturnTypeReadiness.CodeReady callee.directContext returnType body →
           ClosureCountedRecursiveWith program runtime { primitives with call := R }
             projectionIds callee.directContext callee.lowered functionContinuation
@@ -754,7 +748,7 @@ theorem ClosureBigCasesReadyOn.natLetRecursiveWith
             code 0
             (fun source =>
               CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-                CountsFit room source)
+                CountsFit 0 source)
             extra body) :
     ClosureCountedRecursiveWith program runtime { primitives with call := R } projectionIds
       callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
@@ -764,7 +758,7 @@ theorem ClosureBigCasesReadyOn.natLetRecursiveWith
       code 0
       (fun source =>
         (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-            CountsFit room source) ∧
+            CountsFit 0 source) ∧
           ∀ x ∈ tagged, ∀ value, source.read x = some value →
             ObjectTagDiscriminant source value)
       extra (.let declaration next) := by
@@ -773,12 +767,12 @@ theorem ClosureBigCasesReadyOn.natLetRecursiveWith
       (primitives := { primitives with call := R }) (headroom := 0) (nextHeadroom := 0)
       (fact := fun source =>
         (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-            CountsFit room source) ∧
+            CountsFit 0 source) ∧
           ∀ x ∈ tagged, ∀ value, source.read x = some value →
             ObjectTagDiscriminant source value)
       (nextFact := fun source =>
         (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-            CountsFit room source) ∧
+            CountsFit 0 source) ∧
           (∀ x ∈ tagged, ∀ value, source.read x = some value →
             ObjectTagDiscriminant source value) ∧
           source.DropsBig [declaration.fvarId])
@@ -798,7 +792,7 @@ theorem ClosureBigCasesReadyOn.natLetRecursiveWith
             (extra := extra)
             (fact := fun source =>
               (CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧
-                  CountsFit room source) ∧
+                  CountsFit 0 source) ∧
                 (∀ x ∈ tagged, ∀ value, source.read x = some value →
                   ObjectTagDiscriminant source value) ∧
                 source.DropsBig [declaration.fvarId])).mp
@@ -842,7 +836,7 @@ theorem ClosureBigCasesReadyOn.natLetRecursiveWith
     obtain ⟨_, _, called⟩ := CertiLean.Source.evalLet_fap_inv evaluation
     have grown := grows (calledClosed called)
     obtain ⟨facts, bigAt⟩ :=
-      CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocalsReady.natLetFact holds.1 roomFits
+      CertiLean.CompCert.V318.Concrete.Runtime.OwnedLocalsReady.natLetFact holds.1 (by decide)
         grown freshOwned freshBorrowed
     refine ⟨facts, fun x member tagValue read => ?_, fun objectId member address read => ?_⟩
     · rw [CertiLean.Runtime.State.read_write_of_name_ne _ _ _ _ (freshTagged x member)]

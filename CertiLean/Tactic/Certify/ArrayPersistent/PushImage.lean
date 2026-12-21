@@ -34,6 +34,14 @@ theorem wordOfPersistent (relation : AllocationStateRelation ids reserved w s m)
     exact IsScalarRuntimeLayer.taggedWord_odd _
   | _ => cases object
 
+/-- The walk stores only count words, so every load from byte 4 of a block is unchanged. -/
+theorem walkKeepsAbove {program : Clight.ProgramInput} (effect : MarkPersistentMemory program m n)
+    (b : Block) (chunk : Clight.MemoryChunk) {offset : Int} (above : 4 ≤ offset) :
+    n.load chunk b offset = m.load chunk b offset := by
+  induction effect with
+  | done => rfl
+  | mark _ store _ ih => rw [ih]; exact Memory.State.load_store_count store _ _ above
+
 /-- Count stores leave the array header fields and occupied slots intact. -/
 private theorem acrossWalk {program : Clight.ProgramInput} {b : Block}
     {count : CertiLean.Runtime.RefCount} {size : Nat} {xs : List Value}
@@ -43,7 +51,7 @@ private theorem acrossWalk {program : Clight.ProgramInput} {b : Block}
   | done => exact array.count (fun _ _ _ => rfl) (fun _ _ => rfl) (fun h => nomatch h)
   | mark _ store _ ih =>
     apply ih (count := .uncounted)
-    exact array.count (fun _ _ h => Contract.load_store_count store _ _ h)
+    exact array.count (fun _ _ h => Memory.State.load_store_count store _ _ h)
       (fun _ _ => Memory.State.validAccess_store store _ _ _ _) (fun h => nomatch h)
 
 /-- Publication only writes reserved globals and count words. Thus the new image can be

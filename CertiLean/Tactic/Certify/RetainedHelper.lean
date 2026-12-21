@@ -6,6 +6,25 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.CallRoute
 
+/-!
+# `Computes` theorems of the other roots of a joint recording
+
+`RetainedHelper.add` extends the certificate of the primary root `primary` of a joint recording
+with `Computes` theorems for its other explicit roots `roots`.
+
+* It checks that the `record`, `valid`, `input` and `program` constants of the primary namespace
+  belong to this recording, at the `Config.lp64` or `Config.lp64InlineClosure` header. Otherwise it
+  throws an error.
+* Each distinct root must be a unique row of the recording. Roots that the primary function
+  reaches are then left out; each other root needs its explicit declaration, its checked member
+  input and a fresh theorem name. Otherwise it throws an error.
+* For each other root it derives the theorem by `Calls.computesTheoremAt`. The root's body may call
+  only header and external nodes, none of them a recorded definition, and needs a scalar signature
+  with a tagged result. The theorem is stated at the dispatcher when there are dispatcher nodes.
+* A root without such a derivation is skipped. The axioms of each added theorem must be in
+  `Axioms.defaultAllowed`.
+-/
+
 namespace CertiLean.Tactic.Certify.RetainedHelper
 
 open Lean Meta

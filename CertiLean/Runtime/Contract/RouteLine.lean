@@ -987,64 +987,6 @@ theorem boxedScalarLet_at
               edge.execution.targetExecution.assignment.assignResult)
             nextExecution
 
-/-- `boxedScalarLet_at` at the entry premise `MpzTied ghost entry` of a ghost with the frame law
-(`MpzGhost.Framed.keeps`). -/
-theorem boxedScalarLet_mpzTied
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : CertiLean.Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {resultRelation :
-      ExecResult (CertiLean.Runtime.model primitives) →
-        ClightSemantics.State (clightModel program runtime) → Prop}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {returnType : Expr}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
-    {ghost : MpzGhost} (framed : ghost.Framed) {entry : BlockAllocation}
-    (environment :
-      ErasedLetProgramEnvironment certified program runtime functionDeclaration directContext
-        lowered.function)
-    (boxHeader :
-      Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (literalRefinement : CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    {declaration : LetDecl .impure}
-    {next : Code .impure}
-    {index : Nat}
-    (valueShape : Clight1.BoxedScalarValue index declaration.value)
-    (fit : index < 2 ^ 31)
-    (objectType : Direct.isObjectType declaration.type = true)
-    (nextRecursive :
-      LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) none program runtime
-        primitives projectionIds directContext lowered functionContinuation executionContinuation
-        targetLocals rootAllocation sourceJoins sourceResult resultRelation next [] none
-        [MpzTied ghost entry]) :
-    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) none program runtime
-      primitives projectionIds directContext lowered functionContinuation executionContinuation
-      targetLocals rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
-      [] none [MpzTied ghost entry] :=
-  boxedScalarLet_at (certified := certified) (framed.keeps projectionIds entry) environment
-    boxHeader literalRefinement valueShape fit objectType nextRecursive
-
 /-- A `LocatedRecursiveWith` at the one entry premise `premise` is one at every entry premise
 `other` that gives `premise` at the entries of the frame (`implies`): under the root premises of
 the frame (`RootFrame.Premises`), at a world that the root allocation extends and a memory that

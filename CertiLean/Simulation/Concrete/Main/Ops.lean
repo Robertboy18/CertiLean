@@ -24,7 +24,7 @@ concrete external-call interface. The layer uses the exact operation
 descriptors reconstructed from the pinned Lean header, together with the
 process-entry call `lean_setup_args` of generated `main` and the runtime
 initializer (`lean_initialize` or `lean_initialize_runtime_module`) and the
-imported module initializers that a Lean 4.35 module initializer calls, with
+imported module initializers that a Lean 4.37 module initializer calls, with
 the external `lean_io_result_is_error` its guards call. An
 imported initializer allocates its `IO.Result.ok ()` result; every other rule
 leaves CompCert-visible memory unchanged. Argument, initialization and
@@ -119,7 +119,7 @@ def resultIsErrorExternal (context : ToClight.Context) :
 
 /--
 The external function CompCert emits for the header declaration
-`void lean_mark_persistent(lean_object * o);` (`lean.h:790`), which a module initializer calls on
+`void lean_mark_persistent(lean_object * o);` (`lean.h:818`), which a module initializer calls on
 each closed object constant it stores.
 -/
 def markPersistentExternal (context : ToClight.Context) :
@@ -157,7 +157,7 @@ inductive Call
         [] memory base.emptyTrace .undefined memory
   /--
   An imported module initializer `lean_object * name(uint8_t builtin)` returns
-  `lean_io_result_mk_ok(lean_box(0))` (`lean.h:3190-3194`): a fresh object
+  `lean_io_result_mk_ok(lean_box(0))` (`lean.h:3320-3324`): a fresh object
   allocated as by `lean_alloc_ctor(0, 1, 0)` whose object field `0` (byte
   offset 8) holds `lean_box(0)`, the word `1`. The state of the imported
   module (its initialization flag, its persistent objects and the
@@ -206,7 +206,7 @@ inductive Call
         (.int Word32.zero) memory
   /--
   `lean_io_result_is_error(r)` returns `0` for an `IO.Result.ok`
-  (`lean.h:3176`: `lean_ptr_tag(r) == 1`).
+  (`lean.h:3306`: `lean_ptr_tag(r) == 1`).
   -/
   | resultIsError_ok
       {result memory payload}
@@ -216,7 +216,7 @@ inductive Call
         [result] memory base.emptyTrace (.int Word32.zero) memory
   /--
   `lean_io_result_is_error(r)` returns `1` for an `IO.Result.error`
-  (`lean.h:3176`).
+  (`lean.h:3306`).
   -/
   | resultIsError_error
       {result memory error}
@@ -412,12 +412,13 @@ end CertiLean.CompCert.V318.Concrete.Runtime.GeneratedMain
 ## Concrete generated-main result representations
 
 This module discharges the representation inputs of the generated-main
-runtime layer for the pinned Lean 4.35.0 LP64 object layout.
+runtime layer for the pinned Lean 4.37.0 LP64 object layout.
 
 An `IO.Result` is represented by a heap constructor. Its constructor tag is
-the eight-bit field at byte four of the object header, and object field zero
-is the pointer-sized slot at byte eight. A boxed `UInt32` is the exact odd
-64-bit word produced by `lean_box_uint32` on the pinned target.
+the eight-bit field `m_tag`, bits 24 to 31 of the 32-bit header word at byte
+four (byte seven of the object), and object field zero is the pointer-sized
+slot at byte eight. A boxed `UInt32` is the exact odd 64-bit word produced by
+`lean_box_uint32` on the pinned target.
 -/
 
 namespace CertiLean.EmitC.GeneratedMainRuntimeContract.IOResultView

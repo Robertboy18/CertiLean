@@ -13,7 +13,7 @@ import CertiLean.Tactic.Header.NatArithJoinReads
 /-!
 # The contract route of the join route with object `cases` and calls in the certification decision
 
-The block `joinCallsRefines` of `certifyRecordedCostingWith` (`Tactic.Certify.Verdict`) for a body
+The block `joinCallsRefines` of `certifyRecordedCostingWithRoots` (`Tactic.Certify.Verdict`) for a body
 of the join route with object `cases` on parameters and call `let`s: when the body calls functions
 without a header row and every one of them is an operation of the Nat arithmetic of `lean.h`
 whose function the lowered file defines or a comparison of the contract registry that the lowered

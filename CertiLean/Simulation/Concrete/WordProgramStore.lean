@@ -6,7 +6,11 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.WordProgram
 
-/-! Exact word-call stores and their memory effects. -/
+/-! # Stores of word-call results
+
+The Clight call of `lean_uint64_to_nat` on a word constant followed by the store of its result
+into an object local, with the memory effects of the store, for a small (tagged) result and for a
+large (allocated) one. -/
 
 namespace CertiLean.CompCert.V318.Concrete.WordProgramBoundary
 
@@ -17,17 +21,6 @@ variable {program : CheckedProgram}
 local notation "ctx" => LP64ClightContext.context
 local notation "objectType" => RuntimeHeaderClight.objectPointerType ctx
 local notation "wordName" => LP64ClightContext.sourceIdentifier "lean_uint64_to_nat"
-
-theorem objectDestination {direct : Direct.Context} {state : ToClight.State} {decl : LetDecl .impure}
-    (destination : LetLocal direct ctx state decl) (object : decl.type = ImpureType.object) :
-    ToClight.localExpr destination.generatedLocal.binding = .variable destination.generatedLocal.binding.identifier objectType := by
-  have surfaceType := destination.typeEmission
-  rw [object] at surfaceType
-  have surfaceEq : destination.destinationSurfaceType = .leanObjectPointer := (Except.ok.inj surfaceType).symm
-  have bindingType : destination.generatedLocal.binding.type = objectType := Except.ok.inj
-    (destination.generatedLocal.typeTranslation.symm.trans ((congrArg (ToClight.ofType ctx) surfaceEq).trans
-      (RuntimeHeaderClight.ofType_leanObjectPointer ctx)))
-  rw [ToClight.localExpr, destination.generatedLocal.kind, bindingType]
 
 theorem storeObjectResult {program : CheckedProgram} {runtime : Runtime.Interface}
     {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)} {memory afterCall : Memory.State}
@@ -45,6 +38,11 @@ theorem storeObjectResult {program : CheckedProgram} {runtime : Runtime.Interfac
   · rw [Memory.State.load_store_same store, Memory.decode_encode_of_canonical (type := objectType) rfl canonical]
   · exact fun other old different => (preserved.agrees other old).trans (Memory.State.store_agreesAt_of_ne different store)
 
+/-- The memory effect of a call that returns the tagged word of `value`, followed by its store
+into `destination`: the call from `memory` to `afterCall` preserves existing blocks, and the
+store from `afterCall` to `stored` writes and reads back the tagged word at offset 0, keeps the
+frontier, leaves the other blocks of `memory` unchanged, and keeps the local allocation
+invariant. -/
 structure SmallWordStoreEffect (program : CheckedProgram) (locals : ClightSemantics.LocalEnvironmentData Block)
     (memory : Memory.State) (destination : Block) (value : Nat) (afterCall stored : Memory.State) : Prop where
   preserved : memory.PreservesExistingBlocks afterCall
@@ -121,6 +119,11 @@ theorem smallWordStore (boundary : WordProgramBoundary program) (runtime : Runti
   exact ⟨traces, afterCall, stored, run continuation, silent, effect⟩
 
 
+/-- The memory effect of a call that returns a pointer to the fresh block `returned`, followed by
+its store into `destination`: the call preserves existing blocks and allocates `returned` as its
+last block, at or above the old frontier; the store writes and reads back the pointer at offset 0,
+keeps the frontier, leaves the other blocks of `memory` unchanged, and keeps the local allocation
+invariant. -/
 structure WordStoreEffect (program : CheckedProgram) (locals : ClightSemantics.LocalEnvironmentData Block)
     (memory : Memory.State) (destination returned : Block) (afterCall stored : Memory.State) : Prop where
   preserved : memory.PreservesExistingBlocks afterCall
@@ -165,6 +168,11 @@ theorem largeWordStoreUniform (boundary : WordProgramBoundary program) (runtime 
     (returned.callReturn (some temporary) caller locals temps waiting)
     (by rw [typed]; exact .local lookup) (by rw [typed]; rfl) (by rw [typed]; exact assigned)
 
+/-- For `2 ^ 63 ≤ value < 2 ^ 64`, a program with a `WordProgramBoundary`, a runtime that includes
+`WordNatRuntimeLayer.Call`, and locals that satisfy the local allocation invariant in `memory` and
+have no local named `lean_uint64_to_nat`, the call of `lean_uint64_to_nat` on `value` and the store
+of its result into the object local `identifier` take 15 silent steps under `continuation`, with
+`WordStoreEffect` for the returned block. This is `largeWordStoreUniform` at one continuation. -/
 theorem largeWordStore (boundary : WordProgramBoundary program) (runtime : Runtime.Interface)
     (allocator : Runtime.Includes Runtime.WordNatRuntimeLayer.Call runtime)
     {value : Nat} (large : 2 ^ 63 ≤ value) (fits : value < UInt64.size) (caller : Clight.Function)

@@ -543,7 +543,7 @@ def isSmallInt : LeanScalar → Bool
 
 /-- The proposition `n < 2 ^ 63` (at the literal `9223372036854775808`) of a `Nat` `n`: the
 bound below which the scalar object `lean_box(n)` of `n` is the tagged word
-`Concrete.Runtime.taggedWord n` (`LEAN_MAX_SMALL_NAT`, lean.h:1615, on a 64-bit target). -/
+`Concrete.Runtime.taggedWord n` (`LEAN_MAX_SMALL_NAT`, lean.h:1688, on a 64-bit target). -/
 def smallNatBoundOf (n : Expr) : Expr :=
   mkApp4 (mkConst ``LT.lt [0]) (mkConst ``Nat) (mkConst ``instLTNat) n (mkNatLit (2 ^ 63))
 
@@ -749,7 +749,7 @@ of a readback equation, by type and width and not per function: `ite_self`; for 
 `UInt16`, `UInt32`, `UInt64` and `USize`, its identities `x ||| 0 = x`, `0 ||| x = x`,
 `x &&& 0 = 0`, `0 &&& x = 0`, `x ^^^ 0 = x`, `0 ^^^ x = x`, `x ^^^ x = 0`, `x &&& x = x`,
 `x ||| x = x`, `x + 0 = x`, `0 + x = x`, `x * 0 = 0`, `0 * x = 0`, `x - 0 = x`, `x - x = 0`,
-`x * 1 = x`, `1 * x = x`, `¬ x < x`, `¬ x < 0` and `x ≤ x`, and the identities that Lean 4.36's
+`x * 1 = x`, `1 * x = x`, `¬ x < x`, `¬ x < 0` and `x ≤ x`, and the identities that Lean 4.37's
 constant folder adds (`Lean.Compiler.LCNF.Simp.ConstantFold`): `0 / x = 0`, `x / 1 = x`,
 `x % 0 = x`, `0 % x = 0`, `x % 1 = 0`, `x % x = 0`, `x <<< 0 = x`, `0 <<< x = 0`, `x >>> 0 = x`,
 `0 >>> x = 0`, `-1 &&& x = x`, `x &&& -1 = x`, `-1 ||| x = -1` and `x ||| -1 = -1`, the last four

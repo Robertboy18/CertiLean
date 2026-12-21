@@ -32,6 +32,8 @@ open CertiLean.CompCert.V318
 
 open CertiLean.EmitC
 
+/-- Under the laws, dereferencing offset zero of any block at the Clight type of an internal function `function`
+gives the pointer to offset zero of that block (`fundefDereference` at `.internal function`). -/
 theorem ProgramGlobalEnvironmentLaws.functionDereference
     {model : ClightSemantics.Model}
     {program : Clight.ProgramInput}
@@ -46,6 +48,10 @@ theorem ProgramGlobalEnvironmentLaws.functionDereference
   simpa [ClightSemantics.fundefType] using
     laws.fundefDereference (.internal function) block
 
+/-- The global environment of `program` that the laws give when its definition names are duplicate-free. For any
+local environment that does not bind the identifier, an internal function definition of `program` resolves at its
+Clight type through `internalDefinitionResolution`, and any function definition resolves through
+`resolveFunctionMember`. -/
 def ProgramGlobalEnvironmentLaws.toProgramGlobalEnvironment
     {model : ClightSemantics.Model}
     {program : Clight.ProgramInput}
@@ -241,6 +247,8 @@ def Certificate.surfaceUnit
     certificate.clight.source.envelope.functionSection.unit
     context.target.charSignedness
 
+/-- There is a Clight certificate `Clight.Certificate` for `output` and an order of its lowered string globals for
+which `Program.assemble context header` of the lowered unit, with entry `main`, returns a program. -/
 def HasAssembledProgram
     (moduleName : Name)
     (declarationNames : Array Name)
@@ -258,6 +266,7 @@ def HasAssembledProgram
         Program.assemble context header certified.lowered strings main =
           .ok program
 
+/-- The definition names of the certified program are duplicate-free (`Program.assemble_definitionNamesNodup`). -/
 theorem Certificate.definitionNamesNodup
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -275,6 +284,7 @@ theorem Certificate.definitionNamesNodup
     context header certificate.clight.lowered certificate.strings
       main certificate.program certificate.assemble_eq
 
+/-- The `main` of the certified program is the supplied `main`. -/
 theorem Certificate.programMain_eq
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -1115,6 +1125,7 @@ noncomputable def Certificate.emittedFunctionResolution
     (certificate.emittedFunctionRegistryResolution laws declarationMember
       emitted).toAssembledFunctionResolution
 
+/-- A certificate proves `HasAssembledProgram` for the same inputs. -/
 theorem Certificate.sound
     {moduleName : Name}
     {declarationNames : Array Name}

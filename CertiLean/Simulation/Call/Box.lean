@@ -688,27 +688,4 @@ structure ResolvedBoxTarget
   calledFunction_eq :
     target.calledFunction = boxFundef type header
 
-/-- Complete-program resolution of one selected unboxing helper. -/
-structure ResolvedUnboxTarget
-    (model : ClightSemantics.Model)
-    (locals : ClightSemantics.LocalEnvironment model)
-    (temps : ClightSemantics.TempEnvironment model)
-    (memory : model.Memory)
-    (clightContext : ToClight.Context)
-    {runtimeHeader : Program.HeaderBoundary}
-    (type : ScalarBoxingType)
-    (header :
-      ScalarBoxingHeaderClight.UnboxHeaderBoundaryCertificate
-        clightContext runtimeHeader type) : Type where
-  target :
-    GeneratedMainSimulation.ResolvedGlobalCallTarget model locals temps
-      memory (unboxIdentifier header)
-      (ScalarBoxingHeaderClight.unboxParameters clightContext type)
-      (ScalarBoxingHeaderClight.unboxResult clightContext type)
-      Clight.defaultCallingConvention
-  calledFunction_eq :
-    target.calledFunction =
-      RuntimeHeaderClight.externalFundef clightContext
-        (ScalarBoxingHeaderClight.unboxSpec clightContext type)
-
 end CertiLean.EmitC.ScalarBoxingExecution

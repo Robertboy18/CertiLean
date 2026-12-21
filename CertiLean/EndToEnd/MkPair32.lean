@@ -18,7 +18,7 @@ import CertiLean.Simulation.Concrete.Root.Section
 # End to end: a constructor with a scalar field
 
 `mkPair32 : Nat → Nat → UInt32 → Pair32` is `fun x y z => ⟨x, y, z⟩`. Lean
-4.35 compiles it to the impure LCNF body
+4.37 compiles it to the impure LCNF body
 `let _x.4 := ctor_0.0.4[Pair32.mk] x.1 y.2; sset _x.4[2, 0] := z.3; return _x.4`,
 and Lean's C emitter turns the one-declaration call
 `emitCForDecls Source #[mkPair32]` into the C file `output`, whose function
@@ -133,6 +133,10 @@ certilean_certificate parameterLowering
 
 certilean_certificate startState
 
+/--
+After the parameters are lowered, the local bindings are those of `z`, `y` and
+`x`, most recent first.
+-/
 theorem startState_locals :
     startState.locals = [zBinding, yBinding, xBinding] := by
   kernel_rfl
@@ -159,14 +163,17 @@ certilean_certificate lowered_parameters
 certilean_certificate lowered_variables
     (variables := [(LP64ClightContext.sourceIdentifier resultName, objectType)])
 
+/-- The emitter context gives `x` the `lean_object *` local `v_x_1_`. -/
 theorem directContext_localX :
     directContext.local (uniqFVarId 1) = .ok (.local "v_x_1_" (.pointer .leanObject)) := by
   kernel_rfl
 
+/-- The emitter context gives `y` the `lean_object *` local `yName`. -/
 theorem directContext_localY :
     directContext.local (uniqFVarId 2) = .ok (.local yName (.pointer .leanObject)) := by
   kernel_rfl
 
+/-- The emitter context gives `z` the `uint32_t` local `zName`. -/
 theorem directContext_localZ :
     directContext.local (uniqFVarId 3) = .ok (.local zName .uint32) := by
   kernel_rfl
@@ -183,8 +190,9 @@ certilean_certificate localType (name := directContext_localTypeZ)
 /-! ## The function entry -/
 
 /--
-After `function_entry1`, the local block of each parameter holds its
-argument.
+After `function_entry1` on `xValue`, `yValue` and `.int z`, with `xValue` and
+`yValue` canonical for `objectType`, the local block of each parameter holds
+its argument.
 -/
 theorem entry_parameters
     {runtime : Concrete.Runtime.Interface}
@@ -275,16 +283,19 @@ def entryState (a b : Nat) (z : UInt32) : CertiLean.Runtime.State :=
   ((CertiLean.Runtime.State.empty.write (uniqFVarId 1) (.tagged a)).write (uniqFVarId 2)
     (.tagged b)).write (uniqFVarId 3) (.scalar (.uint32 z))
 
+/-- The entry state binds `x` to the tagged `a`. -/
 theorem entryState_read_x {a b : Nat} {z : UInt32} :
     (entryState a b z).read (uniqFVarId 1) = some (.tagged a) := by
   simp [entryState, CertiLean.Runtime.State.write,
     CertiLean.Runtime.State.read]
 
+/-- The entry state binds `y` to the tagged `b`. -/
 theorem entryState_read_y {a b : Nat} {z : UInt32} :
     (entryState a b z).read (uniqFVarId 2) = some (.tagged b) := by
   simp [entryState, CertiLean.Runtime.State.write,
     CertiLean.Runtime.State.read]
 
+/-- The entry state binds `z` to the scalar `z`. -/
 theorem entryState_read_z {a b : Nat} {z : UInt32} :
     (entryState a b z).read (uniqFVarId 3) = some (.scalar (.uint32 z)) := by
   simp [entryState, CertiLean.Runtime.State.write,
@@ -323,27 +334,32 @@ theorem entryState_typed (a b : Nat) (z : UInt32) :
 
 /-! ## The root invariant at the function entry -/
 
+/-- At `_start`, looking up the C name `v_x_1_` among the lowered locals finds `xBinding`. -/
 theorem xLookup :
     ToClight.findLocal? "v_x_1_" startState.locals = some xBinding := by
   rw [startState_locals]
   simp [ToClight.findLocal?, xBinding, yBinding, zBinding, yName,
     zName]
 
+/-- At `_start`, looking up the C name `yName` among the lowered locals finds `yBinding`. -/
 theorem yLookup :
     ToClight.findLocal? yName startState.locals = some yBinding := by
   rw [startState_locals]
   simp [ToClight.findLocal?, yBinding, zBinding, yName, zName]
 
+/-- At `_start`, looking up the C name `zName` among the lowered locals finds `zBinding`. -/
 theorem zLookup :
     ToClight.findLocal? zName startState.locals = some zBinding := by
   rw [startState_locals]
   simp [ToClight.findLocal?, zBinding]
 
+/-- The Surface-C type `lean_object *` translates to the Clight type of `xBinding`. -/
 theorem objectTranslation :
     ToClight.ofType LP64ClightContext.context (.pointer .leanObject) =
       .ok xBinding.type := by
   kernel_rfl
 
+/-- The Surface-C type `uint32_t` translates to the Clight type of `zBinding`. -/
 theorem uint32Translation :
     ToClight.ofType LP64ClightContext.context .uint32 =
       .ok zBinding.type := by
@@ -748,6 +764,11 @@ def finalState (a b : Nat) (z : UInt32) : CertiLean.Runtime.State :=
   (allocatedState a b z).replaceObject 0
     ((allocatedObject a b).withScalarBytes 0 (zBytes z))
 
+/--
+After the constructor `let`, the source heap holds at address `0` the fresh
+`Pair32.mk` object `allocatedObject a b`: the tagged fields `a` and `b` and four zero
+scalar bytes.
+-/
 theorem allocatedState_heap (a b : Nat) (z : UInt32) :
     (allocatedState a b z).heap 0 = some (allocatedObject a b) := by
   simp [allocatedState, allocatedObject, entryState,

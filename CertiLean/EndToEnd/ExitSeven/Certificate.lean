@@ -132,6 +132,10 @@ context and the imported initializers `importedInitializers`.
 abbrev header : Program.HeaderBoundary :=
   configFacts.header
 
+/--
+`InlineRuntimeHeaderClight.build` succeeds on the LP64 context and `importedInitializers`,
+with the result `header`.
+-/
 theorem header_eq :
     InlineRuntimeHeaderClight.build clightContext importedInitializers =
       .ok header :=
@@ -165,6 +169,7 @@ certilean_certificate checked_input
 
 /-! ## The process entry point -/
 
+/-- The sections the emitter generates for the module have a process entry point. -/
 theorem entryPoint_isSome : evaluation.sections.entryPoint.isSome = true := by
   decide +kernel
 

@@ -14,8 +14,8 @@ import CertiLean.Simulation.Concrete.Layers.ClosureApplication
 `GeneratedRuntime base program ids` stacks the five data layers over the closure layer
 (`ClosureRuntimeLayer.extend base`). `GeneratedRuntime.externalsFunctional` covers the payloads of
 the data layers (`GeneratedRuntime.Payload`); this module adds the two calls of the closure layer,
-`lean_alloc_closure` (`lean.h:957`) and `lean_closure_set` (`lean.h:971`), the external calls that a
-partial application emits (`EmitC/Direct/Body.lean:64`):
+`lean_alloc_closure` (`lean.h:985`) and `lean_closure_set` (`lean.h:999`), the external calls that a
+partial application emits (`EmitC.Direct.emitPartialApplication`):
 
 * `ClosureRuntimeLayer.Call.functional`: two closure calls on the same external function,
   arguments and memory have the same trace, result and final memory (the allocation is the
@@ -256,7 +256,7 @@ theorem ClosureApplicationRuntimeLayer.FixedIncrements.functional {memory : Memo
       exact ih tail'
 
 /-- The fixed count of a callee is determined by its function type (`calleeFunctionType`). -/
-private theorem fixedCount_eq_of_calleeType {fixedCount fixedCount' applied : Nat}
+theorem fixedCount_eq_of_calleeType {fixedCount fixedCount' applied : Nat}
     {function : Clight.Function}
     (type : ClightSemantics.functionType function =
       ClosureApplicationRuntimeLayer.calleeFunctionType (fixedCount + applied))

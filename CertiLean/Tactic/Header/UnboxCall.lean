@@ -12,7 +12,7 @@ import CertiLean.Tactic.Header.Unbox
 /-!
 # The call of `lean_unbox` at either header
 
-A Clight1 body of `lean.h` that calls `lean_unbox` (`size_t lean_unbox(lean_object *)`, lean.h:350)
+A Clight1 body of `lean.h` that calls `lean_unbox` (`size_t lean_unbox(lean_object *)`, lean.h:368)
 calls the inline header's Clight1 body (`Clight1Header.unboxFunction`) in a program built with the
 inline closure, and the external of the contract header in a program of the contract route, whose
 call the contract `Contract.unboxEntry` admits. `UnboxCall` is either of the two at an identifier,

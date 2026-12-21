@@ -8,6 +8,14 @@ import CertiLean.EndToEnd.FramedByteRuns
 import CertiLean.EndToEnd.Refinement
 import CertiLean.Simulation.Concrete.SelfTail.Entry
 
+/-! # Refinement from the one-byte obligations
+
+`FramedByteRuns.refines` turns `FramedByteRuns program function parameter code contract payload`
+into the operational refinement claim `Refines program function [parameter] code contract`. The
+source result is a tagged natural on the empty heap, so it is related to the returned word with the
+entry block allocation (`BlockAllocation.entry`) of the initial memory.
+-/
+
 namespace CertiLean.EndToEnd
 
 open Lean.Compiler.LCNF CompCert.V318 Concrete Concrete.Runtime EmitC

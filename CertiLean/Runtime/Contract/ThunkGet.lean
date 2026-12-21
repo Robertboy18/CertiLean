@@ -8,10 +8,10 @@ import CertiLean.Runtime.Contract.ArrayGet
 /-!
 # The contract of `lean_thunk_get_own` on a forced thunk
 
-`Thunk.get` is `lean_thunk_get_own` (lean.h:1539-1543), a static inline function of `lean.h`
+`Thunk.get` is `lean_thunk_get_own` (lean.h:1604-1608), a static inline function of `lean.h`
 whose body the LP64 header does not hold, so a program that calls it through its prototype calls
-an external. It runs `lean_thunk_get` (lean.h:1532-1536), which returns the field `m_value` of the
-thunk object (`lean_thunk_object`, lean.h:246-250, at offset 8) when that word is not null and
+an external. It runs `lean_thunk_get` (lean.h:1597-1601), which returns the field `m_value` of the
+thunk object (`lean_thunk_object`, lean.h:264-268, at offset 8) when that word is not null and
 otherwise forces the thunk (`lean_thunk_get_core`), and then `lean_inc` on the result: the caller
 owns the result. This module states the calls on a forced thunk as a contract, in the style of
 `Contract.Entry`: on a pointer to a block whose `m_value` word is a tagged scalar word or a
@@ -34,7 +34,7 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 
-/-- The calls of `lean_object * lean_thunk_get_own(b_lean_obj_arg t)` (lean.h:1539) that the
+/-- The calls of `lean_object * lean_thunk_get_own(b_lean_obj_arg t)` (lean.h:1604) that the
 contract admits: `t` points to offset 0 of a block whose word at offset 8 (`m_value` of
 `lean_thunk_object`) is the result, and the final memory is that of `lean_inc` on it
 (`IncrementWord`, which admits a tagged scalar word or a pointer to offset 0 of a block, so never

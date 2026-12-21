@@ -59,7 +59,7 @@ theorem Ready.located {table : Table program} {code : Code .impure}
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (defined : functionAt program.input.definitions pushId = some (ArrayCall.callee .push))
     (includes : ContractLayer.IncludesOf [arrayPushCopyEntry] runtime ghost)
-    {a cap vs} {stored : Name → Option SourceValue} {value : Name → SourceValue}
+    {e : Entry} {a cap vs} {stored : Name → Option SourceValue} {value : Name → SourceValue}
     {reserved : Block → Prop} {rootMemory : Memory.State} {rootAllocation : BlockAllocation}
     {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {result : ExecResult (CertiLean.Runtime.model (primitives stored a cap vs))}
@@ -79,9 +79,9 @@ theorem Ready.located {table : Table program} {code : Code .impure}
       (primitives stored a cap vs) ids callee.directContext callee.lowered .stop .stop
       locals rootAllocation JoinEnv.empty result
       (RootFrame.resultRelation (some ⟨reserved, rootMemory, callee.declaration.type⟩)
-        (ResultRelationAt After program runtime (primitives stored a cap vs) ids
+        (ResultRelationAt (After e) program runtime (primitives stored a cap vs) ids
           ClightSemantics.Continuation.stop.callContinuation locals rootAllocation))
-      code [] none [Before a cap vs] := by
+      code [] none [Before e a cap vs] := by
   induction ready with
   | inc _ ih => exact LocatedRecursiveWith.persistentInc_entryPremise (ih returns.increment_next)
   | ground ok _ ih =>
@@ -106,7 +106,7 @@ theorem Ready.located {table : Table program} {code : Code .impure}
     obtain ⟨_, sym⟩ := Global.ofDefinitions_findSymbol_of_name_mem program.input.publicNames
       program.input.definitions _ target.initDefined
     exact LocatedRecursiveWith.onceReadLet_entryPremise (invariant := none)
-      (premise := Before a cap vs) (ids := target.ids) shape (typed _ member)
+      (premise := Before e a cap vs) (ids := target.ids) shape (typed _ member)
       (by rw [type]; exact target.surfaceEmission) target.slotLowering
       (by rw [type]; exact target.readName) other required mode refMode params
       target.onceResolution target.cellIdentifiers slot cell init notLocal namesNodup
@@ -129,7 +129,7 @@ theorem Ready.located {table : Table program} {code : Code .impure}
       rw [ident, defined] at h
       exact Option.some.inj h.symm
     refine LocatedRecursiveWith.presentCallLetAt_of_lowering (invariant := none)
-      (pre := Before a cap vs) (post := After)
+      (pre := Before e a cap vs) (post := After e)
       (fun _ _ _ _ _ relation _ _ ext _ frame tied =>
         Before.preserve tied relation.runtime ext frame rfl)
       (fun _ _ _ _ _ _ _ outcome _ _ tied =>

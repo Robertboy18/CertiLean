@@ -10,7 +10,7 @@ import Lean.Elab.Tactic.Location
 /-!
 # The supported impure types and their names by UTF-8 bytes
 
-`SupportedType` is the finite set of impure LCNF types that Lean 4.35's `Expr.toCType` accepts, and
+`SupportedType` is the finite set of impure LCNF types that Lean 4.37's `Expr.toCType` accepts, and
 `SupportedType.expr` the type of each (`ImpureType.float`, ..., `ImpureType.void`). Each of these types is a
 constant without universe levels whose name is one string under the anonymous name (`Float`, `Float32`, `UInt8`,
 `UInt16`, `UInt32`, `UInt64`, `USize`, `obj`, `tagged`, `tobj`, `lcErased` and `lcVoid`; `expr_eq`). A `match` of a

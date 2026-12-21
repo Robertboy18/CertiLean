@@ -16,10 +16,10 @@ sequential constructor runtime ABI to one `RuntimeModel.allocCtor` transition, a
 constructor is a let value bound with `RuntimeModel.write`.
 
 `JumpRuntimeRefinement` states the obligations of one join-parameter assignment whose
-source arguments were evaluated in the caller state. `JumpLocalMemoryBoundary` and
-`JumpRuntimeCallMemoryBoundary` give the CompCert separation obligations for sequential
-join assignments. `preserveFVarReadByDistinctAssignment` shows that an
-assignment preserves a captured local read when the generated C names differ, and
+source arguments were evaluated in the caller state. `JumpLocalMemoryBoundary` gives the
+CompCert separation obligations for sequential join assignments.
+`preserveFVarReadByDistinctAssignment` shows that an assignment preserves a captured
+local read when the generated C names differ, and
 `preserveLaterFVarRead` obtains that separation from whole-jump readiness.
 -/
 
@@ -241,44 +241,6 @@ structure JumpLocalMemoryBoundary
     clightContext.SourceIdentifiersInjective
   assignmentSeparation :
     ClightSemantics.AssignmentSeparation model
-  boxErasedPreservesDereference :
-    ∀ {external : Clight.ExternalFunction}
-      {zeroValue resultValue : model.Value}
-      {memory memory' : model.Memory}
-      {trace : model.Trace}
-      {readType : Clight.CType}
-      {readBlock : model.Block}
-      {readOffset : model.Offset}
-      {readBitfield : model.Bitfield}
-      {readValue : model.Value},
-      NamedExternal clightContext "lean_box" external →
-      model.externalCall external [zeroValue] memory
-          trace resultValue memory' →
-      model.dereference readType memory readBlock readOffset
-          readBitfield readValue →
-      model.dereference readType memory' readBlock readOffset
-          readBitfield readValue
-  boxErasedPreservesByValueLocalStores :
-    ∀ {external : Clight.ExternalFunction}
-      {zeroValue resultValue : model.Value}
-      {memory memory' : model.Memory}
-      {trace : model.Trace}
-      {locals : ClightSemantics.LocalEnvironment model},
-      NamedExternal clightContext "lean_box" external →
-      model.externalCall external [zeroValue] memory
-          trace resultValue memory' →
-      ClightSemantics.ByValueLocalStoreAvailable model locals memory →
-      ClightSemantics.ByValueLocalStoreAvailable model locals memory'
-
-/--
-The runtime-specific part of local-memory preservation. General assignment
-separation belongs to the concrete CompCert model and is added separately.
--/
-structure JumpRuntimeCallMemoryBoundary
-    (model : ClightSemantics.Model)
-    (clightContext : ToClight.Context) : Prop where
-  sourceIdentifiersInjective :
-    clightContext.SourceIdentifiersInjective
   boxErasedPreservesDereference :
     ∀ {external : Clight.ExternalFunction}
       {zeroValue resultValue : model.Value}

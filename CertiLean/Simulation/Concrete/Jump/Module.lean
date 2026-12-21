@@ -12,10 +12,9 @@ import CertiLean.Simulation.Concrete.Jump.Steps
 `JoinedModuleCallee` is a declaration of a module compiled to a callee whose body may declare
 join points (`JoinedCallee`), with the `ClightCallRun` of its lowered function, from the arguments
 of the non-void parameters (`nonvoidEntries`), for every terminating source run under every call
-relation whose calls refine. `ModuleCallee.toJoined`
-turns every `ModuleCallee` into one (`ClightCallRun.of_framedLocatedRecursive`), and
-`bodiesRefine_of_joinedCallees` is the module theorem over them: if every declaration of the
-module is a `JoinedModuleCallee`, the bodies of the module refine (`BodiesRefine`).
+relation whose calls refine. `bodiesRefine_of_joinedCallees` is the module theorem over them: if
+every declaration of the module is a `JoinedModuleCallee`, the bodies of the module refine
+(`BodiesRefine`).
 `JoinedModuleCallee.ofStepCheck` is the one of a callee whose body `JoinBodyReady.check` accepts
 with the box and constructor `let` steps of `JoinLetStep.check` and the `let`s of an extra check
 that have the framed simulation under every call relation whose calls refine
@@ -73,27 +72,6 @@ structure JoinedModuleCallee (program : CheckedProgram) (runtime : Runtime.Inter
           (nonvoidEntries callee.declaration.params.toList arguments) state
           (Source.Model.leave state bodyState) result
 
-/-- Every `ModuleCallee` is a `JoinedModuleCallee`: its generated callee forgets that it declares
-no join point (`GeneratedCallee.toJoinedCallee`), and its call run is
-`ClightCallRun.of_framedLocatedRecursive`. -/
-def ModuleCallee.toJoined {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-    {declaration : Decl .impure}
-    (moduleCallee : ModuleCallee program runtime projectionIds P primitives functions declaration) :
-    JoinedModuleCallee program runtime projectionIds P primitives functions declaration where
-  callee := moduleCallee.callee.toJoinedCallee
-  declaration_eq := moduleCallee.declaration_eq
-  functionLookup := moduleCallee.functionLookup
-  callRun R closed refined arguments state entryState bodyState result bound typed execution := by
-    obtain ⟨callee, rfl, _, recursive⟩ := moduleCallee
-    exact ClightCallRun.of_framedLocatedRecursive callee
-      (primitives := { primitives with call := R })
-      (fun entryLocals rootAllocation reserved rootMemory =>
-        recursive R closed refined entryLocals rootAllocation reserved rootMemory result
-          bodyState)
-      bound typed execution
-
 /-- The body of a `JoinedModuleCallee` refines from the arguments of its C definition
 (`BodyRefines`): its call run, from the entry state that binding typed arguments gives
 (`SourceStateTyped.of_bindParams`). -/
@@ -136,8 +114,7 @@ theorem JoinedModuleCallee.parameters_length
 /--
 **The module theorem for callees whose bodies may declare join points.** If every declaration
 of the module `P` is a `JoinedModuleCallee` of `functions`, the bodies of `P` refine
-(`BodiesRefine`): `bodiesRefine_of_bodyRefines` at `JoinedModuleCallee.bodyRefines`. With
-`ModuleCallee.toJoined` it covers the modules of `bodiesRefine_of_moduleCallees`.
+(`BodiesRefine`): `bodiesRefine_of_bodyRefines` at `JoinedModuleCallee.bodyRefines`.
 -/
 theorem bodiesRefine_of_joinedCallees
     {program : CheckedProgram} {runtime : Runtime.Interface}

@@ -6,6 +6,21 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Kernel
 
+/-!
+# Adding checked declarations
+
+The helpers with which `certify` adds its constants. `addDefinition` adds a noncomputable definition
+with its docstring; `addTheorem` has the kernel check a theorem synchronously, restores the
+environment when the check fails, and returns its cost (`KernelCost`: the heartbeats of
+`addDeclHeartbeats` and the elapsed milliseconds); `elabClosed` elaborates a term synchronously
+with no error recovery and rejects a result with a metavariable left, and `addElabDefinition` and
+`addElabTheorem` combine the two. `graft` copies a constant of another environment, after the
+constants it uses that a common base environment lacks. Each constant that `graft` copies is
+reused when the current environment already has it with the same statement, and otherwise added
+and checked again by the kernel, renamed (`again`) where the current environment has another
+constant of the same name.
+-/
+
 namespace CertiLean.Tactic.Certify
 
 open Lean CertiLean.EndToEnd

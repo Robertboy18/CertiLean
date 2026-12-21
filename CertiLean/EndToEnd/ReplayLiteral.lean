@@ -9,6 +9,7 @@ import CertiLean.EndToEnd.ReplayNat
 import CertiLean.EndToEnd.ReplayName
 import CertiLean.Runtime.Contract.StringDecEq
 import CertiLean.Runtime.Contract.StringByte
+import CertiLean.Runtime.Contract.StringMemcmp
 import CertiLean.Runtime.Contract.StringAppend
 import CertiLean.Runtime.Contract.StringPush
 import CertiLean.Runtime.Contract.StringByteSize
@@ -81,6 +82,13 @@ private def decimal (m : Memory.State) (b : Block) (size : Nat) :
   let n := text.toList.foldl (fun n c => 10 * n + (c.toNat - '0'.toNat)) 0
   if eq : text = toString n then return ⟨n, eq ▸ h⟩ else none
 
+/--
+The literal operation of `lean_cstr_to_nat` on a big numeral. Its rule takes a pointer to
+offset 0 of a block holding a generated string literal that is Lean's decimal text of a natural
+`n` at least the small-`Nat` bound, and returns a pointer to the fresh block `m.nextBlock` with the
+memory `mpzMemory m n`. The checker looks for the terminating NUL within `fuel` bytes and
+rejects other text and smaller numerals.
+-/
 def decimalNat : Operation where
   rule vs m v m' := ∃ b size fuel n, vs = [.pointer b Offset.zero] ∧
     terminator m b 0 fuel = some size ∧ decimal m b size = some n ∧
@@ -283,11 +291,6 @@ private def stringCmp (encode : Ordering → UInt32) (slice : Bool) : StringStep
     else
       guard args.isEmpty
       return (.int (encode (compare x y)), m)
-
-private def orderingCode : Ordering → UInt32
-  | .lt => 0
-  | .eq => 1
-  | .gt => 2
 
 /-- Lean 4.37's lean_copy_string_nonlinear for an unmarked string. The original
 payload includes its NUL. Allocation preserves the old logical lengths until
@@ -591,13 +594,13 @@ private def nonNumericOperation (ef : Clight.ExternalFunction) : Option Operatio
   else if ef = LiteralCallExecution.cstrExternal LP64ClightContext.context then some decimalNat
   else if ef = stringAppendEntry.external then some (stringPair appendString)
   else if ef = stringComparisonExternal "lean_string_dec_lt" 2 then
-    some (stringPair (stringCmp (fun o => if o = .lt then 1 else 0) false))
+    some (stringPair (stringCmp ltCode false))
   else if ef = stringComparisonExternal "lean_string_compare" 2 then
     some (stringPair (stringCmp orderingCode false))
   else if ef = stringComparisonExternal "lean_string_memcmp" 5 then
-    some (stringPair (stringCmp (fun o => if o = .eq then 1 else 0) true))
+    some (stringPair (stringCmp eqCode true))
   else if ef = stringComparisonExternal "lean_string_memcmp_lt" 5 then
-    some (stringPair (stringCmp (fun o => if o = .lt then 1 else 0) true))
+    some (stringPair (stringCmp ltCode true))
   else if ef = stringComparisonExternal "lean_string_memcmp_compare" 5 then
     some (stringPair (stringCmp orderingCode true))
   else if ef = stringCharExternal "lean_string_push" then some stringPush
@@ -622,6 +625,11 @@ theorem releaseCall {p : CheckedProgram} {ef vs m v m'} {t : Unit} (release : Re
     (literalRuntime p).externalCall ef vs m t v m' := by
   rcases release with rfl | rfl | rfl <;> exact call
 
+/--
+The handler of `literalRuntime p`: a call whose external function has a literal operation is
+answered by that operation's checker with the budget `fuel`, every other call by the heap
+handler `heap p fuel` of the dispatcher.
+-/
 def literals (p : CheckedProgram) (fuel : Nat) : Handler (literalRuntime p) := fun ef vs m => do
   match h : operation ef with
   | some op =>

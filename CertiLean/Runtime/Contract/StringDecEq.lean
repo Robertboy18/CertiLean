@@ -9,7 +9,7 @@ import CertiLean.Runtime.Contract.StringEq
 # The contract of `lean_string_dec_eq`
 
 `String.decEq` is the extern `lean_string_dec_eq`, a static inline function of `lean.h`
-(lean.h:1503) that returns `lean_string_eq(s1, s2)`: `s1 == s2 || (lean_string_size(s1) ==
+(lean.h:1567) that returns `lean_string_eq(s1, s2)`: `s1 == s2 || (lean_string_size(s1) ==
 lean_string_size(s2) && lean_string_eq_cold(s1, s2))`. Neither runtime header of a certify program
 defines it, so the C call is an `EF_external` call, and this module states what the call does as
 a contract, in the style of `Contract.Entry`. `Tactic.Header.StringEq.callReturnsFrom_decEq` runs

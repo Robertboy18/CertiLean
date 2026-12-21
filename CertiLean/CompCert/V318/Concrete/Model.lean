@@ -135,6 +135,7 @@ def Environment.findVariableInfo
   | some (.variable globalVariable) => some globalVariable
   | _ => none
 
+/-- The empty environment assigns no block to any identifier. -/
 @[simp]
 theorem empty_findSymbol
     (publicNames : List Clight.Ident)
@@ -142,6 +143,7 @@ theorem empty_findSymbol
     (empty publicNames).findSymbol identifier = none := by
   rfl
 
+/-- The empty environment attaches no definition to any block. -/
 @[simp]
 theorem empty_findDefinition
     (publicNames : List Clight.Ident)
@@ -149,6 +151,8 @@ theorem empty_findDefinition
     (empty publicNames).findDefinition block = none := by
   rfl
 
+/-- After `add entry`, the name `entry.1` resolves to the block that was `nextBlock` before the
+addition, whether or not the name was already bound. -/
 @[simp]
 theorem add_findSymbol_self
     (environment : Environment)
@@ -157,6 +161,7 @@ theorem add_findSymbol_self
       some environment.nextBlock := by
   simp [Environment.add, Environment.findSymbol, update]
 
+/-- `add entry` leaves the symbol lookup of every identifier other than `entry.1` unchanged. -/
 theorem add_findSymbol_of_ne
     (environment : Environment)
     (entry : Clight.Ident × Clight.GlobDef)
@@ -166,6 +171,7 @@ theorem add_findSymbol_of_ne
       environment.findSymbol identifier := by
   simp [Environment.add, Environment.findSymbol, update, different]
 
+/-- After `add entry`, the block that was `nextBlock` before the addition holds `entry.2`. -/
 @[simp]
 theorem add_findDefinition_self
     (environment : Environment)
@@ -174,6 +180,8 @@ theorem add_findDefinition_self
       some entry.2 := by
   simp [Environment.add, Environment.findDefinition, update]
 
+/-- `add entry` leaves the definition lookup of every block other than the old `nextBlock`
+unchanged. -/
 theorem add_findDefinition_of_ne
     (environment : Environment)
     (entry : Clight.Ident × Clight.GlobDef)
@@ -183,6 +191,7 @@ theorem add_findDefinition_of_ne
       environment.findDefinition block := by
   simp [Environment.add, Environment.findDefinition, update, different]
 
+/-- `add entry` advances `nextBlock` to its positive successor. -/
 @[simp]
 theorem add_nextBlock
     (environment : Environment)
@@ -214,12 +223,15 @@ def DefinitionsBelowFrontier
     environment.findDefinition block = some definition →
     block.toNat < environment.nextBlock.toNat
 
+/-- The empty environment satisfies `DefinitionsBelowFrontier`, since it holds no definition. -/
 theorem DefinitionsBelowFrontier.empty
     (publicNames : List Clight.Ident) :
     DefinitionsBelowFrontier (empty publicNames) := by
   intro block definition resolution
   simp at resolution
 
+/-- `Environment.add` preserves `DefinitionsBelowFrontier`: the new definition sits at the old
+`nextBlock`, which is below the advanced frontier, and the older definitions stay below it. -/
 theorem DefinitionsBelowFrontier.add
     {environment : Environment}
     (invariant : DefinitionsBelowFrontier environment)
@@ -641,6 +653,8 @@ def initialMemory
   let environment := ofProgram program
   allocateGlobals environment Memory.empty program.definitions
 
+/-- The byte size `initDataSize` of every initializer is nonnegative (`Init_space` sizes are
+clamped at 0). -/
 @[simp]
 theorem initDataSize_nonnegative
     (initializer : Clight.InitData) :
@@ -648,6 +662,7 @@ theorem initDataSize_nonnegative
   cases initializer <;> simp [initDataSize]
   exact Int.le_max_right _ _
 
+/-- The total byte size `initDataListSize` of every initializer list is nonnegative. -/
 @[simp]
 theorem initDataListSize_nonnegative
     (initializers : List Clight.InitData) :

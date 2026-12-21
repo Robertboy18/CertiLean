@@ -163,7 +163,7 @@ private theorem ite_states {α β γ : Type} {p : Prop} [Decidable p] {A B : α 
 the external of `Contract.stringEqColdEntry` (`ExternalTarget`), and whose composite environment
 places `m_size` of `lean_string_object` at byte 8 (`sizeOffset`), at every runtime that includes
 the contract of `lean_string_eq_cold`, the call of the Clight1 `lean_string_eq`
-(`StringEqClight.eqFunction`, lean.h:1497-1499) on two string objects `text` and `text'` at
+(`StringEqClight.eqFunction`, lean.h:1561-1563) on two string objects `text` and `text'` at
 offset 0 of valid blocks with valid pointers at offset 0 returns the C `bool` of `text = text'`,
 in a memory that preserves the blocks of the calling memory. The two parameters and the two size
 temporaries are distinct identifiers, as in every C function. -/
@@ -346,7 +346,7 @@ theorem callReturnsFrom_eq (ids : Identifiers) {ghost : MpzGhost}
 /-- **`lean_string_dec_eq` on two string objects.** Under the premises of `callReturnsFrom_eq`,
 in every program whose `lean_string_eq` at `ids.eq` is `StringEqClight.eqFunction`
 (`CallTarget`), the call of the Clight1 `lean_string_dec_eq` (`StringEqClight.decEqFunction`,
-lean.h:1503) on two string objects `text` and `text'` returns the `uint8_t` of `text = text'`, in
+lean.h:1567) on two string objects `text` and `text'` returns the `uint8_t` of `text = text'`, in
 a memory that preserves the blocks of the calling memory. -/
 theorem callReturnsFrom_decEq (ids : Identifiers) {ghost : MpzGhost}
     (distinct : ids.first ≠ ids.second) (sizesDistinct : ids.secondSize ≠ ids.firstSize)

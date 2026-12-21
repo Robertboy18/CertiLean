@@ -29,8 +29,8 @@ needs no check of its own.
 
 **Persistence.** For a parameterless declaration with an initializer, the typed builder
 `declarationStatements` and the text emitter (`Initialization.markPersistentText`) both mark the
-value persistent exactly when its type is an object type (`isObj`), as Lean 4.35's
-`emitMarkPersistent` (EmitC.lean:982) does; at a type that is neither a scalar nor an object type,
+value persistent exactly when its type is an object type (`isObj`), as Lean 4.37's
+`emitMarkPersistent` (EmitC.lean:984) does; at a type that is neither a scalar nor an object type,
 such as `erased`, neither marks it.
 -/
 

@@ -4,12 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.CompCert.V318.Concrete.Memory.Basic
 import CertiLean.ToClight.Objects
 
 /-!
 # Ground statics: strings, constructors, closures, arrays and byte arrays
 
-Lean 4.35's `emitGroundDecl` prints a ground string as a static `lean_string_object` whose
+Lean 4.37's `emitGroundDecl` prints a ground string as a static `lean_string_object` whose
 flexible array member `m_data` is initialized by a string literal:
 
 ```c
@@ -47,11 +48,6 @@ types and the initializer of the address or number to a pointer definition.
 namespace CertiLean.EmitC.ToClight
 
 open CertiLean.CompCert.V318
-
-/-- The `width` bytes of an unsigned value `value` in little-endian order. -/
-def littleEndianBytes : Nat → Nat → List UInt8
-  | 0, _ => []
-  | width + 1, value => UInt8.ofNat value :: littleEndianBytes width (value / 256)
 
 /-- The field values of a static `lean_string_object` and the string of its `m_data`. -/
 structure StringObject where
@@ -112,10 +108,10 @@ The bytes of the static `lean_string_object` on the LP64 target: the little-endi
 the UTF-8 bytes of `data` and a terminating zero.
 -/
 def StringObject.bytes (object : StringObject) : List UInt8 :=
-  littleEndianBytes 4 object.referenceCount ++ littleEndianBytes 2 object.compactSize ++
-    littleEndianBytes 1 object.other ++ littleEndianBytes 1 object.tag ++
-    littleEndianBytes 8 object.size ++ littleEndianBytes 8 object.capacity ++
-    littleEndianBytes 8 object.length ++ object.data.toUTF8.data.toList ++ [0]
+  Concrete.Memory.bytesOfNat 4 object.referenceCount ++ Concrete.Memory.bytesOfNat 2 object.compactSize ++
+    Concrete.Memory.bytesOfNat 1 object.other ++ Concrete.Memory.bytesOfNat 1 object.tag ++
+    Concrete.Memory.bytesOfNat 8 object.size ++ Concrete.Memory.bytesOfNat 8 object.capacity ++
+    Concrete.Memory.bytesOfNat 8 object.length ++ object.data.toUTF8.data.toList ++ [0]
 
 /-- The `int8` initializers of the bytes `StringObject.bytes`. -/
 def StringObject.initializers (object : StringObject) : List Clight.InitData :=
@@ -245,7 +241,7 @@ set_option backward.match.sparseCases false in
 The value of a constant expression of a static object initializer, with `sizeOf` the `sizeof`
 of types: an integer literal below `2 ^ 64`, `sizeof(T)`, the `size_t` operations of
 `foldNumbers`, a cast to a pointer type or (of a number) to `size_t`, `&name` of a global, and
-`LEAN_SCALAR_PTR_LITERAL(b1, ..., b8)` of eight bytes, which `lean.h:3504` defines as the
+`LEAN_SCALAR_PTR_LITERAL(b1, ..., b8)` of eight bytes, which `lean.h:3809` defines as the
 little-endian word of the bytes on a 64-bit target.
 -/
 def constantWord (sizeOf : Surface.CType → Option Nat) : Surface.Expr → Option GroundWord

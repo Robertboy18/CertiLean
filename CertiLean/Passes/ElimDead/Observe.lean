@@ -14,8 +14,7 @@ What it means for one dead-local trace to be correct.
 trace's entry live set, and requires the same result with agreement on the final live
 set. `DeadCodeTrace.EnvObservation` allows different but live-compatible join
 environments and protects ambient locals captured by retained join bodies.
-`DeadCodeTrace.ProtectedObservation` also keeps those locals in the final result, and
-`DeadCodeTrace.ProtectedExecution` packages one of its target executions.
+`DeadCodeTrace.ProtectedObservation` also keeps those locals in the final result.
 
 `DeadAltTrace.ProtectedResources` and `DeadAltsTrace.ProtectedResources` collect
 observations for case alternatives. These resources and the inspectable alternative
@@ -124,27 +123,6 @@ structure DeadCodeTrace.ProtectedObservation
               targetJoins right target rightResult ∧
             ExecResult.AgreesOnUsedOr primitives
               start ambient leftResult rightResult
-
-/--
-One concrete target execution and its protected result relation.
--/
-structure DeadCodeTrace.ProtectedExecution
-    (primitives : Primitives)
-    (ambient : FVarId → Prop)
-    (start : UsedLocalDecls)
-    (targetJoins : JoinEnv)
-    (right : State)
-    (target : Code .impure)
-    (leftResult :
-      ExecResult (model primitives.withConcreteBoxing)) : Type where
-  targetResult :
-    ExecResult (model primitives.withConcreteBoxing)
-  targetExec :
-    Exec (model primitives.withConcreteBoxing)
-      targetJoins right target targetResult
-  agreement :
-    ExecResult.AgreesOnUsedOr primitives start ambient
-      leftResult targetResult
 
 /--
 Protected semantic resources for one case alternative.

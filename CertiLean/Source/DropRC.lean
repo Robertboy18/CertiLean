@@ -27,7 +27,7 @@ register_option certiLean.source.dropRC : Bool := {
 
 namespace CertiLean.Source.DropRC
 
-/-- The reference-counting passes of Lean 4.35. -/
+/-- The reference-counting passes of Lean 4.37. -/
 def rcPasses : List Name := [`resetReuse, `explicitRc, `expandResetReuse, `coalesceRc]
 
 /-- The pass `p`, skipped when `certiLean.source.dropRC` is set. -/

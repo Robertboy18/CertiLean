@@ -7,6 +7,25 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Inline.ImmediateDefinitions
 import CertiLean.Runtime.Header.Inline.OriginalByteTag
 
+/-!
+# Linking the byte caller to the original immediate-object header
+
+This module connects `ByteTagCaller.original_steps` to a lowered function and an assembled program:
+
+* `layout? ids fn`: reads the parameter, the two locals, the two temporaries and the start label
+  of `fn` by the shape of its lists and body, and takes the callees `lean_box`, the wrapper
+  `lean_obj_tag_nat` and `lean_dec` from `ids`; it does not check the body;
+* `required context ids`: the seven definitions the caller reaches, the Clight1 `lean_box`, the
+  wrapper and the five definitions of `OriginalImmediateHeader.definitions ids`;
+* `HeaderNames context ids`: the facts on the target and the identifiers that the byte proof needs
+  (a 64-bit target, the `lean_object` type of `context`, a release slice with the projection
+  identifiers and the `lean_is_scalar` of the tag slice, and an object parameter distinct from the
+  helper names and temporaries);
+* `bindings_of_layout`: under `HeaderNames`, `LocalNames` of the recovered layout, distinct program
+  names and membership of every entry of `required`, the premises `OriginalBindings` of
+  `original_steps` hold.
+-/
+
 namespace CertiLean.EmitC.ByteTagCaller
 
 open CertiLean.CompCert.V318 Concrete GeneratedMain
@@ -23,7 +42,7 @@ def layout? (ids : OriginalImmediateHeader.Identifiers) (fn : Clight.Function) :
   | _, _, _, _ => none
 
 /-- The declarations supplied by the base header and the lowered prototype, together with the
-five additional private definitions. No run is part of this test. -/
+five additional private definitions. No run is part of this list. -/
 def required (context : ToClight.Context) (ids : OriginalImmediateHeader.Identifiers) :
     List (Clight.Ident × Clight.GlobDef) :=
   (ids.release.box.box, .function (.internal (Clight1.InitializationHeader.boxFunction context

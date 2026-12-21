@@ -14,7 +14,7 @@ import CertiLean.Simulation.Concrete.Root.Section
 /-!
 # End to end: a function out of `Empty`
 
-`emptyByte : Empty → UInt8` has an uninhabited parameter. Lean 4.35 compiles
+`emptyByte : Empty → UInt8` has an uninhabited parameter. Lean 4.37 compiles
 it to the impure LCNF body `⊥` (`unreach`), with the parameter a `UInt8`
 scalar, and Lean's C emitter turns the one-declaration call
 `emitCForDecls Source #[emptyByte]` into the C file `output`, whose function
@@ -26,7 +26,7 @@ checks both against the real compiler and emitter while it is built).
 `execution` is the closed theorem: for every primitive set and every source
 execution of the body from the entry state binding the parameter to `v`, the
 Clight function that `checked` defines for `emptyByte`, called with `v` in the
-concrete CompCert-faithful model from any memory and continuation, runs to a
+concrete Clight model `clightModel checked runtime` from any memory and continuation, runs to a
 state related to the same source result by `ResultRelation`.
 The only source result is `.unreachable`, so `reachesPanic` reads off the
 concrete conclusion: the call reaches the call of the external
@@ -111,6 +111,7 @@ certilean_certificate lowered_parameters
 
 certilean_certificate lowered_variables
 
+/-- The emitter context gives the parameter the `uint8_t` local `v_e_1_`. -/
 theorem directContext_local :
     directContext.local internalParameter.fvarId =
       .ok (.local parameterName .uint8) := by
@@ -123,6 +124,7 @@ certilean_certificate emitJoinPoints_eq
 
 /-! ## The source entry state -/
 
+/-- The only local of the entry state is the parameter, bound to the scalar `v`. -/
 theorem entryState_read {v : UInt8} {fvarId : FVarId}
     {value : CertiLean.Runtime.Value}
     (read : (entryState v).read fvarId = some value) :

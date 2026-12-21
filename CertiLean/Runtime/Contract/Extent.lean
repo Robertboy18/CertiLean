@@ -85,7 +85,7 @@ inductive Effect
 
 /--
 The effect of a remainder of the runtime (`lean_nat_big_mod`, `lean_int_big_mod`,
-`lean_int_big_emod`, object.cpp of Lean 4.35.0) on the arguments `x` and `y`: on a pointer `x`
+`lean_int_big_emod`, object.cpp of Lean 4.37.0) on the arguments `x` and `y`: on a pointer `x`
 and the tagged zero it executes `lean_inc(a1); return a1;` (`retained x`), otherwise it builds
 its result.
 -/
@@ -125,7 +125,7 @@ def Effect.Ready (memory : Memory.State) : Effect → Prop
 The outcome `result`, `finalMemory` of `lean_inc(v); return v;` from `memory` on an object `v`:
 the result is `v`, the memory changed only by the increment of its count by one, the `int32` at
 offset 0 of its block (`RefCountRuntimeLayer.IncrementMemory`, `lean_inc_ref`,
-lean.h:694-716: a store of the incremented count, or no change when the count stays, as for a
+lean.h:714-736: a store of the incremented count, or no change when the count stays, as for a
 persistent object), and the ghost reads every block as before.
 -/
 def Retains (ghost : MpzGhost) (memory : Memory.State) (v result : Value)
@@ -229,7 +229,7 @@ theorem mallocFree_deallocates {memory allocated : Memory.State} {size : Int}
       fits]
 
 /--
-The outcome `middle` of the `lean_dec(v)` (`lean_dec_ref`, lean.h:721-727) by which a runtime
+The outcome `middle` of the `lean_dec(v)` (`lean_dec_ref`, lean.h:741-747) by which a runtime
 function consumes its argument `v`: `v` points to the start of an object whose count `rc` is the
 `int32` at offset 0 of its block. While the object stays alive (`RcModel.decRef rc = some rc'`)
 the memory is unchanged when the count stays (`rc' = rc`: a persistent object, or a count that
@@ -431,6 +431,7 @@ def entry (s : S) : Entry where
 def entries : List Entry :=
   family.all.map family.entry
 
+/-- The contract of every runtime function of the family is among the contracts of the family. -/
 theorem entry_mem_entries (s : S) : family.entry s ∈ family.entries :=
   List.mem_map_of_mem (family.mem_all s)
 

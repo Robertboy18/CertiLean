@@ -11,8 +11,8 @@ import CertiLean.Tactic.Header.IntArithRoute
 /-!
 # `lean_int_div_exact`: the call under the contract of `lean_int_big_div_exact`
 
-`lean_int_div_exact` (lean.h:1954-1976, behind the extern `Int.divExact`) is the text of
-`lean_int_div` (lean.h:1930-1952) with the slow path `lean_int_big_div_exact` (lean.h:1833) in
+`lean_int_div_exact` (lean.h:2052-2074, behind the extern `Int.divExact`) is the text of
+`lean_int_div` (lean.h:2028-2050) with the slow path `lean_int_big_div_exact` (lean.h:1930) in
 place of `lean_int_big_div`. So its Clight1 function is `IntArithClight.Division.tdiv.function`
 at a `big` that names `lean_int_big_div_exact`, whose call is under the contract
 `Contract.IntDivExact.family`, whose domain holds the pairs `a`, `b` with `b ∣ a`.

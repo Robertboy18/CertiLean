@@ -66,7 +66,7 @@ no event. An integer argument is the machine word itself, so an odd word
 gives 1; generated code only passes the words `2 * n + 1` built by
 `lean_box`. A pointer argument is the machine address of its block plus
 `offset`. Generated code only passes pointers to Lean objects, and the Lean
-4.35.0 runtime places every object at a multiple of 8: `lean_alloc_small_object`
+4.37.0 runtime places every object at a multiple of 8: `lean_alloc_small_object`
 takes mimalloc blocks, which are at least 8-byte aligned, and its build without
 mimalloc returns a 16-byte aligned `malloc` block advanced by one `size_t`;
 `lean_alloc_object` takes large objects from the same allocators; and the
