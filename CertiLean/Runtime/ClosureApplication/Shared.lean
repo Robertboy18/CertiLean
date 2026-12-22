@@ -25,12 +25,14 @@ The application has three parts:
    heap object goes up by one through `RefCount.increment`, which stops counting at `stuck`).
 2. It calls `function` on `fixedArgs ++ arguments` with the call relation `call` from the
    incremented state.
-3. After the callee returns, it releases its reference to the closure with `lean_dec_ref`
-   (`ReferenceDecrement (.heap address) 1 false false none`: the synchronous release worklist from
+3. After the callee returns (the order of Lean 4.35, below), it releases its reference to the
+   closure with `lean_dec_ref` (`ReferenceDecrement (.heap address) 1 false false none`: the synchronous release worklist from
    the closure). This release reads the count again, so it is final and frees a counted closure
    when the callee has released the other references.
 
-The compiled runtime observes this order. The Clight counterpart is the rule `shared` of
+This is the order of `lean_apply_n` in Lean 4.35. Lean 4.37 runs `lean_dec_ref` on the closure before
+the call (`Runtime/Concrete/ClosureApply.lean`), so there the callee runs without the caller's reference to
+the closure. The Clight counterpart is the rule `shared` of
 `ClosureApplicationRuntimeLayer.Call` (`Simulation/Concrete/Layers/ClosureApplication.lean`).
 
 `exclusiveApplyClosure` (`Runtime/ClosureApplication.lean`) is unchanged. An application

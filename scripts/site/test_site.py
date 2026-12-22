@@ -70,14 +70,17 @@ def write_tsv(path, rows):
 
 
 class Build(build.Build):
-    """The generator, with empty stand-ins for the fonts when no branch has them."""
+    """The generator, with empty stand-ins for the fonts and their licenses when no branch has them."""
 
     def copy_fonts(self, to):
         try:
             super().copy_fonts(to)
         except ValueError:
             to.mkdir(parents=True, exist_ok=True)
-            for name in re.findall(r'url\("fonts/([^"]+)"\)', (HERE / "assets/site.css").read_text()):
+            named = re.findall(r'url\("fonts/([^"]+)"\)', (HERE / "assets/site.css").read_text())
+            for page in (HERE / "pages").glob("*.html"):
+                named += re.findall(r'href="assets/fonts/([^"]+)"', page.read_text(encoding="utf-8"))
+            for name in named:
                 (to / name).write_bytes(b"")
 
 
