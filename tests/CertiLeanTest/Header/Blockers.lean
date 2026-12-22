@@ -23,7 +23,8 @@ the impure LCNF bodies of this module, compiled at their definitions
 `natOfWide`, whose bodies call `UInt8.toNat`, `UInt32.toNat`, `USize.toNat` and `UInt64.toNat`,
 gives the class `contractCall` to the calls of `Nat.add` and `Nat.mul` in the bodies of `sumOf`
 and `productOf`, whose `lean_nat_add` and `lean_nat_mul` the contract route takes, and gives the
-class `externCall` to the call of `Nat.pow` in the body of `powerOf`.
+class `contractCall` to the call of `Nat.pow` in the body of `powerOf`. The same check covers a direct
+row, its local caller, and a runtime helper. `writeAt` keeps a missing extern in view.
 
 A call of a comparison of the contract registry has the class `contractCall`, not `externCall`:
 the call of `Int.decEq` in the body of `intEqual`, and the five in the derived `decEq` of `Times`,
@@ -76,9 +77,25 @@ route takes. -/
 def productOf (x y : Nat) : Nat := x * y
 
 set_option compiler.postponeCompile false in
-/-- The power of two natural numbers, a call of the runtime's `lean_nat_pow`, which no route
-takes. -/
+/-- The power of two natural numbers, a call of the runtime's `lean_nat_pow`, in the runtime
+contract family for exported natural operations. -/
 def powerOf (x y : Nat) : Nat := x ^ y
+
+set_option compiler.postponeCompile false in
+/-- A direct row for a scalar array, also reachable through a local call. -/
+@[noinline] def byteCount (a : @& ByteArray) : Nat := a.size
+
+set_option compiler.postponeCompile false in
+/-- A local function calling a registered extern through a second function. -/
+def viaCount (a : @& ByteArray) : Nat := byteCount a
+
+set_option compiler.postponeCompile false in
+/-- The runtime contract for the slow branch names this wrapper as a caller. -/
+def magnitude (x : @& Int) : Nat := x.natAbs
+
+set_option compiler.postponeCompile false in
+/-- No header, contract or helper is registered for this byte store. -/
+def writeAt (a : ByteArray) (i : @& Nat) (x : UInt8) := a.set! i x
 
 set_option compiler.postponeCompile false in
 /-- Whether two integers are equal: a call of `Int.decEq`, a comparison of the contract
@@ -168,9 +185,29 @@ def blockersOf (name : Name) : CoreM (Option (List (String × String))) := do
 #guard_msgs in
 #eval blockersOf ``productOf
 
-/-- info: some [("externCall", "let _x.1 := Nat.pow x y")] -/
+/-- info: some [("contractCall", "let _x.1 := Nat.pow x y")] -/
 #guard_msgs in
 #eval blockersOf ``powerOf
+
+/-- info: some [("contractCall", "let _x.1 := ByteArray.size a")] -/
+#guard_msgs in
+#eval blockersOf ``byteCount
+
+/--
+info: some
+  [("contractCallee", "let _x.1 := CertiLeanTest.Header.Blockers.byteCount a"),
+    ("contractCall", "let _x.1 := ByteArray.size a")]
+-/
+#guard_msgs in
+#eval blockersOf ``viaCount
+
+/-- info: some [("contractCall", "let _x.1 := Int.natAbs x")] -/
+#guard_msgs in
+#eval blockersOf ``magnitude
+
+/-- info: some [("externCall", "let _x.1 := ByteArray.set! a i x")] -/
+#guard_msgs in
+#eval blockersOf ``writeAt
 
 /-- info: some [("contractCall", "let _x.1 := Int.decEq x y")] -/
 #guard_msgs in

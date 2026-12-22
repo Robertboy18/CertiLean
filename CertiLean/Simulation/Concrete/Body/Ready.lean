@@ -16,7 +16,7 @@ import CertiLean.Simulation.Concrete.SelfTail.BufferedCallee
 import CertiLean.Source.Claim.ArrayCall
 import CertiLean.Source.Claim.NatCall
 import CertiLean.Source.Claim.ExactCall
-import CertiLean.Source.Claim.ByteArrayRead
+import CertiLean.Source.Claim.RuntimeTable
 
 /-!
 # The bodies the framed steps cover
@@ -62,7 +62,7 @@ construct, with the facts the step of that construct uses:
   at primitives with no call of its name it has no source run (`LocatedRecursiveWith.of_stuckCall`);
   the route at the primitives with the `Array` calls is
   `CalleeBodyReadyWith.framedLocatedRecursive_at`;
-* `natCall` and `exactCall`, a `let` of the call of an operation of the `Nat` table or of an exact
+* `natCall`, `exactCall` and `runtimeCall`, a `let` of the call of an operation of the `Nat` table or of an exact
   quotient (`ErasedExternCallLet`): at primitives with no call of its name it has no source run
   (`LocatedRecursiveWith.of_stuckCall`), as for `arrayCall`;
 * `selfTail`, a self tail call (`SelfTailSite`), only at `tails = true`:
@@ -962,32 +962,28 @@ inductive CalleeBodyReadyWith
           counted pointers cells tails drops next) :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells tails drops (.let declaration next)
-  /-- `let y := f xs; next`, a `let` of the full application of a standard extern
-  (`ErasedExternCallLet`) whose name is that of a read of a byte array `op`
-  (`Source.Model.ByteArrayOp`) and whose C name is `op.symbol`, that is not a self tail call, whose
-  name no declaration of `P` has and has no call in `primitives` (the calls of the table are added
-  by `Primitives.withTable Source.Model.ByteArrayOp.table`), whose callee drops exactly the
-  parameters that `op.dropped` marks, with variable arguments at the present parameters, and every
-  step of `op` returns a value of the `let`'s type. -/
-  | byteArrayCall
+  /-- A standard extern with the C name, erased-argument mask and result type of
+  the selected runtime operation. Its name must be absent from both the module and
+  the primitive calls. The table supplies the actual source step. -/
+  | runtimeCall
       {declaration : LetDecl .impure}
       {next : Code .impure}
-      (op : Source.Model.ByteArrayOp)
+      (row : Source.Model.RuntimeOp)
       (call : ErasedExternCallLet program callee.directContext callee.lowered.function declaration)
-      (named : call.name = op.name)
-      (symbol : call.cName = op.symbol)
+      (named : call.name = row.kind.table.name row.op)
+      (symbol : call.cName = row.kind.table.symbol row.op)
       (notTail : Direct.isTailCall callee.directContext (.let declaration next) = false)
       (outside : ∀ d ∈ P, d.name ≠ call.name)
       (stuck :
         ∀ arguments state finalState result,
           ¬ primitives.call call.name arguments state finalState result)
-      (dropped : call.parameters.map DroppedParameter = op.dropped)
+      (dropped : call.parameters.map DroppedParameter = row.kind.table.dropped row.op)
       (variables :
         ∀ argument ∈ presentEntries DroppedParameter call.parameters call.arguments.toList,
           argument ≠ .erased)
       (resultTyped :
         ∀ arguments state finalState result,
-          op.Step arguments state finalState result →
+          row.kind.table.Step row.op arguments state finalState result →
             GeneratedValueType result declaration.type)
       (nextReady :
         CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
@@ -1163,7 +1159,7 @@ theorem emitJoinPoints_eq
       simpa only [Direct.emitJoinPoints] using nextJoins
   | presentedPrimitiveCall _ _ _ _ _ _ _ _ nextJoins =>
       simpa only [Direct.emitJoinPoints] using nextJoins
-  | byteArrayCall _ _ _ _ _ _ _ _ _ _ _ nextJoins =>
+  | runtimeCall _ _ _ _ _ _ _ _ _ _ _ nextJoins =>
       simpa only [Direct.emitJoinPoints] using nextJoins
 
 end CalleeBodyReadyWith
@@ -1248,7 +1244,7 @@ theorem counted
   | natCall a b c d e f g h i j _ next => exact .natCall a b c d e f g h i j next
   | exactCall a b c d e f g h i j _ next => exact .exactCall a b c d e f g h i j next
   | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
-  | byteArrayCall a b c d e f g h i j _ next => exact .byteArrayCall a b c d e f g h i j next
+  | runtimeCall a b c d e f g h i j _ next => exact .runtimeCall a b c d e f g h i j next
 
 end EmitJoinPointsEq
 

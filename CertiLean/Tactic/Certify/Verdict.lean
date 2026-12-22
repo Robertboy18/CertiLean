@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Tactic.Certify.TableModule
 import CertiLean.Tactic.Certify.Retained
 import CertiLean.Tactic.Certify.KeptMembers
 import CertiLean.Tactic.Certify.OnceInitNested
@@ -158,11 +159,10 @@ produces for the declaration `f` of the current module is certified by the closi
   `Closing.Input.CalleeEntryReady.countedArrayCallRefines`; at the inline-closure header
   (`RouteFlags.arrayHeader`) the same under `BodyProfile.headerArray`, with the claims
   `EndToEnd.HeaderArrayCallRefines` and `HeaderCountedArrayCallRefines` (`ArrayHeader.claimProof`);
-  where the array route does not apply, a body whose holes are all `let`s of calls of the exported
-  `Nat` runtime functions (`natRouteHole`) and that passes `ContractLine.check` is searched
-  under `BodyProfile.natCall`, the definitions are the externals of `NatExternal.Externals`, and
-  `refines` states `EndToEnd.NatCallRefines` from `Closing.Input.CalleeEntryReady.natCallRefines`
-  (the same fragment; `Verdict.natRefines`);
+  where the array route does not apply, a body whose holes belong to one table
+  (`Body.ExternTable.ofHoles?`) and that passes `ContractLine.check` is searched
+  under that table's profile. The corresponding `Verdict.TableRoute` checks the definitions
+  of the program and closes `refines` with `Verdict.tableRefines`;
 * G (residual), on the validator route when the search leaves holes in the
   witness (nodes the validator has no case for, or whose check fails under
   `BodyProfile.dispatcher`, such as a field projection, whose case needs the
@@ -575,7 +575,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- does a wrapper of a member with reset blocks or join points (`RouteFlags.joinsWrapper?`).
   if closeResidual?.isNone && wrapperCandidate?.isNone && !runHeader && !coveredHeader &&
       !shapedCandidate?.any (fun candidate => candidate.scalarReads || candidate.countedReads) &&
-      !coveredContract && flags.joinsWrapper?.isNone then
+      !coveredContract && !flags.tableHeader && flags.joinsWrapper?.isNone then
     if let some (.ok selection) := selected? then
       if selection.callee then
         let module := match compiled with
@@ -947,24 +947,37 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- module of its definition alone (`Module.callsItself`). This route and the self tail, warm and
   -- contract module routes add each member's input and readiness once (`Module.keepingMembers`).
   let kept ← IO.mkRef (← getEnv)
-  let moduleCosts? ← match if memberRoots.isEmpty && callee && line && !inline && !filtered then
-      Module.members? evaluation index (Module.callsItself evaluation index) else none with
+  let moduleCosts? ← match if memberRoots.isEmpty && callee && line &&
+      (!inline || flags.tableHeader) && !filtered then
+      Module.members? evaluation index (flags.tableHeader || Module.callsItself evaluation index)
+      else none with
     | none => pure none
     | some members =>
       let context := moduleContext members
       let attempt (hooks : Module.Hooks) : TermElabM (Option (Array (Name × Nat))) := do
-        attemptOr (limits := false) (do
-          some <$> Module.certify hooks context)
-          fun _ => do
-            -- With a member whose body declares a join point, the joined module route with `f` of
-            -- the line route (`JoinedModule.certify`).
-            if members.any fun j => evaluation.definitions[j]?.any
-                (hasJoinPoint ·.declaration.name evaluation) then
-              Except.toOption <$> JoinedModule.attempt? hooks context (mkConst readyName) true
-            else pure none
+        -- With a member whose body declares a join point, the joined module route with `f` of
+        -- the line route (`JoinedModule.certify`).
+        let joined : TermElabM (Option (Array (Name × Nat))) := do
+          if members.any fun j => evaluation.definitions[j]?.any
+              (hasJoinPoint ·.declaration.name evaluation) then
+            Except.toOption <$> JoinedModule.attempt? hooks context (mkConst readyName) true
+          else pure none
+        let joined := if flags.tableHeader then pure none else joined
+        -- The module route with the calls of one runtime table (`TableModule.certify`). A limit in
+        -- it leaves the routes after it.
+        let table : TermElabM (Option (Array (Name × Nat))) := do
+          let some table := TableModule.candidate (ArrayModule.bodies evaluation members)
+            | joined
+          tryFresh (some <$> TableModule.certify hooks context table flags.tableHeader)
+            fun error => do
+              trace[Meta.debug] "the table module route: {error.toMessageData}"
+              joined
+        if flags.tableHeader then table
+        else attemptOr (limits := false) (some <$> Module.certify hooks context) fun _ => table
       (Module.keepingMembers (α := Option (Array (Name × Nat))) ns kept Option.isSome hooks
         attempt : DecisionM _)
   if moduleCosts?.isNone then
+    if flags.tableHeader then reject "G (residual)" "the projection and runtime calls did not validate"
     if let some reason := joinedRejection? then reject "G (residual)" reason
   -- The self tail module route (`SelfTail.certify`), for a body of the line route whose module
   -- (`Module.members?` with `alone`) has a self call in tail position (`SelfTail.moduleTailCalls`).
@@ -1425,8 +1438,8 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
     let mut arrayExternals? : Option Expr := none
     -- Links, selection arguments, externals of `Verdict.contractArrayOr` (fragment `array`).
     let contractArrayFound ← IO.mkRef (none : Option (Expr × Array Expr × Expr))
-    -- The proof of `NatExternal.Externals` of the array route with `nat`.
-    let mut natExternals? : Option Expr := none
+    -- Keep the table selected by the search with its checked definition evidence.
+    let mut tableProof? : Option (Verdict.TableRoute × Expr) := none
     -- Whether the claim of the array route is counted (`EndToEnd.CountedArrayCallRefines`).
     let mut arrayCounted := false
     let entryReadyE := mkApp2 (mkConst (if line then
@@ -1622,12 +1635,12 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
               declaration code programE evaluation inputE inline namesNodupE natArithNodes
               linksName ns f entryReadyE calleeBodyE addResidual bodyReadyName globalsE
               declarations primitivesE codeE filtered last? seen? contractArrayFound
-          -- The array route with `nat` (`Verdict.arrayAttempt`): the holes are calls of the
-          -- exported `Nat` runtime functions (`natRouteHole`); `refines` states `NatCallRefines`.
-          let natAttempt := Verdict.arrayAttempt closeResidual? checkedHoles headers evaluation
+          -- Each standalone table shares the body validator and its closing argument order.
+          let tableAttempt (route : Verdict.TableRoute) :=
+            Verdict.arrayAttempt closeResidual? checkedHoles headers evaluation
               recording cellReads contractHeader holes countedLine declaration code inputE programE
               entryReadyE calleeBodyE globalsE namesNodupE context codeE names moduleE declarations
-              primitivesE functionsE addResidual bodyReadyName ns f filtered (nat := true)
+              primitivesE functionsE addResidual bodyReadyName ns f filtered (table? := some route)
           if let some (staticsE, kernel) := ground? then
             groundStatics? := some (staticsE, statics, headerCalls?)
             pure kernel
@@ -1688,14 +1701,15 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
             | some (.error reason) =>
               contractArrayOr false (reject "G (residual)" s!"callee: the array route: {reason}")
             | none =>
-              match ← natAttempt with
+              let some route := Verdict.TableRoute.ofBody? holes code
+                | contractArrayOr true residualPath
+              match ← tableAttempt route with
               | some (.ok (kernel, externalsE, _)) =>
-                  natExternals? := some externalsE
+                  tableProof? := some (route, externalsE)
                   arrayRoute := true
                   pure kernel
               | some (.error reason) =>
-                  reject "G (residual)" s!"callee: the array route with the calls of the \
-                    exported `Nat` runtime functions: {reason}"
+                  reject "G (residual)" s!"callee: the array route with {route.calls}: {reason}"
               | none => contractArrayOr true residualPath
     kernelHeartbeats := kernelHeartbeats.push ("body_ready", kernel.heartbeats)
     push (← StepCost.since mark "body_ready" [bodyReadyName] kernel)
@@ -1742,9 +1756,9 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
       kernelHeartbeats := kernelHeartbeats.push ("refines", kernel.heartbeats)
       push (← StepCost.since mark "refines" [refinesName] kernel)
       mark ← Mark.now
-    else if let some externalsE := natExternals? then
-      let (kernel, reason) ← Verdict.natRefines paramsE inputE entryReadyE calleeBodyE programE
-        namesNodupE externalsE bodyReadyName refinesName functionE codeE ns f
+    else if let some (route, externalsE) := tableProof? then
+      let (kernel, reason) ← Verdict.tableRefines evaluation route paramsE inputE entryReadyE calleeBodyE
+        programE namesNodupE externalsE bodyReadyName refinesName functionE codeE ns f
       totalReason? := some reason
       kernelHeartbeats := kernelHeartbeats.push ("refines", kernel.heartbeats)
       push (← StepCost.since mark "refines" [refinesName] kernel)

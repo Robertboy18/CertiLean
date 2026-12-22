@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ArrayCheck
+import CertiLean.Simulation.Concrete.Body.TableCheck
 import CertiLean.Source.Claim.ByteArrayRead
 
 /-!
@@ -12,7 +12,7 @@ import CertiLean.Source.Claim.ByteArrayRead
 
 * `ByteArrayOp.ofName?`: the read of a byte array (`Source.Model.ByteArrayOp`) of a name, by the
   UTF-8 bytes of the names; `ByteArrayOp.name_of_ofName?`: it has that name.
-* `ByteArrayOp.resultScalar`: the scalar result type of a read, `UInt8` for `ByteArray.get`,
+* `ByteArrayOp.resultScalar`: the scalar result type of a read, `UInt8` for `ByteArray.get`, `ByteArray.uget`,
   `ByteArray.validateUTF8`, `ByteArray.decEq` and `ByteArray.decidableLT`, none for
   `ByteArray.size` (a tagged number, a `lean_object *`).
 * `ByteArrayOp.checkCall program callee P declaration next`: the `let` calls the name of a read
@@ -48,14 +48,14 @@ def _root_.CertiLean.Source.Model.ByteArrayOp.ofName? (name : Name) :
     Option Source.Model.ByteArrayOp :=
   Source.Model.ByteArrayOp.all.find? fun op => op.name == name
 
-/-- The scalar result type of a read of a byte array: `UInt8` for `ByteArray.get`, for
+/-- The scalar result type of a read of a byte array: `UInt8` for `ByteArray.get`, `ByteArray.uget`, for
 `ByteArray.validateUTF8` (a `Bool`, a `uint8_t` in C) and for the tests `ByteArray.decEq` and
 `ByteArray.decidableLT` (a `Decidable`, a `uint8_t` in C); none for `ByteArray.size`, whose result is
 a tagged number. -/
 def _root_.CertiLean.Source.Model.ByteArrayOp.resultScalar :
     Source.Model.ByteArrayOp → Option Name
   | .size => none
-  | .get => some ``UInt8
+  | .get | .uget => some ``UInt8
   | .validate => some ``UInt8
   | .decEq => some ``UInt8
   | .decLt => some ``UInt8
@@ -68,19 +68,8 @@ and the result type `op.resultScalar`. -/
 def _root_.CertiLean.Source.Model.ByteArrayOp.checkCall (program : CheckedProgram)
     {runtime : Runtime.Interface} (callee : GeneratedCallee program runtime)
     (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
-  match declaration.value with
-  | .fap name arguments =>
-      match Source.Model.ByteArrayOp.ofName? name with
-      | some op =>
-          match functionAt program.input.definitions
-              (LP64ClightContext.sourceIdentifier op.symbol) with
-          | some definition =>
-              checkExternCall callee P declaration next name arguments
-                (LP64ClightContext.sourceIdentifier op.symbol) definition op.symbol op.dropped
-                op.resultScalar
-          | none => false
-      | none => false
-  | _ => false
+  Source.Model.RuntimeTable.checkCall .bytes Source.Model.ByteArrayOp.resultScalar program
+    callee P declaration next
 
 end ByteComparisons
 
@@ -95,7 +84,7 @@ theorem _root_.CertiLean.Source.Model.ByteArrayOp.name_of_ofName? {name : Name}
 
 /-- The result of every step of a read of a byte array has the generated value type of every
 result type of the read (`ExternResultType op.resultScalar`): a tagged number at a type that
-emits to `lean_object *` for `ByteArray.size`, a `UInt8` at `UInt8` for `ByteArray.get`,
+emits to `lean_object *` for `ByteArray.size`, a `UInt8` at `UInt8` for `ByteArray.get`, `ByteArray.uget`,
 `ByteArray.validateUTF8`, `ByteArray.decEq` and `ByteArray.decidableLT`. -/
 theorem _root_.CertiLean.Source.Model.ByteArrayOp.generatedValueType
     {op : Source.Model.ByteArrayOp} {arguments state finalState result} {type : Expr}
@@ -105,7 +94,7 @@ theorem _root_.CertiLean.Source.Model.ByteArrayOp.generatedValueType
   | size =>
       obtain ⟨_, _, _, _, _, -, -, -, -, -, rfl⟩ := step
       exact .tagged _ _ typed
-  | get =>
+  | get | uget =>
       obtain ⟨_, _, _, _, _, _, _, _, -, -, -, -, -, -, rfl⟩ := step
       have scalar : type = ImpureType.uint8 := typed
       subst scalar
@@ -150,29 +139,9 @@ theorem _root_.CertiLean.Source.Model.ByteArrayOp.checkCall_spec {program : Chec
         (∀ argument ∈ presentEntries DroppedParameter call.parameters call.arguments.toList,
           argument ≠ .erased) ∧
         ∀ arguments state finalState result, op.Step arguments state finalState result →
-          GeneratedValueType result declaration.type := by
-  unfold Source.Model.ByteArrayOp.checkCall at checked
-  split at checked
-  · rename_i name arguments valueShape
-    split at checked
-    · rename_i op found
-      split at checked
-      · rename_i definition defined
-        obtain ⟨call, named, symbol, notTail, outside, dropped, variables, typed⟩ :=
-          checkExternCall_sound valueShape (mem_of_functionAt defined) definitionNamesNodup rfl
-            checked
-        have opName : call.name = op.name :=
-          named.trans (Source.Model.ByteArrayOp.name_of_ofName? found).symm
-        exact ⟨op, call, opName, symbol, notTail, outside,
-          fun _ _ _ _ called =>
-            Source.Model.Prim.not_of_not_mem
-              (opName ▸ (Source.Model.ByteArrayOp.name_outside op).1)
-              (externCalls _ _ _ _ _ called),
-          dropped, variables,
-          fun _ _ _ _ step => Source.Model.ByteArrayOp.generatedValueType typed step⟩
-      · cases checked
-    · cases checked
-  · cases checked
+          GeneratedValueType result declaration.type :=
+  Source.Model.RuntimeTable.checkCall_spec .bytes Source.Model.ByteArrayOp.resultScalar
+    Source.Model.ByteArrayOp.generatedValueType definitionNamesNodup externCalls checked
 
 section
 
@@ -192,7 +161,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 
 /-- **`ByteArrayOp.checkCall` is sound.** In a program with distinct definition names, at every
 primitives whose calls are modeled extern steps (`externCalls`), a `let` that passes
-`ByteArrayOp.checkCall` before a certified body is certified by the constructor `byteArrayCall` of
+`ByteArrayOp.checkCall` before a certified body is certified by the constructor `runtimeCall` of
 `CalleeBodyReadyWith`, with the fields of `ByteArrayOp.checkCall_spec`. -/
 theorem _root_.CertiLean.Source.Model.ByteArrayOp.checkCall_sound
     (definitionNamesNodup : (program.input.definitions.map Prod.fst).Nodup)
@@ -209,7 +178,7 @@ theorem _root_.CertiLean.Source.Model.ByteArrayOp.checkCall_sound
       counted pointers cells tails drops (.let declaration next) :=
   let ⟨op, call, named, symbol, notTail, outside, stuck, dropped, variables, typed⟩ :=
     Source.Model.ByteArrayOp.checkCall_spec definitionNamesNodup externCalls checked
-  .byteArrayCall op call named symbol notTail outside stuck dropped variables typed nextReady
+  .runtimeCall ⟨.bytes, op⟩ call named symbol notTail outside stuck dropped variables typed nextReady
 
 end
 

@@ -1,0 +1,38 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+import CertiLean.Simulation.Concrete.Body.ArrayCheck
+import CertiLean.Source.Claim.FloatRead
+
+/-!
+# Result types of scalar-array reads
+
+Size returns an object word. Both element accessors return an unboxed double.
+-/
+
+namespace CertiLean.Source.Model.FloatOp
+
+open Lean Lean.Compiler.LCNF
+open CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean.EmitC.Simulation
+
+/-- Only the size call returns a boxed value. -/
+def resultScalar : FloatOp → Option Name
+  | .size => none
+  | .get | .uget => some ``Float
+
+/-- Every successful step produces the type checked by the validator. -/
+theorem generatedValueType {op : FloatOp} {arguments state finalState result} {type : Expr}
+    (typed : ExternResultType op.resultScalar type)
+    (step : op.Step arguments state finalState result) : GeneratedValueType result type := by
+  cases op with
+  | size =>
+    obtain ⟨_, _, _, _, _, -, -, -, -, -, rfl⟩ := step
+    exact .tagged _ _ typed
+  | get | uget =>
+    obtain ⟨_, _, _, _, _, _, _, _, -, -, -, -, -, -, rfl⟩ := step
+    have scalar : type = ImpureType.float := typed
+    subst scalar
+    exact .scalar _
+
+end CertiLean.Source.Model.FloatOp

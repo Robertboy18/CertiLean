@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Closing.ForwardStatic
 import CertiLean.Tactic.Certify.ArrayModule
+import CertiLean.Tactic.Certify.TableModule
 import CertiLean.Tactic.Certify.ContractModule
 import CertiLean.Tactic.Certify.ContractOnce
 import CertiLean.Tactic.Certify.NatArithCalls
@@ -186,6 +187,8 @@ structure RouteFlags where
   holds), whose profile `BodyProfile.headerArray` takes the projections; a rejection there is
   decided again under `Config.lp64`. -/
   arrayModuleHeader : Bool := false
+  /-- A module with field reads and calls belonging to one runtime table. -/
+  tableHeader : Bool := false
   /-- The candidate of the wrapper route for a body in the place of the callee of a wrapper
   (`Wrapper.topCandidate?`, `Wrapper.Candidate.top`): a body that no route above takes and that is
   no candidate of the wrapper route, evaluated under `Config.lp64InlineClosure` (`inline`
@@ -541,9 +544,12 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   -- contract registry or Nat arithmetic (`JoinShaped.readsCandidate`) is left to the join route
   -- below, whose routes with field reads take those reads; the validator of the contract route at
   -- the inline-closure header takes no field read.
-  let readsJoin ← if routed || !ContractHeader.candidate lp64Compiled? f then pure false
+  -- A scalar read followed by arithmetic needs both the memory invariant and
+  -- the numeric wrappers. A comparison alone cannot certify the read.
+  let tableCandidate := !routed && TableModule.headerCandidate lp64Compiled? f
+  let readsJoin ← if routed || tableCandidate || !ContractHeader.candidate lp64Compiled? f then pure false
     else JoinShaped.readsCandidate lp64Compiled? f
-  let contractHeader := !routed &&
+  let contractHeader := !routed && !tableCandidate &&
     (ContractHeader.candidate lp64Compiled? f && !readsJoin && !(contractModule && arrayCounted) ||
       coveredContract)
   -- The contract route for a module with members (`ContractModule.candidate`), for a body that no
@@ -555,7 +561,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   let concreteRecursion := match lp64Compiled? with
     | some (.ok e) => (ClosureRoute.candidate? e f).any (·.2.isNone)
     | _ => false
-  let contractModule? := if contractModule && !routed && !contractHeader && !concreteRecursion then
+  let contractModule? := if contractModule && !routed && !tableCandidate && !contractHeader && !concreteRecursion then
       ContractModule.candidate lp64Compiled? f registry
     else none
   if contractModule?.isSome then
@@ -746,6 +752,11 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
     dispatcherHeader || closureHeader || closureCounted || onceHeader || coveredCases ||
     joinDataHeader || arrayHeader) && ArrayModule.headerCandidate lp64Compiled? f
   if arrayModuleHeader then taken.set true
+  -- A runtime call can follow a projection, including in a local callee.
+  let tableHeader := tableCandidate && !(dispatcherHeader ||
+    closureHeader || closureCounted || onceHeader || coveredCases || joinDataHeader ||
+    arrayHeader || arrayModuleHeader)
+  if tableHeader then taken.set true
   -- The closure applications of the counted route at the inline-closure header after a head with
   -- releases (`Counted.releasesClosure`): a body that no route above and not the call route takes,
   -- whose head before closure applications has what only the counted route at that header reads,
@@ -764,7 +775,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
     | some (.ok evaluation), none, none =>
       if routed || contractHeader || contractModule?.isSome || dispatcherHeader ||
           closureHeader || closureCounted || onceHeader || coveredCases || joinDataHeader ||
-          arrayHeader || arrayModuleHeader then
+          arrayHeader || arrayModuleHeader || tableHeader then
         pure false
       else
         match evaluation.definitions.find? (·.declaration.name == f) with
@@ -805,7 +816,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
     | _ => false
   let inline := object || routed || contractHeader || contractModuleHeader || dispatcherHeader ||
     closureHeader || closureCounted || onceHeader || coveredCases || joinDataHeader ||
-    arrayHeader || closureReleases || runCasesHeader || arrayModuleHeader || taggedCallHeader
+    arrayHeader || closureReleases || runCasesHeader || arrayModuleHeader || tableHeader || taggedCallHeader
   -- A body that no route above takes, that no shaped or wrapper route may take and that reads
   -- through its once cell a closed term whose body is a small `Int` literal
   -- (`EndToEnd.intLiteral?`, a call of `lean_nat_to_int` on a literal), or a closed term whose
@@ -980,7 +991,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
     contractModuleHeader := contractModuleHeader, natDec := natDec, closureHeader := closureHeader,
     onceHeader := onceHeader, coveredCases := coveredCases, joinDataHeader := joinDataHeader,
     countedHeader := countedHeader, inline := inline, arrayHeader := arrayHeader,
-    arrayModuleHeader := arrayModuleHeader, topCandidate? := topCandidate?,
+    arrayModuleHeader := arrayModuleHeader, tableHeader, topCandidate? := topCandidate?,
     joinShaped? := joinShaped?, coveredJoins? := coveredJoins?,
     coveredJoinsCalls := coveredJoinsCalls, joinFields := joinFields, callsJoin := callsJoin,
     joinsWrapper? := joinsWrapper?, joinMembers? := joinMembers? }

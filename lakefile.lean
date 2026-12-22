@@ -33,7 +33,7 @@ lean_lib CertiLeanCertify where
     .one `CertiLeanCertify.Main, .one `CertiLeanCertify.Report,
     .one `CertiLeanCertify.PublicationRetries, .one `CertiLeanCertify.Residual,
     .one `CertiLeanCertify.Returns,
-    .one `CertiLeanCertify.Statement, .one `CertiLeanCertify.Trees,
+    .one `CertiLeanCertify.Statement, .one `CertiLeanCertify.TableClaim, .one `CertiLeanCertify.Trees,
     .one `CertiLeanCertify.TrustPolicy]
 
 /--

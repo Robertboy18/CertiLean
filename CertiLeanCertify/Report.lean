@@ -20,8 +20,8 @@ import CertiLeanCertify.TrustPolicy
 Which constants of a module the report of `lake exe certify` lists (`isReported`), how it prints
 names and texts (`printable` escapes the characters of `isUnprintable`, `nameText` quotes the
 components that are not identifiers, `nameLt` orders the rows), and the row of one function:
-`Entry` with its verdict and callees, its text line (`Entry.line`) and its JSON object
-(`Entry.json`, with the step costs `StepCost.json` under `--timings`), the ground route's status
+`Entry` with its verdict and callees, its text line (`Entry.line`), the lines that state its claim
+(`Entry.claimText`) and its JSON object (`Entry.json`, with the step costs `StepCost.json` under `--timings`), the ground route's status
 (`groundStatus`), the blockers with the ground fallback and the runtime exception marked
 (`withGroundFallback`, `withRuntimeException`, `Entry.reportBlockers`), the auxiliaries without a
 row of their own (`unreportedAuxiliaries`), the entry of a function with `@[implemented_by]` from
@@ -239,7 +239,8 @@ structure Entry where
   the field `assumptions` when there are any. -/
   assumptions : Array Name := #[]
   /-- The domains of the source steps of the externs that the code of a certified function calls
-  (`Tactic.Header.stepDomains`), none for a function that is not certified: the source model has
+  (`Tactic.Header.stepDomains`, and `claimDomains` for the runtime tables of the claim), none for
+  a function that is not certified: the source model has
   no step of the extern outside its domain, so the claim says nothing about the runs that call it
   there, such as the premise `n.toNat < smallNatBound lean64` of `USize.toNat`. They
   are not premises of the claim's statement; the plain report prints each as a line
@@ -266,7 +267,8 @@ structure Entry where
   and the report says that the claim is unclassified (`claimLines`, `claimFields`). -/
   classified : Bool := true
   /-- The runtime scope of the claim of a certified function (`claimScope`), empty for a function
-  that is not certified; the JSON report has it in the field `level1Scope`. -/
+  that is not certified; the plain report prints it as the line `  scope: ...` (`scopeLines`), the
+  JSON report has it in the field `level1Scope`. -/
   level1Scope : String := ""
   /-- The reached memories of the claim of a certified function and its premises at any other
   memory (`claimReached?`), none for a claim that is not from the reached memories: the plain
@@ -506,6 +508,16 @@ def Entry.line (entry : Entry) : String :=
       | first :: rest =>
           s!"not certified {name}: {rejection.phase}: {first}\
             {if rest.isEmpty then "" else " " ++ "; ".intercalate rest}{csimp}"
+
+/-- The lines of the plain report under the line of a function that state its claim: its premises,
+domains and comparison (`claimLines`), its assumptions, its runtime scope (`scopeLines`) with what
+that scope says of the initial and reached memories, and its layouts. The fields `premises`,
+`domains`, `assumptions` and `level1Scope` of `Entry.json` have the same texts. -/
+def Entry.claimText (entry : Entry) : Array String :=
+  claimLines entry.premises entry.domains entry.bridge? entry.classified ++
+    entry.assumptions.map (s!"  assumption: {·}") ++ scopeLines entry.level1Scope ++
+    initialLines entry.level1Scope ++ reachedLines entry.reachedMemories? ++
+    layoutLines entry.layouts ++ parameterLines entry.parameterLayouts
 
 /-- The JSON of the cost of a step; heartbeats in thousands. -/
 def _root_.CertiLean.Tactic.Certify.StepCost.json (cost : StepCost) : Json :=

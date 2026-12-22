@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Contract.RouteLine
+import CertiLean.Runtime.Contract.ScalarLine
 import CertiLean.Simulation.Concrete.Call.NatCalls
-import CertiLean.Simulation.Concrete.Call.TableCalls
+import CertiLean.Simulation.Concrete.Call.RuntimeTable
 
 /-!
 # The bodies of the contract route
@@ -37,16 +37,16 @@ holds with no call at the closed calls over the primitives alone
 functions (the constructor `natCall`) run in the closed calls over the primitives with the `Array`
 calls and the `Nat` calls (`Primitives.withNatCalls`), and the calls of the exact quotients (the
 constructor `exactCall`) in the closed calls with the table `Source.Model.ExactOp.table` as well,
-and the reads of a byte array (the constructor `byteArrayCall`) in the closed calls with the table
-`Source.Model.ByteArrayOp.table` on top: `CalleeBodyReadyWith.framedLocatedRecursive_withinBytes`
-takes their refinements under `good` as `NatCallsRefineAt`,
-`TableCallsRefineAt Source.Model.ExactOp.table` and
-`TableCallsRefineAt Source.Model.ByteArrayOp.table`;
+and the calls of one runtime table `kind.table` (the constructor `runtimeCall`; the reads of a byte
+array at `.bytes`) in the closed calls with that table on top:
+`CalleeBodyReadyWith.framedLocatedRecursive_withinTable` takes their refinements under `good` as
+`NatCallsRefineAt`, `TableCallsRefineAt Source.Model.ExactOp.table` and
+`TableCallsRefineAt kind.table`;
 `CalleeBodyReadyWith.framedLocatedRecursive_within` is its instance at the closed calls with the
 `Array` calls alone, where no operation of the `Nat` table, no exact quotient and no read of a byte
 array has a call.
 `ReadyCallee.bodiesRefineAt_of_callsExacts` gives from
-`CalleeBodyReadyWith.framedLocatedRecursive_withinBytes` the refinement of the bodies of a module
+`CalleeBodyReadyWith.framedLocatedRecursive_withinTable` the refinement of the bodies of a module
 at one call relation, and `ReadyCallee.bodiesRefineAt_of_callsNats` the same where no exact
 quotient has a call. `ReadyCallee.bodiesRefineAt_withNatCalls` gives the refinement of the bodies
 at the primitives with the `Nat` calls (`BodiesRefineAtEntries` at `primitives.withNatCalls`) when
@@ -84,6 +84,23 @@ theorem CallResultType.externType?_exactOp (op : Source.Model.ExactOp) :
 theorem CallResultType.externType?_byteArrayOp (op : Source.Model.ByteArrayOp) :
     CallResultType.externType? op.name = none := by
   cases op <;> decide +kernel
+
+/-- The primitive return checker accepts none of the runtime table declarations. -/
+theorem CallResultType.externType?_runtimeOp (kind : Source.Model.RuntimeTable) (op : kind.Op) :
+    CallResultType.externType? (kind.table.name op) = none := by
+  cases kind with
+  | bytes => exact CallResultType.externType?_byteArrayOp op
+  | floats => change Source.Model.FloatOp at op; cases op <;> decide +kernel
+  | writes =>
+    change Source.Model.ByteWriteOp at op
+    cases op with
+    | read op => exact CallResultType.externType?_byteArrayOp op
+    | push | copySlice => decide +kernel
+  | numbers => change Source.Model.NumberOp at op; cases op <;> decide +kernel
+  | ip =>
+    change Source.Model.IPOp at op
+    cases op with
+    | parse p | render p => cases p <;> decide +kernel
 
 /-- `CallResultType.of_checkExtern` over the primitives with the `Array` calls: a name that
 `CallResultType.checkExtern` accepts is not the name of an operation of the table
@@ -139,9 +156,10 @@ namespace CalleeBodyReadyWith
 /--
 **The framed simulation of a certified body at a kept entry premise.** For every certified body
 (`CalleeBodyReadyWith … false pointers cells`: no nonpersistent increment, ground reads of the table
-`pointers` and once reads of the table `cells`) that passes `ContractLine.check excluded checked`
-for some lists `checked` and `excluded` (`[]` included) and every predicate `good` of the world,
-the source state and the memory with the laws of `TieKeeps`: `LocatedRecursiveWith` at the root
+`pointers` and once reads of the table `cells`) that passes
+`ScalarLine.line (ScalarLine.value heap excluded checked)` for some lists `checked` and `excluded` (`[]` included) and every predicate `good` of the world,
+the source state and the memory with the laws of `TieKeeps` and `KeepsBox` for `heap`.
+The conclusion is `LocatedRecursiveWith` at the root
 frame of `FramedLocatedRecursive`,
 no source invariant, the entry premise `good` and the result relation `ResultRelationAt good` (the
 returned world still satisfies `good`: the release of the local blocks at the `return` keeps it by
@@ -189,11 +207,9 @@ table: `Source.Model.CallTable.closedCall_of_withTable`); a call of an operation
 `Nat` table is the same at `NatCallsRefineAt`, whose result has the type of the step of `op`
 (`Source.Model.CallTable.step_of_closedCall`), and a call of an exact quotient `op` is the same at
 `TableCallsRefineAt Source.Model.ExactOp.table` (no exact name is a name of the `Array` table or of
-the `Nat` table: `Source.Model.ExactOp.call_of_withNatCalls`), and a call of a read `op` of a byte
-array (`ByteArray.size`, `ByteArray.get`) is the same at
-`TableCallsRefineAt Source.Model.ByteArrayOp.table`, whose result has the type of the step of `op`
-(no read is a name of the other three tables: `Source.Model.ByteArrayOp.call_of_withExacts`,
-`Source.Model.ByteArrayOp.name_outside`); an extern that
+the `Nat` table: `Source.Model.ExactOp.call_of_withNatCalls`). The last layer contains the selected
+runtime table. Each step there has the symbol and dropped parameters of its certificate, even for
+a shared entry (`TableCallsRefineAt.runtimeOp`); an extern that
 `CallResultType.checkExtern` accepts is not an operation of the four tables
 (`CallResultType.closedCall_of_checkExtern_table`, `CallResultType.closedCall_of_checkExtern`,
 `CallResultType.of_checkExtern_withArrayCalls`). A call of a declaration of `P` at its void
@@ -207,7 +223,7 @@ take (`entries`).
 law (`MpzGhost.Framed.keeps`); the warm caller worlds of the frame (`RootFrame.WarmWithin`) have the
 laws of `within` (`RootFrame.WarmWithin.existing`, `RootFrame.WarmWithin.assign`).
 -/
-theorem framedLocatedRecursive_withinBytes
+theorem framedLocatedRecursive_withinTable (kind : Source.Model.RuntimeTable)
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -232,10 +248,11 @@ theorem framedLocatedRecursive_withinBytes
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := CertiLean.Runtime.model primitives) P
           ((primitives.withArrayCalls.withNatCalls.withTable Source.Model.ExactOp.table).withTable
-            Source.Model.ByteArrayOp.table).call
+            kind.table).call
           Source.Model.enter Source.Model.leave name arguments state finalState result)
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (keeps : TieKeeps projectionIds good)
+    {heap : Bool} (boxes : LocatedRecursiveWith.KeepsBox projectionIds good heap)
     {within : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (refined :
       CallsRefineAt (fun allocation state memory =>
@@ -261,8 +278,8 @@ theorem framedLocatedRecursive_withinBytes
     (exacts :
       TableCallsRefineAt Source.Model.ExactOp.table good program runtime projectionIds P primitives
         callee.directContext callee.lowered.function R)
-    (bytes :
-      TableCallsRefineAt Source.Model.ByteArrayOp.table good program runtime projectionIds P
+    (tableRuns :
+      TableCallsRefineAt kind.table good program runtime projectionIds P
         primitives callee.directContext callee.lowered.function R)
     (rows :
       ∀ ⦃name arguments state finalState result⦄ ⦃function : Clight.Function⦄,
@@ -276,7 +293,7 @@ theorem framedLocatedRecursive_withinBytes
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         false pointers cells false false code)
     {excluded : List Name}
-    (line : ContractLine.check excluded checked code = true)
+    (line : ScalarLine.line (ScalarLine.value heap excluded checked) code = true)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -362,7 +379,7 @@ theorem framedLocatedRecursive_withinBytes
         (functionDeclaration := callee.declaration)
         ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ header type
   | erased boxHeader literalRefinement valueShape objectType _ nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       exact LocatedRecursiveWith.boxedScalarLet_at (certified := certified)
         (primitives := { primitives with call := R }) (functionDeclaration := callee.declaration)
         keeps ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ boxHeader
@@ -370,14 +387,14 @@ theorem framedLocatedRecursive_withinBytes
         (nextRecursive line.2 returnsReady.letDecl_next)
   | scalarConstructor boxHeader literalRefinement valueShape scalar fit objectType _
       nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       exact LocatedRecursiveWith.boxedScalarLet_at (certified := certified)
         (primitives := { primitives with call := R }) (functionDeclaration := callee.declaration)
         keeps ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ boxHeader
         literalRefinement (by rw [valueShape]; exact .constructor scalar) fit objectType
         (nextRecursive line.2 returnsReady.letDecl_next)
   | natural literalHeader literalRefinement valueShape range objectType _ nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       have next := nextRecursive line.2 returnsReady.letDecl_next
         (executionContinuation := executionContinuation)
       exact LocatedRecursiveWith.intro_entryPremise
@@ -404,7 +421,7 @@ theorem framedLocatedRecursive_withinBytes
                   edge.execution.targetExecution.assignment.assignResult)
                 nextExecution
   | scalarLiteral literalRefinement valueShape scalarLiteral _ nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       have next := nextRecursive line.2 returnsReady.letDecl_next
         (executionContinuation := executionContinuation)
       exact LocatedRecursiveWith.intro_entryPremise
@@ -425,25 +442,25 @@ theorem framedLocatedRecursive_withinBytes
                 nextExecution
   | @box _ _ sourceType _ includes scalarBoxHeader boxingRefinement littleEndian valueShape _
       nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
-      have tagged : taggedBoxType? sourceType = true := by
-        simpa [ContractLine.checkValue, valueShape] using line.1
-      exact LocatedRecursiveWith.taggedBoxLet_at (certified := certified)
-        (primitives := { primitives with call := R }) keeps.preserve keeps.write includes
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
+      have allowed : (taggedBoxType? sourceType || heap) = true := by
+        simpa [ScalarLine.value, valueShape] using line.1
+      exact LocatedRecursiveWith.boxStep (certified := certified) (nextInvariant := none)
+        (primitives := { primitives with call := R }) boxes keeps.write includes
         scalarBoxHeader checkedProgramInput callee.functionNames
-        ⟨boxingRefinement.box, boxingRefinement.unbox⟩ littleEndian valueShape tagged trivial
-        (nextRecursive line.2 returnsReady.letDecl_next)
+        ⟨boxingRefinement.box, boxingRefinement.unbox⟩ littleEndian valueShape allowed
+        (fun _ _ _ _ _ => trivial) (nextRecursive line.2 returnsReady.letDecl_next)
   | constructor includes setterHeader valueShape reference _ nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       exact LocatedRecursiveWith.referenceConstructorLet_at (certified := certified)
         (functionDeclaration := callee.declaration) keeps includes checkedProgramInput
         directContext_eq callee.functionNames setterHeader valueShape reference
         (nextRecursive line.2 returnsReady.letDecl_next)
   | @constructorSetters declaration next _ _ includes _ setterHeader _ _ valueShape reference _
       nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       have strip_eq : ScalarSetChain.strip declaration.fvarId next = next :=
-        ContractLine.strip_of_check line.2
+        ScalarLine.strip line.2
       rw [strip_eq] at nextRecursive
       exact LocatedRecursiveWith.referenceConstructorLet_at (certified := certified)
         (functionDeclaration := callee.declaration) keeps includes checkedProgramInput
@@ -451,7 +468,7 @@ theorem framedLocatedRecursive_withinBytes
         (nextRecursive line.2 returnsReady.letDecl_next)
   | projection projectionIds_eq certificate composites_eq valueShape objectType _
       nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       subst projectionIds_eq
       have next := nextRecursive line.2 returnsReady.letDecl_next
         (executionContinuation := executionContinuation)
@@ -473,9 +490,9 @@ theorem framedLocatedRecursive_withinBytes
                   outcome.assignment)
                 nextExecution
   | unboxUInt32 _ _ _ valueShape | unboxNarrow _ _ _ valueShape =>
-      simp [ContractLine.check, ContractLine.checkValue, valueShape] at line
+      simp [ScalarLine.line, ScalarLine.value, ContractLine.checkValue, valueShape] at line
   | call call notTail parameterTypes variables resultType _ nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       exact
         (LocatedRecursiveWith.callLetAt_of_lowering (invariant := none)
           (good := fun allocation state memory =>
@@ -502,7 +519,7 @@ theorem framedLocatedRecursive_withinBytes
           fun _ _ _ premises extension preserved tied =>
             ⟨tied, withinEntry premises extension preserved⟩
   | externCall call notTail parameterTypes variables externCalls resultType _ nextRecursive =>
-      simp only [ContractLine.check, ContractLine.checkValue, call.value_eq, Bool.and_eq_true,
+      simp only [ScalarLine.line, ScalarLine.value, ContractLine.checkValue, call.value_eq, Bool.and_eq_true,
         Bool.not_eq_true'] at line
       exact
         (LocatedRecursiveWith.callLetAt_of_lowering (invariant := none)
@@ -531,7 +548,7 @@ theorem framedLocatedRecursive_withinBytes
                 (CallResultType.closedCall_of_checkExtern_table (T := Source.Model.ExactOp.table)
                   CallResultType.externType?_exactOp resultType
                   (CallResultType.closedCall_of_checkExtern_table
-                    (T := Source.Model.ByteArrayOp.table) CallResultType.externType?_byteArrayOp
+                    (T := kind.table) (CallResultType.externType?_runtimeOp kind)
                     resultType (closed _ _ _ _ _ called)))))
           trivial
           ((nextRecursive line.2 returnsReady.letDecl_next).change_entryPremise
@@ -539,12 +556,12 @@ theorem framedLocatedRecursive_withinBytes
           fun _ _ _ premises extension preserved tied =>
             ⟨tied, withinEntry premises extension preserved⟩
   | persistentInc _ nextRecursive =>
-      simp only [ContractLine.check, Bool.true_and] at line
+      simp only [ScalarLine.line, Bool.true_and] at line
       exact LocatedRecursiveWith.persistentInc_entryPremise
         (nextRecursive line returnsReady.increment_next)
-  | persistentDec => simp [ContractLine.check] at line
+  | persistentDec => simp [ScalarLine.line] at line
   | scalarIf discriminantType route armsReady armsRecursive =>
-      simp only [ContractLine.check] at line
+      simp only [ScalarLine.line] at line
       exact LocatedRecursiveWith.intro_entryPremise
         fun premises located tied typed _ rootExtension preserved execution => by
           obtain ⟨_, _, _, shape⟩ := OptimizedIfAlternatives.of_route route
@@ -552,22 +569,22 @@ theorem framedLocatedRecursive_withinBytes
             (fun alternative member => (armsReady alternative member).emitJoinPoints_eq)
             located typed execution fun alternative member _ armLocated armExecution =>
               (armsRecursive alternative member
-                  (ContractLine.check_of_checkAlternativeList line alternative member)
+                  (ScalarLine.of_arm line alternative member)
                   (returnsReady.alternative member)).elim_entryPremise premises armLocated tied
                 typed trivial rootExtension preserved armExecution
   | scalarSwitch route lookup byte armsReady armsRecursive =>
-      simp only [ContractLine.check] at line
+      simp only [ScalarLine.line] at line
       apply LocatedRecursiveWith.scalarSwitch_entryPremise route lookup byte
         (fun alternative member => (armsReady alternative member).emitJoinPoints_eq)
       intro alternative member armContinuation same
       have arm := armsRecursive alternative member (executionContinuation := armContinuation)
-        (ContractLine.check_of_checkAlternativeList line alternative member)
+        (ScalarLine.of_arm line alternative member)
         (returnsReady.alternative member)
       rwa [same] at arm
   | inc counted_eq | pap counted_eq => exact absurd counted_eq Bool.false_ne_true
   | groundRead member valueShape objectType notCurrent infoRequired callMode referenceMode
       parameters signatureObject identifierResolution notLocal _ nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       exact LocatedRecursiveWith.groundReadLetStep_entryPremise
         (frame := some ⟨reserved, rootMemory, returnType⟩) (invariant := none)
         (nextInvariant := none)
@@ -582,7 +599,7 @@ theorem framedLocatedRecursive_withinBytes
       callMode referenceMode parameters onceResolution cellIdentifiers slotResolution
       cellResolution initResolution notLocal onceMember separated stateOffset initDefined _
       nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       obtain ⟨_, initSymbol⟩ :=
         Global.ofDefinitions_findSymbol_of_name_mem program.input.publicNames
           program.input.definitions _ initDefined
@@ -599,7 +616,7 @@ theorem framedLocatedRecursive_withinBytes
         (nextRecursive line.2 returnsReady.letDecl_next)
   | arrayCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       exact
         LocatedRecursiveWith.presentCallLetAt_of_lowering (invariant := none) (pre := good)
           (post := good)
@@ -623,9 +640,9 @@ theorem framedLocatedRecursive_withinBytes
                   (Source.Model.CallTable.closedCall_of_withTable (T := Source.Model.ExactOp.table)
                     outside (fun op' same => op'.name_ne_arrayOp op (same.trans named))
                     (Source.Model.CallTable.closedCall_of_withTable
-                      (T := Source.Model.ByteArrayOp.table) outside
-                      (fun op' same => op'.name_outside.2.1
-                        ((show op'.name = op.name from same.trans named) ▸
+                      (T := kind.table) outside
+                      (fun op' same => (kind.name_outside op').2.1
+                        ((show kind.table.name op' = op.name from same.trans named) ▸
                           List.mem_map_of_mem (Source.Model.ArrayOp.mem_all op)))
                       (closed _ _ _ _ _ called))))))
           trivial (nextRecursive line.2 returnsReady.letDecl_next)
@@ -633,7 +650,7 @@ theorem framedLocatedRecursive_withinBytes
   | scalarGroundRead member valueShape surfaceEmission slotLowering notCurrent infoRequired
       callMode referenceMode parameters signature identifierResolution notLocal _
       nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       exact LocatedRecursiveWith.scalarGroundReadLetStep_entryPremise
         (frame := some ⟨reserved, rootMemory, returnType⟩) (invariant := none)
         (nextInvariant := none)
@@ -645,7 +662,7 @@ theorem framedLocatedRecursive_withinBytes
           keeps.write tied relation execution.destinationLookup execution.assignment)
         (nextRecursive line.2 returnsReady.letDecl_next)
   | rowCall call notTail outside variables resultTyped _ nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       exact
         (LocatedRecursiveWith.callLetAt_of_lowering (invariant := none)
           (good := fun allocation state memory =>
@@ -677,13 +694,13 @@ theorem framedLocatedRecursive_withinBytes
   | checkedDec allowed | mixedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall call found internal notTail parameterTypes variables declared mask
       resultType caller other _ nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       have outside : ∀ c ∈ checked, c.name ≠ call.name := fun c member named => by
         have value := line.1
         rw [call.value_eq] at value
         have hit : (checked.any fun d => d.name == call.name) = true :=
           List.any_eq_true.mpr ⟨c, member, by simp [named]⟩
-        simp [ContractLine.checkValue, hit] at value
+        simp [ScalarLine.value, ContractLine.checkValue, hit] at value
       exact
         (LocatedRecursiveWith.ordinaryCallLetOn (invariant := none)
           (precondition := fun name _ _ => ∀ c ∈ checked, c.name ≠ name)
@@ -705,7 +722,7 @@ theorem framedLocatedRecursive_withinBytes
             ⟨tied, withinEntry premises extension preserved⟩
   | natCall op call named symbol notTail outside stuck present variables resultTyped _
       nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       exact
         LocatedRecursiveWith.presentCallLetAt_of_lowering (invariant := none) (pre := good)
           (post := good)
@@ -729,16 +746,16 @@ theorem framedLocatedRecursive_withinBytes
                 (Source.Model.CallTable.closedCall_of_withTable (T := Source.Model.ExactOp.table)
                   outside (fun op' same => op'.name_ne_natCallOp op (same.trans named))
                   (Source.Model.CallTable.closedCall_of_withTable
-                    (T := Source.Model.ByteArrayOp.table) outside
-                    (fun op' same => op'.name_outside.2.2.1
-                      ((show op'.name = op.name from same.trans named) ▸
+                    (T := kind.table) outside
+                    (fun op' same => (kind.name_outside op').2.2.1
+                      ((show kind.table.name op' = op.name from same.trans named) ▸
                         List.mem_map_of_mem (Source.Model.NatCallOp.mem_all op)))
                     (closed _ _ _ _ _ called)))))
           trivial (nextRecursive line.2 returnsReady.letDecl_next)
   | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
   | exactCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
       exact
         LocatedRecursiveWith.presentCallLetAt_of_lowering (invariant := none) (pre := good)
           (post := good)
@@ -760,15 +777,17 @@ theorem framedLocatedRecursive_withinBytes
                 (fun _ _ _ _ withNats =>
                   stuck _ _ _ _ (Source.Model.ExactOp.call_of_withNatCalls named withNats))
                 (Source.Model.CallTable.closedCall_of_withTable
-                  (T := Source.Model.ByteArrayOp.table) outside
-                  (fun op' same => op'.name_outside.2.2.2.1 (by
-                    rw [show op'.name = op.name from same.trans named]
+                  (T := kind.table) outside
+                  (fun op' same => (kind.name_outside op').2.2.2.1 (by
+                    rw [show kind.table.name op' = op.name from same.trans named]
                     cases op <;> simp))
                   (closed _ _ _ _ _ called))))
           trivial (nextRecursive line.2 returnsReady.letDecl_next)
-  | byteArrayCall op call named symbol notTail outside stuck dropped variables resultTyped _
+  | runtimeCall row call named symbol notTail outside stuck dropped variables resultTyped _
       nextRecursive =>
-      simp only [ContractLine.check, Bool.and_eq_true] at line
+      simp only [ScalarLine.line, Bool.and_eq_true] at line
+      obtain ⟨runs, step⟩ := TableCallsRefineAt.runtimeOp kind tableRuns closed row call named
+        symbol outside stuck dropped
       exact
         LocatedRecursiveWith.presentCallLetAt_of_lowering (invariant := none) (pre := good)
           (post := good)
@@ -777,26 +796,20 @@ theorem framedLocatedRecursive_withinBytes
           (fun _ _ _ _ _ _ _ outcome _ _ tied =>
             keeps.write tied outcome.finalRelation outcome.destinationLookup outcome.assignment)
           call.toPresentLetTarget
-          (fun _ _ _ _ _ => bytes call op named symbol outside stuck dropped _ _ _ _)
+          (fun _ _ _ _ _ => runs _ _ _ _)
           notTail (fun d member same => absurd same (outside d member))
           (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
             variables)
           (fun destination _ _ _ emission _ lowering fresh =>
             call.callLowering destination emission lowering fresh)
           (fun _ _ _ _ called _ =>
-            resultTyped _ _ _ _
-              (Source.Model.CallTable.step_of_closedCall (T := Source.Model.ByteArrayOp.table)
-                (p := primitives.withArrayCalls.withNatCalls.withTable Source.Model.ExactOp.table)
-                named outside
-                (fun _ _ _ _ withExacts =>
-                  stuck _ _ _ _ (Source.Model.ByteArrayOp.call_of_withExacts named withExacts))
-                (closed _ _ _ _ _ called)))
+            resultTyped _ _ _ _ (step _ _ _ _ called))
           trivial (nextRecursive line.2 returnsReady.letDecl_next)
 
 /--
 **The framed simulation of a certified body at a kept entry premise, with the `Array` calls.**
-`CalleeBodyReadyWith.framedLocatedRecursive_withinBytes` at a call relation `R` contained in the
-closed calls of `P` over `primitives` with the `Array` calls (`Primitives.withArrayCalls`): each of
+`CalleeBodyReadyWith.framedLocatedRecursive_withinTable` at the byte-read table and a call relation
+`R` contained in the closed calls of `P` over `primitives` with the `Array` calls (`Primitives.withArrayCalls`): each of
 them is a closed call with the `Nat` calls, the exact quotients and the reads of a byte array as
 well (`Source.closedCall_of_le`), no operation of the table of the exported `Nat` runtime
 functions, no exact quotient and no read of a byte array has a call there
@@ -919,11 +932,11 @@ theorem framedLocatedRecursive_within
         (ResultRelationAt good program runtime { primitives with call := R }
           projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
       code [] none [good] :=
-  framedLocatedRecursive_withinBytes checkedProgramInput baseContext_eq
+  framedLocatedRecursive_withinTable .bytes checkedProgramInput baseContext_eq
     (fun _ _ _ _ _ called =>
       Source.closedCall_of_le (fun _ _ _ _ _ withArrays => Or.inl (Or.inl (Or.inl withArrays)))
         (closed _ _ _ _ _ called))
-    keeps refined entries arrays
+    keeps (.tagged keeps.preserve) refined entries arrays
     (TableCallsRefineAt.of_closedCall (T := Source.Model.NatCallOp.table)
       (fun op _ _ _ _ withArrays => op.call_of_withArrayCalls withArrays) closed)
     (TableCallsRefineAt.of_closedCall
@@ -936,8 +949,8 @@ theorem framedLocatedRecursive_within
       closed)
     (fun _ _ _ _ _ _ _ outside called =>
       Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ called))
-    ready line returnsReady placed reads valueTyped filled onceReads withinExisting withinAssign
-    withinEntry
+    ready (ScalarLine.of_checked line) returnsReady placed reads valueTyped filled onceReads
+    withinExisting withinAssign withinEntry
 
 /-- `CalleeBodyReadyWith.framedLocatedRecursive_within` at the trivial predicate `within` of the
 caller worlds: the typed calls of `R` refine under `good` alone. -/
@@ -1503,7 +1516,7 @@ latter also from the arguments that the C functions take (`entries`), and whose 
 of `functions` that no declaration of `P` has are calls of `primitives` with the `Array` calls
 (`rows`), every run of the body of a declaration of `P` under `R` refines under `good`, from the
 arguments of the parameters that are not void (`nonvoidEntries`). The body
-simulation is `CalleeBodyReadyWith.framedLocatedRecursive_withinBytes` at the trivial predicate
+simulation is `CalleeBodyReadyWith.framedLocatedRecursive_withinTable` at the trivial predicate
 of the caller worlds (`CallsRefineAt.and_true`) and no once cell; the call is
 `ClightCallRunAt.of_locatedRecursive`: the entry of the callee keeps every existing block
 (`TieKeeps.preserve`) and the source heap (`bindParams`, `TieKeeps.heap`), and the return leaves
@@ -1583,12 +1596,12 @@ theorem ReadyCallee.bodiesRefineAt_of_callsExacts
   exact
     ClightCallRunAt.of_locatedRecursive callee (primitives := { primitives with call := R })
       (fun _ _ _ _ _ _ _ _ =>
-        CalleeBodyReadyWith.framedLocatedRecursive_withinBytes checkedProgramInput
+        CalleeBodyReadyWith.framedLocatedRecursive_withinTable .bytes checkedProgramInput
           baseContext_eq
           (fun _ _ _ _ _ called =>
             Source.closedCall_of_le (fun _ _ _ _ _ withExacts => Or.inl withExacts)
               (closed _ _ _ _ _ called))
-          keeps (within := fun _ _ _ => True) refined.and_true
+          keeps (within := fun _ _ _ => True) (.tagged keeps.preserve) refined.and_true
           (entries.imp fun _ _ _ _ _ _ _ ran outside =>
             (ran outside).imp fun _ run => run.of_good (fun _ _ _ holds => holds.1)
               fun _ _ _ holds => ⟨holds, trivial⟩)
@@ -1597,7 +1610,7 @@ theorem ReadyCallee.bodiesRefineAt_of_callsExacts
             (fun op _ _ _ _ withExacts =>
               Source.Model.ByteArrayOp.call_of_withExacts (op := op) rfl withExacts)
             closed)
-          rows ready (lines _ member _ callee.value)
+          rows ready (ScalarLine.of_checked (lines _ member _ callee.value))
           callee.returnTypesReady
           (StaticValues.placed_nil _ (fun _ => .erased) _ _ _) (fun _ static => nomatch static)
           (value := fun _ => .erased) (fun _ cell => nomatch cell) (fun cell => nomatch cell)
@@ -1940,7 +1953,7 @@ theorem ReadyCallee.bodiesRefineAt_withNatCalls
 `ReadyCallee.bodiesRefineAt_of_callsExacts` at every call relation within the closed calls over
 `primitives.withTable Source.Model.ExactOp.table` (`BodiesRefineAtEntries` at those primitives) at
 which the calls of the exact quotients refine under `good` (`exacts`;
-`Tactic.Header.DivExact.exactCallsRefineAt` under the MPZ tie), when `functions` maps no name of
+`Tactic.Header.DivExact.Slices.refine` under the MPZ tie), when `functions` maps no name of
 the table (`exactFunctions`): such a relation has no call of the `Array` table or of the table of
 the exported `Nat` runtime functions, whose names are no names of an exact quotient
 (`Source.Model.ExactOp.name_ne_arrayOp`, `Source.Model.ExactOp.name_ne_natCallOp`), and its calls

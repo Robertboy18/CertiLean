@@ -55,12 +55,8 @@ The kinds of these functions and of the division functions (`IntArithClight.Kind
 definitions that `ToClight.headerDefinitions` adds for them (`IntArithClight.definitionsIn`), are
 in `Runtime.Header.Inline.IntDivDefinitions`. `Signed` names the three conversions
 `lean_intN_to_int`, which call neither `lean_is_scalar` nor `lean_scalar_to_int64` and have no
-slow path. For those of `Signed.all` that a lowered unit calls and does not define,
-`toIntDefinitionsIn` gives the definitions that `ToClight.headerDefinitions` adds to it
-(`ToClight.signedDefinitions`): `lean_int64_to_int` with `lean_big_int64_to_int` when no other
-part of the unit defines them, then each conversion (`toIntDefinition`); `toIntSymbolsOf` gives
-their C names.
--/
+slow path. Their selection and lowering are shared with `lean_int64_to_int_sint`
+in `Runtime.Header.Inline.Int64SintDefinitions`. -/
 
 namespace CertiLean.EmitC.IntArithClight
 
@@ -389,42 +385,5 @@ def bigExternal (context : ToClight.Context) (name : String) (parameters : List 
   ToClight.externalFunction context name
     (ToClight.externalSignature parameters (ToClight.pointerType context.leanObjectType)
       Clight.defaultCallingConvention)
-
-/-- The definition of the conversion `lean_intN_to_int` of `signed` in `context`: the Clight1
-function `clight1IntToIntFunction` over `ToClight.pointerType context.leanObjectType`, `ids` and the
-local `arg` (`toIntVariableName`). -/
-def toIntDefinition (context : ToClight.Context) (ids : Identifiers) (signed : Signed) :
-    ToClight.Result (Clight.Ident × Clight.GlobDef) := do
-  let symbol ← UIntHeaderClight.identifierIn context signed.symbol
-  let arg ← UIntHeaderClight.identifierIn context toIntVariableName
-  pure (symbol, .function (.internal
-    (clight1IntToIntFunction signed (ToClight.pointerType context.leanObjectType) ids arg)))
-
-/-- The definitions of the conversions `selected` in `context`: none when `selected` is empty;
-otherwise the external `lean_big_int64_to_int` and the Clight1 `lean_int64_to_int`
-(`clight1Int64ToIntFunction`) when `int64ToInt`, then `toIntDefinition` of each conversion in
-order, over `identifiersIn context`. -/
-def toIntDefinitionsIn (context : ToClight.Context) :
-    List Signed → Bool → ToClight.Result (List (Clight.Ident × Clight.GlobDef))
-  | [], _ => pure []
-  | selected@(_ :: _), int64ToInt => do
-    let ids ← identifiersIn context
-    let definitions ← selected.mapM (toIntDefinition context ids)
-    let pointer := ToClight.pointerType context.leanObjectType
-    pure ((if int64ToInt then
-        [(ids.bigInt64ToInt, .function (.external
-            (bigExternal context bigInt64ToIntName [signedLongType]) [signedLongType] pointer
-            Clight.defaultCallingConvention)),
-          (ids.int64ToInt, .function (.internal (clight1Int64ToIntFunction pointer ids)))]
-        else []) ++ definitions)
-
-/-- The C symbols that `toIntDefinitionsIn` defines for `selected` and the flag: none when
-`selected` is empty; otherwise `lean_big_int64_to_int` and `lean_int64_to_int` when
-`int64ToInt`, then the symbol of each conversion. -/
-def toIntSymbolsOf : List Signed → Bool → List String
-  | [], _ => []
-  | selected@(_ :: _), int64ToInt =>
-    (if int64ToInt then [bigInt64ToIntName, int64ToIntName] else []) ++
-      selected.map (·.symbol)
 
 end CertiLean.EmitC.IntArithClight

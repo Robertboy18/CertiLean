@@ -107,7 +107,7 @@ theorem powOf_sourceRun (state : CertiLean.Runtime.State) :
     (CertiLean.Source.closedCall_prim
       ((CertiLean.Source.Model.call_withNatCalls_prims .pow).2
         ⟨[2, 10], .cons (Or.inl ⟨by decide, rfl⟩) (.cons (Or.inl ⟨by decide, rfl⟩) .nil),
-          (by decide : 10 < 2 ^ 32), .natImmediate (by decide)⟩))
+          Or.inr (by decide : 10 < 2 ^ 32), .natImmediate (by decide)⟩))
 
 /-- **The Clight function of `powOf` runs on the tagged `2` and `10`**, at every ghost of the
 route and every caller state: `powOf_natCallRefines` on the source run `powOf_sourceRun`, a run

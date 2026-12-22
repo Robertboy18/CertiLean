@@ -279,15 +279,15 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.ArrayGroundStringInitialRuns, `CertiLean.EndToEnd.ArrayGroundValueInitialRuns,
   `CertiLean.EndToEnd.ArrayModuleCallRefines, `CertiLean.EndToEnd.ArrayStaticCallRefines,
   `CertiLean.EndToEnd.ArrayStaticModuleCallRefines, `CertiLean.EndToEnd.ByteArrayCallRefines,
-  `CertiLean.EndToEnd.CallRefines, `CertiLean.EndToEnd.ClosureWrapperRefines, `CertiLean.EndToEnd.ContractCallRefines,
-  `CertiLean.EndToEnd.ContractModuleCallRefines, `CertiLean.EndToEnd.ContractOnceCallRefines,
-  `CertiLean.EndToEnd.ContractOnceClosedCellRuns, `CertiLean.EndToEnd.ContractOnceClosedCellRunsAt,
-  `CertiLean.EndToEnd.ContractOnceModuleCallRefines, `CertiLean.EndToEnd.ContractTablesValueInitialRuns,
-  `CertiLean.EndToEnd.CountedArrayCallRefines, `CertiLean.EndToEnd.CountedArrayModuleCallRefines,
-  `CertiLean.EndToEnd.CountedArrayStaticModuleCallRefines, `CertiLean.EndToEnd.CountedClosedCellRuns,
-  `CertiLean.EndToEnd.CountedContractArrayModuleCallRefines, `CertiLean.EndToEnd.CountedContractCallRefines,
-  `CertiLean.EndToEnd.CountedDropsIntArithTablesModuleCallRefines, `CertiLean.EndToEnd.CountedDropsModuleCallRefines,
-  `CertiLean.EndToEnd.CountedDropsNatAbsTablesModuleCallRefines,
+  `CertiLean.EndToEnd.ByteWriteRefines, `CertiLean.EndToEnd.CallRefines, `CertiLean.EndToEnd.ClosureWrapperRefines,
+  `CertiLean.EndToEnd.ContractCallRefines, `CertiLean.EndToEnd.ContractModuleCallRefines,
+  `CertiLean.EndToEnd.ContractOnceCallRefines, `CertiLean.EndToEnd.ContractOnceClosedCellRuns,
+  `CertiLean.EndToEnd.ContractOnceClosedCellRunsAt, `CertiLean.EndToEnd.ContractOnceModuleCallRefines,
+  `CertiLean.EndToEnd.ContractTablesValueInitialRuns, `CertiLean.EndToEnd.CountedArrayCallRefines,
+  `CertiLean.EndToEnd.CountedArrayModuleCallRefines, `CertiLean.EndToEnd.CountedArrayStaticModuleCallRefines,
+  `CertiLean.EndToEnd.CountedClosedCellRuns, `CertiLean.EndToEnd.CountedContractArrayModuleCallRefines,
+  `CertiLean.EndToEnd.CountedContractCallRefines, `CertiLean.EndToEnd.CountedDropsIntArithTablesModuleCallRefines,
+  `CertiLean.EndToEnd.CountedDropsModuleCallRefines, `CertiLean.EndToEnd.CountedDropsNatAbsTablesModuleCallRefines,
   `CertiLean.EndToEnd.CountedDropsNatArithNatAbsTablesModuleCallRefines,
   `CertiLean.EndToEnd.CountedDropsNatArithTablesModuleCallRefines,
   `CertiLean.EndToEnd.CountedDropsNatIntArithTablesModuleCallRefines,
@@ -751,6 +751,13 @@ info: "#[ArrayCall.ArrayTie caller, StringCall.StringTie caller if ArrayCall.Str
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ArrayStaticModule.twiceLit.certified.refines
+
+-- A byte write: the tie of the written buffer is a premise, and the scope names the two write contracts.
+/--
+info: "#[ByteWrite.Tied caller] | EndToEnd.byteWriteRuntime with byte array reads and the contracts of lean_byte_array_push and lean_byte_array_copy_slice on unmarked buffers with tagged slice arguments, checked capacities and reference counts | initial false | assumptions #[]"
+-/
+#guard_msgs in
+#eval claimText ``CertiLeanTest.Certify.ByteArrayRoute.appendByte.certified.refines
 
 /-! The plain report states the runs of the claim of `mapRevAt` without `ArgumentsReady entry`, at
 kept arguments laid out from the initial memory and at kept arguments reached as roots, and where

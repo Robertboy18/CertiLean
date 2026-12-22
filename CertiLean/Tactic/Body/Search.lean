@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Body.Validate
+import CertiLean.Source.Claim.RuntimeTable
 
 /-!
 # `body_ready`: certified bodies by one kernel evaluation
@@ -25,8 +26,8 @@ The tactic has two parts:
   `let` of the name of the once target `i` of `module` (`onceNames`), `read` for a
   `let` of another name that `BodyModule.checkGroundRead` takes from the ground statics of `module`
   (without a call table, a name of `staticNames`), `arrayCall` for a `let` of a call of an
-  operation of the `Array` table, of the table of the exported `Nat` runtime functions or of the
-  reads of a byte array that passes `BodyProfile.checkArrayCall` (with node checks only),
+  operation of the `Array` table or an `ExternTable` that passes `BodyProfile.checkArrayCall`
+  (with node checks only),
   `rc` for an `inc` or a `dec`, `cases` with one
   witness per alternative, and `hole` for every other node. Names and positions are read from the
   reduced terms, not searched as strings.
@@ -48,6 +49,52 @@ namespace CertiLean.Tactic.Body
 open Lean Meta Elab Tactic
 open Lean.Compiler.LCNF
 open CertiLean.CompCert.V318.Concrete.Runtime
+
+/-- Tables that the body validator can check independently of the array profile. -/
+inductive ExternTable where
+  | nat
+  | exacts
+  | runtime (kind : Source.Model.RuntimeTable)
+  deriving DecidableEq
+
+/-- Index the operation lists once for body search. Read-only byte calls occur
+in two tables, so prefer the narrower contract unless a write is also present.
+Only the search uses this index. The validator checks each name and ABI. -/
+private def ExternTable.byName : NameMap ExternTable := Id.run do
+  let mut index : NameMap ExternTable := {}
+  for op in Source.Model.NatCallOp.all do index := index.insert op.name .nat
+  for op in Source.Model.ExactOp.all do index := index.insert op.name .exacts
+  for kind in [Source.Model.RuntimeTable.bytes, .floats, .writes, .numbers, .ip] do
+    for op in kind.all do
+      let name := kind.table.name op
+      unless index.contains name do index := index.insert name (.runtime kind)
+  return index
+
+/-- The first validator profile offering a declaration. -/
+def ExternTable.ofName? (name : Name) : Option ExternTable :=
+  byName.find? name
+
+/-- The write table contains every byte read. All other operations must
+belong to the same table, whether selected for one body or for a module. -/
+def ExternTable.cover? (calls : List ExternTable) : Option ExternTable := do
+  let first :: rest := calls | none
+  let mut table := first
+  for next in rest do
+    match table, next with
+    | .runtime .bytes, .runtime .writes | .runtime .writes, .runtime .bytes =>
+        table := .runtime .writes
+    | _, _ => guard (table == next)
+  return table
+
+/-- Find one profile covering the outstanding calls. A byte write also covers reads.
+The body validator checks all continuations under these holes. -/
+def ExternTable.ofHoles? (holes : List (Code .impure)) : Option ExternTable := do
+  let lookup : Code .impure → Option ExternTable
+    | .let declaration _ => match declaration.value with
+      | .fap name _ => ofName? name
+      | _ => none
+    | _ => none
+  cover? (← holes.mapM lookup)
 
 /-- Every body satisfies a predicate at every member of the empty list. -/
 theorem forall_mem_nil_of {α : Type} (p : α → Prop) : ∀ x ∈ ([] : List α), p x :=
@@ -240,13 +287,11 @@ partial def search (context : SearchContext) (code : Expr) :
             -- drops, predict a Nat external by name to avoid reducing every
             -- preceding operation and call target during witness construction.
             if context.predictNat && !context.checkNodes &&
-                Source.Model.NatCallOp.all.any (·.name == name) then
+                ExternTable.ofName? name == some .nat then
               return .arrayCall (← search context next)
             unless context.checkNodes &&
-                (Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name ++
-                  Source.Model.NatCallOp.all.map Source.Model.NatCallOp.name ++
-                  ``getObjTagNat :: Source.Model.ByteArrayOp.all.map
-                    Source.Model.ByteArrayOp.name).contains name do
+                ((Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name).contains name ||
+                  name == ``getObjTagNat || (ExternTable.ofName? name).isSome) do
               return ← groundRead
             let checked ← mkAppM ``BodyProfile.checkArrayCallWithPresented
               #[context.profile, toExpr context.counted, toExpr context.drops,

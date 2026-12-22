@@ -27,8 +27,8 @@ source steps in a table outside `Source.primNames`, in the namespace of the mode
   (`Guard`). `NatCallOp.Step`: on values that represent the numbers `ns` (`NatRep`, pointwise)
   with `op.Guard ns`, the literal evaluation of `op.apply ns` (a tagged number below `2 ^ 63`, one
   fresh MPZ object from `2 ^ 63` on).
-  The guards: `a = 0` or `b < 2 ^ 32` for `lean_nat_shiftl`, an exponent below `2 ^ 32` for
-  `lean_nat_pow`, every argument for `lean_nat_gcd` and `lean_nat_log2`, and a nonzero modulus
+  The guards: `a = 0` or `b < 2 ^ 32` for `lean_nat_shiftl`, a base at most one or an exponent
+  below `2 ^ 32` for `lean_nat_pow`, every argument for `lean_nat_gcd` and `lean_nat_log2`, and a nonzero modulus
   with an exponent below `2 ^ 32` for `lean_nat_powmod` (`Nat.powMod b e 0` is `b ^ e`, so the
   modulus `0` is left out). A guard is a sufficient domain of the model, not an exact description
   of the arguments on which the runtime function returns: the contract of the runtime function
@@ -114,14 +114,14 @@ def apply : NatCallOp → List Nat → Nat
   | _, _ => 0
 
 /-- The guard of each operation, the numbers of the arguments on which the model gives its step:
-`a = 0` or `b < 2 ^ 32` for `lean_nat_shiftl`, an exponent below `2 ^ 32` for `lean_nat_pow`,
+`a = 0` or `b < 2 ^ 32` for `lean_nat_shiftl`, `a ≤ 1` or `b < 2 ^ 32` for `lean_nat_pow`,
 every argument for `lean_nat_gcd` and `lean_nat_log2`, and a nonzero modulus with an exponent below
 `2 ^ 32` for `lean_nat_powmod`; never at another number of arguments. A sufficient domain, on which
 the trusted contract of the runtime function states its result, not an exact description of the
 arguments on which the runtime function returns. -/
 def Guard : NatCallOp → List Nat → Prop
   | .shiftLeft, [a, b] => a = 0 ∨ b < 2 ^ 32
-  | .pow, [_, b] => b < 2 ^ 32
+  | .pow, [a, b] => a ≤ 1 ∨ b < 2 ^ 32
   | .gcd, [_, _] => True
   | .log2, [_] => True
   | .powMod, [_, e, m] => 0 < m ∧ e < 2 ^ 32

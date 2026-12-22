@@ -28,9 +28,9 @@ narrower conversions, the argument of the call has no cast, since `arg` is alrea
 
 Unlike `lean_int8_to_int` to `lean_int32_to_int`, the `Int` of an `Int64` need not be small: on a
 value outside `LEAN_MIN_SMALL_INT` to `LEAN_MAX_SMALL_INT`, `lean_int64_to_int` calls the runtime's
-`lean_big_int64_to_int` (`LEAN_EXPORT`, lean.h:1943). The row of this body
-(`Tactic.Header.IntArith.computes_int64ToIntSint_small`) covers the small values only. The lowering
-(`ToClight`) does not emit this body yet.
+`lean_big_int64_to_int` (`LEAN_EXPORT`, lean.h:1943). The Clight proof
+`IntArithBig.int64ToIntSint_callReturn` covers both branches. The four
+signed conversions share one declaration of `lean_int64_to_int` and its helper.
 -/
 
 namespace CertiLean.EmitC.IntArithClight
@@ -53,5 +53,62 @@ def clight1Int64ToIntSintFunction (pointer : Clight.CType) (ids : Identifiers)
       (.cast (.variable ids.argument uint64Type) signedLongType)])
     (returnCall pointer ids.resultTemporary (.variable ids.int64ToInt (int64ToIntType pointer))
       [.variable arg signedLongType])
+
+/-- The narrow conversions return tagged integers. The full-width one
+also reaches the MPZ branch. -/
+inductive ToInt
+  | narrow (signed : Signed)
+  | int64
+
+/-- The header definition needed for a conversion. -/
+def ToInt.symbol : ToInt → String
+  | .narrow signed => signed.symbol
+  | .int64 => "lean_int64_to_int_sint"
+
+/-- All supported signed conversions, in the order used by the lowering. -/
+def ToInt.all : List ToInt := Signed.all.map .narrow ++ [.int64]
+
+/-- A narrow conversion promotes the local to `int64_t`. The full-width
+conversion already has a signed long local. -/
+def ToInt.function (op : ToInt) (pointer : Clight.CType) (ids : Identifiers)
+    (arg : Clight.Ident) : Clight.Function :=
+  match op with
+  | .narrow signed => clight1IntToIntFunction signed pointer ids arg
+  | .int64 => clight1Int64ToIntSintFunction pointer ids arg
+
+/-- Build a single conversion at the identifiers of the translation unit. -/
+def toIntDefinition (context : ToClight.Context) (ids : Identifiers) (op : ToInt) :
+    ToClight.Result (Clight.Ident × Clight.GlobDef) := do
+  let symbol ← UIntHeaderClight.identifierIn context op.symbol
+  let arg ← UIntHeaderClight.identifierIn context toIntVariableName
+  pure (symbol, .function (.internal
+    (op.function (ToClight.pointerType context.leanObjectType) ids arg)))
+
+/-- The definitions of the conversions `selected` in `context`: none when `selected` is empty;
+otherwise the external `lean_big_int64_to_int` and the Clight1 `lean_int64_to_int`
+(`clight1Int64ToIntFunction`) when `int64ToInt`, then `toIntDefinition` of each conversion in
+order, over `identifiersIn context`. -/
+def toIntDefinitionsIn (context : ToClight.Context) :
+    List ToInt → Bool → ToClight.Result (List (Clight.Ident × Clight.GlobDef))
+  | [], _ => pure []
+  | selected@(_ :: _), int64ToInt => do
+    let ids ← identifiersIn context
+    let definitions ← selected.mapM (toIntDefinition context ids)
+    let pointer := ToClight.pointerType context.leanObjectType
+    pure ((if int64ToInt then
+        [(ids.bigInt64ToInt, .function (.external
+            (bigExternal context bigInt64ToIntName [signedLongType]) [signedLongType] pointer
+            Clight.defaultCallingConvention)),
+          (ids.int64ToInt, .function (.internal (clight1Int64ToIntFunction pointer ids)))]
+        else []) ++ definitions)
+
+/-- The C symbols that `toIntDefinitionsIn` defines for `selected` and the flag: none when
+`selected` is empty; otherwise `lean_big_int64_to_int` and `lean_int64_to_int` when
+`int64ToInt`, then the symbol of each conversion. -/
+def toIntSymbolsOf : List ToInt → Bool → List String
+  | [], _ => []
+  | selected@(_ :: _), int64ToInt =>
+    (if int64ToInt then [bigInt64ToIntName, int64ToIntName] else []) ++
+      selected.map (·.symbol)
 
 end CertiLean.EmitC.IntArithClight

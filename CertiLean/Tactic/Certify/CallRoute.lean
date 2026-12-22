@@ -855,27 +855,6 @@ def arrayRouteHole : Code .impure → Bool
     | _ => false
   | _ => false
 
-/-- `hole` is a `let` of an application of an operation of the table of the exported `Nat` runtime
-functions (`Source.Model.NatCallOp.ofName?`), whose callees are externals (`NatExternal.callee`):
-the holes that the array route takes with `nat` (`Verdict.arrayAttempt`). -/
-def natRouteHole : Code .impure → Bool
-  | .let declaration _ => match declaration.value with
-    | .fap name _ => (Source.Model.NatCallOp.ofName? name).isSome
-    | _ => false
-  | _ => false
-
-/-- `hole` is a `let` of an application of a read of a byte array (`Source.Model.ByteArrayOp`:
-`ByteArray.size`, `ByteArray.get`, `ByteArray.validateUTF8`, `ByteArray.decEq` or
-`ByteArray.decidableLT`), whose callees are runtime
-functions (`Tactic.Certify.ByteArrayCall.callee`): the holes that the array route takes with `nat`
-at the reads of a byte array (`Verdict.arrayAttempt`). -/
-def byteArrayRouteHole : Code .impure → Bool
-  | .let declaration _ => match declaration.value with
-    | .fap name _ =>
-        Source.Model.ByteArrayOp.all.any fun op => name == op.name
-    | _ => false
-  | _ => false
-
 /--
 The reason of the rejection in G of the callee route body `selection` of `f`, before K, when the
 witness search of the validator without node checks (`Body.search` with the call targets
@@ -912,9 +891,8 @@ the bodies of a module of several declarations (`module` with member bodies) tha
 `ContractLine.checkCounted []` when the search with the call targets of `module` and `headerNames`,
 without node checks, reading the ground statics of the body and those of the member bodies
 (`moduleStaticNames`), leaves only such holes in them (`ArrayModule.certify`).
-Holes that all call the exported `Nat` runtime functions (`natRouteHole`), in a body that passes
-`ContractLine.check []`, are left to the array route with `nat` (`Verdict.arrayAttempt`); so are
-holes that all read a byte array (`byteArrayRouteHole`) in such a body.
+Calls of a single standalone table (`Body.ExternTable.ofHoles?`) in a body that passes
+`ContractLine.check []` are left to the profile of that table (`Verdict.arrayAttempt`).
 The search reads the `let`s of the ground statics `staticNames` of the body's unit as `read` nodes
 (`Statics.staticReads`), which the ground route of the validator takes.
 With `reasonOnly`, the result is only the reason why the holes are left (the part after the hole
@@ -943,11 +921,18 @@ def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
         (CompCert.V318.Concrete.Runtime.ContractLine.checkCounted [] []) then
       let moduleContext := { context with targetNames := targetNames ++ headerNames,
                                           staticNames := staticNames ++ moduleStaticNames }
-      if ← (selection.code :: bodies).allM fun code => do
-          let .ok codeE := Quote.quoteCode code | return false
-          let (witness, _) ← (Body.search moduleContext codeE).run #[]
-          return (witness.holes code).all arrayRouteHole then
-        return none
+      let mut pending := []
+      let mut quoted := true
+      for body in selection.code :: bodies do
+        let .ok code := Quote.quoteCode body | quoted := false; break
+        let (witness, _) ← (Body.search moduleContext code).run #[]
+        pending := witness.holes body ++ pending
+      if quoted && pending.all arrayRouteHole then return none
+      -- A helper can contain all the external calls of a wrapper. Only defer
+      -- when one runtime profile can validate the entire group of bodies.
+      if let some (.runtime _) := Body.ExternTable.ofHoles? pending then
+        if quoted && (selection.code :: bodies).all
+            (CompCert.V318.Concrete.Runtime.ContractLine.check [] []) then return none
   let (witness, _) ← (Body.search context codeE).run #[]
   let holes := witness.holes selection.code
   if holes.isEmpty then return none
@@ -978,10 +963,8 @@ def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
           CompCert.V318.Concrete.Runtime.readDropModuleCheckWith true true
             [selection.functionEvaluation.declaration] (selection.code.size + 1))) then
     return none
-  -- The array route with `nat`: holes that all call the exported `Nat` runtime functions
-  -- (`natRouteHole`), in a body that passes `ContractLine.check []`, are left to it.
-  -- So are holes that all read a byte array (`byteArrayRouteHole`) in such a body.
-  if contract && (holes.all natRouteHole || holes.all byteArrayRouteHole) &&
+  -- Standalone tables are searched again with their profiles and node checks.
+  if contract && (Body.ExternTable.ofHoles? holes).isSome &&
       CompCert.V318.Concrete.Runtime.ContractLine.check [] [] selection.code then
     return none
   let readsConstant (hole : Code .impure) : Bool := match hole with

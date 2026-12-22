@@ -44,24 +44,10 @@ that is not persistent and has no known layout is not a blocker: the contract mo
 (`EndToEnd.ReleasedModuleCallRefinesOver`). Any other decrement that is not persistent is a blocker
 of the class `rc`, as is an increment that adds more.
 
-A call of a comparison of the contract registry, of an `ofNat` extern (`Contract.contractCallee?`),
-of `Int.ofNat` (`Calls.natToIntCallee?`), of `Nat.add` or `Nat.sub` (`Calls.natArithCall?`) or of
-the `Int` arithmetic `Int.neg`, `Int.add`, `Int.sub`, `Int.mul` and its divisions and remainders
-(`Calls.intArithCall?`, the C functions of `Contract.IntArith` and `lean_int_neg`) has
-the class `contractCall`, not `externCall`: the contract route takes it as a call target in a body
-taken alone, as a module of one declaration
-(`Closing.Input.CalleeEntryReady.contractCallRefines_linked`, and
-`Closing.Input.CalleeEntryReady.natArithCallRefines_linked` for `Nat.add` and `Nat.sub`,
-`Closing.Input.CalleeEntryReady.intArithCallRefines_linked` for the `Int` arithmetic), and in
-the bodies of a module that the contract module route takes (`EndToEnd.ContractModuleCallRefines`,
-where every body of the module passes `ContractLine.check [] []`, and neither `Int.ofNat`
-nor `Nat.add` and `Nat.sub` are call targets there); the module route has no case for it. A full
-application of a declaration of the module whose body has such a call has the class
-`contractCallee`: outside the contract module route, no route composes the refinement of the
-contract route (`EndToEnd.ContractCallRefines`) into a caller, so the walk names the call in the
-caller and goes on into the callee's body, whose calls of the contract route it
-names too. The walk does not run `ContractLine.check`, so it names these calls in the bodies of the
-contract module route too.
+`contractCall` means that a registered runtime row or a dedicated contract route covers the
+target. A row supplies a rule for the call. The validator still checks its signature, the
+body and the applicable memory invariant. `contractCallee` identifies a local callee with
+such a call. A function of the ordinary line header needs no contract blocker.
 
 The walk is a diagnostic and is not trusted: it proves nothing, and no verdict reads it. Unlike the
 search, which stops at a hole, it goes on past each blocker into the rest of the body and into
@@ -87,15 +73,9 @@ inductive BlockerClass where
   nor a conversion body (`headerRowFunctions`) and is not a call of the contract route
   (`contractCall`). -/
   | externCall
-  /-- A full application of a comparison of the contract registry, of an `ofNat` extern
-  (`Contract.contractCallee?`), of `Int.ofNat` (`Calls.natToIntCallee?`) or of `Nat.add` or
-  `Nat.sub` (`Calls.natArithCall?`), which the contract route takes as a call target in a body
-  taken alone (the contract module route in the bodies of a module, except `Int.ofNat`, `Nat.add`
-  and `Nat.sub`) and the module route does not. -/
+  /-- A call with a registered row or a dedicated contract route. -/
   | contractCall
-  /-- A full application of a declaration of the module whose body has a `contractCall`: only the
-  contract module route composes the refinement of the contract route into a caller,
-  when every body of the module passes `ContractLine.check [] []`. -/
+  /-- A call of a local declaration with a `contractCall` in its body. -/
   | contractCallee
   /-- A full application of the function of the body itself with an argument that is not a
   variable, unless it has one argument per parameter, each a variable or an erased argument of a
@@ -189,6 +169,8 @@ structure Scope where
   /-- The functions with a header row or a conversion body of the line route
   (`headerRowFunctions`). -/
   headerFunctions : NameSet
+  /-- Direct contract externs and the Lean callers of runtime helpers. -/
+  contractFunctions : NameSet := {}
 
 /-- The functions that `Calls.lineHeaders` can take as call targets, the disjuncts of
 `Header.ExternLink`: the functions of the header rows of `env` (`Tactic.Header.headerRows`) that
@@ -226,6 +208,7 @@ def Scope.of (moduleEnv headerEnv : Environment) (declarations : PHashMap Name (
   imported name := (moduleEnv.getModuleIdxFor? name).isSome
   external name := isExtern moduleEnv name || (getExternNameFor moduleEnv `c name).isSome
   headerFunctions := headerRowFunctions headerEnv
+  contractFunctions := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registeredFunctions headerEnv
 
 /-- Whether a component of `name` starts with `_closed_`. -/
 def closedName (name : Name) : Bool :=
@@ -252,18 +235,25 @@ partial def stripSetters (target : FVarId) : Code .impure → Code .impure
       if fvarId == target then stripSetters target next else code
   | code => code
 
-/-- Whether an impure LCNF body has a `let` of a call of a comparison of the contract registry, of
-an `ofNat` extern (`Contract.contractCallee?`), of `Int.ofNat` (`Calls.natToIntCallee?`) or of
-`Nat.add` or `Nat.sub` (`Calls.natArithCall?`), through every node and every alternative. -/
-partial def callsContract : Code .impure → Bool
-  | code@(.let _ next) =>
+/-- Direct and transitive diagnostics use the same rows and wrappers. -/
+private def Scope.contractCall (scope : Scope) (code : Code .impure) : Bool := Id.run do
+  let .let decl _ := code | return false
+  let .fap name _ := decl.value | return false
+  if scope.headerFunctions.contains name then return false
+  return scope.contractFunctions.contains name ||
+    (CertiLean.CompCert.V318.Concrete.Runtime.Contract.ObjectTagNat.functions
+      CertiLean.EmitC.LP64ClightContext.sourceIdentifier name).isSome ||
     (Contract.contractCallee? code <|> Calls.natToIntCallee? code <|>
-      (Calls.natArithCall? code).map (·.2)).isSome || callsContract next
+      (Calls.natArithCall? code).map (·.2) <|> (Calls.intArithCall? code).map (·.2)).isSome
+
+/-- Inspect every alternative of a local callee for contract calls. -/
+partial def Scope.callsContract (scope : Scope) : Code .impure → Bool
+  | code@(.let _ next) => scope.contractCall code || scope.callsContract next
   | .oset _ _ _ next _ | .uset _ _ _ next _ | .sset _ _ _ _ _ next _ | .setTag _ _ next _
-  | .del _ next _ | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ => callsContract next
+  | .del _ next _ | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ => scope.callsContract next
   | .fun declaration next _ | .jp declaration next =>
-      callsContract declaration.value || callsContract next
-  | .cases cases => cases.alts.any fun alternative => callsContract alternative.getCode
+      scope.callsContract declaration.value || scope.callsContract next
+  | .cases cases => cases.alts.any fun alternative => scope.callsContract alternative.getCode
   | .jmp .. | .return _ | .unreach _ => false
 
 /-- Whether every argument of a self call of `body` with the arguments `arguments` is a variable,
@@ -329,10 +319,7 @@ partial def walk (scope : Scope) (body : Name) (names : List (FVarId × Name))
       let names' := (declaration.fvarId, declaration.binderName) :: names
       let types' := (declaration.fvarId, declaration.type) :: types
       let headerCall (name : Name) : WalkM Unit :=
-        if (Contract.contractCallee? code <|> Calls.natToIntCallee? code <|>
-            (Calls.natArithCall? code).map (·.2) <|>
-            (Calls.intArithCall? code).map (·.2)).isSome then
-          block .contractCall
+        if scope.contractCall code then block .contractCall
         else unless scope.headerFunctions.contains name do block .externCall
       let mut next := next
       match declaration.value with
@@ -351,7 +338,7 @@ partial def walk (scope : Scope) (body : Name) (names : List (FVarId × Name))
                     if hasVoidParameter scope name &&
                         !memberArgumentsCovered declaration arguments then
                       block .voidParameter
-                    if callsContract callee then block .contractCallee
+                    if scope.callsContract callee then block .contractCallee
                     reach name
                 | .extern _ =>
                     if hasVoidParameter scope name then block .voidParameter

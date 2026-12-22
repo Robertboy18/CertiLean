@@ -1806,9 +1806,9 @@ def run (arguments : Arguments) : IO UInt32 := do
     if let (.certified certified, some env) := (verdict, certifying) then
       domains := (← context.run env
         (CertiLean.Tactic.Header.stepDomains (externs.map (·.1)))).1
-      -- The array route: the restrictions of the source steps of its `Array` calls.
-      if claimArray env certified.refines then
-        domains := domains ++ (← context.run env (arrayDomains (externs.map (·.1)))).1
+      -- The restrictions of the source steps of the runtime tables that the claim names.
+      domains := domains ++
+        (← context.run env (claimDomains certified.refines (externs.map (·.1)))).1
     let (reached?, trees?, premises, classified, level1Scope, reachedMemories?, coldClaim?,
         initialClaim?, reachedInitial?) :=
       match verdict, certifying with
@@ -2013,11 +2013,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     IO.println threatModelLine
     for entry in entries do
       IO.println entry.line
-      for line in claimLines entry.premises entry.domains entry.bridge? entry.classified ++
-          entry.assumptions.map (s!"  assumption: {·}") ++
-          initialLines entry.level1Scope ++ reachedLines entry.reachedMemories? ++
-          layoutLines entry.layouts ++ parameterLines entry.parameterLayouts do
-        IO.println line
+      for line in entry.claimText do IO.println line
       if let some (cold, head, premises) := entry.coldClaim? then
         IO.println s!"  cold claim: {nameText cold} ({head})"
         for premise in premises do

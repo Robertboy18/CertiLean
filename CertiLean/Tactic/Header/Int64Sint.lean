@@ -21,10 +21,9 @@ Clight1 body `IntArithClight.clight1Int64ToIntSintFunction`:
   `IntArithClight.clight1Int64ToIntFunction` over the Clight1 `lean_box` of LP64 (`CallTarget`s) and
   at every runtime. `lean_big_int64_to_int` is not called.
 
-The `IntSmall` premise is the scope of the row: on a larger `Int` the function calls the runtime's
-`lean_big_int64_to_int` (`LEAN_EXPORT`, lean.h:1943), and the row says nothing. The row holds for
-every program and runtime with these call targets, not for one example. No dispatcher node takes
-it yet, and the lowering (`ToClight`) does not emit the body yet.
+`IntArithBig.int64ToIntSint_callReturn` uses this result on the small branch.
+For larger integers the same function calls `lean_big_int64_to_int`
+(`LEAN_EXPORT`, lean.h:1943) under its runtime contract.
 
 Here a call *has an execution returning* a value when it `Computes` that value: for every initial
 memory there exists a final memory preserving its existing blocks such that, for every continuation,

@@ -369,9 +369,9 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
       cases replacedName : replaced call.name with
       | true => exact absurd call.callMode (externs _ _ _ replacedName call.infoRequired)
       | false => exact stuck _ _ _ _ (other _ replacedName _ _ _ _ step)
-  | byteArrayCall op call named symbol notTail outside stuck dropped variables resultTyped _
+  | runtimeCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextReady =>
-      refine .byteArrayCall op call named symbol notTail outside
+      refine .runtimeCall op call named symbol notTail outside
         (fun arguments state finalState result step => ?_) dropped variables resultTyped
         nextReady
       cases replacedName : replaced call.name with

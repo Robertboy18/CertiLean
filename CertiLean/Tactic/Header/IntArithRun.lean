@@ -190,6 +190,86 @@ theorem intOf_of_intReps {ghost : MpzGhost} {allocation : BlockAllocation}
           simp only [List.map_cons, MpzGhost.intOf_of_intRep ties head relatedHead,
             tail relatedTail]
 
+/-- A signed result preserves the caller's reserved blocks and extends the value
+relation. A small integer is immediate. A large integer adds the fresh, writable
+MPZ block returned by the runtime. The memory `dropped` may already account for
+a released argument. -/
+theorem intReturn
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {ghost : MpzGhost} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {resultTyped : CertiLean.Runtime.Value → Prop}
+    {result : CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State} {i : Int}
+    (keeps : ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+      ⦃memory laterMemory : Memory.State⦄,
+      AllocationStateRelation projectionIds reserved allocation state memory →
+        good allocation state memory → allocation.Extends laterAllocation →
+          memory.PreservesExistingBlocks laterMemory → good laterAllocation state laterMemory)
+    (grows : ∀ ⦃i : Int⦄, ¬ IntSmall i →
+      finalState = (state.allocate (intObject i)).1 →
+      ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+        ⦃memory laterMemory : Memory.State⦄,
+        AllocationStateRelation projectionIds reserved allocation state memory →
+          good allocation state memory → allocation.Extends laterAllocation →
+            laterAllocation.sourceNext = allocation.sourceNext + 1 →
+              memory.PreservesExistingBlocks laterMemory →
+                ghost.mpzOf laterMemory (laterAllocation.embedding allocation.sourceNext) =
+                  some i →
+                DecRef.CountAt laterMemory (laterAllocation.embedding allocation.sourceNext)
+                  Offset.zero 1 →
+                laterMemory.validAccess .int32 (laterAllocation.embedding allocation.sourceNext) 0
+                  .writable = true →
+                  good laterAllocation finalState laterMemory)
+    (built : Source.Model.IntResult state i finalState result)
+    (typed : resultTyped result)
+    {reserved : Block → Prop} {allocation : BlockAllocation}
+    {memory dropped finalMemory : Memory.State} {resultValue : Value}
+    (relation : AllocationStateRelation projectionIds reserved allocation state dropped)
+    (holds : good allocation state dropped)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (reservedDropped : memory.PreservesReservedBlocks reserved dropped)
+    (preservation : dropped.PreservesExistingBlocks finalMemory)
+    (reading : ghost.intOf finalMemory resultValue = some i)
+    (fresh : ¬ IntSmall i → ∃ block : Block, resultValue = .pointer block Offset.zero ∧
+      dropped.nextBlock.toNat ≤ block.toNat ∧ block.toNat < finalMemory.nextBlock.toNat ∧
+      DecRef.CountAt finalMemory block Offset.zero 1 ∧
+      finalMemory.validAccess .int32 block 0 .writable = true) :
+    ∃ finalAllocation : BlockAllocation, allocation.Extends finalAllocation ∧
+      memory.PreservesReservedBlocks reserved finalMemory ∧
+      AllocationStateRelation projectionIds reserved finalAllocation finalState finalMemory ∧
+      good finalAllocation finalState finalMemory ∧
+      finalAllocation.ValueRelation result resultValue ∧ resultTyped result := by
+  have droppedValid : ∀ block, reserved block → dropped.validBlock block :=
+    fun block member => reservedDropped.validBlock (valid block member)
+  have frame : memory.PreservesReservedBlocks reserved finalMemory :=
+    reservedDropped.trans (preservation.preservesReservedBlocks droppedValid)
+  rcases built with ⟨small, rfl, rfl⟩ | ⟨large, rfl, rfl⟩
+  · rcases Contract.NatComparison.read_shape (c := .intEq) reading with ⟨w, rfl, odd⟩ |
+      ⟨block, rfl⟩
+    · obtain ⟨-, rfl⟩ := Contract.IntArith.tagged_of_intOf odd reading
+      obtain ⟨laterAllocation, extension, -, laterRelation⟩ :=
+        relation.preserveTarget preservation
+      have fits : intPayload i < CertiLean.Runtime.smallNatBound RuntimeLimits.lean64 := by
+        have := Source.Model.intPayload_lt i
+        rw [CertiLean.Runtime.smallNatBound_lean64]
+        omega
+      exact ⟨laterAllocation, extension, frame, laterRelation,
+        keeps relation holds extension preservation, ⟨.tagged _ fits, trivial⟩, typed⟩
+    · exact absurd small (mpzOf_of_intOf reading).1
+  · obtain ⟨block, rfl, above, below, count, writable⟩ := fresh large
+    obtain ⟨-, mpz⟩ := mpzOf_of_intOf reading
+    have notReserved : ¬ reserved block := fun reservedBlock => by
+      have stale := droppedValid block reservedBlock
+      unfold Memory.State.validBlock at stale
+      omega
+    obtain ⟨laterAllocation, extension, laterNext, mapped, laterRelation, allocated⟩ :=
+      relation.allocateFresh preservation above below notReserved
+        (intObject i) (intObject_valid _)
+        (fun _ _ _ => by simp [intObject])
+    exact ⟨laterAllocation, extension, frame, laterRelation,
+      grows large rfl relation holds extension laterNext preservation
+        (by rw [mapped]; exact mpz) (by rw [mapped]; exact count) (by rw [mapped]; exact writable),
+      allocated, typed⟩
+
 /--
 **A built `Int` result refines its source step under every invariant that the call keeps.** Let
 the call of `function` on every list of values related to `vs`, from every memory related to
@@ -240,35 +320,9 @@ theorem clightCallRunAt_ofResult
   obtain ⟨resultValue, finalMemory, preservation, reading, fresh, run⟩ :=
     returns relation holds relatedArguments
   obtain ⟨traces, steps⟩ := run caller temporary callerLocals callerTemps continuation
-  rcases built with ⟨small, rfl, rfl⟩ | ⟨large, rfl, rfl⟩
-  · rcases Contract.NatComparison.read_shape (c := .intEq) reading with ⟨w, rfl, odd⟩ |
-      ⟨block, rfl⟩
-    · obtain ⟨-, rfl⟩ := Contract.IntArith.tagged_of_intOf odd reading
-      obtain ⟨laterAllocation, extension, -, laterRelation⟩ :=
-        relation.preserveTarget preservation
-      have fits : intPayload i < CertiLean.Runtime.smallNatBound RuntimeLimits.lean64 := by
-        have := Source.Model.intPayload_lt i
-        rw [CertiLean.Runtime.smallNatBound_lean64]
-        omega
-      exact ⟨_, finalMemory, laterAllocation, traces, steps, extension,
-        preservation.preservesReservedBlocks valid, laterRelation,
-        keeps relation holds extension preservation, ⟨.tagged _ fits, trivial⟩, typed⟩
-    · exact absurd small (mpzOf_of_intOf reading).1
-  · obtain ⟨block, rfl, above, below, count, writable⟩ := fresh large
-    obtain ⟨-, mpz⟩ := mpzOf_of_intOf reading
-    have notReserved : ¬ reserved block := fun reservedBlock => by
-      have stale := valid block reservedBlock
-      unfold Memory.State.validBlock at stale
-      omega
-    obtain ⟨laterAllocation, extension, laterNext, mapped, laterRelation, allocated⟩ :=
-      relation.allocateFresh preservation above below notReserved
-        (intObject i) (intObject_valid _)
-        (fun _ _ _ => by simp [intObject])
-    exact ⟨_, finalMemory, laterAllocation, traces, steps, extension,
-      preservation.preservesReservedBlocks valid, laterRelation,
-      grows large rfl relation holds extension laterNext preservation
-        (by rw [mapped]; exact mpz) (by rw [mapped]; exact count) (by rw [mapped]; exact writable),
-      allocated, typed⟩
+  obtain ⟨laterAllocation, post⟩ := intReturn keeps grows built typed relation holds valid
+    (Memory.State.PreservesReservedBlocks.refl reserved memory) preservation reading fresh
+  exact ⟨_, finalMemory, laterAllocation, traces, steps, post⟩
 
 /--
 **A Clight function of an operation of the source table refines the source step of its extern

@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Certify
 
 /-!
-# Tests for the route of the reads of a byte array
+# Byte array reads and writes
 
 The C of a function that reads a byte array calls `lean_byte_array_size` (`ByteArray.size`),
 `lean_byte_array_fget` (`ByteArray.get`), `lean_string_validate_utf8` (`ByteArray.validateUTF8`),
@@ -22,8 +22,8 @@ byte array tie (`PayloadTie ByteArrayHeld`), by
 `Closing.Input.CalleeEntryReady.byteArrayCallRefines`.
 They are examples of the route: every body whose holes all read a byte array takes it, in every
 program whose definitions at the C names of the reads are none or their external functions
-(`ByteArrayCall.Externals`). `copyInto` calls `ByteArray.copySlice`, which has no model: it stays
-rejected.
+(`ByteArrayCall.Externals`). The write route also checks `copyInto` with its size read. The
+subsequent `set!` in `afterWrite` stays unsupported.
 -/
 
 namespace CertiLeanTest.Certify.ByteArrayRoute
@@ -100,14 +100,56 @@ theorem belowBytes_byteArrayCallRefines :
       belowBytes.certified.function belowBytes.certified.declaration belowBytes.certified.code :=
   belowBytes.certified.refines
 
-/-- A copy of a byte array into another: its compiled body calls `ByteArray.copySlice`, which has
-no model. -/
+/-- A push with a dynamic destination and byte. -/
+def appendByte (dst : ByteArray) (b : UInt8) : ByteArray := dst.push b
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean appendByte
+
+/-- Check that the published theorem uses the byte write table. -/
+example :
+    CertiLean.EndToEnd.ByteWriteRefines appendByte.certified.program appendByte.certified.function
+      appendByte.certified.declaration appendByte.certified.code :=
+  appendByte.certified.refines
+
+/-- The slice uses all six parameters, including both offsets and the capacity policy. -/
+def copyVars (src : @& ByteArray) (i : Nat) (dst : ByteArray) (j n : Nat)
+    (policy : Bool) : ByteArray :=
+  src.copySlice i dst j n policy
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean copyVars
+
+/-- The copy has the same write invariant as the push. -/
+example :
+    CertiLean.EndToEnd.ByteWriteRefines copyVars.certified.program copyVars.certified.function
+      copyVars.certified.declaration copyVars.certified.code :=
+  copyVars.certified.refines
+
+/-- A read of the source size followed by a slice copy. -/
 def copyInto (src dst : ByteArray) : ByteArray := src.copySlice 0 dst 0 src.size
 
-/--
-error: certilean: G (residual): callee: the array route with the calls of the exported `Nat` runtime functions: the search with node checks under BodyProfile.byteArrayCall leaves 1 hole (witness value (arrayCall (value (hole)))): let _x.6 := ByteArray.copySlice src.1 _uniq.3 dst.2 _uniq.3 _uniq.4 _uniq.5
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean copyInto
+
+/-- The copy uses the actual destination and the source length read by the body. -/
+example : CertiLean.EndToEnd.ByteWriteRefines copyInto.certified.program
+    copyInto.certified.function copyInto.certified.declaration copyInto.certified.code :=
+  copyInto.certified.refines
+
+/-- Accepting a slice must still leave a hole for an unsupported write after it. -/
+def afterWrite (src : @& ByteArray) (dst : ByteArray) (i : Nat) (x : UInt8) : ByteArray :=
+  (src.copySlice 0 dst 0 src.size).set! i x
+
+/--
+error: certilean: G (residual): callee: the array route with byte array writes: the
+search with node checks under BodyProfile.byteWrite leaves 1 hole (witness value (arrayCall
+(value (arrayCall (hole))))): let _x.9 := ByteArray.set! _uniq.8 i.3 x.4
+-/
+#guard_msgs (drop warning, all) in
+certilean afterWrite
 
 end CertiLeanTest.Certify.ByteArrayRoute

@@ -885,7 +885,7 @@ theorem countedReturnRecursiveGuarded
   | exactCall _ call _ _ _ outside stuck =>
       exact LocatedRecursiveWith.of_stuckCall call.value_eq fun _ _ _ _ called =>
         stuck _ _ _ _ (Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ called))
-  | byteArrayCall _ call _ _ _ outside stuck =>
+  | runtimeCall _ call _ _ _ outside stuck =>
       exact LocatedRecursiveWith.of_stuckCall call.value_eq fun _ _ _ _ called =>
         stuck _ _ _ _ (Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ called))
 

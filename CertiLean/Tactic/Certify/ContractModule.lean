@@ -255,9 +255,10 @@ open CertiLean.Tactic
 
 /--
 The proof of the statement `externals` (such as `NatExternal.Externals`) of the program
-`programE` about every operation of the enumeration `table` of C functions: the recursor of `table`
-with one case per operation, in constructor order, each by `Or.inl` or `Or.inr` of `Eq.refl` after
-a supplied prediction or kernel reduction at the C name of the operation. The kernel verifies
+`programE` about every operation of the table of C functions. Prove one lookup for each
+member of `all`, then apply `mem_all` to cover every operation, including constructors with
+arguments. Each case uses `Or.inl` or `Or.inr` of `Eq.refl` after a supplied prediction or
+kernel reduction at the C name of the operation. The kernel verifies
 the entire function lookup when the theorem that uses it is added. A program that
 defines an operation with another function fails that check.
 -/
@@ -266,17 +267,15 @@ private def tableExternalsUsing (externals tableName : Name) (programE : Expr)
   let opType := mkConst tableName
   let .forallE _ _ body _ ← unfoldDefinition (mkApp (mkConst externals) programE)
     | throwError "`{externals}` is no statement about every operation of the table"
-  let some (.inductInfo table) := (← getEnv).find? tableName
-    | throwError "no table {tableName}"
-  let case (op : Name) : TermElabM Expr := do
-    let statement := body.instantiate1 (mkConst op)
+  let case (op : Expr) : TermElabM Expr := do
+    let statement := body.instantiate1 op
     let_expr Or isNone isSome := statement
       | throwError "the case of {op} is no disjunction{indentExpr statement}"
     let_expr Eq _ fundefE noneE := isNone
       | throwError "the case of {op} is no equation{indentExpr isNone}"
     let_expr Eq _ _ someE := isSome
       | throwError "the case of {op} is no equation{indentExpr isSome}"
-    let absent ← match present op with
+    let absent ← match op.getAppFn.constName?.bind present with
       | some found => pure (!found)
       | none => pure ((← Body.kernelWhnf fundefE).isAppOf ``Option.none)
     if absent then
@@ -285,10 +284,14 @@ private def tableExternalsUsing (externals tableName : Name) (programE : Expr)
     return mkApp3 (mkConst ``Or.inr) isNone isSome
       (← mkExpectedTypeHint (← mkEqRefl someE) isSome)
   let motive := Expr.lam `op opType body .default
-  let cases ← table.ctors.toArray.mapM case
-  return .lam `op opType
-    (mkAppN (mkConst (tableName ++ `rec) [Level.zero]) (#[motive] ++ cases ++ #[.bvar 0]))
-    .default
+  let mut tail := mkApp (mkConst ``List.nil [0]) opType
+  let mut proof := mkApp2 (mkConst ``Body.forall_mem_nil_of) opType motive
+  for op in (← Body.listElements (mkConst (tableName ++ `all))).reverse do
+    proof := mkAppN (mkConst ``Body.forall_mem_cons_of)
+      #[opType, motive, op, tail, ← case op, proof]
+    tail := mkApp3 (mkConst ``List.cons [0]) opType op tail
+  let member := mkApp (mkConst (tableName ++ `mem_all)) (.bvar 0)
+  return .lam `op opType (mkApp2 proof (.bvar 0) member) .default
 
 /-- Build the proof directly from kernel reduction if no lowered unit is available. -/
 def tableExternals (externals tableName : Name) (programE : Expr) : TermElabM Expr :=

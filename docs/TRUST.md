@@ -395,6 +395,12 @@ Each item is assumed, not proved, by the results above.
   form (`CertiLean/ToClight/Ground.lean`).
 - **The transcribed header bodies.** Bodies such as `OnceHeaderClight.onceFunction`, the Clight form of `lean_obj_once`
   from Lean 4.37.0's `lean.h` (lines 3821-3826), are transcribed by hand.
+- **The order of a closure call.** The model of `lean_apply_n` calls the closure's function first and releases the
+  closure after the function returns (`CertiLean/Runtime/ClosureApplication.lean` and `ClosureApplication/Shared.lean`,
+  `CertiLean/Runtime/Concrete/ClosureApply.lean`). That is the order of Lean 4.35. Lean 4.37 first frees the closure, or
+  runs `lean_dec_ref` on it, and then calls the function. So in the model the function runs while the closure still
+  exists, or with a count one higher than in Lean 4.37. This can decide whether an object is updated in place or copied.
+  No theorem connects the two orders, so for a function that applies closures the certificate is about the 4.35 order.
 - **The runtime contracts.** Each external C function that a proved run calls enters as a named relation of a runtime
   layer (`IsScalarRuntimeLayer.Call`, `ConstructorRuntimeLayer.Call`, `RefCountRuntimeLayer.Call`,
   `OnceColdRuntimeLayer.Call`, `ImportRuntimeLayer.Call`, `StringDataRuntimeLayer.Call`, `Contract.layerRegistry` and
@@ -420,6 +426,65 @@ Each item is assumed, not proved, by the results above.
   literals store; trusted is that the runtime's C++ `hash_str` computes this model, which no proof covers and which
   `CertiLeanTest.Program.NameHash` checks against the compiled `String.hash` on strings of every byte length from 0
   to 17, ASCII and not.
+- **The contracts of scalar arrays, number functions and IP addresses.** The four families below are contract rows
+  too: trusted specifications of C code, each with a model that meets it. The kernel does not relate them to the C
+  code. The lines are those of Lean 4.37's
+  [`lean.h`](https://github.com/leanprover/lean4/blob/v4.37.0/src/include/lean/lean.h),
+  [`object.cpp`](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/object.cpp) and
+  [`net_addr.cpp`](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/uv/net_addr.cpp).
+  certify prints what a source step asks of the arguments as the domain of the claim: a run with a call outside it is
+  not covered.
+  - *Reads of byte and float arrays* ([ScalarArray](../CertiLean/Runtime/Contract/ScalarArray.lean),
+    [ByteArray](../CertiLean/Runtime/Contract/ByteArray.lean)): `lean_byte_array_size`, `_uget` and `_fget`
+    (`lean.h:1318-1336`), `lean_float_array_size`, `_uget` and `_fget` (`lean.h:1378-1392`),
+    `lean_string_validate_utf8` (`object.cpp:2170`), `lean_sarray_dec_eq` (`lean.h:1299-1303`, `object.cpp:2259`) and
+    `lean_byte_array_dec_lt` (`lean.h:1366`, `object.cpp:2271`). Domain: an array whose size word and elements are in
+    memory as its heap object says; for the size functions a size below 2^63, so that the box is a tagged number; for
+    `_uget` and `_fget` an index inside the array, as the proof argument of the Lean functions requires (the checked
+    getters, which return 0 outside the array, have no row). Reason: each function loads the size word at offset 8 or
+    the element at offset 24 plus the index times the element size (1 or 8), or compares or scans the bytes, and writes
+    nothing. A float is read as its 64 bits.
+  - *Writes of byte arrays* ([ByteArrayGrow](../CertiLean/Runtime/Contract/ByteArrayGrow.lean),
+    [ByteArrayCopySlice](../CertiLean/Runtime/Contract/ByteArrayCopySlice.lean)): `lean_byte_array_push`
+    (`object.cpp:2733-2740`) and `lean_byte_array_copy_slice` (`object.cpp:2742-2760`), with
+    `lean_sarray_ensure_capacity` and `lean_copy_sarray` (`object.cpp:2672-2705`). Domain: a destination that
+    `markLinear` has not marked; offsets and a length that are tagged numbers; a new buffer whose size in bytes, header
+    included, fits in 64 bits; and, when the source of a slice is the destination, a source that outlives the release
+    of one reference, since the copy reads it afterwards. The claims have the premise `ByteWrite.Tied caller`: the
+    counts, sizes and capacities of the byte arrays are in memory, writable where the array is counted. Reason: with one
+    reference and enough capacity the C code writes in place; otherwise it allocates (twice the new size, or exactly it
+    when `exact` is set), copies the bytes, releases one reference of the old buffer, and writes into the copy; a source
+    offset past the end returns the destination unchanged. The contract has these cases and no other. Trusted too is
+    that the allocation succeeds: Lean's runtime stops the program when memory runs out.
+  - *Numbers* ([Number](../CertiLean/Runtime/Contract/Number.lean),
+    [NatCall](../CertiLean/Runtime/Contract/NatCall.lean)): `lean_int_trailing_zeros` (`object.cpp:1741-1745`), whose
+    count must be below 2^64, the range of the `size_t` it returns through; `lean_int_neg_succ_of_nat`
+    (`lean.h:1997-2002`), which releases its argument; `lean_uint64_of_big_nat` (`object.cpp:1949-1951`), called by
+    `lean_uint64_of_nat` (`lean.h:2365`), at `UInt64.ofNatLT` only on a number below 2^64, so that the remainder modulo
+    2^64 is the number; `lean_big_int64_to_int` (`object.cpp:1781-1787`), called by `lean_int64_to_int_sint`
+    (`lean.h:2945-2948`); `lean_nat_big_div_exact` (`object.cpp:1500`) and `lean_int_big_div_exact`
+    (`object.cpp:1834`), called by `lean_nat_div_exact` (`lean.h:1781-1792`) and `lean_int_div_exact`
+    (`lean.h:2052-2074`), only where the divisor divides the dividend, as the proof argument requires; and
+    `lean_nat_shiftl` (`lean.h:1891-1908`), `lean_nat_pow` (`object.cpp:1636-1652`), `lean_nat_powmod`
+    (`object.cpp:1654-1666`), `lean_nat_gcd` (`object.cpp:1668-1680`) and `lean_nat_log2` (`object.cpp:1708-1720`), the
+    shift and the power with an exponent below 2^32 or a base for which the C code does not use it, and `lean_nat_powmod`
+    with a positive modulus and an exponent below 2^32. Reason: each function computes the number of its Lean
+    definition in machine words or in GMP, and returns it as a tagged number when it is small and as a new big number
+    otherwise; above these limits the shift and the power stop the program.
+    The claim about `Nat.log2` is about abstract numbers: its contract has no bound on the argument, and it gives
+    a tagged number for a small logarithm and a big number for one of 2^63 or more. The C function always boxes its
+    result as a tagged number. The two differ only at a number of at least 2^(2^63), which no memory holds, so no
+    call of the program reaches the difference; the contract does not say so.
+  - *IP addresses* ([IP](../CertiLean/Runtime/Contract/IP.lean)): `lean_uv_pton_v4`, `lean_uv_ntop_v4`,
+    `lean_uv_pton_v6` and `lean_uv_ntop_v6` (`net_addr.cpp:165-210`). Domain: a string, or an array of four octets or
+    eight segments, in memory as its heap object says; the printed text must fit in 64 bits. Proved about the model: the
+    order of the octets and segments, the layout of the `Option` and of the array, and that a string with a NUL byte,
+    or for IPv6 with a `%`, gives `none` without a call of the parser. The parser and the printer themselves are
+    opaque: `Std.Net.IPv4Addr.ofString`, `Std.Net.IPv4Addr.toString` and the two of `Std.Net.IPv6Addr` are opaque
+    constants in Lean, whose only code is this C code, and the contract gives the result of the C function as their
+    value. That libuv's `uv_inet_pton` and `uv_inet_ntop` agree with them is trusted, and so is that they are functions
+    of their argument. No theorem says which texts they accept or print, and none relates the parser to the printer.
+    In a build of Lean without libuv (Emscripten) these functions stop the program, and the contract does not hold.
 - **The certify tool.** The kernel checks every certificate, and certify replays in the kernel every declaration of the
   module that a certificate depends on (`replayClosure`). Computed outside the kernel and trusted: the impure LCNF of
   certify's own run of Lean's compiler (`compileControlled`), the argument types and type tables of the claims under

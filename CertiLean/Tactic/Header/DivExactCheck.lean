@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Header.DivExactCalls
+import CertiLean.Simulation.Concrete.Body.ArrayCheck
 import CertiLean.Tactic.Kernel
 
 /-!
@@ -94,5 +95,36 @@ theorem IntDivExact.Slice.of_lookups {program : CheckedProgram}
   boxMember := EndToEnd.mem_of_lookup box
   bigInt64ToIntMember := EndToEnd.mem_of_lookup bigInt64ToInt
   bigMember := EndToEnd.mem_of_lookup big
+
+namespace DivExact
+
+/-- Check a single exact quotient by lookup. A present function must have both the
+specified body and every dependency that its proof uses. -/
+def Checked (program : CheckedProgram) (op : Source.Model.ExactOp) : Prop :=
+  functionAt program.input.definitions (LP64ClightContext.sourceIdentifier op.symbol) = none ∨
+    functionAt program.input.definitions (LP64ClightContext.sourceIdentifier op.symbol) =
+      some (.internal (lp64Function op)) ∧ Slice program op
+
+/-- Lookup results for both exact quotients, even when the unit declares just one. -/
+structure Checks (program : CheckedProgram) : Prop where
+  nat : Checked program .nat
+  int : Checked program .int
+
+/-- Distinct definition names turn successful lookups into slice proofs at every call. -/
+theorem Checks.slices {program : CheckedProgram}
+    (nodup : (program.input.definitions.map Prod.fst).Nodup)
+    (checks : Checks program) : Slices program := by
+  intro op identifier fundef resolution member
+  obtain rfl := Option.some.inj resolution.symm
+  have found := functionAt_of_mem nodup member
+  have checked : Checked program op := by
+    cases op
+    · exact checks.nat
+    · exact checks.int
+  rcases checked with absent | ⟨present, slice⟩
+  · cases absent.symm.trans found
+  · exact ⟨Option.some.inj (found.symm.trans present), slice⟩
+
+end DivExact
 
 end CertiLean.Tactic.Header

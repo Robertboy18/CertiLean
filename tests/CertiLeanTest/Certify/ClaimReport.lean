@@ -109,7 +109,7 @@ the report on the theorems of the test modules `Certify.ConstantRead`, `Certify.
   the exported `Nat` runtime functions under the MPZ tie;
 * `ByteArrayRoute.byteAt` and `ByteArrayRoute.byteCount` (`ByteArrayCallRefines`), calls of
   `ByteArray.get` and `ByteArray.size`, have no premise and the scope of the contracts of
-  `lean_byte_array_size`, `lean_byte_array_fget`, `lean_string_validate_utf8`, `lean_sarray_dec_eq`
+  `lean_byte_array_size`, `lean_byte_array_fget`, `lean_byte_array_uget`, `lean_string_validate_utf8`, `lean_sarray_dec_eq`
   and `lean_byte_array_dec_lt` under the MPZ tie and the byte array tie;
 * `CoveredGroundRead.nameIf`, a read of the ground static `names` on the covered read route, is
   claimed, for every map `value` of values of the statics, at an existential over a counted
@@ -674,7 +674,7 @@ info: "#[] | EndToEnd.natCallRuntime with the assumed big-number contracts and t
 #eval claimText ``CertiLeanTest.Certify.NatArith.powOf.certified.refines
 
 /--
-info: "#[] | EndToEnd.byteArrayCallRuntime with the assumed big-number contracts and the contracts of lean_byte_array_size, lean_byte_array_fget, lean_string_validate_utf8, lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at every ghost of the route and the byte array tie | initial false | assumptions #[]"
+info: "#[] | EndToEnd.byteArrayCallRuntime with the assumed big-number contracts and the contracts of lean_byte_array_size, lean_byte_array_fget, lean_byte_array_uget, lean_string_validate_utf8, lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at every ghost of the route and the byte array tie | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ByteArrayRoute.byteAt.certified.refines

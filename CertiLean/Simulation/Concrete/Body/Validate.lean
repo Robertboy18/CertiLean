@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ByteArrayCheck
+import CertiLean.Simulation.Concrete.Body.RuntimeCheck
 import CertiLean.Simulation.Concrete.Body.ExactCheck
 import CertiLean.Simulation.Concrete.Body.PresentCall
 import CertiLean.Simulation.Concrete.Body.PresentedPrimitiveCheck
@@ -298,11 +298,9 @@ structure BodyProfile (program : CheckedProgram) (runtime : Runtime.Interface)
   /-- A defined primitive at its checked erased-extern presentation, used only with counts and
   drops. The target carries the semantic call proof. -/
   presentedPrimitive : Option (PresentedPrimitiveTarget program runtime projectionIds primitives) := none
-  /-- The definition names of `program` are distinct; the profile has the calls of the byte array
-  reads `ByteArray.size`, `ByteArray.get`, `ByteArray.validateUTF8`, `ByteArray.decEq` and
-  `ByteArray.decidableLT` (used by
-  `ByteArrayOp.checkCall`). -/
-  byteArrayCalls : Option (PLift ((program.input.definitions.map Prod.fst).Nodup)) := none
+  /-- The selected runtime calls and the proof that program definitions have unique names. -/
+  tableCalls : Option (Source.Model.RuntimeTable ×
+    PLift ((program.input.definitions.map Prod.fst).Nodup)) := none
   /-- A checked scalar wrapper using the external reference-count helper. -/
   mixedDec : Option (PLift (∃ ids : CtorReleaseHeaderClight.Identifiers,
     IsScalarRuntimeLayer.Includes runtime ∧ RefCountRuntimeLayer.Includes runtime ∧
@@ -884,8 +882,7 @@ and it has the callees of the `Array` table and the `let` passes `ArrayCallees.c
 `next`, or it has the calls of the table of the exported `Nat` runtime functions
 (`BodyProfile.natCalls`) and the `let` passes `NatCallOp.checkCall`, or it has the calls of the
 exact quotients (`BodyProfile.exactCalls`) and the `let` passes `ExactOp.checkCall`, or it has the
-calls of the byte array reads (`BodyProfile.byteArrayCalls`) and the `let` passes
-`ByteArrayOp.checkCall`. -/
+calls of the selected runtime table and the `let` passes `checkRuntimeCall`. -/
 def BodyProfile.checkArrayCall
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
     (callee : GeneratedCallee program runtime) (P : List (Decl .impure))
@@ -898,8 +895,7 @@ def BodyProfile.checkArrayCall
         Source.Model.NatCallOp.checkCall program callee P declaration next ||
       profile.exactCalls.isSome &&
         Source.Model.ExactOp.checkCall program callee P declaration next ||
-      profile.byteArrayCalls.isSome &&
-        Source.Model.ByteArrayOp.checkCall program callee P declaration next)
+      checkRuntimeCall (profile.tableCalls.map Prod.fst) callee P declaration next)
 
 /-- Preserve the table-call check and also accept a proof-bearing presented target only
 for a counted body with checked drops. -/
@@ -1548,11 +1544,8 @@ theorem BodyModule.checkMemberCall_sound
           simp at other)
         nextReady
 
-/-- `BodyProfile.checkArrayCall` is sound: a `let` of a call of an operation of the `Array` table,
-of the table of the exported `Nat` runtime functions or of an exact quotient that passes the
-check, followed by a certified body, is certified (`ArrayCallees.checkCall_sound`,
-`NatCallOp.checkCall_sound`, `ExactOp.checkCall_sound`, at the modeled extern steps of the
-profile). -/
+/-- A checked call of an array, natural, exact quotient or selected runtime operation
+followed by a certified body is certified. -/
 theorem BodyProfile.checkArrayCall_sound
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {declaration : LetDecl .impure} {next : Code .impure}
@@ -1566,14 +1559,14 @@ theorem BodyProfile.checkArrayCall_sound
   simp only [Bool.and_eq_true, Bool.or_eq_true, Option.isSome_iff_exists] at checked
   obtain ⟨⟨⟨externCalls⟩, _⟩,
     ((arrayChecked | ⟨⟨⟨nodup⟩, _⟩, natChecked⟩) | ⟨⟨⟨nodup⟩, _⟩, exactChecked⟩) |
-      ⟨⟨⟨nodup⟩, _⟩, bytesChecked⟩⟩ := checked
+      runtimeChecked⟩ := checked
   · split at arrayChecked
     · rename_i callees _
       exact ArrayCallees.checkCall_sound callees externCalls arrayChecked nextReady
     · cases arrayChecked
   · exact Source.Model.NatCallOp.checkCall_sound nodup externCalls natChecked nextReady
   · exact Source.Model.ExactOp.checkCall_sound nodup externCalls exactChecked nextReady
-  · exact Source.Model.ByteArrayOp.checkCall_sound nodup externCalls bytesChecked nextReady
+  · exact checkRuntimeCall_sound (selection := profile.tableCalls) externCalls runtimeChecked nextReady
 
 /-- The mode-aware extension reuses the table-call theorem or its exact semantic target. -/
 theorem BodyProfile.checkArrayCallWithPresented_sound

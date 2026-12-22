@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.CompCert.V318.PositiveNumber
 import CertiLean.EmitC.NumberTrie
 import CertiLean.Runtime.Header.Inline.DecDefinitions
+import CertiLean.Runtime.Header.Inline.Int64SintDefinitions
 import CertiLean.Runtime.Header.OnceClight1
 import CertiLean.ToClight.Declaration
 import CertiLean.ToClight.FunctionBody
@@ -466,12 +467,11 @@ def intArithSymbols (items : List Surface.ExternalItem) : List String :=
   EmitC.IntArithClight.symbolsOf (intArithBodies items) (intArithFlags items).1
     (intArithFlags items).2.1 (intArithFlags items).2.2 (intArithScalarToInt items)
 
-/-- The conversions of `EmitC.IntArithClight.Signed.all` (`lean_int8_to_int`, `lean_int16_to_int`
-and `lean_int32_to_int`, `lean.h` lines 2524, 2665 and 2805, which `lean.h` defines `static
-inline`) that `lowerTranslationUnit` adds to the definitions of `items`: those that `items`
-declares, does not define, and that `headerFunctionNames` does not list. -/
-def toIntBodies (items : List Surface.ExternalItem) : List EmitC.IntArithClight.Signed :=
-  Utf8.selectByBytes toIntSymbolBytes EmitC.IntArithClight.Signed.all
+/-- The signed conversions declared by this unit but defined only in
+`lean.h`, including `lean_int64_to_int_sint`. -/
+def toIntBodies (items : List Surface.ExternalItem) : List EmitC.IntArithClight.ToInt :=
+  Utf8.selectByBytes (toIntSymbolBytes ++ [Utf8.bytes EmitC.IntArithClight.ToInt.int64.symbol])
+    EmitC.IntArithClight.ToInt.all
     ((functionDeclarationNames items).map Utf8.bytes)
     ((functionDefinitionNames items ++ headerFunctionNames).map Utf8.bytes)
 
@@ -482,6 +482,14 @@ empty) and neither the function definitions of `items` nor `headerFunctionNames`
 third flag of `intArithFlags`). -/
 def toIntInt64ToInt (items : List Surface.ExternalItem) : Bool :=
   (intArithBodies items).isEmpty && (intArithFlags items).2.2
+
+/-- The unsigned conversion with a heap-input contract needs its external
+helper. Preserve any function already defined by the translation unit. -/
+def ofNatBigKinds (items : List Surface.ExternalItem) : List EmitC.OfNatClight.Kind :=
+  (ofNatBodies items).filter fun kind =>
+    kind == .uint64 && !@List.contains _ (@List.instBEq _ instBEqOfDecidableEq)
+      ((functionDefinitionNames items ++ headerFunctionNames).map Utf8.bytes)
+      (Utf8.bytes kind.bigSymbol)
 
 /-- The kinds of `EmitC.OfNatClight.Kind.all` whose large branch `lean_intN_of_big_int` (`lean.h`
 lines 2499, 2640, 2780, 2920 and 3062, which the runtime defines) the bodies of
@@ -583,7 +591,7 @@ function: the names of the function definitions of `items`, then `headerFunction
 symbols of `scalarBodies items`, then the symbols that `EmitC.NatCompareClight.definitionsIn`
 defines for `natCompareBodies items` (`lean_is_scalar`, `lean_scalar_to_int` when an `Int` order
 is selected, and for each comparison its slow path, the comparison and its `dec` wrapper), then
-`ofNatIsScalarNames items`, the symbols of `ofNatBodies items`, the signed symbols of
+`ofNatIsScalarNames items`, the symbols of `ofNatBodies items` and `ofNatBigKinds items`, the signed symbols of
 `intOfNatBodies items`, the symbol of `scalarToInt64Bodies items`, the `Int` symbols of
 `ofIntBodies items`, `natToIntSymbols items`, `ofBitVecSymbols items`,
 `intArithSymbols items`, `signedSymbols items`, `natArithSymbols items`, `natAbsSymbols items`
@@ -599,10 +607,11 @@ def definedFunctionNames (items : List Surface.ExternalItem) : List String :=
     ((scalarBodies items).map (·.symbol) ++
     (EmitC.NatCompareClight.symbolsOf (natCompareBodies items) ++
     (ofNatIsScalarNames items ++ ((ofNatBodies items).map (·.symbol) ++
+    ((ofNatBigKinds items).map (·.bigSymbol) ++
     ((intOfNatBodies items).map (·.intSymbol) ++ ((scalarToInt64Bodies items).map (·.symbol) ++
     ((ofIntBodies items).map (·.ofIntSymbol) ++ (natToIntSymbols items ++
     (ofBitVecSymbols items ++ (intArithSymbols items ++ (signedSymbols items ++
-    (natArithSymbols items ++ (natAbsSymbols items ++ divExactSymbols items))))))))))))))
+    (natArithSymbols items ++ (natAbsSymbols items ++ divExactSymbols items)))))))))))))))
 
 section ByteComparisons
 
@@ -686,13 +695,12 @@ def onceDefinitions (context : Context) (items : List Surface.ExternalItem) :
 functions that `lowerTranslationUnit` adds to the definitions of `items`: the adapted
 `lean_is_scalar` (`AdaptedHeader.isScalarFundef`) at each name of `ofNatIsScalarNames items`, then
 the table body of each kind of `ofNatBodies items` (`EmitC.OfNatClight.definition`,
-`EmitC.UIntHeaderClight.headerDefinition`), then that of each kind of `intOfNatBodies items`
+`EmitC.UIntHeaderClight.headerDefinition`), its external helpers from `ofNatBigKinds items`,
+then the table body of each kind of `intOfNatBodies items`
 (`EmitC.OfNatClight.intDefinition`), then the table body of `lean_scalar_to_int64` of
 `scalarToInt64Bodies items`, then that of each kind of `ofIntBodies items`
-(`EmitC.OfNatClight.ofIntDefinition`), then `natToIntDefinitions context items`. The large
-branches of the conversions call `lean_uintN_of_big_nat`, which the lowered unit does not
-declare, as the large branch of `lean_uint64_to_nat` calls `lean_big_uint64_to_nat`, and
-`lean_intN_of_big_int`, which `signedDefinitions` declares (`intBigKinds`). -/
+(`EmitC.OfNatClight.ofIntDefinition`), then `natToIntDefinitions context items`.
+The signed helpers `lean_intN_of_big_int` are declared by `signedDefinitions`. -/
 def ofNatDefinitions (context : Context) (items : List Surface.ExternalItem) :
     Result (List (Clight.Ident × Clight.GlobDef)) := do
   let isScalar ← (ofNatIsScalarNames items).mapM fun name => do
@@ -702,6 +710,13 @@ def ofNatDefinitions (context : Context) (items : List Surface.ExternalItem) :
         (AdaptedHeader.isScalarFundef (pointerType context.leanObjectType)))
   let bodies ← (ofNatBodies items).mapM fun kind =>
     EmitC.UIntHeaderClight.headerDefinition context (EmitC.OfNatClight.definition kind)
+  let bigNat ← (ofNatBigKinds items).mapM fun kind => do
+    let identifier ← EmitC.UIntHeaderClight.identifierIn context kind.bigSymbol
+    let args := [pointerType context.leanObjectType]
+    let signature := externalSignature args kind.width.type Clight.defaultCallingConvention
+    pure (identifier, Clight.GlobDef.function (.external
+      (externalFunction context kind.bigSymbol signature) args kind.width.type
+      Clight.defaultCallingConvention))
   let intBodies ← (intOfNatBodies items).mapM fun kind =>
     EmitC.UIntHeaderClight.headerDefinition context (EmitC.OfNatClight.intDefinition kind)
   let scalarToInt64 ← (scalarToInt64Bodies items).mapM
@@ -709,7 +724,7 @@ def ofNatDefinitions (context : Context) (items : List Surface.ExternalItem) :
   let ofIntBodies ← (ofIntBodies items).mapM fun kind =>
     EmitC.UIntHeaderClight.headerDefinition context (EmitC.OfNatClight.ofIntDefinition kind)
   let natToInt ← natToIntDefinitions context items
-  pure (isScalar ++ bodies ++ intBodies ++ scalarToInt64 ++ ofIntBodies ++ natToInt)
+  pure (isScalar ++ bodies ++ bigNat ++ intBodies ++ scalarToInt64 ++ ofIntBodies ++ natToInt)
 
 /-- The definitions of the `ofBitVec` functions that `lowerTranslationUnit` adds to the
 definitions of `items`: the table body of each kind of `ofBitVecBodies items`
@@ -957,17 +972,21 @@ theorem exists_of_mem_ofNatDefinitions {context : Context} {items : List Surface
     {entry : Clight.Ident × Clight.GlobDef} (member : entry ∈ definitions) :
     ∃ name function, entry = (name, .function function) := by
   unfold ofNatDefinitions at built
-  lowering_cases built with isScalar bodies intBodies scalarToInt64 ofIntBodies natToInt
+  lowering_cases built with isScalar bodies bigNat intBodies scalarToInt64 ofIntBodies natToInt
   subst built
   revert entry
   simp only [List.forall_mem_append, and_assoc]
   refine ⟨forall_mem_of_mapM_eq_ok (fun {name entry} built => ?_) hisScalar,
     forall_mem_of_mapM_eq_ok (fun {_ _} built => exists_of_headerDefinition_eq_ok built) hbodies,
+    forall_mem_of_mapM_eq_ok (fun {_ _} built => ?_) hbigNat,
     forall_mem_of_mapM_eq_ok (fun {_ _} built => exists_of_headerDefinition_eq_ok built) hintBodies,
     forall_mem_of_mapM_eq_ok (fun {_ _} built => exists_of_headerDefinition_eq_ok built)
       hscalarToInt64,
     forall_mem_of_mapM_eq_ok (fun {_ _} built => exists_of_headerDefinition_eq_ok built)
       hofIntBodies, ?_⟩
+  · obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
+    cases built
+    exact ⟨_, _, rfl⟩
   · obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
     cases built
     exact ⟨_, _, rfl⟩

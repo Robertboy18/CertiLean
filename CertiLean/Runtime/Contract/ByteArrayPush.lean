@@ -113,7 +113,7 @@ theorem byteArrayRep_push {memory stored : Memory.State} {block : Block} {bytes 
       (Or.inl (by simp [Memory.chunkSize, arrayDataOffset] <;> omega))]
     by_cases old : index < bytes.length
     · rw [Memory.State.load_store_other_same_block filledStore
-        (Or.inr (by simp [Memory.chunkSize]; omega))]
+        (Or.inr (by simp [Memory.chunkSize, Source.Model.ScalarKind.offset]; omega))]
       rw [List.getElem?_append_left old] at found
       exact data index byte found
     · have bound := (List.getElem?_eq_some_iff.mp found).1

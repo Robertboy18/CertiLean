@@ -3,6 +3,7 @@
 CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.countedDropStep: the premise `CountedDropReady` is now the weaker `CountedDropFrees` (`CountedDropReady.frees`), so the old statement is a corollary
 CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops: the premise `CountedDropReady` is now the weaker `CountedDropFrees` (`CountedDropReady.frees`), so the old statement is a corollary
 CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.countedFramedLocatedRecursiveOnSites: the premise `CountedSites` is now the weaker `CountedDropSites` (`CountedSites.frees`), so the old statement is a corollary
+CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.framedLocatedRecursive_withinBytes: replaced by `framedLocatedRecursive_withinTable`, the same theorem for every runtime table; the old statement is its instance at `.bytes`, `KeepsBox.tagged` and `ScalarLine.of_checked`
 CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringEqCold.result_eq: the premise `stringRep` is now the weaker `stringObjectRep` (`stringRep_object`), so the old statement is a corollary
 CertiLean.CompCert.V318.Concrete.Runtime.Contract.StringRead.result_eq: the premise `stringRep` is now the weaker `stringObjectRep` (`stringRep_object`), so the old statement is a corollary
 CertiLean.CompCert.V318.Concrete.Runtime.Contract.externalCall_stringDecEq: the premise `stringRep` is now the weaker `stringObjectRep` (`stringRep_object`), so the old statement is a corollary
@@ -202,3 +203,22 @@ CertiLean.Tactic.Header.StringSize.callReturnsFrom_byteSize: takes the reading o
 CertiLean.Tactic.Header.StringSize.callReturnsFrom_byteSize_small: takes the reading of array and string objects as an instance (`ObjectReading`); at `ObjectReading.strict`, the only instance, it is the old statement
 CertiLean.Tactic.Header.StringSize.callReturnsFrom_size: takes the reading of array and string objects as an instance (`ObjectReading`); at `ObjectReading.strict`, the only instance, it is the old statement
 CertiLean.Tactic.Header.StringSize.stringRep_holds_preserved: takes the reading of array and string objects as an instance (`ObjectReading`); at `ObjectReading.strict`, the only instance, it is the old statement
+CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.Agree.byteArrayCalls: the field is now `tableCalls`, for every runtime table; the old one is the case `.bytes`
+CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.byteArrayCalls: the field is now `tableCalls`, for every runtime table; the old one is the case `.bytes`
+CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.Agree.mk: the field is now `tableCalls`, for every runtime table; the old one is the case `.bytes`
+CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.mk: the field is now `tableCalls`, for every runtime table; the old one is the case `.bytes`
+CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.byteArrayCall: the constructor is now `runtimeCall`, for every runtime table; the old one is its case at the operations of `.bytes`
+CertiLean.Tactic.Certify.Verdict.byteArrayRefines: meta code: replaced by `Verdict.tableRefines`, which takes the table as a `TableRoute`
+CertiLean.Tactic.Certify.Verdict.natRefines: meta code: replaced by `Verdict.tableRefines`, which takes the table as a `TableRoute`
+CertiLean.Tactic.Certify.byteArrayRouteHole: meta code: replaced by `TableRoute.ofBody?`, which finds the table of the holes of a body
+CertiLean.Tactic.Certify.natRouteHole: meta code: replaced by `TableRoute.ofBody?`, which finds the table of the holes of a body
+CertiLean.Tactic.Certify.Verdict.RouteFlags.mk: meta code: one more flag, `tableHeader`
+CertiLean.Tactic.Certify.Verdict.arrayAttempt: meta code: takes the table route (`TableRoute`) in place of the flag of the byte array route
+CertiLean.EmitC.IntArithClight.toIntDefinition: takes `ToInt`, which has the conversion of `Int64` besides the narrow ones; at `ToInt.narrow` it is the old definition
+CertiLean.EmitC.IntArithClight.toIntDefinitionsIn: takes `ToInt`, which has the conversion of `Int64` besides the narrow ones; at `ToInt.narrow` it is the old definition
+CertiLean.EmitC.IntArithClight.toIntSymbolsOf: takes `ToInt`, which has the conversion of `Int64` besides the narrow ones; at `ToInt.narrow` it is the old definition
+CertiLean.EmitC.ToClight.toIntBodies: returns `ToInt`, which has the conversion of `Int64` besides the narrow ones (`ToInt.narrow`)
+CertiLean.Tactic.Header.DivExact.exactCallsRefineAt: replaced by `Slices.refine`, which asks for the slice of an exact quotient only where the program defines it (`DivExact.Slices`); the old statement follows by `Slices.of_both`
+CertiLean.EndToEnd.exactModuleCallRunAt: replaced by `exactModuleRunOfSlices`, which asks for the slice of an exact quotient only where the program defines it (`DivExact.Slices`); the old statement follows by `Slices.of_both`
+CertiLean.EndToEnd.exactModuleCallRefines: replaced by `exactModuleRefinesOfSlices`, which asks for the slice of an exact quotient only where the program defines it (`DivExact.Slices`); the old statement follows by `Slices.of_both`
+CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.exactCallRefines: replaced by `CalleeEntryReady.exactRefinesOfSlices`, which asks for the slice of an exact quotient only where the program defines it (`DivExact.Slices`); the old statement follows by `Slices.of_both` and `DivExact.defines_of_members`

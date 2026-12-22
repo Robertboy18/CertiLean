@@ -74,11 +74,11 @@ example (s s' : State) (p r : Value) :
     ¬ByteArrayOp.Step .get [.heap s.next, .tagged 3, p] (s.allocate (byteArrayObject [1, 2, 3])).1
       s' r := by
   rintro ⟨a, o, n, c, bytes, i, q, byte, same, found, payload, -, got, -, -⟩
-  obtain ⟨rfl, rfl, rfl⟩ : a = s.next ∧ i = 3 ∧ q = p := by simpa using same.symm
+  obtain ⟨rfl, rfl, rfl⟩ : a = s.next ∧ i = 3 ∧ q = p := by simpa [ScalarIndex.source] using same.symm
   rw [State.allocate_lookup] at found
   obtain rfl := Option.some.inj found
   obtain rfl : bytes = [1, 2, 3] := (Payload.scalarArray.inj payload).2.2.2.symm
-  simp at got
+  simp [ScalarKind.elements] at got
 
 /-- The table's step is `ByteArrayOp.Step`. The C call of `ByteArray.get` drops the erased proof,
 and the names are those of the core. -/

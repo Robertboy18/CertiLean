@@ -19,7 +19,7 @@ theorem of their own: they add the declaration `f.certified.refines` that the de
 and return its kernel cost and the reason why the route states no total.
 
 The definitions: `groundRefines` (the ground route, at the ground statics of the body),
-`arrayRefines` (the array route, at the externals of the `Array` table) and `natRefines` (the
+`arrayRefines` (the array route, at the externals of the `Array` table) and `tableRefines` (the
 array route with `nat`, at the externals of the table of the exported `Nat` runtime functions).
 -/
 
@@ -522,90 +522,35 @@ def arrayRefines (code : Lean.Compiler.LCNF.Code .impure) (paramsE : Expr) (arra
     {← Verdict.replicateNote externalsE}{← Verdict.popNote externalsE}\
     {← Verdict.swapNote externalsE}{← Verdict.thunkGetNote externalsE}")
 
-/--
-The branch of the array route with `nat` of `certifyRecordedCostingWithRoots` at the reads of a byte
-array: adds `refines` (`refinesName`) of the declaration `paramsE` of `f` at the externals
-`externalsE` of the reads in the program `programE` (`ByteArrayCall.Externals`), whose definition
-names are distinct (`namesNodupE`), by `Closing.Input.CalleeEntryReady.byteArrayCallRefines`, with
-the name of the declaration outside the reads by `decide`, and returns its kernel cost and the
-reason why the route states no total.
--/
-def byteArrayRefines (paramsE : Expr)
+/-- Add the selected table's refinement theorem with the checked body, definition evidence,
+and the proof that the declaration's own name is outside the table. -/
+def tableRefines (evaluation : Evaluation) (route : TableRoute) (paramsE : Expr)
     (inputE entryReadyE calleeBodyE programE namesNodupE externalsE : Expr)
     (bodyReadyName refinesName : Name) (functionE codeE : Expr) (ns f : Name) :
     DecisionM (KernelCost × String) := do
   let lineE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
-  let kernel ← inPhase "I (instantiation)" do
+  let (kernel, head) ← inPhase "I (instantiation)" do
     let names ← mkAppM ``List.map
-      #[mkConst ``Source.Model.ByteArrayOp.name, mkConst ``Source.Model.ByteArrayOp.all]
-    let notByteArray ← mkDecideProof (mkNot (← mkAppM ``Membership.mem
+      #[mkConst (route.op ++ `name), mkConst (route.op ++ `all)]
+    let outside ← mkDecideProof (mkNot (← mkAppM ``Membership.mem
       #[names, ← mkProjection paramsE `name]))
     let excludedE := mkApp (mkConst ``List.nil [0]) (mkConst ``Lean.Name)
-    addTheorem refinesName
-      (mkAppN (mkConst ``EndToEnd.ByteArrayCallRefines) #[programE, functionE, paramsE, codeE])
-      (mkAppN (mkConst ``Closing.Input.CalleeEntryReady.byteArrayCallRefines)
-        #[inputE, entryReadyE, calleeBodyE, namesNodupE, externalsE, notByteArray,
-          mkConst bodyReadyName, excludedE, lineE])
+    let proof := mkAppN (mkConst route.closing)
+      #[inputE, entryReadyE, calleeBodyE, namesNodupE, externalsE, outside,
+        mkConst bodyReadyName, excludedE, lineE]
+    let claim := mkAppN (mkConst route.claim) #[programE, functionE, paramsE, codeE]
+    let decls ← mkListLit (← inferType paramsE) [paramsE]
+    let (claim, proof) ← route.borrowed evaluation programE decls functionE paramsE codeE
+      (mkConst ``dispatcherIds) claim proof
+    let cost ← addTheorem refinesName claim proof
       s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines \
-        the impure LCNF body `{ns ++ `code}` of the declaration `{paramsE.constName!}` of \
-        `{f}` at the source model with the reads of a byte array (`ByteArrayCallRefines`): at \
-        every ghost of the route and every entry world, in the model of the top-half primitives \
-        with the calls of `ByteArray.size`, `ByteArray.get`, `ByteArray.validateUTF8`, \
-        `ByteArray.decEq` and `ByteArray.decidableLT` whose calls of the declaration \
-        run its body, every terminating run of the body entered with arguments of the \
-        parameter types is a `ClightCallRunAt` of the function under the MPZ tie and the byte \
-        array tie in `clightModel {ns ++ `program} (EndToEnd.byteArrayCallRuntime \
-        {ns ++ `program} ghost)` whose result has the generated type of the declaration's \
-        result type. The definitions of the program at `lean_byte_array_size`, \
-        `lean_byte_array_fget`, `lean_string_validate_utf8`, `lean_sarray_dec_eq` and \
-        `lean_byte_array_dec_lt` are none or their external functions \
-        (`ByteArrayCall.Externals`, by kernel reduction)."
-  return (kernel, s!"the array route with the reads of a byte array states no total; \
-    {refinesName} holds at the source model with the reads under the MPZ tie and the byte array \
-    tie (`ByteArrayCallRefines`)")
-
-/--
-The branch of the array route with `nat` of `certifyRecordedCostingWithRoots`: adds `refines`
-(`refinesName`) of the declaration `paramsE` of `f` at the externals `externalsE` of the table of
-the exported `Nat` runtime functions in the program `programE` (`NatExternal.Externals`,
-`natExternals`), whose definition names are distinct (`namesNodupE`), by
-`Closing.Input.CalleeEntryReady.natCallRefines`, and returns its kernel cost and the reason why the
-route states no total. At the externals of the reads of a byte array (`ByteArrayCall.Externals`,
-a case split on `Source.Model.ByteArrayOp`), `refines` is `ByteArrayCallRefines` by
-`Closing.Input.CalleeEntryReady.byteArrayCallRefines` (`byteArrayRefines`).
--/
-def natRefines (paramsE : Expr)
-    (inputE entryReadyE calleeBodyE programE namesNodupE externalsE : Expr)
-    (bodyReadyName refinesName : Name) (functionE codeE : Expr) (ns f : Name) :
-    DecisionM (KernelCost × String) := do
-  if externalsE.isLambda && externalsE.bindingDomain!.isConstOf ``Source.Model.ByteArrayOp then
-    return ← byteArrayRefines paramsE inputE entryReadyE calleeBodyE programE namesNodupE
-      externalsE bodyReadyName refinesName functionE codeE ns f
-  let lineE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
-  let kernel ← inPhase "I (instantiation)" do
-    let names ← mkAppM ``List.map
-      #[mkConst ``Source.Model.NatCallOp.name, mkConst ``Source.Model.NatCallOp.all]
-    let notNat ← mkDecideProof (mkNot (← mkAppM ``Membership.mem
-      #[names, ← mkProjection paramsE `name]))
-    let excludedE := mkApp (mkConst ``List.nil [0]) (mkConst ``Lean.Name)
-    addTheorem refinesName
-      (mkAppN (mkConst ``EndToEnd.NatCallRefines) #[programE, functionE, paramsE, codeE])
-      (mkAppN (mkConst ``Closing.Input.CalleeEntryReady.natCallRefines)
-        #[inputE, entryReadyE, calleeBodyE, namesNodupE, externalsE, notNat,
-          mkConst bodyReadyName, excludedE, lineE])
-      s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines \
-        the impure LCNF body `{ns ++ `code}` of the declaration `{paramsE.constName!}` of \
-        `{f}` at the source model with the calls of the table of the exported `Nat` runtime \
-        functions (`NatCallRefines`): at every ghost of the route and every entry world, in \
-        the model of the top-half primitives with the calls of the table whose calls of the \
-        declaration run its body, every terminating run of the body entered with arguments \
-        of the parameter types is a `ClightCallRunAt (MpzTied ghost entry)` of the function \
-        in `clightModel {ns ++ `program} (EndToEnd.natCallRuntime {ns ++ `program} ghost)` \
-        whose result has the generated type of the declaration's result type. The \
-        definitions of the program at the C names of the operations are the externals of \
-        the table (`NatExternal.Externals`, by kernel reduction)."
-  return (kernel, s!"the array route with the calls of the exported `Nat` runtime functions \
-    states no total; {refinesName} holds at the source model with the calls of the table \
-    under the MPZ tie (`NatCallRefines`)")
+        the impure LCNF body `{ns ++ `code}` of `{f}` with {route.calls}. \
+        Every terminating source run from typed arguments has a Clight run under \
+        {route.tie} in `{route.runtime}`, with the generated result type. \
+        The kernel checks the table definitions in the lowered program."
+    return (cost, claim.getAppFn.constName!.getString!)
+  return (kernel, s!"the array route with {route.calls} states no total; \
+    {refinesName} holds at the source model with {route.model} under \
+    {route.tie} (`{head}`)")
 
 end CertiLean.Tactic.Certify.Verdict

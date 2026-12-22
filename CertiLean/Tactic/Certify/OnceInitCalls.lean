@@ -124,7 +124,7 @@ def BodyProfile.headerFree {program : CheckedProgram} {runtime : Runtime.Interfa
   natCalls := profile.natCalls
   rowResults := profile.rowResults
   exactCalls := profile.exactCalls
-  byteArrayCalls := profile.byteArrayCalls
+  tableCalls := profile.tableCalls
 
 /-- The facts of `profile` that state nothing of a header (`BodyProfile.headerFree`), at the header
 of the input `input` evaluated with the inline-closure header (`inline`), with the header

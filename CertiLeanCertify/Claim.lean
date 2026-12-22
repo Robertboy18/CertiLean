@@ -8,6 +8,7 @@ import CertiLean.Tactic.Certify.Certify
 import CertiLean.Tactic.Header.Domain
 import CertiLean.Source.Claim.ArrayCall
 import CertiLeanCertify.Returns
+import CertiLeanCertify.TableClaim
 import CertiLeanCertify.Trees
 
 /-!
@@ -30,9 +31,9 @@ fragment or a route's name:
   `reachedInitialClaim`), and `claimTrees?`: its corollary from argument trees, whose premises
   `treesForm?` reads (`CertiLeanCertify.Trees`), and `returnsForm?` the premises of the return
   claims of a scalar function (`CertiLeanCertify.Returns`);
-* `arrayDomains`, at a claim of the array route (`claimArray`): the restrictions of the source
-  steps of the `Array` calls (`Source.Model.ArrayOp.Step`), which the report prints as domains, not
-  as premises: the source model has no step of `Array.push` on a shared or full array;
+* `claimDomains` (`CertiLeanCertify.TableClaim`): the restrictions of the source steps of the calls
+  of a runtime table that the claim names, which the report prints as domains, not as premises: the
+  source model has no step of `Array.push` on a shared or full array;
 * `BridgeComparison` and `BridgeComparison.ofVerdict?`: how the C text of a certified function was
   compared with Lean's emitter: with `emitCForDecls` exactly, on its sections alone with the
   adapted declarations (`Recording.isCut`), or not at all, on the header route, which certifies
@@ -669,8 +670,8 @@ def natCallScope : String :=
 /-- The runtime scope of `EndToEnd.ByteArrayCallRefines` (`claimScope`). -/
 def byteArrayCallScope : String :=
   "EndToEnd.byteArrayCallRuntime with the assumed big-number contracts and the contracts of \
-    lean_byte_array_size, lean_byte_array_fget, lean_string_validate_utf8, lean_sarray_dec_eq and \
-    lean_byte_array_dec_lt, under the MPZ tie at \
+    lean_byte_array_size, lean_byte_array_fget, lean_byte_array_uget, lean_string_validate_utf8, \
+    lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at \
     every ghost of the route and the byte array tie"
 
 /-- The runtime scope of `EndToEnd.Closing.Input.CountedDropsNatCallModuleCallRefines`
@@ -836,162 +837,6 @@ def claimArray (env : Environment) (refines : Name) : Bool :=
       some `CertiLean.EndToEnd.CountedArrayStaticModuleCallRefines].contains
         claim.getAppFn.constName?
   | none => false
-
-/-- `k` at the body of the existentials of `e` (`Exists`), each bound as a local of its binder
-name. -/
-partial def underExists (e : Expr) (k : Expr → MetaM α) : MetaM α :=
-  match e.consumeMData with
-  | .app (.app (.const ``Exists _) _) (.lam name type body _) =>
-      withLocalDeclD name type fun x => underExists (body.instantiate1 x) k
-  | e => k e
-
-/-- The conjuncts of the proposition `e`, left to right. -/
-partial def conjuncts (e : Expr) : Array Expr :=
-  match e.consumeMData.and? with
-  | some (left, right) => conjuncts left ++ conjuncts right
-  | none => #[e.consumeMData]
-
-/-- The values of the locals `outputs` that the condition `c` fixes: `o = t` or `t = o` fixes `o`
-to `t`, and `(o₁, o₂) = t` fixes `o₁` to `t.1` and `o₂` to `t.2`, for distinct locals of `outputs`
-and a term `t` that names none of them; none for any other condition. -/
-def outputValues? (outputs : Array FVarId) (c : Expr) : MetaM (Option (Array (FVarId × Expr))) := do
-  let output? (e : Expr) : Option FVarId :=
-    match e.consumeMData with
-    | .fvar x => if outputs.contains x then some x else none
-    | _ => none
-  let names (e : Expr) := outputs.any e.containsFVar
-  let some (_, left, right) := c.eq? | return none
-  let fixes (side value : Expr) : MetaM (Option (Array (FVarId × Expr))) := do
-    if names value then return none
-    if let some x := output? side then return some #[(x, value)]
-    if let some (_, _, first, second) := side.consumeMData.app4? ``Prod.mk then
-      if let (some x, some y) := (output? first, output? second) then
-        if x != y then
-          return some #[(x, ← mkAppM ``Prod.fst #[value]), (y, ← mkAppM ``Prod.snd #[value])]
-    return none
-  if let some values ← fixes left right then return some values
-  fixes right left
-
-/-- The conditions of the proposition `e` on the inputs, with the locals `outputs` existentially
-projected: propositions in the context of `e` whose conjunction is `∃ outputs, e` (up to the
-binders of the existentials of `e` hoisted below). The conjuncts of `e` that name none of
-`outputs` are conditions themselves; a conjunct that fixes an output (`outputValues?`) is dropped
-and the value put for the output in the others; then the conjuncts that still name outputs are,
-at the place of the first one, the conditions of the single one when it is a disjunction (the
-disjunction of the conditions of its two sides, none when one side has none) or `∃ x : T, b` with
-`T` free of `outputs` (the conditions of `b` under the existential, with the binder `x` kept when
-they name it, `∃ x : T, c₁ ∧ … ∧ cₙ`, and dropped when they do not, where a binder that is a proof
-adds its proposition `T` itself first, as the report prints no binder type), and otherwise the
-one condition `∃ o₁ … oₖ, d₁ ∧ … ∧ dₘ` over the outputs they name. So no conjunct that names an
-output is lost: at `Thunk.get`, the payload `.thunk (some r) closure` of a forced thunk, whose
-cached value `r` is the result, stays a condition, `∃ result, o.payload = .thunk (some result)
-closure ∧ …`. -/
-partial def inputConditions (outputs : Array FVarId) (e : Expr) : MetaM (Array Expr) := do
-  let all (cs : Array Expr) : Expr :=
-    cs.pop.foldr (fun c rest => mkApp2 (mkConst ``And) c rest) cs.back!
-  let mut outputs := outputs
-  let mut items := conjuncts e
-  repeat
-    let mut found := none
-    for (item, index) in items.zipIdx do
-      if let some values ← outputValues? outputs item then
-        found := some (index, values)
-        break
-    let some (index, values) := found | break
-    items := (items.eraseIdxIfInBounds index).map fun c =>
-      values.foldl (fun c (x, value) => c.replaceFVar (.fvar x) value) c
-    outputs := outputs.filter fun x => !values.any (·.1 == x)
-  let names (e : Expr) := outputs.any e.containsFVar
-  let named := items.filter names
-  let single (e : Expr) : MetaM (Array Expr) := do
-    if let some (left, right) := e.app2? ``Or then
-      let left ← inputConditions outputs left
-      let right ← inputConditions outputs right
-      if left.isEmpty || right.isEmpty then return #[]
-      return #[mkApp2 (mkConst ``Or) (all left) (all right)]
-    match e with
-    | .app (.app (.const ``Exists _) type) (.lam name _ body _) =>
-        if names type then return #[]
-        withLocalDeclD name type fun x => do
-          let inner ← inputConditions outputs (body.instantiate1 x)
-          let proof := if (← isProp type) then #[type] else #[]
-          if inner.isEmpty then return proof
-          if inner.any (·.containsFVar x.fvarId!) then
-            return proof.push (← mkAppM ``Exists #[← mkLambdaFVars #[x] (all inner)])
-          return proof ++ inner
-    | _ => return #[]
-  let projected (_ : Unit) : MetaM Expr := do
-    let body := all named
-    outputs.foldrM (init := body) fun x body => do
-      if body.containsFVar x then mkAppM ``Exists #[← mkLambdaFVars #[.fvar x] body]
-      else return body
-  let isSingle (e : Expr) : Bool :=
-    (e.app2? ``Or).isSome ||
-      match e with
-      | .app (.app (.const ``Exists _) type) (.lam _ _ _ _) => !names type
-      | _ => false
-  let mut conditions := #[]
-  let mut placed := false
-  for c in items do
-    if !names c then
-      conditions := conditions.push c
-    else if !placed then
-      placed := true
-      match named with
-      | #[one] =>
-        if isSingle one then conditions := conditions ++ (← single one)
-        else conditions := conditions.push (← projected ())
-      | _ => conditions := conditions.push (← projected ())
-  return conditions
-
-/-- The domains of the source steps of the `Array` calls `names` on the array route: for each
-operation of `Source.Model.ArrayOp` whose Lean constant is in `names`, its source step
-`ArrayOp.Step` at the arguments `arguments`, the state `state`, the state after the call `after`
-and the result `result`, unfolded, and, under its leading existentials, its conditions with
-`after` and `result` existentially projected (`inputConditions`: the shape of the argument list
-first, the conditions nested under a later existential or a disjunction with their binders, and
-the conditions that still name an output under one existential over them), with the
-abbreviations of the source model unfolded (`Header.sourceAbbreviation`), as the text
-`name: c₁ ∧ … ∧ cₙ (ArrayOp.Step)`, with a disjunction, and an existential before the last
-condition, in parentheses, so the text reads as the conjunction; none for an operation with no
-such conjunct. The source model
-has no step of the operation where they fail, so the claim says nothing about the runs that call
-it there: `Array.push` steps only on an array object with the single-threaded count one and a
-free slot (`size < capacity`), the branch of `lean_array_push` that writes in place, and a push
-on a shared or full array, which copies or grows it in C, has no source step;
-`String.Pos.Raw.get'` only at a valid position that is not the end, a condition nested under the
-existential of its proof; and `Thunk.get` only at a forced thunk, whose payload holds the cached
-value, the branch of `lean_thunk_get_own` that reads it, while an unforced thunk, which C forces,
-has no source step. -/
-def arrayDomains (names : Array Name) : MetaM (Array String) := do
-  let env ← getEnv
-  let some (.inductInfo table) := env.find? ``CertiLean.Source.Model.ArrayOp | return #[]
-  let mut domains := #[]
-  for constructor in table.ctors do
-    let name ← reduceEval (α := Name)
-      (mkApp (mkConst ``CertiLean.Source.Model.ArrayOp.name) (mkConst constructor))
-    unless names.contains name do continue
-    let step := mkApp (mkConst ``CertiLean.Source.Model.ArrayOp.Step) (mkConst constructor)
-    let texts ← forallTelescope (← inferType step) fun binders _ => do
-      let [arguments, state, after, result] ← binders.toList.mapM inferType | return #[]
-      withLocalDeclD `arguments arguments fun arguments =>
-      withLocalDeclD `state state fun state =>
-      withLocalDeclD `after after fun after =>
-      withLocalDeclD `result result fun result => do
-        let unfolded ← whnf (mkAppN step #[arguments, state, after, result])
-        underExists unfolded fun body => do
-          let mut texts := #[]
-          let conditions ← inputConditions #[after.fvarId!, result.fvarId!] body
-          for (condition, index) in conditions.zipIdx do
-            let shown ← ppExpr (← deltaExpand condition
-              (CertiLean.Tactic.Header.sourceAbbreviation env))
-            let open? := (condition.app2? ``Or).isSome ||
-              (condition.isAppOfArity ``Exists 2 && index + 1 < conditions.size)
-            texts := texts.push (if open? then s!"({shown})" else s!"{shown}")
-          return texts
-    unless texts.isEmpty do
-      domains := domains.push s!"{name}: {" ∧ ".intercalate texts.toList} (ArrayOp.Step)"
-  return domains
 
 /-- The end of the runtime scope of `EndToEnd.ModuleEntryClosureOwnedInitialRefines` and
 `ModuleEntryClosureCountedInitialRefines` (`claimForm?`): the witness that the caller conditions
@@ -1944,6 +1789,8 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   match body.getAppFn.constName? with
   | none => none
   | some name =>
+  if let some (premises, scope) := tableClaim? name arguments byteArrayCallScope then
+    some ⟨premises, scope, none⟩ else
   match name with
   -- The contract on the source primitives (the last argument) has a proved instance in the
   -- module that defines it: the fragment contracts at `literalPrimitives`
@@ -2778,6 +2625,12 @@ def initialLines (scope : String) : Array String :=
   else if scope.endsWith closureReachedScope then #[closureReachedLine]
   else if scope.endsWith closureReachedFitScope then #[closureReachedFitLine] else #[]
 
+/-- The line of the plain report under a certified function that states the runtime scope `scope` of
+its claim (`claimScope`), the text of the field `level1Scope` of the JSON report; none for a
+function that is not certified, whose scope is empty. -/
+def scopeLines (scope : String) : Array String :=
+  if scope.isEmpty then #[] else #[s!"  scope: {scope}"]
+
 /-- The lines of the plain report under a certified function whose claim holds from the memories
 reached from an initial memory (`reached? = some reached`, `claimReached?`): `  reached: r`, the
 predicate of those memories, and `  other memories: p`, every premise of the claim at any other
@@ -2801,7 +2654,7 @@ def reachedFields (reached? : Option ReachedMemories) : List (String × Lean.Jso
 
 /-- The lines of the plain report under a certified function, after its verdict line, from the
 premises `premises` of its claim (`claimPremises`), the domains `domains` of the source steps of
-its calls (`Tactic.Header.stepDomains`, `arrayDomains`), its bridge comparison `bridge?`
+its calls (`Tactic.Header.stepDomains`, `claimDomains`), its bridge comparison `bridge?`
 (`BridgeComparison.ofVerdict?`) and whether certify classifies its claim (`classified`):
 `unclassifiedLine` when it does not, `  premise: p` for each premise, then `  domain: d` for each
 domain, then `adaptedLine` when adapted and `linkedLine` when linked. A function of the header

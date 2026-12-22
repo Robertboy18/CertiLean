@@ -43,7 +43,7 @@ written by hand, one item per operation or function:
   (`Tactic.Certify.ArrayCall.calleeParameters`);
 * the external obligations of the operations, one field each in `Runtime.ArrayCallees.Externals`
   (Tactic/Certify/ArrayClosing.lean);
-* the contract entry of each byte array read and the list of the five, which the byte array call
+* the contract entry of each byte array read and the list of reads, which the byte array call
   step reads (`Tactic.Certify.ByteArrayCall.entry` and `Tactic.Certify.ByteArrayCall.entries`,
   Tactic/Certify/ByteArrayReads.lean);
 * the name lists through which `Tactic.Certify.Contract.contractCallee?`

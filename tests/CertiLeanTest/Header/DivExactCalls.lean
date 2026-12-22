@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.DivExactCalls
+import CertiLean.Tactic.Certify.ExactClosing
 import CertiLean.Tactic.Header.DivExactCheck
 import CertiLean.Tactic.Header.IntArithClosing
 import CertiLean.Tactic.Certify.ArrayCall
@@ -15,7 +15,7 @@ import CertiLean.Tactic.Axioms
 /-!
 # The calls of both exact quotients in one checked program
 
-Scope: `Tactic.Header.DivExact.exactCallsRefineAt`.
+Scope: `Tactic.Header.DivExact.Slices.refine`, with `Slices.of_both`.
 
 * `bothProgram`: a checked program with the definitions of `NatDivExact.sliceProgram` followed
   by those of `IntDivExact.sliceProgram` that the first lacks; `natSlice_bothProgram` and
@@ -27,7 +27,7 @@ Scope: `Tactic.Header.DivExact.exactCallsRefineAt`.
   by the kernel.
 * `bothRuntime`: the runtime of a base with the adapted `lean_is_scalar`, the contracts of the
   layer and the contracts of both families at the route ghost `MpzGhost.withWord entry entryHeap`.
-* `bothProgram_exactCallsRefineAt`: the premises of `exactCallsRefineAt` hold there, at the closed
+* `bothProgram_exactCallsRefineAt`: the premises of `Slices.refine` hold there, at the closed
   calls over the primitives with the table `Source.Model.ExactOp.table` as the call relation.
 
 One example (one concrete program); it holds at every base runtime, entry block and heap,
@@ -97,20 +97,18 @@ theorem intSlice_bothProgram : IntDivExact.Slice bothProgram where
   bigMember := List.mem_append_right _ (.tail _ (.tail _ (.tail _ (.head _))))
 
 /-- The definition of `bothProgram` at the identifier of the C name of each exact quotient is
-`lp64Function` of it: the definition there is in the list, and the names are distinct. -/
+`lp64Function` of it: both definitions are in the list, and
+the names are distinct (`defines_of_members`). -/
 theorem defines_bothProgram (op : CertiLean.Source.Model.ExactOp) (identifier : Clight.Ident)
     (fundef : Clight.Fundef)
     (identifier_eq : LP64ClightContext.context.identifier op.symbol = some identifier)
     (member : (identifier, .function fundef) ∈ bothProgram.input.definitions) :
-    fundef = .internal (lp64Function op) := by
-  have defined : (LP64ClightContext.sourceIdentifier op.symbol,
-      Clight.GlobDef.function (.internal (lp64Function op))) ∈ bothProgram.input.definitions := by
+    fundef = .internal (lp64Function op) :=
+  defines_of_members natSlice_bothProgram.namesNodup (fun op => by
     cases op
     · exact List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
-    · exact List.mem_append_right _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
-  obtain rfl := Option.some.inj identifier_eq.symm
-  cases eq_of_mem_of_map_nodup natSlice_bothProgram.namesNodup member defined rfl
-  rfl
+    · exact List.mem_append_right _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
+    op identifier fundef identifier_eq member
 
 /-- `bothProgram` has the slice of `lean_nat_div_exact` by its lookups: the kernel evaluates each
 lookup at the recorded definitions (the definitions themselves have no decidable equality). -/
@@ -136,7 +134,7 @@ noncomputable abbrev bothRuntime (base : Interface) (entry : BlockAllocation)
       (ContractLayer.extend (IsScalarRuntimeLayer.extend base)
         (MpzGhost.withWord entry entryHeap)))
 
-/-- **The satisfiability instance of `exactCallsRefineAt`.** At `bothProgram` and
+/-- **The satisfiability instance of `Slices.refine`.** At `bothProgram` and
 `bothRuntime base entry entryHeap`, the calls of `Source.Model.ExactOp.table` refine under
 `MpzTied` at the route ghost, at the closed calls over the primitives with the table, for every
 projection identifiers, emitter context, caller, module and primitives; the contracts of both
@@ -151,17 +149,17 @@ theorem bothProgram_exactCallsRefineAt (base : Interface) (entry : BlockAllocati
       (CertiLean.Source.closedCall (rt := CertiLean.Runtime.model primitives) P
         (primitives.withTable CertiLean.Source.Model.ExactOp.table).call
         CertiLean.Source.Model.enter CertiLean.Source.Model.leave) :=
-  exactCallsRefineAt natSlice_bothProgram intSlice_bothProgram
+  (Slices.of_both natSlice_bothProgram intSlice_bothProgram defines_bothProgram).refine
     (((IsScalarRuntimeLayer.includes_extend base).lift _).lift _)
     ((ContractLayer.includes_extend _ _).lift _)
     ((ContractLayer.includesOf_union _ _ _).mono fun _ member => List.mem_append_left _ member)
     ((ContractLayer.includesOf_union _ _ _).mono fun _ member => List.mem_append_right _ member)
-    defines_bothProgram (fun _ _ _ _ _ none => none) fun _ _ _ _ _ call => call
+    (fun _ _ _ _ _ none => none) fun _ _ _ _ _ call => call
 
 /-- info: #assert_axioms: checked 7, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms natSlice_bothProgram intSlice_bothProgram defines_bothProgram
-  bothProgram_exactCallsRefineAt exactCallsRefineAt natSlice_bothProgram_of_lookups
+  bothProgram_exactCallsRefineAt Slices.refine natSlice_bothProgram_of_lookups
   intSlice_bothProgram_of_lookups
 
 end CertiLeanTest.Header.DivExactCalls

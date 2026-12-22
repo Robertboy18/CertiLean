@@ -969,7 +969,7 @@ also carries a frame condition `within` of the caller's frame that the calls ref
 the memory that keeps the caller's blocks (`withinExisting`) and the assignment of the call's result
 (`withinAssign`); at `within = fun _ _ _ => True` these premises hold. The calls run in the closed
 calls over `primitives` with the `Array` calls, the `Nat` calls, the exact quotients and the reads
-of a byte array, as in `CalleeBodyReadyWith.framedLocatedRecursive_withinBytes`: a call of an
+of a byte array, as in `CalleeBodyReadyWith.framedLocatedRecursive_withinTable`: a call of an
 operation of the table of the exported `Nat` runtime functions refines under `WithCounts 0 good`
 (`NatCallsRefineAt`), a call of an exact quotient or of a read of a byte array refines under it at
 the present parameters (`TableCallsRefineAt Source.Model.ExactOp.table`, `bytes`), and a call of
@@ -1782,10 +1782,12 @@ theorem countedFramedLocatedRecursiveOnSites
             keeps.writeCounts tied outcome.finalRelation outcome.destinationLookup
               outcome.assignment)
           site.1 (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
-  | byteArrayCall op call named symbol notTail outside stuck dropped variables resultTyped _
+  | runtimeCall row call named symbol notTail outside stuck dropped variables resultTyped _
       nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
       have site := (sites.steps.lets .refl).call (.inl ⟨_, _, call.toPresentLetTarget.value_eq⟩)
+      obtain ⟨runs, step⟩ := TableCallsRefineAt.runtimeOp .bytes bytes closed row call named
+        symbol outside stuck dropped
       exact
         LocatedRecursiveWith.presentCallLetStep_of_lowering
           (pre := WithCounts 0 good) (post := WithCounts 0 good)
@@ -1793,20 +1795,14 @@ theorem countedFramedLocatedRecursiveOnSites
           (fun _ _ _ _ _ relation _ _ extension _ preserved tied =>
             keeps.preserveCounts tied relation.runtime extension preserved)
           call.toPresentLetTarget
-          (fun _ _ _ _ _ => bytes call op named symbol outside stuck dropped _ _ _ _)
+          (fun _ _ _ _ _ => runs _ _ _ _)
           notTail (fun d member same => absurd same (outside d member))
           (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
             variables)
           (fun destination _ _ _ emission _ lowering fresh =>
             call.callLowering destination emission lowering fresh)
           (fun _ _ _ _ called _ =>
-            resultTyped _ _ _ _
-              (Source.Model.CallTable.step_of_closedCall (T := Source.Model.ByteArrayOp.table)
-                (p := primitives.withArrayCalls.withNatCalls.withTable Source.Model.ExactOp.table)
-                named outside
-                (fun _ _ _ _ withExacts =>
-                  stuck _ _ _ _ (Source.Model.ByteArrayOp.call_of_withExacts named withExacts))
-                (closed _ _ _ _ _ called)))
+            resultTyped _ _ _ _ (step _ _ _ _ called))
           (fun _ _ _ _ _ _ _ outcome _ _ _ tied =>
             keeps.writeCounts tied outcome.finalRelation outcome.destinationLookup
               outcome.assignment)

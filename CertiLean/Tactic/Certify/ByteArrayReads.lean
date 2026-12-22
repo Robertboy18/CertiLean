@@ -12,8 +12,9 @@ import CertiLean.Source.Claim.ByteArrayRead
 
 * `entry`, `entries`, `callee`: the contract entry of each read of
   `Source.Model.ByteArrayOp.table` (`Contract.byteArraySizeEntry`, `Contract.byteArrayFgetEntry`,
+  `Contract.byteArrayUgetEntry`,
   `Contract.byteArrayValidateEntry`, `Contract.byteArrayDecEqEntry`, `Contract.byteArrayDecLtEntry`),
-  the list of the five, and the external function of each read as the runtime header declares it
+  the list of the six, and the external function of each read as the runtime header declares it
   (`RuntimeHeaderClight.externalFundef`).
 * `byteArrayCallsRefineAt`: in every program whose definitions at the identifier of the C name of
   each read are its `callee`, at every runtime that includes the contract of each read that the
@@ -21,7 +22,7 @@ import CertiLean.Source.Claim.ByteArrayRead
   of the world that gives the byte array tie (`PayloadTie ByteArrayHeld`), at every call relation
   within the closed calls over primitives with the table: `TableCallsRefineAt.of_runs`, with each
   source step run by its external call (`byteArraySizeExternal_callRunAt`,
-  `byteArrayFgetExternal_callRunAt`, `byteArrayValidateExternal_callRunAt`, and
+  `byteArrayFgetExternal_callRunAt`, `ScalarArrayCall.get`, `byteArrayValidateExternal_callRunAt`, and
   `byteArrayTestExternal_callRunAt` for the two tests of two arrays) on the values before the
   erased proof. General: every program, every caller and every such call relation.
 -/
@@ -39,22 +40,56 @@ open CertiLean.Source.Model (ByteArrayOp)
 def entry : ByteArrayOp → Contract.Entry
   | .size => Contract.byteArraySizeEntry
   | .get => Contract.byteArrayFgetEntry
+  | .uget => Contract.byteArrayUgetEntry
   | .validate => Contract.byteArrayValidateEntry
   | .decEq => Contract.byteArrayDecEqEntry
   | .decLt => Contract.byteArrayDecLtEntry
 
-/-- The contract entries of the five reads. -/
-def entries : List Contract.Entry :=
-  [Contract.byteArraySizeEntry, Contract.byteArrayFgetEntry, Contract.byteArrayValidateEntry,
-    Contract.byteArrayDecEqEntry, Contract.byteArrayDecLtEntry]
+/-- The contract entries of the six reads. -/
+def entries : List Contract.Entry := ByteArrayOp.all.map entry
 
 /-- The entry of every read is one of `entries`. -/
-theorem entry_mem (op : ByteArrayOp) : entry op ∈ entries := by
-  cases op <;> simp [entries, entry]
+theorem entry_mem (op : ByteArrayOp) : entry op ∈ entries :=
+  List.mem_map_of_mem (ByteArrayOp.mem_all op)
 
 /-- The external function of each read, as the runtime header declares its entry. -/
 def callee (op : ByteArrayOp) : Clight.Fundef :=
   RuntimeHeaderClight.externalFundef LP64ClightContext.context (entry op).spec
+
+/-- A single external read preserves the caller's invariant. The same proof
+serves read-only bodies and reads between writes. -/
+theorem run {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {op : ByteArrayOp} {vs s s' v} {resultTyped : CertiLean.Runtime.Value → Prop}
+    (tied : ∀ {alloc state memory}, good alloc state memory →
+      PayloadTie ByteArrayHeld alloc state memory)
+    (included : ContractLayer.IncludesOf [entry op] runtime ghost)
+    (step : op.Step vs s s' v) (typed : resultTyped v) :
+    FundefCallRunAt good program runtime projectionIds (callee op) (entry op).spec.arguments
+      resultTyped (presentBy op.dropped vs) s s' v := by
+  cases op with
+  | size =>
+    obtain ⟨a, o, n, c, bytes, rfl, found, payload, small, rfl, rfl⟩ := step
+    exact (byteArraySizeExternal_callRunAt tied included found payload small
+      typed).fundefCallRunAt _ _
+  | get =>
+    obtain ⟨a, o, n, c, bytes, i, p, byte, rfl, found, payload, small, got, rfl, rfl⟩ := step
+    exact (byteArrayFgetExternal_callRunAt tied included found payload small got
+      typed).fundefCallRunAt _ _
+  | uget =>
+    obtain ⟨a, o, n, c, bytes, i, p, byte, rfl, found, payload, small, got, rfl, rfl⟩ := step
+    exact (ScalarArrayCall.get .byte .word "lean_byte_array_uget" ScalarClight.uint8Type
+      (i := i) (x := byte) tied included found payload small got typed).fundefCallRunAt _ _
+  | validate =>
+    obtain ⟨a, o, n, c, bytes, rfl, found, payload, rfl, rfl⟩ := step
+    exact (byteArrayValidateExternal_callRunAt tied included found payload
+      typed).fundefCallRunAt _ _
+  | decEq | decLt =>
+    obtain ⟨a, o, n, c, bytes, b, o', n', c', bytes', rfl, found, payload, found', payload',
+      rfl, rfl⟩ := step
+    exact (byteArrayTestExternal_callRunAt tied included found payload found' payload'
+      typed).fundefCallRunAt _ _
 
 /-- **The calls of the reads of a byte array refine under the byte array tie.** In every program
 whose definitions at the identifier of the C name of each read are its `callee` (`defines`), at
@@ -96,25 +131,7 @@ theorem byteArrayCallsRefineAt {program : CheckedProgram} {runtime : Runtime.Int
       directContext caller R :=
   TableCallsRefineAt.of_runs callee (fun op => (entry op).spec.arguments)
     (fun _ => ⟨_, _, rfl⟩) (fun _ _ _ _ _ step => ByteArrayOp.Step.reads step) lift defines
-    closed fun op _ _ identifier_eq member => fun step typed => by
-      have included := includes op _ _ identifier_eq member
-      cases op with
-      | size =>
-        obtain ⟨a, o, n, c, bytes, rfl, found, payload, small, rfl, rfl⟩ := step
-        exact (byteArraySizeExternal_callRunAt tied included found payload small
-          typed).fundefCallRunAt _ _
-      | get =>
-        obtain ⟨a, o, n, c, bytes, i, p, byte, rfl, found, payload, small, got, rfl, rfl⟩ := step
-        exact (byteArrayFgetExternal_callRunAt tied included found payload small got
-          typed).fundefCallRunAt _ _
-      | validate =>
-        obtain ⟨a, o, n, c, bytes, rfl, found, payload, rfl, rfl⟩ := step
-        exact (byteArrayValidateExternal_callRunAt tied included found payload
-          typed).fundefCallRunAt _ _
-      | decEq | decLt =>
-        obtain ⟨a, o, n, c, bytes, b, o', n', c', bytes', rfl, found, payload, found', payload',
-          rfl, rfl⟩ := step
-        exact (byteArrayTestExternal_callRunAt tied included found payload found' payload'
-          typed).fundefCallRunAt _ _
+    closed fun op _ _ identifier_eq member => fun step typed =>
+      run tied (includes op _ _ identifier_eq member) step typed
 
 end CertiLean.Tactic.Certify.ByteArrayCall

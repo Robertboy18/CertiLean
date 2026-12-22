@@ -1,0 +1,290 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+import CertiLean.Assumption
+import CertiLean.Source.Claim.CallTable
+import CertiLean.Source.Claim.ArrayCall
+import CertiLean.Tactic.Header.Domain
+
+/-!
+# Claims for calls through a runtime table
+
+Classify the statement that was checked. Borrowed number calls have a
+separate theorem after a negative lookup rules out the consuming constructor.
+
+A table (`Source.Model.CallTable`) gives each of its operations a source step, which may exist on a
+part of the arguments only. `claimDomains` reads those restrictions off the tables that a statement
+names (`claimTables`), for the operations that the code calls, so a new table or operation needs
+no entry here. These functions are text: they prove nothing, and no verdict reads them.
+-/
+
+namespace CertiLeanCertify
+
+open Lean Meta
+open CertiLean.Source.Model (CallTable)
+
+/-- A local module uses the same memory invariant as one function on the
+selected table. A table or header that cannot be read stays unclassified. -/
+def tableClaim? (name : Name) (args : Array Expr) (bytes : String) :
+    Option (Array String × String) := do
+  if name == `CertiLean.EndToEnd.ScalarTable.IndexedRefines then
+    let layout ← match args[0]?.bind (·.getAppFn.constName?) with
+      | some `CertiLean.Source.Model.ScalarKind.byte => some "byte array"
+      | some `CertiLean.Source.Model.ScalarKind.float => some "binary64 array"
+      | _ => none
+    return (#[], s!"EndToEnd.ScalarTable.withIndex with {layout} reads, checked Nat comparisons \
+      and arithmetic, under the scalar array tie and the MPZ tie at the caller's word ghost")
+  let (head, header) ← if name == `CertiLean.EndToEnd.RuntimeModuleRefines then do
+      let head ← match args[0]?.bind (·.getAppFn.constName?) with
+        | some `CertiLean.Source.Model.RuntimeTable.bytes => some `CertiLean.EndToEnd.ByteArrayModuleCallRefines
+        | some `CertiLean.Source.Model.RuntimeTable.floats => some `CertiLean.EndToEnd.FloatCallRefines
+        | some `CertiLean.Source.Model.RuntimeTable.ip => some `CertiLean.EndToEnd.IPRefines
+        | some `CertiLean.Source.Model.RuntimeTable.writes => some `CertiLean.EndToEnd.ByteWriteRefines
+        | some `CertiLean.Source.Model.RuntimeTable.numbers => some `CertiLean.EndToEnd.NumberCallRefines
+        | _ => none
+      let header ← match args[1]?.bind (·.getAppFn.constName?) with
+        | some `Bool.true => some ", with the generated projection helpers"
+        | some `Bool.false => some ""
+        | _ => none
+      pure (head, header)
+    else pure (name, "")
+  let form (premises : Array String) (scope : String) := some (premises, scope ++ header)
+  match head with
+  | `CertiLean.EndToEnd.ByteArrayModuleCallRefines => form #[] bytes
+  | `CertiLean.EndToEnd.IPRefines =>
+      form #[] "EndToEnd.ipRuntime with the IPv4 and IPv6 parser and printer contracts, \
+        under the address and string representations"
+  | `CertiLean.EndToEnd.FloatCallRefines =>
+      form #[] "EndToEnd.floatCallRuntime with the contracts of lean_float_array_size, \
+        lean_float_array_fget and lean_float_array_uget on binary64 payloads, under the MPZ tie \
+        at every ghost of the route and the scalar array tie"
+  | `CertiLean.EndToEnd.ByteWriteRefines =>
+      form #["ByteWrite.Tied caller"] "EndToEnd.byteWriteRuntime with byte array reads and \
+        the contracts of lean_byte_array_push and lean_byte_array_copy_slice on \
+        unmarked buffers with tagged slice arguments, checked capacities and reference counts"
+  | `CertiLean.EndToEnd.BorrowedNumbersRefine =>
+      form #[] "EndToEnd.numberCallRuntime with the borrowed conversions and trailing-zero \
+        count, under the MPZ tie at every ghost of the route"
+  | `CertiLean.EndToEnd.NumberCallRefines =>
+      form #["NumberExternal.Counts (Number.consumes program) caller"]
+        "EndToEnd.numberCallRuntime with the integer conversions and trailing-zero count, \
+        under the MPZ tie and MPZ count agreement if the unit defines lean_int_neg_succ_of_nat"
+  | `CertiLean.EndToEnd.ExactCallRefines | `CertiLean.EndToEnd.ExactModuleCallRefines =>
+      form #[] "EndToEnd.exactCallRuntime under the MPZ tie at the caller's word ghost, with \
+        the big-number contracts for exact division on divisible inputs"
+  | _ => none
+
+/-- `k` at the body of the existentials of `e` (`Exists`), each bound as a local of its binder
+name. -/
+partial def underExists (e : Expr) (k : Expr → MetaM α) : MetaM α :=
+  match e.consumeMData with
+  | .app (.app (.const ``Exists _) _) (.lam name type body _) =>
+      withLocalDeclD name type fun x => underExists (body.instantiate1 x) k
+  | e => k e
+
+/-- The conjuncts of the proposition `e`, left to right. -/
+partial def conjuncts (e : Expr) : Array Expr :=
+  match e.consumeMData.and? with
+  | some (left, right) => conjuncts left ++ conjuncts right
+  | none => #[e.consumeMData]
+
+/-- The values of the locals `outputs` that the condition `c` fixes: `o = t` or `t = o` fixes `o`
+to `t`, and `(o₁, o₂) = t` fixes `o₁` to `t.1` and `o₂` to `t.2`, for distinct locals of `outputs`
+and a term `t` that names none of them; none for any other condition. -/
+def outputValues? (outputs : Array FVarId) (c : Expr) : MetaM (Option (Array (FVarId × Expr))) := do
+  let output? (e : Expr) : Option FVarId :=
+    match e.consumeMData with
+    | .fvar x => if outputs.contains x then some x else none
+    | _ => none
+  let names (e : Expr) := outputs.any e.containsFVar
+  let some (_, left, right) := c.eq? | return none
+  let fixes (side value : Expr) : MetaM (Option (Array (FVarId × Expr))) := do
+    if names value then return none
+    if let some x := output? side then return some #[(x, value)]
+    if let some (_, _, first, second) := side.consumeMData.app4? ``Prod.mk then
+      if let (some x, some y) := (output? first, output? second) then
+        if x != y then
+          return some #[(x, ← mkAppM ``Prod.fst #[value]), (y, ← mkAppM ``Prod.snd #[value])]
+    return none
+  if let some values ← fixes left right then return some values
+  fixes right left
+
+/-- The conditions of the proposition `e` on the inputs, with the locals `outputs` existentially
+projected: propositions in the context of `e` whose conjunction is `∃ outputs, e` (up to the
+binders of the existentials of `e` hoisted below). The conjuncts of `e` that name none of
+`outputs` are conditions themselves; a conjunct that fixes an output (`outputValues?`) is dropped
+and the value put for the output in the others; then the conjuncts that still name outputs are,
+at the place of the first one, the conditions of the single one when it is a disjunction (the
+disjunction of the conditions of its two sides, none when one side has none) or `∃ x : T, b` with
+`T` free of `outputs` (the conditions of `b` under the existential, with the binder `x` kept when
+they name it, `∃ x : T, c₁ ∧ … ∧ cₙ`, and dropped when they do not, where a binder that is a proof
+adds its proposition `T` itself first, as the report prints no binder type), and otherwise the
+one condition `∃ o₁ … oₖ, d₁ ∧ … ∧ dₘ` over the outputs they name. So no conjunct that names an
+output is lost: at `Thunk.get`, the payload `.thunk (some r) closure` of a forced thunk, whose
+cached value `r` is the result, stays a condition, `∃ result, o.payload = .thunk (some result)
+closure ∧ …`. -/
+partial def inputConditions (outputs : Array FVarId) (e : Expr) : MetaM (Array Expr) := do
+  let all (cs : Array Expr) : Expr :=
+    cs.pop.foldr (fun c rest => mkApp2 (mkConst ``And) c rest) cs.back!
+  let mut outputs := outputs
+  let mut items := conjuncts e
+  repeat
+    let mut found := none
+    for (item, index) in items.zipIdx do
+      if let some values ← outputValues? outputs item then
+        found := some (index, values)
+        break
+    let some (index, values) := found | break
+    items := (items.eraseIdxIfInBounds index).map fun c =>
+      values.foldl (fun c (x, value) => c.replaceFVar (.fvar x) value) c
+    outputs := outputs.filter fun x => !values.any (·.1 == x)
+  let names (e : Expr) := outputs.any e.containsFVar
+  let named := items.filter names
+  let single (e : Expr) : MetaM (Array Expr) := do
+    if let some (left, right) := e.app2? ``Or then
+      let left ← inputConditions outputs left
+      let right ← inputConditions outputs right
+      if left.isEmpty || right.isEmpty then return #[]
+      return #[mkApp2 (mkConst ``Or) (all left) (all right)]
+    match e with
+    | .app (.app (.const ``Exists _) type) (.lam name _ body _) =>
+        if names type then return #[]
+        withLocalDeclD name type fun x => do
+          let inner ← inputConditions outputs (body.instantiate1 x)
+          let proof := if (← isProp type) then #[type] else #[]
+          if inner.isEmpty then return proof
+          if inner.any (·.containsFVar x.fvarId!) then
+            return proof.push (← mkAppM ``Exists #[← mkLambdaFVars #[x] (all inner)])
+          return proof ++ inner
+    | _ => return #[]
+  let projected (_ : Unit) : MetaM Expr := do
+    let body := all named
+    outputs.foldrM (init := body) fun x body => do
+      if body.containsFVar x then mkAppM ``Exists #[← mkLambdaFVars #[.fvar x] body]
+      else return body
+  let isSingle (e : Expr) : Bool :=
+    (e.app2? ``Or).isSome ||
+      match e with
+      | .app (.app (.const ``Exists _) type) (.lam _ _ _ _) => !names type
+      | _ => false
+  let mut conditions := #[]
+  let mut placed := false
+  for c in items do
+    if !names c then
+      conditions := conditions.push c
+    else if !placed then
+      placed := true
+      match named with
+      | #[one] =>
+        if isSingle one then conditions := conditions ++ (← single one)
+        else conditions := conditions.push (← projected ())
+      | _ => conditions := conditions.push (← projected ())
+  return conditions
+
+/-- The constants of the type `CallTable Op` that the statement `type` names, directly or in the
+definitions of propositions, primitives and tables that it unfolds to, in the order of their names.
+A family of tables (`RuntimeTable.table`) counts with each of its tables. -/
+def claimTables (env : Environment) (type : Expr) : Array Name := Id.run do
+  let follow := CertiLean.Assumption.importing env #[``CallTable]
+  let mut seen : NameHashSet := {}
+  let mut tables := #[]
+  let mut pending := type.getUsedConstants
+  while !pending.isEmpty do
+    let name := pending.back!
+    pending := pending.pop
+    if seen.contains name then continue
+    seen := seen.insert name
+    unless (env.getModuleIdxFor? name).all (follow[·.toNat]!) do continue
+    let some (.defnInfo info) := env.find? name | continue
+    if info.type.isAppOf ``CallTable then tables := tables.push name
+    let result := info.type.getForallBody
+    if result.isProp || result.isAppOf ``CallTable ||
+        result.isConstOf ``CertiLean.Runtime.Primitives then
+      pending := pending ++ info.value.getUsedConstants
+  return tables.qsort fun a b => a.toString < b.toString
+
+/-- The closed values of the type `type`, in the order of its constructors: those of an inductive
+type without parameters and recursion whose constructors take arguments of such types only. The
+error names any other type. -/
+partial def closedValues (type : Expr) : MetaM (Array Expr) := do
+  let type ← whnf type
+  let .const name levels := type | throwError "the values of {type} cannot be listed"
+  let some (.inductInfo info) := (← getEnv).find? name
+    | throwError "the values of {type} cannot be listed"
+  if info.isRec then throwError "the values of {type} cannot be listed"
+  info.ctors.toArray.flatMapM fun constructor => complete (mkConst constructor levels)
+where
+  /-- The applications of `e` to closed values of the types of its arguments. -/
+  complete (e : Expr) : MetaM (Array Expr) := do
+    match ← whnf (← inferType e) with
+    | .forallE _ domain _ _ =>
+        (← closedValues domain).flatMapM fun argument => complete (mkApp e argument)
+    | _ => return #[e]
+
+/-- The domains of the source steps of the calls `names` in the tables `tables` (`CallTable`): for
+each operation of a table whose Lean constant is in `names`, its source step `CallTable.Step` at
+the arguments `arguments`, the state `state`, the state after the call `after`
+and the result `result`, unfolded, and, under its leading existentials, its conditions with
+`after` and `result` existentially projected (`inputConditions`: the shape of the argument list
+first, the conditions nested under a later existential or a disjunction with their binders, and
+the conditions that still name an output under one existential over them), with the
+abbreviations of the source model unfolded (`Header.sourceAbbreviation`), as the text
+`name: c₁ ∧ … ∧ cₙ (T.Step)` for the table `T.table`, with a disjunction, and an existential
+before the last condition, in parentheses, so the text reads as the conjunction; none for an
+operation with no such conjunct. A name in two tables is stated once, at the first of them: the
+tables of the reads and of the writes of a byte array have the same step at a read
+(`RuntimeTable.same_step_of_name`). The source model
+has no step of the operation where they fail, so the claim says nothing about the runs that call
+it there: `Array.push` steps only on an array object with the single-threaded count one and a
+free slot (`size < capacity`), the branch of `lean_array_push` that writes in place, and a push
+on a shared or full array, which copies or grows it in C, has no source step;
+`String.Pos.Raw.get'` only at a valid position that is not the end, a condition nested under the
+existential of its proof; `Thunk.get` only at a forced thunk, whose payload holds the cached
+value, the branch of `lean_thunk_get_own` that reads it, while an unforced thunk, which C forces,
+has no source step; and `Int.trailingZeros` only below `2 ^ 64`, the range of its `size_t`. -/
+def tableDomains (tables names : Array Name) : MetaM (Array String) := do
+  let env ← getEnv
+  let mut domains := #[]
+  let mut stated : NameSet := {}
+  for table in tables do
+    let tableE := mkConst table
+    let type ← inferType tableE
+    for operation in ← closedValues type.appArg! do
+      let name ← reduceEval (α := Name) (← mkAppM ``CallTable.name #[tableE, operation])
+      if !names.contains name || stated.contains name then continue
+      stated := stated.insert name
+      let step ← mkAppM ``CallTable.Step #[tableE, operation]
+      let texts ← forallTelescope (← whnf (← inferType step)) fun binders _ => do
+        let [arguments, state, after, result] ← binders.toList.mapM inferType | return #[]
+        withLocalDeclD `arguments arguments fun arguments =>
+        withLocalDeclD `state state fun state =>
+        withLocalDeclD `after after fun after =>
+        withLocalDeclD `result result fun result => do
+          let unfolded ← whnf (mkAppN step #[arguments, state, after, result])
+          underExists unfolded fun body => do
+            let mut texts := #[]
+            let conditions ← inputConditions #[after.fvarId!, result.fvarId!] body
+            for (condition, index) in conditions.zipIdx do
+              let shown ← ppExpr (← deltaExpand condition
+                (CertiLean.Tactic.Header.sourceAbbreviation env))
+              let open? := (condition.app2? ``Or).isSome ||
+                (condition.isAppOfArity ``Exists 2 && index + 1 < conditions.size)
+              texts := texts.push (if open? then s!"({shown})" else s!"{shown}")
+            return texts
+      unless texts.isEmpty do
+        domains := domains.push
+          s!"{name}: {" ∧ ".intercalate texts.toList} ({table.getPrefix.getString!}.Step)"
+  return domains
+
+/-- `tableDomains` at the table of the `Array`, `String` and `Thunk` calls. -/
+def arrayDomains (names : Array Name) : MetaM (Array String) :=
+  tableDomains #[``CertiLean.Source.Model.ArrayOp.table] names
+
+/-- The domains of the calls `names` of a certified function whose refinement theorem is `refines`:
+`tableDomains` at the tables that its statement names (`claimTables`). -/
+def claimDomains (refines : Name) (names : Array Name) : MetaM (Array String) := do
+  let env ← getEnv
+  let some info := env.find? refines | return #[]
+  tableDomains (claimTables env info.type) names
+
+end CertiLeanCertify

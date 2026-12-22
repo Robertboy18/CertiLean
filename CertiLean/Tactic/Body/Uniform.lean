@@ -110,7 +110,7 @@ structure BodyProfile.Agree
   /-- The exact data of the presented primitive target agree. -/
   presentedPrimitive : p₁.presentedPrimitive.map (·.data) = p₂.presentedPrimitive.map (·.data)
   /-- Both or neither have the calls of the byte array reads. -/
-  byteArrayCalls : p₁.byteArrayCalls.isSome = p₂.byteArrayCalls.isSome
+  tableCalls : p₁.tableCalls.map Prod.fst = p₂.tableCalls.map Prod.fst
 
 variable {p₁ : BodyProfile program runtime₁ projectionIds₁ runtimeHeader₁ primitives₁}
   {p₂ : BodyProfile program runtime₂ projectionIds₂ runtimeHeader₂ primitives₂}
@@ -288,7 +288,20 @@ theorem _root_.CertiLean.Source.Model.ByteArrayOp.checkCall_congr
     (declaration : LetDecl .impure) (next : Code .impure) :
     Source.Model.ByteArrayOp.checkCall program callee₁ P declaration next =
       Source.Model.ByteArrayOp.checkCall program callee₂ P declaration next := by
-  simp only [Source.Model.ByteArrayOp.checkCall, checkExternCall, directContext, function]
+  simp only [Source.Model.ByteArrayOp.checkCall, Source.Model.RuntimeTable.checkCall,
+    checkExternCall, directContext, function]
+
+/-- Runtime table validation depends on the callee only through the emitter context
+and the lowered function. -/
+theorem checkRuntimeCall_congr
+    (directContext : callee₁.directContext = callee₂.directContext)
+    (function : callee₁.lowered.function = callee₂.lowered.function)
+    (selected : Option Source.Model.RuntimeTable) (P : List (Decl .impure))
+    (declaration : LetDecl .impure) (next : Code .impure) :
+    checkRuntimeCall selected callee₁ P declaration next =
+      checkRuntimeCall selected callee₂ P declaration next := by
+  simp only [checkRuntimeCall, Source.Model.RuntimeTable.checkCall, checkExternCall,
+    directContext, function]
 
 /-- `BodyProfile.checkArrayCall` takes the same value at agreeing profiles and at callees with
 the same emitter context and lowered function. -/
@@ -299,10 +312,10 @@ theorem BodyProfile.checkArrayCall_congr (agree : p₁.Agree p₂)
     p₁.checkArrayCall callee₁ P declaration next =
       p₂.checkArrayCall callee₂ P declaration next := by
   unfold BodyProfile.checkArrayCall
-  rw [agree.arrayCallees, agree.externCalls, agree.natCalls, agree.exactCalls, agree.byteArrayCalls,
+  rw [agree.arrayCallees, agree.externCalls, agree.natCalls, agree.exactCalls, agree.tableCalls,
     Source.Model.NatCallOp.checkCall_congr directContext function P declaration next,
     Source.Model.ExactOp.checkCall_congr directContext function P declaration next,
-    Source.Model.ByteArrayOp.checkCall_congr directContext function P declaration next]
+    checkRuntimeCall_congr directContext function _ P declaration next]
   cases p₂.arrayCallees with
   | none => rfl
   | some callees =>

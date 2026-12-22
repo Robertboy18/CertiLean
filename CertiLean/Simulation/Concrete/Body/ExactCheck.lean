@@ -33,6 +33,14 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
+/-- The exact quotient operations supported by the validator. -/
+def _root_.CertiLean.Source.Model.ExactOp.all : List Source.Model.ExactOp := [.nat, .int]
+
+/-- The validator's table contains every exact quotient. -/
+theorem _root_.CertiLean.Source.Model.ExactOp.mem_all (op : Source.Model.ExactOp) :
+    op ∈ Source.Model.ExactOp.all := by
+  cases op <;> simp [Source.Model.ExactOp.all]
+
 section ByteComparisons
 
 attribute [local instance high] EmitC.Utf8.Name.bytesBEq
@@ -40,7 +48,7 @@ attribute [local instance high] EmitC.Utf8.Name.bytesBEq
 /-- The exact quotient named `name`, by the UTF-8 bytes of the names. -/
 def _root_.CertiLean.Source.Model.ExactOp.ofName? (name : Name) :
     Option Source.Model.ExactOp :=
-  [Source.Model.ExactOp.nat, .int].find? fun op => op.name == name
+  Source.Model.ExactOp.all.find? fun op => op.name == name
 
 /-- The check of a `let` of a call of an exact quotient `op`, followed by `next`: the value is
 the full application of `op.name` (`ExactOp.ofName?`), `program` defines a function at the

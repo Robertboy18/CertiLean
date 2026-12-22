@@ -166,17 +166,23 @@ private def guardCall (fuel : Nat) : (op : Source.Model.NatCallOp) → (ns : Lis
   | .shiftLeft, [a, b] =>
     if h : a = 0 ∨ b < 2^32 ∧ b ≤ fuel then some ⟨h.imp_right And.left⟩ else none
   | .pow, [a,b] =>
-    if h : b < 2^32 ∧ (a.log2 + 1) * b ≤ fuel then some ⟨h.1⟩ else none
+    if h : a ≤ 1 ∨ b < 2^32 ∧ (a.log2 + 1) * b ≤ fuel then
+      some ⟨h.imp_right And.left⟩
+    else none
   | .gcd, [_,_] | .log2, [_] => some ⟨trivial⟩
   | .powMod, [_,e,m] => if h : 0 < m ∧ e < 2^32 then some ⟨h⟩ else none
   | _, _ => none
 
 /-- A zero input shifts to zero even outside the bounded shift range.
-Produce zero directly so replay never constructs a power of two for it. -/
+Produce constant results directly for zero shifts and powers of zero or one,
+including exponents too large for the ordinary power branch. -/
 private def callValue (op : Source.Model.NatCallOp) (ns : List Nat) :
     {n : Nat // n = op.apply ns} :=
   match op, ns with
   | .shiftLeft, [0, b] => ⟨0, (Nat.zero_shiftLeft b).symm⟩
+  | .pow, [0, b] =>
+    if h : b = 0 then ⟨1, by subst b; rfl⟩ else ⟨0, (Nat.zero_pow (Nat.pos_of_ne_zero h)).symm⟩
+  | .pow, [1, b] => ⟨1, (Nat.one_pow b).symm⟩
   | op, ns => ⟨op.apply ns, rfl⟩
 
 private def readCall (op : Source.Model.NatCallOp) : ReadDomain NatCall.family op :=
@@ -413,7 +419,9 @@ private theorem guardCall_complete {op : Source.Model.NatCallOp} {ns}
     simp only [guardCall, dite_eq_left (show a = 0 ∨ b < 2^32 ∧ b ≤ n from
       h.imp_right fun small => ⟨small, large⟩)]
   · rename_i a b _
-    exact ⟨(a.log2 + 1) * b, fun n large => by rw [guardCall, dite_eq_left ⟨h, large⟩]⟩
+    refine ⟨(a.log2 + 1) * b, fun n large => ?_⟩
+    simp only [guardCall, dite_eq_left (show a ≤ 1 ∨ b < 2^32 ∧ (a.log2 + 1) * b ≤ n from
+      h.imp_right fun small => ⟨small, large⟩)]
   · exact ⟨0, fun _ _ => rfl⟩
   · exact ⟨0, fun _ _ => rfl⟩
   · exact ⟨0, fun _ _ => by rw [guardCall, dite_eq_left h]⟩

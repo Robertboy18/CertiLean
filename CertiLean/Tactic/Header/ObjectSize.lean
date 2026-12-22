@@ -62,7 +62,7 @@ open CertiLean.Runtime.Header.Inline
 open CertiLean.EmitC
 open CertiLean.EmitC.StringSizeClight (Identifiers sizeFunction toStringFunction)
 open CertiLean.EmitC.ArraySizeClight
-open CertiLean.Source.Claim (arrayDataOffset byteArrayRep)
+open CertiLean.Source.Claim (byteArrayRep)
 open CertiLean.Tactic.Header.StringSize (callReturnsFrom_sizeWord objectPointer_declarationTypeBEq)
 
 variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
@@ -174,6 +174,6 @@ theorem callReturnsFrom_byteArraySize (ids : Identifiers)
   obtain ⟨block', same, fits, sizeWord, -⟩ := holds
   obtain rfl : block = block' := by simpa using same
   exact callReturnsFrom_getSizeWord ids boxIds sizeTarget toArrayTarget boxTarget sizeOffset valid
-    sizeWord (by unfold arrayDataOffset at fits; omega)
+    sizeWord (CertiLean.Source.Model.ScalarKind.size_lt fits)
 
 end CertiLean.Tactic.Header.ObjectSize

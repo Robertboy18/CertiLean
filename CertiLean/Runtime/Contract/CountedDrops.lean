@@ -1375,8 +1375,8 @@ theorem liftDrops
   | presentedPrimitiveCall allowed => exact absurd allowed Bool.false_ne_true
   | exactCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 _ next =>
       exact .exactCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 next
-  | byteArrayCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 _ next =>
-      exact .byteArrayCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 next
+  | runtimeCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 _ next =>
+      exact .runtimeCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 next
 
 end CalleeBodyReadyWith
 

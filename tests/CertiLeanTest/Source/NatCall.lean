@@ -50,7 +50,7 @@ example (s : Runtime.State) :
     prims.withNatCalls.call ``Nat.pow [.tagged 2, .tagged 10] s s (.tagged 1024) :=
   (call_withNatCalls_prims .pow).2
     ⟨[2, 10], .cons (Or.inl ⟨by decide, rfl⟩) (.cons (Or.inl ⟨by decide, rfl⟩) .nil),
-      (by decide : 10 < 2 ^ 32), .natImmediate (by decide)⟩
+      Or.inr (by decide : 10 < 2 ^ 32), .natImmediate (by decide)⟩
 
 /-- `Nat.gcd 12 18` steps to the tagged `6`, on every pair. -/
 example (s : Runtime.State) :

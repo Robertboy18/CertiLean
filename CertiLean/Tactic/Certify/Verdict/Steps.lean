@@ -32,7 +32,7 @@ import CertiLean.Tactic.Certify.ArrayHeader
 import CertiLean.EndToEnd.Closing.ArrayGroundInitial
 import CertiLean.Tactic.Certify.ContractArray
 import CertiLean.Tactic.Certify.NatClosing
-import CertiLean.Tactic.Certify.ByteArrayClosing
+import CertiLean.Tactic.Certify.TableRoute
 import CertiLean.Tactic.Certify.OnceInitCalls
 
 /-!
@@ -503,8 +503,8 @@ def closedReads (evaluation : Evaluation) (recording : Recording) (code : Code P
 `let arrayAttempt` of `certifyRecordedCostingWithRoots`: The array route (`EndToEnd.arrayRuntime`):
 `none` when the holes are not all calls of the array operations (`arrayRouteHole`) or reads of the
 ground statics of the body (`arrayStaticHole`), the body has once reads, header rows together
-with ground statics, the inline-closure header or `nat`, or it has ground statics and calls no
-operation of the table (`ArrayHeader.callsArray`); else
+with ground statics, the inline-closure header or a standalone table, or it has ground statics
+and calls no operation of the table (`ArrayHeader.callsArray`); else
 `body_ready` under `BodyProfile.array` at every ghost, the proof of `ArrayCallees.Externals` and
 whether the route is counted, or the error. The ground statics `statics` are those of
 `closedReads evaluation recording code`: the statics the body reads and the closed terms that the
@@ -519,14 +519,10 @@ of an owned operation (`ArrayCall.OwnedDefined`, decided by the kernel's reducti
 inline-closure header (`header`, `ArrayHeader.candidate`) the runtime is
 `EndToEnd.headerArrayRuntime`, the profile `BodyProfile.headerArray`, which takes the projections,
 and the projection identifiers those of the generated-main inline header; there the holes may be
-any node (the projections the search under the profile of the dispatcher leaves among them). With
-`nat`, the route of the exported `Nat` runtime functions: every hole is a `let` of a call of an
-operation of that table (`natRouteHole`), the body passes `ContractLine.check`, the runtime is
-`EndToEnd.natCallRuntime`, the profile `BodyProfile.natCall`, the route is never counted, and the
-proof is that of `NatExternal.Externals` (`natExternals`); when every hole reads a byte array
-instead (`byteArrayRouteHole`), the runtime is `EndToEnd.byteArrayCallRuntime`, the profile
-`BodyProfile.byteArrayCall` and the proof that of `ByteArrayCall.Externals`. At header rows
-(`headers`) the body is searched over the function map linked with them (`functionsE`,
+any node (the projections the search under the profile of the dispatcher leaves among them).
+When `table?` is set, the holes all call one table. We check the body under its profile at each
+ghost, verify the program's definitions and keep the selected table with the proof.
+At header rows (`headers`) the body is searched over the function map linked with them (`functionsE`,
 `Closing.Input.linkedFunctions`), and a body that the route does not take keeps the residual of the
 body validator (`none`).
 -/
@@ -539,27 +535,27 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
     (context : Body.SearchContext) (codeE : Expr) (names : List (FVarId × Name)) (moduleE : Expr)
     (declarations : Expr) (primitivesE : Expr) (functionsE : Expr)
     (addResidual : Array Expr → String → TermElabM Expr) (bodyReadyName : Name) (ns : Name)
-    (f : Name) (filtered : Bool) (header : Bool := false) (nat : Bool := false) :
+    (f : Name) (filtered : Bool) (header : Bool := false) (table? : Option TableRoute := none) :
     TermElabM (Option (Except String (KernelCost × Expr × Bool))) := do
   let statics := closedReads evaluation recording code
-  let bytes := nat && !holes.isEmpty && holes.all byteArrayRouteHole
+  let standalone := table?.isSome
   -- Only propose the release proof for unlinked bodies with owned drops.
   -- The kernel repeats this check when constructing the refinement theorem.
-  let drops := !nat && headers.isEmpty && statics.isEmpty &&
+  let drops := !standalone && headers.isEmpty && statics.isEmpty &&
     ArrayHeader.callsArray code && !(CompCert.V318.Concrete.Runtime.countedDecIds code).isEmpty &&
     CompCert.V318.Concrete.Runtime.readDropModuleCheckWith true true [declaration] (code.size + 1)
   unless closeResidual?.isNone && !checkedHoles.isEmpty &&
-      (headers.isEmpty || !nat && !header && statics.isEmpty) &&
-      (statics.isEmpty || !nat && !header && !countedLine && ArrayHeader.callsArray code) &&
+      (headers.isEmpty || !standalone && !header && statics.isEmpty) &&
+      (statics.isEmpty || !standalone && !header && !countedLine && ArrayHeader.callsArray code) &&
       cellReads.isEmpty && !contractHeader &&
-      holes.all (fun hole => if nat then natRouteHole hole || bytes else
-        header || arrayRouteHole hole || arrayStaticHole statics hole ||
-        drops && (hole matches .dec ..) || (countedLine || drops) && ContractHeader.countStep hole) &&
+      (standalone || holes.all (fun hole => header || arrayRouteHole hole ||
+        arrayStaticHole statics hole || drops && (hole matches .dec ..) ||
+        (countedLine || drops) && ContractHeader.countStep hole)) &&
       (CompCert.V318.Concrete.Runtime.ContractLine.check [] [declaration] code ||
-        !nat && countedLine || drops) do
+        !standalone && countedLine || drops) do
     return none
   attemptOr (limits := false) (do
-    let counted ← if nat then pure false else do
+    let counted ← if standalone then pure false else do
       pure (drops || countedLine || (← Body.kernelTrue (mkApp2
         (mkConst ``Tactic.Certify.ArrayCall.definesOps)
         (mkConst ``Tactic.Certify.ArrayCall.ownedOp) programE)))
@@ -583,16 +579,12 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
     let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) inputE
     let sameE ← Module.sameInputE inputE programE
     let ghostType := mkConst ``CompCert.V318.Concrete.Runtime.MpzGhost
-    let runtimeName := if bytes then ``EndToEnd.byteArrayCallRuntime
-      else if nat then ``EndToEnd.natCallRuntime
-      else if header then ``EndToEnd.headerArrayRuntime else ``EndToEnd.arrayRuntime
-    let profileName := if bytes then ``CompCert.V318.Concrete.Runtime.BodyProfile.byteArrayCall
-      else if nat then ``CompCert.V318.Concrete.Runtime.BodyProfile.natCall
-      else if header then ``CompCert.V318.Concrete.Runtime.BodyProfile.headerArray
-      else ``CompCert.V318.Concrete.Runtime.BodyProfile.array
-    let profileText := if bytes then "BodyProfile.byteArrayCall"
-      else if nat then "BodyProfile.natCall"
-      else if header then "BodyProfile.headerArray" else "BodyProfile.array"
+    let runtimeName := (table?.map (·.runtime)).getD
+      (if header then ``EndToEnd.headerArrayRuntime else ``EndToEnd.arrayRuntime)
+    let profileName := (table?.map (·.profile)).getD
+      (if header then ``CompCert.V318.Concrete.Runtime.BodyProfile.headerArray
+       else ``CompCert.V318.Concrete.Runtime.BodyProfile.array)
+    let profileText := s!"BodyProfile.{profileName.getString!}"
     let idsE ← if header then
         mkProjection
           (mkConst ``CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers)
@@ -660,9 +652,9 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
       let value ← instantiateMVars goal
       return (← mkForallFVars #[ghost] type, ← mkLambdaFVars #[ghost] value,
         toString (Body.witnessFormat arrayWitness))
-    let externalsE ← if bytes then
-        tableExternals ``Tactic.Certify.ByteArrayCall.Externals ``Source.Model.ByteArrayOp programE
-      else if nat then natExternals programE else arrayExternals programE namesNodupE
+    let externalsE ← match table? with
+      | some table => table.check evaluation inputE programE namesNodupE
+      | none => arrayExternals programE namesNodupE
     discard <| addResidual #[] witnessText
     let kernel ← addTheorem bodyReadyName type value
       (if drops then s!"The body of `{f}` passes `BodyModule.validateAtWith` with reference counts and releases enabled for every ghost."
@@ -670,12 +662,10 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
         its declaration ({if counted then "`CalleeBodyReadyAt` at `counted = true`"
           else if staticsE?.isSome then s!"`CalleeBodyReadyAt` at the ground statics \
             `{ns ++ `statics}`" else "`CalleeBodyReady`"}), at every ghost `ghost`, for the \
-        runtime `EndToEnd.{if bytes then "byteArrayCallRuntime" else if nat then "natCallRuntime"
-          else if header then "headerArrayRuntime" else "arrayRuntime"} \
+        runtime `EndToEnd.{runtimeName.getString!} \
         {ns ++ `program} ghost` of the {if header then "data runtime layers at the \
         generated-main projection identifiers" else "closed theorems"} with \
-        the calls of the contracts of {if bytes then "the reads of a byte array" else if nat then
-          "the table of the exported `Nat` runtime functions" else "the `Array` table"} and the \
+        {(table?.map (·.calls)).getD "the calls of the `Array` table"} and the \
         top-half primitives with the partial applications at the arities of the declaration: one \
         kernel \
         evaluation of {if counted then "`BodyModule.validateAt` at `counted = true`"
