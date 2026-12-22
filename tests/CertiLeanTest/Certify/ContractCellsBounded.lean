@@ -20,7 +20,10 @@ left (`left`), each case in a command of its own:
 * a reading (`whole`, the reading of the form of a once cells claim in `ContractCells.add`,
   `addCounted`, `NestedCells.add` and `addOnce`) that spends four fifths of `rest` fits: it has all
   of the heartbeats left;
-* a reading that spends more than `rest` gives `none` and throws nothing.
+* a reading that spends more than `rest` gives `none` and throws nothing;
+* an attempt that logs an error and then runs out of heartbeats, as an elaboration with
+  `errToSorry` does with a runtime error of a tactic block (Lean's `runTactic`), gives `none`, and
+  the error is dropped with the attempt.
 -/
 
 namespace CertiLeanTest.Certify.ContractCellsBounded
@@ -66,5 +69,16 @@ run_cmd Command.liftTermElabM do
   let rest ← left
   if (← ContractCells.bounded `f (spend (rest + 1000)) (whole := true)).isSome then
     throwError "a reading spent more than the heartbeats left"
+
+set_option maxHeartbeats 1000 in
+run_cmd Command.liftTermElabM do
+  let rest ← left
+  let attempt : TermElabM Unit := do
+    logError "logged by the attempt"
+    spend (rest * 4 / 5)
+  if (← ContractCells.bounded `f attempt).isSome then
+    throwError "a claim spent more than half of the heartbeats left"
+  if (← getThe Core.State).messages.hasErrors then
+    throwError "the error of a dropped attempt stays"
 
 end CertiLeanTest.Certify.ContractCellsBounded

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Source.Claim.ImageCount
+import CertiLean.Source.Claim.ObjectReading
 
 /-!
 # The list of a string (`lean_string_data`)
@@ -104,49 +105,32 @@ open CertiLean.EmitC
 /-- **A string object under a count store.** A 32-bit store at byte 0 of any block keeps every
 string object: its header word, its size, capacity and length words, its bytes and its
 terminator lie from byte 4 on. -/
-theorem stringRep_holds_store_count {memory later : Memory.State} {storedBlock : Block}
-    {value : Concrete.Value} (store : memory.store .int32 storedBlock 0 value = some later)
-    {text : String} {v : Concrete.Value} (holds : stringRep.holds memory text v) :
-    stringRep.holds later text v := by
-  obtain ⟨block, rfl, fits, header, size, ⟨capacity, capacityRead, capacityFit⟩, length, data,
-    terminator⟩ := holds
-  have load : ∀ (chunk : Clight.MemoryChunk) (offset : Int), 4 ≤ offset →
-      later.load chunk block offset = memory.load chunk block offset := by
-    intro chunk offset far
-    by_cases same : block = storedBlock
+theorem stringRep_holds_store_count [ObjectReading] {memory later : Memory.State}
+    {storedBlock : Block} {value : Concrete.Value}
+    (store : memory.store .int32 storedBlock 0 value = some later)
+    {text : String} {v : Concrete.Value} (holds : ObjectReading.strings.holds memory text v) :
+    ObjectReading.strings.holds later text v := by
+  obtain ⟨block, rfl, -⟩ := ObjectReading.object holds
+  refine ObjectReading.transfer (fun chunk offset far => ?_) ?_ holds
+  · by_cases same : block = storedBlock
     · subst same
       exact Memory.State.load_store_other_same_block store
         (Or.inl (by simp [Memory.chunkSize]; omega))
     · exact ((Memory.State.store_agreesAt_of_ne same store).load chunk offset).symm
-  have bytes : later.loadBytes block (stringDataOffset : Int) (text.utf8ByteSize : Int) =
-      memory.loadBytes block (stringDataOffset : Int) (text.utf8ByteSize : Int) := by
-    by_cases same : block = storedBlock
+  · by_cases same : block = storedBlock
     · subst same
       exact Memory.State.loadBytes_store_of_ge store
         (by simp [Memory.chunkSize, stringDataOffset])
     · exact ((Memory.State.store_agreesAt_of_ne same store).loadBytes _ _).symm
-  refine ⟨block, rfl, fits, ?_, ?_, ⟨capacity, ?_, capacityFit⟩, ?_, ?_, ?_⟩
-  · rw [load _ _ (by decide)]
-    exact header
-  · rw [load _ _ (by decide)]
-    exact size
-  · rw [load _ _ (by decide)]
-    exact capacityRead
-  · rw [load _ _ (by decide)]
-    exact length
-  · rw [bytes]
-    exact data
-  · rw [load _ _ (by simp [stringDataOffset]; omega)]
-    exact terminator
 
 /-- **A string object under `lean_mark_persistent`.** Every run of the walk of
 `lean_mark_persistent`, from every worklist, keeps every string object: a step pops a scalar or a
 persistent object without a write, or stores 0 at the count word of a block. -/
-theorem stringRep_holds_markPersistentMemoryRun {input : Clight.ProgramInput}
+theorem stringRep_holds_markPersistentMemoryRun [ObjectReading] {input : Clight.ProgramInput}
     {worklist worklist' : List Concrete.Value} {memory later : Memory.State}
     (run : MarkPersistentMemoryRun input worklist memory worklist' later)
-    {text : String} {v : Concrete.Value} (holds : stringRep.holds memory text v) :
-    stringRep.holds later text v := by
+    {text : String} {v : Concrete.Value} (holds : ObjectReading.strings.holds memory text v) :
+    ObjectReading.strings.holds later text v := by
   induction run with
   | refl => exact holds
   | tail step _ rest =>

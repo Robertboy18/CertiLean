@@ -86,7 +86,8 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
     (noTotal? : Option String := none) (memberRoots : List Name := [])
     (last? : Option Verdict.Last := none) (seen? : Option Verdict.Last.Seen := none) :
     DecisionM Certified := do
-  let env ← getEnv
+  let entry ← Before.now
+  let env := entry.env
   let before ← spent.get
   -- A reader of a closed small `Int` literal that the decision under the inline-closure header
   -- rejects or that runs out of heartbeats (`intInitSeen` is set) is decided again from the start
@@ -117,7 +118,7 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
     let fallback (first? : Option String) : DecisionM Certified := do
       taken.set false
       callsFailure.set none
-      setEnv env
+      entry.restore
       spent.set before
       tryCatchThe Rejection (run false false) fun rejection =>
         throwThe Rejection { rejection with
@@ -144,15 +145,15 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
         DecisionM Certified :=
       tryCatchThe Rejection decided fun rejection => do
         unless ← seen.get do throwThe Rejection rejection
-        let failed ← getEnv
+        let failed ← Before.now
         let failedSpent ← spent.get
         let kept : DecisionM Certified := do
-          setEnv failed
+          failed.restore
           spent.set failedSpent
           throwThe Rejection rejection
         taken.set false
         callsFailure.set none
-        setEnv env
+        entry.restore
         spent.set before
         tryCatchThe Rejection
           (tryCatchThe Exception attempt fun error => do
@@ -171,7 +172,7 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
       (RetainedHelper.add f recording memberRoots certified)
   let start ← IO.getNumHeartbeats
   let firstTry : TermElabM (Option (Except Rejection Certified)) :=
-    tryCatchRuntimeEx (some <$> (decision true).run) fun error => do
+    attemptOr (some <$> (decision true).run) fun error => do
       unless ← intInitSeen.get do throw error
       pure none
   let ns := certileanNamespace env f
@@ -180,7 +181,8 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
     -- A reader whose claim at a reached memory or cold claim has no claim from the cells stored
     -- at the inline-closure header (the initializers of its nested cells are certified at the
     -- header of the reader) takes that claim from the second decision when that one states it.
-    let firstEnv ← getEnv
+    let firstState ← Before.now
+    let firstEnv := firstState.env
     unless ← intInitSeen.get do return certified
     let premised := firstEnv.contains (ns ++ `refines_reached) ||
       firstEnv.contains (ns ++ `refines_cold) &&
@@ -189,17 +191,15 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
     let firstSpent ← spent.get
     trace[CertiLean.kernel] "certilean {f}: decided again without the inline-closure \
       header for the claim from its cells stored"
-    setEnv env
+    entry.restore
     spent.set before
     let skipped := (← IO.getNumHeartbeats) - start
     -- An interrupt is the error of the whole decision; any other error of the second decision
-    -- keeps the first verdict.
+    -- keeps the first verdict, with the messages of the first decision only.
     let againTry : TermElabM (Option (Except Rejection Certified)) :=
-      tryCatchRuntimeEx (some <$> withTheReader Core.Context (skipHeartbeats skipped)
+      attemptOr (some <$> withTheReader Core.Context (skipHeartbeats skipped)
         (decision false).run)
-        fun error => do
-          if error.isInterrupt then throw error
-          pure none
+        fun _ => pure none
     if let some (.ok second) ← againTry then
       -- The claims of the second decision that the first lacks among its principal claim, the
       -- claim at the reached memories of that one and the claim from the cells stored are added
@@ -210,7 +210,7 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
         ns ++ `refines_initial_cells].eraseDups.filter fun claim =>
           secondEnv.contains claim && !firstEnv.contains claim
       if secondEnv.contains (ns ++ `refines_initial_cells) then
-        setEnv firstEnv
+        firstState.restore
         -- A failure of the graft or of the audit of its axioms (other than an interrupt), or a
         -- rejection of the audit, keeps the first verdict.
         if let some axioms ← withTheReader Core.Context (skipHeartbeats skipped)
@@ -224,14 +224,14 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
             { extended with
               refines := second.refines, fragment := second.fragment, kind := second.kind }
           else extended
-    setEnv firstEnv
+    firstState.restore
     spent.set firstSpent
     return certified
   | some (.error rejection) => unless ← intInitSeen.get do throwThe Rejection rejection
   | none => pure ()
   trace[CertiLean.kernel] "certilean {f}: decided again without the inline-closure \
     header of its closed small Int literal reads"
-  setEnv env
+  entry.restore
   spent.set before
   let skipped := (← IO.getNumHeartbeats) - start
   ExceptT.mk <| withTheReader Core.Context (skipHeartbeats skipped) (decision false).run
@@ -277,14 +277,17 @@ statics and once cells `CountedDropsTablesModuleCallRefines`,
 covered route with reset blocks at the arguments of the parameters that are not void
 `CoveredJoinsPresentEntryRefines` and its scalar form `CoveredScalarJoinsPresentEntryRefines`, and
 the claim of the covered read routes `ReadCallRefines`, whose outcome `CoveredCallAbove` runs the
-C function from the arguments of the parameters that are not void. Every
+C function from the arguments of the parameters that are not void, and the claims of the modules
+that release owned objects of any kind `ReleasedModuleCallRefines` and
+`HeaderReleasedModuleCallRefines`. Every
 other claim relates the argument values of the C function to the arguments of all of the
 parameters, and the C function of a declaration with a void parameter has no C parameter at it
 (`emitDefinitionParameters`), so there no argument values meet that premise and such a claim holds
 of every C function.
 -/
 def nonvoidClaims : List Name :=
-  [``ModuleCallRefinesAt, ``ModuleCallRefines, ``CallRefines, ``EntryCountedRefines,
+  [``ReleasedModuleCallRefines, ``HeaderReleasedModuleCallRefines,
+    ``ModuleCallRefinesAt, ``ModuleCallRefines, ``CallRefines, ``EntryCountedRefines,
     ``ModuleEntryCountedRefinesAt, ``ModuleEntryCountedRefinesWith, ``ModuleEntryCountedRefines,
     ``CompCert.V318.Concrete.Runtime.CountedShapedModuleCallRefines,
     ``ModuleEntryClosureCountedRefinesWith, ``ModuleEntryClosureOwnedRefines,
@@ -409,7 +412,8 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
     (noTotal? : Option String := none) (memberRoots : List Name := [])
     (stage : Verdict.Last.Stage := .whole) :
     DecisionM Certified := do
-  let original ← getEnv
+  let entry ← Before.now
+  let original := entry.env
   let start ← IO.getNumHeartbeats
   let seen : Verdict.Last.Seen ← match stage with
     | .whole => IO.mkRef []
@@ -426,12 +430,12 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
           throwThe Rejection { rejection with nodes, costs := rejection.costs ++ costs }
     unless optionParameter do
       return ← voidParameterCheck f recording (← attempt false)
-    let env ← getEnv
+    let before ← Before.now
     let certified ← tryCatchThe Rejection (attempt true) fun rejection => do
       unless rejection.phase == "S (selection)" && rejection.reason.startsWith objectTagRejection do
         throwThe Rejection rejection
       -- The object-tag route does not take the body: the other routes under `Config.lp64`.
-      setEnv env
+      before.restore
       tryCatchThe Rejection (attempt false) fun other => do
         if other.phase == "S (selection)" then
           throwThe Rejection { other with reason := s!"{other.reason}\n  {rejection.reason}" }
@@ -455,7 +459,7 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
         throwThe Rejection rejection
       let some (target, nodes) := Forward.candidate? f recording | throwThe Rejection rejection
       let .ok e := evaluate Config.lp64InlineClosure recording | throwThe Rejection rejection
-      setEnv original
+      entry.restore
       voidParameterCheck f recording (← Forward.build f target e nodes)
     let spec := specName original f
     unless ctorIdxImplementation? original spec == some f do return ← previous
@@ -463,25 +467,23 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
     unless boxed || (byteEnumeration? original spec.getPrefix).isSome do return ← previous
     tryCatchThe Rejection previous fun rejection => do
       if rejection.phase == "A (audit)" then throwThe Rejection rejection
-      setEnv original
+      entry.restore
       tryCatchThe Rejection (if boxed then objectIndexRoute spec f else byteIndexRoute spec f)
         fun error => do
-          setEnv original
+          entry.restore
           throwThe Rejection { error with reason := s!"{error.reason}\n  Other routes: {rejection.reason}" }
   -- The passes that `seen` marks with a test that holds; `rejection` when none certifies `f`.
   let passes (rejection : Rejection) : DecisionM Certified := do
-    let failed ← getEnv
+    let failed ← Before.now
     for last in ([.fieldMembers, .registry, .arrays] : List Verdict.Last) do
       unless (← seen.get).any fun (pass, applies) => pass == last && applies () do continue
-      setEnv original
+      entry.restore
       let skipped := (← IO.getNumHeartbeats) - start
       let pass : TermElabM (Option (Except Rejection Certified)) :=
-        tryCatchRuntimeEx (some <$> (withTheReader Core.Context (skipHeartbeats skipped)
-            (routes (some last)).run)) fun error => do
-          if error.isInterrupt then throw error
-          pure none
+        attemptOr (some <$> (withTheReader Core.Context (skipHeartbeats skipped)
+            (routes (some last)).run)) fun _ => pure none
       if let some (.ok certified) ← pass then return certified
-    setEnv failed
+    failed.restore
     throwThe Rejection rejection
   match stage with
   | .whole => tryCatchThe Rejection old passes
@@ -513,12 +515,15 @@ of the list is reserved: certify rejects a function one of whose names exists al
 route (`certifyCalls`) also adds `callee.g.input` and `callee.g.computes` for each callee `g` of
 `f`, and the
 module route (`Module.certify`) `callee.g.input`, `callee.g.ready` and
-`callee.g.body_ready`.
+`callee.g.body_ready`. The contract module route adds the claim `released` with releases of owned
+objects of any kind beside its other claims, with its body facts `released_ready` and
+`callee.g.released_ready` (`ReleasedRoute`).
 -/
 def certificateSuffixes : List Name :=
   [`record, `evaluation, `evaluation_eq, `valid, `sections, `sections_eq, `sections_render,
     `checks, `input, `ready, `program, `function, `params, `declaration, `code, `parameter,
     `links, `statics, `holes, `residual, `body_ready, `forward, `refines, `returns, `computes, `total,
+    `released, `released_ready,
     `refines_reached, `refines_trees, `refines_fresh, `refines_initial_cells,
     `typed_reached, `typed_layout, `refines_initial_closed_reached,
     `refines_initial_closures, `refines_published, `refines_published_static,
@@ -558,10 +563,10 @@ where
         else calleeOwner? components
     | _ => none
   /-- `f` for the components of `f.certified.callee.g.s` for `s` among `input`, `computes`,
-  `ready` and `body_ready`, with the first `certified.callee` that leaves `f` and `g` nonempty. -/
+  `ready`, `body_ready` and `released_ready`, with the first `certified.callee` that leaves `f` and `g` nonempty. -/
   calleeOwner? (components : List Name) : Option Name := Id.run do
     let last := components.getLast?.getD .anonymous
-    unless [`input, `computes, `ready, `body_ready].contains last do
+    unless [`input, `computes, `ready, `body_ready, `released_ready].contains last do
       return none
     for i in [1:components.length] do
       if components[i]? == some `certified && components[i + 1]? == some `callee &&
@@ -715,8 +720,9 @@ not a function of `lean.h`, is not among them.
 -/
 def headerCallsOf (f : Name) : CoreM (Except String HeaderCalls) := do
   let f := codeName (← getEnv) f
-  let recording? : Except String Recording ← tryCatchRuntimeEx (.ok <$> recordingFor #[f])
-    fun error => return .error (← error.toMessageData.toString)
+  -- in `MetaM`: `CoreM` has no state to go back to (`MonadBacktrack`)
+  let recording? : Except String Recording ← (attemptOr (m := MetaM) (.ok <$> recordingFor #[f])
+    fun error => return .error (← error.toMessageData.toString)).run'
   let recording ← match recording? with
     | .ok recording => pure recording
     | .error message => return .error message

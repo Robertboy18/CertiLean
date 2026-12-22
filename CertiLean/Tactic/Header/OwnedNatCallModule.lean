@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Header.NatCallDropsModule
 import CertiLean.Tactic.Certify.ArrayTie
-import CertiLean.Tactic.Certify.ContractArray
+import CertiLean.Tactic.Certify.ContractArrayModule
 import CertiLean.Runtime.Contract.CountedOwnedClaim
 
 /-!
@@ -14,9 +14,6 @@ import CertiLean.Runtime.Contract.CountedOwnedClaim
 * `TableCallsRefineAt.of_undefined`: the calls of a table refine in every program that defines no
   C function at the identifier of the C name of an operation of the table, since no `let` of a
   function of the program calls one as an extern.
-* `Closing.Input.contractModuleFunctionsNat_arrayOp`: the premise `notArray` of the claim below,
-  for every function map of the contract module route with the Nat arithmetic whose declaration,
-  members and links have no name of the `Array` table.
 * `Closing.Input.OwnedNatCallModuleCallRefines`: the claim, `ContractModuleCallRefinesOnPrims` at
   the entry precondition of the owned-locals flow at the costs of the module.
 * `Closing.Input.CalleeEntryReady.ownedNatCallModuleCallRefines_linked`: every member of a module
@@ -76,33 +73,6 @@ open CertiLean.Tactic.Header
 namespace Closing.Input
 
 variable {input : Input}
-
-/-- The function map of the contract module route with the Nat arithmetic maps no operation of the
-`Array` table when neither the declaration (`notOwn`), nor a member (`notMember`), nor a link
-(`unlinked`, a Boolean test) has the name of one, for every selection and both values of
-`intSelected` (`contractModuleFunctionsNat_eq_none`, `contractSources_arrayOp`,
-`selectedFunctions_arrayOp`): the premise `notArray` of
-`CalleeEntryReady.ownedNatCallModuleCallRefines_linked`. -/
-theorem contractModuleFunctionsNat_arrayOp {members : List Input}
-    {links : List (Name × Clight.Function)} {selection : ContractSelection} {intSelected : Bool}
-    {intIds : NatToIntClight.Identifiers} {natSelected : List NatArithClight.Kind}
-    (notOwn : input.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name)
-    (notMember : ∀ member ∈ members,
-      member.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name)
-    (unlinked : (Source.Model.ArrayOp.all.all fun op => (links.lookup op.name).isNone) = true)
-    (op : Source.Model.ArrayOp) :
-    input.contractModuleFunctionsNat members links selection intSelected intIds natSelected
-      op.name = none :=
-  have named : op.name ∈ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name :=
-    List.mem_map.mpr ⟨op, Source.Model.ArrayOp.mem_all op, rfl⟩
-  contractModuleFunctionsNat_eq_none
-    (Bool.and_eq_true_iff.mpr ⟨contractSources_arrayOp op,
-      decide_eq_true (by cases op <;> decide +kernel)⟩)
-    (fun same => notOwn (same ▸ named))
-    (fun other otherMem same => notMember other otherMem (same ▸ named))
-    (Option.isNone_iff_eq_none.mp
-      (List.all_eq_true.mp unlinked op (Source.Model.ArrayOp.mem_all op)))
-    (selectedFunctions_arrayOp natSelected op)
 
 /-- The claim of the members of a module at the owned-locals flow, with the Nat arithmetic and the
 calls of the table of the exported `Nat` runtime functions: `ContractModuleCallRefinesOnPrims` at

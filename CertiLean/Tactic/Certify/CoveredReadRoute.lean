@@ -296,8 +296,7 @@ def addReached? (hooks : Module.Hooks) (refines : Name) (type : Expr) :
     TermElabM (Option (Name × Nat)) := do
   let name := refines.appendAfter "_reached"
   let env ← getEnv
-  let messages := (← getThe Core.State).messages
-  tryCatchRuntimeEx (do
+  attemptOr (do
     if env.contains name then
       throwError "covered: {name} exists already"
     let reachedType := type.replace fun
@@ -324,8 +323,6 @@ def addReached? (hooks : Module.Hooks) (refines : Name) (type : Expr) :
         under `CountsReady` at the entry headroom."
     return some (name, heartbeats))
     fun _ => do
-      setEnv env
-      modifyThe Core.State fun state => { state with messages }
       return none
 
 /-- The covered route after reads for `context.f` (`takes`), with borrowed reads when
@@ -348,9 +345,7 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
   unless takes context.evaluation index && bodies.length == context.members.length do
     return none
   let persistent := !takesAt false context.evaluation index
-  let env ← getEnv
-  let messages := (← getThe Core.State).messages
-  tryCatchRuntimeEx (do
+  attemptOr (do
     let ns := certileanNamespace (← getEnv) context.f
     let inputE := mkConst (ns ++ `input)
     let inlineName := ns ++ `inline_closure
@@ -410,8 +405,6 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
                     #[(refinesName, heartbeats)] ++ reached.toArray,
                   premise := premise persistent })
     fun _ => do
-      setEnv env
-      modifyThe Core.State fun state => { state with messages }
       return none
 
 end CertiLean.Tactic.Certify.CoveredReadRoute

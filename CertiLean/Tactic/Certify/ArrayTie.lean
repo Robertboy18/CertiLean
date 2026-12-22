@@ -87,6 +87,11 @@ theorem RefCount.increment_eq_singleThreaded_one {references : RefCount} {count 
       simp only [RefCount.increment] at one
       split at one <;> cases one
 
+/-- A count that is counted after an increment was counted before it. -/
+theorem RefCount.counted_of_increment {references : RefCount} {count : Nat}
+    (counted : references.increment count ≠ .uncounted) : references ≠ .uncounted :=
+  fun none => counted (by rw [none]; rfl)
+
 /-- An increment by 0 (`lean_inc_ref_n(o, 0)`) leaves every count word. -/
 theorem RcModel.incRefN_zero_right (rc : Int32) : RcModel.incRefN rc 0 = rc := by
   rw [RcModel.incRefN_of_le (by rw [USize.le_iff_toNat_le, RcModel.toNat_LEAN_RC_INC_MAX]; simp)]
@@ -107,16 +112,21 @@ open CertiLean.Source.Claim (ArrayFields ArraySlots ArrayWritable arrayRep value
   arrayDataOffset arrayAllocationMemory_exists)
 open CertiLean.Source.Model (ArrayOp)
 
+section
+
+variable [ObjectReading]
+
 /-- The array object at offset 0 of `block` of `memory` for a source object with the count
 `references`, of size `size` and capacity `capacity`, whose slots hold `values`: its fields
 (`ArrayFields`), its `values.length = size` slots (`ArraySlots`), its writable size word and slots
-(`ArrayWritable`), and `m_rc = 1` (the `int32` at offset 0) when the count is the single-threaded
-1. -/
+(`ArrayWritable`), unless the object has no count and such objects may be read-only
+(`ObjectReading`), and `m_rc = 1` (the `int32` at offset 0) when the count is the
+single-threaded 1. -/
 def ArrayBlock (memory : Memory.State) (block : Block)
     (references : CertiLean.Runtime.RefCount) (size capacity : Nat) (values : List Value) :
     Prop :=
   ArrayFields memory block size capacity ∧ values.length = size ∧ ArraySlots memory block values ∧
-    ArrayWritable memory block capacity ∧
+    ((ObjectReading.readOnly → references ≠ .uncounted) → ArrayWritable memory block capacity) ∧
     (references = .singleThreaded 1 → memory.load .int32 block 0 = some (.int Word32.one))
 
 namespace ArrayBlock
@@ -128,16 +138,15 @@ variable {memory later : Memory.State} {block : Block} {references : CertiLean.R
 theorem ofAgreesAt (array : ArrayBlock memory block references size capacity values)
     (agreement : memory.AgreesAt later block) :
     ArrayBlock later block references size capacity values := by
-  obtain ⟨⟨⟨carrier, header⟩, sized, held, le, fits⟩, length, slots, ⟨sizeWritable, slotsWritable⟩,
-    exclusive⟩ := array
-  refine ⟨⟨⟨carrier, ?_⟩, ?_, ?_, le, fits⟩, length, fun i h => ?_, ⟨?_, fun i h => ?_⟩,
-    fun one => ?_⟩
+  obtain ⟨⟨⟨carrier, header⟩, sized, held, le, fits⟩, length, slots, writable, exclusive⟩ := array
+  refine ⟨⟨⟨carrier, ?_⟩, ?_, ?_, le, fits⟩, length, fun i h => ?_,
+    fun counted => ⟨?_, fun i h => ?_⟩, fun one => ?_⟩
   · rw [← agreement.load]; exact header
   · rw [← agreement.load]; exact sized
   · rw [← agreement.load]; exact held
   · rw [← agreement.load]; exact slots i h
-  · rw [← agreement.validAccess]; exact sizeWritable
-  · rw [← agreement.validAccess]; exact slotsWritable i h
+  · rw [← agreement.validAccess]; exact (writable counted).1
+  · rw [← agreement.validAccess]; exact (writable counted).2 i h
   · rw [← agreement.load]; exact exclusive one
 
 /-- An array object of a block holding `values` represents `values` by `arrayRep valueRep`. -/
@@ -156,7 +165,7 @@ theorem of_rep (holds : (arrayRep valueRep).holds memory values (.pointer block 
   obtain ⟨block', -, elements, same, -, length, slots, all⟩ := holds
   obtain rfl : block = block' := by simpa using same
   obtain rfl : elements = values := List.ext_getElem length fun i he hv => all i hv he
-  exact ⟨fields, rfl, slots, writable, fun _ => exclusive⟩
+  exact ⟨fields, rfl, slots, fun _ => writable, fun _ => exclusive⟩
 
 end ArrayBlock
 
@@ -307,6 +316,8 @@ theorem ArrayTieAt.allocateConstructor
     rw [extension.toBlock_eq (relation.heapAddressBelow old)]
     exact array.ofAgreesAt (agrees old)
 
+end
+
 /-- The operations of the table on strings, whose calls read the string tie
 (`StringCall.StringTie`): `String.utf8ByteSize`, `String.decEq`, `String.Pos.Raw.get`,
 `String.extract`, `String.Pos.Raw.extract`, `String.Pos.Raw.next`, `String.Pos.Raw.prev`,
@@ -403,6 +414,10 @@ def keptOp : ArrayOp → Bool
   | .internalGet | .internalNext | .internalAtEnd | .internalByte => true
   | _ => false
 
+section
+
+variable [ObjectReading]
+
 /-- **The tie of the array route at the counts `count`.** The array tie at `count`
 (`ArrayTieAt count`), the string tie (`StringCall.StringTie`) when `strings` holds and the thunk
 tie (`ThunkCall.ThunkTie`) when `strings` and `thunks` hold: every array object of the source heap
@@ -493,7 +508,8 @@ theorem RouteTie.of_not {strings : Prop} (absent : ¬ strings) : RouteTie string
 
 /-- An array object of a block is one of every memory `later` that reads the words of `memory`
 from byte 4 of the block on (`kept`) and grants the writes `memory` grants at the block
-(`writable`), with every count `references'` whose single-threaded 1 `later` reads at byte 0
+(`writable`), with every count `references'` that is uncounted when `references` is, if uncounted
+arrays may be read-only (`counted`), and whose single-threaded 1 `later` reads at byte 0
 (`exclusive`). -/
 theorem ArrayBlock.count {memory later : Memory.State} {block : Block}
     {references references' : CertiLean.Runtime.RefCount} {size capacity : Nat}
@@ -505,19 +521,19 @@ theorem ArrayBlock.count {memory later : Memory.State} {block : Block}
       ∀ (chunk : Clight.MemoryChunk) (offset : Int),
         later.validAccess chunk block offset .writable =
           memory.validAccess chunk block offset .writable)
+    (counted : ObjectReading.readOnly → references' ≠ .uncounted → references ≠ .uncounted)
     (exclusive :
       references' = .singleThreaded 1 → later.load .int32 block 0 = some (.int Word32.one)) :
     ArrayBlock later block references' size capacity values := by
-  obtain ⟨⟨⟨carrier, header⟩, sized, held, le, fits⟩, length, slots, ⟨sizeWritable, slotsWritable⟩,
-    -⟩ := array
-  refine ⟨⟨⟨carrier, ?_⟩, ?_, ?_, le, fits⟩, length, fun i h => ?_, ⟨?_, fun i h => ?_⟩,
-    exclusive⟩
+  obtain ⟨⟨⟨carrier, header⟩, sized, held, le, fits⟩, length, slots, held', -⟩ := array
+  refine ⟨⟨⟨carrier, ?_⟩, ?_, ?_, le, fits⟩, length, fun i h => ?_,
+    fun some => ⟨?_, fun i h => ?_⟩, exclusive⟩
   · rw [kept _ _ (by decide)]; exact header
   · rw [kept _ _ (by decide)]; exact sized
   · rw [kept _ _ (by decide)]; exact held
   · rw [kept _ _ (by simp only [arrayDataOffset]; omega)]; exact slots i h
-  · rw [writable]; exact sizeWritable
-  · rw [writable]; exact slotsWritable i h
+  · rw [writable]; exact (held' fun may => counted may (some may)).1
+  · rw [writable]; exact (held' fun may => counted may (some may)).2 i h
 
 /-- **The tie of the array route at every count survives the replacement of a heap object.** At
 a source heap related to `memory`, the replacement of the object `o` at `a` by `replacement` keeps
@@ -549,7 +565,7 @@ theorem GatedRouteTieAt.replaceObject
       strings → ∀ size capacity length bytes,
         replacement.payload = .string size capacity length bytes →
           ∃ text : String, CertiLean.Runtime.stringRuntimeBytes text = bytes ∧
-            CertiLean.Source.Claim.stringRep.holds later text
+            ObjectReading.strings.holds later text
               (.pointer (allocation.embedding a) Offset.zero))
     (thunk :
       strings → thunks → ∀ value closure, replacement.payload = .thunk (some value) closure →
@@ -642,6 +658,7 @@ theorem GatedRouteTie.increment {strings thunks : Prop} {ids : ProjectionHeaderC
     · exact Memory.State.AgreesAt.refl _ _
   · obtain ⟨values, block, related⟩ := tied.1 a o size capacity elements found payload
     exact ⟨values, block.count kept writable
+      (fun _ => CertiLean.Runtime.RefCount.counted_of_increment)
       (one (live size capacity elements payload) block.2.2.2.2), related⟩
   · obtain ⟨text, encoded, held⟩ := (tied.2 holds).1 a o size capacity length bytes found payload
     refine ⟨text, encoded, ?_⟩
@@ -707,6 +724,8 @@ theorem CountedTie.eq_gated {counts strings : Prop} :
   funext allocation state memory
   simp only [CountedTie, GatedCountedTie, RouteTie.eq_gated]
 
+end
+
 /-- `CountsReady` after replacing the heap object at `a` by one with the same count, at a memory
 `later` that keeps the `int32` at offset 0 of the block of `a` and its writable 32-bit access
 there, and agrees with `memory` at every other block (the stores of `lean_array_push` and
@@ -765,6 +784,10 @@ theorem arrayAllocationMemory_countWritable {memory finalMemory : Memory.State} 
     Memory.State.validAccess_store headedStore, Memory.State.validAccess_store countedStore]
   exact Memory.State.validAccess_of_store countedStore
 
+section
+
+variable [ObjectReading]
+
 /-- The tie survives the store of a call's result into the destination local of its `let`
 (`LetCallOutcome`): `ArrayTieAt.write`, `StringCall.StringTie.write` and
 `ThunkCall.ThunkTie.write` at the outcome's assignment. -/
@@ -806,5 +829,7 @@ theorem RouteTie.write_of_assign {program : CheckedProgram} {runtime : Runtime.I
       outcome.finalMemory := by
   rw [RouteTie.eq_gated] at tie ⊢
   exact GatedRouteTie.write_of_assign outcome tie
+
+end
 
 end CertiLean.Tactic.Certify.ArrayCall

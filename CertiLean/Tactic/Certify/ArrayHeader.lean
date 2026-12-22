@@ -208,7 +208,8 @@ def claimProof (inputE entryReadyE calleeBodyE programE namesNodupE externalsE n
     mkLambdaFVars #[ghost] (mkAppN (mkConst (if counted then
         ``Closing.Input.CalleeEntryReady.countedArrayCallRunAt
       else ``Closing.Input.CalleeEntryReady.arrayCallRunAt))
-      (#[inputE, entryReadyE, calleeBodyE, mkApp2 (mkConst ``headerArrayRuntime) programE ghost,
+      (#[inputE, mkConst ``ObjectReading.strict, entryReadyE, calleeBodyE,
+        mkApp2 (mkConst ``headerArrayRuntime) programE ghost,
         idsE, ghost, includesE, definesE, notArrayE, mkApp bodyReadyE ghost, excludedE, lineE] ++
         if counted then #[] else #[notOwnedE]))
 

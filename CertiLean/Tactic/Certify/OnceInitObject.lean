@@ -238,15 +238,14 @@ def Once.addObjectInitClaim (configName : Name) (evaluation : Evaluation)
           `EndToEnd.ObjectInitRefines` of the initializer discharged \
           (`{scope ++ `certified ++ `init_refines}`): at every map of names to source values \
           whose value at `{c}` is an object of its IR type, `EndToEnd.OnceCellsCallRefines`."
-      let initialKernel ← tryCatchRuntimeEx (Once.addObjectInitialClaim ns f c) fun e => do
+      let initialKernel ← attemptOr (Once.addObjectInitialClaim ns f c) fun e => do
         trace[CertiLean.kernel] "no {ns ++ `refines_initial_closed}: {e.toMessageData}"
         return {}
       return { heartbeats := kernel.heartbeats + claimKernel.heartbeats +
                  initialKernel.heartbeats,
                milliseconds := kernel.milliseconds + claimKernel.milliseconds +
                  initialKernel.milliseconds }
-  tryCatchRuntimeEx attempt fun e => do
-    setEnv env
+  attemptOr attempt fun e => do
     trace[CertiLean.kernel] "no {ns ++ `refines_cold_closed}: {e.toMessageData}"
     return {}
 

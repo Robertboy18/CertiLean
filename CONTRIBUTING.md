@@ -59,7 +59,9 @@ for a probe that should discard its declarations.
 
 - **Axioms.** Every declaration depends only on `propext`, `Classical.choice` and `Quot.sound`. No `sorry`, `admit`,
   `native_decide` or new `axiom`: `#assert_axioms` and the audit fail on anything else, and a test that declares an
-  axiom on purpose (to check that certify catches it) says so in its docstring.
+  axiom on purpose (to check that certify catches it) says so in its docstring. The library and plain
+  `certified_decide` keep exactly these three; a proof by the opt-in `certified_decide +native` of the `Asm` package
+  also depends on the one axiom of its run, `<root>.native.observed` ([docs/TRUST.md](docs/TRUST.md)).
 - **The audit sees what `CertiLean.lean` imports.** A new library module that no other library module imports goes
   into `CertiLean.lean`. `audit/Axioms.lean` also checks a list of named declarations; if you rename or delete one,
   update the list.

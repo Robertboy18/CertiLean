@@ -151,7 +151,7 @@ theorem DropsKeeps.callRunOfSites
           (entries.imp fun _ _ _ _ _ _ _ ran held =>
             (ran held.1).imp fun _ run => run.of_good (fun _ _ _ holds => holds.1)
               fun _ _ _ holds => ⟨holds, trivial⟩)
-          sites
+          sites.frees
           callee.returnTypesReady
           (StaticValues.placed_nil _ (fun _ => .erased) _ _ _) (fun _ static => nomatch static)
           (value := fun _ => .erased) (fun _ cell => nomatch cell) (fun cell => nomatch cell)

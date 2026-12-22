@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Certify
 import CertiLeanCertify.Claim
 import CertiLeanTest.Certify.DropsReached
+import CertiLeanTest.Certify.EvaluationReuse
 
 /-!
 # A claim under the assumption that fails is left out, and the verdict stands
@@ -38,6 +39,17 @@ thousand heartbeats of its own, which it overruns, on both paths that add one:
   `ClosureForward`): the verdict keeps `refines_reached`, its audit is done, and the step
   `refines_reached_assumed` after it adds nothing.
 The report then reads the claim without the assumption (`claimTheorem`).
+
+With no such limit, `anyIgnoring` (first, and `restoring` drops its claims) gets the claim, and the
+steps after its audit are the kernel's checks of its table of constructors and of the claim, and the
+rest of its cost, the elaboration and the audit, so that the total of the steps counts all of the
+optional work.
+
+`heavy` runs `Assumed.audited` on a claim whose elaboration is small and whose kernel check
+allocates more than 200 thousand (`big 2000 = 2000`, with `EvaluationReuse.big`), after an error
+that the attempt logs. The kernel's checks count toward `certified.assumedHeartbeats`
+(`certified.checkHeartbeats`), so 100 thousand stop it: no claim and no error stay, and the verdict
+of `isConsAt` before it does. With no limit the claim is added, and its error stays.
 -/
 
 namespace CertiLeanTest.Certify.AssumedOptional
@@ -80,6 +92,17 @@ def outcome (name : Name) (heartbeats : Nat) : TermElabM (String × Bool × Bool
 /-- info: ("added", true, true) -/
 #guard_msgs in
 #eval outcome `again_assumed 0
+
+/-- `Assumed.takesArrays`, which selects the claim after the audit, under a limit of `heartbeats`
+that is spent when it starts (0 for none). -/
+def selects (f : Name) (heartbeats : Nat) : MetaM Bool :=
+  withTheReader Core.Context ({ · with initHeartbeats := 0, maxHeartbeats := heartbeats }) <|
+    Assumed.takesArrays f
+
+-- A limit reached in the selection leaves the selection without it, and throws nothing.
+/-- info: (true, false) -/
+#guard_msgs in
+#eval return (← selects ``Array.size 0, ← selects ``Array.size 1)
 
 /-- `certilean f`, then the steps of the verdict (`Certified.costs`) from its audit on, a reason
 that names the limit of heartbeats shortened to `heartbeats`, and the axioms of the verdict. -/
@@ -129,6 +152,23 @@ def anyLoop {α : Type} (p : α → Bool) : List α → Bool
 /-- `anyLoop`, with an unused flag. -/
 def anyIgnoring {α : Type} (_flag : Bool) (p : α → Bool) (xs : List α) : Bool := anyLoop p xs
 
+/-- `command`, with the environment restored after it. -/
+elab "restoring " command:command : command => do
+  let env ← getEnv
+  elabCommand command
+  setEnv env
+
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: [audit,
+ table_constructors_1,
+ refines_reached_assumed,
+ refines_reached_assumed, elaboration and audit] [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (drop warning, all) in
+restoring certilean_steps anyIgnoring
+
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
 ---
@@ -144,5 +184,36 @@ info: ([(`refines, true), (`refines_reached, true), (`refines_reached_assumed, f
 -/
 #guard_msgs in
 #eval claims ``anyIgnoring [`refines, `refines_reached, `refines_reached_assumed]
+
+/-- `Assumed.audited` of an attempt that logs an error and adds `heavyClaim : big 2000 = 2000`,
+under `limit` for `certified.assumedHeartbeats`: `added` or `heartbeats` (the limit of the work or
+the kernel's), then whether the claim, the error and the verdict of `isConsAt` are there after it.
+The state is restored afterwards. -/
+def heavy (limit : Nat) : TermElabM (String × List Bool) := do
+  let saved ← Term.saveState
+  let (nat, n) := (Lean.mkConst ``Nat, mkNatLit 2000)
+  let result ← withOptions (Assumed.certified.assumedHeartbeats.set · limit) <| Assumed.audited do
+    logError "logged by the claim"
+    discard <| addTheorem `heavyClaim
+      (mkApp3 (Lean.mkConst ``Eq [1]) nat (.app (Lean.mkConst ``EvaluationReuse.big) n) n)
+      (mkApp2 (Lean.mkConst ``Eq.refl [1]) nat n) "A claim that is heavy in the kernel."
+    return ([`heavyClaim], ())
+  let kept := [(← getEnv).contains `heavyClaim, (← getThe Core.State).messages.hasErrors,
+    (← getEnv).contains (``isConsAt ++ `certified ++ `typed)]
+  saved.restore
+  match result with
+  | .ok _ => return ("added", kept)
+  | .error reason =>
+    if (reason.splitOn "heartbeats").length > 1 || (reason.splitOn "timeout").length > 1 then
+      return ("heartbeats", kept)
+    else throwError reason
+
+/-- info: ("heartbeats", [false, false, true]) -/
+#guard_msgs in
+#eval heavy 100
+
+/-- info: ("added", [true, true, true]) -/
+#guard_msgs in
+#eval heavy 0
 
 end CertiLeanTest.Certify.AssumedOptional

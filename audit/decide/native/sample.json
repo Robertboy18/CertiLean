@@ -1,0 +1,1301 @@
+{
+ "seed": 20261221,
+ "files_per_repo": 3,
+ "search": "CORPUS_DIR/meta/search_all.json",
+ "order": [
+  "tjm8874/LeanSonic",
+  "strata-org/Strata",
+  "qqq-wisc/tzap",
+  "math-proof/lemma",
+  "gnostrich/certified-positivity",
+  "drakestapleton/omega-principia",
+  "psinary-sketch/SIDE-effects",
+  "arr-research/arr-research.github.io",
+  "spiderduckpig/real-sum-product",
+  "libertas-technology-group/Libertas-Andrews-Curtis-Conjecture",
+  "kylemath/GraphColourDeductiveSolver",
+  "tacogips/raven",
+  "plasma-ai/erdos",
+  "mathdiscoveries/cheese-cut",
+  "longfellow-zk/longfellow-zk",
+  "Flatency/s8s10-cdd101",
+  "study8677/oeis-a393794-1089-fixed-points",
+  "mhogrefe/azurite",
+  "kejace/c5-nonexistence",
+  "qqliu/CoPEER",
+  "torad-labs/weight-patterns-showcase",
+  "SNAPKITTYWEST/aes-formal",
+  "pandaman64/lean-regex",
+  "RSI-Labs/The-Last-Math-Competition",
+  "guoshaoyang-pku/lean-poincare",
+  "tearsofphoenix/lychrel-research",
+  "fairflow/lax-logic-in-lean",
+  "yanyanzheng96/VeriWorld-release",
+  "0thernes/erdos-142-odd-cycle-infinite-family",
+  "aomussi/perfect-cuboid-lean",
+  "lecopivo/NumLean",
+  "V-Sekai-archive/interactor-tool-godot-curvenet",
+  "jpiche/superko-complexity",
+  "drakestapleton/omega-million",
+  "SurmountSystems/beastdb",
+  "ajtaurence/2x2x2x2-gods-number-stm-29-upper-bound",
+  "SamuelSchlesinger/HashMath",
+  "silverdavi/lonely-runner-k18-palomar",
+  "noodlemind/pstack-plugin",
+  "ChurilovMaksim/BGS",
+  "hardenedlinux/cedar-poo-spec",
+  "V-Sekai-fire/interactor-drape-guest",
+  "AeneasVerif/aeneas",
+  "vltanh/lean4-optimal-control",
+  "spiderduckpig/planar-unit-distances",
+  "Brahmastra-Labs/logicaffeine",
+  "Tialo/skills",
+  "FawadHa1der/leanui",
+  "MoonshotAI/TCSExam",
+  "sharmaeklavya2/lean-projects",
+  "drakestapleton/omega-mv",
+  "silverdavi/lonely-runner",
+  "elliotglazer/busy-beaver",
+  "rbeauchamp/regula",
+  "Tianshi-Xu/tainverify_lean",
+  "V-Sekai/TOOL_cloth_dynamics",
+  "IT-Help-San-Diego/tetrasemaphore",
+  "csells/freecell-verified",
+  "sergei-shteiner/differential-symmetric-max-tsp",
+  "spitters/catcrypt-compiler",
+  "theslyprofessor/palomar-c-31a-lb-v2",
+  "watany-dev/chokkin",
+  "SkidanovAlex/leaneval-deepseek",
+  "mihai906/spider-gracefulness-supplement",
+  "0thernes/erdos142-row-memory-behrend-2505332611",
+  "Supernova012/Magnum-chess",
+  "cool-japan/oxilean",
+  "Oichkatzelesfrettschen/gororoba-math",
+  "typednotes/linen",
+  "PoorlyDefinedBehaviour/lean4-study",
+  "xamgore/magma",
+  "emberian/obend",
+  "hibanaworks/hibana",
+  "soohyuk-cho/COS598B-Final-Project-Verilog-To-Lean",
+  "leanprover/human-eval-lean",
+  "Foundation-0/aletheia",
+  "0thernes/erdos-142-frontier-dossier",
+  "tothedarktowercame/futon2",
+  "shrec/UltrafastSecp256k1",
+  "ZhangJun1972/Lean4",
+  "justinfleek/ComfyUI-Lattice-Compositor",
+  "WyattAu/OmniLaTeX-template",
+  "AhmedMostafa16/adjquad",
+  "szl-holdings/lutar-lean",
+  "inaciovasquez2020/zero_day_restricted_closures",
+  "savirsingh/restrained-odd-perfect-numbers",
+  "shalome-ai/MEF_Proof",
+  "revofusion/ETHCryptoLean",
+  "umpolungfish/p4rakernel",
+  "teorth/heegner-stark",
+  "QEDGen/qedsvm",
+  "marciogameiro/Leanearized_ODE_Book",
+  "Puronbo/Universal-Theory-Informata",
+  "0thernes/pauli-doily-bridge",
+  "ZIB-IOL/lemmata",
+  "arhancanli/quantavane-erdos-results",
+  "Verified-zkEVM/evm-asm",
+  "luaartist/Rule30PrizeKit-private",
+  "basicisabc1994/g6solver",
+  "npflueger/brill-noether-graphs",
+  "Jonathan125/ConstructiveTheories",
+  "JamesPagetButler/QBP",
+  "OnixResearch/noble-lang",
+  "alerad/leancert",
+  "cmbant/reasoner",
+  "abdulrahimiqbal/verified-world-records",
+  "0thernes/fuglede-spectral-tiling-frontier",
+  "0thernes/ultrametrica",
+  "0thernes/erdos142-multistate-k4-k5-towers",
+  "k-rahim-taylor/perfect-multimagic-cubes-lean",
+  "0thernes/erdos-142-planar-notch-obstruction",
+  "boxp/lolice",
+  "0thernes/pauli-contextuality-lab",
+  "kitimark/mitos",
+  "BasisResearch/VerifiedJS",
+  "dbccpage/omega_codex",
+  "tobiaskrogh-ship-it/llm-rust-lean-pipeline",
+  "0thernes/erdos-142-uniform-doubling-k",
+  "wadkisson/FloatLibrary",
+  "christofferbergj/agent-skills",
+  "miraleung/formal-conjectures-proofs",
+  "cslib-community/cslib-frontier",
+  "coldmint9/Synax",
+  "lambdaclass/concrete",
+  "arhancanli/quantavane-gw-exact",
+  "cahlen/idontknow",
+  "bigospeedrun/verifier",
+  "edemaine/ununfoldable-convex",
+  "clocksmith/doppler",
+  "parabamoghv/ChessProver",
+  "senamakel/schoenfeld-rh",
+  "umouyoumou-del/Goldbach-s-Conjecture",
+  "tejasvi/proof-carrying-modernization",
+  "alexwelcing/lupine-rhizo",
+  "drakestapleton/omega-droids",
+  "vasnesterov/Lean4trace",
+  "gobbleyourdong/open_problems",
+  "JisangYun00/plugins",
+  "LegatronX/three-player-war-n20-lean",
+  "matt-w-horn/overload",
+  "spiderduckpig/planar-unit-distances-1048048",
+  "ChironTheCentaur/formal-conjectures-proofs",
+  "teerthsharma/Aether-Lang",
+  "unnamedlambda/base",
+  "tkadauke/syrus",
+  "girving/interval",
+  "orcamento-brasileiro/legislacao-tributaria-em-lean",
+  "sdiehl/zero-to-qed",
+  "AndroidGoLab/binder",
+  "spiderduckpig/four-term-unit-equations",
+  "ninehills/skills",
+  "Adeel-19U/erdos-straus-lean",
+  "0thernes/spectral-eclipse-frontier",
+  "IlkhamFY/sanity",
+  "Ethan-prog-netizen/erdos-677-phase-plane",
+  "jessealama/thales",
+  "girving/aks",
+  "google-deepmind/cryptids",
+  "lusing/program_guide",
+  "konard/p-vs-np",
+  "CBirkbeck/AINTLIB",
+  "irreducible-mystery/the-workshop",
+  "inQWIRE/derandomized-TZAP",
+  "eightman999/jp-law-lean",
+  "google-deepmind/formal-conjectures",
+  "0thernes/erdos-142-atlas",
+  "HudsonMCox/Holiday-Archive",
+  "sthubbar/goldbach-lean",
+  "drakestapleton/omega-helix",
+  "BaDaaS/lean4-courses",
+  "Seasawher/LeaningIn2025-ja",
+  "alienlang/alien",
+  "johnynek/bosatsu",
+  "proofbundle/proofbundle",
+  "Pseudo-Lab/LeanAgent",
+  "coproduct-opensource/nucleus",
+  "0thernes/simplex-laver-frontier",
+  "NewYorkImperialist/heptagon-intersections",
+  "keemy/lonely-runner",
+  "0thernes/yang-baxter-equational-frontier",
+  "Reneromero08/agent-governance-system",
+  "umitkaanusta/no-three-in-cube",
+  "Erotemic/shufflemath",
+  "CoolRmal/BerryEsseen",
+  "calr3/toads-and-frogs-erickson",
+  "lambdaclass/trust-lean",
+  "LeanPool/lean-pool",
+  "leanprover/lean4-ci-test",
+  "cirosantilli/formalsw",
+  "gents-ai/gents",
+  "study8677/icg-energy-maximisation-p2q3",
+  "maher1719/hypercomplex-engine",
+  "spiderduckpig/real-sum-product-1898969",
+  "emberian/dregg",
+  "google-deepmind/formal-papers-2024",
+  "0thernes/unsolved-problems-mega-atlas",
+  "servil-software-factory/blincs-paper",
+  "bitshielddev/courses",
+  "ivan-fr/dual-smale-n11",
+  "jmadeiros/conjecture-desk",
+  "0thernes/zero-error-torus-frontier",
+  "0thernes/promislow-fracton-amoeba",
+  "zenlayer/cryptoerase",
+  "futurepaul/bitcoinmath",
+  "inSeas0n/lattice-simd",
+  "etheorem/etheorem",
+  "alpaylan/cedar-etna",
+  "burkh4rt/Local-Conjugacy-Formalized",
+  "neardws/induced-paths-without-4-cycles",
+  "jwilger/claude-factory",
+  "Gaurav-Gosain/marmot",
+  "sahibzada-allahyar/Formal-Verification-RSI",
+  "gosuda/sloplint-corpus",
+  "corbensorenson/asi-stack-book",
+  "gersh/ternary-goldbach-lean",
+  "emberian/dregg-winter-workshop",
+  "briangmilnes/ScottLean4",
+  "argumentcomputer/Blake3.lean",
+  "kern-project/kern",
+  "V-Sekai-archive/entities-order-independent-transparency",
+  "lfglabs-dev/verity",
+  "icellan/runar",
+  "reticuli-labs/panel-artifacts",
+  "l4rp7/formal-conjectures-proofs",
+  "GrigoryEvko/FX",
+  "Sounio-lang/sounio",
+  "nasa-jpl/L4YAML",
+  "inSeas0n/grassmannian-records",
+  "SimonVitzethum/Gabbro",
+  "theslyprofessor/palomar-c-33a-v2",
+  "moreisee/collatz-conjecture-lean",
+  "willk30/optimization-certificates",
+  "lluiseriksson/THE-ERIKSSON-PROGRAMME",
+  "pandaman64/Tables",
+  "cedar-policy/lean-parser-generator",
+  "yokoyama-lab/small-machine-zoo",
+  "dennj/solana-lean",
+  "rue-language/rue",
+  "73is37backwards/loose-ends",
+  "Arthur742Ramos/Metatheory",
+  "zariuq/MeTTapedia",
+  "umpolungfish/mOMonadOS",
+  "mohamed0007hmmsa-blip/mizan",
+  "jagg-ix/zil-lean",
+  "google-research/google-research",
+  "DrAbx123/Formalization-of-Inter-universal-Teichmuller-Theory-IUT-and-abc-conjecture",
+  "inSeas0n/ckks-slot-compiler",
+  "lean-ja/lean-by-example",
+  "mizchi/formal-methods-playground",
+  "V-Sekai-archive/interactor-flow",
+  "study8677/obscure-conjectures",
+  "moggedhedien/rimalloc",
+  "NathaliaLietuvaite/Quantenfeld-Materie-Kondensator-QMK",
+  "inSeas0n/spherical-codes-records",
+  "verse-lab/velvet",
+  "Verified-zkEVM/clean",
+  "iarnoldy/UFT",
+  "0thernes/ybe-shelf-cycloid-atlas",
+  "0thernes/cayley-dickson-terrace-frontier",
+  "xiangyazi24/tile-public",
+  "cmbant/qubit-entropy",
+  "TeFuirnever/azhou-ai-hub",
+  "n1stal/conjecture-lab",
+  "verse-lab/tamalean",
+  "przchojecki/rs-mca",
+  "aidoruao/orthogonal-engineering",
+  "Divkix/Alita_Robot",
+  "allaunthefox/LeftToSolve-Storage",
+  "emberian/qsag",
+  "thatnealpatel/proofs",
+  "mbackschat/a12-kernel-lean",
+  "0thernes/human-synapse-bouton-lab",
+  "qinz1yang/PaperLean",
+  "theoriclabs/t-grad",
+  "Thedatababbler/codename_projectripple",
+  "Mehardeep-Singh-GG/equiangular-lines-18-19",
+  "ceccec/millennium-solutions",
+  "tom7/noperts",
+  "tejasvi/native-trust",
+  "eliottcassidy2000/math",
+  "argumentcomputer/ix",
+  "AxiomMath/ClusterAlgebras",
+  "SZabolotnii/lean-ci",
+  "competemath/tengoku",
+  "competemath/emissary-archangel",
+  "ColeComfort/coherence_theorems",
+  "rudi-cilibrasi/leanos",
+  "Cuixjnoob/AI4Maths",
+  "AlexKontorovich/PrimeNumberTheoremAnd"
+ ],
+ "looked": [
+  {
+   "repo": "tjm8874/LeanSonic",
+   "taken": false,
+   "commit": "c088ece351606c6c4842faa598863af75410fe93",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "strata-org/Strata",
+   "taken": true,
+   "commit": "f4cb7326176c5fba373d7ee8f4a207147ca47157",
+   "toolchain": "leanprover/lean4:v4.35.0",
+   "dependencies": [
+    {
+     "name": "StrataDDM",
+     "url": "https://github.com/strata-org/Strata-DDM",
+     "rev": "65a27693f6c829ecca2e7f8a6f6955c1301988b1",
+     "dir": "deps/StrataDDM@65a27693f6c8"
+    }
+   ],
+   "files_with_uses": 49,
+   "resolvable": 4,
+   "chosen": [
+    "StrataTest/DL/Imperative/PathConditionsFoldTest.lean",
+    "StrataTest/DL/Imperative/StepStmtTest.lean",
+    "StrataTest/DL/Lambda/Denote/Tautologies.lean"
+   ]
+  },
+  {
+   "repo": "qqq-wisc/tzap",
+   "taken": true,
+   "commit": "09964fcd1089b35f8c2783145ed0199fd1b09958",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 4,
+   "resolvable": 4,
+   "chosen": [
+    "lean/TzapLean/Decompose.lean",
+    "lean/TzapLean/GF128.lean",
+    "lean/TzapLean/GF128Bridge.lean"
+   ]
+  },
+  {
+   "repo": "math-proof/lemma",
+   "taken": true,
+   "commit": "cd8b073e5aafbbaba76d3fa9631e463fdac5ff6b",
+   "toolchain": "leanprover/lean4:v4.35.0",
+   "dependencies": [],
+   "files_with_uses": 35,
+   "resolvable": 28,
+   "chosen": [
+    "Lemma/LaurentSeries/LaurentSeries.lean",
+    "Lemma/Matrix/DeterminantsBasic.lean",
+    "Theorem/v1/Atlas/NumberTheoryI/code/GroupCounts/Part2.lean"
+   ]
+  },
+  {
+   "repo": "gnostrich/certified-positivity",
+   "taken": false,
+   "commit": "d7f0dff908812d6d123047714643541b18b0c76f",
+   "toolchain": "leanprover/lean4:v4.35.0",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "drakestapleton/omega-principia",
+   "taken": false,
+   "commit": "41662e17eea1518a7ffa0e50f8a13ef606b83e63",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "psinary-sketch/SIDE-effects",
+   "taken": false,
+   "commit": "db0575c6a0cdfd543789bfb9b5dc80eed244171e",
+   "toolchain": "leanprover/lean4:v4.30.0-rc2",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "arr-research/arr-research.github.io",
+   "taken": true,
+   "commit": "17b32c8158f56c50292d57a7a2aed45ca90099b0",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 6,
+   "resolvable": 6,
+   "chosen": [
+    "papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean",
+    "papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/G3k.lean",
+    "papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean"
+   ]
+  },
+  {
+   "repo": "spiderduckpig/real-sum-product",
+   "taken": false,
+   "commit": "6b2a1fb14a9436319d7a35fe7ba2e06d75bb47ba",
+   "toolchain": "leanprover/lean4:v4.35.0-rc2",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "libertas-technology-group/Libertas-Andrews-Curtis-Conjecture",
+   "taken": false,
+   "commit": "d7971028ed02101eb675cb98dcaadb93f6484721",
+   "toolchain": "leanprover/lean4:v4.35.0-rc2",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "kylemath/GraphColourDeductiveSolver",
+   "taken": false,
+   "commit": "6fa584f7e711897d613f769ebc29a1748c2f393e",
+   "toolchain": "leanprover/lean4:v4.35.0-rc3",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "tacogips/raven",
+   "taken": true,
+   "commit": "2edbba05984d769529d14f04441f4f2d42cd0a9b",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 3,
+   "resolvable": 3,
+   "chosen": [
+    "tests/adversarial/bridge/fixtures/PrivateNative.lean",
+    "tests/adversarial/bridge/fixtures/ShadowNs.lean",
+    "tests/lean_negative/Reduce.lean"
+   ]
+  },
+  {
+   "repo": "plasma-ai/erdos",
+   "taken": true,
+   "commit": "5c555a89c6305fa110d3280c5e3561bfaff946da",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 3,
+   "resolvable": 3,
+   "chosen": [
+    "lean/scripts/selftest/compiler_record.lean",
+    "lean/scripts/selftest/native_decide_admitted.lean",
+    "lean/scripts/selftest/source_swaps_code.lean"
+   ]
+  },
+  {
+   "repo": "mathdiscoveries/cheese-cut",
+   "taken": false,
+   "commit": "5c6bd73dec78ec4e3c962371cc330590b1b21483",
+   "toolchain": "leanprover/lean4:v4.35.0",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "longfellow-zk/longfellow-zk",
+   "taken": false,
+   "commit": "fde2947ad7d3b9a7ea603711da63739faf26ae21",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 14,
+   "resolvable": 0,
+   "reason": "no file with uses has resolvable imports: import Bcs.StatisticalDistance is not available; import LigeroFamily.Soundness.PolicyProfiledMaster is not available; import RuntimeHahn.LigeroV7Sig is not available"
+  },
+  {
+   "repo": "Flatency/s8s10-cdd101",
+   "taken": false,
+   "commit": "418aa8606c001f4bd56832d1a490d1b19748872e",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "study8677/oeis-a393794-1089-fixed-points",
+   "taken": false,
+   "commit": "254121462f3dcd00be04041613f7674004e840be",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "mhogrefe/azurite",
+   "taken": false,
+   "commit": "096f81c971137e977477d0379d6d79c0502ce024",
+   "toolchain": "leanprover/lean4:v4.36.0",
+   "dependencies": [
+    {
+     "name": "checkdecls",
+     "url": "https://github.com/PatrickMassot/checkdecls.git",
+     "rev": "3d425859e73fcfbef85b9638c2a91708ef4a22d4",
+     "dir": "deps/checkdecls@3d425859e73f"
+    }
+   ],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "kejace/c5-nonexistence",
+   "taken": false,
+   "commit": "72f53655774ca18a3784cbf596f0445b8224a37f",
+   "toolchain": "leanprover/lean4:v4.36.0",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "qqliu/CoPEER",
+   "taken": false,
+   "commit": "105523fdaf018b62eaf2883347724dfe79935611",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "torad-labs/weight-patterns-showcase",
+   "taken": false,
+   "commit": "e84a8334ec26651a305eba07cd1e44c35a7364ba",
+   "toolchain": "leanprover/lean4:v4.36.0",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "SNAPKITTYWEST/aes-formal",
+   "taken": true,
+   "commit": "2ed3d330344e0c01f2ec072bd7067f6d76ed5e8b",
+   "toolchain": "leanprover/lean4:v4.9.0",
+   "dependencies": [],
+   "files_with_uses": 9,
+   "resolvable": 7,
+   "chosen": [
+    "lean/Phase12_ConjectureClosures.lean",
+    "lean/Phase4_LinearLayer.lean",
+    "lean/ReversedRelativeState.lean"
+   ]
+  },
+  {
+   "repo": "pandaman64/lean-regex",
+   "taken": false,
+   "commit": "94d147ce899f598322aa339d1bf4099487801901",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 1,
+   "resolvable": 0,
+   "reason": "no file with uses has resolvable imports: import Regex.Unicode.CaseFold is not available"
+  },
+  {
+   "repo": "RSI-Labs/The-Last-Math-Competition",
+   "taken": false,
+   "commit": "00c5844d6191653feab6cda7964709b7a80686f5",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "guoshaoyang-pku/lean-poincare",
+   "taken": true,
+   "commit": "c67d9a49864326ee0df13ec4ef97302784b41a17",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 52,
+   "resolvable": 52,
+   "chosen": [
+    "artifacts/worktrees/D6_weekly_release/negcontrol/NegativeControl.lean",
+    "artifacts/worktrees/L1-C4-p5-hash-gate/negcontrol/NegativeControl.lean",
+    "artifacts/worktrees/L4-C4-constant-curvature-rauch/negcontrol/NegativeControl.lean"
+   ]
+  },
+  {
+   "repo": "tearsofphoenix/lychrel-research",
+   "taken": false,
+   "commit": "6d43f9f9af23c0c965d225c40318b0a0cdd9072d",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "fairflow/lax-logic-in-lean",
+   "taken": false,
+   "commit": "053e0ca19e9a80913579df8cd5db61556b113058",
+   "toolchain": "leanprover/lean4:v4.31.0",
+   "dependencies": [
+    {
+     "name": "proof-tools",
+     "url": "https://github.com/fairflow/proof-tools",
+     "rev": "3fa25c01debd98ad751233e194ea56b6f2e666d2",
+     "dir": "deps/proof-tools@3fa25c01debd"
+    },
+    {
+     "name": "VersoBlueprint",
+     "url": "https://github.com/leanprover/verso-blueprint",
+     "rev": "6561770257aaf21bcb0160f832153a79bb25e161",
+     "dir": "deps/VersoBlueprint@6561770257aa"
+    },
+    {
+     "name": "verso",
+     "url": "https://github.com/fairflow/verso",
+     "rev": "af0ddec79b8b085d73047457fb3369f7f1e92e42",
+     "dir": "deps/verso@af0ddec79b8b"
+    },
+    {
+     "name": "verso-slides",
+     "url": "https://github.com/ejgallego/verso-slides.git",
+     "rev": "e6a5d54228eb21fd86b041ab786d2d03bfb46685",
+     "dir": "deps/verso-slides@e6a5d54228eb"
+    },
+    {
+     "name": "illuminate",
+     "url": "https://github.com/leanprover/illuminate",
+     "rev": "20b8493528eed2fac9827ce18d41c475f0e1c50a",
+     "dir": "deps/illuminate@20b8493528ee"
+    },
+    {
+     "name": "MD4Lean",
+     "url": "https://github.com/acmepjz/md4lean",
+     "rev": "6a3fb240133bcb7e1a066fdc784b3fdc304e3fc5",
+     "dir": "deps/MD4Lean@6a3fb240133b"
+    },
+    {
+     "name": "subverso",
+     "url": "https://github.com/leanprover/subverso",
+     "rev": "0bd508e8362f56d4a05cbf63614d4c97db954041",
+     "dir": "deps/subverso@0bd508e8362f"
+    }
+   ],
+   "files_with_uses": 4,
+   "resolvable": 0,
+   "reason": "no file with uses has resolvable imports: its imports need more than 150 local modules"
+  },
+  {
+   "repo": "yanyanzheng96/VeriWorld-release",
+   "taken": true,
+   "commit": "118fe3ad21a15cfae048cfd14b8483f25b8afc15",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 3,
+   "resolvable": 3,
+   "chosen": [
+    "veriworld/benchmark/computational_physics/drop_to_target/lean_verify/DropToTarget.lean",
+    "veriworld/benchmark/interactive_control/mazenavfps/lean_verify/MazeConnectivity.lean",
+    "veriworld/benchmark/interactive_control/tunnel_nav3d/lean_verify/TunnelConnectivity.lean"
+   ]
+  },
+  {
+   "repo": "0thernes/erdos-142-odd-cycle-infinite-family",
+   "taken": false,
+   "commit": "23820f8ac766a0b7acc12786d09a3b7a3bdef124",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "aomussi/perfect-cuboid-lean",
+   "taken": true,
+   "commit": "c95c2665b483d808360fc2d68e234a322d40f4af",
+   "toolchain": "leanprover/lean4:v4.36.0",
+   "dependencies": [
+    {
+     "name": "Mordell",
+     "url": "https://github.com/AxiomMath/Mordell",
+     "rev": "5678849972bbad0fb58362c61b553f413a33c86a",
+     "dir": "deps/Mordell@5678849972bb"
+    },
+    {
+     "name": "Stacks",
+     "url": "https://github.com/AxiomMath/Stacks",
+     "rev": "ea58435651f8d008abd1b5ec5e534e75a56957bb",
+     "dir": "deps/Stacks@ea58435651f8"
+    }
+   ],
+   "files_with_uses": 21,
+   "resolvable": 18,
+   "chosen": [
+    "CuboidCurves/CuspCounting.lean",
+    "CuboidCurves/GeodesicSample.lean",
+    "CuboidCurves/NegativeUnitOrbits.lean"
+   ]
+  },
+  {
+   "repo": "lecopivo/NumLean",
+   "taken": true,
+   "commit": "2d54625a2aea925d634b33aa99d0dc3b47f1c9ac",
+   "toolchain": "leanprover/lean4:v4.30.0",
+   "dependencies": [],
+   "files_with_uses": 9,
+   "resolvable": 9,
+   "chosen": [
+    "NumLean/Interfaces/MachinePrecision.lean",
+    "Tests/HTupleCoercions.lean",
+    "Tests/VectorRangeIterators.lean"
+   ]
+  },
+  {
+   "repo": "V-Sekai-archive/interactor-tool-godot-curvenet",
+   "taken": true,
+   "commit": "85de1be63274330e86ed5195010b948b20369558",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 73,
+   "resolvable": 40,
+   "chosen": [
+    "lean/Curvenet/CutAlgorithm.lean",
+    "lean/Curvenet/Features/KnownKnowns/ScaledFrames.lean",
+    "lean/Curvenet/HarmonicSolve.lean"
+   ]
+  },
+  {
+   "repo": "jpiche/superko-complexity",
+   "taken": false,
+   "commit": "996e79efdbb611d902f982928b1ff9a413102be5",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "drakestapleton/omega-million",
+   "taken": false,
+   "commit": "65f9cebb26ac0c0c08c73687896a4f2b2550f097",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "SurmountSystems/beastdb",
+   "taken": true,
+   "commit": "9f24be4f6eeaf2c1daf81efe29b640c5ea612be1",
+   "toolchain": "leanprover/lean4:v4.30.0",
+   "dependencies": [],
+   "files_with_uses": 2,
+   "resolvable": 2,
+   "chosen": [
+    "beastdb/Engine.lean",
+    "beastdb/Persist.lean"
+   ]
+  },
+  {
+   "repo": "ajtaurence/2x2x2x2-gods-number-stm-29-upper-bound",
+   "taken": true,
+   "commit": "cdf9c67f16454532c549a4342eef448b61f916d7",
+   "toolchain": "leanprover/lean4:v4.35.0",
+   "dependencies": [],
+   "files_with_uses": 32,
+   "resolvable": 25,
+   "chosen": [
+    "STM29/H1/Covers/H1HomePartitionData.lean",
+    "STM29/H1/Orientation/H1SevenShortcutEntries.lean",
+    "STM29/PermutationSearch/WordActions/WordPackingSoundness.lean"
+   ]
+  },
+  {
+   "repo": "SamuelSchlesinger/HashMath",
+   "taken": false,
+   "commit": "275b7dcfa2f951b4c374221435af93f64f49afe0",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "silverdavi/lonely-runner-k18-palomar",
+   "taken": false,
+   "commit": "3db00ae5c67f7bd916e1409416ccb6b964126526",
+   "toolchain": "leanprover/lean4:v4.36.0",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "noodlemind/pstack-plugin",
+   "taken": true,
+   "commit": "24a807062124a3fa1b3a39fa9993a2985fd2e192",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 2,
+   "resolvable": 2,
+   "chosen": [
+    "plugins/pstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/NativeDecide.lean",
+    "plugins/pstack/upstream/pstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/NativeDecide.lean"
+   ]
+  },
+  {
+   "repo": "ChurilovMaksim/BGS",
+   "taken": true,
+   "commit": "416ed9185136fbedd8d0a13aff2a1f7ba5b11f36",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 42,
+   "resolvable": 42,
+   "chosen": [
+    "formalization/Bgs/MagneticTraceSmall.lean",
+    "formalization/Bgs/MidpointHolonomyGuard.lean",
+    "formalization/Bgs/NativeFarClockScaleGuard.lean"
+   ]
+  },
+  {
+   "repo": "hardenedlinux/cedar-poo-spec",
+   "taken": true,
+   "commit": "cd832a51b669b5faa744f8683ea429136ff72b7b",
+   "toolchain": "leanprover/lean4:v4.35.0",
+   "dependencies": [
+    {
+     "name": "LeanPoo",
+     "url": "https://github.com/tao3k/lean-poo.git",
+     "rev": "b29ea0d9d2ffeed0c13b66794fc6d418fd5b0393",
+     "dir": "deps/LeanPoo@b29ea0d9d2ff"
+    },
+    {
+     "name": "Cedar",
+     "url": "https://github.com/cedar-policy/cedar-spec.git",
+     "rev": "ac201c127d31cff4bea784c87d3e3d3e8fb8bfe9",
+     "dir": "deps/Cedar@ac201c127d31/cedar-lean"
+    }
+   ],
+   "files_with_uses": 122,
+   "resolvable": 13,
+   "chosen": [
+    "Tests/Data/ProtectedStorage.lean",
+    "Tests/Gateway/OAuthPAR.lean",
+    "Tests/Health/ModelStewardship.lean"
+   ]
+  },
+  {
+   "repo": "V-Sekai-fire/interactor-drape-guest",
+   "taken": true,
+   "commit": "8f0a1bba7eca3340bfebeb98a68bdc65e7601655",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 47,
+   "resolvable": 4,
+   "chosen": [
+    "lean/Cloth/Avbd/AdjacencyKwise.lean",
+    "lean/Cloth/Avbd/AdjacencySpring.lean",
+    "lean/Cloth/Avbd/Coloring.lean"
+   ]
+  },
+  {
+   "repo": "AeneasVerif/aeneas",
+   "taken": false,
+   "commit": "6aaefc2be07fd1dc53a4074c383c29b33ff369fb",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 2,
+   "resolvable": 0,
+   "reason": "no file with uses has resolvable imports: local module Aeneas.Tactic.Solver.Grind.Attribute is a prelude file"
+  },
+  {
+   "repo": "vltanh/lean4-optimal-control",
+   "taken": false,
+   "commit": "7668df1add5113d6d20383663332307070919579",
+   "toolchain": "leanprover/lean4:v4.36.0-rc2",
+   "dependencies": [
+    {
+     "name": "FixedPoint",
+     "url": "https://github.com/vltanh/lean4-fixed-point",
+     "rev": "6894a0f32ab2432e7ae34537a4dbb83d52ae7b9d",
+     "dir": "deps/FixedPoint@6894a0f32ab2"
+    }
+   ],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "spiderduckpig/planar-unit-distances",
+   "taken": false,
+   "commit": "ebe024885fc9738ee557f8dbb6fa5f9f7f8aab85",
+   "toolchain": "leanprover/lean4:v4.35.0-rc2",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "Brahmastra-Labs/logicaffeine",
+   "taken": true,
+   "commit": "29044109e0406e7fbcae486a645d0313e25ed6f5",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 10,
+   "resolvable": 10,
+   "chosen": [
+    "crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean",
+    "crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-008_nat_peano_bridge_boundary.lean",
+    "crates/logicaffeine_tests/tests/fixtures/lean_semantics/LN_NativeDecide.lean"
+   ]
+  },
+  {
+   "repo": "Tialo/skills",
+   "taken": true,
+   "commit": "503ce2f55db4646a3eca9f06a48c61b1622c3c3b",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 1,
+   "resolvable": 1,
+   "chosen": [
+    "tstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/NativeDecide.lean"
+   ]
+  },
+  {
+   "repo": "FawadHa1der/leanui",
+   "taken": false,
+   "commit": "d5d0a00dbe6343774fed189ee02e864d42f71b18",
+   "toolchain": "leanprover/lean4:v4.34.0",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "MoonshotAI/TCSExam",
+   "taken": true,
+   "commit": "83f365be4bebd0641a20ec8e9ceb41cbd3270a60",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 17,
+   "resolvable": 16,
+   "chosen": [
+    "tasks/construction/graph-tsp-gap/solution/Basic.lean",
+    "tasks/construction/kissing-d13/solution/Basic.lean",
+    "tasks/construction/kissing-d9/solution/Basic.lean"
+   ]
+  },
+  {
+   "repo": "sharmaeklavya2/lean-projects",
+   "taken": true,
+   "commit": "e899638e23fe4aeb21840ce02b5aaef2410ee288",
+   "toolchain": "leanprover/lean4:v4.33.0",
+   "dependencies": [],
+   "files_with_uses": 4,
+   "resolvable": 4,
+   "chosen": [
+    "BinPack/Harmonic/Core.lean",
+    "BinPack/NextFit.lean",
+    "BinTree/Build.lean"
+   ]
+  },
+  {
+   "repo": "drakestapleton/omega-mv",
+   "taken": false,
+   "commit": "e0c387efaa7ed1d1d61db42b54c48a806736887c",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "silverdavi/lonely-runner",
+   "taken": false,
+   "commit": "fd974da2ae3005e88234f4a756561be865078f41",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "elliotglazer/busy-beaver",
+   "taken": true,
+   "commit": "b49433bb832a8281fff0c7d5de2bb800e62360d9",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 38,
+   "resolvable": 32,
+   "chosen": [
+    "research-notes/nf-replication-20261119/NF_AxCount_194/lean/src/P194MachineSourceBounds.lean",
+    "research-notes/nf-replication-20261119/NF_AxCount_194/lean/upstream/P196CarryFinite.lean",
+    "research-notes/nf-replication-20261119/NF_AxCount_194/lean/upstream/P196MachineSourceBounds.lean"
+   ]
+  },
+  {
+   "repo": "rbeauchamp/regula",
+   "taken": false,
+   "commit": "f915772af6ddeb3c2262fbdb597d33c4bd166c3e",
+   "toolchain": "leanprover/lean4:v4.37.1",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "Tianshi-Xu/tainverify_lean",
+   "taken": true,
+   "commit": "9cfbfc78048e15961418b84b4595ef38baea619e",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 835,
+   "resolvable": 565,
+   "chosen": [
+    "trainverify/denote/yoco_goals/L17ZigzagMoERouter.lean",
+    "trainverify/denote/yoco_goals/L23FaithfulLossGoals.lean",
+    "trainverify/denote/yoco_goals/SDFSL12C.lean"
+   ]
+  },
+  {
+   "repo": "V-Sekai/TOOL_cloth_dynamics",
+   "taken": true,
+   "commit": "94b8356cea92b7350347770c089722df8ed21e11",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 44,
+   "resolvable": 3,
+   "chosen": [
+    "lean/Cloth/Avbd/AdjacencyKwise.lean",
+    "lean/Cloth/Avbd/AdjacencySpring.lean",
+    "lean/Cloth/Avbd/Coloring.lean"
+   ]
+  },
+  {
+   "repo": "IT-Help-San-Diego/tetrasemaphore",
+   "taken": true,
+   "commit": "a77172366d115c9828e24b7d2557437d21e0cacd",
+   "toolchain": "leanprover/lean4:v4.33.0",
+   "dependencies": [],
+   "files_with_uses": 2,
+   "resolvable": 2,
+   "chosen": [
+    "proofs/attacks/a15_full_chain/TetrasemaphoreAlgebra.lean",
+    "proofs/attacks/a5_macro_decide_native/TetrasemaphoreAlgebra.lean"
+   ]
+  },
+  {
+   "repo": "csells/freecell-verified",
+   "taken": true,
+   "commit": "8600da611face6b9f13ec33f878b8ee61771d0f2",
+   "toolchain": "leanprover/lean4:v4.35.0",
+   "dependencies": [],
+   "files_with_uses": 37,
+   "resolvable": 37,
+   "chosen": [
+    "Examples/Ms32000/Chunk05.lean",
+    "Examples/Ms32000/Chunk06.lean",
+    "Examples/Ms32000/Chunk09.lean"
+   ]
+  },
+  {
+   "repo": "sergei-shteiner/differential-symmetric-max-tsp",
+   "taken": true,
+   "commit": "c3acff3f5bd9e2a8cc39abfed9bcb9e0a8605c24",
+   "toolchain": "leanprover/lean4:v4.14.0",
+   "dependencies": [],
+   "files_with_uses": 21,
+   "resolvable": 15,
+   "chosen": [
+    "upper-bound/14520871599-14581760000-two-values/graph_certificate.lean",
+    "upper-bound/4699111-4718592-parity-graph/rewired.lean",
+    "upper-bound/696997416973-699924480000-two-values/doubled_graph.lean"
+   ]
+  },
+  {
+   "repo": "spitters/catcrypt-compiler",
+   "taken": true,
+   "commit": "77674c6780bec00eb8711670537efbbacafb3dd3",
+   "toolchain": "leanprover/lean4:v4.36.0",
+   "dependencies": [],
+   "files_with_uses": 486,
+   "resolvable": 149,
+   "chosen": [
+    "CatCrypt/Crypto/SecureCompilation/VIR/DataDependentControlFlow.lean",
+    "CatCrypt/Crypto/SecureCompilation/VIR/Sha256DwordRoundWords.lean",
+    "CatCrypt/Crypto/SecureCompilation/X86Backend/IndexedAddrEmit.lean"
+   ]
+  },
+  {
+   "repo": "theslyprofessor/palomar-c-31a-lb-v2",
+   "taken": false,
+   "commit": "2415214b02e47a78189132abc885683e6755d25f",
+   "toolchain": "leanprover/lean4:v4.36.0",
+   "dependencies": [],
+   "files_with_uses": 0,
+   "resolvable": 0,
+   "reason": "no native_decide use in code (only in comments or strings)"
+  },
+  {
+   "repo": "watany-dev/chokkin",
+   "taken": true,
+   "commit": "eb05c94a559fde1514e4638a9614a27fae118531",
+   "toolchain": null,
+   "dependencies": [],
+   "files_with_uses": 8,
+   "resolvable": 8,
+   "chosen": [
+    "docs/dev/formal/lean/marker_naming/MarkerNaming/Proofs.lean",
+    "docs/dev/formal/lean/patterns/Patterns/Setuptools.lean",
+    "docs/dev/formal/lean/shell/ShellSpec/Proofs.lean"
+   ]
+  }
+ ],
+ "named": [
+  {
+   "repo": "O6lvl4/lean-lang-sandbox",
+   "taken": true,
+   "commit": "20be2fd61bb8d734b788cd0ddb8140c3f7c16d4e",
+   "toolchain": "leanprover/lean4:v4.28.0",
+   "dependencies": [],
+   "files_with_uses": 3,
+   "resolvable": 3,
+   "chosen": [
+    "LeanLangSandbox/ProjectEuler0.lean",
+    "LeanLangSandbox/ProjectEuler1.lean",
+    "LeanLangSandbox/ProjectEuler2.lean"
+   ],
+   "files_per_repo": 8
+  },
+  {
+   "repo": "google-deepmind/formal-conjectures",
+   "taken": true,
+   "commit": "280e5a84ca27025aa43f8cc96d3ff972b7f4a3d6",
+   "toolchain": "leanprover/lean4:v4.34.1",
+   "dependencies": [
+    {
+     "name": "TauCeti",
+     "url": "https://github.com/TauCetiProject/TauCeti",
+     "rev": "afb1aacb3632d3236eee756ea1683290c07270a3",
+     "dir": "deps/TauCeti@afb1aacb3632"
+    }
+   ],
+   "files_with_uses": 52,
+   "resolvable": 2,
+   "chosen": [
+    "FormalConjecturesForMathlib/Data/Nat/PerfectPower.lean",
+    "FormalConjecturesForMathlib/Data/Nat/Squarefree.lean"
+   ],
+   "files_per_repo": 8
+  },
+  {
+   "repo": "AlexKontorovich/PrimeNumberTheoremAnd",
+   "taken": false,
+   "commit": "471f10c8164d59ed782680c5cd5d884e632e43c9",
+   "toolchain": "leanprover/lean4:v4.36.0",
+   "dependencies": [
+    {
+     "name": "PrimeCert",
+     "url": "https://github.com/b-mehta/PrimeCert.git",
+     "rev": "d84a15cacfdc45ae1e96e56dd58158f871787870",
+     "dir": "deps/PrimeCert@d84a15cacfdc"
+    },
+    {
+     "name": "leancert",
+     "url": "https://github.com/YaelDillies/leancert.git",
+     "rev": "aef026fff1e2c33a90498c4aaa2e9a45649750b5",
+     "dir": "deps/leancert@aef026fff1e2"
+    },
+    {
+     "name": "checkdecls",
+     "url": "https://github.com/PatrickMassot/checkdecls.git",
+     "rev": "3d425859e73fcfbef85b9638c2a91708ef4a22d4",
+     "dir": "deps/checkdecls@3d425859e73f"
+    },
+    {
+     "name": "LeanArchitect",
+     "url": "https://github.com/YaelDillies/lean-architect.git",
+     "rev": "b471dd8ff6d67365584217c059b8cd138b555ab6",
+     "dir": "deps/LeanArchitect@b471dd8ff6d6"
+    }
+   ],
+   "files_with_uses": 38,
+   "resolvable": 0,
+   "reason": "no file with uses has resolvable imports: its imports need more than 150 local modules",
+   "files_per_repo": 8
+  },
+  {
+   "repo": "leanprover/LNSym",
+   "taken": true,
+   "commit": "9dbef107d4ffc5d1e9b0816c5b3f70d97c4de57e",
+   "toolchain": "leanprover/lean4:v4.35.0",
+   "dependencies": [
+    {
+     "name": "doc-gen4",
+     "url": "https://github.com/leanprover/doc-gen4",
+     "rev": "0e1ffe2e4ba5ecfdfaf15c65b8d3805dbb7134ae",
+     "dir": "deps/doc-gen4@0e1ffe2e4ba5"
+    },
+    {
+     "name": "ELFSage",
+     "url": "https://github.com/shigoel/ELFSage.git",
+     "rev": "5820b10ff6594100f736c4009278188e14e96535",
+     "dir": "deps/ELFSage@5820b10ff659"
+    },
+    {
+     "name": "leansqlite",
+     "url": "https://github.com/leanprover/leansqlite",
+     "rev": "4ed2f27ecf81792abc8ff848670ac4356d0c4794",
+     "dir": "deps/leansqlite@4ed2f27ecf81"
+    },
+    {
+     "name": "UnicodeBasic",
+     "url": "https://github.com/fgdorais/lean4-unicode-basic",
+     "rev": "6e48acac3a91665fcdc4a20d50b7ce6b7b41711f",
+     "dir": "deps/UnicodeBasic@6e48acac3a91"
+    },
+    {
+     "name": "BibtexQuery",
+     "url": "https://github.com/dupuisf/BibtexQuery",
+     "rev": "876b844aa52183cbcc0d82fdd4d1fc349f0dac34",
+     "dir": "deps/BibtexQuery@876b844aa521"
+    },
+    {
+     "name": "MD4Lean",
+     "url": "https://github.com/acmepjz/md4lean",
+     "rev": "31907cc18f48a95384f99cee5582c00fb39e0f67",
+     "dir": "deps/MD4Lean@31907cc18f48"
+    }
+   ],
+   "files_with_uses": 19,
+   "resolvable": 12,
+   "chosen": [
+    "Arm/Insts/Common.lean",
+    "Specs/GCMV8.lean",
+    "Tactics/PruneUpdatesLogic.lean",
+    "Tests/BranchTest.lean",
+    "Tests/LDSTTest.lean",
+    "Tests/SHA2/SHA512ProgramTest.lean",
+    "Tests/SMovUMovTest.lean",
+    "Tests/XZRTest.lean"
+   ],
+   "files_per_repo": 8
+  },
+  {
+   "repo": "cedar-policy/cedar-spec",
+   "taken": true,
+   "commit": "b182068fb59ab06789b565e177156b7abceeafce",
+   "toolchain": "leanprover/lean4:v4.36.0",
+   "dependencies": [],
+   "files_with_uses": 2,
+   "resolvable": 2,
+   "chosen": [
+    "cedar-lean/UnitTest/Decimal.lean",
+    "cedar-lean/UnitTest/IPAddr.lean"
+   ],
+   "files_per_repo": 8
+  },
+  {
+   "repo": "cirosantilli/project-euler-solutions",
+   "taken": true,
+   "commit": "aee1926b83a96fc993a2f35b3488d5b7cbdef496",
+   "toolchain": "leanprover/lean4:v4.30.0",
+   "dependencies": [
+    {
+     "name": "formalsw",
+     "url": "https://github.com/cirosantilli/project-euler-statements",
+     "rev": "acac5caa341ab10a2ff20101e53380ca11acda09",
+     "dir": "deps/formalsw@acac5caa341a/formalsw"
+    },
+    {
+     "name": "ProjectEulerStatements",
+     "url": "https://github.com/cirosantilli/project-euler-statements",
+     "rev": "acac5caa341ab10a2ff20101e53380ca11acda09",
+     "dir": "deps/ProjectEulerStatements@acac5caa341a/data/lean"
+    }
+   ],
+   "files_with_uses": 25,
+   "resolvable": 25,
+   "chosen": [
+    "ProjectEulerSolutions/Equiv/P33.lean",
+    "ProjectEulerSolutions/P10.lean",
+    "ProjectEulerSolutions/P17.lean",
+    "ProjectEulerSolutions/P19.lean",
+    "ProjectEulerSolutions/P2.lean",
+    "ProjectEulerSolutions/P33.lean",
+    "ProjectEulerSolutions/P5.lean",
+    "ProjectEulerSolutions/P7.lean"
+   ],
+   "files_per_repo": 8
+  }
+ ]
+}

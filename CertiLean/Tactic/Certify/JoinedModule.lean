@@ -265,10 +265,8 @@ def lineCandidate (module : Option (Array (Option Name) × List (Code .impure)))
 it, when it throws. -/
 def attempt? (hooks : Module.Hooks) (context : Module.Context) (ready : Expr) (line : Bool) :
     TermElabM (Except String (Array (Name × Nat))) := do
-  let env ← getEnv
-  try .ok <$> certify hooks context ready line
-  catch error =>
-    setEnv env
-    pure (.error (((← error.toMessageData.toString).splitOn "\n").headD ""))
+  attemptOr (limits := false) (.ok <$> certify hooks context ready line)
+    fun error =>
+      return .error (((← error.toMessageData.toString).splitOn "\n").headD "")
 
 end CertiLean.Tactic.Certify.JoinedModule

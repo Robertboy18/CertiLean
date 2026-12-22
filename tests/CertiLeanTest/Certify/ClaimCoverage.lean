@@ -143,7 +143,7 @@ and no `CountsReady entry` from the same memories (their `refines_reached`,
 `CountsReady entry` at every memory reached from the initial memory (its `refines_reached`): the
 premise `countedBigArguments caller arguments` of the claim (big numbers at the parameters that the
 body drops or passes to a call of the module) asks nothing, since the body drops and passes no
-parameter (`EndToEnd.bigArgumentsFree`, `CountedReachedRuns.of_free`); so does that of
+parameter (`bigArgumentsTyped` at no source type, `CountedReachedRuns.of_repsNil`); so does that of
 `CountedCallerTests.pairGapZero`, the same at the inline-closure header
 (`HeaderCountedDropsNatArithModuleCallRefines`), under `headerNatArithScope`; so does that of
 `NatArith.allOnesOf`, a module with checked drops that calls `Nat.pow` of the table of the exported
@@ -160,7 +160,7 @@ of the exported `Nat` runtime functions. The claim of
 cells (`CountedDropsIntArithTablesModuleCallRefines`), states `OnceStatics.Warm caller` alone,
 without `StaticValues.PlacedAt caller`, since its table of statics is `[]`
 (`StaticValues.placed_nil`), and without `countedBigArguments caller arguments`, since its body
-drops and passes no parameter (`CountedStaticReachedRuns.of_free`), under the same scope; so does
+drops and passes no parameter (`CountedStaticReachedRuns.of_repsNil`), under the same scope; so does
 that of `ContractAloneTests.durNanos`, the same at the inline-closure header
 (`HeaderCountedDropsIntArithTablesModuleCallRefines`), under `headerIntArithScope`; the claims
 with tables do so from every memory reached from an initial world with statics
@@ -174,17 +174,18 @@ arithmetic (`HeaderCountedDropsModuleCallRefines`) whose body drops or passes a 
 states `SourceReps caller arguments` from the reached memories, at the generated-main data
 runtime: the parameters it drops or passes, `m` and `n`, have the source type `Nat`, so the
 arguments there represent natural numbers (`Runtime.SourceReps`, `bigArgumentsTyped`,
-`CountedReachedRuns.of_sourceReps`). That premise is the stated assumption `ArgumentsRepresent` at
+`CountedReachedRuns.of_reps`). That premise is the stated assumption `ArgumentsRepresent` at
 the source types of the arguments, so the report reads the claim under the assumption
 (`refines_reached_assumed`) and lists no premise on the arguments. The claim of
 `FieldsModuleTests.secondZeroLeast`, a module whose body passes a projected field of its borrowed
-parameter to a call of the module (`HeaderDeepSetsModuleCallRefines`), states
+parameter to a call of the module, and that of `FieldsModuleTests.firstSuccZero`, the same with the
+`Nat` arithmetic, are the released claims: no premise on the arguments from the reached memories, at
+heaps of single-threaded constructor objects and closures, and `CountsReady entry` and
+`ReleasedTie caller` from the others. The older theorems are kept as `refines`
+(`HeaderDeepSetsModuleCallRefines`, `HeaderDeepSetsNatArithModuleCallRefines`), under
 `DeepParams caller arguments` (big numbers at the parameters of depth 0 in its lists, constructor
-objects whose heap fields have the depth one less at the other depths), at the same runtime, from
-the reached memories (`CountedReachedRuns.of_fields`) and under `CountsReady entry` from the
-others; so does
-that of `FieldsModuleTests.firstSuccZero`, the same with the `Nat` arithmetic
-(`HeaderDeepSetsNatArithModuleCallRefines`), under `headerNatArithScope`. The claim of
+objects whose heap fields have the depth one less at the other depths) at every heap; `FieldsModule`
+tests them, and proves the claim from the reached memories from them. The claim of
 `CountedRead.schemePort`, a body of the array route that compares its argument with the strings of
 two ground statics, from the initial memory of the program and the initial source state
 (`ArrayGroundStringInitialRuns`), has no premise about the caller world (a call refinement from
@@ -510,13 +511,13 @@ info: "#[] | generated-main data runtime with the assumed big-number contracts, 
 #eval claimText ``CertiLean.Tactic.CountedCallerTests.pickIfLe.certified.refines
 
 /--
-info: "#[DeepParams caller arguments] | generated-main data runtime with the assumed big-number contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
+info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, at heaps of single-threaded constructor objects and closures only: no array, string or big number object and no multi-threaded count, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ReleasedTie caller (every object is uncounted, stuck, or a single-threaded constructor object, closure, big number, string or scalar array: no multi-threaded count and no counted object array) | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.FieldsModuleTests.secondZeroLeast.certified.refines
 
 /--
-info: "#[DeepParams caller arguments] | generated-main data runtime with the assumed big-number contracts and the Nat arithmetic contracts, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry | initial false | assumptions #[]"
+info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, at heaps of single-threaded constructor objects and closures only: no array, string or big number object and no multi-threaded count, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ReleasedTie caller (every object is uncounted, stuck, or a single-threaded constructor object, closure, big number, string or scalar array: no multi-threaded count and no counted object array) | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.FieldsModuleTests.firstSuccZero.certified.refines

@@ -196,13 +196,14 @@ theorem LocatedEntryRelation.coveredLeafDecCallRecursiveWith
         [CountsReady headroom, fun _ sourceState _ =>
           CertiLean.Runtime.LeafCovered (owned.filterMap sourceState.read ++ frame)
             sourceState, extra]) :=
-  LocatedEntryRelation.countedDecCallAtRecursiveWith (certified := certified) (cells := [])
+  LocatedEntryRelation.countedDecCallAtRecursiveWith (certified := certified)
     (fact := fun sourceState =>
       CertiLean.Runtime.LeafCovered (owned.filterMap sourceState.read ++ frame) sourceState)
     (nextFact := fun sourceState =>
       CertiLean.Runtime.LeafCovered (kept.filterMap sourceState.read ++ frame) sourceState)
     (fun holds extraHolds =>
-      DecrementReadyAt.of_leafCascade (frame := frame) (owned := owned) holds.1
+      DecrementReadyAt.frees <| DecrementReadyAt.of_leafCascade (frame := frame)
+        (owned := owned) holds.1
         (reorder.symm.mem_iff.mp List.mem_cons_self) holds.2.1 holds.2.2 (ties extraHolds))
     includes decrementRefinement checkedProgramInput header functionNames
     (fun holds read step =>

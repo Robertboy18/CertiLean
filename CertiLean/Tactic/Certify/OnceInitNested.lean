@@ -522,21 +522,18 @@ initializer `c₀` that starts with none. The leaf and the levels `cⱼ` for `j 
 stored values `ns.nested.value` are those of the cells; the claims
 `ns.nested.init.<cⱼ>.init_runs` take `Once.scalarRuns`; `f` takes
 `Closing.Input.CalleeEntryReady.onceInitialRefinesAt`. The kernel's cost of the theorems, or the
-zero cost, with the environment of before, when a step fails, an error, a runtime one included,
-stops the attempt (the trace class `CertiLean.kernel` prints the reason) or half of the
-heartbeats are spent; the attempt runs with half of the heartbeats left. -/
+zero cost, with the environment and the messages of before, when a step fails, an error, a runtime
+one included, stops the attempt (the trace class `CertiLean.kernel` prints the reason) or half of
+the heartbeats are spent; the attempt runs with half of the heartbeats left. -/
 def Once.addNestedInitialClaim (spent : IO.Ref (Nat × Array StepCost)) (configName : Name)
     (evaluation : Evaluation) (recordE evaluationE validE checksE : Expr) (ns f : Name)
     (reads : List Name) : Elab.Term.TermElabM KernelCost := do
   let [first] := reads | return {}
-  let env ← getEnv
   let context ← readThe Core.Context
   let now ← IO.getNumHeartbeats
   let used := now - context.initHeartbeats
   if context.maxHeartbeats != 0 && 2 * used > context.maxHeartbeats then return {}
-  let bounded (ctx : Core.Context) : Core.Context :=
-    if ctx.maxHeartbeats == 0 then ctx
-    else { ctx with initHeartbeats := now, maxHeartbeats := (ctx.maxHeartbeats - used) / 2 }
+  let bounded := boundedHeartbeats now (· / 2)
   let attempt : Elab.Term.TermElabM KernelCost := do
     let add (total cost : KernelCost) : KernelCost :=
       { heartbeats := total.heartbeats + cost.heartbeats,
@@ -575,8 +572,7 @@ def Once.addNestedInitialClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
       (← Core.betaReduce (← inferType proof)) proof
       (Once.refinesNestedDoc ns f (cells.map (·.1)).reverse)
     return kernel
-  tryCatchRuntimeEx (withTheReader Core.Context bounded attempt) fun e => do
-    setEnv env
+  attemptOr (withTheReader Core.Context bounded attempt) fun e => do
     trace[CertiLean.kernel] "no {ns ++ `refines_initial_nested}: {e.toMessageData}"
     return {}
 
@@ -609,21 +605,18 @@ scalar cells, the claims below `cᵢ` take `Once.scalarRuns` and `cᵢ` the clai
 `Once.objectLevel` at depth `n + 1` under `ns.nested`, the initializer of each read the function
 of `cᵢ`, and `Closing.Input.CalleeEntryReady.onceObjectScalarRefines`. The lookups, the shapes,
 the checks of the bodies and the separation of the cells are checked by the kernel (`Eq.refl`,
-`decide`). The kernel's cost of the theorems, or the zero cost, with the environment of before,
-when a step fails, an error, a runtime one included, stops the attempt (the trace class
-`CertiLean.kernel` prints the reason) or half of the heartbeats are spent; the attempt runs
-with half of the heartbeats left. -/
+`decide`). The kernel's cost of the theorems, or the zero cost, with the environment and the
+messages of before, when a step fails, an error, a runtime one included, stops the attempt (the
+trace class `CertiLean.kernel` prints the reason) or half of the heartbeats are spent; the attempt
+runs with half of the heartbeats left. -/
 def Once.addObjectScalarClaim (spent : IO.Ref (Nat × Array StepCost)) (configName : Name)
     (evaluation : Evaluation) (recordE evaluationE validE checksE : Expr) (ns f : Name) :
     Elab.Term.TermElabM KernelCost := do
-  let env ← getEnv
   let context ← readThe Core.Context
   let now ← IO.getNumHeartbeats
   let used := now - context.initHeartbeats
   if context.maxHeartbeats != 0 && 2 * used > context.maxHeartbeats then return {}
-  let bounded (ctx : Core.Context) : Core.Context :=
-    if ctx.maxHeartbeats == 0 then ctx
-    else { ctx with initHeartbeats := now, maxHeartbeats := (ctx.maxHeartbeats - used) / 2 }
+  let bounded := boundedHeartbeats now (· / 2)
   let attempt : Elab.Term.TermElabM KernelCost := do
     let mut kernel : KernelCost := {}
     let add (total cost : KernelCost) : KernelCost :=
@@ -809,8 +802,7 @@ def Once.addObjectScalarClaim (spent : IO.Ref (Nat × Array StepCost)) (configNa
     kernel := add kernel <| ← addTheorem (ns ++ `refines_initial_nested) statement proof
       (Once.refinesObjectScalarDoc ns f (cells.map (·.name)) scalarNames (depth + 1))
     return kernel
-  tryCatchRuntimeEx (withTheReader Core.Context bounded attempt) fun e => do
-    setEnv env
+  attemptOr (withTheReader Core.Context bounded attempt) fun e => do
     trace[CertiLean.kernel] "no {ns ++ `refines_initial_nested}: {e.toMessageData}"
     return {}
 

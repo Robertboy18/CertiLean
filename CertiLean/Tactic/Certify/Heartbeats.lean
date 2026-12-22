@@ -13,9 +13,16 @@ When an attempt of a decision fails and the decision tries another form, the nex
 heartbeats without those of the failed attempt (`skipHeartbeats`), so that it has the limit of the
 decision for itself; an attempt whose success should not depend on the steps before it counts its
 heartbeats from its own start (`withFreshHeartbeats`), under a limit of its own (`capHeartbeats`).
-Under `certified.sharedHeartbeats` every attempt stays within what is left of the one limit
+Under `certified.sharedHeartbeats` the limit of every attempt is what is left of the one limit
 `maxHeartbeats` counted from `initHeartbeats`: the next form counts the heartbeats of the failed
-one, and an attempt counted from its own start has at most what is left.
+one, and an attempt counted from its own start has at most what is left. An attempt stops at the
+first check of its limit past it, so it can spend more, by no fixed bound
+(`Tactic/Heartbeats.lean`).
+
+Under `certified.sharedHeartbeats`, and under `certified.checkHeartbeats`, which `certify` sets for
+each action it runs under a limit, the kernel's synchronous checks count toward the limit as well
+(`checksCount`): they have no heartbeat count of their own (`EndToEnd.withOwnHeartbeats`), so that
+one limit bounds the checks, those of the failed attempts included, with the rest of the work.
 -/
 
 namespace CertiLean.Tactic.Certify
@@ -27,6 +34,19 @@ register_option certified.sharedHeartbeats : Bool := {
   descr := "count the heartbeats of a failed attempt of a decision toward the limit of the next \
     attempt, so that all the attempts share one limit of heartbeats"
 }
+
+register_option certified.checkHeartbeats : Bool := {
+  defValue := false
+  descr := "count the heartbeats of the kernel's synchronous checks toward the limit of \
+    heartbeats, as Lean counts a check on the elaboration's thread, instead of giving each check a \
+    count of its own; certified.sharedHeartbeats counts them too"
+}
+
+/-- Whether the kernel's synchronous checks count toward the limit of heartbeats under `options`
+(`certified.checkHeartbeats` or `certified.sharedHeartbeats`), instead of having a count of their
+own (`EndToEnd.withOwnHeartbeats`). -/
+def checksCount (options : Options) : Bool :=
+  certified.checkHeartbeats.get options || certified.sharedHeartbeats.get options
 
 /-- `context` with the `skipped` heartbeats of a failed attempt not counted toward its limit, or
 `context` itself under `certified.sharedHeartbeats`. -/

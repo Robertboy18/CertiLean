@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Bridge
 import CertiLean.Tactic.Certify.CodeName
+import CertiLean.Tactic.Kernel
 import CertiLean.Tactic.Quote.LCNF
 
 /-!
@@ -165,7 +166,7 @@ def addRecordingConstant (recording : Recording)
   let value ← match quoteRecording recording with
     | .ok value => pure value
     | .error message => throwError "certilean_record: cannot quote {message}"
-  addAndCompile <| .defnDecl {
+  addAndCompileSync <| .defnDecl {
     name := declName, levelParams := [], type := mkConst ``Recording, value
     hints := .regular 0, safety := .safe }
   addDocStringCore declName

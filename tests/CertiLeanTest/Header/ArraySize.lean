@@ -206,6 +206,35 @@ def singleWorld (memory : Memory.State) (block : Block) (valid : memory.validBlo
       injective_below := fun {left right} (l : left < 1) (r : right < 1) _ =>
         (Nat.lt_one_iff.mp l).trans (Nat.lt_one_iff.mp r).symm }
 
+/-- **One object related.** For every projection naming, the state `single object` of a valid object
+that is not a constructor is related to every memory with a valid block `block` in `singleWorld`, by
+`AllocationStateRelation` with no reserved block: the relation reads the constructors only. -/
+theorem singleRelated (projectionIds : ProjectionHeaderClight.Identifiers)
+    {object : CertiLean.Runtime.HeapObject}
+    (objectValid : object.Valid CertiLean.RuntimeLimits.lean64)
+    (plain : ∀ fields usizes bytes, object.payload ≠ .constructor fields usizes bytes)
+    {memory : Memory.State} {block : Block} (valid : memory.validBlock block) :
+    AllocationStateRelation projectionIds (fun _ => False) (singleWorld memory block valid)
+      (single object) memory := by
+  have lookup : ∀ {address found}, (single object).heap address = some found →
+      address = 0 ∧ found = object := by
+    intro address found here
+    rw [single_heap] at here
+    split at here
+    · exact ⟨by assumption, (Option.some.inj here).symm⟩
+    · cases here
+  refine
+    { sourceNext_eq := rfl, targetNext_eq := rfl, sourceWellFormed := ?_,
+      avoidsReserved := fun _ _ reserved => reserved, constructors := ?_ }
+  · refine ⟨fun address found here => ?_, fun address found here => ?_⟩
+    · obtain ⟨rfl, -⟩ := lookup here
+      exact Nat.zero_lt_one
+    · obtain ⟨-, rfl⟩ := lookup here
+      exact objectValid
+  · intro address found fields usizes bytes here payload
+    obtain ⟨-, rfl⟩ := lookup here
+    exact absurd payload (plain fields usizes bytes)
+
 /-- **One array object tied.** For every projection naming, the state `single object` of a valid
 array object of size `size`, capacity `capacity` and elements `elements` is related to every
 memory with an array object (`ArrayBlock`) of its count, size and capacity at a valid block
@@ -223,30 +252,16 @@ theorem singleTied (projectionIds : ProjectionHeaderClight.Identifiers)
     AllocationStateRelation projectionIds (fun _ => False) (singleWorld memory block valid)
         (single object) memory ∧
       ArrayTie (singleWorld memory block valid) (single object) memory := by
-  have lookup : ∀ {address found}, (single object).heap address = some found →
-      address = 0 ∧ found = object := by
-    intro address found here
-    rw [single_heap] at here
-    split at here
-    · exact ⟨by assumption, (Option.some.inj here).symm⟩
-    · cases here
-  refine ⟨
-    { sourceNext_eq := rfl, targetNext_eq := rfl, sourceWellFormed := ?_,
-      avoidsReserved := fun _ _ reserved => reserved, constructors := ?_ }, ?_⟩
-  · refine ⟨fun address found here => ?_, fun address found here => ?_⟩
-    · obtain ⟨rfl, -⟩ := lookup here
-      exact Nat.zero_lt_one
-    · obtain ⟨-, rfl⟩ := lookup here
-      exact objectValid
-  · intro address found _ _ _ here payload'
-    obtain ⟨-, rfl⟩ := lookup here
-    rw [payload] at payload'
-    cases payload'
-  · intro address found size' capacity' elements' here payload'
-    obtain ⟨-, rfl⟩ := lookup here
+  refine ⟨singleRelated projectionIds objectValid (by simp [payload]) valid, ?_⟩
+  intro address found size' capacity' elements' here payload'
+  rw [single_heap] at here
+  split at here
+  · subst address
+    cases here
     rw [payload] at payload'
     cases payload'
     exact ⟨values, array, related⟩
+  · cases here
 
 /-- The source object of `#[0, 1]`: `arrayObject 2 [.tagged 0, .tagged 1]`. -/
 abbrev pairObject : CertiLean.Runtime.HeapObject :=

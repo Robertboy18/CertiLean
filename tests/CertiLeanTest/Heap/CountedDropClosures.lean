@@ -21,6 +21,9 @@ may reach closures, and the entry premise `good` must relate the source closures
   `CountedDropReady`.
 * `sites_closures`: the sites of a code of the counted route at any flag are its sites at
   `closures = true` for the same entry premise (`CountedSites.closures_true`), for every code.
+* `tagged_ready`: one example of the weaker premise `CountedDropFrees`: a local that holds the
+  tagged zero has it with `bigs = true` under the entry premise `True`, which says nothing of the
+  headers of big numbers.
 -/
 
 open Lean
@@ -55,6 +58,21 @@ theorem unbound_ready (projectionIds : ProjectionHeaderClight.Identifiers)
         exact (decrement.preserves_read objectId).trans holds),
       nofun⟩
   ready.closures_true fun related => ⟨code, related⟩
+
+/-- A local that holds the tagged zero is ready for its drop with big numbers in the release, under
+an entry premise that says nothing of their headers. -/
+theorem tagged_ready (projectionIds : ProjectionHeaderClight.Identifiers) (objectId : FVarId) :
+    CountedDropFrees projectionIds (fun _ _ _ => True)
+      (some fun source => source.read objectId = some (.tagged 0)) objectId true :=
+  ⟨by unfold KeepsDecrement; intros; trivial, by unfold KeepsRelease; intros; trivial,
+    fun {_ _ _} holds _ {_ _} read _ _ => (by
+      simp only [InvariantHolds] at holds
+      rw [holds] at read
+      cases read),
+    fun holds _ decrement => (by
+      simp only [InvariantHolds] at holds ⊢
+      exact (decrement.preserves_read objectId).trans holds),
+    nofun⟩
 
 /-- At the entry premise `EmbeddedClosureHeapRelation` of a code map, the sites of every code of
 the counted route are its sites with closures. -/

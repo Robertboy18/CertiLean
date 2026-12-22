@@ -169,7 +169,7 @@ body `callee.code` whose field reads of `ScalarPrefix.readCheck` in front keep `
 and whose rest `ContractLine.readPrefixRest callee.code` is certified at `counted = true`
 (`bodyReady`) with the checked drops of `ContractLine.checkCountedWith` (`line`). The rest is
 `CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops` at drops of big numbers
-(`CountedDropReady.of_mpz`) under the entry premise `WithCounts 0 good`, the field reads are
+(`CountedDropFrees.of_mpz`) under the entry premise `WithCounts 0 good`, the field reads are
 `ScalarPrefix.recursive` over `ContractLine.readPrefix_spine` under the entry premises
 `WithCounts 0 good` and `ScalarHeapReady` (`LocatedRecursiveWith.append_entryPremises`); both
 survive the `let` assignments when `good` does (`letKeeps`, `KeepsLetAssign.withCounts`,
@@ -343,7 +343,7 @@ theorem DropsKeeps.readsCallRunNats
                   fun _ _ _ holds => ⟨holds, trivial⟩)
               lets callsPre
               (fun _ _ member =>
-                CountedDropReady.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
+                CountedDropFrees.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
                   fun holds read lookup => (dropsBig holds member read).2 lookup,
                   fun holds _ decrement => decKeeps holds decrement⟩)
               (ContractLine.readPrefixRest_returnsReady callee.returnTypesReady)

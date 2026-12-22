@@ -19,9 +19,10 @@ borrow inference, so the owned lists of `dropList` and `pairDrop` are dropped wi
 - `pairOf`, whose body is `inc x` and a constructor, has no blocker. With the count of its
   increment replaced by `1` or `0x10000` it has none; with `0x10001` its increment has the class
   `rc`.
-- `dropList`, whose body drops its list, has the decrement as its blocker of the class `rc`.
-- `pairDrop` has the increment of `pairOf` and the decrement of `dropList`: only the decrement is
-  a blocker.
+- `dropList`, whose body drops its list by one reference, has no blocker: the contract module route
+  takes the decrement of an owned object of any kind. With the decrement by two, or with a known
+  layout, it has the class `rc`.
+- `pairDrop` has the increment of `pairOf` and the decrement of `dropList`, and no blocker.
 
 `checkAt_rc_inc_nonpersistent` states the node check that the rule follows, for every body: at
 `counted = true`, `BodyModule.checkAt` takes a nonpersistent increment exactly when the profile has
@@ -52,11 +53,11 @@ def pairDrop (x : List Nat) (_l : List Nat) : List Nat × List Nat := (x, x)
 #guard_msgs in
 #eval blockersOf ``pairOf
 
-/-- info: some [("rc", "dec _l (by 1, not persistent)")] -/
+/-- info: some [] -/
 #guard_msgs in
 #eval blockersOf ``dropList
 
-/-- info: some [("rc", "dec _l (by 1, not persistent)")] -/
+/-- info: some [] -/
 #guard_msgs in
 #eval blockersOf ``pairDrop
 
@@ -89,6 +90,31 @@ def pairOfAt (count : Nat) : CoreM (Option (List (String × String))) := do
 /-- info: some [("rc", "inc x (by 65537, not persistent)")] -/
 #guard_msgs in
 #eval pairOfAt 0x10001
+
+/-- The classes and texts of the blockers of `dropList` when its decrement has the count `count` and
+the known layout `objects`. -/
+def dropListAt (count : Nat) (objects : Option Nat) :
+    CoreM (Option (List (String × String))) := do
+  let env ← getEnv
+  let declarations := Compiler.LCNF.impureExt.getState env
+  let some declaration := declarations.find? ``dropList | return none
+  let .code (.dec fvarId _ check persistent _ next _) := declaration.value | return none
+  let scope := Scope.of env env (declarations.insert ``dropList
+    { declaration with value := .code (.dec fvarId count check persistent objects next) })
+  return (blockers? scope ``dropList).map
+    (·.toList.map fun blocker => (blocker.kind.text, blocker.node))
+
+/-- info: some [] -/
+#guard_msgs in
+#eval dropListAt 1 none
+
+/-- info: some [("rc", "dec _l (by 2, not persistent)")] -/
+#guard_msgs in
+#eval dropListAt 2 none
+
+/-- info: some [("rc", "dec _l (by 1, not persistent)")] -/
+#guard_msgs in
+#eval dropListAt 1 (some 2)
 
 section
 

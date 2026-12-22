@@ -20,7 +20,8 @@ in `Init.Conv` that `initialize_Init_Conv` sets: the C file of that module decla
 static value there either: it compiles first only the constants of the module of `Conv.ext`
 (`uncompiledConstants`), and it does not link a constant that would be a static value reading one
 of another module (`foreignGround?`). `certilean readsExt with_imports` proves the single-stage
-claim `refines_published` over that file and no `refines_published_chain`.
+claim `refines_published` over that file and beside it the chain `refines_published_chain`, whose
+stages assign `Conv.ext` and what it reads before `readsExt` is published.
 
 `missingHelper?` names a helper only when every node of a publication order that calls a helper
 which the evaluation does not define calls the same one.
@@ -59,7 +60,7 @@ def readsBoth : ParserDescr :=
 #guard_msgs (drop warning, drop info) in
 certilean readsExt with_imports
 
-/-- info: (true, false) -/
+/-- info: (true, true) -/
 #guard_msgs in
 #eval show CoreM (Bool × Bool) from do
   let env ← getEnv
@@ -67,11 +68,11 @@ certilean readsExt with_imports
     env.contains `CertiLean.Tactic.LinkedStaticTests.readsExt.certified.refines_published_chain)
 
 #guard_msgs in
-#guard missingHelper? [⟨0, `a, #[], [], .helper `f none⟩, ⟨1, `b, #[], [], .helper `f none⟩] ==
+#guard missingHelper? [⟨0, `a, #[], [], [], none, .helper `f none⟩, ⟨1, `b, #[], [], [], none, .helper `f none⟩] ==
   some `f
 
 #guard_msgs in
-#guard missingHelper? [⟨0, `a, #[], [], .helper `f none⟩, ⟨1, `b, #[], [], .helper `g none⟩] ==
+#guard missingHelper? [⟨0, `a, #[], [], [], none, .helper `f none⟩, ⟨1, `b, #[], [], [], none, .helper `g none⟩] ==
   none
 
 end CertiLean.Tactic.LinkedStaticTests

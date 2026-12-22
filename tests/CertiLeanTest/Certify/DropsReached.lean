@@ -17,12 +17,12 @@ memory reached from the initial memory of the program by emitted closure placeme
 objects (`EndToEnd.ClosureEntryReached`), where the memory invariant is derived under that
 restriction of the construction histories, with the premise `countedBigArguments` of the claim on
 its arguments, or with no premise on them when the body drops and passes to a call of the module no
-parameter (`EndToEnd.bigArgumentsFree`, `EndToEnd.CountedReachedRuns.of_free`). The example states
+parameter (`bigArgumentsTyped` at no source type, `EndToEnd.CountedReachedRuns.of_repsNil`). The example states
 it for `sumTo` of `CertiLeanTest.Certify.ContractModule`
 (`EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines`), whose body drops and passes no
 parameter, so with no premise on its arguments. When the body drops or passes parameters of source
 type `Nat` or `Int` only, the premise is `Runtime.SourceReps` at the source types of the parameters
-(`bigArgumentsTyped`, `EndToEnd.CountedReachedRuns.of_sourceReps`): each such argument represents a
+(`bigArgumentsTyped`, `EndToEnd.CountedReachedRuns.of_reps`): each such argument represents a
 number of its type. The example states it for `pickIfLe` of `CertiLeanTest.Certify.CountedCaller`
 (`HeaderCountedDropsModuleCallRefines`), which drops or passes its `Nat` parameters `m` and `n`; at
 source types that do not type them as numbers the check is `false`. The source type of a parameter
@@ -35,7 +35,7 @@ byte `x` to its recursive call and drops its count, so the premise is at `[.scal
 theorem, and `ordinalOf` of `CertiLeanTest.Certify.DropsScalar`, whose parameter is a scalar and
 whose claim holds from the initial memory with no premise, has none. This is an example; the theorem
 it applies holds for every program (`EndToEnd.CountedReachedRuns.of_drops`,
-`EndToEnd.CountedReachedRuns.of_free`, `EndToEnd.CountedReachedRuns.of_sourceReps`).
+`EndToEnd.CountedReachedRuns.of_reps`, `EndToEnd.CountedReachedRuns.of_repsNil`).
 -/
 
 namespace CertiLean.Tactic.DropsReachedTests

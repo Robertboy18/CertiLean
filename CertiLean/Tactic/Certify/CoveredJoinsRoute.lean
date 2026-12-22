@@ -774,7 +774,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
       { rejection with reason := s!"{rejection.reason}\n  coveredJoins: {reason}" }
   let attempt {α : Type} (step : String) (action : TermElabM α) : DecisionM α := do
     let result : TermElabM (Except String α) :=
-      tryCatchRuntimeEx (Except.ok <$> action) fun error =>
+      attemptOr (Except.ok <$> action) fun error =>
         return .error (← error.toMessageData.toString)
     match ← result with
     | .ok value => pure value

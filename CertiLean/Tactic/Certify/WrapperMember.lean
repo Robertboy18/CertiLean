@@ -255,19 +255,16 @@ def certifyCountedMember? (hooks : Module.Hooks) (module : Module.Context) (inne
           else pure none
       | _, _ => Shaped.shapedWitness { search with checkNodes } (mkConst (innerNs ++ `code))
     let some (witnessE, text) := witness? | continue
-    let saved ← getEnv
-    try
-      let heartbeats ← hooks.addTheorem checkName (← checkedOf witnessE) trueRefl
-        s!"The body `{innerNs ++ `code}` of `{innerF}` passes the shaped validator on the \
-          witness `{text}`: one kernel evaluation of \
-          `BodyModule.validateCountedShapedWith false` to `true` for the profile \
-          `BodyProfile.header` at the arities of the declaration of `{h}`, the call table of \
-          its function, the object-tag layer `ObjectTagLayer.header`, the shape context \
-          `{shapesName}` and the generated callee of `{innerNs ++ `ready}`."
-      found := some (witnessE, text, heartbeats)
-    catch error =>
-      trace[Meta.debug] "wrapper: {innerF}: the check: {error.toMessageData}"
-      setEnv saved
+    found := (← attempt? (limits := false) (do
+        hooks.addTheorem checkName (← checkedOf witnessE) trueRefl
+          s!"The body `{innerNs ++ `code}` of `{innerF}` passes the shaped validator on the \
+            witness `{text}`: one kernel evaluation of \
+            `BodyModule.validateCountedShapedWith false` to `true` for the profile \
+            `BodyProfile.header` at the arities of the declaration of `{h}`, the call table of \
+            its function, the object-tag layer `ObjectTagLayer.header`, the shape context \
+            `{shapesName}` and the generated callee of `{innerNs ++ `ready}`.")
+      fun error => do trace[Meta.debug] "wrapper: {innerF}: the check: {error.toMessageData}").map
+        ((witnessE, text, ·))
   let some (witnessE, text, checkHeartbeats) := found | return none
   partialE := mkAppN partialE #[witnessE, mkConst checkName]
   let refinesName := innerNs ++ `refines

@@ -51,7 +51,7 @@ checks: `proof` itself, else `proof` rewritten along `r = r'`, which `normalized
 the binders (`simp` with `readbackLemmas` on `r'`), or `none` when the kernel rejects both. -/
 def objectConjunct? (f : Name) (type goal proof : Expr) : MetaM (Option Expr) := do
   let check (value : Expr) : MetaM (Option Expr) := try
-      some <$> mkConst <$> withOptions (Elab.async.set · false) (mkAuxLemma [] goal value)
+      some <$> mkConst <$> mkAuxLemmaSync [] goal value
     catch _ => pure none
   if let some proofE ← check proof then return some proofE
   let rewritten? ← try
@@ -130,7 +130,7 @@ def objectTotalTheorem? (f : Name) (programE functionE inputE returnsE : Expr) :
       (mkAppN (mkConst ``Source.Claim.namesClosedCheck) #[programE, externalsE, namesE])
       (mkConst ``Bool.true)
     let checked? ← try
-        some <$> withOptions (Elab.async.set · false) (mkAuxLemma [] checkType trueEq)
+        some <$> mkAuxLemmaSync [] checkType trueEq
       catch _ => pure none
     if let some checkName := checked? then
       closure? := some (namesE, mkConst checkName)
@@ -143,8 +143,7 @@ def objectTotalTheorem? (f : Name) (programE functionE inputE returnsE : Expr) :
   let isScalarType ← mkEq (mkApp (mkConst ``Source.Claim.isScalarCheck) programE)
     (mkConst ``Bool.true)
   let some isScalarE ← (try
-        some <$> mkConst <$> withOptions (Elab.async.set · false)
-          (mkAuxLemma [] isScalarType trueEq)
+        some <$> mkConst <$> mkAuxLemmaSync [] isScalarType trueEq
       catch _ => pure none)
     | return .error "the program does not define `lean_is_scalar` as `AdaptedHeader.isScalar`"
   let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) inputE

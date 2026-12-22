@@ -30,8 +30,7 @@ theorem StringTie.releaseLast {ids : ProjectionHeaderClight.Identifiers}
       ∀ block, LocalBlock locals block → memory.AgreesAt later block := by
   obtain ⟨later, cold, rel, counts', keeps, frame, _⟩ :=
     relation.exists_coldRelease counts found single
-      (CertiLean.Runtime.ReleaseReadyExcept.nil_iff.mpr
-        (.scalarLast found single scalar alone))
+      (CertiLean.Runtime.ReleaseReady.scalarLast found single scalar alone).kinds
       (.scalarLast found single scalar) nofun nofun (fun _ => headers)
   have laws := StringTie.withScalarHeaders ids
   obtain ⟨strings', headers'⟩ := keeps _ laws.decrement laws.release ⟨strings, headers⟩
@@ -139,7 +138,8 @@ theorem StringTie.measureAndRelease {ids : ProjectionHeaderClight.Identifiers}
     have source : CertiLean.Runtime.SynchronousRelease [.heap a] s [] s :=
       .tail (.stuck found stuck) (.refl _ _)
     exact ⟨measure text, s, memory, rfl, includes.call (.entry (List.mem_singleton_self _) rfl
-      rfl ⟨_, text, rfl, holds, small, rfl, rfl⟩), counted.call (.heapDec dec (.of_decRef count
+      rfl ⟨_, text, rfl, ObjectReading.object holds, small, rfl, rfl⟩),
+      counted.call (.heapDec dec (.of_decRef count
         (CertiLean.Runtime.RcModel.decRef_of_isDropStopped encodes) (.inl ⟨rfl, rfl⟩))),
       source, ready.release read source, relation, counts, strings, headers, fun _ _ => .refl _ _⟩
   have alone : n = 0 → s.heapRefs a = 0 := by omega
@@ -147,7 +147,8 @@ theorem StringTie.measureAndRelease {ids : ProjectionHeaderClight.Identifiers}
   obtain ⟨next, later, source, release, rest⟩ :=
     strings.dropScalar relation counts headers found refs scalar alone
   exact ⟨measure text, next, later, rfl, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    ⟨_, text, rfl, holds, small, rfl, rfl⟩), counted.call (.heapDec dec release), source,
+    ⟨_, text, rfl, ObjectReading.object holds, small, rfl, rfl⟩),
+    counted.call (.heapDec dec release), source,
     ready.release read source, rest⟩
 
 end CertiLean.Tactic.Certify.StringCall

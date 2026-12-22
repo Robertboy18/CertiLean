@@ -111,7 +111,11 @@ Agreement with the exported search implementation remains a runtime assumption.
 cached hash from the LP64 heap. It checks the hash and compares the decoded names
 structurally. The checker proves its byte comparison agrees with that equality.
 Agreement of the `lean_name_eq` and `lean_uint64_mix_hash` models with their runtime
-implementations remains an assumption.
+implementations remains an assumption. For `lean_name_eq` it is stated as a contract
+([NameEq.lean](../CertiLean/Runtime/Contract/NameEq.lean)): on two names whose cached
+hash words are `Lean.Name.hash`, the call answers whether the names are equal and leaves
+the memory unchanged. The domain needs the hash words because on two different pointers the C
+function answers "different" as soon as they differ. No route of certify uses this contract yet.
 
 String and slice hashes use the runtime's
 64-bit hash on the selected UTF-8 bytes. Replay checks the canonical decimal representation of large
@@ -188,6 +192,30 @@ compiler, a native execution or the runtime.
 The separate assembly bridge needs its own entry,
 compilation and runtime proofs.
 
+The optional `certified_decide +native` ([`CertiLeanAsm.Native`](../Asm/CertiLeanAsm/Native.lean), in the
+assembly package) goes on from the decision function `g` of the run route and its level-3 claim.
+`computes_witness` compiles the C entry that calls `g` on the literals of `p` with CompCert4Lean's
+verified compiler: the kernel checks the compile equation `transf_clight_program … = .OK tp` and the
+theorem `computes`, that at every external-call model the only behavior of the x86-64 program `tp`
+is to terminate with the word of `decide p`. The tactic prints `tp` as GNU assembler text, assembles
+and links it, and runs the executable once. When it exits with status `1`, the axiom
+`<root>.native.observed : Native.Exits image tp 1` records the run: `tp` terminates with a result
+whose low byte is `1`. `image` is the SHA-256 of the executable, and the docstring of the axiom
+gives the SHA-256 of the text. [`Native.of_exits`](../Asm/CertiLeanAsm/Native.lean), proved for
+every program and proposition, gives `p` from `computes` and the axiom. An exit status `0` refutes
+`p`, and any other outcome is an error; neither adds an axiom. `native_decide` trusts, for each
+goal, the compiled code of `decide p` as Lean's compiler, its C emitter, the C compiler and Lean's
+runtime make it, through the axiom of `Lean.ofReduceBool`. `+native` trusts none of these for the
+goal's code: the C function is proved to compute `g` at every input, its compilation to assembly is
+checked by the kernel against CompCert4Lean's correctness proof, and no runtime is linked: every
+external function of `tp` is printed as a trap. What it trusts is one statement per goal, the observed
+exit status, and with it the fixed printer `Native.text` (run as compiled Lean code on the compiled
+value of `tp`), GNU `as` and `ld`, the Linux loader, the processor, and the observer that collects the
+exit status and compares it with `1`. The bytes that run are not checked against the printed text. A
+`+native` proof depends on this one trusted statement per run beyond `propext`, `Classical.choice`
+and `Quot.sound`; the plain mode and the library keep exactly those three (`audit/Axioms.lean` shows
+it).
+
 ## Premises
 
 A premise is part of a theorem's statement. Nothing discharges it for you, and certify lists it.
@@ -231,6 +259,31 @@ forwards where the loop reads a spine are spine values; an enumeration such as `
 value of another type pass as one of these with `unsafeCast` or other unsafe code, nor a table that asks more of a
 type than its values give (a claim at such a table keeps its premise).
 
+The claims of the array route (functions on arrays, strings and thunks) rest on a second assumption, on the objects in
+memory: `ArgumentObjectsRepresented`
+([`EndToEnd/Closing/ArrayArguments.lean`](../CertiLean/EndToEnd/Closing/ArrayArguments.lean)). It says that each object
+which the arguments reach (through constructor fields, closure arguments, array elements, thunk values and closures, and
+references) is the C object that `lean.h` lays out for it (`ObjectRepresented`): its `m_rc` holds its count, writable
+unless the object is persistent; a string has its UTF-8 bytes, sizes and length; an array has its size, capacity and
+related elements, writable unless it is persistent; and a forced thunk has the word of its value. The claim starts from
+the reached objects alone, asks nothing of the others the caller holds, and says nothing of them after the call. No
+thunk is assumed forced. The claim without the assumption stays beside it, from every heap whose arrays, strings and
+forced thunks are tied to memory, where every array is writable (`ObjectReading`).
+
+It is true of every program in which nothing calls `Array.markLinear`, `String.markLinear`, the `markLinear` of the
+scalar array types or their propagating variants (`Array.propagateMark`, `String.propagateMark` and so on). There every
+object that a Lean value reaches was made by an allocation function of `lean.h` or the runtime, which writes these
+fields, or is read-only with count 0: a `static const` object that the compiler emits, or an object of a compacted
+region (an `.olean` file). Marked objects can't be covered: `markLinear` sets a bit in the header, and when the
+environment variable `LEAN_ABORT_ON_NONLINEAR` is set, a later call that finds the marked array or string shared panics
+instead of copying it, while the source program returns a value. The header field `m_cs_sz` may hold anything: it is 0
+in a fresh or a static string and 1 in one of a compacted region, and the contracts of the functions that read a string
+(`stringObjectRep`) take every value, since these C functions never read the field; the contract of `lean_string_hash`
+is stated at the value 0 only. The claim without the assumption
+asks for 0. The registered instance is a string argument (`ArgumentObjectsRepresented.lean`); the tests prove it at a
+counted array that holds a counted string and at a forced thunk
+([ObjectRepresented.lean](../tests/CertiLeanTest/Header/ObjectRepresented.lean)).
+
 ## What holds for one example
 
 - **Level (2)** is stated only at the source model (`Source.Claim`, `Tactic.Readback.CertiLeanEq`), for a few recorded
@@ -254,12 +307,50 @@ type than its values give (a claim at such a table keeps its premise).
 - General correctness of cold initialization, closures, cross-module calls or arbitrary-precision
   `Nat` operations. Warm reads assume `OnceStatics.Warm`. The
   [publication chain](../CertiLean/EndToEnd/Closing/Pack/Chain.lean) runs, from initial memory, the initializers that
-  the cell of a getter depends on, in an order of their dependency graph (each after the cells it reads), and then
-  the getter. It does not establish correctness of whole modules or concurrent lock acquisition.
+  a constant depends on, in an order of their dependency graph (each after what it reads), and then the constant.
+  A once cell is published after its initializer returns. The global of an ordinary constant gets the result of its
+  initializer by the store and the persistence walk that the module initializer performs
+  ([assigned globals](../CertiLean/EndToEnd/Closing/Pack/Assign.lean)). The chain composes these runs. It is not a
+  run of the emitted `initialize_` function: a constant of another module is compiled into the file and assigned
+  there, which takes that module as initialized before this one. It does not establish correctness of whole modules or concurrent
+  lock acquisition.
 - Memory safety. The ownership lifts of `Source.Ownership` are conditional, and no level-(3) claim or certify route
   rests on the ownership checker, so the checker is not trusted either.
 - certify's size limit (`Tactic.Certify.Size.maxChain`, a chain of at most 300 `let`s on one path) is a measured
   resource heuristic, not a guarantee that a function under it certifies within a time or memory budget.
+- `maxHeartbeats` in `certified_decide` bounds the elaboration's own allocations, and the steps of each kernel
+  check separately, not their total: the kernel's synchronous checks have a heartbeat count of their own
+  (`Tactic/Heartbeats.lean`), and the step budget of each check rests on Lean's `addDecl` starting each check from
+  a step count of zero with `Elab.async` off too, which `tests/CertiLeanTest/Tactic/Heartbeats.lean` pins for Lean
+  4.37.0. Costs count the kernel's allocations too. Under certify's limits (`--linked-heartbeats` for each step of
+  a linked retry, `--publication-budget` for the publication retries of a module) the checks have no count of
+  their own and count toward the limit (`certified.checkHeartbeats`, `Tactic/Certify/Heartbeats.lean`). The kernel
+  stops a check at its steps, not at its allocations, and allocates three to five small objects a step on the
+  checks measured, so a check of certify's does not start once the limit is spent, stops its steps at a sixth of
+  what is left of it, but at no fewer than 1,000 (`kernelStepLimit`, `kernelHeartbeatsPerStep`), and is followed by
+  a check of the limit; a check that Lean runs inside an elaboration stops its steps at what was left when the
+  action started, and Lean's realizations of constants (`realizeConst`) reset the count and are checked with no
+  limit. So the work can pass a limit by no fixed bound. The steps of a publication retry share one count from
+  its start, and the attempts they drop, `kernel_eval`'s split fallback included, count toward it
+  (`certified.sharedHeartbeats`); in a step of another linked retry an attempt that ran out and was dropped is not
+  charged to the one after it. An optional attempt of a decision (a closed claim, a static publication) has a
+  share of what is left, counted from its start, and at least one heartbeat, since a limit of zero is no limit
+  in Lean (`boundedHeartbeats`, `Tactic/Certify/BoundedHeartbeats.lean`).
+  `tests/CertiLeanTest/Certify/PublicationBudget.lean` tests these. The limit is checked where the elaboration
+  checks it and after each check of certify's, so a retry can pass it by the work after its last check, by a
+  check that allocates more than six objects a step, and by a check that Lean runs; certify then drops the result of a publication
+  retry that has spent more than its allowance (`allHeartbeats`) and keeps the first verdict, so no verdict
+  comes from more than the allowance, and the module's spend passes its budget by at most what its last retry
+  spent over its allowance. Nor is any of these a bound on a run as a whole: certify's default for its other actions is no
+  limit (`CertiLeanCertify/Context.lean`).
+- The `native_decide` benchmark (`audit/decide/native`) measures, it proves nothing. Its numbers assume:
+  - that the wrapper tactic, which replaces each use in place, meets the goal that `native_decide` met there;
+  - CPU times on a shared machine, which vary up to 2.6 times between runs of the same goal;
+  - failure classes taken from the messages by patterns (`report.py`), not from proofs that a goal is out of
+    reach;
+  - the runs of `certified_decide +native`, measured in a separate run of the same benchmark.
+  It covers the goals measured: the first goals of a seeded order over the goals chosen from a corpus that
+  grew while the measurement ran, not a sample fixed in advance, and not every use of `native_decide`.
 
 ## What is trusted
 
@@ -269,7 +360,8 @@ Each item is assumed, not proved, by the results above.
   assembly package, and the only axioms they use are `propext`, `Classical.choice` and `Quot.sound`
   (`Tactic.Axioms.defaultAllowed`, checked by `audit/Axioms.lean` for every constant under `CertiLean` in the
   library and in the tests it imports, and in the build of the package by `#assert_axioms` in `CertiLean.Axioms`,
-  for H1, the headline forms, the `computes` forms and `computesEvery`). A few other tests declare axioms
+  for H1, the headline forms, the `computes` forms and `computesEvery`). The one exception is a declaration
+  proved by `certified_decide +native`, which also uses the axiom of its run (below). A few other tests declare axioms
   or skip the kernel's check on purpose, to test that certify catches them. Values that compiled code proposes
   (`kernel_eval`) enter only with an equation that the kernel checks.
 - **The source semantics.** `Exec` (`CertiLean/Impure/Semantics.lean`) and `Runtime.model`
@@ -347,3 +439,17 @@ Each item is assumed, not proved, by the results above.
   `Asm/PORTING.md`: its Clight semantics and its x86-64 assembly semantics, taken as what the programs mean.
   Lean's kernel checks its proofs, with the three axioms. The compile equation is a premise of the theorems, as in
   CompCert's own. The printing of the assembly, the assembler and the linker are not verified.
+- **One run, for `certified_decide +native`.** Each proof by `certified_decide +native` uses one axiom beyond the
+  three, `<root>.native.observed : Native.Exits image tp 1`, declared by the tactic only in that proof's
+  declaration: the x86-64 program `tp` terminates in CompCert4Lean's semantics with a result whose low byte is `1`,
+  because the executable with SHA-256 `image` exited with status `1`. It is trusted that the executable runs `tp`
+  as the semantics does. Between `tp` and the bytes that run sit the printer `Native.text`
+  (`Asm/CertiLeanAsm/Native/Print.lean`, which expands `Pallocframe`, `Pfreeframe`, `Pjmptbl` and `Pjcc2` as
+  CompCert's `Asmexpand` does and prints a trap, `ud2`, for every instruction at which the semantics is stuck and for
+  every external function), Lean's compiler for the printer and for the value of `tp` that it prints, GNU `as` and
+  `ld -static`, the Linux loader and system call `exit`, and the processor. After the run sits the observer,
+  `Native.observe` and `Native.run` as compiled Lean code in the tactic's process: it starts the executable,
+  collects its exit status (`IO.Process.output`, Lean's runtime and the system call `wait`) and compares the
+  status with the expected value `1` before it adds the axiom. `observe` is the only function that adds the axiom,
+  and it runs the executable itself. The chain does not check the bytes: the executable is not disassembled
+  against the text. A trap, a signal or a crash gives no exit status `1`, so it adds no axiom.

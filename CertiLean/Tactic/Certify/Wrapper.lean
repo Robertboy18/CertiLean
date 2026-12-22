@@ -1179,8 +1179,7 @@ def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module :
   let inputE := mkConst (ns ++ `input)
   let readyName := ns ++ `ready
   let refinesName := ns ++ `refines
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (do
     -- With `Candidate.top`, `g` is `f`, whose constants are those under `f.certified`.
     let calleeNs := if candidate.top then ns else ns ++ `callee ++ g
     -- `g`: its input, its readiness and the shaped route under `calleeNs`.
@@ -1638,11 +1637,10 @@ def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module :
         typed? := typed?.map fun (typedName, typesName, _) => (typedName, typesName)
         theorems := memberCosts ++ memberOutcome.theorems ++
           #[(inlineName, inline), (bodyReadyName, bodyReady)] ++ checkedTheorems ++
-          #[(refinesName, refines)] ++ ((typed?.map (·.2.2)).getD #[]) }
-  catch error =>
-    trace[Meta.debug] "wrapper: {f}: {error.toMessageData}"
-    setEnv env
-    return none
+          #[(refinesName, refines)] ++ ((typed?.map (·.2.2)).getD #[]) })
+    fun error => do
+      trace[Meta.debug] "wrapper: {f}: {error.toMessageData}"
+      return none
 
 /-- The wrapper route for a candidate `candidate` whose callee `g` is itself a wrapper of the
 counted route (`Candidate.wrapped`), with the module data `module` of `f` whose members are
@@ -1693,8 +1691,7 @@ def certifyWrapped? (hooks : Module.Hooks) (candidate : Candidate) (module : Mod
   let readyName := ns ++ `ready
   let refinesName := ns ++ `refines
   let trueRefl := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (do
     -- `g`: the constants of a body of the wrapper route under `f.certified.callee.g.certified`.
     let innerF := ns ++ `callee ++ g
     let innerNs := innerF ++ `certified
@@ -1874,11 +1871,10 @@ def certifyWrapped? (hooks : Module.Hooks) (candidate : Candidate) (module : Mod
         typed? := typed?.map fun (typedName, typesName, _) => (typedName, typesName)
         theorems := #[(gReadyName, gReady)] ++ innerOutcome.theorems ++
           #[(inlineName, inline), (bodyReadyName, bodyReady), (refinesName, refines)] ++
-          ((typed?.map (·.2.2)).getD #[]) }
-  catch error =>
-    trace[Meta.debug] "wrapper: {f}: {error.toMessageData}"
-    setEnv env
-    return none
+          ((typed?.map (·.2.2)).getD #[]) })
+    fun error => do
+      trace[Meta.debug] "wrapper: {f}: {error.toMessageData}"
+      return none
 
 /-- The wrapper route for the candidate `candidate?` (see the module documentation), with the
 module data `module` of `f` whose members are `[index]` for the position `index` of `f` in the

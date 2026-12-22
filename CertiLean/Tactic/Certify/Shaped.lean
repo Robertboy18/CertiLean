@@ -1035,8 +1035,7 @@ one of them fails. -/
 def typedClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (refinesType declarationE : Expr)
     (typed : List (FVarId × Name × Expr)) :
     TermElabM (Option (Name × Name × Array (Name × Nat))) := do
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (do
     let fn := refinesType.getAppFn
     -- `ScalarShapedCallRefines` is `ScalarShapedCallRefinesWith` at `counted = false`.
     let arguments := if fn.isConstOf ``ScalarShapedCallRefines then
@@ -1104,17 +1103,16 @@ def typedClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (refinesType de
         (`ParametersRepresent`), is a {runText} of `{ns ++ `function}` whose result has \
         the generated type of the declaration's result type (`{theoremName}` of \
         `{refinesName}` on `{coversName}`)."
-    return some (typedName, typesName, theorems ++ #[(coversName, covers), (typedName, heartbeats)])
-  catch error =>
-    trace[Meta.debug] "shaped: {f}: the typed claim: {error.toMessageData}"
-    setEnv env
-    return none
+    return some
+      (typedName, typesName, theorems ++ #[(coversName, covers), (typedName, heartbeats)]))
+    fun error => do
+      trace[Meta.debug] "shaped: {f}: the typed claim: {error.toMessageData}"
+      return none
 
 /-- The shaped route for `f` (see the module documentation): `some` with the theorems it adds, or
-`none`, with the environment restored, when it does not take the body. -/
+`none`, with the state from before it (`attemptOr`), when it does not take the body. -/
 def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outcome) := do
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (keep := Option.isSome) (do
     let ns := context.ns?.getD (certileanNamespace (← getEnv) context.f)
     let inputE := context.inputE
     let inlineName := ns ++ `inline_closure
@@ -1708,8 +1706,7 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
         | return none
       let .forallE _ checkedType _ _ ← whnfR (← Meta.instantiateForall partialType #[witnessE])
         | return none
-      let saved ← getEnv
-      try
+      attemptOr (limits := false) (do
         let heartbeats ← hooks.addTheorem checkName checkedType
           (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
           s!"The body `{ns ++ `code}` of `{context.f}` passes the shaped validator on the \
@@ -1718,14 +1715,13 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
             table of its functions, the object-tag layer `ObjectTagLayer.header`, the shape \
             context `{shapesName}`{claimsText}{callsText} and the generated callee of \
             `{context.readyName}`."
-        return some (witnessE, text, heartbeats)
-      catch error =>
-        trace[Meta.debug] "shaped: {context.f}: the check: {error.toMessageData}"
-        setEnv saved
-        return none
+        return some (witnessE, text, heartbeats))
+        fun error => do
+          trace[Meta.debug] "shaped: {context.f}: the check: {error.toMessageData}"
+          return none
     let unchecked ← attempt false
     let some (witnessE, text, check) ← if unchecked.isSome then pure unchecked else attempt true
-      | do setEnv env; return none
+      | return none
     let refinesValue := mkAppN partialE #[witnessE, mkConst checkName]
     let refinesType ← instantiateMVars (← inferType refinesValue)
     let fn := refinesType.getAppFn
@@ -1800,10 +1796,9 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
         typed? := typed?.map fun (typedName, typesName, _) => (typedName, typesName)
         theorems := #[(inlineName, inline)] ++ coverage ++ memberTheorems ++
           #[(checkName, check), (context.refinesName, refines)] ++
-          ((typed?.map (·.2.2)).getD #[]) }
-  catch error =>
-    trace[Meta.debug] "shaped: {context.f}: {error.toMessageData}"
-    setEnv env
-    return none
+          ((typed?.map (·.2.2)).getD #[]) })
+    fun error => do
+      trace[Meta.debug] "shaped: {context.f}: {error.toMessageData}"
+      return none
 
 end CertiLean.Tactic.Certify.Shaped

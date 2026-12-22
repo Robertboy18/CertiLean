@@ -60,13 +60,14 @@ theorem Payload.Cascades.children_objects {closures bigs scalars arrays : Bool}
   · exact fun _ member => absurd member List.not_mem_nil
   · exact shape.2.2.2.2
 
-/-- **A step of the release reaches no new object, for every state and `ReleaseReady`
-worklist.** An object that the worklist after the step reaches in the state after it, the
+/-- **A step of the release reaches no new object, for every state and
+`ReleaseReadyExcept` worklist.** An object that the worklist after the step reaches in the state after it, the
 worklist before the step reaches in the state before it: a final step pushes the children of the
 freed object (`ReachesWith.child`), and the other steps drop the head and keep every payload. -/
-theorem ReachesWith.of_step {closures bigs scalars arrays : Bool} {state state' : State}
+theorem ReleaseReadyExcept.reaches_of_step {closures bigs scalars arrays : Bool}
+    {cells : List Address} {state state' : State}
     {worklist worklist' : List Value} {address : Address}
-    (ready : ReleaseReady state worklist closures bigs scalars arrays)
+    (ready : ReleaseReadyExcept cells state worklist closures bigs scalars arrays)
     (step : SynchronousReleaseStep worklist state worklist' state')
     (reaches : ReachesWith arrays state' worklist' address) :
     ReachesWith arrays state worklist address := by
@@ -76,7 +77,7 @@ theorem ReachesWith.of_step {closures bigs scalars arrays : Bool} {state state' 
   | tagged | uncounted | nonfinal => exact .root (List.mem_cons_of_mem _ member)
   | @final object children address' _ _ lookup final released =>
     rcases List.mem_append.1 member with child | later
-    · obtain ⟨found, foundLookup, counted⟩ := ready address' (.root List.mem_cons_self)
+    · obtain ⟨_, found, foundLookup, counted⟩ := ready address' (.root List.mem_cons_self)
       obtain rfl : object = found := Option.some.inj (lookup.symm.trans foundLookup)
       rcases counted with uncounted | stuck | ⟨_, single, cascades, _⟩
       · rw [uncounted] at final
@@ -86,14 +87,24 @@ theorem ReachesWith.of_step {closures bigs scalars arrays : Bool} {state state' 
       · exact ReachesWith.child (.root List.mem_cons_self) lookup single cascades released child
     · exact .root (List.mem_cons_of_mem _ later)
 
+/-- **A step of the release reaches no new object, for every state and `ReleaseReady`
+worklist.** It is `ReleaseReadyExcept.reaches_of_step` with no held-out cell. -/
+theorem ReachesWith.of_step {closures bigs scalars arrays : Bool} {state state' : State}
+    {worklist worklist' : List Value} {address : Address}
+    (ready : ReleaseReady state worklist closures bigs scalars arrays)
+    (step : SynchronousReleaseStep worklist state worklist' state')
+    (reaches : ReachesWith arrays state' worklist' address) :
+    ReachesWith arrays state worklist address :=
+  (ReleaseReadyExcept.nil_iff.mpr ready).reaches_of_step step reaches
+
 /-- **The recursive release cascade of a ready worklist runs to the end, framed, for every
-well-formed state, every `ReleaseReady` worklist of object values and every value of the flags.**
+well-formed state, every `ReleaseReadyExcept` worklist of object values and every value of the flags.**
 Every such worklist has a run of `SynchronousRelease` to the empty worklist, and its final heap
 agrees with the start heap at every address that the worklist does not reach. -/
-theorem ReleaseReady.exists_release {limits : RuntimeLimits}
+theorem ReleaseReadyExcept.exists_release {limits : RuntimeLimits} {cells : List Address}
     {closures bigs scalars arrays : Bool} :
     ∀ (bound : Nat) {state : State} {worklist : List Value}, state.liveCount ≤ bound →
-      state.WellFormed limits → ReleaseReady state worklist closures bigs scalars arrays →
+      state.WellFormed limits → ReleaseReadyExcept cells state worklist closures bigs scalars arrays →
       allObjectValues worklist →
       ∃ final, SynchronousRelease worklist state [] final ∧
         ∀ address, ¬ ReachesWith arrays state worklist address →
@@ -112,12 +123,12 @@ theorem ReleaseReady.exists_release {limits : RuntimeLimits}
           final.heap address = state.heap address := fun step => by
     obtain ⟨final, run, frame⟩ := inner live wellFormed ready.tail restObjects
     exact ⟨final, .tail step run, fun address unreached =>
-      frame address fun reaches => unreached (ReachesWith.of_step ready step reaches)⟩
+      frame address fun reaches => unreached (ready.reaches_of_step step reaches)⟩
   cases item with
   | scalar _ => exact absurd (objects _ List.mem_cons_self) id
   | tagged payload => exact skip (.tagged payload rest state)
   | heap address =>
-  obtain ⟨object, lookup, counted⟩ := ready address (.root List.mem_cons_self)
+  obtain ⟨_, object, lookup, counted⟩ := ready address (.root List.mem_cons_self)
   rcases counted with uncounted | stuck | ⟨references, single, cascades, covered⟩
   · exact skip (.uncounted lookup uncounted)
   · exact skip (.stuck lookup stuck)
@@ -135,7 +146,7 @@ theorem ReleaseReady.exists_release {limits : RuntimeLimits}
       restObjects
     refine ⟨final, .tail step run, fun target unreached => ?_⟩
     have other : target ≠ address := fun same => unreached (same ▸ .root List.mem_cons_self)
-    rw [frame target fun reaches => unreached (ReachesWith.of_step ready step reaches)]
+    rw [frame target fun reaches => unreached (ready.reaches_of_step step reaches)]
     simp [State.replaceObject, Heap.insert, other]
   | 1, single =>
     obtain ⟨children, released⟩ :
@@ -154,8 +165,21 @@ theorem ReleaseReady.exists_release {limits : RuntimeLimits}
       fun value member => (List.mem_append.1 member).elim (childObjects value) (restObjects value)
     refine ⟨last, .tail step run, fun target unreached => ?_⟩
     have other : target ≠ address := fun same => unreached (same ▸ .root List.mem_cons_self)
-    rw [frame target fun reaches => unreached (ReachesWith.of_step ready step reaches)]
+    rw [frame target fun reaches => unreached (ready.reaches_of_step step reaches)]
     simp [State.eraseObject, Heap.erase, other]
+
+/-- `ReleaseReadyExcept.exists_release` with no held-out cell: every `ReleaseReady` worklist of object
+values has a run of its release to the empty worklist, framed. -/
+theorem ReleaseReady.exists_release {limits : RuntimeLimits}
+    {closures bigs scalars arrays : Bool} :
+    ∀ (bound : Nat) {state : State} {worklist : List Value}, state.liveCount ≤ bound →
+      state.WellFormed limits → ReleaseReady state worklist closures bigs scalars arrays →
+      allObjectValues worklist →
+      ∃ final, SynchronousRelease worklist state [] final ∧
+        ∀ address, ¬ ReachesWith arrays state worklist address →
+          final.heap address = state.heap address :=
+  fun bound _ _ live wellFormed ready =>
+    ReleaseReadyExcept.exists_release bound live wellFormed (ReleaseReadyExcept.nil_iff.mpr ready)
 
 /-- **A `lean_dec` of a ready object has a source step, framed, for every well-formed state.** A
 nonpersistent single decrement without a known object count of an object whose worklist is

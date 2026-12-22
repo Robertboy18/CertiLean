@@ -62,28 +62,28 @@ publication chain has a missing imported helper, or when its publication order r
 other modules. When there are several imports, link just
 the helper requested by this proof. Keep the link only if the proof includes publication.
 Each step of the second decision runs under a limit of heartbeats (`--linked-heartbeats <n>`, in
-thousands, default 200000, 0 for no limit): a step that reaches it ends the second decision. The
-steps of the second decision of a publication, and the attempts of a decision within a step, share
-one allowance from its start: twice that limit, or less when less is left of the budget of
-heartbeats that the retries of publications of one module share (`--publication-budget <n>`, in
-thousands, default 6000000, 0 for no limit). A retry runs only while the module has spent less than
-the budget, or from a reserve of a third of the budget once it is spent, when the function reads
-fewer declarations of the module than every function whose retry failed (`Retries.allowance?`). A
-step of a retry starts only while it has spent less than its allowance, and it ends at the first
-check of heartbeats that finds the allowance spent. The allowance is therefore not a strict bound: a
-retry can go over it by the work of its last step up to that check, by the kernel's check of a
-declaration, which runs under its own limit (the option `maxHeartbeats`), and by up to two failed
-forms of a `kernel_eval` equation, each what was left of the allowance when the equation began plus
-its own work up to the check that stopped it, since the next form counts without them. The module
-goes over the budget and its reserve by at most what its last retry goes over its allowance and less
-than a thousand heartbeats of rounding; what an earlier retry spent over its own comes out of the
-rest. One retry in `Init.Data.List.Basic` spent 421,478 thousand against an allowance of 400,000.
-The standard error gets the heartbeats spent and the retries not run. The second verdict is kept
-only when it certifies (under `--timings`, the standard error gets `certify: <f> with the linked
-functions of other modules: <phase>: <reason>` when it rejects), and the JSON object of the function
-then lists the linked functions and constants in the field `linkedCallees` and its bridge comparison
-is `linked` (`BridgeComparison.linked`): its certificates are about the C file of the function with
-the bodies of the linked functions, which certify certifies as functions of that file,
+thousands, default 300000, 0 for no limit), which counts the kernel's checks of the step with the
+rest of its work: a check of certify's does not start once the limit is spent, has a sixth of what
+is left of it for its steps and at least 1,000 steps, as the kernel allocates three to five small
+objects a step, and is followed by a check of the limit. A step that reaches the limit ends the
+second decision. The steps of the second decision of a publication share one allowance from its
+start, with their kernel checks and the attempts that fail and are dropped (the forms that
+`kernel_eval` tries after a split that does not fit too): twice that limit (`retryLimit`), or
+less when less is left of the budget of heartbeats that the retries of publications of one module share
+(`--publication-budget <n>`, in thousands, default 9000000, 0 for no limit). A retry runs only while
+the module has spent less than the budget, or from a reserve of a third of the budget once it is
+spent, when the function reads fewer declarations of the module than every function whose retry
+failed (`Retries.allowance?`), and a retry that spends its allowance ends. The limit is checked
+where the elaboration checks it and after each check of certify's, and Lean's own realizations of
+constants are outside it, so a retry can spend more than its allowance, by no fixed bound
+(`publicationBudget`); a function whose retry did keeps its first verdict. The standard error gets
+the heartbeats spent, those of the kernel's checks included, of each retry (under `--timings`) and
+of the module, and the retries not run. The second verdict is kept only when it certifies (under
+`--timings`, the standard error gets `certify: <f> with the linked functions of other modules:
+<phase>: <reason>` when it rejects), and the JSON object of the function then lists the linked
+functions and constants in the field `linkedCallees` and its bridge comparison is `linked`
+(`BridgeComparison.linked`): its certificates are about the C file of the function with the bodies
+of the linked functions, which certify certifies as functions of that file,
 as it does the functions of the module that the function calls. No check compares those bodies with
 the C code that the modules of the callees compiled (an `.olean` stores no impure body), so such a
 certificate says nothing about the object code of those modules.
@@ -357,28 +357,44 @@ structure Arguments where
   those of other batches, so the default takes a batch to a few hundred declarations. -/
   groundBatch : Nat := 256
   /-- The limit of heartbeats, in thousands as the option `maxHeartbeats`, of each step of the
-  second decision of a function with the functions of other modules linked
-  (`--linked-heartbeats <n>`; 0 is no limit): a step ends that decision, and the function keeps its
-  first verdict, at the first check of heartbeats that finds the limit reached. Without a limit one
-  such decision took 1,074 s (`Std.ExtTreeSet.erase`) and was rejected. The steps of the retry of a
-  publication share twice the limit (`publicationBudget`), which the retry can go over as the
-  module documentation says. -/
-  linkedHeartbeats : Nat := 200000
+  second decision of a function with the functions of other modules linked (`--linked-heartbeats
+  <n>`; 0 is no limit): a step that reaches it ends that decision, and the function keeps its first
+  verdict. The kernel's checks of a step count toward the limit (`certified.checkHeartbeats`). The
+  kernel stops a check at its steps, not at its allocations: a check of certify's
+  (`EndToEnd.withOwnHeartbeats`) does not start once the limit is spent, has what is left of it over
+  `EndToEnd.kernelHeartbeatsPerStep` for its steps, at least 1,000 (`EndToEnd.kernelStepLimit`), and
+  is followed by a check of the limit; a check that Lean makes itself has for its steps what was
+  left when the step started, except in a realization of a constant (`realizeConst`), which Lean
+  checks with no limit and does not count. So there is no fixed bound on what a step spends over the
+  limit. An optional attempt of a decision has a share of what is left, at least one heartbeat
+  (`boundedHeartbeats`), and in a step of a retry that is not a publication's, a form that a
+  decision tries after a failed one has the limit without the heartbeats of the failed one
+  (`skipHeartbeats`). Without a limit one such decision took 1,074 s (`Std.ExtTreeSet.erase`) and
+  was rejected. The steps of the retry of a publication share twice the limit
+  (`retryLimit`, `publicationBudget`).
+  -/
+  linkedHeartbeats : Nat := 300000
   /-- The heartbeats, in thousands, that the linked retries of the publications of certified
   functions share in one module (`--publication-budget <n>`; 0 is no limit). A retry runs only while
   the module has spent less, or, for a function that reads fewer declarations of the module than
   every one whose retry failed, from a reserve of a third of the budget (`Retries.allowance?`), and
-  all its steps share an allowance of at most what is left (`Context.start`); a retry that is not
-  run or that a limit stops leaves the function its first verdict. The allowance is checked where
-  Lean checks heartbeats, so a retry can go over it by the work of its last step up to such a check,
-  by the kernel's check of a declaration (under the option `maxHeartbeats` alone) and by up to two
-  failed forms of a `kernel_eval` equation, each what was left when the equation began plus its own
-  work up to the check that stopped it; the module goes over the budget and its reserve by at most
-  what its last retry goes over its allowance and less than a thousand heartbeats of rounding. One
-  retry over a push tree of 27 cells took about 350,000 (172 s); at that rate the default is about
-  3,000 s of one core and its reserve about 1,000 s more, an estimate and not a bound on time, plus
-  that overrun. -/
-  publicationBudget : Nat := 6000000
+  all its steps share one allowance from its start, at most `retryLimit` of `linkedHeartbeats` and at most
+  what is left (`Context.start`, `certified.sharedHeartbeats`): the kernel's checks count toward it,
+  those of the attempts that fail and are dropped included (and the forms that `kernel_eval` tries
+  after a split that does not fit), each check of certify's has a share of what is left of it for
+  its steps and is followed by a check of it, as for `linkedHeartbeats`, and an optional attempt has
+  a share of what is left (`boundedHeartbeats`). The limit is checked where the elaboration checks
+  it and after each check, so a retry can pass its allowance by the work after its last check, by a
+  check that allocates more than `EndToEnd.kernelHeartbeatsPerStep` a step or has its 1,000 steps
+  when less is left, and by a check that Lean makes itself. No fixed bound holds for any of them,
+  and Lean's realizations of constants are not counted (`linkedHeartbeats`). A retry that is not
+  run or that spends its allowance or more keeps the function's first verdict.
+  The module counts all the heartbeats of a retry, its checks included (`allHeartbeats`), so by this
+  count it passes this budget and its reserve by at most what its last retry spent over its
+  allowance. One retry over a push tree of 27 cells took about 350,000 (172 s). At that rate the
+  default is about 4,400 s of one core and its reserve about 1,500 s more, which is an estimate, not
+  a bound on time. -/
+  publicationBudget : Nat := 9000000
 
 /-- Read the command line. -/
 def parseArguments : List String → Arguments → Option Arguments
@@ -720,9 +736,10 @@ where
       return (state.1, state.2.1, state.2.2.push info)
 
 /--
-Add `infos` (`missingDependencies`) to the environment, each checked by the kernel, each inductive
-type with the layouts of its constructors in the environment `compiled` (`withCtorLayouts`), that
-of certify's compilation of the module (`ControlledCompilation.env`). The kernel adds none:
+Add `infos` (`missingDependencies`) to the environment, each checked by the kernel (`addDeclSync`:
+under a limit the check counts toward it and stays within it), each inductive type with the layouts
+of its constructors in the environment `compiled` (`withCtorLayouts`), that of certify's
+compilation of the module (`ControlledCompilation.env`). The kernel adds none:
 Lean's compiler computes the layouts of a type when it compiles the type
 (`Lean.Compiler.LCNF.compileInductives`), which the copy does not do, and reads them from its cache
 (`Lean.Compiler.LCNF.getCtorLayout`, for the shaped route `Shaped.ctorLayouts?`).
@@ -731,14 +748,14 @@ def addDependencies (moduleEnv compiled : Environment) (infos : Array ConstantIn
     CoreM Unit := do
   for info in infos do
     match info with
-    | .defnInfo value => addDecl (.defnDecl value)
-    | .thmInfo value => addDecl (.thmDecl value)
-    | .opaqueInfo value => addDecl (.opaqueDecl value)
+    | .defnInfo value => addDeclSync (.defnDecl value)
+    | .thmInfo value => addDeclSync (.thmDecl value)
+    | .opaqueInfo value => addDeclSync (.opaqueDecl value)
     | .inductInfo value =>
       let ctors ← value.ctors.mapM fun c => do
         let some ctor := moduleEnv.find? c | throwError "{c} is not a constructor"
         return { name := c, type := ctor.type : Constructor }
-      addDecl (.inductDecl value.levelParams value.numParams
+      addDeclSync (.inductDecl value.levelParams value.numParams
         [{ name := value.name, type := value.type, ctors }] false)
       modifyEnv (withCtorLayouts compiled · value)
     | _ => throwError "{info.name} is not added"
@@ -887,7 +904,7 @@ def attachCtorIdx (source : Environment) (spec code : Name) : CoreM Bool := do
     unless infos.isEmpty do throwError "{code} requires uncopied declaration {infos[0]!.name}"
   if let some previous := Compiler.getImplementedBy? env spec then
     unless previous == code do throwError "{spec} already selects {previous}, not {code}"
-  unless present do addDecl (.defnDecl value)
+  unless present do addDeclSync (.defnDecl value)
   if (Compiler.getImplementedBy? env spec).isNone then setImplementedBy spec code
   match matchingCodeName source (← getEnv) spec with
   | .error reason => throwError "{reason}"
@@ -1412,9 +1429,7 @@ the running kernel so all other errors (including invalid declarations) still pr
 private def decisionLimit? (error : IO.Error) : IO (Option String) := do
   if let some message := runtimeException? error then return some message
   let .userError text := error | return none
-  for limit in [Kernel.Exception.deepRecursion, .deterministicTimeout] do
-    if text == (← (limit.toMessageData {}).toString) then return some text
-  return none
+  return if (← kernelLimitMessages).contains text then some text else none
 
 /-- The verdict of `name` with the last passes (`certifyRecordedWithMembers`) after its whole old
 verdict: `old seen`, the decision of `name` at `.old seen` with every fallback of the caller after
@@ -1630,13 +1645,14 @@ def run (arguments : Arguments) : IO UInt32 := do
         | .rejected _ => none
       -- The linked constants and their closed terms count toward the recording; a publication
       -- retry keeps the chains of the closed terms that its proof runs, and its larger
-      -- evaluation gets twice the heartbeats, which all its steps share (`Context.start`).
+      -- evaluation gets `retryLimit` heartbeats, which all its steps share (`Context.start`).
+      let step := 1000 * arguments.linkedHeartbeats
       let (limit, heartbeats) := match verdict with
         | .certified _ => (Once.maxLinkedDeclarations,
-            if arguments.publicationBudget == 0 then 2 * arguments.linkedHeartbeats
-            else if arguments.linkedHeartbeats == 0 then left
-            else min (2 * arguments.linkedHeartbeats) left)
-        | .rejected _ => (Once.maxDeclarations, arguments.linkedHeartbeats)
+            if arguments.publicationBudget == 0 then retryLimit step
+            else if step == 0 then left
+            else min (retryLimit step) left)
+        | .rejected _ => (Once.maxDeclarations, step)
       let acceptLink (c : Certified) := match verdict with
         | .rejected _ => true
         | .certified _ => c.refines == ns ++ `refines_published_static ||
@@ -1652,8 +1668,9 @@ def run (arguments : Arguments) : IO UInt32 := do
             if let some helper := helper? then
               IO.eprintln s!"certify: {name} retrying publication with {helper}"
           let retryStarted ← IO.getNumHeartbeats
+          let retryAll ← allHeartbeats
           let retry : Context := { context with
-            maxHeartbeats := heartbeats * 1000
+            maxHeartbeats := heartbeats
             start := if publication then some retryStarted else none }
           let second ← try
               some <$> decideFunction retry moduleEnv
@@ -1663,7 +1680,17 @@ def run (arguments : Arguments) : IO UInt32 := do
               let some reason ← decisionLimit? error | throw error
               if arguments.timings then IO.eprintln s!"certify: {name} linked retry reached a limit: {reason}"
               pure none
-          let used := (← IO.getNumHeartbeats) - retryStarted
+          -- The limit is checked where the elaboration checks it and after each kernel check, so a
+          -- retry can pass its allowance by the work after its last check: the result of a
+          -- publication's retry that spent its allowance or more is dropped, as one stopped there.
+          let used := (← allHeartbeats) - retryAll
+          let over := publication && heartbeats != 0 && used ≥ heartbeats
+          if publication then
+            if arguments.timings then
+              IO.eprintln s!"certify: {name} linked retry spent {used / 1000} of its \
+                {heartbeats / 1000} thousand heartbeats{if over && second.isSome then
+                  ", over: its result is dropped" else ""}"
+          let second := if over then none else second
           let accepted := second.filter fun (result, _) => match result with
             | .certified c => acceptLink c
             | .rejected _ => false
@@ -1835,7 +1862,11 @@ def run (arguments : Arguments) : IO UInt32 := do
       | .rejected _ => pure none
       | .certified _ =>
         let some env := certifying | throw <| IO.userError s!"{name}: no certifying environment"
-        let (rows, _) ← context.run env <| roles.eraseDups.toArray.mapM fun (role, thm) =>
+        -- The claim with releases of owned objects of any kind (`ReleasedRoute.beside`), which is
+        -- beside the principal claim when the other claims of its route hold too.
+        let released := ns ++ `released
+        let listed := if added.contains released then roles ++ [("released", released)] else roles
+        let (rows, _) ← context.run env <| listed.eraseDups.toArray.mapM fun (role, thm) =>
           liftM (Statement.observe role thm)
         pure (some rows)
     else pure none

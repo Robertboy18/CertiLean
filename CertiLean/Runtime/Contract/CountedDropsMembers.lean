@@ -35,7 +35,8 @@ relation too (`TableCallsRefineAt`).
 at the locals that the body drops or passes to a call of the module (`countedBigArguments`), on the
 states below the heap frontier with big numbers at those locals, and
 `SelfTailCallee.countedDropsMembersCallRefinesAtCalls` the same over a table `calls`, and
-`SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls` the same with the `Array` table.
+`SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls` the same with the `Array` table, from
+any precondition of the drops (`DropsPre`).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -85,7 +86,8 @@ parameter per non-void parameter, `GeneratedCallee.parameters_length`), a call o
 module is `refined`, a call of the `Array` table or of the `Nat` table is `tables`, the exact
 quotients and the reads of a byte array are not called (`TableCallsRefineAt.of_closedCall`: `calls`
 is within the primitives with both tables, whose names are no names of an exact quotient or of a
-read), the checked drops are drops of big numbers (`CountedDropReady.of_mpz`), and a self tail call
+read), every dropped local is `CountedDropFrees` at the invariant of its member (`decs`; big numbers
+are by `CountedDropFrees.of_mpz`), and a self tail call
 restarts by `restartAt_of_callsPre` from the runs at `_start` of the induction. `Q g` under `R` is
 `ClightCallRunAt.of_locatedRecursiveOn_warm` at the same body, and a top call in the model of the
 closed calls over `calls` is a closed call over `calls` in the model of the primitives
@@ -100,12 +102,8 @@ theorem SelfTailCallee.countedMembersArrayCallRefinesAtCalls
     (checkedProgramInput : program.input = certified.program)
     (baseContext_eq : ∀ g ∈ fs, g.callee.baseContext = resolved.context runtimeBoundary)
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (keeps : DropsKeeps projectionIds good) {ghost : MpzGhost}
-    (ties :
-      ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
-        {memory : Memory.State},
-        good allocation state memory → ghost.headed.Ties allocation state.heap memory)
-    (jumps : KeepsJump good)
+    (keeps : DropsKeeps projectionIds good)
+    (jumps : KeepsJumpUp good)
     {functions : SelfTailCallee program runtime → Name → Option Clight.Function}
     {drops : SelfTailCallee program runtime → Bool}
     (bodyReady :
@@ -130,9 +128,11 @@ theorem SelfTailCallee.countedMembersArrayCallRefinesAtCalls
       ∀ g ∈ fs, ∀ arguments state finalState result,
         ¬ calls g.callee.declaration.name arguments state finalState result)
     {invariant : SelfTailCallee program runtime → CertiLean.Runtime.State → Prop}
-    (dropsBig :
-      ∀ g ∈ fs, ∀ {source : CertiLean.Runtime.State}, invariant g source →
-        source.DropsBig (countedDecIds g.callee.code))
+    {bigs closures scalars : Bool}
+    (decs :
+      ∀ g ∈ fs, ∀ objectId ∈ countedDecIds g.callee.code,
+        CountedDropFrees projectionIds good (some (invariant g)) objectId bigs
+          (closures := closures) (scalars := scalars))
     (incKeeps :
       ∀ g ∈ fs, ∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
         {count : Nat} {check : Bool}, invariant g source →
@@ -148,11 +148,6 @@ theorem SelfTailCallee.countedMembersArrayCallRefinesAtCalls
       ∀ g ∈ fs, ∀ {source later : CertiLean.Runtime.State}
         {sourceObject sourceValue : CertiLean.Runtime.Value} {index : Nat}, invariant g source →
           CertiLean.Runtime.USizeSet sourceObject index sourceValue source later →
-            invariant g later)
-    (decKeeps :
-      ∀ g ∈ fs, ∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
-        {check : Bool}, invariant g source →
-          CertiLean.Runtime.ReferenceDecrement value 1 check false none source later →
             invariant g later)
     (lets :
       ∀ R : Source.CallRel
@@ -229,7 +224,12 @@ theorem SelfTailCallee.countedMembersArrayCallRefinesAtCalls
             invariant g entryState)
     (mapped :
       ∀ g ∈ fs, ∀ h ∈ fs, ∀ function, functions g h.callee.declaration.name = some function →
-        function = h.callee.lowered.function) :
+        function = h.callee.lowered.function)
+    (scalarHeaders :
+      scalars = true → ∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
+        {memory : Memory.State}, good allocation source memory →
+          PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory := by
+      nofun) :
     ∀ g ∈ fs, ∀ (arguments : List CertiLean.Runtime.Value)
       (state entryState : CertiLean.Runtime.State) (result : CertiLean.Runtime.Value)
       (bodyState : CertiLean.Runtime.State),
@@ -254,7 +254,7 @@ theorem SelfTailCallee.countedMembersArrayCallRefinesAtCalls
     startRunsAt_of_members fs unique
       (base := calls)
       (signature := ⟨fun _ _ => none, fun _ => none⟩) primitiveCalls
-      (KeepsJump.up (KeepsJump.withCounts jumps 0))
+      (KeepsJumpUp.and (KeepsJump.up (CountsReady.keepsJump 0)) jumps)
       (frameType := fun g => g.callee.declaration.type)
       (pre := pre) (invariant := invariant)
       (Q := fun g arguments state finalState result =>
@@ -371,17 +371,14 @@ theorem SelfTailCallee.countedMembersArrayCallRefinesAtCalls
         (lets R closedR g member)
         (fun declaration declarationMember name arguments value_eq _ _ holds evaluated =>
           callsPre g member declaration declarationMember name arguments value_eq holds evaluated)
-        (fun _ _ declarationMember =>
-          CountedDropReady.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
-            fun holds read lookup => (dropsBig g member holds declarationMember read).2 lookup,
-            fun holds _ decrement => decKeeps g member holds decrement⟩)
+        (fun _ => decs g member)
         g.callee.returnTypesReady
         (StaticValues.placed_nil _ (fun _ => .erased) _ _ _) (fun _ static => nomatch static)
         (value := fun _ => .erased) (fun _ cell => nomatch cell) (fun cell => nomatch cell)
         (fun _ cell => nomatch cell) (by intros; trivial) (by intros; trivial)
         (by intros; trivial)
         (fun _ _ argumentArray resultId jump =>
-          g.restartAt_of_callsPre (KeepsJump.up (KeepsJump.withCounts jumps 0))
+          g.restartAt_of_callsPre (KeepsJumpUp.and (KeepsJump.up (CountsReady.keepsJump 0)) jumps)
             (premises := [WithCounts 0 good] ++ invariantPremises (some (invariant g)))
             (primitives := primitives.withPartialApply
               (GlobalInfo.ofDecls (fs.map (·.callee.declaration))))
@@ -399,6 +396,7 @@ theorem SelfTailCallee.countedMembersArrayCallRefinesAtCalls
             (fun _ _ _ _ held evaluated => by
               have holds := held _ (List.mem_cons_of_mem _ List.mem_cons_self)
               exact jump holds evaluated))
+        scalarHeaders
     refine ⟨located, fun arguments state entryState result bodyState callPre bound execution
       typedArguments => ?_⟩
     have boundHeap := (CertiLean.Runtime.State.heap_next_of_bindParams bound).1
@@ -624,11 +622,16 @@ theorem SelfTailCallee.countedMembersCallRefinesAtCalls (fs : List (SelfTailCall
         (GeneratedValueType · g.callee.declaration.type)
         (nonvoidEntries g.callee.declaration.params.toList arguments) state
         (Source.Model.leave state bodyState) result :=
-  countedMembersArrayCallRefinesAtCalls fs unique checkedProgramInput baseContext_eq keeps ties
-    jumps bodyReady line
+  countedMembersArrayCallRefinesAtCalls fs unique checkedProgramInput baseContext_eq keeps
+    (KeepsJump.up jumps) bodyReady line
     (fun _ _ _ _ _ call =>
       Or.elim (within _ _ _ _ _ call) (fun prim => Or.inl (Or.inl prim)) Or.inr)
-    primitiveCalls dropsBig incKeeps scalarKeeps usizeKeeps decKeeps lets refined
+    primitiveCalls
+    (fun g member _ declarationMember =>
+      CountedDropFrees.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
+        fun holds read lookup => (dropsBig g member holds declarationMember read).2 lookup,
+        fun holds _ decrement => decKeeps g member holds decrement⟩)
+    incKeeps scalarKeeps usizeKeeps lets refined
     (fun R closedR g member =>
       ⟨TableCallsRefineAt.of_closedCall (T := Source.Model.ArrayOp.table) (calls := calls)
         (fun op _ _ _ _ call =>
@@ -792,22 +795,21 @@ theorem SelfTailCallee.countedMembersCallRefinesAt (fs : List (SelfTailCallee pr
 
 /--
 **The counted claim of a module of self tail bodies with checked drops over a table of calls with
-the `Array` table, from big arguments.** At the premises of
+the `Array` table, from a precondition of the drops.** At the premises of
 `SelfTailCallee.countedDropsMembersCallRefinesAt` with the closed calls of the module over a table
 `calls` within the primitives with the `Array` and the `Nat` tables (`within`) that keeps the big
 numbers (`callsKeep`) and calls no member's name (`primitiveCalls`), and the premises `tables` and
 `rows` of `SelfTailCallee.countedMembersArrayCallRefinesAtCalls`: every terminating run of the body
 of a member `g` in the model of the closed calls of the module over `calls`, from typed arguments
-that are big numbers at the locals that the body drops or passes to a call of the module
-(`countedBigArguments`), is a `ClightCallRunAt` of its generated function under `WithCounts 0 good`
+of a precondition `pre` of the drops at the locals `ids` (`dropsPre`, `DropsPre`), is a `ClightCallRunAt` of its generated function under `WithCounts 0 good`
 from the entries of the arguments at the parameters that are not void (`nonvoidEntries`).
 
 It is `SelfTailCallee.countedMembersArrayCallRefinesAtCalls` at the precondition
-`countedBigArguments` of the module and, at each member `g`, the invariant `State.HeapBelowNext ∧
-State.DropsBig (countedDecIds g.callee.code ++ countedCallIds …)`, which the count steps keep
+`pre` and, at each member `g`, the invariant `State.HeapBelowNext ∧
+State.DropsBig (countedDecIds g.callee.code ++ ids g.callee.code)`, which the count steps keep
 (`State.KeepsBigBelow.dropsBig`), the `let`s keep (`State.DropsBig.letPreserves_bigLet` over
 `Primitives.KeepsBig.closedCall` at `calls`), which gives the precondition of the calls
-(`countedBigArguments_of_dropsBig`) and which holds at the entry
+(`DropsPre.calls`) and which holds at the entry
 (`State.DropsBig.of_enter_bindParams`). It holds for every program, every module of such members and
 every table `calls` within the primitives with both tables that keeps the big numbers.
 -/
@@ -837,6 +839,9 @@ theorem SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls
     (line :
       ∀ g ∈ fs,
         ContractLine.checkCountedWith (drops g) (excluded g) (checked g) g.callee.code = true)
+    {ids : Code .impure → List FVarId}
+    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    (dropsPre : DropsPre (fs.map (·.callee.declaration)) ids pre)
     (primitivesKeep : primitives.KeepsBig)
     {calls : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
@@ -865,8 +870,7 @@ theorem SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls
             CertiLean.Runtime.BigLet
               { primitives.withPartialApply (GlobalInfo.ofDecls (fs.map (·.callee.declaration))) with
                 call := R }
-              (countedDecIds g.callee.code ++
-                countedCallIds (fs.map (·.callee.declaration)) g.callee.code)
+              (countedDecIds g.callee.code ++ ids g.callee.code)
               declaration)
     (refined :
       ∀ R : Source.CallRel
@@ -879,7 +883,7 @@ theorem SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls
             (fs.map (·.callee.declaration))
             calls Source.Model.enter Source.Model.leave name arguments state finalState result) →
           ∀ g ∈ fs,
-            CallsRefineOn (countedBigArguments (fs.map (·.callee.declaration))) (WithCounts 0 good)
+            CallsRefineOn pre (WithCounts 0 good)
               program runtime projectionIds (fs.map (·.callee.declaration)) (functions g)
               (fun name arguments state finalState result =>
                 R name arguments state finalState result ∧
@@ -918,8 +922,7 @@ theorem SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls
       (state entryState : CertiLean.Runtime.State) (result : CertiLean.Runtime.Value)
       (bodyState : CertiLean.Runtime.State),
       ParametersTyped g.callee.declaration.params.toList arguments →
-      countedBigArguments (fs.map (·.callee.declaration)) g.callee.declaration.name arguments
-        state →
+      pre g.callee.declaration.name arguments state →
       bindParams
           (CertiLean.Runtime.model
             (CertiLean.Runtime.Primitives.closeCalls (fs.map (·.callee.declaration))
@@ -948,26 +951,28 @@ theorem SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls
     primitivesKeep.withPartialApply
       (GlobalInfo.ofDecls (fs.map fun g : SelfTailCallee program runtime => g.callee.declaration))
   exact countedMembersArrayCallRefinesAtCalls fs unique checkedProgramInput baseContext_eq keeps
-    ties jumps bodyReady line within primitiveCalls
+    (KeepsJump.up jumps) bodyReady line within primitiveCalls
     (invariant := fun g source => source.HeapBelowNext ∧
-      source.DropsBig (countedDecIds g.callee.code ++
-        countedCallIds (fs.map fun h : SelfTailCallee program runtime => h.callee.declaration)
-          g.callee.code))
-    (fun _ _ => fun holds _ member => holds.2 (List.mem_append_left _ member))
+      source.DropsBig (countedDecIds g.callee.code ++ ids g.callee.code))
+    (fun _ _ _ declarationMember =>
+      CountedDropFrees.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
+        fun holds read lookup =>
+          (holds.2 (List.mem_append_left _ declarationMember) read).2 lookup,
+        fun holds _ decrement => decrement.keepsBigBelow.dropsBig holds⟩)
     (fun _ _ => fun holds step => step.keepsBigBelow.dropsBig holds)
     (fun _ _ => fun holds set => set.keepsBigBelow.dropsBig holds)
     (fun _ _ => fun holds set => set.keepsBigBelow.dropsBig holds)
-    (fun _ _ => fun holds decrement => decrement.keepsBigBelow.dropsBig holds)
     (fun R closedR g member declaration declarationMember =>
       CertiLean.Runtime.State.DropsBig.letPreserves_bigLet
         (keepsBase.closedCall callsKeep free closedR)
         (bigLets R closedR g member declaration declarationMember))
     refined tables rows
-    (fun _ _ _ member _ _ value_eq _ _ _ holds evaluated =>
-      countedBigArguments_of_dropsBig member value_eq holds.2 evaluated)
-    (fun g member _ _ _ _ below big bound =>
+    (fun g gMember _ member _ _ value_eq _ _ _ holds evaluated =>
+      dropsPre.calls _ (List.mem_map_of_mem gMember) _ g.callee.value _ member _ _ value_eq holds.2
+        evaluated)
+    (fun g member _ _ _ _ below held bound =>
       CertiLean.Runtime.State.DropsBig.of_enter_bindParams bound below
-        (big _ (List.mem_map_of_mem member) rfl _ g.callee.value))
+        (dropsPre.big _ (List.mem_map_of_mem member) _ g.callee.value held))
     mapped
 
 /--
@@ -1108,7 +1113,7 @@ theorem SelfTailCallee.countedDropsMembersCallRefinesAtCalls
         (nonvoidEntries g.callee.declaration.params.toList arguments) state
         (Source.Model.leave state bodyState) result :=
   countedDropsMembersArrayCallRefinesAtCalls fs unique checkedProgramInput baseContext_eq keeps ties
-    jumps bodyReady line primitivesKeep
+    jumps bodyReady line (countedBigArguments_dropsPre _) primitivesKeep
     (fun _ _ _ _ _ call =>
       Or.elim (within _ _ _ _ _ call) (fun prim => Or.inl (Or.inl prim)) Or.inr)
     primitiveCalls callsKeep bigLets refined

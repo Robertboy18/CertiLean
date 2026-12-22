@@ -1451,7 +1451,7 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
   -- under the default limit the derivation of goal 4 (`Bool.eq_false_or_eq_true`, toolchain list)
   -- stops with 'maximum recursion depth has been reached'.
   let computesAttempt : TermElabM (Except String (Expr × KernelCost)) := do
-    tryCatchRuntimeEx (withOptions (maxRecDepth.set · recordingRecDepth) do
+    attemptOr (withOptions (maxRecDepth.set · recordingRecDepth) do
       let (proof, w) ← match shape? with
         | some shape => rootComputes walk runtime shape function functionE arguments
         | none => plainComputes walk runtime function functionE arguments
@@ -1470,7 +1470,7 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
   mark ← Mark.now
   let totalName := ns ++ `total
   let totalAttempt : TermElabM (Except String KernelCost) := do
-    tryCatchRuntimeEx (withOptions (maxRecDepth.set · recordingRecDepth) do
+    attemptOr (withOptions (maxRecDepth.set · recordingRecDepth) do
       let definitions := Calls.dispatcherDefinitions evaluation
       let functions := closureFunctions definitions identifier (shape?.map (·.code))
       let bignums ← closureBignums definitions functions

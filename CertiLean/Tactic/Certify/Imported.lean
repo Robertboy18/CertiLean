@@ -208,9 +208,7 @@ private def linkImports (root : Name) (limit : Nat) (source : Environment)
   let .fap cell _ := d.value | return ← fallback
   unless readsStored cell body do return ← fallback
   let .ok ev := evaluate Config.lp64 recording | return ← fallback
-  let some idx := ev.definitions.findIdx? (·.declaration.name == root) | return ← fallback
-  let some body := WarmModule.codeAt ev idx | return ← fallback
-  let some name := (Once.publicationPath? ev body).bind Once.missingHelper? | return ← fallback
+  let some name := Once.missingPublicationHelper? ev root none | return ← fallback
   let .ok linked ← Decide.linkCallee name (some source) true | return ← fallback
   return #[linked]
 

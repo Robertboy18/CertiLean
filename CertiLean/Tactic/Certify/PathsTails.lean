@@ -632,8 +632,7 @@ otherwise. -/
 def tails? (hooks : Module.Hooks) (context : Context) (run : Bool) :
     TermElabM (Option Outcome) := do
   unless run do return none
-  let env ← getEnv
-  try some <$> certifyTails hooks context
-  catch _ => setEnv env; pure none
+  attemptOr (limits := false) (some <$> certifyTails hooks context)
+    fun _ => pure none
 
 end CertiLean.Tactic.Certify.Counted

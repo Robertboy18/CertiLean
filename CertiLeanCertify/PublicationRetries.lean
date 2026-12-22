@@ -36,18 +36,25 @@ structure Retries where
   failed? : Option Nat := none
   deriving Repr, BEq, DecidableEq
 
+/-- The most heartbeats that the linked retry of one publication gets when a step of the linked
+retry of a rejected function gets `step`: twice as many. Its evaluation is larger, all its steps
+share the limit, and the kernel's checks count toward it. For a chain of 27 cells they are five
+sixths of 314,000 thousand. A check gets a sixth of what is left for its steps, so under a limit of
+400,000 thousand the last check of that chain stops, although the whole chain costs less. -/
+def retryLimit (step : Nat) : Nat := 2 * step
+
 namespace Retries
 
-/-- The heartbeats, in thousands, left for the retry of a function that reads `size` declarations,
-under a finite budget of `budget` thousand: what is left of the budget, or, once that is spent and
-when `size` is less than that of every failed retry, what is left of the budget and its reserve, a
-third of it. What was spent is rounded down to a thousand. `none` when the retry does not run. -/
+/-- The heartbeats left for the retry of a function that reads `size` declarations, under a finite
+budget of `budget` thousand: what is left of the budget, or, once that is spent and when `size` is
+less than that of every failed retry, what is left of the budget and its reserve, a third of it.
+`none` when the retry does not run. -/
 def allowance? (retries : Retries) (budget size : Nat) : Option Nat :=
-  let spent := retries.spent / 1000
-  let limit := if spent < budget then budget
+  let budget := 1000 * budget
+  let limit := if retries.spent < budget then budget
     else if retries.failed?.all (size < ·) then budget + budget / 3
     else 0
-  if spent < limit then some (limit - spent) else none
+  if retries.spent < limit then some (limit - retries.spent) else none
 
 /-- `retries` after one more, of a function that reads `size` declarations, which spent
 `heartbeats` and published the function or not. -/

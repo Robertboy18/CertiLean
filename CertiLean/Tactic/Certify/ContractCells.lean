@@ -105,7 +105,8 @@ def doc (ns f refinesName cellsName : Name) (atClaim : Bool) : String :=
 of the heartbeats left, `scale` times over for an attempt that certifies `scale - 1` initializers of
 its own, and at most three quarters of them, so that the decision that runs it keeps a quarter for
 its own steps; with all of the heartbeats left when `whole`: its result, or `none` with the
-environment of before when it throws anything but an interrupt (a closed term with no meaning, an
+environment and the messages of before (an error that an elaboration within it logged instead of
+throwing does not stay) when it throws anything but an interrupt (a closed term with no meaning, an
 initializer that the call route rejects, a rejection by the kernel, the end of its heartbeats), or
 when fewer than two heartbeats are left. A reading of the form of a claim (`onceArguments?`,
 `reachedArguments?`, `NestedCells.nestedClosure?`) runs as an attempt of its own with `whole`, as it
@@ -114,22 +115,14 @@ computed from the heartbeats left after the reading: a reading that fits in the 
 never cut short, and one that does not adds nothing and throws nothing but an interrupt. -/
 def bounded {α : Type} (f : Name) (attempt : TermElabM α) (scale : Nat := 1)
     (whole : Bool := false) : TermElabM (Option α) := do
-  let env ← getEnv
   let now ← IO.getNumHeartbeats
   let ctx ← readThe Core.Context
   let used := now - ctx.initHeartbeats
   -- Zero disables the limit in Lean. Skip optional work if halving would round to zero.
   if ctx.maxHeartbeats != 0 && ctx.maxHeartbeats - used < 2 then return none
-  let halved (ctx : Core.Context) : Core.Context :=
-    if ctx.maxHeartbeats == 0 then ctx
-    else
-      let rest := ctx.maxHeartbeats - used
-      { ctx with
-        initHeartbeats := now
-        maxHeartbeats := if whole then rest else min (scale * (rest / 2)) (rest - rest / 4) }
-  tryCatchRuntimeEx (some <$> withTheReader Core.Context halved attempt) fun e => do
-    setEnv env
-    if e.isInterrupt then throw e
+  let halved := boundedHeartbeats now fun rest =>
+    if whole then rest else min (scale * (rest / 2)) (rest - rest / 4)
+  attemptOr (some <$> withTheReader Core.Context halved attempt) fun e => do
     trace[CertiLean.kernel] "no closed cells claim of {f}: {e.toMessageData}"
     pure none
 

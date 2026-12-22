@@ -27,7 +27,7 @@ private theorem ArrayBlock.afterCountStore {memory marked : Memory.State} {block
     (store : memory.store .int32 block 0 (.int 0) = some marked)
     (nonexclusive : after ≠ .singleThreaded 1) :
     ArrayBlock marked block after size capacity values := by
-  refine array.count ?_ ?_ (fun h => (nonexclusive h).elim)
+  refine array.count ?_ ?_ False.elim (fun h => (nonexclusive h).elim)
   · intro chunk offset ge
     exact Memory.State.load_store_other_same_block store (by simp [Memory.chunkSize]; omega)
   · intro chunk offset
@@ -59,7 +59,7 @@ theorem clearFreshArray {memory finalMemory : Memory.State} {capacity : Nat}
   rw [allocated] at allocEq
   cases allocEq
   have array : ArrayBlock finalMemory memory.nextBlock (.singleThreaded 1) 0 capacity [] :=
-    ⟨fields, rfl, fun _ h => by simp at h, writable, fun _ => count⟩
+    ⟨fields, rfl, fun _ h => by simp at h, fun _ => writable, fun _ => count⟩
   obtain ⟨marked, store, zero, kept⟩ := array.clearCount (arrayAllocationMemory_countWritable allocated)
   exact ⟨marked, store, kept, fun _ => .tail (.persistent zero) (.refl _ _)⟩
 

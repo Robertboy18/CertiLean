@@ -979,8 +979,14 @@ run_cmd withoutModifyingEnv do
   unless claimPremises env natClaim == some #[] && claimScope env natClaim ==
       natArithScope ++ ", at the MPZ ghost tied to the entry world and heap" do
     throwError "incorrect Nat arithmetic module claim"
-  unless claimArray env arrayClaim && claimPremises env arrayClaim == some gatedArrayPremises &&
-      claimScope env arrayClaim == headerGatedArrayScope do
+  unless claimArray env arrayClaim &&
+      claimReport env arrayClaim == (some gatedArrayPremises, headerGatedArrayScope) do
     throwError "incorrect array module caller ties, domains or header runtime"
+  -- The claim under the stated assumption is beside that one, and is the one that is reported.
+  let assumedClaim := arrayClaim.appendAfter "_assumed"
+  unless claimTheorem env arrayClaim == assumedClaim && claimPremises env arrayClaim == some #[] &&
+      claimScope env arrayClaim == "generated-main data runtime" ++ argumentsArrayScope &&
+      claimAssumptions env [assumedClaim] == #[``CertiLean.EndToEnd.ArgumentObjectsRepresented] do
+    throwError "incorrect array module claim under the assumption"
 
 end CertiLeanTest.Certify.ClaimReport

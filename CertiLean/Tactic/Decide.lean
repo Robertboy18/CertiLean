@@ -124,8 +124,9 @@ and after a rejection, `unlinkCallees` removes the linked declarations, so that 
 The proof of the kernel route uses `root.certified.total`, `root.observed` and `root = decide p` by
 `rfl`; that of the run route uses `g.certified.total` and `g.certified.run`. So its axioms are those
 of the two theorems (`propext`, `Classical.choice` and `Quot.sound`, which `certify`
-audits). Nothing is trusted beyond the kernel. There is no native mode, and no axiom for an
-observed run (the premise `hrun` of `Source.Claim.TotalCorrect.of_run_true`) is used.
+audits). Nothing is trusted beyond the kernel, and no axiom for an observed run (the premise
+`hrun` of `Source.Claim.TotalCorrect.of_run_true`) is used. The opt-in `+native` of
+`CertiLeanAsm.Native` is the one mode that uses such an axiom, one per run.
 -/
 
 namespace CertiLean.Tactic.Decide
@@ -213,6 +214,10 @@ structure Config where
   links : Nat := 64
   /-- Also require an x86-64 certificate of the C entry, from `CertiLeanMeta.Decision`. -/
   complete : Bool := false
+  /-- Prove the proposition from one run of an x86-64 executable of the C function of its
+  decision function, compiled by CompCert4Lean's verified compiler (`CertiLeanAsm.Native`). The
+  proof uses one axiom, the observed exit status of that run. -/
+  native : Bool := false
 
 /-- The defaults of `Config` from the set options. -/
 def Config.ofOptions (o : Options) : Config where
@@ -593,8 +598,7 @@ private def sourceProof (p : Expr) (afterReplay := false) : TermElabM Expr := do
   let remaining ← Tactic.run goal.mvarId! (Tactic.withoutRecover (Tactic.evalTactic tac))
   unless remaining.isEmpty do throwError "certified_decide: incomplete source proof"
   let proof ← instantiateMVars goal
-  let name ← withOptions (Elab.async.set · false) do
-    mkAuxLemma [] p proof
+  let name ← mkAuxLemmaSync [] p proof
   if let .error err ← (auditedAxioms [name]).run then
     throwError "certified_decide: {err.phase}: {err.reason}"
   return mkConst name
@@ -828,7 +832,7 @@ private def checkedTotals (cfg : Config) (root : Name) (unlinked : Array (Name �
     match ← replay with
     | .ok proof => return proof
     | .error why => replayed := m!"\n{why}"
-    ready.restore
+    restoreReusingChecks ready
   let standard (stage : Verdict.Last.Stage) := do
     try tryRoot root unlinked (general stage) cfg.verbose catch e =>
       if e.isInterrupt then throw e
@@ -841,14 +845,14 @@ private def checkedTotals (cfg : Config) (root : Name) (unlinked : Array (Name �
   | .ok result => observe result
   | .error original =>
     unless first do
-      ready.restore
+      restoreReusingChecks ready
       match ← replay with
       | .ok proof => return proof
       | .error why => replayed := m!"\n{why}"
     -- The last passes of the decision, only after the decision and the replay rejected the root,
     -- without the heartbeats since the start.
     if (← seen.get).any (·.2 ()) then
-      ready.restore
+      restoreReusingChecks ready
       if let .ok result ← withoutHeartbeatsSince start (standard (.passes seen)) then
         return ← observe result
     before.restore
@@ -882,8 +886,11 @@ the value demanded after fusion. Even when reduction is stuck, the source
 fallback used by replay can close goals by reflexivity or checked rewrites.
 An inconclusive probe leaves the normal certification path available. -/
 private def checkPartialSource (p inst : Expr) : TermElabM Unit := do
-  -- Raw heartbeats. Limit ordinary reduction to 50, and the fallback to 5000
-  -- only when a partial declaration blocks reduction. Keep the outer limit.
+  -- Limit ordinary reduction to 50 thousand heartbeats, and the fallback to 5000 thousand only
+  -- when a partial declaration blocks reduction, within the outer limit. The limit covers the
+  -- elaboration and the checks of Lean's `decide +kernel`, which count as the elaboration's, not
+  -- the final check of the source proof (`mkAuxLemmaSync`), which has a count of its own and the
+  -- kernel's limit of each check, as outside the probe.
   let start ← IO.getNumHeartbeats
   let bound (budget : Nat) (c : Core.Context) :=
     let cap := start - c.initHeartbeats + budget
@@ -991,7 +998,7 @@ integer literals as parameters) is certified at level (3) for every input, and t
 one run of it on the literals of `p` (`EndToEnd.Replay.of_checkRounds`); where that function has
 no level-3 certificate, the kernel evaluates `decide p` in the certificate of the root
 `decide p` (`Source.Claim.TotalCorrect.of_totalCorrect_true`). The allowed axioms are `propext`,
-`Classical.choice` and `Quot.sound`. Options (`Decide.Config`):
+`Classical.choice` and `Quot.sound`, except with `+native`. Options (`Decide.Config`):
 
 * `+fast`: prove `p` by rewriting and kernel reduction only, with no claim about C code;
 * `+verbose`: report the route of the proof, and the full reason of each route on failure;
@@ -999,7 +1006,11 @@ no level-3 certificate, the kernel evaluates `decide p` in the certificate of th
   `certified.runtimeFuel`);
 * `(links := n)`: the most functions of other modules linked into the C file
   (`certified.linkLimit`);
-* `+complete`: also require an x86-64 certificate (`CertiLeanMeta.Decision`).
+* `+complete`: also require an x86-64 certificate (`CertiLeanMeta.Decision`);
+* `+native`: prove `p` from one run of the executable of CompCert4Lean's x86-64 assembly of that
+  C function (`CertiLeanAsm.Native`). A `+native` proof depends on one trusted statement per run,
+  the axiom `<root>.native.observed`, beyond `propext`, `Classical.choice` and `Quot.sound`; the
+  plain mode and the library keep exactly those three (`audit/Axioms.lean` shows it).
 -/
 syntax (name := certifiedDecide) "certified_decide" optConfig : tactic
 
@@ -1013,6 +1024,9 @@ through `withSourceHint`, which can add the opaque function that blocks the redu
   if cfg.complete then
     throwError "certified_decide +complete needs the x86-64 certificates of \
       `CertiLeanMeta.Decision`; import it"
+  if cfg.native then
+    throwError "certified_decide +native needs the verified compiler and the run of \
+      `CertiLeanAsm.Native`; import it"
   closeMainGoalUsing `certified_decide fun expectedType _ => do
     let (p, inst) ← goalProposition expectedType
     if cfg.fast then return ← proveFast cfg p inst

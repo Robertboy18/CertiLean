@@ -147,76 +147,118 @@ def addStaticPublication (root : Name) (evaluation : Evaluation) (recording : Re
         releases the cell. The reader runs from that warm memory."
     return (root ++ `refines_published_static, { claim with heartbeats := cost + claim.heartbeats })
 
-/-- The claims proved for the cell that the reader reads, in this order. The single-stage route
-runs first, with half of the budget that remains when it starts, as when it is the only route.
-A chain then runs as an addition. When the publication order has a push or the single-stage route
-proved nothing, it gets seven eighths of what remains when it starts, leaving one eighth for the
-caller's final checks: a complete chain discharges the other publication obligations itself. On
-an order with no push whose single-stage claim is proved, it gets only what the single-stage route
-left of its half, so that the caller keeps half of the budget, as when the single-stage route is
-the only one. There the chain adds a claim that publishes every cell of the order from the initial
-memory of this file, where the single-stage claim of a cell that packs earlier cells starts from a
-memory that already holds them (`refines_packed`). A route that does not fit or whose kernel check
-fails adds nothing, so a failed chain keeps the single-stage claim. Both routes respect the
-original command limit. -/
+/-- The node of the constant `f` itself, the caller at the end of a publication order. A constant
+with parameters has none. -/
+private def callerNode? (evaluation : Evaluation) (ground : IsGround) (f : Name) :
+    Option PublicationNode := do
+  let d ← evaluation.definitions.find? (·.declaration.name == f)
+  guard d.declaration.params.isEmpty
+  node? evaluation ground f (some "")
+
+/-- Whether the emitted module initializer assigns every global of `nodes` from its own initializer,
+and those of the module of `f` in the order of `nodes`. By `Lean.Compiler.LCNF.EmitC.emitDeclInit`
+it does so for a constant with no `[init]` or `[builtin_init]` function that is neither a closed
+term nor a simple ground value, in the order of the declarations, which the recording keeps, and in
+one phase for the constants that are `meta` and one for the others. A constant of another module is
+taken as initialized before this module. This reads the compiler's tables. It is no theorem about
+the emitted `initialize_` function. -/
+private def assignedInOrder (env : Environment) (recording : Recording) (f : Name)
+    (nodes : List PublicationNode) : Bool :=
+  let e := recording.emitEnvironment
+  let globals := nodes.filter (·.symbol?.isSome)
+  let own := globals.filter fun n => env.getModuleIdxFor? n.name == env.getModuleIdxFor? f
+  globals.all (fun n => (e.initFnName? n.name).isNone && (e.builtinInitFnName? n.name).isNone &&
+    !e.isIOUnitInitFn n.name && !e.isIOUnitBuiltinInitFn n.name && !e.isClosedTermName n.name &&
+    !e.isSimpleGroundDecl n.name) &&
+  own.all (fun n => e.isMarkedMeta n.name == e.isMarkedMeta f) &&
+  decide ((own.map (·.index)).Pairwise fun i j : Nat => i < j)
+
+/-- The claims proved for the reader `f`: that of the single-stage route at `cell?`, the only cell
+that `f` reads, then that of the chain, which publishes every cell and assigns every global of the
+order from the initial memory of this file. A reader of several cells or of the globals of other
+constants has only the chain.
+
+The single-stage route runs first, with half of the budget that remains when it starts, as when it
+is the only route. A chain then runs as an addition. When the order has a push or the single-stage
+route proved nothing, it gets seven eighths of what remains when it starts, leaving one eighth for
+the caller's final checks. On an order with no push whose single-stage claim is proved, it gets only
+what the single-stage route left of its half, so that the caller keeps half of the budget. So no
+chain takes from the single-stage claim or from the checks that follow it. A route that does not fit
+or whose kernel check fails adds nothing: neither declarations nor messages. Both respect the original
+command limit and run under the recursion limit `recordingRecDepth` of the recording they read, since
+the depth of the kernel's checks grows with the declarations of the file. -/
 def staticPublications (root f : Name) (evaluation : Evaluation) (recording : Recording)
-    (recordE evaluationE validE checksE : Expr) (names : List Name) :
+    (recordE evaluationE validE checksE : Expr) (cell? : Option Name) :
     TermElabM (Array (Name × KernelCost)) := do
-  let [cell] := names | return #[]
-  unless objectCold (← getEnv) (root ++ `refines_cold) do return #[]
+  if cell?.isSome && !objectCold (← getEnv) (root ++ `refines_cold) then return #[]
   let core ← readThe Core.Context
   let attempt (share : Nat → Nat) (action : TermElabM (Name × KernelCost)) :
       TermElabM (Option (Name × KernelCost)) := do
-    let env ← getEnv
     let now ← IO.getNumHeartbeats
     let used := now - core.initHeartbeats
     if core.maxHeartbeats != 0 && share (core.maxHeartbeats - used) == 0 then return none
-    let bounded (ctx : Core.Context) : Core.Context :=
-      if ctx.maxHeartbeats == 0 then ctx
-      else { ctx with initHeartbeats := now, maxHeartbeats := share (ctx.maxHeartbeats - used) }
-    tryCatchRuntimeEx (some <$> withTheReader Core.Context bounded action) fun e => do
-      setEnv env
-      if e.isInterrupt then throw e
-      trace[CertiLean.kernel] "no static publication of {cell}: {e.toMessageData}"
+    let bounded := boundedHeartbeats now share
+    -- Synchronously, so that a rejected definition fails the attempt.
+    let checked := withOptions (fun o => maxRecDepth.set (Elab.async.set o false) recordingRecDepth)
+      action
+    attemptOr (some <$> withTheReader Core.Context bounded checked) fun e => do
+      trace[CertiLean.kernel] "no publication for {f}: {e.toMessageData}"
       return none
   let budget := core.maxHeartbeats - ((← IO.getNumHeartbeats) - core.initHeartbeats)
-  let single ← attempt (· / 2)
-    (addStaticPublication root evaluation recording recordE evaluationE validE checksE cell)
+  let single ← match cell? with
+    | some cell =>
+      attempt (· / 2)
+        (addStaticPublication root evaluation recording recordE evaluationE validE checksE cell)
+    | none => pure none
   -- The chain also needs a body for every helper and a ground value for every static it reads,
   -- such as a constant of another module that the linker compiled into this file.
-  let items := (evaluation.fileUnit Config.lp64).items
-  let ground (n : PublicationNode) := n.statics.all fun (_, symbol) =>
-    (EmitC.ToClight.pointerGroundValue? items (items.length + 1) symbol).isSome
-  let some index := evaluation.definitions.findIdx? (·.declaration.name == f)
-    | return single.toArray
-  let some nodes := (WarmModule.codeAt evaluation index).bind (publicationPath? evaluation)
-    | return single.toArray
-  if nodes.any (fun n => match n.kind with | .helper _ none => true | _ => !ground n) then
-    return single.toArray
+  let ground := isGround evaluation
+  let env ← getEnv
+  let path? : Option (PublicationNode × List PublicationNode) := do
+    let caller ← callerNode? evaluation ground f
+    let nodes ← publicationPath? evaluation ground caller
+    guard ((caller :: nodes).all fun n => !(n.kind matches .helper _ none) &&
+      n.statics.all (ground ·.2))
+    guard (assignedInOrder env recording f nodes)
+    return (caller, nodes)
+  let some (caller, nodes) := path? | return single.toArray
   let share : Nat → Nat := if single.isSome && !nodes.any (·.kind matches .push ..) then
     (· - (budget - budget / 2)) else (· * 7 / 8)
-  let chain ← attempt share (certifyChain root evaluation recording nodes.toArray index)
+  let chain ← attempt share (certifyChain root evaluation recording nodes.toArray caller)
   return single.toArray ++ chain.toArray
 
-/-- Request the absent helper of a forwarder or of the constructors of a publication order
-that all call one helper the evaluation does not define (`missingHelper?`). The linked run must
+/-- Request the absent helper of a forwarder or of the constructors of the publication order of
+`f` that all call one helper the evaluation does not define (`missingHelper?`). The linked run must
 still certify the complete publication. -/
-def missingPublicationHelper? (evaluation : Evaluation) (cell : Name)
-    (body : Code .impure) : Option Name := do
-  if let some fn := (publicationPath? evaluation body).bind missingHelper? then return fn
+def missingPublicationHelper? (evaluation : Evaluation) (f : Name) (cell? : Option Name) :
+    Option Name := do
+  let ground := isGround evaluation
+  if let some fn := do missingHelper? (← publicationPath? evaluation ground
+      (← callerNode? evaluation ground f)) then return fn
+  let cell ← cell?
   let i ← evaluation.definitions.findIdx? (·.declaration.name == cell)
   let helper ← Closing.forwardErased? (← WarmModule.codeAt evaluation i)
   guard (!evaluation.definitions.any (·.declaration.name == helper))
   return helper
 
-/-- The statics of the publication order of `body` with no ground value in this file: constants
-of other modules that the order reads, which the linker can compile into the file. -/
-def publicationImports (evaluation : Evaluation) (body : Code .impure) : Array Name :=
-  let items := (evaluation.fileUnit Config.lp64).items
-  ((publicationPath? evaluation body).getD []).foldl (init := #[]) fun found n =>
-    n.statics.foldl (init := found) fun found (name, symbol) =>
-      if found.contains name ||
-          (EmitC.ToClight.pointerGroundValue? items (items.length + 1) symbol).isSome then found
-      else found.push name
+/-- The statics of `f` and its publication order with no ground value and no definition in this
+file: constants of other modules that the order reads, which the linker can compile into the
+file. -/
+def publicationImports (evaluation : Evaluation) (f : Name) : Array Name :=
+  let ground := isGround evaluation
+  match callerNode? evaluation ground f with
+  | none => #[]
+  | some caller =>
+    (caller :: (publicationPath? evaluation ground caller).getD []).foldl (init := #[])
+      fun found n => n.statics.foldl (init := found) fun found (name, symbol) =>
+        if found.contains name || ground symbol then found else found.push name
+
+/-- Whether the claim `name` asks its caller for statics that are placed or cells that are warm
+(`GroundStatics.Placed`, `StaticValues.Placed`, `StaticValues.PlacedAt`, `OnceStatics.Warm`) and for
+nothing else. -/
+def asksTables (env : Environment) (name : Name) : Bool :=
+  (env.find? name).any fun info => [``GroundCallRefines, ``StaticCallRefines,
+    ``StaticCallRefinesAt, ``OnceCallRefines, ``WarmCallRefines].contains
+      info.type.getForallBody.getAppFn.constName
 
 end CertiLean.Tactic.Certify.Once

@@ -10,7 +10,7 @@ import CertiLean.EndToEnd.Closing.StoredReader
 
 `MemberInputs` states the caller world of a stage: valid reserved blocks including the slot and
 the cell, the state relation with ready counts, an uncounted source heap, typed and persistent
-table values, and warm tables. `compute` runs the initializer with `run?` and the `invoke` handler,
+table values, and warm tables. `compute` runs the initializer with `runWith?` and the `invokeWith` handler,
 and `Single` checks that it allocates exactly one object and returns it. `Segment` states that the
 publication run of the stage ends related and warm, with the root persistent, a `Transition` from
 the caller world and a postcondition. `Segment.of_checked` proves it from
@@ -37,21 +37,28 @@ abbrev Cells := List (Name × Expr × Clight.Ident × Clight.Ident)
 `lean_object *` global, as in `StaticValues.pointers`. -/
 abbrev Pointers := List (Name × Clight.Ident)
 
-/-- The input heap may contain static objects and the results of earlier
-publications. Only their pointer slots, not the objects, must be reserved. -/
-def MemberInputs (input : Input) (members : List Input) (read : input.ObjectColdRead) (pointers : Pointers)
+/-- The caller world of an initializer with its tables of statics and cells. The input heap may
+contain static objects and the results of earlier publications. Only their pointer slots, not the
+objects, must be reserved. -/
+def TableInputs (program : CheckedProgram) (members : List Input) (pointers : Pointers)
     (table : Cells) (value : Name → SourceValue) (reserved : Block → Prop)
     (allocation : BlockAllocation) (s : CertiLean.Runtime.State) (memory : Memory.State) : Prop :=
   (∀ b, reserved b → memory.validBlock b) ∧
-  (∀ b, (Global.ofProgram input.program.input).findSymbol read.slot = some b → reserved b) ∧
-  (∀ b, (Global.ofProgram input.program.input).findSymbol read.cell = some b → reserved b) ∧
   AllocationStateRelation dispatcherIds reserved allocation s memory ∧
   CountsReady 0 allocation s memory ∧
   (∀ a o, s.heap a = some o → o.header.references = .uncounted) ∧
   (∀ e ∈ table, GeneratedValueType (value e.1) e.2.1) ∧
   (∀ n ∈ pointers.map Prod.fst ++ table.map Prod.fst,
     s.Persistent (value n) ∧ PresentValue s (value n)) ∧
-  TablesWarm members input.program.input pointers table value reserved allocation memory
+  TablesWarm members program.input pointers table value reserved allocation memory
+
+/-- `TableInputs` with the slot and the cell of `read` reserved. -/
+def MemberInputs (input : Input) (members : List Input) (read : input.ObjectColdRead) (pointers : Pointers)
+    (table : Cells) (value : Name → SourceValue) (reserved : Block → Prop)
+    (allocation : BlockAllocation) (s : CertiLean.Runtime.State) (memory : Memory.State) : Prop :=
+  (∀ b, (Global.ofProgram input.program.input).findSymbol read.slot = some b → reserved b) ∧
+  (∀ b, (Global.ofProgram input.program.input).findSymbol read.cell = some b → reserved b) ∧
+  TableInputs input.program members pointers table value reserved allocation s memory
 
 /-- The direct case has just the initializer itself as a member. -/
 abbrev Inputs (input init : Input) := MemberInputs input [init]
@@ -63,7 +70,7 @@ def compute (init : Input) (members : List Input) (pointers : Pointers) (table :
   let decls := members.map Input.declaration
   let stored := tablesStored pointers table v
   let names := pointers.map Prod.fst ++ table.map Prod.fst
-  run? (invoke decls stored names v members.length) decls stored names v (Source.Model.enter s) init.code
+  runWith? true (invokeWith true decls stored names v members.length) decls stored names v (Source.Model.enter s) init.code
 
 /-- Symbolically check that the returned pointer covers the entire fresh
 interval. A single allocated root may refer to any earlier objects. -/
@@ -89,11 +96,80 @@ theorem Graph.allOfSingle {base : Nat} {s : CertiLean.Runtime.State}
   exact nz (by rw [Option.some.inj (found.symm.trans same)]; exact zero)
 
 /-- A complete mark walk keeps the source allocation frontier. -/
-private theorem markNext {xs ys} {s t : CertiLean.Runtime.State}
+theorem markNext {xs ys} {s t : CertiLean.Runtime.State}
     (run : CertiLean.Runtime.MarkPersistentRun xs s ys t) : t.next = s.next := by
   induction run with
   | refl => rfl
   | tail step _ ih => rw [ih]; cases step <;> rfl
+
+/-- The source run of an initializer from the state `s` over its tables, returning `a` at `last`. -/
+def Runs (init : Input) (members : List Input) (pointers : Pointers) (table : Cells)
+    (value : Name → SourceValue) (s last : CertiLean.Runtime.State) (a : SourceAddress) : Prop :=
+  Exec (machine (members.map Input.declaration) (tablesStored pointers table value))
+    .empty (Source.Model.enter s) init.code (.returned (.heap a) last)
+
+/-- **The call of a certified initializer in its caller world**, for every program. When `compute`
+succeeds, the initializer has a source run, whose result has a finite mark walk, and its Clight
+function returns a related pointer to every caller frame. The memory it leaves is ready for that
+walk, which meets no global. -/
+theorem TableInputs.call {init : Input} {members : List Input} {pointers : Pointers}
+    {table : Cells} {value : Name → SourceValue} {reserved : Block → Prop}
+    {allocation : BlockAllocation} {before : CertiLean.Runtime.State} {memory : Memory.State}
+    (inputs : TableInputs init.program members pointers table value reserved allocation before memory)
+    (empty : init.declaration.params.toList = []) (noArgs : init.function.parameters = [])
+    (exec : (compute init members pointers table value before).isSome = true)
+    (moduleProof : Publication.ModuleClaim init members table pointers)
+    (globals : ∀ b, TaggedPublication.globals init.program b → memory.validBlock b) :
+    ∃ last address final,
+      compute init members pointers table value before = some (last, address) ∧
+      Runs init members pointers table value before last address ∧
+      Graph before.next (Source.Model.leave before last) ∧
+      CertiLean.Runtime.MarkPersistent (.heap address) (Source.Model.leave before last) final ∧
+      (∀ a o, before.heap a = some o → (Source.Model.leave before last).heap a = some o) ∧
+      ∀ caller locals temps k dst, ∃ target later next traces,
+        ClightSemantics.Steps (clightModel init.program (dispatcher init.program))
+          (Clight1FunctionEntry init.program (dispatcher init.program))
+          (.calling (.internal init.function) [] (.call (some dst) caller locals temps k) memory)
+          traces (.executing caller .skip k locals (temps.set dst target) later) ∧
+        allocation.Extends next ∧ memory.PreservesReservedBlocks reserved later ∧
+        MarkState dispatcherIds reserved next 0 (Source.Model.leave before last) later ∧
+        next.ValueRelation (.heap address) target ∧
+        GeneratedValueType (.heap address) init.declaration.type ∧
+        OffGlobals init.program.input next (Source.Model.leave before last) := by
+  obtain ⟨valid, relation, counts, all, typed, roots, warm⟩ := inputs
+  have found : ∀ n ∈ pointers.map Prod.fst ++ table.map Prod.fst,
+      tablesStored pointers table value n = some (value n) := by
+    intro n mem
+    rcases List.mem_append.mp mem with p | c
+    · obtain ⟨e, member, rfl⟩ := List.mem_map.mp p
+      exact tablesStored_of_static member
+    · obtain ⟨e, member, rfl⟩ := List.mem_map.mp c
+      exact tablesStored_of_cell member
+  have g : Graph before.next before :=
+    ⟨Nat.le_refl _, relation.sourceWellFormed.heapBelowNext,
+      fun a o h nz => (nz (all a o h)).elim⟩
+  obtain ⟨last, address, final, run, graph, mark, computed, saved⟩ :=
+    buildWith (invokeWith_sound found members.length) found roots g exec
+  refine ⟨last, address, final, computed, run, graph, mark, saved, ?_⟩
+  intro caller locals temps k dst
+  unfold Publication.ModuleClaim at moduleProof
+  obtain ⟨target, later, next, traces, steps, ext, frame, rel, budget, _, related, type⟩ :=
+    moduleProof value typed [] before (Source.Model.enter before) (.heap address) last
+      (by rw [empty]; exact .nil) (by rw [empty]; rfl) run
+      reserved allocation memory [] caller locals temps k dst warm relation counts
+      trivial valid .nil (by rw [noArgs]; exact .nil)
+  refine ⟨target, later, next, traces, steps, ext, frame,
+    MarkState.of_constructors rel budget (by
+      intro a o lookup nz
+      obtain ⟨vs, us, bs, payload, _⟩ := graph.fields a o lookup nz
+      exact ⟨vs, us, bs, payload⟩), related, type, ?_⟩
+  intro a o lookup nz id sym
+  obtain ⟨_, _, _, _, lower, _⟩ := graph.fields a o lookup nz
+  have old := globals _ ⟨id, sym⟩
+  unfold Memory.State.validBlock at old
+  rw [relation.targetNext_eq] at old
+  rw [relation.sourceNext_eq] at lower
+  exact Nat.not_lt.mpr (ext.fresh lower (rel.heapAddressBelow lookup)) old
 
 /-- A publication stage may be followed by a getter or by another
 initializer. Its postcondition sees the same memory and source root. -/
@@ -138,45 +214,20 @@ theorem Segment.of_checked (input : Input) (read : input.ObjectColdRead) (init :
       post reserved next final address released) :
     Segment input init read members pointers table post := by
   intro value reserved allocation before initial memory initialized kept inputs
-  obtain ⟨valid, rs, rc, relation, counts, all, typed, roots, warm⟩ := inputs
-  have found : ∀ n ∈ pointers.map Prod.fst ++ table.map Prod.fst,
-      tablesStored pointers table value n = some (value n) := by
-    intro n mem
-    rcases List.mem_append.mp mem with p | c
-    · obtain ⟨e, member, rfl⟩ := List.mem_map.mp p
-      exact tablesStored_of_static member
-    · obtain ⟨e, member, rfl⟩ := List.mem_map.mp c
-      exact tablesStored_of_cell member
-  have g : Graph before.next before :=
-    ⟨Nat.le_refl _, relation.sourceWellFormed.heapBelowNext,
-      fun a o h nz => (nz (all a o h)).elim⟩
-  obtain ⟨last, address, final, run, graph, mark, computed, saved⟩ :=
-    build (invoke_sound found members.length) found roots g (exec value before)
+  obtain ⟨rs, rc, inputs⟩ := inputs
+  have all := inputs.2.2.2.1
+  rw [← same] at inputs
+  obtain ⟨last, address, final, computed, run, graph, mark, saved, call⟩ :=
+    inputs.call empty noArgs (exec value before) moduleProof (fun b h => kept.valid b (same ▸ h))
   obtain ⟨slot, cell, hs, hc, distinct, ws, wc, wl⟩ :=
     TaggedPublication.writable read initialized cells
   have slotPerm := kept.permissions slot (rs slot hs) ⟨_, hs⟩
   have cellPerm := kept.permissions cell (rc cell hc) ⟨_, hc⟩
   intro caller locals temps k dst
-  unfold Publication.ModuleClaim at moduleProof
-  rw [same] at moduleProof
-  obtain ⟨target, later, next, traces, steps, ext, frame, rel, budget, _, related, _⟩ :=
-    moduleProof value typed [] before (Source.Model.enter before) (.heap address) last
-      (by rw [empty]; exact .nil) (by rw [empty]; rfl) run
-      reserved allocation memory [] caller locals temps k dst warm relation counts
-      trivial valid .nil (by rw [noArgs]; exact .nil)
+  rw [same] at call
+  obtain ⟨target, later, next, traces, steps, ext, frame, start, related, _, fresh⟩ :=
+    call caller locals temps k dst
   rw [function] at steps
-  have start := MarkState.of_constructors rel budget (by
-    intro a o lookup nz
-    obtain ⟨vs, us, bs, payload, _⟩ := graph.fields a o lookup nz
-    exact ⟨vs, us, bs, payload⟩)
-  have fresh : OffGlobals input.program.input next (Source.Model.leave before last) := by
-    intro a o lookup nz id sym
-    obtain ⟨_, _, _, _, lower, _⟩ := graph.fields a o lookup nz
-    have old := kept.valid _ ⟨id, sym⟩
-    unfold Memory.State.validBlock at old
-    rw [relation.targetNext_eq] at old
-    rw [relation.sourceNext_eq] at lower
-    exact Nat.not_lt.mpr (ext.fresh lower (rel.heapAddressBelow lookup)) old
   have sr := rs slot hs
   have cr := rc cell hc
   obtain ⟨stored, walked, published, released, store, walk, publish, release, loaded, ready, hot⟩ :=
@@ -187,8 +238,8 @@ theorem Segment.of_checked (input : Input) (read : input.ObjectColdRead) (init :
   have validAfter : ∀ b, reserved b → released.validBlock b := by
     intro b rb
     unfold Memory.State.validBlock
-    rw [ready.relation.targetNext_eq, ← rel.targetNext_eq]
-    exact frame.validBlock (valid b rb)
+    rw [ready.relation.targetNext_eq, ← start.relation.targetNext_eq]
+    exact frame.validBlock (inputs.1 b rb)
   have persistent := CertiLean.Runtime.MarkPersistent.persistent mark
   have effect := Effect.of_stores store walk publish release
   have transition := effect.transition hs hc kept ext frame (s := before) (t := final)
@@ -199,8 +250,6 @@ theorem Segment.of_checked (input : Input) (read : input.ObjectColdRead) (init :
     ready.counts, persistent, transition, hot, ?_, after _ _ _ _ _ ready.relation validAfter persistent hot⟩
   intro single
   have eq := single value before
-  unfold compute at eq
-  dsimp only at eq
   rw [computed] at eq
   obtain ⟨size, sameAddress⟩ := Prod.mk.inj (Option.some.inj eq)
   change address = before.next at sameAddress

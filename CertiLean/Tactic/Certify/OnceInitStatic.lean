@@ -206,8 +206,7 @@ def Once.addObjectStaticClaim (configName : Name) (evaluation : Evaluation)
             (← mkLambdaFVars binders proof) (Once.refinesStaticDoc ns f c names)
           return { heartbeats := kernel.heartbeats + claimKernel.heartbeats,
                    milliseconds := kernel.milliseconds + claimKernel.milliseconds }
-  tryCatchRuntimeEx attempt fun e => do
-    setEnv env
+  attemptOr attempt fun e => do
     trace[CertiLean.kernel] "no {ns ++ `refines_static_closed}: {e.toMessageData}"
     return {}
 

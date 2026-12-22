@@ -169,6 +169,6 @@ example {program : CheckedProgram} {runtime : Runtime.Interface} {ghost : MpzGho
       program runtime projectionIds P (NatArithRun.selectedFunctions selected)
       CertiLean.Source.Model.prim :=
   NatArithRun.callsRefineAt_selected_withCountsAnd isScalar layer contracts
-    (ReadTie.natArithKeeps strings) sliced undeclared
+    (ReadTie.natArithKeeps strings).next sliced undeclared
 
 end CertiLeanTest.Header.ReadTie

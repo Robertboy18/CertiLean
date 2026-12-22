@@ -103,6 +103,7 @@ import CertiLean.Runtime.Contract.HeaderShapedHeaders
 import CertiLean.Runtime.Contract.HeaderWarmShapedTails
 import CertiLean.Runtime.Contract.Increment
 import CertiLean.Runtime.Contract.IntArith
+import CertiLean.Runtime.Contract.NameEq
 import CertiLean.Runtime.Contract.OfBitVecDec
 import CertiLean.Runtime.Contract.OfBitVecRoute
 import CertiLean.Runtime.Contract.OnceModule

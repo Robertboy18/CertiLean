@@ -33,7 +33,7 @@ structure KernelCost where
 /-- Add a noncomputable definition whose equation lemmas can be realized. -/
 def addDefinition (name : Name) (type value : Expr) (doc : String) : CoreM Unit := do
   let env ← getEnv
-  addDecl <| .defnDecl {
+  addDeclSync <| .defnDecl {
     name, levelParams := [], type, value
     hints := .regular (getMaxHeight env value + 1), safety := .safe }
   modifyEnv (addNoncomputable · name)
@@ -110,7 +110,7 @@ partial def graftConstant (source base : Environment) (again : Name → Name) (n
         | .defnInfo d => .defnDecl { d with name := target, type, value }
         | .opaqueInfo o => .opaqueDecl { o with name := target, type, value }
         | _ => unreachable!
-      withOptions (Elab.async.set · false) (addDecl decl)
+      addDeclSync decl
       if isNoncomputable source name then modifyEnv (addNoncomputable · target)
       if info matches .defnInfo _ then enableRealizationsForConst target
       if let some doc ← findDocString? source name then addDocStringCore target doc

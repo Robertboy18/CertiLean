@@ -420,9 +420,7 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
   let some bodies := bodies? context.evaluation index | return none
   unless bodies.length == context.members.length do return none
   let some costs := candidateCosts? bodies | return none
-  let env ← getEnv
-  let messages := (← getThe Core.State).messages
-  tryCatchRuntimeEx (do
+  attemptOr (do
     let ns := certileanNamespace (← getEnv) context.f
     let inputE := mkConst (ns ++ `input)
     let inlineName := ns ++ `inline_closure
@@ -510,8 +508,6 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
                     #[(refinesName, heartbeats)],
                   premise := if cases then casesPremise else premise })
     fun _ => do
-      setEnv env
-      modifyThe Core.State fun state => { state with messages }
       return none
 
 /-- `covered_refines% f fuel budget`: the theorem `f.certified.covered_refines` (see the module

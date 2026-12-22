@@ -43,6 +43,34 @@ private theorem markReadOnly {program : Clight.ProgramInput} {m n : Memory.State
   | done => exact .refl _
   | mark _ store _ ih => exact (Memory.State.preservesReadOnlyBlocks_store store).trans ih
 
+/-- Effects on the same two globals compose. -/
+theorem Effect.trans {program : Clight.ProgramInput} {slot cell : Block} {m n o : Memory.State}
+    (first : Effect program slot cell m n) (second : Effect program slot cell n o) :
+    Effect program slot cell m o :=
+  ⟨first.readOnly.trans second.readOnly, second.frontier.trans first.frontier,
+    fun id b symbol c i => (second.permissions id b symbol c i).trans
+      (first.permissions id b symbol c i),
+    fun id b symbol bs bc => (first.unchanged id b symbol bs bc).trans
+      (second.unchanged id b symbol bs bc)⟩
+
+/-- A store to one of the two globals. -/
+theorem Effect.store {program : Clight.ProgramInput} {slot cell b : Block} {m n : Memory.State}
+    {chunk : Clight.MemoryChunk} {offset : Int} {target : Value}
+    (written : b = slot ∨ b = cell) (store : m.store chunk b offset target = some n) :
+    Effect program slot cell m n :=
+  ⟨Memory.State.preservesReadOnlyBlocks_store store, Memory.State.nextBlock_store store,
+    fun _ _ _ _ _ => Memory.State.validAccess_store store _ _ _ _,
+    fun _ _ _ bs bc => Memory.State.store_agreesAt_of_ne
+      (fun eq => written.elim (fun h => bs (eq.trans h)) fun h => bc (eq.trans h)) store⟩
+
+/-- A mark walk changes no global. -/
+theorem Effect.mark {program : Clight.ProgramInput} {slot cell : Block} {m n : Memory.State}
+    {xs ys : List Value} (walk : MarkPersistentMemoryRun program xs m ys n) :
+    Effect program slot cell m n :=
+  ⟨markReadOnly walk.markPersistentMemory, frontier_eq walk.markPersistentMemory,
+    fun _ _ symbol _ _ => ((walk.markPersistentMemory.agreesAt symbol).validAccess ..).symm,
+    fun _ _ symbol _ _ => walk.markPersistentMemory.agreesAt symbol⟩
+
 /-- The stores preserve other blocks and the mark walk avoids every
 symbol. This works for arrays, constructors and static pointer results. -/
 theorem Effect.of_stores {program : Clight.ProgramInput} {slot cell : Block}
@@ -51,20 +79,9 @@ theorem Effect.of_stores {program : Clight.ProgramInput} {slot cell : Block}
     (walk : MarkPersistentMemoryRun program [target] stored [] walked)
     (publish : walked.store .int32 cell 0 (.int 1) = some published)
     (release : published.store .int32 cell 4 (.int 0) = some released) :
-    Effect program slot cell m released := by
-  constructor
-  · exact (Memory.State.preservesReadOnlyBlocks_store store).trans
-      ((markReadOnly walk.markPersistentMemory).trans ((Memory.State.preservesReadOnlyBlocks_store publish).trans
-        (Memory.State.preservesReadOnlyBlocks_store release)))
-  · rw [Memory.State.nextBlock_store release, Memory.State.nextBlock_store publish,
-      frontier_eq walk.markPersistentMemory, Memory.State.nextBlock_store store]
-  · intro id b symbol c i
-    rw [Memory.State.validAccess_store release, Memory.State.validAccess_store publish,
-      ← (walk.markPersistentMemory.agreesAt symbol).validAccess, Memory.State.validAccess_store store]
-  · intro id b symbol bs bc
-    exact (Memory.State.store_agreesAt_of_ne bs store).trans
-      ((walk.markPersistentMemory.agreesAt symbol).trans ((Memory.State.store_agreesAt_of_ne bc publish).trans
-        (Memory.State.store_agreesAt_of_ne bc release)))
+    Effect program slot cell m released :=
+  (Effect.store (.inl rfl) store).trans ((Effect.mark walk).trans
+    ((Effect.store (.inr rfl) publish).trans (Effect.store (.inr rfl) release)))
 
 open TaggedPublication (globals)
 

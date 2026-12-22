@@ -161,7 +161,7 @@ the state unchanged and return their values (`staticReads`, `onceReads`), and th
 refine at `ClightCallRunAtWarm (WithCounts 0 good) warm` from the calls of `pre`, from the arguments
 that the C functions take (`entries`). The body simulation is
 `CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops` at drops of big numbers
-(`CountedDropReady.of_mpz`) and the warm caller worlds of the root frame of the callee
+(`CountedDropFrees.of_mpz`) and the warm caller worlds of the root frame of the callee
 (`RootFrame.WarmWithin`), where `warm` holds by transport from the caller; the calls of `P` refine
 there by `ClightCallRunAtWarm.within` and `CallsRefineOn.ofEntries`. It holds for every program.
 -/
@@ -336,7 +336,7 @@ theorem DropsKeeps.callRunNatsWarm
           (warmEntries.imp fun _ _ _ _ _ _ _ ran held => ran held.1)
           lets callsPre
           (fun _ _ member =>
-            CountedDropReady.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
+            CountedDropFrees.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
               fun holds read lookup => (dropsBig holds member read).2 lookup,
               fun holds _ decrement => decKeeps holds decrement⟩)
           callee.returnTypesReady

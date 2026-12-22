@@ -607,8 +607,7 @@ def tableClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (shapesE declar
     (typed : List (FVarId × Name)) (typedOf : Expr → Expr → Expr → Expr)
     (typedDoc : Name → Name → String) :
     Elab.TermElabM (Option (Name × Name × Array (Name × Nat))) := do
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (do
     if typed.isEmpty then return none
     let typeNames := (typed.map (·.2)).eraseDups
     let some (tableName, theorems) ← addTable? hooks f ns typeNames | return none
@@ -636,11 +635,10 @@ def tableClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (shapesE declar
     let typedTheorem ← hooks.addTheorem typedName typedType typedValue
       (typedDoc typesName coversName)
     return some (typedName, typesName,
-      theorems ++ #[(coversName, covers), (typedName, typedTheorem)])
-  catch error =>
-    trace[Meta.debug] "table typed: {f}: the typed claim: {error.toMessageData}"
-    setEnv env
-    return none
+      theorems ++ #[(coversName, covers), (typedName, typedTheorem)]))
+    fun error => do
+      trace[Meta.debug] "table typed: {f}: the typed claim: {error.toMessageData}"
+      return none
 
 /-- The typed claim for `f` under the namespace `ns`, from its claim `refinesName`,
 `EndToEnd.HeaderContractShapedCallRefines`, at the parameters `typed`, each with its inductive

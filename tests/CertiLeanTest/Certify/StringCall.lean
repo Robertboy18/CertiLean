@@ -73,8 +73,8 @@ from every memory reached from the initial memory by emitted closure placements
 source heap holds no array, string or thunk object, so the report states only the big arguments,
 and the read tie and the counts only from any other memory; so for every function of this route.
 The body of `charNext` drops and passes to a call of the module no parameter
-(`EndToEnd.bigArgumentsFree`), so there the big arguments ask nothing and the report states no
-premise (`EndToEnd.CountedReachedRuns.of_free`); so for `Cursor.next` and `Cursor.sizeMod`.
+(`bigArgumentsTypedAt` at no source type), so there the big arguments ask nothing and the report states no
+premise (`EndToEnd.CountedReachedRuns.of_repsNil`); so for `Cursor.next` and `Cursor.sizeMod`.
 `Cursor.next` reads the character after the offset of a cursor, a body of the
 inline-closure header with the same drop: the same theorem at the data runtime layers of that
 header certifies it (`EndToEnd.HeaderCountedContractArrayModuleCallRefines`). `sizeMod` has no

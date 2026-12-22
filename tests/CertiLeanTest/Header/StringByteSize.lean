@@ -37,9 +37,9 @@ example (memory : Memory.State) :
     stringAllocationMemory_fresh argumentMemory (by decide)
   obtain ⟨holds, -⟩ := fresh
   obtain ⟨size, sizeModel, sizeRule⟩ :=
-    Contract.stringWord_model Contract.stringSizeWord holds (by decide)
+    Contract.stringWord_model Contract.stringSizeWord (stringRep_object holds) (by decide)
   obtain ⟨length, lengthModel, lengthRule⟩ :=
-    Contract.stringWord_model Contract.stringLengthWord holds (by decide)
+    Contract.stringWord_model Contract.stringLengthWord (stringRep_object holds) (by decide)
   exact ⟨stringMemory, _, size, length, holds, sizeModel, sizeRule, lengthModel, lengthRule⟩
 
 end CertiLeanTest.Header.StringByteSize

@@ -169,14 +169,11 @@ def certifyCell (hooks : Module.Hooks) (context : Module.Context) (recording : R
   let cellContext := { context with
     f := c, members := [cell.index], headerNames := #[], headerTargets := fun _ _ _ => [],
     links? := none }
-  let env ← getEnv
-  try
-    discard <| ContractModule.certifyWithRoots [] hooks cellContext header headers linksE linkedE
+  attemptOr (limits := false)
+    (discard <| ContractModule.certifyWithRoots [] hooks cellContext header headers linksE linkedE
       (ContractModule.moduleReads recording context.evaluation [cell.index]) arrayExternals?
-      recorded (shapedOnce := false) (ns? := some scopeNs)
-  catch error =>
-    setEnv env
-    throwError "the contract module route does not take the initializer of {c}: \
+      recorded (shapedOnce := false) (ns? := some scopeNs))
+    fun error => do throwError "the contract module route does not take the initializer of {c}: \
       {← error.toMessageData.toString}"
   let refinesName := scopeNs ++ `refines
   if let some info := (← getEnv).find? refinesName then

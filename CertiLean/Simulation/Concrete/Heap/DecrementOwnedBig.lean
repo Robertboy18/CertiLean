@@ -135,7 +135,7 @@ theorem countedDecOwnedRecursiveWith
         [CountsReady headroom, fun _ sourceState _ =>
           CertiLean.Runtime.OwnedLocalsReady (objectId :: owned) borrowed sourceState closures ∧
             sourceState.DropsBig bigs, extra]) :=
-  countedDecCallAtRecursiveWith (cells := [])
+  countedDecCallAtRecursiveWith (bigs := false) (scalars := false)
     (fact := fun sourceState =>
       CertiLean.Runtime.OwnedLocalsReady (objectId :: owned) borrowed sourceState closures ∧
         sourceState.DropsBig bigs)
@@ -143,8 +143,9 @@ theorem countedDecOwnedRecursiveWith
       CertiLean.Runtime.OwnedLocalsReady owned [] sourceState closures ∧
         sourceState.DropsBig bigs)
     (fun holds _ =>
-      DecrementReady.readyAt (DecrementReady.of_ownedLocalsReady holds.1 (List.mem_cons_self ..))
-        _ _)
+      DecrementReadyAt.frees <|
+        DecrementReady.readyAt (DecrementReady.of_ownedLocalsReady holds.1 (List.mem_cons_self ..))
+          _ _)
     includes decrementRefinement checkedProgramInput header functionNames
     (fun holds read decrement =>
       ⟨holds.1.decrementOwned read decrement, holds.2.decrement decrement⟩)
@@ -187,14 +188,16 @@ theorem countedDecBigRecursiveWith
         [CountsReady headroom, fun _ sourceState _ =>
           CertiLean.Runtime.OwnedLocalsReady owned borrowed sourceState closures ∧
             sourceState.DropsBig bigs, extra]) :=
-  countedDecCallAtRecursiveWith (cells := [])
+  countedDecCallAtRecursiveWith (bigs := false) (scalars := false)
     (fact := fun sourceState =>
       CertiLean.Runtime.OwnedLocalsReady owned borrowed sourceState closures ∧
         sourceState.DropsBig bigs)
     (nextFact := fun sourceState =>
       CertiLean.Runtime.OwnedLocalsReady owned borrowed sourceState closures ∧
         sourceState.DropsBig bigs)
-    (fun holds extraHolds => DecrementReadyAt.of_dropsBig (ties extraHolds) holds.2 member)
+    (fun holds extraHolds =>
+      DecrementReadyAt.frees (DecrementReadyAt.of_dropsBig (cells := []) (ties extraHolds) holds.2
+        member))
     includes decrementRefinement checkedProgramInput header functionNames
     (fun holds read decrement =>
       ⟨holds.1.decrementBig holds.2 member read decrement, holds.2.decrement decrement⟩)

@@ -43,7 +43,7 @@ structure Context where
   /-- When set, the count of `IO.getNumHeartbeats` from which every action that `Context.run` runs
   counts its heartbeats, instead of its own start: the actions share the one allowance
   `maxHeartbeats`, and so do the attempts of a decision within an action
-  (`certified.sharedHeartbeats`). -/
+  (`certified.sharedHeartbeats`) and the kernel's checks. -/
   start : Option Nat := none
 
 /-- The first words of the error by which `Context.run` passes on a runtime exception of its action
@@ -62,10 +62,15 @@ def runtimeException? (error : IO.Error) : Option String :=
 /-- Run `action` on `env` in a fresh elaboration context, under the limit of heartbeats
 `context.maxHeartbeats`, counted from `context.start` when it is set (and then under
 `certified.sharedHeartbeats`, so that a failed attempt of a decision counts toward the limit of the
-next one); the result and the new environment. A runtime exception of `action`
-(`Exception.isRuntime`) is the error `runtimeExceptionMark` followed by its message
-(`runtimeException?`), every other exception the error of its message. With `context.start`, an
-action that would start with no heartbeats left does not run and is that error too. -/
+next one); the result and the new environment. Under a limit the kernel's checks count toward it
+(`certified.checkHeartbeats`), as the elaboration's allocations do, and none has more for its
+steps (the option `maxHeartbeats`) than what is left of the limit when `action` starts; those of
+`EndToEnd.withOwnHeartbeats` do not start once the limit is spent, have a share of what is left when
+they start (`EndToEnd.kernelStepLimit`), and are followed by a check of the limit.
+A runtime exception of `action` (`Exception.isRuntime`) is the error `runtimeExceptionMark` followed
+by its message (`runtimeException?`), every other exception the error of its message. With
+`context.start`, an action that would start with no heartbeats left does not run and is that error
+too. -/
 def Context.run {α : Type} (context : Context) (env : Environment)
     (action : Term.TermElabM α) : IO (α × Environment) := do
   if let some start := context.start then
@@ -78,9 +83,19 @@ def Context.run {α : Type} (context : Context) (env : Environment)
   let guarded : Term.TermElabM (Except String α) :=
     tryCatchRuntimeEx (.ok <$> shared) fun error => do
       if error.isRuntime then return .error (← error.toMessageData.toString) else throw error
-  let options := if context.start.isSome then
-      CertiLean.Tactic.Certify.certified.sharedHeartbeats.set context.options true
+  let now ← IO.getNumHeartbeats
+  let spent := match context.start with
+    | some start => now - start
+    | none => 0
+  let options := if context.maxHeartbeats != 0 then
+      let kernel := Lean.maxHeartbeats.get context.options
+      let limit := max 1 ((context.maxHeartbeats - spent) / 1000)
+      let options := CertiLean.Tactic.Certify.certified.checkHeartbeats.set context.options true
+      Lean.maxHeartbeats.set options (if kernel == 0 then limit else min kernel limit)
     else context.options
+  let options := if context.start.isSome then
+      CertiLean.Tactic.Certify.certified.sharedHeartbeats.set options true
+    else options
   let (value, state) ← (guarded.run' {} {} |>.run' {} {}).toIO
     { fileName := context.fileName, fileMap := context.fileMap, options,
       maxHeartbeats := context.maxHeartbeats } { env }

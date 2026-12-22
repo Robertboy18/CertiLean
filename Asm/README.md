@@ -6,7 +6,8 @@ CertiLean connects the Clight programs that CertiLean checks to CompCert4Lean, a
 The [assembly toolchain](lean-toolchain) and [root toolchain](../lean-toolchain) both pin Lean 4.37.0.
 [Lake](lakefile.toml) loads CompCert4Lean from `deps/compcert4lean` with the changes in
 [PORTING.md](PORTING.md). The proof ends at the x86-64 assembly semantics. Printing, assembling,
-linking and running a binary are outside its scope.
+linking and running a binary are outside its scope, except in
+[`certified_decide +native`](#certified_decide-native), which trusts them for one run.
 
 ## The theorem
 
@@ -279,6 +280,40 @@ IEEE.ToInt.
     8. the simulation: Simulation reduces H1 to a lockstep simulation (`ClightSimulation.clightAgrees`), and
        Lockstep proves one for every checked program and translation (`Lockstep.lockstep`).
 
+## `certified_decide +native`
+
+`CertiLeanAsm.Native` adds the option `+native` of `certified_decide`. For a closed goal `p`:
+1. the decision function `g` of `p` takes the fixed-width literals of `p` as parameters (as for the
+   run route of `certified_decide`), and certify proves level (3) for it: its C function computes
+   `g` at every input;
+2. `computes_witness` in the namespace `g.native` compiles the C entry that calls `g` on the
+   literals with CompCert4Lean's verified compiler: the kernel checks the compile equation and
+   `g.native.computes`, that the only behaviour of the x86-64 program `g.native.tp` is to terminate
+   with the word of `decide p`;
+3. `Native.text` (`CertiLeanAsm.Native.Print`) prints `tp` as GNU assembler text, expanding the
+   pseudo-instructions as CompCert's `Asmexpand` does, with a trap (`ud2`) at every instruction
+   where the semantics is stuck and at every external function; `as` and `ld -static` make an
+   executable, and the tactic runs it once;
+4. an exit status `1` gives the axiom `g.native.observed : Native.Exits image tp 1`, with the
+   SHA-256 `image` of the executable, and `Native.of_exits` (every program, every proposition)
+   proves `p` from `computes` and that axiom. An exit status `0` refutes `p`; any other outcome is
+   an error.
+
+So `#print axioms` of the theorem shows `propext`, `Classical.choice`, `Quot.sound` and
+`g.native.observed`. A `+native` proof depends on this one trusted statement per run beyond
+`propext`, `Classical.choice` and `Quot.sound`; the plain mode and the library keep exactly those
+three (`audit/Axioms.lean` shows it). The axiom is trusted, with the printer, the assembler, the
+linker, the loader and the processor between `tp` and the bytes that run, which are not checked
+([TRUST.md](../docs/TRUST.md#what-is-trusted)). `Native.observe` is the only function that adds the
+axiom: it runs the executable itself and adds the axiom only at exit status `1`. On
+the 6 goals of the benchmark in [`audit/decide/native`](../audit/decide/native) that `+native`
+proved, a goal took 35 to 48 s of CPU time: the tactic and the check of its theorem, without the
+imports and the rest of the file before the goal. In the profile of `2 + 3 = 5`, 22.5 s of 35.7 s
+were the kernel's check of the compilation of the C program of `g`, the whole program with the
+runtime helpers.
+`(links := n)` bounds the functions of other modules linked into the C file, as in the run route;
+`+native` goes with neither `+fast` nor `+complete`.
+
 ## Modules
 
 | Module | Content |
@@ -334,6 +369,9 @@ IEEE.ToInt.
 | Witness.EntryScoped | one example, a test of `entry_witness` in a namespace that exists before the command with a scoped instance of high priority reading `3 : UInt32` as `5`: at the checked entry of `Examples.identity` with the arguments, result and word written outside it, `checked` and `behaves` are at the standard `3` |
 | Witness.EntryChecks | two examples, tests of `entry_witness` at checks given as terms that are not identifiers: at the checked entry of `Examples.identity` with the argument `3 : UInt32`, the check `EntryCheck.check` in parentheses (`EntryParen`) and a function that applies it (`EntryLambda`); `checked` is at that check and `behaves` at the word `3` |
 | Witness.Switch | four tests of `compileSwitch_kernel` (`Entry`), each one table checked by `decide +kernel`: the dense table of 6 cases compiles to a decision tree, those of 8, 22 and 40 cases to jump tables with their targets in order |
+| Native.Print | `Native.text`: a CompCert4Lean x86-64 program as GNU assembler text for a static ELF64 executable whose `_start` calls `main` and exits with its result (trusted, not checked against the program) |
+| Native | `certified_decide +native`: `Native.Exits`, `Native.of_exits` (for every program and proposition), the run of `as`, `ld -static` and the executable, and the tactic, which adds the axiom of the observed exit status |
+| Witness.Native | tests of `certified_decide +native`, one example each: goals with an `Int8`, `UInt8`, `UInt16` or no fixed-width literal proved with exactly the axiom of their run beyond the three, a false goal refuted, `+native +fast` refused, and `certified_decide` without `+native` with no axiom beyond the three |
 | Witness.SameNamespace | one test of `freeze`: a second `computes_witness` with the name of an earlier one in the same file is refused with one error, and the first is unchanged |
 | Witness.CoreBool, .CoreChar, .CoreWord, .CoreUtf16 | one example each, complete instances by `certilean` and `computes_witness` at functions of Lean's core and standard library: `Bool.xor true false`, `Ordering.isEq .eq`, `Char.isUpper 'A'`, `Char.toUpper 'a'`, `Char.isAlpha 'z'`, `Char.instInhabited` (no arguments), `Std.DHashMap.Internal.scrambleHash 5`, `UInt8.toAsciiLower 65`, `Lean.Char.utf16Size 'a'` (where `certilean Lean.Char.utf16Size` runs), and `every` at each, at every argument |
 | Witness.ExtSeparator, .UpperA, .LowerA, .UpperF, .LowerF, .Nine, .Zero, .ConvertUt, .ConvertWall | one example each, complete instances by `entry_witness` at functions of Lean's core and standard library: `System.FilePath.extSeparator` (`46`), `System.Uri.UriEscape.letterA`, `lettera`, `letterF`, `letterf`, `nine`, `zero` (`65`, `97`, `70`, `102`, `57`, `48`), `Std.Time.TimeZone.convertUt` and `convertWall` at the tag `1` (`0`, `1`); their recordings from `certilean` in `Witness.Corpus.ConstInit`, `Witness.Corpus.ConstUri` and `Witness.Corpus.Time` (generated modules of the current corpus list, whose names may change with it) |

@@ -875,15 +875,13 @@ it throws, in which case the environment is restored to the one before the attem
 the attempt stays). -/
 def tryCold (attempt : Elab.Term.TermElabM (Option KernelCost)) :
     Elab.Term.TermElabM ColdOutcome := do
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (do
     return match ← attempt with
       | some cost => .proved cost
-      | none => .notApplicable
-  catch error =>
-    setEnv env
-    let text ← error.toMessageData.toString
-    return .failed (" ".intercalate ((text.splitOn "\n").map (·.trimAscii.toString)))
+      | none => .notApplicable)
+    fun error => do
+      let text ← error.toMessageData.toString
+      return .failed (" ".intercalate ((text.splitOn "\n").map (·.trimAscii.toString)))
 
 /-- The attempt at the claim `f.certified.refines_initial` of the once route in the namespace `ns`,
 after its cold claim `f.certified.refines_cold` of kernel cost `coldKernel`: `claim (some coldE)`

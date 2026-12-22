@@ -20,7 +20,7 @@ made (`auxiliaryNames`), with the verdict of certify's routes on every one but t
 A node is a blocker (`BlockerClass`) when the witness search of the module route without node
 checks (`Body.search` with `checkNodes := false`, as `Module.holeFree` runs it, the members and the
 functions of the header table that the line route takes as call targets) leaves a hole at it,
-when it is an increment or a decrement that is not persistent (`Module.persistentCounts`), when it
+when it is an increment or a decrement that no counted route takes (below), when it
 is a `cases` block whose discriminant is not a byte (`checkCases`, the check of the search with
 node checks), or when it is a full application of its own function with an argument that is
 neither a variable nor an erased argument of a parameter of the erased or the void type, which the
@@ -38,9 +38,11 @@ An increment that is not persistent and adds at most `0x10000` is not a blocker:
 takes it on the module route. Its search is the one of the module route without node checks at
 `counted = true` (`Counted.takesCalls`, `Module.holeFreeAt`), and its node check
 `BodyModule.checkAt` at `counted = true` takes such an increment under a profile with the counts of
-the ownership header (`BodyProfile.counts`), as `CalleeBodyReadyWith.inc` states. The counted route
-takes a module only when none of its decrements is nonpersistent (`Counted.persistentDecs`), and
-each of those is a blocker of the class `rc`, as is an increment that adds more.
+the ownership header (`BodyProfile.counts`), as `CalleeBodyReadyWith.inc` states. A decrement by one
+that is not persistent and has no known layout is not a blocker: the contract module route takes it
+(`BodyModule.checkAtWith` at `drops = true`), for an owned object of any kind
+(`EndToEnd.ReleasedModuleCallRefinesOver`). Any other decrement that is not persistent is a blocker
+of the class `rc`, as is an increment that adds more.
 
 A call of a comparison of the contract registry, of an `ofNat` extern (`Contract.contractCallee?`),
 of `Int.ofNat` (`Calls.natToIntCallee?`), of `Nat.add` or `Nat.sub` (`Calls.natArithCall?`) or of
@@ -113,8 +115,8 @@ inductive BlockerClass where
   | pap
   /-- An application of a variable. -/
   | closureApplication
-  /-- A decrement that is not persistent, or an increment that is not persistent and adds more than
-  `0x10000`. -/
+  /-- A decrement that is not persistent and is not by one or has a known layout, or an increment
+  that is not persistent and adds more than `0x10000`. -/
   | rc
   /-- A `cases` block whose discriminant is not a byte. -/
   | cases
@@ -392,8 +394,8 @@ partial def walk (scope : Scope) (body : Name) (names : List (FVarId × Name))
   | .inc _ count _ persistent next _ =>
       unless persistent || count ≤ 0x10000 do block .rc s!" (by {count}, not persistent)"
       walk scope body names types next
-  | .dec _ count _ persistent _ next _ =>
-      unless persistent do block .rc s!" (by {count}, not persistent)"
+  | .dec _ count _ persistent objects next _ =>
+      unless persistent || count == 1 && objects.isNone do block .rc s!" (by {count}, not persistent)"
       walk scope body names types next
   | .sset _ _ _ _ _ next _ | .uset _ _ _ next _ | .oset _ _ _ next _ | .setTag _ _ next _
   | .del _ next _ =>

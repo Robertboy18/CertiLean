@@ -259,8 +259,7 @@ def addGroundTheorem (name : Name) (type proof : Term) (doc : String) : TermElab
     let value ← elabTermEnsuringType proof type
     synthesizeSyntheticMVarsNoPostponing
     instantiateMVars value
-  withOptions (Elab.async.set · false) <|
-    addDecl <| .thmDecl { name, levelParams := [], type, value }
+  addDeclSync <| .thmDecl { name, levelParams := [], type, value }
   addDocStringCore name doc
 
 /-- The C name of the pointer global of `x` in `evaluation`, or why `x` has no ground claim. -/
@@ -445,14 +444,11 @@ environment restored (`addDecl` keeps a rejected theorem as an axiom of its stat
 kernel rejects it.
 -/
 def addGroundTheoremIfChecked (name : Name) (type value : Expr) : TermElabM Bool := do
-  let env ← getEnv
-  try
-    withOptions (Elab.async.set · false) <| addDecl <| .thmDecl
+  attemptOr (limits := false) (do
+    addDeclSync <| .thmDecl
       { name, levelParams := [], type, value }
-    return true
-  catch _ =>
-    setEnv env
-    return false
+    return true)
+    fun _ => return false
 
 /--
 The ground route on the recording `recordName` (whose value is `recording`) for its declarations
@@ -540,7 +536,7 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
   let validName := ns ++ `groundValid
   let evaluationE := Lean.mkConst evaluationName
   let recordE := Lean.mkConst recordName
-  withOptions (Elab.async.set · false) <| addDecl <| .thmDecl {
+  addDeclSync <| .thmDecl {
     name := validName, levelParams := []
     type := mkApp3 (Lean.mkConst ``Evaluation.Valid) config recordE evaluationE
     value := mkApp4 (Lean.mkConst ``evaluate_valid) config recordE evaluationE
@@ -579,7 +575,7 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
             Lean.mkConst ``lp64InlineClosureReservedNumbers, recordE, evaluationE, evaluationBits,
             Lean.mkConst ``lp64InlineClosureFacts_reservedNumbers, renderEq, evaluationBits_eq,
             trueRefl])
-  withOptions (Elab.async.set · false) <| addDecl <| .thmDecl {
+  addDeclSync <| .thmDecl {
     name := checksName, levelParams := [], type := checksType, value := checksValue }
   if defined then
     addDocStringCore checksName s!"The checks of `{evaluationName}` that `evaluate` does not \
@@ -604,7 +600,7 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
         $validI CertiLean.EndToEnd.Config.lp64InlineClosureFacts $(mkCIdent checksName))) none
     synthesizeSyntheticMVarsNoPostponing
     instantiateMVars certificate
-  addDecl <| .defnDecl {
+  addDeclSync <| .defnDecl {
     name := certificateName, levelParams := [], type := ← inferType certificate
     value := certificate, hints := .regular 0, safety := .safe }
   modifyEnv (addNoncomputable · certificateName)
@@ -829,7 +825,7 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
             (trans middle afterTarget rhs targetStep
               (trans afterTarget afterTable rhs tableStep walked)))
       | none => mkEqRefl lhs
-    withOptions (Elab.async.set · false) <| addDecl <| .thmDecl {
+    addDeclSync <| .thmDecl {
       name := readName, levelParams := [], type := readType, value := readProof }
     addDocStringCore readName s!"The reader reads `{repr value}` from the pointer global \
       `{cName}` of `{x}` in {itemsDoc} the translation unit of `{certificateName}`, checked by \
@@ -888,7 +884,7 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
     let layoutName := x ++ `certified ++ `groundLayout
     let (representedT, rewriteT, valueDoc) ← match equation? with
       | some equation => do
-          withOptions (Elab.async.set · false) <| addDecl <| .thmDecl {
+          addDeclSync <| .thmDecl {
             name := layoutName, levelParams := [], type := equation
             value := ← mkEqRefl equation.appFn!.appArg! }
           addDocStringCore layoutName s!"The layout of the value of `{x}` (`GroundLayout.layout`, \

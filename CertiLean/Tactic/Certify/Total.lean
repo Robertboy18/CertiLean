@@ -1354,7 +1354,7 @@ def namesClosedProof? (programE externalsE : Expr) (candidates : List (List Expr
       (mkAppN (mkConst ``Source.Claim.namesClosedCheck) #[programE, externalsE, namesE])
       (mkConst ``Bool.true)
     let checked? ← try
-        some <$> withOptions (Elab.async.set · false) (mkAuxLemma [] checkType trueEq)
+        some <$> mkAuxLemmaSync [] checkType trueEq
       catch _ => pure none
     if let some checkName := checked? then
       return some (namesE, mkConst checkName)
@@ -1467,8 +1467,7 @@ def moduleObjectTotalTheorem? (signature : ParameterSignature) (encodingE : Expr
     let mut boxProof? : Option Expr := none
     if boxed then
       boxProof? ← try
-          some <$> mkConst <$> withOptions (Elab.async.set · false)
-            (mkAuxLemma [] boxDomain (← reflLeaf boxDomain))
+          some <$> mkConst <$> mkAuxLemmaSync [] boxDomain (← reflLeaf boxDomain)
         catch _ => pure none
       if boxProof?.isNone then break
     let externalsE ← if boxed then mkAppM ``List.cons #[mkStrLit "lean_box_uint32", baseExternalsE]

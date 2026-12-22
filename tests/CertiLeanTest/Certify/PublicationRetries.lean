@@ -11,8 +11,8 @@ import CertiLeanCertify.PublicationRetries
 
 Under a finite budget, `run` gives the functions of a module their retries in order
 (`Retries.allowance?`, `Retries.add`): each reads some declarations, needs some thousands of
-heartbeats and spends what it needs, or its whole allowance (at most 400 thousand) when it needs
-more, and is then not published. The result lists the sizes of the published functions.
+heartbeats and spends what it needs, or its whole allowance (at most 400 thousand here) when it needs
+that much or more, and is then not published. The result lists the sizes of the published functions.
 -/
 
 namespace CertiLeanTest.PublicationRetries
@@ -26,9 +26,10 @@ def run (budget : Nat) (functions : List (Nat × Nat)) : List Nat × Retries :=
     match retries.allowance? budget size with
     | none => (published, retries.skip)
     | some left =>
-        let fits := need ≤ min 400 left
+        let allowance := min 400000 left
+        let fits := 1000 * need < allowance
         (if fits then published ++ [size] else published,
-          retries.add size (1000 * if fits then need else min 400 left) fits)
+          retries.add size (if fits then 1000 * need else allowance) fits)
 
 /-- Large functions that fail spend the budget; the small ones behind them are still published, and
 the large ones behind them do not run. -/
@@ -44,6 +45,14 @@ left, the next function of its size does not run, and a smaller one does. -/
 example : run 3000 [(53, 700), (53, 700), (53, 700), (53, 700), (53, 700), (53, 700), (53, 700),
       (53, 700), (22, 700), (22, 100), (21, 100)] =
     ([21], { spent := 3500000, ran := 10, skipped := 1, failed? := some 22 }) := by decide
+
+/-- What is left is exact in heartbeats, not rounded up to a thousand. -/
+example : (({ spent := 1199001 } : Retries).allowance? 1200 22) = some 999 := by decide
+
+/-- One heartbeat of the budget is left, then none: the next retry runs from the reserve. -/
+example : (({ spent := 1199999, failed? := some 22 } : Retries).allowance? 1200 22,
+    ({ spent := 1200000, failed? := some 22 } : Retries).allowance? 1200 21) =
+    (some 1, some 400000) := by decide
 
 /-- The reserve ends as well. -/
 example : (({ spent := 1600000, failed? := some 53 } : Retries).allowance? 1200 22) = none := by

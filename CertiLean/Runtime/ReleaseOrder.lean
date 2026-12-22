@@ -30,7 +30,8 @@ For every worklist and state, the order does not matter:
 * `SynchronousReleaseAny.final_unique` and `SynchronousRelease.final_unique`: two runs to the
   empty worklist from the same worklist and state end in the same state;
   `SynchronousReleaseAny.perm`: a run in any order to the empty worklist gives one from every
-  permutation of the worklist, to the same final state.
+  permutation of the worklist, to the same final state; `SynchronousReleaseAny.after`: and one
+  after every first step; `SynchronousReleaseAny.enabled`: every item of its worklist has a step.
 
 The item lemmas behind them: `SynchronousReleaseStep.cons` (the children a step prepends do not
 depend on the rest of the worklist), `heap_other` (a step changes only the object at the address
@@ -395,6 +396,28 @@ theorem SynchronousReleaseAny.perm {worklist worklist' : List Value} {state fina
     (hperm : worklist'.Perm worklist) : SynchronousReleaseAny worklist' state [] final := by
   obtain ⟨_, hsteps⟩ := hrelease.steps
   exact (hsteps.perm hperm).any
+
+/-- A run in any order to the empty worklist gives, after any first step, a run in any order to the
+same final state. -/
+theorem SynchronousReleaseAny.after {worklist worklist' : List Value} {state state' final : State}
+    (hrelease : SynchronousReleaseAny worklist state [] final)
+    (hstep : SynchronousReleaseAnyStep worklist state worklist' state') :
+    SynchronousReleaseAny worklist' state' [] final := by
+  obtain ⟨count, hsteps⟩ := hrelease.steps
+  cases count with
+  | zero =>
+      cases hsteps
+      exact hstep.false_of_nil.elim
+  | succ count => exact (hsteps.after hstep).any
+
+/-- When a run in any order takes a worklist to the empty worklist, every item of the worklist has
+a step, before every rest. -/
+theorem SynchronousReleaseAny.enabled {worklist : List Value} {item : Value} {state final : State}
+    (hrelease : SynchronousReleaseAny worklist state [] final) (hmember : item ∈ worklist)
+    (rest : List Value) :
+    ∃ worklist' state', SynchronousReleaseStep (item :: rest) state worklist' state' := by
+  obtain ⟨_, hsteps⟩ := hrelease.steps
+  exact hsteps.enabled hmember rest
 
 /-- A run of the deletion worklist in any order to the empty worklist gives the depth-first run
 of `SynchronousRelease` from the same worklist and state to the same final state, for every

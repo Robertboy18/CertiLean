@@ -35,7 +35,8 @@ object at `a` with its increment by one, satisfying `resultTyped`, has an
 tagged value keeps the memory and the state; for a heap value the counts give its count word and
 its write, which keeps the relation, the tie of the array route at the live count of a valid
 state, the counts and every reserved block, in the same world. -/
-theorem thunkGetExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
+theorem thunkGetExternal_callRunAt [ObjectReading]
+    {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
     {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.thunkGetEntry] runtime ghost)

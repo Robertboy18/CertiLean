@@ -46,6 +46,10 @@ instance the tie `MpzTied ghost entry`, Runtime/Contract/Increment.lean):
   a big number), and the invariant kept; `CountedDropReady.of_mpz`: a local of big numbers under a
   ghost tie; with the flag `closures` the release cascade may reach closures, whose blocks `good`
   relates to the source closures, and `CountedDropReady.closures_true` lifts every drop to it;
+* `CountedDropFrees`: the weaker premise that the steps of the route take
+  (`CountedDropReady.frees`): a single-threaded object of count 1 asks only that its release reach
+  objects of kinds that the deletion loop frees (`ReleaseKinds`), with no bound on their counts;
+  `CountedDropSites` is `CountedSites` with it at the decrements (`CountedSites.frees`);
 * `CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops`: the next result, with the calls of
   the table of the exported `Nat` runtime functions (`NatCallsRefineAt`), of the exact quotients
   (`TableCallsRefineAt Source.Model.ExactOp.table`) and of the reads of a byte array
@@ -53,11 +57,11 @@ instance the tie `MpzTied ghost entry`, Runtime/Contract/Increment.lean):
   `invariant` of the source states that every `let` of the body keeps (`LetPreservesWith`) and every
   nonpersistent increment and scalar store keeps, for the bodies
   certified at every `drops`; at `drops = true` every decrement of the body (`countedDecIds`) is
-  `CountedDropReady` (`decs`), a checked one is
+  `CountedDropFrees` (`decs`), a checked one is
   `LocatedEntryRelation.countedCheckedDecFreeingRecursiveWith` and a call of the header's
   decrement `LocatedEntryRelation.countedDecCallAtRecursiveWith`;
   `CalleeBodyReadyWith.countedFramedLocatedRecursiveOn` is its instance at the closed calls with
-  the `Array` calls alone and locals of big numbers (`CountedDropReady.of_mpz`);
+  the `Array` calls alone and locals of big numbers (`CountedDropFrees.of_mpz`);
 * `CalleeBodyReadyWith.countedFramedLocatedRecursive_at`: every body certified at
   `counted = true` (`CalleeBodyReadyWith … true … false`) that passes `ContractLine.checkCounted`
   has a framed simulation at the entry premise `WithCounts 0 good` and the result relation
@@ -460,6 +464,72 @@ theorem CountedDropReady.closures_true {projectionIds : ProjectionHeaderClight.I
           (CertiLean.Runtime.ReleaseReadyExcept.nil_iff.mp releaseReady).closures_true,
           headers⟩)
 
+/--
+`CountedDropFrees projectionIds good invariant objectId bigs after closures scalars` is weaker than
+`CountedDropReady` (`CountedDropReady.frees`) and enough for every step of the route: `good` is kept
+by count writes (`KeepsDecrement`) and releases (`KeepsRelease`); at every state of `invariant` and
+`good` the local is `DecrementFreesAt` (at a final count: a constructor whose fields stay alive, a
+single-threaded object of count 1 whose release reaches only objects of kinds that the deletion loop
+frees, `ReleaseKinds`, or a big number with its header), with no bound on the counts of the objects
+that the release reaches; every decrement of the value of `objectId` from a state of `invariant`
+ends in a state of `after` (`invariant` by default). With `closures` (default `false`) the release
+may reach closures, whose blocks `good` relates to the source closures
+(`EmbeddedClosureHeapRelation`). With `bigs` it may reach big numbers, and `DecrementFreesAt` asks
+their headers in that case only.
+-/
+def CountedDropFrees (projectionIds : ProjectionHeaderClight.Identifiers)
+    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+    (invariant : Option (CertiLean.Runtime.State → Prop)) (objectId : FVarId)
+    (bigs : Bool := false) (after : Option (CertiLean.Runtime.State → Prop) := invariant)
+    (closures scalars : Bool := false) : Prop :=
+  KeepsDecrement good ∧ KeepsRelease good ∧
+    (∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
+      {memory : Memory.State},
+      InvariantHolds invariant source → good allocation source memory →
+        DecrementFreesAt objectId allocation source memory closures bigs scalars) ∧
+    (∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+      {check : Bool},
+      InvariantHolds invariant source → source.read objectId = some value →
+        CertiLean.Runtime.ReferenceDecrement value 1 check false none source later →
+          InvariantHolds after later) ∧
+    (closures = true → ∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
+      {memory : Memory.State}, good allocation source memory →
+        ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
+
+/-- **Every `CountedDropReady` drop is `CountedDropFrees`** at the same flags: the bounds on the
+counts give the kinds (`DecrementReadyAt.frees`). -/
+theorem CountedDropReady.frees {projectionIds : ProjectionHeaderClight.Identifiers}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {invariant after : Option (CertiLean.Runtime.State → Prop)} {objectId : FVarId}
+    {bigs closures scalars : Bool}
+    (ready : CountedDropReady projectionIds good invariant objectId bigs after closures scalars) :
+    CountedDropFrees projectionIds good invariant objectId bigs after closures scalars :=
+  ⟨ready.1, ready.2.1, fun holds held => DecrementReadyAt.frees (ready.2.2.2.1 holds held),
+    ready.2.2.2.2⟩
+
+/-- Drops of big numbers are `CountedDropFrees`: `CountedDropReady.of_mpz` by
+`CountedDropReady.frees`. -/
+theorem CountedDropFrees.of_mpz {projectionIds : ProjectionHeaderClight.Identifiers}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {invariant : Option (CertiLean.Runtime.State → Prop)} {objectId : FVarId}
+    (drops :
+      (∃ ghost : MpzGhost,
+        ∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
+          {memory : Memory.State},
+          good allocation source memory → ghost.headed.Ties allocation source.heap memory) ∧
+      KeepsDecrement good ∧ KeepsRelease good ∧
+      (∀ {source : CertiLean.Runtime.State} {address : CertiLean.Runtime.Address}
+        {object : CertiLean.Runtime.HeapObject},
+        InvariantHolds invariant source → source.read objectId = some (.heap address) →
+          source.heap address = some object → ∃ value, object.payload = .mpz value) ∧
+      ∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
+        {check : Bool},
+        InvariantHolds invariant source → source.read objectId = some value →
+          CertiLean.Runtime.ReferenceDecrement value 1 check false none source later →
+            InvariantHolds invariant later) :
+    CountedDropFrees projectionIds good invariant objectId :=
+  (CountedDropReady.of_mpz drops).frees
+
 /-- `CountedSuffix code site`: `site` is `code` or the code after a `let`, an increment, a
 decrement or a scalar setter of a suffix of `code`, or the arm of an alternative of a `cases`
 block of a suffix of `code`: the codes that the contract route with count steps enters from
@@ -811,6 +881,55 @@ theorem CountedSites.closures_true {projectionIds : ProjectionHeaderClight.Ident
   ⟨sites.lets, sites.incs, sites.persistentIncs, sites.arms,
     fun dropping => fun found => (sites.decs dropping found).closures_true closureHeap⟩
 
+/--
+`CountedDropSites` is `CountedSites` with the weaker premise `CountedDropFrees` at the nonpersistent
+decrements (`CountedSites.frees`): `steps` are the premises of every other node, and `decs` those of
+the decrements at `drops = true`.
+-/
+structure CountedDropSites (projectionIds : ProjectionHeaderClight.Identifiers)
+    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+    (primitives : CertiLean.Runtime.Primitives)
+    (pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop)
+    (drops bigs : Bool) (facts : Code .impure → Option (CertiLean.Runtime.State → Prop))
+    (code : Code .impure) (closures scalars : Bool := false) : Prop where
+  /-- The premises of the nodes that are no nonpersistent decrement. -/
+  steps : CountedSites projectionIds good primitives pre false bigs facts code closures scalars
+  /-- Every nonpersistent decrement is `CountedDropFrees` from its fact to the next one. -/
+  decs :
+    drops = true →
+      ∀ {objectId : FVarId} {count : Nat} {check : Bool} {objects : Option Nat}
+        {next : Code .impure} {h},
+        CountedSuffix code (.dec objectId count check false objects next h) →
+          CountedDropFrees projectionIds good
+            (facts (.dec objectId count check false objects next h)) objectId bigs (facts next)
+            closures scalars
+
+/-- The `CountedSites` of a code are its `CountedDropSites` (`CountedDropReady.frees`). -/
+theorem CountedSites.frees {projectionIds : ProjectionHeaderClight.Identifiers}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {primitives : CertiLean.Runtime.Primitives}
+    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    {drops bigs closures scalars : Bool}
+    {facts : Code .impure → Option (CertiLean.Runtime.State → Prop)} {code : Code .impure}
+    (sites :
+      CountedSites projectionIds good primitives pre drops bigs facts code closures scalars) :
+    CountedDropSites projectionIds good primitives pre drops bigs facts code closures scalars :=
+  ⟨⟨sites.lets, sites.incs, sites.persistentIncs, sites.arms, nofun⟩,
+    fun dropping => fun found => (sites.decs dropping found).frees⟩
+
+/-- The `CountedDropSites` of a code are those of every `CountedSuffix` of it. -/
+theorem CountedDropSites.sub {projectionIds : ProjectionHeaderClight.Identifiers}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {primitives : CertiLean.Runtime.Primitives}
+    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    {drops bigs closures scalars : Bool}
+    {facts : Code .impure → Option (CertiLean.Runtime.State → Prop)} {code sub : Code .impure}
+    (sites :
+      CountedDropSites projectionIds good primitives pre drops bigs facts code closures scalars)
+    (suffix : CountedSuffix code sub) :
+    CountedDropSites projectionIds good primitives pre drops bigs facts sub closures scalars :=
+  ⟨sites.steps.sub suffix, fun dropping => fun found => sites.decs dropping (suffix.trans found)⟩
+
 namespace CalleeBodyReadyWith
 
 /--
@@ -820,25 +939,25 @@ the `Nat` calls, the reads of a byte array and final drops.**
 `CalleeBodyReadyWith.framedLocatedRecursive_at` at the bodies certified at `counted = true` and
 any `drops` that pass `ContractLine.checkCountedWith drops`: their count steps are nonpersistent
 increments and, at `drops = true`, decrements of one reference that may be the last one: at every
-dropped local, `CountedDropReady` (`sites.decs`): a checked decrement `lean_dec(x)` is
+dropped local, `CountedDropFrees` (`sites.decs`): a checked decrement `lean_dec(x)` is
 `LocatedEntryRelation.countedCheckedDecFreeingRecursiveWith` (a final count frees a constructor
 whose fields stay alive or a big number with its header, or a single-threaded object of count 1
-together with its `ReleaseReady` release cascade) and a call `lean_dec_ref(x)` or
+together with its release cascade of `ReleaseKinds`) and a call `lean_dec_ref(x)` or
 `lean_dec(x)` of the runtime header is `LocatedEntryRelation.countedDecCallAtRecursiveWith` (a
-final count runs the release cascade of a `ReleaseReadyExcept` worklist, `DecrementReadyAt`),
+final count of 1 runs the release cascade of `ReleaseKinds`, `DecrementFreesAt`),
 and every call refines under `WithCounts 0 good`, also, at a name that no declaration of `checked`
 has, from the arguments that the C functions take (`entries`). For an invariant `good` with the
 laws of the tie (`TieKeeps`), of an increment (`KeepsIncrementZero`), of a scalar store
 (`KeepsReplaceStore`) and of target activity that keeps every block (`KeepsPreserveTarget`), the
 body simulates under the one entry premise `WithCounts 0 good`: the counts of every heap object and
 `good`. It does so at a fact `facts node` of the source states at each node of the body
-(`CountedSites`, `sites`, at every `CountedSuffix` of the body), from the fact `facts code` of the
-body: every `let` steps from its fact to the fact of its continuation, a call with its
+(`CountedDropSites`, `sites`, at every `CountedSuffix` of the body), from the fact `facts code` of
+the body: every `let` steps from its fact to the fact of its continuation, a call with its
 precondition `pre` at its fact (`CountedLetSite`); a
 nonpersistent increment steps from its fact to the fact of its continuation, a persistent
 increment and a `cases` block carry their fact to their continuation and to their arms, the
 scalar and `size_t` stores after a constructor keep the fact of the code after them, and at
-`drops = true` a dropped local is `CountedDropReady` from the fact of its decrement to the fact
+`drops = true` a dropped local is `CountedDropFrees` from the fact of its decrement to the fact
 of its continuation. The increment is
 `LocatedEntryRelation.countedIncRecursiveWith_zero`; a constructor of a
 heap object is `LocatedEntryRelation.countedReferenceConstructorLetRecursiveWith` followed by the
@@ -860,7 +979,7 @@ When `tails = true`, a self tail call (direct or buffered) is `GeneratedCallee.s
 continuation under the entry premise `WithCounts 0 good` and the fact of the self tail `let`
 (`invariantPremises`, dropped again by `LocatedRecursiveWith.of_invariantPremises`), to the result
 relation of the conclusion (`restarts`, `SelfTailRestartWith`), at the arguments of a call whose
-values meet `pre` on every state of that fact (`sites.lets` at the self tail `let`,
+values meet `pre` on every state of that fact (`sites.steps.lets` at the self tail `let`,
 `SelfTailSite.value_eq`); at `tails = false`
 there is no self tail call and `restarts` holds by default; a restart under `WithCounts 0 good`
 alone is one under both (`SelfTailRestartWith.append_entryPremises`).
@@ -945,7 +1064,7 @@ theorem countedFramedLocatedRecursiveOnSites
               function resultTyped arguments state finalState result) P functions R)
     {bigs closures scalars : Bool}
     (sites :
-      CountedSites projectionIds good { primitives with call := R } pre drops bigs facts code
+      CountedDropSites projectionIds good { primitives with call := R } pre drops bigs facts code
         closures scalars)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
@@ -1066,7 +1185,7 @@ theorem countedFramedLocatedRecursiveOnSites
           ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ boxHeader
           literalRefinement (.of_erased valueShape) (by decide) objectType
           (fact := InvariantHolds (facts _)) (nextFact := InvariantHolds (facts _))
-          (fun holds evaluation => (sites.lets .refl).step holds evaluation) (extra := good)
+          (fun holds evaluation => (sites.steps.lets .refl).step holds evaluation) (extra := good)
           (fun located edge holds =>
             keeps.write
               (keeps.preserve holds located.entry.invariant.state.runtime
@@ -1087,7 +1206,7 @@ theorem countedFramedLocatedRecursiveOnSites
           ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ boxHeader
           literalRefinement (by rw [valueShape]; exact .constructor scalar) fit objectType
           (fact := InvariantHolds (facts _)) (nextFact := InvariantHolds (facts _))
-          (fun holds evaluation => (sites.lets .refl).step holds evaluation) (extra := good)
+          (fun holds evaluation => (sites.steps.lets .refl).step holds evaluation) (extra := good)
           (fun located edge holds =>
             keeps.write
               (keeps.preserve holds located.entry.invariant.state.runtime
@@ -1117,7 +1236,7 @@ theorem countedFramedLocatedRecursiveOnSites
                   edge.child.entry.invariant.state
                   edge.execution.targetExecution.destinationLookup
                   edge.execution.targetExecution.assignment.assignResult)
-                childTyped ((sites.lets .refl).step holds evaluation)
+                childTyped ((sites.steps.lets .refl).step holds evaluation)
                 (rootExtension.trans edge.execution.targetExecution.allocationExtension)
                 ((preserved.existing premises
                     edge.execution.targetExecution.callPreservation).assignLocation
@@ -1139,7 +1258,7 @@ theorem countedFramedLocatedRecursiveOnSites
                 (keeps.writeCounts tied edge.child.entry.invariant.state
                   edge.execution.targetExecution.destinationLookup
                   edge.execution.targetExecution.assignment)
-                childTyped ((sites.lets .refl).step holds evaluation) rootExtension
+                childTyped ((sites.steps.lets .refl).step holds evaluation) rootExtension
                 (preserved.assignLocation premises
                   edge.execution.targetExecution.destinationLookup
                   edge.execution.targetExecution.assignment)
@@ -1147,7 +1266,7 @@ theorem countedFramedLocatedRecursiveOnSites
   | @box _ _ sourceType _ includes scalarBoxHeader boxingRefinement littleEndian valueShape _
       nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inr ⟨_, _, valueShape⟩)
+      have site := (sites.steps.lets .refl).call (.inr ⟨_, _, valueShape⟩)
       have tagged : taggedBoxType? sourceType = true := by
         simpa [ContractLine.checkValue, valueShape] using line.1
       have next := nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next
@@ -1172,7 +1291,7 @@ theorem countedFramedLocatedRecursiveOnSites
           checkedProgramInput directContext_eq callee.functionNames setterHeader valueShape
           reference (by decide) (fact := InvariantHolds (facts _))
           (nextFact := InvariantHolds (facts _))
-          (fun holds _ evaluation => (sites.lets .refl).step holds evaluation) (extra := good)
+          (fun holds _ evaluation => (sites.steps.lets .refl).step holds evaluation) (extra := good)
           (fun allocated extension frames ⟨_, relation⟩ holds => by
             obtain ⟨rfl, rfl⟩ := Prod.ext_iff.mp allocated
             exact keeps.allocateConstructor holds relation extension
@@ -1186,7 +1305,7 @@ theorem countedFramedLocatedRecursiveOnSites
         ((ScalarSetChain.strip_chain declaration.fvarId code).codeReady_tail
           returnsReady.letDecl_next)
         (executionContinuation := executionContinuation)
-      have site := (sites.lets .refl).of_ctor valueShape
+      have site := (sites.steps.lets .refl).of_ctor valueShape
       exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
         (LocatedEntryRelation.countedReferenceConstructorLetRecursiveWith
           (certified := certified) (functionDeclaration := callee.declaration) includes
@@ -1230,7 +1349,7 @@ theorem countedFramedLocatedRecursiveOnSites
                     outcome.allocationExtension preservation)
                   childLocated.entry.invariant.state outcome.destinationLookup
                   outcome.assignment)
-                childTyped ((sites.lets .refl).step holds evaluation)
+                childTyped ((sites.steps.lets .refl).step holds evaluation)
                 (rootExtension.trans outcome.allocationExtension)
                 ((preserved.existing premises preservation).assignLocation
                   (assignedMemory := outcome.finalMemory) premises outcome.destinationLookup
@@ -1241,7 +1360,7 @@ theorem countedFramedLocatedRecursiveOnSites
         valueShape] at line
   | call call notTail parameterTypes variables resultType _ nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inl ⟨_, _, call.toCallLetTarget.value_eq⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, call.toCallLetTarget.value_eq⟩)
       exact
         (LocatedRecursiveWith.callLetStepAt_of_lowering
           (good := fun allocation state memory =>
@@ -1272,7 +1391,7 @@ theorem countedFramedLocatedRecursiveOnSites
             ⟨tied, withinEntry premises extension preserved⟩
   | rowCall call notTail outside variables resultTyped _ nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inl ⟨_, _, call.toCallLetTarget.value_eq⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, call.toCallLetTarget.value_eq⟩)
       exact
         (LocatedRecursiveWith.callLetStepAt_of_lowering
           (good := fun allocation state memory =>
@@ -1304,7 +1423,7 @@ theorem countedFramedLocatedRecursiveOnSites
             ⟨tied, withinEntry premises extension preserved⟩
   | externCall call notTail parameterTypes variables externCalls resultType _ nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inl ⟨_, _, call.toCallLetTarget.value_eq⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, call.toCallLetTarget.value_eq⟩)
       exact
         (LocatedRecursiveWith.callLetStepAt_of_lowering
           (good := fun allocation state memory =>
@@ -1346,7 +1465,7 @@ theorem countedFramedLocatedRecursiveOnSites
       simp only [ContractLine.checkCountedWith] at line
       exact LocatedRecursiveWith.persistentInc_entryPremise
         ((nextRecursive line (sites.sub (.incNext .refl)) returnsReady.increment_next).mono_holds
-          (sites.persistentIncs .refl))
+          (sites.steps.persistentIncs .refl))
   | persistentDec => simp [ContractLine.checkCountedWith] at line
   | scalarIf discriminantType route armsReady armsRecursive =>
       simp only [ContractLine.checkCountedWith] at line
@@ -1361,7 +1480,7 @@ theorem countedFramedLocatedRecursiveOnSites
                     member)
                   (sites.sub (.arm member .refl))
                   (returnsReady.alternative member)).elim_entryPremise premises armLocated tied
-                typed (sites.arms .refl alternative member holds) rootExtension preserved
+                typed (sites.steps.arms .refl alternative member holds) rootExtension preserved
                 armExecution
   | scalarSwitch route lookup byte armsReady armsRecursive =>
       simp only [ContractLine.checkCountedWith] at line
@@ -1372,7 +1491,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (ContractLine.checkCountedWith_of_alternativeList line alternative member)
         (sites.sub (.arm member .refl)) (returnsReady.alternative member)
       rw [same] at arm
-      exact arm.mono_holds (sites.arms .refl alternative member)
+      exact arm.mono_holds (sites.steps.arms .refl alternative member)
   | inc _ includes header small _ nextRecursive =>
       simp only [ContractLine.checkCountedWith] at line
       have directTarget : callee.directContext.target = Surface.TargetModel.lp64 := by
@@ -1382,7 +1501,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (LocatedEntryRelation.countedIncRecursiveWith_zero (certified := certified) includes
           checkedProgramInput header directTarget callee.functionNames small
           (fact := InvariantHolds (facts _)) (nextFact := InvariantHolds (facts _))
-          (fun holds read step => sites.incs .refl holds read step) keepsIncrement
+          (fun holds read step => sites.steps.incs .refl holds read step) keepsIncrement
           (LocatedRecursiveWith.counted_of_withCounts
             (nextRecursive line (sites.sub (.incNext .refl)) returnsReady.increment_next)))
   | pap _ _ _ _ _ _ _ valueShape =>
@@ -1391,7 +1510,7 @@ theorem countedFramedLocatedRecursiveOnSites
   | groundRead member valueShape objectType notCurrent infoRequired callMode referenceMode
       parameters signatureObject identifierResolution notLocal _ nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inl ⟨_, _, valueShape⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, valueShape⟩)
       exact LocatedRecursiveWith.groundReadLetStep_entryPremise
         (frame := some ⟨reserved, rootMemory, returnType⟩)
         (statics := ⟨pointers, staticValue⟩) valueShape objectType notCurrent infoRequired
@@ -1406,7 +1525,7 @@ theorem countedFramedLocatedRecursiveOnSites
       cellResolution initResolution notLocal onceMember separated stateOffset initDefined _
       nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inl ⟨_, _, valueShape⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, valueShape⟩)
       obtain ⟨_, initSymbol⟩ :=
         Global.ofDefinitions_findSymbol_of_name_mem program.input.publicNames
           program.input.definitions _ initDefined
@@ -1424,7 +1543,7 @@ theorem countedFramedLocatedRecursiveOnSites
   | arrayCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inl ⟨_, _, call.toPresentLetTarget.value_eq⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, call.toPresentLetTarget.value_eq⟩)
       exact
         LocatedRecursiveWith.presentCallLetStep_of_lowering
           (pre := WithCounts 0 good) (post := WithCounts 0 good)
@@ -1460,12 +1579,12 @@ theorem countedFramedLocatedRecursiveOnSites
       exact LocatedRecursiveWith.of_invariantPremises
         (callee.selfTailLetWith checkedProgramInput baseContext_eq site header
           (restarts allowed _ _ _ _ _
-            (((sites.lets .refl).call (.inl ⟨_, _, site.value_eq⟩)).2 _ _ site.value_eq)))
+            (((sites.steps.lets .refl).call (.inl ⟨_, _, site.value_eq⟩)).2 _ _ site.value_eq)))
   | scalarGroundRead member valueShape surfaceEmission slotLowering notCurrent infoRequired
       callMode referenceMode parameters signature identifierResolution notLocal _
       nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inl ⟨_, _, valueShape⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, valueShape⟩)
       exact LocatedRecursiveWith.scalarGroundReadLetStep_entryPremise
         (frame := some ⟨reserved, rootMemory, returnType⟩)
         (statics := ⟨pointers, staticValue⟩) valueShape surfaceEmission slotLowering notCurrent
@@ -1479,7 +1598,7 @@ theorem countedFramedLocatedRecursiveOnSites
       exact LocatedRecursiveWith.of_invariantPremises
         (callee.selfTailBufferedLetWith site
           (restarts allowed _ _ _ _ _
-            (((sites.lets .refl).call (.inl ⟨_, _, site.value_eq⟩)).2 _ _ site.value_eq)))
+            (((sites.steps.lets .refl).call (.inl ⟨_, _, site.value_eq⟩)).2 _ _ site.value_eq)))
   | isShared _ _ _ _ _ _ valueShape =>
       simp [ContractLine.checkCountedWith, ContractLine.checkValue,
         valueShape] at line
@@ -1487,7 +1606,7 @@ theorem countedFramedLocatedRecursiveOnSites
   | @checkedDec objectId next base ids allowed _ runtime_eq includes release projectionIds_eq
       objectLayout decrementRefinement _ nextRecursive =>
       subst allowed runtime_eq projectionIds_eq
-      obtain ⟨keepsDecrement, keepsRelease, freeable, _, decKeeps, closureHeap⟩ :=
+      obtain ⟨keepsDecrement, keepsRelease, live, decKeeps, closureHeap⟩ :=
         sites.decs rfl .refl
       have next := nextRecursive (by simpa [ContractLine.checkCountedWith] using line)
         (sites.sub (.decNext .refl)) returnsReady.decrement_next
@@ -1497,12 +1616,14 @@ theorem countedFramedLocatedRecursiveOnSites
           (primitives := { primitives with call := R }) (extra := good)
           (fact := InvariantHolds (facts _)) (nextFact := InvariantHolds (facts _))
           ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ checkedProgramInput
-          release includes objectLayout namesNodup callee.functionNames freeable decKeeps
+          release includes objectLayout namesNodup callee.functionNames
+          (fun relation holds held => DecrementFreesAt.freeable relation (live holds held))
+          decKeeps
           keepsDecrement keepsRelease keepsPreserve closureHeap
           (LocatedRecursiveWith.counted_of_withCounts next) scalarHeaders)
   | @mixedDec objectId next base ids allowed _ runtime_eq includes site helper decrementRefinement _ nextRecursive =>
       subst allowed runtime_eq
-      obtain ⟨keepsDecrement, keepsRelease, freeable, _, decKeeps, closureHeap⟩ :=
+      obtain ⟨keepsDecrement, keepsRelease, live, decKeeps, closureHeap⟩ :=
         sites.decs rfl .refl
       have next := nextRecursive (by simpa [ContractLine.checkCountedWith] using line)
         (sites.sub (.decNext .refl)) returnsReady.decrement_next
@@ -1512,13 +1633,15 @@ theorem countedFramedLocatedRecursiveOnSites
           (primitives := { primitives with call := R }) (extra := good)
           (fact := InvariantHolds (facts _)) (nextFact := InvariantHolds (facts _))
           ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ checkedProgramInput
-          (.external site helper) includes namesNodup callee.functionNames freeable decKeeps
+          (.external site helper) includes namesNodup callee.functionNames
+          (fun relation holds held => DecrementFreesAt.freeable relation (live holds held))
+          decKeeps
           keepsDecrement keepsRelease keepsPreserve closureHeap
           (LocatedRecursiveWith.counted_of_withCounts next) scalarHeaders)
   | @externalDec objectId check next allowed _ includes header decrementRefinement _
       nextRecursive =>
       subst allowed
-      obtain ⟨keepsDecrement, keepsRelease, _, live, decKeeps, closureHeap⟩ :=
+      obtain ⟨keepsDecrement, keepsRelease, live, decKeeps, closureHeap⟩ :=
         sites.decs rfl .refl
       have next := nextRecursive (by simpa [ContractLine.checkCountedWith] using line)
         (sites.sub (.decNext .refl)) returnsReady.decrement_next
@@ -1527,7 +1650,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (LocatedEntryRelation.countedDecCallAtRecursiveWith (certified := certified)
           (primitives := { primitives with call := R }) (extra := good)
           (fact := InvariantHolds (facts _)) (nextFact := InvariantHolds (facts _))
-          (closures := closures) (cells := [])
+          (closures := closures)
           live
           includes ⟨decrementRefinement.decrement, decrementRefinement.delete⟩
           checkedProgramInput header callee.functionNames decKeeps keepsDecrement keepsRelease
@@ -1542,7 +1665,7 @@ theorem countedFramedLocatedRecursiveOnSites
         have hit : (checked.any fun d => d.name == call.name) = true :=
           List.any_eq_true.mpr ⟨c, member, by simp [named]⟩
         simp [ContractLine.checkValue, hit] at value
-      have site := (sites.lets .refl).call (.inl ⟨_, _, call.value_eq⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, call.value_eq⟩)
       exact
         (LocatedRecursiveWith.ordinaryCallLetStepOn
           (precondition := fun name arguments state =>
@@ -1568,7 +1691,7 @@ theorem countedFramedLocatedRecursiveOnSites
   | natCall op call named symbol notTail outside stuck present variables resultTyped _
       nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inl ⟨_, _, call.toPresentLetTarget.value_eq⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, call.toPresentLetTarget.value_eq⟩)
       exact
         LocatedRecursiveWith.presentCallLetStep_of_lowering
           (pre := WithCounts 0 good) (post := WithCounts 0 good)
@@ -1602,7 +1725,7 @@ theorem countedFramedLocatedRecursiveOnSites
           site.1 (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | presentedPrimitiveCall _ _ call notTail outside variables semantic _ nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inl ⟨_, _, call.toPresentLetTarget.value_eq⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, call.toPresentLetTarget.value_eq⟩)
       exact
         LocatedRecursiveWith.presentCallLetStep_of_lowering
           (pre := WithCounts 0 good) (post := WithCounts 0 good)
@@ -1629,7 +1752,7 @@ theorem countedFramedLocatedRecursiveOnSites
   | exactCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inl ⟨_, _, call.toPresentLetTarget.value_eq⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, call.toPresentLetTarget.value_eq⟩)
       exact
         LocatedRecursiveWith.presentCallLetStep_of_lowering
           (pre := WithCounts 0 good) (post := WithCounts 0 good)
@@ -1662,7 +1785,7 @@ theorem countedFramedLocatedRecursiveOnSites
   | byteArrayCall op call named symbol notTail outside stuck dropped variables resultTyped _
       nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
-      have site := (sites.lets .refl).call (.inl ⟨_, _, call.toPresentLetTarget.value_eq⟩)
+      have site := (sites.steps.lets .refl).call (.inl ⟨_, _, call.toPresentLetTarget.value_eq⟩)
       exact
         LocatedRecursiveWith.presentCallLetStep_of_lowering
           (pre := WithCounts 0 good) (post := WithCounts 0 good)
@@ -1695,11 +1818,11 @@ the contract route with count steps on the states of every invariant `invariant`
 states that every `let` declaration of the body keeps (`LetPreservesWith`, `lets`) and every
 nonpersistent increment (`incKeeps`), scalar store (`scalarKeeps`) and `size_t` store
 (`usizeKeeps`) of a source state keeps, with `pre` at the calls on its states (`callsPre`) and,
-at `drops = true`, every dropped local `CountedDropReady` at it (`decs`): the constant facts of
+at `drops = true`, every dropped local `CountedDropFrees` at it (`decs`): the constant facts of
 `invariant` (`CountedSites.of_invariant`). At `invariant = none` the first four premises hold
 (`CalleeBodyReadyWith.countedFramedLocatedRecursive_at`).
 `CalleeBodyReadyWith.countedFramedLocatedRecursiveOn` is the instance at the closed calls with the
-`Array` calls alone and locals of big numbers (`CountedDropReady.of_mpz`). It holds for every
+`Array` calls alone and locals of big numbers (`CountedDropFrees.of_mpz`). It holds for every
 program.
 -/
 theorem countedFramedLocatedRecursiveOnDrops
@@ -1812,7 +1935,7 @@ theorem countedFramedLocatedRecursiveOnDrops
     {bigs closures scalars : Bool}
     (decs :
       drops = true → ∀ objectId ∈ countedDecIds code,
-        CountedDropReady projectionIds good invariant objectId bigs
+        CountedDropFrees projectionIds good invariant objectId bigs
           (closures := closures) (scalars := scalars))
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
@@ -1899,7 +2022,9 @@ theorem countedFramedLocatedRecursiveOnDrops
   countedFramedLocatedRecursiveOnSites (facts := fun _ => invariant) checkedProgramInput
     baseContext_eq closed keeps keepsIncrement keepsStore keepsPreserve refined arrays nats exacts
     bytes rows ready line entries
-    (CountedSites.of_invariant incKeeps scalarKeeps usizeKeeps lets callsPre decs) returnsReady
+    ⟨CountedSites.of_invariant (drops := false) incKeeps scalarKeeps usizeKeeps lets callsPre nofun,
+      fun dropping => fun found =>
+        decs dropping _ (found.countedDecIds_subset (by simp [countedDecIds]))⟩ returnsReady
     placed reads valueTyped filled onceReads withinExisting withinAssign withinEntry
     (fun allowed _ _ => restarts allowed) scalarHeaders
 
@@ -1915,7 +2040,7 @@ exported `Nat` runtime functions, no exact quotient and no read of a byte array 
 call of a name that no declaration of `P` has is a call of `primitives` with the `Array` calls
 (`Source.prim_of_closedCall_outside`); every object that a dropped local reads is a big number
 (`Payload.mpz`) and `good` ties the source heap to a headed ghost, whose tie gives the header of
-each big number (`CountedDropReady.of_mpz`). It holds for every program.
+each big number (`CountedDropFrees.of_mpz`). It holds for every program.
 -/
 theorem countedFramedLocatedRecursiveOn
     {moduleName : Name}
@@ -2116,7 +2241,7 @@ theorem countedFramedLocatedRecursiveOn
     (fun _ _ _ _ _ _ _ outside called =>
       Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ called))
     ready line entries lets callsPre
-    (fun dropping objectId member => CountedDropReady.of_mpz (decs dropping objectId member))
+    (fun dropping objectId member => CountedDropFrees.of_mpz (decs dropping objectId member))
     returnsReady placed reads valueTyped filled onceReads
     withinExisting withinAssign withinEntry fun allowed continuation argumentArray resultId _ =>
       (restarts allowed continuation argumentArray resultId).append_entryPremises _

@@ -62,7 +62,7 @@ theorem PushStage.of_checked (input : Input) (read : input.ObjectColdRead) (init
     (arrayIn : array ∈ table.statics.map Prod.fst ++ table.cells.map Prod.fst) :
     PushStage input init read table item array := by
   intro value reserved w s initial m a cap vs initialized kept inputs address image fits ghost
-  obtain ⟨valid, rs, rc, relation, counts, all, typed, roots, warm⟩ := inputs
+  obtain ⟨rs, rc, valid, relation, counts, all, typed, roots, warm⟩ := inputs
   have ok := checked (pushRuntime init.program ghost)
   have lookup : ∀ name ∈ table.statics.map Prod.fst ++ table.cells.map Prod.fst,
       name ≠ ``Array.push ∧

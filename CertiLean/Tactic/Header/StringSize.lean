@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
 import CertiLean.Runtime.Header.Inline.CallSiteOwned
-import CertiLean.Source.Claim.Fresh
+import CertiLean.Source.Claim.ObjectReading
 import CertiLean.Runtime.Contract
 import CertiLean.Tactic.Header.Bool
 
@@ -68,22 +68,13 @@ local notation "objectPointer" =>
 /-- **A string object under a block-preserving memory change.** A string object at a valid block
 stays one in every later memory that preserves the blocks of the earlier one: its words, bytes
 and terminator are loads from that block. -/
-theorem stringRep_holds_preserved {memory later : Memory.State}
+theorem stringRep_holds_preserved [ObjectReading] {memory later : Memory.State}
     (preservation : memory.PreservesExistingBlocks later) {block : Block}
     (valid : memory.validBlock block) {text : String}
-    (holds : stringRep.holds memory text (.pointer block Offset.zero)) :
-    stringRep.holds later text (.pointer block Offset.zero) := by
-  obtain ⟨block', same, fits, header, size, ⟨capacity, capacityRead, capacityFit⟩, length, data,
-    terminator⟩ := holds
-  simp only [Value.pointer.injEq, and_true] at same
-  subst same
-  refine ⟨block, rfl, fits, ?_, ?_, ⟨capacity, ?_, capacityFit⟩, ?_, ?_, ?_⟩
-  · rw [← preservation.load valid]; exact header
-  · rw [← preservation.load valid]; exact size
-  · rw [← preservation.load valid]; exact capacityRead
-  · rw [← preservation.load valid]; exact length
-  · rw [← preservation.loadBytes valid]; exact data
-  · rw [← preservation.load valid]; exact terminator
+    (holds : ObjectReading.strings.holds memory text (.pointer block Offset.zero)) :
+    ObjectReading.strings.holds later text (.pointer block Offset.zero) :=
+  ObjectReading.transfer (fun _ _ _ => (preservation.load valid _ _).symm)
+    (preservation.loadBytes valid _ _).symm holds
 
 /-- `Program.declarationTypeBEq` compares the LP64 `lean_object *` with itself. -/
 theorem objectPointer_declarationTypeBEq :
@@ -213,18 +204,18 @@ environment places `m_size` of `lean_string_object` at byte 8 (`sizeOffset`, the
 the call of the Clight1 `lean_string_size` (`StringSizeClight.sizeFunction`, lean.h:1454) on a
 string object `text` at a valid block returns its `m_size` word, the UTF-8 size of `text` plus 1
 (`stringRep`), in a memory that preserves the blocks of the calling memory. -/
-theorem callReturnsFrom_size (ids : Identifiers)
+theorem callReturnsFrom_size [ObjectReading] (ids : Identifiers)
     (toStringTarget : CallTarget program (sizeFunction objectPointer ids) ids.toString
       (toStringFunction objectPointer ids))
     (sizeOffset : FieldLayout.structFieldOffset program.composites ids.stringObject
       ids.sizeMember = some (Offset.ofInt 8, .full))
     {memory : Memory.State} {block : Block} (valid : memory.validBlock block) {text : String}
-    (holds : stringRep.holds memory text (.pointer block Offset.zero)) :
+    (holds : ObjectReading.strings.holds memory text (.pointer block Offset.zero)) :
     ∃ finalMemory, memory.PreservesExistingBlocks finalMemory ∧
       CallReturnsFrom program runtime (sizeFunction objectPointer ids)
         [.pointer block Offset.zero] memory finalMemory
         (.long (UInt64.ofNat (text.utf8ByteSize + 1))) :=
-  let ⟨_, same, _, _, sizeWord, _⟩ := holds
+  let ⟨_, same, _, _, sizeWord, _⟩ := ObjectReading.object holds
   callReturnsFrom_sizeWord ids toStringTarget sizeOffset valid
     (by simpa [(Value.pointer.inj same).1] using sizeWord)
 
@@ -240,7 +231,7 @@ The `m_size` word is `text.utf8ByteSize + 1` and below `2 ^ 64` (`stringRep`), s
 subtraction does not wrap. The theorem holds for every string object: `taggedWord n` is the word
 `2 * n + 1` modulo `2 ^ 64`, as `lean_box` computes it in `size_t`; it is the scalar object of
 `n` only below `2 ^ 63` (`callReturnsFrom_byteSize_small`). -/
-theorem callReturnsFrom_byteSize (ids : Identifiers)
+theorem callReturnsFrom_byteSize [ObjectReading] (ids : Identifiers)
     (boxIds : InitializationHeaderClight.Identifiers)
     (sizeTarget : CallTarget program (byteSizeFunction objectPointer ids) ids.size
       (sizeFunction objectPointer ids))
@@ -251,13 +242,13 @@ theorem callReturnsFrom_byteSize (ids : Identifiers)
     (sizeOffset : FieldLayout.structFieldOffset program.composites ids.stringObject
       ids.sizeMember = some (Offset.ofInt 8, .full))
     {memory : Memory.State} {block : Block} (valid : memory.validBlock block) {text : String}
-    (holds : stringRep.holds memory text (.pointer block Offset.zero)) :
+    (holds : ObjectReading.strings.holds memory text (.pointer block Offset.zero)) :
     ∃ finalMemory, memory.PreservesExistingBlocks finalMemory ∧
       CallReturnsFrom program runtime (byteSizeFunction objectPointer ids)
         [.pointer block Offset.zero] memory finalMemory
         (.long (Concrete.Runtime.taggedWord text.utf8ByteSize)) := by
   have fits : text.utf8ByteSize + 1 < UInt64.size := by
-    obtain ⟨_, _, fits, -⟩ := holds
+    obtain ⟨_, _, fits, -⟩ := ObjectReading.object holds
     unfold Concrete.Runtime.stringDataOffset at fits
     omega
   have read : declaredParameterValue? (V := (clightModel program runtime).Value)
@@ -326,7 +317,7 @@ the premises of `callReturnsFrom_byteSize`, on a string object `text` whose UTF-
 scalar object of the natural number `text.utf8ByteSize`: every ghost reads it as that number in
 every memory (`MpzGhost.natOf`). A string object only gives a size below `2 ^ 64 - 33`
 (`stringRep`), so the bound is a premise. -/
-theorem callReturnsFrom_byteSize_small (ids : Identifiers)
+theorem callReturnsFrom_byteSize_small [ObjectReading] (ids : Identifiers)
     (boxIds : InitializationHeaderClight.Identifiers)
     (sizeTarget : CallTarget program (byteSizeFunction objectPointer ids) ids.size
       (sizeFunction objectPointer ids))
@@ -337,7 +328,7 @@ theorem callReturnsFrom_byteSize_small (ids : Identifiers)
     (sizeOffset : FieldLayout.structFieldOffset program.composites ids.stringObject
       ids.sizeMember = some (Offset.ofInt 8, .full))
     {memory : Memory.State} {block : Block} (valid : memory.validBlock block) {text : String}
-    (holds : stringRep.holds memory text (.pointer block Offset.zero))
+    (holds : ObjectReading.strings.holds memory text (.pointer block Offset.zero))
     (small : text.utf8ByteSize < Source.Model.bound) :
     ∃ finalMemory, memory.PreservesExistingBlocks finalMemory ∧
       CallReturnsFrom program runtime (byteSizeFunction objectPointer ids)

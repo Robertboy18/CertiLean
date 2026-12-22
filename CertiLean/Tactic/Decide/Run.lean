@@ -43,7 +43,7 @@ def addRoot (value : Expr) : MetaM Name := do
     withOptions (Elab.async.set · false) do
     withOptions (Compiler.compiler.postponeCompile.set · false) do
     withOptions (Compiler.LCNF.compiler.extract_closed.set · false) do
-      addAndCompile decl
+      addAndCompileSync decl
   catch error =>
     throwError "certified_decide: the root {name} does not compile: {error.toMessageData}"
   return name

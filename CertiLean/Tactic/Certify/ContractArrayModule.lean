@@ -3,8 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Tactic.Header.NatCallDropsModule
 import CertiLean.Runtime.Contract.BigResults
 import CertiLean.Runtime.Contract.CountedDropsModuleTails
+import CertiLean.Runtime.Contract.MarkedModule
 import CertiLean.Tactic.Certify.ArraySelfTail
 import CertiLean.Tactic.Certify.ReadTie
 import CertiLean.Tactic.Header.NatArithCountedModule
@@ -19,8 +21,9 @@ the tie of the ghost and the read tie of the array route at once
 (`ArrayCall.ReadTie.moduleCallRunOn`). This file gives the claim and its proof for every module:
 
 * `EndToEnd.CountedContractArrayModuleCallRefinesOver`: the claim at the source model with the
-  `Array` calls and the closed calls of the module, from big arguments at the dropped parameters
-  (`countedBigArguments`), under `WithCounts 0 (MpzTied ghost entry ∧ ReadTie (StringsDefined
+  `Array` calls and the closed calls of the module, from big arguments at the parameters that a
+  body drops or passes at a marked position (`countedBigArgumentsAt`), under
+  `WithCounts 0 (MpzTied ghost entry ∧ ReadTie (StringsDefined
   program))` at the headed ghost of `MpzGhost.withMalloc entry entryHeap`, at the runtime
   `contractArrayRuntimeOver base ghost`; `EndToEnd.CountedContractArrayModuleCallRefines` is it at
   `dispatcher` and `dispatcherIds`, and `EndToEnd.HeaderCountedContractArrayModuleCallRefines` at
@@ -85,7 +88,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 /-- **The members of a module of self tail bodies with checked drops and `Array` calls refine under
 the read tie, from callees.** The analog of `ReadTie.moduleCallRunOn` for bodies certified at
 `selfTails = true`, at distinct names (`unique`) and parameters of distinct names
-(`parameterNamesNodup`), from big arguments (`countedBigArguments`): the self tail callees are
+(`parameterNamesNodup`), from a precondition of the drops (`dropsPre`): the self tail callees are
 `exists_preimages` of the callees, and their claim is
 `SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls` at the source primitives, the calls
 `Source.Model.prims.withArrayCalls.call` and the tie `MpzTied ghost.headed entry ∧ ReadTie
@@ -123,6 +126,9 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleTailsCallRunOn
           (identifier, .function fundef) ∈ program.input.definitions →
             fundef = CertiLean.Tactic.Certify.ArrayCall.callee op)
     (changes : definesOps (fun op => !readOp op) program = false)
+    {ids : Code .impure → List FVarId}
+    {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    (dropsPre : DropsPre P ids pre)
     (bigLets :
       ∀ R : Source.CallRel (CertiLean.Runtime.model
           (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P))),
@@ -136,7 +142,7 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleTailsCallRunOn
           ∀ declaration ∈ ContractLine.countedLets code,
             CertiLean.Runtime.BigLet
               { Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P) with call := R }
-              (countedDecIds code ++ countedCallIds P code) declaration)
+              (countedDecIds code ++ ids code) declaration)
     (primitiveRuns :
       CallsRefineAt
         (WithCounts 0 fun allocation state memory =>
@@ -150,7 +156,7 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleTailsCallRunOn
     (mapped : functions declaration.name = some function) :
     ∀ arguments state entryState result bodyState,
       ParametersTyped declaration.params.toList arguments →
-      countedBigArguments P declaration.name arguments state →
+      pre declaration.name arguments state →
       bindParams (CertiLean.Runtime.model (Source.Model.prims.withArrayCalls.closeCalls P))
           declaration.params.toList arguments (Source.Model.enter state) = some entryState →
       Exec (CertiLean.Runtime.model (Source.Model.prims.withArrayCalls.closeCalls P))
@@ -192,7 +198,7 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleTailsCallRunOn
     (fun g' found => (each g' found).2.2)
     (checked := fun _ => checked) (excluded := fun _ => excluded)
     (fun g' found => lines _ (List.mem_map_of_mem found) _ g'.callee.value)
-    Source.Model.prims_keepsBig (calls := Source.Model.prims.withArrayCalls.call)
+    dropsPre Source.Model.prims_keepsBig (calls := Source.Model.prims.withArrayCalls.call)
     (fun _ _ _ _ _ call => Or.inl call)
     (fun g' found _ _ _ _ call => by
       rcases call with primitive | ⟨op, named, _⟩
@@ -204,7 +210,7 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.moduleTailsCallRunOn
       Or.elim (Source.closedCall_cases (closedR _ _ _ _ _ typed.2.1))
         (fun call => Or.elim call
           (fun primitive =>
-            CallsRefineAt.on (pre := countedBigArguments _) primitiveRuns name arguments state
+            CallsRefineAt.on (pre := pre) primitiveRuns name arguments state
               finalState result ⟨typed.1, primitive⟩ function lookup)
           (fun called => by
             obtain ⟨op, named, _⟩ := called
@@ -238,19 +244,22 @@ open CertiLean.Tactic.Certify.ArrayCall (ReadTie StringsDefined arrayEntries)
 the base runtime `base`: for every entry world `entry` and entry heap `entryHeap`, every
 terminating run of the body `code` of `declaration` at the source model with the `Array` calls
 whose calls of a declaration of `P` run its body (`Primitives.closeCalls P`), from a state whose
-arguments are big numbers at the parameters that the body drops or passes to a call of `P`
-(`countedBigArguments P declaration.name`), is a `ClightCallRunAt` of `function` under the counts,
+arguments are big numbers at the parameters that the body drops or passes to a call at a position
+that the marking `marks` gives (`countedBigArgumentsAt P marks declaration.name`; at `memberMarks P`
+every position of a call of `P`, `countedBigArgumentsAt_memberMarks`), is a `ClightCallRunAt` of
+`function` under the counts,
 the tie of the headed ghost `(MpzGhost.withMalloc entry entryHeap).headed` and the read tie at
 `StringsDefined program`, at the runtime `contractArrayRuntimeOver base` of that ghost and the
 projection identifiers `projectionIds`. -/
-def CountedContractArrayModuleCallRefinesOver (base : Runtime.Interface)
+def CountedContractArrayModuleCallRefinesOver (marks : Name → Option (List Nat))
+    (base : Runtime.Interface)
     (program : CheckedProgram) (projectionIds : ProjectionHeaderClight.Identifiers)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
     (code : Code .impure) : Prop :=
   ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) arguments state entryState
     result bodyState,
     ParametersTyped declaration.params.toList arguments →
-    countedBigArguments P declaration.name arguments state →
+    countedBigArgumentsAt P marks declaration.name arguments state →
     bindParams (CertiLean.Runtime.model (Source.Model.prims.withArrayCalls.closeCalls P))
         declaration.params.toList arguments (Source.Model.enter state) = some entryState →
     Exec (CertiLean.Runtime.model (Source.Model.prims.withArrayCalls.closeCalls P)) .empty
@@ -265,18 +274,19 @@ def CountedContractArrayModuleCallRefinesOver (base : Runtime.Interface)
 /-- `CountedContractArrayModuleCallRefinesOver` at the runtime of the closed theorems
 `dispatcher program` and `dispatcherIds`: the claim of a module with checked drops, contract
 calls, the Nat arithmetic and reads of the `Array` table. -/
-def CountedContractArrayModuleCallRefines (program : CheckedProgram) (P : List (Decl .impure))
+def CountedContractArrayModuleCallRefines (marks : Name → Option (List Nat))
+    (program : CheckedProgram) (P : List (Decl .impure))
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure) : Prop :=
-  CountedContractArrayModuleCallRefinesOver (dispatcher program) program dispatcherIds P function
-    declaration code
+  CountedContractArrayModuleCallRefinesOver marks (dispatcher program) program dispatcherIds P
+    function declaration code
 
 /-- `CountedContractArrayModuleCallRefinesOver` at the data runtime layers over `dispatcherBase`
 at the generated-main projection identifiers: the claim of a module with checked drops, contract
 calls, the Nat arithmetic and reads of the `Array` table at the inline-closure header. -/
-def HeaderCountedContractArrayModuleCallRefines (program : CheckedProgram)
-    (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
+def HeaderCountedContractArrayModuleCallRefines (marks : Name → Option (List Nat))
+    (program : CheckedProgram) (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
     (code : Code .impure) : Prop :=
-  CountedContractArrayModuleCallRefinesOver
+  CountedContractArrayModuleCallRefinesOver marks
     (DataRuntime dispatcherBase program Program.GeneratedMainInlineHeader.identifiers.projection)
     program Program.GeneratedMainInlineHeader.identifiers.projection P function declaration code
 
@@ -301,6 +311,33 @@ namespace Closing.Input
 
 variable {input : Input}
 
+/-- The function map of the contract module route with the Nat arithmetic maps no operation of the
+`Array` table when neither the declaration (`notOwn`), nor a member (`notMember`), nor a link
+(`unlinked`, a Boolean test) has the name of one, for every selection and both values of
+`intSelected` (`contractModuleFunctionsNat_eq_none`, `contractSources_arrayOp`,
+`selectedFunctions_arrayOp`): the premise `notArray` of
+`CalleeEntryReady.ownedNatCallModuleCallRefines_linked`. -/
+theorem contractModuleFunctionsNat_arrayOp {members : List Input}
+    {links : List (Name × Clight.Function)} {selection : ContractSelection} {intSelected : Bool}
+    {intIds : NatToIntClight.Identifiers} {natSelected : List NatArithClight.Kind}
+    (notOwn : input.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name)
+    (notMember : ∀ member ∈ members,
+      member.declaration.name ∉ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name)
+    (unlinked : (Source.Model.ArrayOp.all.all fun op => (links.lookup op.name).isNone) = true)
+    (op : Source.Model.ArrayOp) :
+    input.contractModuleFunctionsNat members links selection intSelected intIds natSelected
+      op.name = none :=
+  have named : op.name ∈ Source.Model.ArrayOp.all.map Source.Model.ArrayOp.name :=
+    List.mem_map.mpr ⟨op, Source.Model.ArrayOp.mem_all op, rfl⟩
+  contractModuleFunctionsNat_eq_none
+    (Bool.and_eq_true_iff.mpr ⟨contractSources_arrayOp op,
+      decide_eq_true (by cases op <;> decide +kernel)⟩)
+    (fun same => notOwn (same ▸ named))
+    (fun other otherMem same => notMember other otherMem (same ▸ named))
+    (Option.isNone_iff_eq_none.mp
+      (List.all_eq_true.mp unlinked op (Source.Model.ArrayOp.mem_all op)))
+    (selectedFunctions_arrayOp natSelected op)
+
 /--
 **The members of a module with checked drops, contract calls, the Nat arithmetic and reads of the
 `Array` table refine from big arguments.**
@@ -317,15 +354,15 @@ every module `members` that declares no modeled extern and no operation of the t
 module has a generated callee whose body is certified at `counted = true`, `tails` and `drops` over
 `input.contractModuleFunctionsNat members links selection false intIds natSelected` (`callees`),
 every body passes `ContractLine.checkCountedWith drops excluded checked` (`lines`) and
-`immediateBigLets` at the destinations that it drops or passes to a call of the module
-(`bigLets`), then the function that the map gives the name of a declaration of the module refines
-its body (`CountedContractArrayModuleCallRefinesOver`). At `tails = true` the module has distinct
+`immediateBigLets` at the destinations that it drops or passes at a position of the marking `marks`
+(`bigLets`), which is closed for the module (`closed`, decided by the kernel), then the function
+that the map gives the name of a declaration of the module refines its body (`CountedContractArrayModuleCallRefinesOver`). At `tails = true` the module has distinct
 names and parameters of distinct names (`nodups`). It is `ArrayCall.ReadTie.moduleCallRunOn`, at
 `tails = true` `ArrayCall.ReadTie.moduleTailsCallRunOn`,
 at the frame law `MpzGhost.withMalloc_framed`, the runtime `contractArrayRuntimeOver base`, which
 includes the contracts of the registry, of `arrayEntries` and of `Contract.NatArith.family`
-(`ContractLayer.includesOf_union`), the precondition `countedBigArguments` (its law
-`countedBigArguments_dropsPre`), the big lets `BigLet.of_immediateBigLets`, the bodies without
+(`ContractLayer.includesOf_union`), the precondition `countedBigArgumentsAt` at the marking (its law
+`countedBigArgumentsAt_dropsPre`), the big lets `BigLet.of_immediateBigLets`, the bodies without
 `del` (`ContractLine.checkCountedWith_delFree`), and the calls of the modeled externs
 `CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd` at the read tie
 (`ArrayCall.ReadTie.natArithKeeps`) and the headed ghost (`MpzGhost.mallocHeaded_route`). It holds
@@ -373,36 +410,26 @@ theorem CalleeEntryReady.countedContractArrayModuleCallRefinesOverWith_linked
     (lines :
       ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
         ContractLine.checkCountedWith drops excluded checked code = true)
+    {marks : Name → Option (List Nat)}
+    (closed : closedMarks (members.map Input.declaration) marks = true)
     (bigLets :
       ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
         immediateBigLets (members.map Input.declaration)
-          (countedDecIds code ++ countedCallIds (members.map Input.declaration) code) code = true)
+          (countedDecIds code ++ countedCallIdsAt marks code) code = true)
     {declaration : Decl .impure} (member : declaration ∈ members.map Input.declaration)
     {code : Code .impure} (value : declaration.value = .code code) {function : Clight.Function}
     (mapped :
       input.contractModuleFunctionsNat members links selection false intIds natSelected
         declaration.name = some function) :
-    CountedContractArrayModuleCallRefinesOver base input.program projectionIds
+    CountedContractArrayModuleCallRefinesOver marks base input.program projectionIds
       (members.map Input.declaration) function declaration code := by
   intro entry entryHeap arguments state entryState result bodyState typed big bound execution
   have union := ContractLayer.includesOf_union
     (Contract.layerRegistry ++ arrayEntries ++ Contract.NatArith.family.entries)
     base (MpzGhost.withMalloc entry entryHeap).headed
-  have unmapped (op : Source.Model.ArrayOp) :
-      input.contractModuleFunctionsNat members links selection false intIds natSelected
-        op.name = none := by
-    obtain ⟨⟨⟨⟨comparison, ofNat⟩, intOfNat⟩, ofInt⟩, ofBitVec⟩ := by
-      simpa only [Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] using
-        contractSources_arrayOp op
-    have absent : moduleFunctions members op.name = none :=
-      moduleFunctions_eq_none fun member mem named => membersNotArray member mem
-        (named ▸ List.mem_map_of_mem (Source.Model.ArrayOp.mem_all op))
-    simp only [contractModuleFunctionsNat, contractModuleFunctions, absent, contractFunctionsTied,
-      contractFunctions, Contract.NatComparison.functions, Contract.OfNat.functions,
-      Contract.OfNat.ofIntFunctions, Contract.OfBitVec.ofBitVecFunctions, Bool.cond_true,
-      Bool.cond_false, comparison, ofNat, intOfNat, ofInt, ofBitVec, Option.filter_none,
-      Option.map_none, (ready.functions_unmapped notArray).2 op, unlinked op,
-      selectedFunctions_arrayOp natSelected op, Option.or_none]
+  have unmapped := contractModuleFunctionsNat_arrayOp (selection := selection)
+    (intSelected := false) (intIds := intIds) (natSelected := natSelected) notArray membersNotArray
+    (List.all_eq_true.mpr fun op _ => Option.isNone_iff_eq_none.mpr (unlinked op))
   have length : ∀ d ∈ members.map Input.declaration, ∀ function,
       input.contractModuleFunctionsNat members links selection false intIds natSelected d.name =
           some function →
@@ -422,21 +449,21 @@ theorem CalleeEntryReady.countedContractArrayModuleCallRefinesOverWith_linked
     (projectionIds := projectionIds)
     (union.mono fun _ found => List.mem_append_left _ (List.mem_append_left _ found))
     (union.mono fun _ found => List.mem_append_right _ found)
-    (Tactic.Certify.ArrayCall.ReadTie.natArithKeeps (StringsDefined input.program))
+    (Tactic.Certify.ArrayCall.ReadTie.natArithKeeps (StringsDefined input.program)).next
   refine ClightCallRunAt.allArguments (bindParams_length_eq_of_some bound)
     (length declaration member function mapped) ?_
   cases tails
   · exact Tactic.Certify.ArrayCall.ReadTie.moduleCallRunOn
       (MpzGhost.withMalloc_framed entry entryHeap)
-      (entry := entry) (ids := countedCallIds (members.map Input.declaration))
-      (pre := countedBigArguments (members.map Input.declaration)) rfl
+      (entry := entry) (ids := countedCallIdsAt marks)
+      (pre := countedBigArgumentsAt (members.map Input.declaration) marks) rfl
       (callees entry entryHeap) lines
       (union.mono fun _ found => List.mem_append_left _ (List.mem_append_right _ found))
       externals.defines changes
-      (fun _ closed d found code value _ declarationFound =>
-        CertiLean.Runtime.BigLet.of_immediateBigLets rfl rfl (bigLets d found code value) closed
-          declarationFound)
-      (countedBigArguments_dropsPre _)
+      (fun _ closedCalls d found code value _ declarationFound =>
+        CertiLean.Runtime.BigLet.of_immediateBigLets rfl rfl (bigLets d found code value)
+          closedCalls declarationFound)
+      (countedBigArgumentsAt_dropsPre (closedMarks_sound closed))
       (fun d found body bodyValue =>
         ContractLine.checkCountedWith_delFree (lines d found body bodyValue))
       primitiveRuns declarationsNotExtern unmapped member value mapped arguments state entryState
@@ -454,10 +481,10 @@ theorem CalleeEntryReady.countedContractArrayModuleCallRefinesOverWith_linked
         exact parameterNamesNodup member memberFound)
       lines
       (union.mono fun _ found => List.mem_append_left _ (List.mem_append_right _ found))
-      externals.defines changes
-      (fun _ closed d found code value _ declarationFound =>
-        CertiLean.Runtime.BigLet.of_immediateBigLets rfl rfl (bigLets d found code value) closed
-          declarationFound)
+      externals.defines changes (countedBigArgumentsAt_dropsPre (closedMarks_sound closed))
+      (fun _ closedCalls d found code value _ declarationFound =>
+        CertiLean.Runtime.BigLet.of_immediateBigLets rfl rfl (bigLets d found code value)
+          closedCalls declarationFound)
       primitiveRuns declarationsNotExtern unmapped member value mapped arguments state entryState
       result bodyState typed big bound execution
 
@@ -502,20 +529,22 @@ theorem CalleeEntryReady.countedContractArrayModuleCallRefinesOver_linked
     (lines :
       ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
         ContractLine.checkCountedWith drops excluded checked code = true)
+    {marks : Name → Option (List Nat)}
+    (closed : closedMarks (members.map Input.declaration) marks = true)
     (bigLets :
       ∀ d ∈ members.map Input.declaration, ∀ code, d.value = .code code →
         immediateBigLets (members.map Input.declaration)
-          (countedDecIds code ++ countedCallIds (members.map Input.declaration) code) code = true)
+          (countedDecIds code ++ countedCallIdsAt marks code) code = true)
     {declaration : Decl .impure} (member : declaration ∈ members.map Input.declaration)
     {code : Code .impure} (value : declaration.value = .code code) {function : Clight.Function}
     (mapped :
       input.contractModuleFunctionsNat members links selection false intIds natSelected
         declaration.name = some function) :
-    CountedContractArrayModuleCallRefinesOver base input.program projectionIds
+    CountedContractArrayModuleCallRefinesOver marks base input.program projectionIds
       (members.map Input.declaration) function declaration code :=
   ready.countedContractArrayModuleCallRefinesOverWith_linked links linked unlinked isScalar sliced
-    natSliced externals changes notArray notExtern membersNotArray callees nofun lines bigLets member
-    value mapped
+    natSliced externals changes notArray notExtern membersNotArray callees nofun lines closed bigLets
+    member value mapped
 
 end Closing.Input
 

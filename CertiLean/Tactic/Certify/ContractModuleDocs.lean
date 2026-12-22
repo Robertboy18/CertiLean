@@ -309,7 +309,7 @@ def arrayRefinesDoc (header : Bool) (ns f declaration : Name) : String :=
     world `entry` and entry heap `entryHeap`, every terminating run of the body at the source \
     model with the `Array` calls whose calls of a member run its body, entered with arguments \
     that are big numbers in the caller state at the parameters that it drops or passes to a call \
-    of the module (`countedBigArguments`), is a `ClightCallRunAt` of the function in \
+    at a position of the marking `closingMarks` (`countedBigArgumentsAt`), is a `ClightCallRunAt` of the function in \
     `clightModel {ns ++ `program} (EndToEnd.{runtime} {ns ++ `program} \
     (MpzGhost.withMalloc entry entryHeap).headed)` under the counts of the caller's objects \
     (`WithCounts 0`), the tie of the ghost (`MpzTied`) and the read tie of the array and string \

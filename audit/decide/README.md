@@ -4,11 +4,10 @@
 `example : … := by native_decide` of seven test files of Lean 4.37.0
 ([tests/elab](https://github.com/leanprover/lean4/tree/8ace68f13a4e75a6379035dc8cb6366221ca8c1d/tests/elab)),
 with the imports and `open` lines each file needs. Each goal is expected to be proved, except
-the eight goals of `1985`, which are labeled impossible with the reason, and the goals labeled
-heartbeats, which reach the heartbeat limit at the default maxHeartbeats 200000. Those have the
-reason too, and the exact first line of Lean's error as `message`. At the default maxHeartbeats
-200000, 90 goals are proved (16 on the run route, 74 on the kernel route), 26 reach the heartbeat
-limit and 8 are impossible ([results.md](results.md)).
+the eight goals of `1985`, which are labeled impossible with the reason. At the default
+maxHeartbeats 200000, 116 goals are proved (16 on the run route, 100 on the kernel route) and 8 are
+impossible ([results.md](results.md)). A goal can also be labeled heartbeats, when it reaches the
+heartbeat limit, with the reason and the exact first line of Lean's error as `message`; none is.
 
 [`run.py`](run.py) checks each goal as `theorem auditGoal : … := by certified_decide` in a file
 of its own, at the default maxHeartbeats 200000 and a recursion depth limit of 4,000. Each Lean

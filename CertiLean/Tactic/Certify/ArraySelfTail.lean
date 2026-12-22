@@ -44,7 +44,7 @@ open CertiLean.EmitC
 /-- The array tie at the counts `count` survives a step that keeps the heap (`KeepsJump`): the
 block of each array object is that of the earlier world, the later memory agrees with the earlier
 one there, and the related elements stay related in the later world. -/
-theorem ArrayTieAt.keepsJump
+theorem ArrayTieAt.keepsJump [ObjectReading]
     (count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount) :
     KeepsJump (ArrayTieAt count) := by
   intro ids reserved allocation laterAllocation source later memory laterMemory relation sameHeap
@@ -60,7 +60,7 @@ theorem ArrayTieAt.keepsJump
 /-- The string tie survives a step that keeps the heap (`KeepsJump`): the block of each string
 object is that of the earlier world, and the later memory agrees with the earlier one there
 (`StringCall.stringRep_holds_ofAgreesAt`). -/
-theorem StringTie.keepsJump : KeepsJump StringCall.StringTie := by
+theorem StringTie.keepsJump [ObjectReading] : KeepsJump StringCall.StringTie := by
   intro ids reserved allocation laterAllocation source later memory laterMemory relation sameHeap
     extension agrees tie address object size capacity length bytes found payload
   rw [sameHeap] at found
@@ -86,7 +86,7 @@ theorem ThunkTie.keepsJump : KeepsJump ThunkCall.ThunkTie := by
 /-- The tie of the array route at the counts `count`, with the string tie under `strings` and the
 thunk tie under `thunks`, survives a step that keeps the heap (`KeepsJump`;
 `ArrayTieAt.keepsJump`, `StringTie.keepsJump`, `ThunkTie.keepsJump`). -/
-theorem GatedRouteTieAt.keepsJump
+theorem GatedRouteTieAt.keepsJump [ObjectReading]
     (count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount)
     (strings thunks : Prop) : KeepsJump (GatedRouteTieAt count strings thunks) := by
   intro ids reserved allocation laterAllocation source later memory laterMemory relation sameHeap
@@ -97,14 +97,14 @@ theorem GatedRouteTieAt.keepsJump
 
 /-- The tie of the array route survives a step that keeps the heap: `GatedRouteTieAt.keepsJump`
 at the count of each header. -/
-theorem GatedRouteTie.keepsJump (strings thunks : Prop) :
+theorem GatedRouteTie.keepsJump [ObjectReading] (strings thunks : Prop) :
     KeepsJump (GatedRouteTie strings thunks) :=
   GatedRouteTieAt.keepsJump _ strings thunks
 
 /-- `GatedArrayCountedTie strings thunks` survives a step that keeps the heap (`KeepsJump`):
 the tie by `GatedRouteTie.keepsJump`, the live counts of the array objects because the heap is the
 same (`ArraysLive.heap`). -/
-theorem GatedArrayCountedTie.keepsJump (strings thunks : Prop) :
+theorem GatedArrayCountedTie.keepsJump [ObjectReading] (strings thunks : Prop) :
     KeepsJump (GatedArrayCountedTie strings thunks) := by
   show KeepsJump fun allocation state memory =>
     GatedRouteTie strings thunks allocation state memory ∧ ArraysLive state
@@ -156,6 +156,7 @@ as in `GatedArrayCountedTie.bodiesRefineAt`. The calls of the table are
 `GatedCountedTie.arrayCallsRefineAt`.
 -/
 theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedArrayCountedTie.selfTailCallsRefineWith
+    [ObjectReading]
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -486,7 +487,7 @@ whose name `functions` maps to `function` refines its body at the source model w
 calls under the calls of `P`, the tie and the counts (`CountedArrayModuleCallRefinesAt`). The calls
 are `GatedArrayCountedTie.selfTailCallsRefineWith` (`GatedArrayCountedTie.withCounts_eq`).
 -/
-theorem countedArraySelfTailModuleCallRunWith
+theorem countedArraySelfTailModuleCallRunWith [ObjectReading]
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -601,7 +602,7 @@ model with the `Array` calls under the calls of `P`, the tie and the counts
 does not map. A call of a linked extern keeps every existing block, so it keeps the counts and the
 tie (`TieKeeps.preserveCounts` of `GatedArrayCountedTie.keeps`, `Header.callsRefineAt_externLinks`).
 -/
-theorem countedArraySelfTailModuleCallRunAt_linked
+theorem countedArraySelfTailModuleCallRunAt_linked [ObjectReading]
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}

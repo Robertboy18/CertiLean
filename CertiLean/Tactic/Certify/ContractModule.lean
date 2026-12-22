@@ -19,6 +19,7 @@ import CertiLean.Tactic.Certify.ContractArrayModule
 import CertiLean.Tactic.Certify.ContractCells
 import CertiLean.Tactic.Certify.ContractOnceShaped
 import CertiLean.Tactic.Certify.ContractModuleDocs
+import CertiLean.Tactic.Certify.ReleasedRoute
 import CertiLean.Tactic.Certify.DropsInitialClaim
 import CertiLean.Tactic.Certify.IntArithCalls
 import CertiLean.Tactic.Certify.NatAbsCalls
@@ -678,7 +679,9 @@ def candidate (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f :
                     (deepSetsOf declarations (bigResultNames declarations))
                     (bigResultNames declarations)))) &&
               (!ofNat || members.length > 1 || withDrops) &&
-              (ofNat || calls || withDrops || remainderReads) then
+              (ofNat || calls || withDrops || remainderReads) ||
+              registry && all.length == members.length &&
+                ReleasedRoute.takes evaluation declarations then
             some header
           else none
         | _ => none
@@ -726,7 +729,9 @@ def candidateWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluati
                     (deepSetsOf declarations (bigResultNames declarations))
                     (bigResultNames declarations)))) &&
               (!ofNat || members.length > 1 || withDrops) &&
-              (ofNat || calls || withDrops || remainderReads) then
+              (ofNat || calls || withDrops || remainderReads) ||
+              registry && all.length == members.length &&
+                ReleasedRoute.takes evaluation declarations then
             some header
           else none
         | _ => none
@@ -1233,11 +1238,14 @@ the witness with them. With the hook `arrayExternals?`, which builds the proof o
 takes a module with count steps whose bodies call an operation of the `Array` table (see the module
 docstring). The table of the ground statics is closed under the fields of their constructor statics
 at the declarations `recorded` (`Statics.closeReads`). The certificates live under `ns?` when it is
-given (the inputs of the members prepared there), else under `f.certified`. -/
+given (the inputs of the members prepared there), else under `f.certified`. With `released` the claim is
+`f.certified.released`, the one with releases of owned objects of any kind (`ReleasedRoute`), over
+body facts `released_ready`; with `beside` no claim at the reached memories is added. -/
 def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context : Module.Context)
     (header : Bool) (headers : List Calls.HeaderNode) (linksE linkedE : Expr) (reads : List Once.Read)
     (arrayExternals? : Option (Expr → Expr → TermElabM Expr))
-    (recorded : Array (Decl .impure)) (shapedOnce : Bool) (ns? : Option Name := none) :
+    (recorded : Array (Decl .impure)) (shapedOnce : Bool) (ns? : Option Name := none)
+    (released beside : Bool := false) :
     TermElabM (Array (Name × Nat)) := do
   let ns := ns?.getD (certileanNamespace (← getEnv) context.f)
   let inputType := mkConst ``Closing.Input
@@ -1279,7 +1287,12 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   -- `Closing.Input.notLinked_of_all` and the kernel's reduction of `List.all`). Its bodies are
   -- certified with count steps and drops, also those of a module without them: the theorem holds
   -- at every value of `drops`, and a body without count steps passes the node checks with them.
-  let array := !callsNatToInt && arrayExternals?.isSome && bodies.any ArrayHeader.callsArray
+  let arrays := !callsNatToInt && arrayExternals?.isSome && bodies.any ArrayHeader.callsArray
+  -- With releases of owned objects of any kind (`released`, a module of `ReleasedRoute.takes`):
+  -- the claim `ReleasedModuleCallRefinesOver arrays`, at the runtime, the profile and the function
+  -- map of the reads of the `Array` table (`array`) with or without a call of the table, and with
+  -- no marking of the call positions.
+  let array := arrays || released
   -- With count steps and without drops, a module whose bodies read closed terms through once
   -- cells and call no function of `Int` other than its comparisons of the contract registry
   -- (`callsIntOther`), no `Int.ofNat`, no `Int` arithmetic and no Nat arithmetic of `lean.h`
@@ -1315,6 +1328,11 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   let members : Array Module.Member :=
     #[{ name := context.f, input := inputE, ready := mkConst (ns ++ `ready),
         bodyReady := ns ++ `body_ready }] ++ callees
+  -- The claim with releases (`released`) has its own names beside the other claims: the body facts
+  -- `released_ready` of the members and `f.certified.released`.
+  let members := if released then members.map fun member =>
+      { member with bodyReady := member.bodyReady.getPrefix ++ `released_ready }
+    else members
   let first := members[0]!
   -- The enclosing caller is proved separately. Only the helpers can be recursively invoked.
   let builder := header && counted && drops && !array && !callsNatToInt && !callsTable &&
@@ -1430,15 +1448,19 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     (context.members.length > 1 || natCalls || array) &&
     context.members.any (SelfTail.tailCalls context.evaluation)
   let selfTails := tails || tailMembers
-  -- At the reads of the `Array` table: every body passes `immediateBigLets` at the locals that it
-  -- drops or passes to a call of the module, and the program defines the C function of no
+  -- At the reads of the `Array` table: the marking `marksOf (closingMarks P)` is closed for the module
+  -- (`closedMarks`), every body passes `immediateBigLets` at the locals that it drops or passes at a
+  -- marked position of a call, and the program defines the C function of no
   -- operation of the table other than the reads and the owned reads `getInternal` and `uget`
   -- (`ArrayCall.readOp`), by the kernel's reduction of `ArrayCall.definesOps`.
-  if array then
+  if array && !released then
     let immediate := declarations.all fun declaration => match declaration.value with
       | .code code => immediateBigLets declarations
-        (countedDecIds code ++ countedCallIds declarations code) code
+        (countedDecIds code ++ countedCallIdsAt (marksOf markEntries) code) code
       | .extern _ => true
+    unless closedMarks declarations (marksOf markEntries) do
+      throwError "array: the marking of the call positions of the module is not closed \
+        (`closedMarks`)"
     unless immediate do
       throwError "array: a `let` of a body of the module that the body drops calls an operation \
         of the `Array` table whose result can be a heap address (`immediateBigLets`)"
@@ -1953,9 +1975,8 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
           let value ← instantiateMVars goal
           return (← mkForallFVars #[entry, entryHeap] type,
             ← mkLambdaFVars #[entry, entryHeap] value, Body.witnessFormat witness)
-      let saved ← getEnv
       -- The kernel's rejection may be a runtime exception (deep recursion), which `catch` skips.
-      let added? ← tryCatchRuntimeEx
+      let added? ← attemptOr
         (some <$> hooks.addTheorem member.bodyReady type value
           ((if absExternal then
               s!"The counted body of `{member.name}` at `BodyProfile.natAbsCallAt` over \
@@ -1969,7 +1990,6 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
             (if readsDropsRoute then " The witness is the one of the rest of the body after its \
               field reads (`ContractLine.readPrefixRest`)." else "")))
         fun e => do
-          setEnv saved
           if checkNodes then throw e else pure none
       if let some heartbeats := added? then
         heartbeats? := some heartbeats
@@ -1977,7 +1997,8 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     let some heartbeats := heartbeats?
       | throwError "the body validator does not certify the body of the member {member.name}"
     costs := costs.push (member.bodyReady, heartbeats)
-  let (claim, claimTheorem) := if absExternal then
+  let (claim, claimTheorem) := if released then ReleasedRoute.claimNames header
+    else if absExternal then
       (``Closing.Input.CountedDropsNatAbsCallRefines,
         if intArith then ``Closing.Input.CalleeEntryReady.countedDropsNatAbsIntCallRefines
         else ``Closing.Input.CalleeEntryReady.countedDropsNatAbsCallRefines)
@@ -1997,7 +2018,7 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       ``Closing.Input.CalleeEntryReady.forwardingTables
     else if objectTags then
       ``Closing.Input.CalleeEntryReady.countedDropsModuleCallRefinesOverWithBoxes_linked
-    else if !tailMembers then claimTheorem
+    else if released || !tailMembers then claimTheorem
     else if array then
       ``Closing.Input.CalleeEntryReady.countedContractArrayModuleCallRefinesOverWith_linked
     else if fields then
@@ -2010,7 +2031,8 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   let impureDecl :=
     mkApp (mkConst ``Lean.Compiler.LCNF.Decl) (mkConst ``Lean.Compiler.LCNF.Purity.impure)
   let checkedE := mkApp (mkConst ``List.nil [0]) impureDecl
-  let refinesName := ns ++ `refines
+  let refinesName := if released then ns ++ `released else ns ++ `refines
+  let reachedName? := if beside then none else some (ns ++ `refines_reached)
   -- With self calls in tail position (`tails`): the claim `claim` of the module of the declaration
   -- alone by `Closing.Input.CalleeEntryReady.countedDropsNatArithTailCallRefines_linked`, whose
   -- `callees` is `Closing.Input.CalleeEntryReady.countedTailCallee` at the body of `f` and whose
@@ -2051,7 +2073,7 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     let type := mkAppN (mkConst claim)
       (#[programE, declarationsE] ++ (if fields then #[setsE] else #[]) ++
         #[mkConst (ns ++ `function), mkConst (ns ++ `declaration), mkConst (ns ++ `code)])
-    return costs ++ (← DropsInitialClaim.add hooks refinesName scalar inputE
+    return costs ++ (← DropsInitialClaim.add hooks refinesName reachedName? scalar inputE
       (mkConst (ns ++ `declaration)) type proof
       (refinesDoc header ns context.f (ns ++ `declaration) natArith counted intArith drops
           (fields := fields) ++
@@ -2089,7 +2111,12 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   -- `arrayExternals?` and `notArray`, `notExtern` and `membersNotArray` by `decide`, at
   -- `drops = true`; with self calls in tail position (`tailMembers`) those of
   -- `countedContractArrayModuleCallRefinesOverWith_linked` at `tails = true`.
-  let arrayArguments ← if !array then pure #[] else do
+  let arrayArguments ← if released then
+      ReleasedRoute.arguments #[inputE, entryReadyE, membersE, linksE, linkedE]
+        (← if header then headerRuntime programE else baseArgs false programE)
+        #[selectionE, slicedE, Calls.natToIntIdsE, natSelectedE, natSlicedE] namesNodupE linksE
+        arrays tailMembers (arrayExternals?.map (· programE namesNodupE))
+    else if !array then pure #[] else do
     let some externalsOf := arrayExternals? | throwError "array: no proof of the externals"
     let notLinkedE := mkApp (mkConst ``CertiLean.EndToEnd.Closing.Input.notLinked_of_all) linksE
     let unlinked := mkApp notLinkedE
@@ -2241,10 +2268,12 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   -- `lines` by `Closing.Input.contractModuleLines` from the bodies of the members (`rfl`) and the
   -- readiness of each member (`values`).
   let arguments := arguments.push calleesE
-  -- At the reads of the `Array` table with self calls in tail position: `nodups`, the distinct
-  -- names of the declarations and of the parameters of each, decided by the kernel.
+  -- At the reads of the `Array` table with self calls in tail position, and with releases of
+  -- objects of any kind: `nodups`, the distinct names of the declarations and of the parameters of
+  -- each, decided by the kernel.
   let arguments ← if array then do
-      let nodups ← if tailMembers then pure #[← mkDecideProof (← binderAt claimType arguments)]
+      let nodups ← if tailMembers || released then
+          pure #[← mkDecideProof (← binderAt claimType arguments)]
         else pure #[]
       pure (arguments ++ nodups ++ #[checkedE, excludedE])
     else do
@@ -2296,18 +2325,19 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
   let namesE := mkApp (mkConst ``bigResultNames) declarationsE
   let bigLetsE := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
   let setsE := toExpr sets
-  -- At the marked route: the names `markedNames` and the marking `marksOf (closingMarks P)` as
+  -- At the marked route and at the reads of the `Array` table: the names `markedNames` and the marking `marksOf (closingMarks P)` as
   -- literals.
   let marksE := mkApp (mkConst ``marksOf) (toExpr markEntries)
   let markedNamesE := toExpr markedNamesList
   -- At the reads of the `Array` table: `immediateBigLets` of every body at the locals that it drops
-  -- or passes to a call of the module, by `Closing.Input.contractModuleLines`.
-  let immediateE ← if !array then pure bigLetsE else do
+  -- or passes at a marked position of a call, by `Closing.Input.contractModuleLines`.
+  let immediateE ← if !array || released then pure bigLetsE else do
     moduleLines (← withLocalDeclD `code codeType fun code => do
       mkLambdaFVars #[code] (mkApp3 (mkConst ``immediateBigLets) declarationsE
         (← mkAppM ``HAppend.hAppend #[mkApp (mkConst ``countedDecIds) code,
-          mkApp2 (mkConst ``countedCallIds) declarationsE code]) code))
-  let arguments := if array then arguments.push immediateE
+          mkApp2 (mkConst ``countedCallIdsAt) marksE code]) code))
+  let arguments := if released then arguments
+    else if array then arguments ++ #[marksE, bigLetsE, immediateE]
     else if readsDropsRoute then arguments
     else if markedTables then arguments ++ #[markedNamesE, marksE, bigLetsE]
     else if drops && (((natArith || intArith) && !header && !fields) || tables) then
@@ -2431,7 +2461,8 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
           ← mkLambdaFVars #[valueE, typedE] (mkAppN (mkConst claimTheorem) all))
     else
       pure (mkAppN (mkConst claim)
-        (#[programE, declarationsE] ++ (if fields then #[setsE] else #[]) ++
+        ((if released then #[toExpr arrays] else if array then #[marksE] else #[]) ++
+          #[programE, declarationsE] ++ (if fields then #[setsE] else #[]) ++
           #[mkConst (ns ++ `function), mkConst (ns ++ `declaration), mkConst (ns ++ `code)]),
         mkAppN (mkConst claimTheorem) (arguments ++ tailArguments))
   -- With ground statics and no once cells: the claim from the initial memory of the program
@@ -2462,15 +2493,16 @@ def certifyWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
       (mkConst ``Closing.Input.contractTablesValueInitialRuns_of_refines)
       #[inputE, staticsE, toExpr statics.toList, tableE, checked, stringsE, checked, membersE,
         checked, declarationsE, functionE, declarationE, codeE, proof]
-    let initial ← tryCatchRuntimeEx
+    let initial ← attemptOr
       (some <$> hooks.addTheorem refinesName initialType initialValue
         (initialDoc ns context.f (ns ++ `declaration)))
       fun _ => pure none
     if let some heartbeats := initial then
       return costs.push (refinesName, heartbeats)
-  costs := costs ++ (← DropsInitialClaim.add hooks refinesName scalar inputE
+  costs := costs ++ (← DropsInitialClaim.add hooks refinesName reachedName? scalar inputE
     (mkConst (ns ++ `declaration)) type proof
-    ((if array then arrayRefinesDoc header ns context.f (ns ++ `declaration)
+    ((if released then ReleasedRoute.refinesDoc header arrays ns context.f (ns ++ `declaration)
+      else if array then arrayRefinesDoc header ns context.f (ns ++ `declaration)
       else refinesDoc header ns context.f (ns ++ `declaration) natArith counted intArith drops
         (!reads.isEmpty) tables fields natCalls natAbsTables markedTables) ++
         (if readsDropsRoute then " The body reads fields in front of its checked drops: \
@@ -2527,28 +2559,39 @@ def attemptWithRoots (memberRoots : List Name) (hooks : Module.Hooks) (context :
     (recorded : Array (Decl .impure)) :
     TermElabM (Except String (Array (Name × Nat))) := do
   let env ← getEnv
-  try
-    return .ok
-      (← certifyWithRoots memberRoots hooks context header headers linksE linkedE reads
-        arrayExternals? recorded (shapedOnce := false))
-  catch error =>
-    setEnv env
-    let message ← error.toMessageData.toString
-    -- A member with an object `cases` at the inline-closure header: the route with the shaped
-    -- validator (`certifyWithRoots` at `shapedOnce`), at the once reads, or at none for a module with
-    -- callees (a body alone keeps the single-body routes), keeping the first error when it fails.
-    unless header && (!reads.isEmpty || context.members.length > 1) &&
-        (message.splitOn "(`BodyModule.validateShaped`)").length > 1 do
-      return .error message
-    try
-      return .ok (← certifyWithRoots memberRoots hooks context header headers linksE linkedE reads
-        arrayExternals? recorded (shapedOnce := true))
-    catch shapedError =>
-      setEnv env
-      -- Without members that the shaped validator takes, the route fails as before.
-      let shapedMessage ← shapedError.toMessageData.toString
-      if shapedMessage == message then return .error message
-      return .error (message ++ "; with the shaped validator: " ++ shapedMessage)
+  let pass (released beside shapedOnce : Bool) := certifyWithRoots memberRoots hooks context header
+    headers linksE linkedE reads arrayExternals? recorded (shapedOnce := shapedOnce)
+    (released := released) (beside := beside)
+  -- The other claims of the route, with no claim at the reached memories when `beside` is set.
+  let others (beside : Bool) : TermElabM (Except String (Array (Name × Nat))) := do
+    attemptOr (limits := false) (.ok <$> pass false beside false) fun error => do
+      let message ← error.toMessageData.toString
+      -- A member with an object `cases` at the inline-closure header: the route with the shaped
+      -- validator (`certifyWithRoots` at `shapedOnce`), at the once reads, or at none for a module
+      -- with callees (a body alone keeps the single-body routes), keeping the first error when it
+      -- fails.
+      unless header && (!reads.isEmpty || context.members.length > 1) &&
+          (message.splitOn "(`BodyModule.validateShaped`)").length > 1 do
+        return .error message
+      attemptOr (limits := false) (.ok <$> pass false beside true) fun shapedError => do
+        -- Without members that the shaped validator takes, the route fails as before.
+        let shapedMessage ← shapedError.toMessageData.toString
+        if shapedMessage == message then return .error message
+        return .error (message ++ "; with the shaped validator: " ++ shapedMessage)
+  -- The claim with releases of owned objects of any kind first, for a module that the other claims
+  -- do not take or take with a premise on the arguments (`ReleasedRoute.premiseLeft`), and the
+  -- other claims beside it (`ReleasedRoute.beside`).
+  let declarations := context.members.filterMap fun i =>
+    (context.evaluation.definitions[i]?).map (·.declaration)
+  let arrays := arrayExternals?.isSome && declarations.any fun declaration =>
+    match declaration.value with
+      | .code body => ArrayHeader.callsArray body
+      | .extern _ => false
+  if ReleasedRoute.takes context.evaluation declarations then
+    if ← ReleasedRoute.premiseLeft declarations arrays then
+      return ← ReleasedRoute.beside (certileanNamespace env context.f)
+        (pass true false false) others (ReleasedRoute.addRefines hooks context.f)
+  others false
 
 /-- Try ordinary contract certification without explicit member roots. -/
 def attempt (hooks : Module.Hooks) (context : Module.Context) (header : Bool)
@@ -2600,6 +2643,7 @@ def totalReason (env : Environment) (ns refinesName : Name) : String :=
     read are warm (Closing.TablesWarm caller)"
   else if env.contains (ns ++ `cells) then s!"the contract module route states no total; \
     {refinesName} has the premise that the once cells read are warm (OnceStatics.Warm caller)"
+  else if let some reason := ReleasedRoute.totalReason? env refinesName then reason
   else if (env.find? refinesName).any fun info => info.type.getForallBody.getAppFn.isConstOf
       ``EndToEnd.HeaderCountedContractArrayModuleCallRefines then
     s!"the contract module route at the reads of the `Array` table at the inline-closure header \

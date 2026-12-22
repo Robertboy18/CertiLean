@@ -43,10 +43,12 @@ open CertiLean.Tactic
 /--
 The cost of one step of the decision: the wall-clock milliseconds and the
 heartbeats (in the thousands that `maxHeartbeats` counts) of the whole step,
-the part of them that the kernel spends checking the theorems the step adds,
-and the size of the declarations it adds. The rest of the step is
-elaboration: the interpreter, quotation, the meta code of the phase, and the
-kernel's checks of definitions and of the auxiliary lemmas of `decide +kernel`.
+the allocations of the kernel's checks with a count of their own included,
+failed ones too (`allHeartbeats`), the part of them that the kernel spends
+checking the theorems the step adds, and the size of the declarations it adds.
+The rest of the step is the elaboration (the interpreter, quotation, the meta
+code of the phase) and the kernel's checks of definitions and of the auxiliary
+lemmas of `decide +kernel`.
 -/
 structure StepCost where
   /-- The step: `record`, `bridge`, `instantiation` (`program`, `function`, `params`
@@ -285,14 +287,15 @@ inductive Verdict where
   | certified (certified : Certified)
   | rejected (rejection : Rejection)
 
-/-- A point of the decision: the wall clock, in milliseconds, and the heartbeats so far. -/
+/-- A point of the decision: the wall clock, in milliseconds, and the heartbeats so far
+(`allHeartbeats`). -/
 structure Mark where
   milliseconds : Nat
   heartbeats : Nat
 
 /-- The current point. -/
 def Mark.now : BaseIO Mark := do
-  return { milliseconds := ← IO.monoMsNow, heartbeats := ← IO.getNumHeartbeats }
+  return { milliseconds := ← IO.monoMsNow, heartbeats := ← allHeartbeats }
 
 /-- The `Expr` objects of the types and values of those of `names` the environment holds. -/
 def declarationSize (names : List Name) : CoreM Nat := do
@@ -353,20 +356,15 @@ def auditedAxioms (names : List Name) : DecisionM (Array Name) := do
 the current environment with every constant they use (`graft`, against their common ancestor
 `base`; a constant of `source` that the current environment states otherwise is added under
 `ns.again`), and the axioms of the claims (`auditedAxioms`). A failure of the graft or of the audit
-other than an interrupt, or a rejection of the audit, gives `none` and the environment before
-it. -/
+other than an interrupt, or a rejection of the audit, gives `none`, with the environment and the
+messages before it (`attemptOr`). -/
 def graftAudited (source base : Environment) (ns : Name) (claims : List Name) :
     TermElabM (Option (Array Name)) := do
-  let before ← getEnv
-  let grafted ← tryCatchRuntimeEx (do
+  attemptOr (keep := Option.isSome) (do
       claims.forM fun claim => discard <| graft source base claim
         (ns ++ `again ++ ·.replacePrefix ns .anonymous)
       return (← (auditedAxioms claims).run).toOption)
-    fun error => do
-      if error.isInterrupt then throw error
-      pure none
-  if grafted.isNone then setEnv before
-  return grafted
+    fun _ => pure none
 
 /-! ## The phases -/
 

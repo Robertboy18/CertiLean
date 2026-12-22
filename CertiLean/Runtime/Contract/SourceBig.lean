@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.CountedDrops
+import CertiLean.Runtime.Contract.DeepSets
 import CertiLean.Runtime.Contract.MarkedDrops
 
 /-!
@@ -29,10 +30,13 @@ parameters, for every module and every argument list:
   `code` of `P` named `name`; `bigParams_of_typedOn`: then such arguments are `State.BigParams` at
   those locals. Two instances: `bigArgumentsTyped P name types` at the locals that a body drops or
   passes to a call of `P` (`countedBigArguments_of_typed`, `countedBigArguments P name`; at
-  `types = []` no parameter may be dropped or passed, and the arguments are free,
-  `EndToEnd.bigArgumentsFree`), and `bigArgumentsTypedAt P marks name types` at the locals that a
+  `types = []` no parameter may be dropped or passed, and the arguments are free), and `bigArgumentsTypedAt P marks name types` at the locals that a
   body drops or passes at a marked index (`countedBigArgumentsAt_of_sourceReps`,
-  `countedBigArgumentsAt P marks name`).
+  `countedBigArgumentsAt P marks name`);
+* `deepArgumentsTyped P deep name types`: `typedDrops` at the locals that `deep` gives each body of
+  `P` named `name` (`deepSetsArguments_of_sourceReps`, `deepSetsArguments P deep name`). A number has
+  no heap field, so it is `State.DeepBigAt` at every depth (`State.BigAt.deep`), and the depths of
+  `deep` need no test.
 
 The source types are an input domain of a claim: a caller of a function whose parameters have the
 types `Nat` and `Int` passes values that represent such numbers, and at a parameter that the
@@ -146,6 +150,24 @@ theorem State.BigParams.of_typedDrops {ids : List FVarId} {state : State} :
             exact State.BigParams.of_typedDrops rest
               (fun pair found => big pair (List.mem_cons_of_mem _ found)) pair member named heap
 
+/-- **A big number is one at every depth.** An address with `State.BigAt` is `State.DeepBigAt depth`
+at every `depth`: its object is a big number, which has no heap field. -/
+theorem State.BigAt.deep {state : State} {address : Address} (big : state.BigAt address) :
+    ∀ depth, state.DeepBigAt depth address
+  | 0 => big
+  | _ + 1 => ⟨big.1, fun _ lookup _ ⟨_, _, _, payload, _⟩ => by
+      obtain ⟨_, number⟩ := big.2 lookup
+      cases payload.symm.trans number⟩
+
+/-- Arguments that are `State.BigParams` at the locals of `deep` are `State.DeepParams deep`, at every
+depth (`State.BigAt.deep`). -/
+theorem State.BigParams.deep {state : State} {deep : List (FVarId × Nat)}
+    {parameters : List (Param .impure)} {values : List Value}
+    (big : state.BigParams (deep.map (·.1)) parameters values) :
+    state.DeepParams deep parameters values :=
+  fun pair member _ _ found same _ heap =>
+    (big pair member ⟨_, List.mem_map_of_mem found, same⟩ heap).deep _
+
 end CertiLean.Runtime
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -225,6 +247,33 @@ theorem countedBigArgumentsAt_of_sourceReps {P : List (Decl .impure)}
     (reps : SourceReps types values state) (bounded : state.HeapBelowNext) :
     countedBigArgumentsAt P marks name values state :=
   bigParams_of_typedOn typed (reps.big bounded)
+
+/-- `deepArgumentsTyped P deep name types`: every declaration `d` of `P` named `name` with a body
+`code` has a source type other than `other` in `types` at each parameter with the name of a local of
+`deep d code` (`typedDrops`). -/
+def deepArgumentsTyped (P : List (Decl .impure))
+    (deep : Decl .impure → Code .impure → List (FVarId × Nat)) (name : Name)
+    (types : List SourceType) : Bool :=
+  P.all fun d => match d.value with
+    | .code code =>
+        !(d.name == name) || typedDrops ((deep d code).map (·.1)) d.params.toList types
+    | .extern _ => true
+
+/-- **Values of their source types are arguments at every depth.** When `deepArgumentsTyped P deep
+name types` holds, values of `SourceReps types` in a state below its heap frontier are
+`deepSetsArguments P deep name` (`SourceReps.big`, `State.BigParams.deep`). For every module, lists
+of locals and depths, name, types, values and state. -/
+theorem deepSetsArguments_of_sourceReps {P : List (Decl .impure)}
+    {deep : Decl .impure → Code .impure → List (FVarId × Nat)} {name : Name}
+    {types : List SourceType} (typed : deepArgumentsTyped P deep name types = true)
+    {values : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
+    (reps : SourceReps types values state) (bounded : state.HeapBelowNext) :
+    deepSetsArguments P deep name values state := by
+  intro d member same code value_eq
+  have checked := List.all_eq_true.mp typed d member
+  rw [value_eq] at checked
+  simp only [same, beq_self_eq_true, Bool.not_true, Bool.false_or] at checked
+  exact (CertiLean.Runtime.State.BigParams.of_typedDrops checked (reps.big bounded)).deep
 
 /-- An instance of `bigArgumentsTyped`: the empty module, at every name and types. -/
 example (name : Name) (types : List SourceType) : bigArgumentsTyped [] name types = true := rfl

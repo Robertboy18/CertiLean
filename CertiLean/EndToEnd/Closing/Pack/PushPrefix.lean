@@ -12,7 +12,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime CertiLean.EmitC CertiLean.EmitC.Si
 open CertiLean.Tactic.Certify.ArrayCall
 open PersistentPush Contract CertiLean.Source.Claim
 
-variable {program : CheckedProgram} {ps : Pointers} {cs : Cells} {empty : Option Name}
+variable {program : CheckedProgram} {ps globals : Pointers} {cs : Cells} {empty : Option Name}
   {done : List (Name × Clight.Ident × Clight.Ident)} {arrays : List (Name × Nat)} {init : Input}
   {path : Path}
 
@@ -27,29 +27,29 @@ def capacityAt (array : Name) (arrays : List (Name × Nat)) (empty : Option Name
 published cells and static pointers as its other inputs, then expose the expanded array, with the
 arrays of the run, to the following stage. -/
 theorem Prefix.push {input : Input} {read : input.ObjectColdRead}
-    (priorRun : Prefix program ps cs empty done arrays path)
+    (priorRun : Prefix program ps cs empty done globals arrays path)
     (same : input.program = program)
     {table : PersistentPush.Table init.program} {item array : Name}
     (stage : PushStage input init read table item array)
-    (slot : read.entry ∈ cs) (sub : ∀ p ∈ table.statics, p ∈ ps)
+    (slot : read.entry ∈ cs) (sub : ∀ p ∈ table.statics, p ∈ ps ++ globals)
     (earlier : consumedCheck table.cells done = true)
-    (fresh : apartCheck done (read.name, read.slot, read.cell) = true)
+    (fresh : apartCheck (done ++ entries globals) (read.name, read.slot, read.cell) = true)
     (checked : Input.tableObjectsCheck [init] table.statics = true)
     (others : (arrays.all fun e => decide (e.1 ≠ read.name)) = true)
     (cap : Nat) (found : capacityAt array arrays empty = some cap)
     (fits : arrayDataOffset + 8 * expandedCapacity cap < UInt64.size)
     (ghost : MpzGhost) :
-    Prefix program ps cs empty ((read.name, read.slot, read.cell) :: done)
+    Prefix program ps cs empty ((read.name, read.slot, read.cell) :: done) globals
       ((read.name, expandedCapacity cap) :: arrays)
       (path.thenRun read (pushRuntime input.program ghost)) := by
   subst same
   obtain ⟨address, reserved, initial, initialized, run⟩ := priorRun
   refine ⟨address, reserved, initial, initialized, path.mono run ?_⟩
   rintro m ⟨w, s, addr, world, prior, images⟩
+  have slots := world.toWorld.slots slot
   have args : Inputs input init read table.statics table.cells (fun n => .heap (addr n))
       reserved w s m :=
-    world.toWorld.inputs slot sub checked _ (fun p h => by rw [prior.agree p (sub p h)])
-      (fun e h => .heap _ _ (of_consumedCheck earlier e h).2) (prior.present earlier) (prior.warm earlier)
+    ⟨slots.1, slots.2, prior.inputs world.toWorld sub checked earlier⟩
   -- The capacity check identifies which array image supplies the copy.
   have sourceArray : ∃ vs, Image w s m (addr array) cap vs := by
     unfold capacityAt at found

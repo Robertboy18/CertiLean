@@ -17,8 +17,8 @@ lean_string_size(s2) && lean_string_eq_cold(s1, s2))`; `String.decEq` is `lean_s
 `lean.h`, so this module states what it does as a contract, in the style of `Contract.Entry`:
 
 * `StringEqCold`: on the domain `lean_string_eq` calls it on, two string objects
-  (`Source.Claim.stringRep`) of the same UTF-8 size, it returns the C `bool` of the equality of
-  their UTF-8 bytes and leaves the memory unchanged.
+  (`Source.Claim.stringObjectRep`) of the same UTF-8 size, it returns the C `bool` of the equality
+  of their UTF-8 bytes and leaves the memory unchanged.
 * `stringEqColdEntry`: the entry `bool lean_string_eq_cold(lean_object *, lean_object *)` with
   that rule (the rule reads no MPZ object, so it ignores the ghost).
 * `StringEqCold.det`, `StringEqCold.memory_eq`, `StringEqCold.result_bool`: the rule is
@@ -39,18 +39,18 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
-open CertiLean.Source.Claim (stringRep)
+open CertiLean.Source.Claim (stringObjectRep)
 
 /--
 The calls of `bool lean_string_eq_cold(b_lean_obj_arg s1, b_lean_obj_arg s2)` that the contract
 admits, on the domain `lean_string_eq` (lean.h:1561-1563) calls it on: two arguments that are
-string objects (`stringRep`) of the same UTF-8 size. The result is the C `bool` of the equality of
-the UTF-8 bytes of the two strings, and the memory is unchanged.
+string objects (`stringObjectRep`) of the same UTF-8 size. The result is the C `bool` of the
+equality of the UTF-8 bytes of the two strings, and the memory is unchanged.
 -/
 def StringEqCold (arguments : List Value) (memory : Memory.State) (result : Value)
     (finalMemory : Memory.State) : Prop :=
-  ∃ (x y : Value) (text text' : String), arguments = [x, y] ∧ stringRep.holds memory text x ∧
-    stringRep.holds memory text' y ∧ text.utf8ByteSize = text'.utf8ByteSize ∧
+  ∃ (x y : Value) (text text' : String), arguments = [x, y] ∧ stringObjectRep.holds memory text x ∧
+    stringObjectRep.holds memory text' y ∧ text.utf8ByteSize = text'.utf8ByteSize ∧
     result = .int (if text.toUTF8.data = text'.toUTF8.data then 1 else 0) ∧
     finalMemory = memory
 
@@ -70,15 +70,15 @@ variable {arguments : List Value} {memory finalMemory finalMemory' : Memory.Stat
   {result result' : Value}
 
 /-- The rule is deterministic: the arguments and the memory fix the result and the final
-memory (a string object determines its string, `stringRep.functional`). -/
+memory (a string object determines its string, `stringObjectRep.functional`). -/
 theorem det (call : StringEqCold arguments memory result finalMemory)
     (call' : StringEqCold arguments memory result' finalMemory') :
     result = result' ∧ finalMemory = finalMemory' := by
   obtain ⟨x, y, text, text', rfl, holds, holds', -, rfl, final⟩ := call
   obtain ⟨x', y', other, other', same, otherHolds, otherHolds', -, rfl, final'⟩ := call'
   obtain ⟨rfl, rfl⟩ : x = x' ∧ y = y' := by simpa using same
-  obtain rfl := stringRep.functional memory text other x holds otherHolds
-  obtain rfl := stringRep.functional memory text' other' y holds' otherHolds'
+  obtain rfl := stringObjectRep.functional memory text other x holds otherHolds
+  obtain rfl := stringObjectRep.functional memory text' other' y holds' otherHolds'
   exact ⟨rfl, final.trans final'.symm⟩
 
 /-- The rule has no memory effect. -/
@@ -97,12 +97,12 @@ theorem result_bool (call : StringEqCold arguments memory result finalMemory) :
 their UTF-8 bytes are. -/
 theorem result_eq {x y : Value} {text text' : String}
     (call : StringEqCold [x, y] memory result finalMemory)
-    (holds : stringRep.holds memory text x) (holds' : stringRep.holds memory text' y) :
+    (holds : stringObjectRep.holds memory text x) (holds' : stringObjectRep.holds memory text' y) :
     result = .int (if text = text' then 1 else 0) := by
   obtain ⟨x', y', other, other', same, otherHolds, otherHolds', -, rfl, -⟩ := call
   obtain ⟨rfl, rfl⟩ : x' = x ∧ y' = y := by simpa [eq_comm] using same
-  obtain rfl := stringRep.functional memory other text x' otherHolds holds
-  obtain rfl := stringRep.functional memory other' text' y' otherHolds' holds'
+  obtain rfl := stringObjectRep.functional memory other text x' otherHolds holds
+  obtain rfl := stringObjectRep.functional memory other' text' y' otherHolds' holds'
   have bytes : other.toUTF8.data = other'.toUTF8.data ↔ other = other' :=
     ⟨fun equal => String.toByteArray_inj.mp (ByteArray.ext equal), fun equal => equal ▸ rfl⟩
   exact congrArg Value.int (ite_congr (propext bytes) (fun _ => rfl) (fun _ => rfl))
@@ -130,7 +130,7 @@ def stringEqColdModel (memory : Memory.State) : List Value → Option Value
 model implementation `stringEqColdModel` returns a result, and the rule admits that result with
 the memory unchanged. -/
 theorem stringEqCold_model {memory : Memory.State} {x y : Value} {text text' : String}
-    (holds : stringRep.holds memory text x) (holds' : stringRep.holds memory text' y)
+    (holds : stringObjectRep.holds memory text x) (holds' : stringObjectRep.holds memory text' y)
     (size_eq : text.utf8ByteSize = text'.utf8ByteSize) :
     ∃ result, stringEqColdModel memory [x, y] = some result ∧
       StringEqCold [x, y] memory result memory := by
@@ -156,7 +156,7 @@ two string objects of the same UTF-8 size returns the result of `stringEqColdMod
 empty trace and the memory unchanged. -/
 theorem externalCall_stringEqCold (base : Runtime.Interface) (ghost : MpzGhost)
     {memory : Memory.State} {x y : Value} {text text' : String}
-    (holds : stringRep.holds memory text x) (holds' : stringRep.holds memory text' y)
+    (holds : stringObjectRep.holds memory text x) (holds' : stringObjectRep.holds memory text' y)
     (size_eq : text.utf8ByteSize = text'.utf8ByteSize) :
     ∃ result, stringEqColdModel memory [x, y] = some result ∧
       (externalUnion base (ContractLayer.Call [stringEqColdEntry] ghost base)).externalCall

@@ -136,15 +136,13 @@ def MemRep.freshOutputs {B : Type} (M : MemRep B) (program : CheckedProgram)
   Rep x b y := M.Fresh x.memory y.2 b y.1
   distinguishes _ b b' y h h' := M.functional y.2 b b' y.1 h.1 h'.1
 
-/-- The string `text` as a string object in memory (the LP64 layout of `lean_string_object`, as
-`lean_mk_string_unchecked` writes it): a pointer to offset 0 of a block whose header word at 4 is
-`stringHeaderWord`, whose `m_size` at 8 is the UTF-8 size of `text` plus 1, whose capacity at 16
-is at least `m_size`, whose `m_length` at 24 is the length of `text`, whose bytes from 32 are the
-UTF-8 bytes of `text` and whose byte after them is 0; the size of `text` fits in 64 bits. -/
-def stringRep : MemRep String where
+/-- The string `text` as a string object in memory whose header word at 4 satisfies `header`: the
+layout of `stringRep`, which is this representation at the one header word `stringHeaderWord`
+(`stringRep_iff`). -/
+def stringRepAt (header : UInt32 → Prop) : MemRep String where
   holds memory text v := ∃ block, v = .pointer block Offset.zero ∧
     stringDataOffset + (text.utf8ByteSize + 1) < UInt64.size ∧
-    memory.load .int32 block 4 = some (.int stringHeaderWord) ∧
+    (∃ word, header word ∧ memory.load .int32 block 4 = some (.int word)) ∧
     memory.load .int64 block 8 = some (.long (UInt64.ofNat (text.utf8ByteSize + 1))) ∧
     (∃ capacity : UInt64, memory.load .int64 block 16 = some (.long capacity) ∧
       text.utf8ByteSize + 1 ≤ capacity.toNat) ∧
@@ -169,6 +167,72 @@ def stringRep : MemRep String where
       List.map_inj_right (fun _ _ equal => Memory.MemValue.byte.inj equal), Array.toList_inj]
       at data'
     exact String.toByteArray_inj.mp (by simpa using ByteArray.ext data')
+
+/-- The string `text` as a string object in memory (the LP64 layout of `lean_string_object`, as
+`lean_mk_string_unchecked` writes it): a pointer to offset 0 of a block whose header word at 4 is
+`stringHeaderWord`, whose `m_size` at 8 is the UTF-8 size of `text` plus 1, whose capacity at 16
+is at least `m_size`, whose `m_length` at 24 is the length of `text`, whose bytes from 32 are the
+UTF-8 bytes of `text` and whose byte after them is 0; the size of `text` fits in 64 bits. -/
+def stringRep : MemRep String where
+  holds memory text v := ∃ block, v = .pointer block Offset.zero ∧
+    stringDataOffset + (text.utf8ByteSize + 1) < UInt64.size ∧
+    memory.load .int32 block 4 = some (.int stringHeaderWord) ∧
+    memory.load .int64 block 8 = some (.long (UInt64.ofNat (text.utf8ByteSize + 1))) ∧
+    (∃ capacity : UInt64, memory.load .int64 block 16 = some (.long capacity) ∧
+      text.utf8ByteSize + 1 ≤ capacity.toNat) ∧
+    memory.load .int64 block 24 = some (.long (UInt64.ofNat text.length)) ∧
+    memory.loadBytes block (stringDataOffset : Int) (text.utf8ByteSize : Int) =
+      some (Memory.injectBytes text.toUTF8.data.toList) ∧
+    memory.load .int8Unsigned block ((stringDataOffset + text.utf8ByteSize : Nat) : Int) =
+      some (.int 0)
+  functional := fun memory text text' v ⟨b, same, fits, read, rest⟩ ⟨b', same', fits', read',
+    rest'⟩ =>
+    (stringRepAt (· = stringHeaderWord)).functional memory text text' v
+      ⟨b, same, fits, ⟨_, rfl, read⟩, rest⟩ ⟨b', same', fits', ⟨_, rfl, read'⟩, rest'⟩
+
+/-- `stringRep` is `stringRepAt` at the header word of a fresh string. -/
+theorem stringRep_iff {memory : Memory.State} {text : String} {v : Concrete.Value} :
+    stringRep.holds memory text v ↔
+      (stringRepAt (· = stringHeaderWord)).holds memory text v :=
+  ⟨fun ⟨b, same, fits, read, rest⟩ => ⟨b, same, fits, ⟨_, rfl, read⟩, rest⟩,
+    fun ⟨b, same, fits, ⟨_, word, read⟩, rest⟩ => ⟨b, same, fits, word ▸ read, rest⟩⟩
+
+/-- The string `text` as a string object with any `m_cs_sz`: the header word at 4 has
+`m_other = 0` and `m_tag = LeanString`. A string that `lean_mk_string_unchecked` made and a
+`static const` string of generated C have `m_cs_sz = 0` (`stringRep`); a string in a compacted
+region (an `.olean` file) has `m_cs_sz = 1`
+(`lean_set_non_heap_header_for_big`, `lean.h:843`). No function of the runtime that reads a string
+reads the field. -/
+def stringObjectRep : MemRep String :=
+  stringRepAt fun word =>
+    ∃ carrier, word = setHeaderTagOther carrier LeanHeader.constants.stringTag 0
+
+/-- A string object with `m_cs_sz = 0` is a string object. -/
+theorem stringRep_object {memory : Memory.State} {text : String} {v : Concrete.Value}
+    (holds : stringRep.holds memory text v) : stringObjectRep.holds memory text v :=
+  let ⟨b, same, fits, read, rest⟩ := holds
+  ⟨b, same, fits, ⟨_, ⟨_, rfl⟩, read⟩, rest⟩
+
+/-- A string object of a block is one of every memory `later` with the same loads from byte 4 of
+the block on (`load`) and the same UTF-8 bytes (`bytes`). -/
+theorem stringRepAt_transfer {header : UInt32 → Prop} {memory later : Memory.State} {block : Block}
+    {text : String}
+    (load : ∀ (chunk : Clight.MemoryChunk) (offset : Int), 4 ≤ offset →
+      later.load chunk block offset = memory.load chunk block offset)
+    (bytes : later.loadBytes block (stringDataOffset : Int) (text.utf8ByteSize : Int) =
+      memory.loadBytes block (stringDataOffset : Int) (text.utf8ByteSize : Int))
+    (holds : (stringRepAt header).holds memory text (.pointer block Offset.zero)) :
+    (stringRepAt header).holds later text (.pointer block Offset.zero) := by
+  obtain ⟨_, same, fits, ⟨word, isHeader, read⟩, size, ⟨capacity, capacityRead, capacityFit⟩,
+    length, data, terminator⟩ := holds
+  cases same
+  refine ⟨block, rfl, fits, ⟨word, isHeader, ?_⟩, ?_, ⟨capacity, ?_, capacityFit⟩, ?_, ?_, ?_⟩
+  · rw [load _ _ (by decide)]; exact read
+  · rw [load _ _ (by decide)]; exact size
+  · rw [load _ _ (by decide)]; exact capacityRead
+  · rw [load _ _ (by decide)]; exact length
+  · rw [bytes]; exact data
+  · rw [load _ _ (by simp [stringDataOffset]; omega)]; exact terminator
 
 /-- **A fresh string from every generated literal.** On a generated string literal `text`
 (`LiteralStringArgumentMemory`) whose size fits in 64 bits, the model `stringAllocationMemory` of

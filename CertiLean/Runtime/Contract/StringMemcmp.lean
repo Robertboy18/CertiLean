@@ -18,11 +18,11 @@ starts for the unboxed length, and return whether the result is 0, whether it is
 0, 1 or 2 for a negative, zero and positive result (the constructor indices of `Ordering`). This
 module states the three as one family of contracts, in the style of `Contract.Entry`:
 
-* `StringMemcmp code`: on two string objects (`Source.Claim.stringRep`) of `text` and `text'` and
-  the scalar objects of `i`, `j` and `n` below `2 ^ 63` with `i + n` and `j + n` at most the UTF-8
-  sizes of the two strings, the call returns the C `uint8_t` `code` of the `Ordering` of the `n`
-  bytes of `text` from `i` and of `text'` from `j` (`compare` of the `ByteArray` slices: `memcmp`
-  compares unsigned bytes lexicographically) and leaves the memory unchanged.
+* `StringMemcmp code`: on two string objects (`Source.Claim.stringObjectRep`) of `text` and `text'`
+  and the scalar objects of `i`, `j` and `n` below `2 ^ 63` with `i + n` and `j + n` at most the
+  UTF-8 sizes of the two strings, the call returns the C `uint8_t` `code` of the `Ordering` of the
+  `n` bytes of `text` from `i` and of `text'` from `j` (`compare` of the `ByteArray` slices:
+  `memcmp` compares unsigned bytes lexicographically) and leaves the memory unchanged.
 * `stringMemcmpEntry symbol code`: the entry
   `uint8_t symbol(lean_object *, lean_object *, lean_object *, lean_object *, lean_object *)`
   with that rule (the rule reads no MPZ object, so it ignores the ghost); `stringMemcmpEqEntry`,
@@ -45,22 +45,22 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
-open CertiLean.Source.Claim (stringRep)
+open CertiLean.Source.Claim (stringObjectRep)
 
 /--
 The calls of a C function `uint8_t f(b_lean_obj_arg s1, b_lean_obj_arg s2, b_lean_obj_arg lstart,
 b_lean_obj_arg rstart, b_lean_obj_arg len)` that compares two string slices, with the code
 `code` of the `Ordering`, that the contract admits: string objects of `text` and `text'`
-(`stringRep`) and the scalar objects `lean_box(i)`, `lean_box(j)` and `lean_box(n)` of values below
-`2 ^ 63` with `i + n ≤ text.utf8ByteSize` and `j + n ≤ text'.utf8ByteSize`. The result is the C
-`uint8_t` `code` of `compare` of the `n` bytes of `text` from `i` and of `text'` from `j`, and the
+(`stringObjectRep`) and the scalar objects `lean_box(i)`, `lean_box(j)` and `lean_box(n)` of values
+below `2 ^ 63` with `i + n ≤ text.utf8ByteSize` and `j + n ≤ text'.utf8ByteSize`. The result is the
+C `uint8_t` `code` of `compare` of the `n` bytes of `text` from `i` and of `text'` from `j`, and the
 memory is unchanged.
 -/
 def StringMemcmp (code : Ordering → UInt32) (arguments : List Value) (memory : Memory.State)
     (result : Value) (finalMemory : Memory.State) : Prop :=
   ∃ (x y : Value) (text text' : String) (i j n : Nat),
     arguments = [x, y, .long (taggedWord i), .long (taggedWord j), .long (taggedWord n)] ∧
-    stringRep.holds memory text x ∧ stringRep.holds memory text' y ∧
+    stringObjectRep.holds memory text x ∧ stringObjectRep.holds memory text' y ∧
     i < Source.Model.bound ∧ j < Source.Model.bound ∧ n < Source.Model.bound ∧
     i + n ≤ text.utf8ByteSize ∧ j + n ≤ text'.utf8ByteSize ∧
     result = .int (code (compare (text.toByteArray.extract i (i + n))
@@ -142,8 +142,8 @@ def stringMemcmpModel (code : Ordering → UInt32) (memory : Memory.State) :
 whose slices fit in the strings, the model implementation `stringMemcmpModel code` returns a
 result, and the rule admits that result with the memory unchanged. -/
 theorem stringMemcmp_model (code : Ordering → UInt32) {memory : Memory.State} {x y : Value}
-    {text text' : String} {i j n : Nat} (holds : stringRep.holds memory text x)
-    (holds' : stringRep.holds memory text' y) (smallLeft : i < Source.Model.bound)
+    {text text' : String} {i j n : Nat} (holds : stringObjectRep.holds memory text x)
+    (holds' : stringObjectRep.holds memory text' y) (smallLeft : i < Source.Model.bound)
     (smallRight : j < Source.Model.bound) (smallLength : n < Source.Model.bound)
     (fits : i + n ≤ text.utf8ByteSize) (fits' : j + n ≤ text'.utf8ByteSize) :
     ∃ result, stringMemcmpModel code memory

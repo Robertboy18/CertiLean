@@ -128,9 +128,9 @@ def directArray? (evaluation : Evaluation) (j : Nat) : Option (Nat × Expr) := d
     | _ => none
   return (n, immediate)
 
-/-- The reader takes the array directly from its cell. -/
-def addDirectArrayPublication (root : Name) (parts : Array Expr) (input : Expr)
-    (arrayClaim : Name) (n : Nat) (immediate : Expr) : TermElabM KernelCost := do
+/-- The tagged element of a call of replicate on a boxed scalar literal in the body of `input`,
+with the proof of its source execution. -/
+def boxedSource (input : Expr) (n : Nat) (immediate : Expr) : MetaM (Expr × Expr) := do
   let some (first, next) ← letParts? (mkApp (mkConst ``Closing.Input.code) input)
     | throwError "expected a literal"
   let some (size, next) ← letParts? next | throwError "expected a size"
@@ -142,7 +142,35 @@ def addDirectArrayPublication (root : Name) (parts : Array Expr) (input : Expr)
     immediate] 5
   for _ in [0:3] do
     args := args.push (← mkDecideProof (← nextBinder source args))
-  let literal := mkAppN source args
+  return (tag, mkAppN source args)
+
+/-- The length and the element of an initializer that replicates a scalar constructor. -/
+private def constructorArray? (evaluation : Evaluation) (j : Nat) : Option Nat := do
+  let some (.let first (.let size (.let call (.return _)))) := WarmModule.codeAt evaluation j | none
+  let .ctor info _ := first.value | none
+  let .lit (.nat n) := size.value | none
+  let .fap fn _ := call.value | none
+  guard (info.isScalar && fn == ``Array.replicate)
+  return n
+
+/-- Whether the initializer at `j` is a call of replicate on a boxed scalar or on a scalar
+constructor. -/
+def replicates (evaluation : Evaluation) (j : Nat) : Bool :=
+  (directArray? evaluation j).isSome || (constructorArray? evaluation j).isSome
+
+/-- The length, the tagged element and the source execution of an initializer that passes
+`replicates`, whose input is `input`. -/
+def replicateSource (evaluation : Evaluation) (j : Nat) (input : Expr) :
+    MetaM (Nat × Expr × Expr) := do
+  if let some (n, immediate) := directArray? evaluation j then
+    return (n, ← boxedSource input n immediate)
+  let some n := constructorArray? evaluation j | throwError "expected a call of replicate"
+  return (n, ← arraySource input (mkNatLit n))
+
+/-- The reader takes the array directly from its cell. -/
+def addDirectArrayPublication (root : Name) (parts : Array Expr) (input : Expr)
+    (arrayClaim : Name) (n : Nat) (immediate : Expr) : TermElabM KernelCost := do
+  let (tag, literal) ← boxedSource input n immediate
   let head := mkConst ``Closing.Replicated.direct
   let inputs ← equations head #[parts[0]!, parts[5]!, parts[6]!, parts[7]!, input, mkNatLit n,
     tag] 6

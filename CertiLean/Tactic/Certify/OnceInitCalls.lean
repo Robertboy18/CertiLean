@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.OnceCold
+import CertiLean.Tactic.Certify.BoundedHeartbeats
 import CertiLean.Tactic.Certify.CallRoute
 import CertiLean.Tactic.Certify.Once
 
@@ -402,11 +403,11 @@ program `ns.program` (`Once.initRefinesProof`) with the stored value `.scalar s`
 `ns.refines_initial` at the value map of the stored values (`Once.valueMap`), the typing proofs
 `GeneratedValueType.scalar s`, the initializers `ns.init.<c>.certified.function`, the proofs
 `Eq.refl` of their lookups and those of `OnceInitRefines`. The kernel's cost of the claim, or the
-zero cost, with the environment of before (no declaration of the attempt stays), when
-`ns.refines_initial` does not exist, when a closed term has no meaning, its initializer no
-definition or the call route rejects it, when half of the heartbeats are spent, or when an error,
-a runtime one included, stops the attempt (the trace class `CertiLean.kernel` prints the
-reason). The attempt runs with half of the heartbeats left. -/
+zero cost, with the environment and the messages of before (no declaration or message of the attempt
+stays), when `ns.refines_initial` does not exist, when a closed term has no meaning, its initializer
+no definition or the call route rejects it, when half of the heartbeats are spent, or when an error,
+a runtime one included, stops the attempt (the trace class `CertiLean.kernel` prints the reason).
+The attempt runs with half of the heartbeats left. -/
 def Once.addInitialClosedClaim (spent : IO.Ref (Nat × Array StepCost)) (configName : Name)
     (evaluation : Evaluation) (recordE evaluationE validE checksE : Expr) (ns f : Name)
     (reads : List Name) : Elab.Term.TermElabM KernelCost := do
@@ -418,9 +419,7 @@ def Once.addInitialClosedClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
   if context.maxHeartbeats != 0 && 2 * used > context.maxHeartbeats then return {}
   -- The attempt may spend at most half of the heartbeats left, so that a failed attempt leaves
   -- the rest of the certification its budget.
-  let bounded (ctx : Core.Context) : Core.Context :=
-    if ctx.maxHeartbeats == 0 then ctx
-    else { ctx with initHeartbeats := now, maxHeartbeats := (ctx.maxHeartbeats - used) / 2 }
+  let bounded := boundedHeartbeats now (· / 2)
   let attempt : Elab.Term.TermElabM KernelCost := do
     let programE := mkConst (ns ++ `program)
     let mut entries : Array (Name × Expr × Expr × Expr) := #[]
@@ -451,8 +450,7 @@ def Once.addInitialClosedClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
       arguments := arguments ++ #[typed, functionE, defined, proof]
     addTheorem (ns ++ `refines_initial_closed) (← Core.betaReduce statement)
       (mkAppN (mkConst (ns ++ `refines_initial)) arguments) (Once.refinesClosedDoc ns f reads)
-  tryCatchRuntimeEx (withTheReader Core.Context bounded attempt) fun e => do
-    setEnv env
+  attemptOr (withTheReader Core.Context bounded attempt) fun e => do
     trace[CertiLean.kernel] "no {ns ++ `refines_initial_closed}: {e.toMessageData}"
     return {}
 

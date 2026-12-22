@@ -535,7 +535,6 @@ beside statics or once cells). -/
 def certify? (hooks : Module.Hooks) (context : Context) (cases : Bool := false) :
     TermElabM (Option Outcome) := do
   if cases && !(context.code matches .cases ..) then return none
-  let env ← getEnv
   let statics := context.statics.map (·.1)
   let onces := (context.reads.map (·.name)).toArray
   let costs := match context.module? with
@@ -552,7 +551,7 @@ def certify? (hooks : Module.Hooks) (context : Context) (cases : Bool := false) 
       | some (witness, headroom, _) => some (witness, headroom)
       | none => plan statics onces #[] context.code
     | return none
-  try
+  attemptOr (limits := false) (do
     let ns := certileanNamespace (← getEnv) context.f
     let inlineName := ns ++ `inline_closure
     let inlineHeartbeats ← hooks.addTheorem inlineName
@@ -704,9 +703,7 @@ def certify? (hooks : Module.Hooks) (context : Context) (cases : Bool := false) 
     return some { headroom, tagged,
                   theorems := #[(inlineName, inlineHeartbeats)] ++ memberHeartbeats ++
                     (← targetCosts.get) ++
-                    #[(runName, runHeartbeats), (context.refinesName, refinesHeartbeats)] }
-  catch _ =>
-    setEnv env
-    return none
+                    #[(runName, runHeartbeats), (context.refinesName, refinesHeartbeats)] })
+    fun _ => return none
 
 end CertiLean.Tactic.Certify.RunCheck

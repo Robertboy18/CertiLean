@@ -48,11 +48,13 @@ private theorem acrossWalk {program : Clight.ProgramInput} {b : Block}
     (array : ArrayBlock m b count size cap xs)
     (effect : MarkPersistentMemory program m n) : ArrayBlock n b .uncounted size cap xs := by
   induction effect generalizing count with
-  | done => exact array.count (fun _ _ _ => rfl) (fun _ _ => rfl) (fun h => nomatch h)
+  | done =>
+    exact array.count (fun _ _ _ => rfl) (fun _ _ => rfl) False.elim (fun h => nomatch h)
   | mark _ store _ ih =>
     apply ih (count := .uncounted)
     exact array.count (fun _ _ h => Memory.State.load_store_count store _ _ h)
-      (fun _ _ => Memory.State.validAccess_store store _ _ _ _) (fun h => nomatch h)
+      (fun _ _ => Memory.State.validAccess_store store _ _ _ _) False.elim
+      (fun h => nomatch h)
 
 /-- Publication only writes reserved globals and count words. Thus the new image can be
 recovered from the array tie immediately before publication and the relation after it. -/

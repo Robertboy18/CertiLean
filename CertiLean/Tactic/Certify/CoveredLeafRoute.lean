@@ -123,9 +123,9 @@ def claimTerms (input inline ready sliced : Ident) (kinds : List (NatArithClight
   return (type, value)
 
 /-- Add the theorem `name : type := value` and its documentation `doc`, after the kernel checks
-it. -/
+it (`addDeclSync`). -/
 def addTheorem (name : Name) (type value : Expr) (doc : String) : TermElabM Unit := do
-  addDecl (.thmDecl { name, levelParams := [], type, value })
+  addDeclSync (.thmDecl { name, levelParams := [], type, value })
   addDocStringCore name doc
 
 /-- `leaf_refines% f`: the theorem `f.certified.leaf_refines` (see the module documentation). -/

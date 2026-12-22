@@ -183,7 +183,8 @@ theorem CalleeEntryReady.joinNatArithReadsStepsRefines_linked (ready : input.Cal
                 extension preserved,
               ScalarHeapReady.keepsPreserveTarget relation extension preserved both.2⟩)).or
           (NatArithRun.callsRefineAt_selected_withCountsAnd (entry := entry) (lifted.lift _)
-            (ContractLayer.includes_extend _ _) contracts ScalarHeapReady.natArithKeeps natSliced
+            (ContractLayer.includes_extend _ _) contracts
+            ScalarHeapReady.natArithKeeps.next natSliced
             fun d member kind _ =>
               ready.canonical_ne (f := (NatArithRun.kindOp kind).source)
                 (by cases kind <;> decide +kernel) d member))

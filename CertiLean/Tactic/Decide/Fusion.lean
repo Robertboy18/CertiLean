@@ -59,8 +59,7 @@ def fuseObservations? (p inst : Expr) : Elab.Term.TermElabM (Option (Expr × Exp
   let eq := mkApp5 (mkConst ``decision_eq) p q inst j h
   -- Audit the rewrite as well as the compiled root. A local instance used
   -- by a simplification lemma may itself depend on extra axioms.
-  let name ← withOptions (Elab.async.set · false) do
-    mkAuxLemma [] (← inferType eq) eq
+  let name ← EndToEnd.mkAuxLemmaSync [] (← inferType eq) eq
   if let .error _ ← (Certify.auditedAxioms [name]).run then return none
   return some (q, j, mkConst name)
 

@@ -115,9 +115,11 @@ Every result is at one of three levels, and we count them separately (`CertiLean
 | `certified_decide +fast` | Lean decision → rewriting and kernel reduction → proof of the proposition, with no claim about C code |
 | `certified_decide` | Lean decision → compiler → emitted C → Clight certificates → proof of the proposition |
 | [`certified_decide +complete`](MetaAsm/README.md) | Clight decision → supplied C entry and checked compilation → proposition and x86-64 exit status 1 |
+| [`certified_decide +native`](Asm/README.md#certified_decide-native) | Lean decision → level 3 proof → checked compilation by CompCert4Lean → one run of the x86-64 executable → proposition, with one axiom: the observed exit status |
 | [`CertiLean.computes`](Asm/README.md) | Supported Lean function → level 3 proof → Clight agreement → CompCert → x86-64 assembly behavior |
 
-The ordinary build skips both [assembly packages](#down-to-assembly). In `MetaAsm/`,
+The ordinary build skips both [assembly packages](#down-to-assembly). In `Asm/`, import
+`CertiLeanAsm.Native` to enable `+native`. In `MetaAsm/`,
 import `CertiLeanMeta.Decision` to enable `+complete`. The tactic requires a
 scalar return proof and a `MetaAsm.Entry` instance for the exact generated input.
 It fails if either is missing. The repository has no `Entry` instance yet, and generating
@@ -165,6 +167,20 @@ Use plain `certified_decide` to check what the compiler emitted. If you only nee
 proof of the Lean proposition, `certified_decide +fast` tries rewriting and kernel
 reduction directly. It audits the proof’s axioms, skips compilation and produces no
 Clight certificates. It can fail on goals the compiled route handles.
+
+`certified_decide +native` proves `p` from one run of an executable. It certifies the decision
+function `g` of the run route at level 3 and compiles the C entry that calls `g` on the literals
+with CompCert4Lean's verified compiler; the kernel checks the compilation. The tactic then prints
+the assembly, assembles and links it, and runs it once. The exit status enters the proof as one
+axiom, `<root>.native.observed`. A `+native` proof depends on this one trusted statement per run
+beyond `propext`, `Classical.choice` and `Quot.sound`; the plain mode and the library keep exactly
+those three (`audit/Axioms.lean` shows it). Unlike `native_decide`, it trusts neither Lean's
+compiler nor a C compiler on the goal's code. It trusts the printer, the assembler, the linker, the
+loader and the processor ([What is trusted](docs/TRUST.md#what-is-trusted)). On the
+6 goals of the benchmark in [`audit/decide/native`](audit/decide/native) that it proved, a goal took
+35 to 48 s of CPU time: the tactic and the check of its theorem, without the imports and the rest of
+the file before the goal (`native_decide` took about 0.01 s). In the profile of `2 + 3 = 5`, 22.5 s
+of 35.7 s were the kernel's check of the compilation.
 
 **When do you pay for the proof?** Lean checks it while building the theorem.
 For example, checked replay can spend much longer verifying the steps of a
@@ -219,19 +235,18 @@ On December 19 we checked the same **11,717 Init and Std names** on Lean 4.37.0.
 Of the green entries, 1,459 list additional memory premises. The count measures function
 certificates within their stated scope. Assembly correctness requires a separate proof.
 
-In a separate run at the default maxHeartbeats 200000, `certified_decide` proved **90 of 124**
+In a separate run at the default maxHeartbeats 200000, `certified_decide` proved **116 of 124**
 closed goals from Lean’s tests ([audit/decide](audit/decide/results.md)). 16 proofs take the run
-route and 74 the kernel route. For example, it proved `#[0, 1, 2].allDiff = true` on the kernel
+route and 100 the kernel route. For example, it proved `#[0, 1, 2].allDiff = true` on the kernel
 route. Certifying the implementation of `Array.allDiff` for arbitrary inputs remains open.
-26 range goals reach the heartbeat limit; at maxHeartbeats 500000 `certified_decide` proves them
-on the kernel route. The other eight goals are impossible to verify in stock Lean, because they
-reduce to partial definitions (`Lean.Json.Parser.anyCore`, `Std.Format.be`).
+The other eight goals are impossible to verify in stock Lean, because they reduce to partial
+definitions (`Lean.Json.Parser.anyCore`, `Std.Format.be`).
 
 ## Down to assembly
 
 The [assembly package](Asm/README.md) uses [CompCert4Lean](https://github.com/fanlong/compcert4lean).
 Its proofs end at the behavior of the x86-64 assembly program. Printing, assembling and linking
-that program are outside the proof.
+that program are outside the proof; `certified_decide +native` trusts them for one run.
 
 - [`CertiLean.computes`](Asm/CertiLeanAsm/Computes.lean) takes a proof of the function's return value,
   checks on the entry and initial state, and successful translation and compilation. For a supported

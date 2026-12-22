@@ -113,13 +113,12 @@ def add? (name principal : Name) : MetaM (Option (Name × KernelCost)) := do
     throwError "{name} exists already; certify adds it as the claim {principal} from the reached \
       memories"
   let elaborated? ← do
-    try
+    attemptOr (limits := false) (do
       let value ← mkAppM (head ++ `reachedRuns) #[mkConst principal]
-      pure (some (value, ← instantiateMVars (← inferType value)))
-    catch error =>
-      trace[Meta.debug] "shaped reached: {principal}: {error.toMessageData}"
-      setEnv env
-      pure none
+      pure (some (value, ← instantiateMVars (← inferType value))))
+      fun error => do
+        trace[Meta.debug] "shaped reached: {principal}: {error.toMessageData}"
+        pure none
   let some (value, type) := elaborated? | return none
   let reached := s!"holds from every memory reached from the initial memory of the program by \
     emitted closure placements and constructor objects (`EndToEnd.CountedReachedRuns`, by \

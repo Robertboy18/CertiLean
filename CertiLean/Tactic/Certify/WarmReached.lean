@@ -85,7 +85,7 @@ def add? (name principal : Name) : MetaM (Option (Name × KernelCost)) := do
     throwError "{name} exists already; certify adds it as the claim {principal} from the reached \
       memories"
   let elaborated? ← do
-    try
+    attemptOr (limits := false) (do
       let value ← forallTelescope info.type fun binders body => do
         let refines := mkAppN (mkConst principal (info.levelParams.map mkLevelParam)) binders
         let arguments ← if counted then
@@ -94,11 +94,10 @@ def add? (name principal : Name) : MetaM (Option (Name × KernelCost)) := do
             | none => throwError "no room at the entry headroom"
           else pure #[refines]
         mkLambdaFVars binders (← mkAppM (head ++ `staticReached) arguments)
-      pure (some (value, ← instantiateMVars (← inferType value)))
-    catch error =>
-      trace[Meta.debug] "warm reached: {principal}: {error.toMessageData}"
-      setEnv env
-      pure none
+      pure (some (value, ← instantiateMVars (← inferType value))))
+      fun error => do
+        trace[Meta.debug] "warm reached: {principal}: {error.toMessageData}"
+        pure none
   let some (value, type) := elaborated? | return none
   let (kind, room, entry) := if counted then
       (if countedHeads.contains head then "counted statics claim" else "counted claim",

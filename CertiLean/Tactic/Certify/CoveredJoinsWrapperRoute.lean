@@ -264,9 +264,7 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
   let some otherCosts := CoveredRoute.moduleCosts? others | return none
   let costs (name : Name) : Nat :=
     if name == memberDefinition.declaration.name then budget.cost else otherCosts name
-  let env ← getEnv
-  let messages := (← getThe Core.State).messages
-  tryCatchRuntimeEx (do
+  attemptOr (do
     let ns := certileanNamespace (← getEnv) context.f
     let inputE := mkConst (ns ++ `input)
     let inlineName := ns ++ `inline_closure
@@ -391,8 +389,6 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
                   theorems := #[(refinesName, heartbeats)],
                   premise })
     fun _ => do
-      setEnv env
-      modifyThe Core.State fun state => { state with messages }
       return none
 
 end CertiLean.Tactic.Certify.CoveredJoinsWrapperRoute

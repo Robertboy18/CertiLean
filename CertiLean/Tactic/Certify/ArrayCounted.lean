@@ -122,33 +122,33 @@ theorem ArraysLive.replaceObject {state : CertiLean.Runtime.State}
 
 /-- **The tie of the array route with count steps**: the tie of the array route at the premises
 `strings` and `thunks` (`GatedRouteTie`) and a live count of every array object (`ArraysLive`). -/
-def GatedArrayCountedTie (strings thunks : Prop) (allocation : BlockAllocation)
+def GatedArrayCountedTie [ObjectReading] (strings thunks : Prop) (allocation : BlockAllocation)
     (state : CertiLean.Runtime.State) (memory : Memory.State) : Prop :=
   GatedRouteTie strings thunks allocation state memory ∧ ArraysLive state
 
 /-- **The tie of the array route with count steps, with the thunk tie under `strings`**: the tie
 of the array route at the premise `strings` (`RouteTie`) and a live count of every array object
 (`ArraysLive`). It is `GatedArrayCountedTie strings True` (`ArrayCountedTie.eq_gated`). -/
-def ArrayCountedTie (strings : Prop) (allocation : BlockAllocation)
+def ArrayCountedTie [ObjectReading] (strings : Prop) (allocation : BlockAllocation)
     (state : CertiLean.Runtime.State) (memory : Memory.State) : Prop :=
   RouteTie strings allocation state memory ∧ ArraysLive state
 
 /-- `ArrayCountedTie strings` is the tie `GatedArrayCountedTie` at `thunks := True`. -/
-theorem ArrayCountedTie.eq_gated {strings : Prop} :
+theorem ArrayCountedTie.eq_gated [ObjectReading] {strings : Prop} :
     ArrayCountedTie strings = GatedArrayCountedTie strings True := by
   funext allocation state memory
   simp only [ArrayCountedTie, GatedArrayCountedTie, RouteTie.eq_gated]
 
 /-- `GatedArrayCountedTie strings thunks` has the laws of `TieKeeps` (`GatedRouteTie.keeps`,
 `ArraysLive.keeps`, `TieKeeps.and`). -/
-theorem GatedArrayCountedTie.keeps (strings thunks : Prop)
+theorem GatedArrayCountedTie.keeps [ObjectReading] (strings thunks : Prop)
     (projectionIds : ProjectionHeaderClight.Identifiers) :
     TieKeeps projectionIds (GatedArrayCountedTie strings thunks) :=
   (GatedRouteTie.keeps strings thunks projectionIds).and (ArraysLive.keeps projectionIds)
 
 /-- `ArrayCountedTie strings` has the laws of `TieKeeps`: `GatedArrayCountedTie.keeps` at
 `thunks := True` (`ArrayCountedTie.eq_gated`). -/
-theorem ArrayCountedTie.keeps (strings : Prop)
+theorem ArrayCountedTie.keeps [ObjectReading] (strings : Prop)
     (projectionIds : ProjectionHeaderClight.Identifiers) :
     TieKeeps projectionIds (ArrayCountedTie strings) := by
   rw [ArrayCountedTie.eq_gated]
@@ -157,7 +157,7 @@ theorem ArrayCountedTie.keeps (strings : Prop)
 /-- **Under the counts the tie with count steps is the tie of the array route**:
 `WithCounts 0 (GatedArrayCountedTie strings thunks)` is `GatedCountedTie True strings thunks`,
 since the counts give `ArraysLive` (`CountsReady.arraysLive`). -/
-theorem GatedArrayCountedTie.withCounts_eq (strings thunks : Prop) :
+theorem GatedArrayCountedTie.withCounts_eq [ObjectReading] (strings thunks : Prop) :
     WithCounts 0 (GatedArrayCountedTie strings thunks) = GatedCountedTie True strings thunks := by
   funext allocation state memory
   exact propext ⟨fun ⟨counts, tie, _⟩ => ⟨tie, fun _ => counts⟩,
@@ -165,7 +165,7 @@ theorem GatedArrayCountedTie.withCounts_eq (strings thunks : Prop) :
 
 /-- `WithCounts 0 (ArrayCountedTie strings)` is `CountedTie True strings`:
 `GatedArrayCountedTie.withCounts_eq` at `thunks := True`. -/
-theorem ArrayCountedTie.withCounts_eq (strings : Prop) :
+theorem ArrayCountedTie.withCounts_eq [ObjectReading] (strings : Prop) :
     WithCounts 0 (ArrayCountedTie strings) = CountedTie True strings := by
   rw [ArrayCountedTie.eq_gated, CountedTie.eq_gated]
   exact GatedArrayCountedTie.withCounts_eq strings True
@@ -178,7 +178,7 @@ block of `a` with slots related to its elements (`array`), and, if it is a strin
 object of `later` there under `strings` (`string`), and, if it is a forced thunk, holds a word
 related to its value at offset 8 of that block of `later` under `strings` and `thunks` (`thunk`)
 (`GatedRouteTieAt.replaceObject`, `ArraysLive.replaceObject`). -/
-theorem GatedArrayCountedTie.replaceObject {strings thunks : Prop}
+theorem GatedArrayCountedTie.replaceObject [ObjectReading] {strings thunks : Prop}
     {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory later : Memory.State} {a : CertiLean.Runtime.Address}
@@ -199,7 +199,8 @@ theorem GatedArrayCountedTie.replaceObject {strings thunks : Prop}
       strings → ∀ size capacity length bytes,
         replacement.payload = .string size capacity length bytes →
           ∃ text : String, CertiLean.Runtime.stringRuntimeBytes text = bytes ∧
-            stringRep.holds later text (.pointer (allocation.embedding a) Offset.zero))
+            ObjectReading.strings.holds later text
+              (.pointer (allocation.embedding a) Offset.zero))
     (thunk :
       strings → thunks → ∀ value closure, replacement.payload = .thunk (some value) closure →
         ∃ word, later.load .int64 (allocation.embedding a) 8 = some word ∧
@@ -215,7 +216,7 @@ theorem GatedArrayCountedTie.replaceObject {strings thunks : Prop}
 heap object `o` at `a` by `n` with its count write `IncrementMemory` at the block of `a`: the tie
 of the array route survives it at the live count of an array (`GatedRouteTie.increment`), and an
 array object keeps its live count (`RefCount.increment_live`). -/
-theorem GatedArrayCountedTie.increment {strings thunks : Prop}
+theorem GatedArrayCountedTie.increment [ObjectReading] {strings thunks : Prop}
     {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory later : Memory.State} {a : CertiLean.Runtime.Address}
@@ -235,7 +236,8 @@ theorem GatedArrayCountedTie.increment {strings thunks : Prop}
 
 /-- **The tie with count steps survives an increment**, with the thunk tie under `strings`:
 `GatedArrayCountedTie.increment` at `thunks := True` (`ArrayCountedTie.eq_gated`). -/
-theorem ArrayCountedTie.increment {strings : Prop} {ids : ProjectionHeaderClight.Identifiers}
+theorem ArrayCountedTie.increment [ObjectReading]
+    {strings : Prop} {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory later : Memory.State} {a : CertiLean.Runtime.Address}
     {o : CertiLean.Runtime.HeapObject} {n : USize}
@@ -252,7 +254,7 @@ theorem ArrayCountedTie.increment {strings : Prop} {ids : ProjectionHeaderClight
 `n ≤ LEAN_RC_INC_MAX` and its target count write (`KeepsIncrementZero`): a checked increment of a
 tagged value changes nothing, and the increment of a heap object is
 `GatedArrayCountedTie.increment`. -/
-theorem GatedArrayCountedTie.keepsIncrementZero (strings thunks : Prop) :
+theorem GatedArrayCountedTie.keepsIncrementZero [ObjectReading] (strings thunks : Prop) :
     KeepsIncrementZero (GatedArrayCountedTie strings thunks) := by
   intro _ _ _ _ _ _ _ _ _ _ relation _ step effect tied
   cases step with
@@ -264,7 +266,7 @@ theorem GatedArrayCountedTie.keepsIncrementZero (strings thunks : Prop) :
 
 /-- `ArrayCountedTie strings` is kept by an increment and its count write
 (`GatedArrayCountedTie.keepsIncrementZero` at `thunks := True`). -/
-theorem ArrayCountedTie.keepsIncrementZero (strings : Prop) :
+theorem ArrayCountedTie.keepsIncrementZero [ObjectReading] (strings : Prop) :
     KeepsIncrementZero (ArrayCountedTie strings) := by
   rw [ArrayCountedTie.eq_gated]
   exact GatedArrayCountedTie.keepsIncrementZero strings True
@@ -273,7 +275,7 @@ theorem ArrayCountedTie.keepsIncrementZero (strings : Prop) :
 constructor object paired with a store into that object's block (`KeepsReplaceStore`,
 `GatedArrayCountedTie.replaceObject`): the replacement is no array, string or thunk, and the store
 keeps every other block. -/
-theorem GatedArrayCountedTie.keepsReplaceStore (strings thunks : Prop) :
+theorem GatedArrayCountedTie.keepsReplaceStore [ObjectReading] (strings thunks : Prop) :
     KeepsReplaceStore (GatedArrayCountedTie strings thunks) := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ relation lookup _ constructor _ storedEquation tied
   obtain ⟨_, _, _, replacementPayload⟩ := constructor
@@ -285,7 +287,7 @@ theorem GatedArrayCountedTie.keepsReplaceStore (strings thunks : Prop) :
 
 /-- `ArrayCountedTie strings` is kept by a constructor replacement and its store
 (`GatedArrayCountedTie.keepsReplaceStore` at `thunks := True`). -/
-theorem ArrayCountedTie.keepsReplaceStore (strings : Prop) :
+theorem ArrayCountedTie.keepsReplaceStore [ObjectReading] (strings : Prop) :
     KeepsReplaceStore (ArrayCountedTie strings) := by
   rw [ArrayCountedTie.eq_gated]
   exact GatedArrayCountedTie.keepsReplaceStore strings True
@@ -293,14 +295,14 @@ theorem ArrayCountedTie.keepsReplaceStore (strings : Prop) :
 /-- The tie with count steps is an entry premise kept by target-only activity that keeps every
 existing block, for a world that extends the earlier one (`KeepsPreserveTarget`,
 `TieKeeps.preserve`). -/
-theorem GatedArrayCountedTie.keepsPreserveTarget (strings thunks : Prop) :
+theorem GatedArrayCountedTie.keepsPreserveTarget [ObjectReading] (strings thunks : Prop) :
     KeepsPreserveTarget (GatedArrayCountedTie strings thunks) :=
   fun relation extension preserved tied =>
     (GatedArrayCountedTie.keeps strings thunks _).preserve tied relation extension preserved
 
 /-- `ArrayCountedTie strings` is kept by target-only activity
 (`GatedArrayCountedTie.keepsPreserveTarget` at `thunks := True`). -/
-theorem ArrayCountedTie.keepsPreserveTarget (strings : Prop) :
+theorem ArrayCountedTie.keepsPreserveTarget [ObjectReading] (strings : Prop) :
     KeepsPreserveTarget (ArrayCountedTie strings) := by
   rw [ArrayCountedTie.eq_gated]
   exact GatedArrayCountedTie.keepsPreserveTarget strings True
@@ -341,6 +343,7 @@ the call is `ClightCallRunAt.of_locatedRecursive`: the counts reach the entry of
 A body may call a declaration of `P`.
 -/
 theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedArrayCountedTie.bodiesRefineAt
+    [ObjectReading]
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -422,7 +425,7 @@ open CertiLean.Tactic.Certify.ArrayCall in
 /-- **The bodies of a module with count steps and `Array` calls refine under the tie and the
 counts**, with the thunk tie under `StringsDefined program`: `GatedArrayCountedTie.bodiesRefineAt`
 at `thunks := True` (`ArrayCountedTie.eq_gated`). -/
-theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ArrayCountedTie.bodiesRefineAt
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ArrayCountedTie.bodiesRefineAt [ObjectReading]
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -484,7 +487,8 @@ an operation on strings or of `Thunk.get` (`StringsDefined`), and its forced thu
 heap then holds at byte 8 of its block a word related to its value, `ThunkCall.ThunkTie`), with
 the count of every heap object in its block (`CountsReady 0`), to such a world.
 -/
-def CountedArrayModuleCallRefinesAt (program : CheckedProgram) (runtime : Runtime.Interface)
+def CountedArrayModuleCallRefinesAt [ObjectReading]
+    (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure) : Prop :=
   ∀ arguments state entryState result bodyState,
@@ -500,7 +504,8 @@ def CountedArrayModuleCallRefinesAt (program : CheckedProgram) (runtime : Runtim
 
 /-- `CountedArrayModuleCallRefinesAt` at the module `[declaration]`: the claim of one declaration,
 whose calls of its own name run its body. -/
-def CountedArrayCallRefinesAt (program : CheckedProgram) (runtime : Runtime.Interface)
+def CountedArrayCallRefinesAt [ObjectReading]
+    (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (function : Clight.Function)
     (declaration : Decl .impure) (code : Code .impure) : Prop :=
   CountedArrayModuleCallRefinesAt program runtime projectionIds [declaration] function declaration
@@ -538,7 +543,7 @@ maps to `function` refines its body at the source model with the `Array` calls u
 `P`. The bodies are `GatedArrayCountedTie.bodiesRefineAt` (`GatedArrayCountedTie.withCounts_eq`);
 the knot is `arrayModuleKnotRunAt`.
 -/
-theorem countedArrayModuleCallRunAt
+theorem countedArrayModuleCallRunAt [ObjectReading]
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -632,7 +637,7 @@ extern keeps every existing block, so it keeps the counts and the tie
 (`TieKeeps.preserveCounts` of `GatedArrayCountedTie.keeps`); the knot is
 `arrayModuleKnotRunWith`.
 -/
-theorem countedArrayModuleCallRunAt_linked
+theorem countedArrayModuleCallRunAt_linked [ObjectReading]
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -712,7 +717,7 @@ at the source model with the `Array` calls under the tie of the array route and 
 `[input.declaration]`, whose function map `input.functions` meets `notExtern` and `notArray`
 (`CalleeEntryReady.functions_unmapped`).
 -/
-theorem CalleeEntryReady.countedArrayCallRunAt (ready : input.CalleeEntryReady)
+theorem CalleeEntryReady.countedArrayCallRunAt [ObjectReading] (ready : input.CalleeEntryReady)
     (body : input.CalleeBody) {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)

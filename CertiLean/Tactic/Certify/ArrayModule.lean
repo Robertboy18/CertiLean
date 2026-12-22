@@ -148,7 +148,7 @@ at the source model with the `Array` calls under the calls of the module
 `HeaderArrayModuleCallRefines`. The result covers every module of inputs, every list of links and
 every such runtime.
 -/
-theorem arrayMembersCallRunAt {input : Input} {members : List Input}
+theorem arrayMembersCallRunAt [ObjectReading] {input : Input} {members : List Input}
     {functions : Name → Option Clight.Function} (facts : MembersLinked members functions)
     {runtime : MpzGhost → Runtime.Interface}
     {projectionIds : EmitC.ProjectionHeaderClight.Identifiers}
@@ -243,7 +243,7 @@ at the source model with the `Array` calls under the calls of the module, the ti
 `HeaderCountedArrayModuleCallRefines`. The program may define an owned read. The result covers every
 module of inputs, every list of links and every such runtime.
 -/
-theorem countedArrayMembersCallRunAt {input : Input} {members : List Input}
+theorem countedArrayMembersCallRunAt [ObjectReading] {input : Input} {members : List Input}
     {functions : Name → Option Clight.Function} (facts : MembersLinked members functions)
     {runtime : MpzGhost → Runtime.Interface}
     {projectionIds : EmitC.ProjectionHeaderClight.Identifiers}
@@ -347,7 +347,8 @@ the tie and the counts (`CountedArrayModuleCallRefinesAt`). At `tails = fun _ =>
 are those of `countedArrayMembersCallRunAt`. The result covers every module of inputs, every list
 of self tail callees, every list of links and every such runtime.
 -/
-theorem countedArraySelfTailMembersCallRunAt {input : Input} {members : List Input}
+theorem countedArraySelfTailMembersCallRunAt [ObjectReading] {input : Input}
+    {members : List Input}
     {functions : Name → Option Clight.Function} (facts : MembersLinked members functions)
     {runtime : MpzGhost → Runtime.Interface}
     {projectionIds : EmitC.ProjectionHeaderClight.Identifiers}
@@ -722,6 +723,8 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool := 
   let factsE := mkAppN (mkConst ``Closing.MembersLinked.mk)
     #[membersE, functionsE, linksE, sameE, linkedE, valuesE, notExternE, notArrayE, trueEq]
   let claimPrefix := #[first.input, membersE, functionsE, factsE]
+  -- The theorems at every runtime hold in both readings of `ObjectReading`; the claim is at this.
+  let runPrefix := #[mkConst ``ObjectReading.strict] ++ claimPrefix
   let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) first.input
   let namesNodupE ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
     #[none, none, none, none, none, none, none, none, certificateE]
@@ -913,7 +916,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool := 
         let claimType ← if header then
             Meta.instantiateForall
               (← Meta.inferType (mkAppN (mkConst ``Closing.countedArrayMembersCallRunAt)
-                (claimPrefix ++ #[runtimeFamilyE, idsE]))) #[includesE]
+                (runPrefix ++ #[runtimeFamilyE, idsE]))) #[includesE]
           else
             Meta.inferType
               (mkAppN (mkConst ``Closing.countedArrayMembersCallRefines) claimPrefix)
@@ -984,7 +987,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool := 
           (mkConst ``ArrayCall.arrayEntries) (mkApp (mkConst ``EndToEnd.dispatcher) firstProgramE)
           ghost)
     let claim := mkAppN (mkConst ``Closing.countedArraySelfTailMembersCallRunAt)
-      (claimPrefix ++ #[familyE, idsE, includesAllE])
+      (runPrefix ++ #[familyE, idsE, includesAllE])
     let claimType ← inferType claim
     let .forallE _ declarationNamesType _ _ := claimType
       | throwError "unexpected statement{indentExpr claimType}"
@@ -1070,11 +1073,11 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool := 
   let proofE := if let some selfTailProof := selfTailProof? then selfTailProof
     else if header then
       if counted then
-        mkAppN (mkConst ``Closing.countedArrayMembersCallRunAt) (claimPrefix ++
+        mkAppN (mkConst ``Closing.countedArrayMembersCallRunAt) (runPrefix ++
           #[runtimeFamilyE, idsE, includesE, calleesE, excludedE, checkedE, linesE,
             namesNodupE, externalsE, first.input, mem, Module.lookupOf first])
       else
-        mkAppN (mkConst ``Closing.arrayMembersCallRunAt) (claimPrefix ++
+        mkAppN (mkConst ``Closing.arrayMembersCallRunAt) (runPrefix ++
           #[runtimeFamilyE, idsE, includesE, calleesE, excludedE, checkedE, linesE,
             namesNodupE, externalsE, notOwnedE, first.input, mem, Module.lookupOf first])
     else if counted then

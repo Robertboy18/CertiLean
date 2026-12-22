@@ -379,9 +379,11 @@ def tailAbsurd (distinct goal type : Expr) (tails : List Expr) (t : Nat) : MetaM
 
 /-- The input `f.certified.callee.g.input` of the member `g` at the index `j` of the evaluation of the
 recording of `f`, evaluated with the inline-closure header when `inline` holds: the name `g`, the
-namespace and the input. Explicit roots use their specification names for the namespace suffix. -/
-def addMemberInputWithRoots (memberRoots : List Name) (hooks : Hooks) (context : Context) (inline : Bool) (j : Nat) :
-    TermElabM (Name × Name × Expr) := do
+namespace and the input. Explicit roots use their specification names for the namespace suffix; for
+them it throws when two members have the same suffix or the name of the input is that of another
+declaration. -/
+def addMemberInputWithRoots (memberRoots : List Name) (hooks : Hooks) (context : Context)
+    (inline : Bool) (j : Nat) : TermElabM (Name × Name × Expr) := do
   let some definition := context.evaluation.definitions[j]?
     | throwError "no definition {j} in the evaluation"
   let name := definition.declaration.name
@@ -396,12 +398,16 @@ def addMemberInputWithRoots (memberRoots : List Name) (hooks : Hooks) (context :
       if k != j && publicNameOf other.declaration.name == publicName then
         throwError "the member certificate name {publicName} is ambiguous"
   let calleeNs := certileanNamespace env context.f ++ `callee ++ publicName
-  if !memberRoots.isEmpty && env.contains (calleeNs ++ `input) then
-    throwError "the member certificate {calleeNs ++ `input} exists already"
   -- Members must use the same filtered header as the caller when a lowered
   -- definition supplies a header function, such as the internal lean_dec.
-  hooks.addDefinition (calleeNs ++ `input) (mkConst ``Closing.Input)
-    (← callsInputOf context.recordE context.evaluationE context.validE context.checksE j inline)
+  let value ← callsInputOf context.recordE context.evaluationE context.validE context.checksE j
+    inline
+  -- Another pass of the route over the same module may have added this very input.
+  if !memberRoots.isEmpty then
+    if let some info := env.find? (calleeNs ++ `input) then
+      unless info.type == mkConst ``Closing.Input && info.value? == some value do
+        throwError "the member certificate {calleeNs ++ `input} exists already"
+  hooks.addDefinition (calleeNs ++ `input) (mkConst ``Closing.Input) value
     s!"The C definition of `{name}`, a member of the module of `{context.f}`, in the \
       evaluation of the recording of `{context.f}`."
   return (name, calleeNs, mkConst (calleeNs ++ `input))
@@ -1009,11 +1015,10 @@ def memberShapedReady (hooks : Hooks) (member : Member) (tail : Bool)
         (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
         (← mkEq valid (mkConst ``Bool.true))]
     let value ← instantiateMVars goal
-    let saved ← getEnv
-    try
-      heartbeats? := some (← hooks.addTheorem member.bodyReady type value (doc text))
+    if let some heartbeats ← attempt? (limits := false)
+        (hooks.addTheorem member.bodyReady type value (doc text)) then
+      heartbeats? := some heartbeats
       break
-    catch _ => setEnv saved
   let some heartbeats := heartbeats?
     | throwError "the shaped validator does not certify the body of the member {member.name}"
   return heartbeats

@@ -64,8 +64,9 @@ partial def codeCountedIncs : Code .impure → Nat
   | .jmp .. | .return _ | .unreach _ => 0
 
 /-- Whether every decrement of an impure LCNF body is persistent (`dec x n c true k`): the body
-validator certifies no other, at either value of `counted`
-(`BodyModule.checkAt_rc_dec_nonpersistent`). -/
+validator without drops certifies no other, at either value of `counted`
+(`BodyModule.checkAt_rc_dec_nonpersistent`). With drops (`BodyModule.checkAtWith`) it takes a
+nonpersistent decrement by one, in the contract module route (`Tactic.Certify.ReleasedRoute`). -/
 partial def persistentDecs : Code .impure → Bool
   | .dec _ _ _ persistent _ next _ => persistent && persistentDecs next
   | .let _ next | .oset _ _ _ next _ | .uset _ _ _ next _ | .sset _ _ _ _ _ next _

@@ -23,8 +23,8 @@ that includes the contract `Contract.StringEqCold` of the external `lean_string_
   two valid pointers into different blocks; on an invalid pointer it has no value.
 * `callReturnsFrom_eq`: `lean_string_eq(s1, s2)` returns 1 when the two strings are equal and 0
   otherwise, and preserves every existing block. The same block answers 1 at once (one block holds
-  one string, `stringRep.functional`); otherwise the two `m_size` words are compared, different
-  sizes answer 0, and equal sizes call `lean_string_eq_cold`, whose contract returns the
+  one string, `stringObjectRep.functional`); otherwise the two `m_size` words are compared,
+  different sizes answer 0, and equal sizes call `lean_string_eq_cold`, whose contract returns the
   equality of the bytes.
 * `callReturnsFrom_decEq`: `lean_string_dec_eq(s1, s2)` returns the same `uint8_t`.
 
@@ -54,7 +54,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime (MpzGhost)
 open CertiLean.Runtime.Header.Inline
 open CertiLean.EmitC
 open CertiLean.EmitC.StringEqClight
-open CertiLean.Source.Claim (stringRep)
+open CertiLean.Source.Claim (stringObjectRep)
 
 variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
 
@@ -185,18 +185,18 @@ theorem callReturnsFrom_eq (ids : Identifiers) {ghost : MpzGhost}
     (valid : memory.validBlock block) (valid' : memory.validBlock block')
     (pointer : memory.validPointer block 0 = true)
     (pointer' : memory.validPointer block' 0 = true) {text text' : String}
-    (holds : stringRep.holds memory text (.pointer block Offset.zero))
-    (holds' : stringRep.holds memory text' (.pointer block' Offset.zero)) :
+    (holds : ObjectReading.strings.holds memory text (.pointer block Offset.zero))
+    (holds' : ObjectReading.strings.holds memory text' (.pointer block' Offset.zero)) :
     ∃ finalMemory, memory.PreservesExistingBlocks finalMemory ∧
       CallReturnsFrom program runtime (eqFunction objectPointer ids)
         [.pointer block Offset.zero, .pointer block' Offset.zero] memory finalMemory
         (.int (if text = text' then 1 else 0)) := by
   have fits : text.utf8ByteSize + 1 < UInt64.size := by
-    obtain ⟨_, _, fits, -⟩ := holds
+    obtain ⟨_, _, fits, -⟩ := ObjectReading.object holds
     unfold Concrete.Runtime.stringDataOffset at fits
     omega
   have fits' : text'.utf8ByteSize + 1 < UInt64.size := by
-    obtain ⟨_, _, fits, -⟩ := holds'
+    obtain ⟨_, _, fits, -⟩ := ObjectReading.object holds'
     unfold Concrete.Runtime.stringDataOffset at fits
     omega
   obtain ⟨readFirst, readSecond⟩ := read_parameters ids distinct
@@ -237,7 +237,8 @@ theorem callReturnsFrom_eq (ids : Identifiers) {ghost : MpzGhost}
       exact binary_sameObject (validPointer_preserved preservation valid pointer)
         (validPointer_preserved preservation valid' pointer')
     · subst same
-      have equal : text = text' := stringRep.functional memory text text' _ holds holds'
+      have equal : text = text' := stringObjectRep.functional memory text text' _
+        (ObjectReading.object holds) (ObjectReading.object holds')
       refine ⟨_, rfl, ?_⟩
       simp [TempEnvironment.set, equal]
       rfl
@@ -317,7 +318,8 @@ theorem callReturnsFrom_eq (ids : Identifiers) {ghost : MpzGhost}
         refine ⟨[.pointer block Offset.zero, .pointer block' Offset.zero], ?_,
           runtime.emptyTrace, later, .int (if text = text' then 1 else 0),
           .refl later, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-            ⟨_, _, text, text', rfl, holdsLater, holdsLater', sizes,
+            ⟨_, _, text, text', rfl, ObjectReading.object holdsLater,
+              ObjectReading.object holdsLater', sizes,
               by simp only [toUTF8_data_eq_iff], rfl⟩), ?_⟩
         · simp only [arguments, evalArgs?, evalExpr?, readFirst, readSecond]
           rfl
@@ -368,8 +370,8 @@ theorem callReturnsFrom_decEq (ids : Identifiers) {ghost : MpzGhost}
     (valid : memory.validBlock block) (valid' : memory.validBlock block')
     (pointer : memory.validPointer block 0 = true)
     (pointer' : memory.validPointer block' 0 = true) {text text' : String}
-    (holds : stringRep.holds memory text (.pointer block Offset.zero))
-    (holds' : stringRep.holds memory text' (.pointer block' Offset.zero)) :
+    (holds : ObjectReading.strings.holds memory text (.pointer block Offset.zero))
+    (holds' : ObjectReading.strings.holds memory text' (.pointer block' Offset.zero)) :
     ∃ finalMemory, memory.PreservesExistingBlocks finalMemory ∧
       CallReturnsFrom program runtime (decEqFunction objectPointer ids)
         [.pointer block Offset.zero, .pointer block' Offset.zero] memory finalMemory

@@ -15,9 +15,9 @@ return `lean_box(lean_string_size(s) - 1)` and `lean_box(lean_string_len(s))`. N
 header of a certify program defines them, so each C call is an `EF_external` call, and this module
 states what the calls do as one family of contracts, in the style of `Contract.Entry`:
 
-* `StringMeasure measure`: on a string object (`Source.Claim.stringRep`) of a string `text` with
-  `measure text` below `2 ^ 63`, the call returns the scalar object `lean_box(measure text)` and
-  leaves the memory unchanged.
+* `StringMeasure measure`: on a string object (`Source.Claim.stringObjectRep`) of a string `text`
+  with `measure text` below `2 ^ 63`, the call returns the scalar object `lean_box(measure text)`
+  and leaves the memory unchanged.
 * `stringMeasureEntry name measure`: the entry `lean_object *name(lean_object *)` with that rule
   (the rule reads no MPZ object, so it ignores the ghost); its instances `stringUtf8ByteSizeEntry`
   (`String.utf8ByteSize`) and `stringLengthEntry` (`String.length`).
@@ -41,16 +41,16 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
-open CertiLean.Source.Claim (stringRep)
+open CertiLean.Source.Claim (stringObjectRep)
 
 /--
 The calls of a string measure `lean_obj_res f(b_lean_obj_arg s)` that the contract admits: the
-argument is a string object of `text` (`stringRep`) with `measure text` below `2 ^ 63`. The result
-is the scalar object `lean_box(measure text)`, and the memory is unchanged.
+argument is a string object of `text` (`stringObjectRep`) with `measure text` below `2 ^ 63`. The
+result is the scalar object `lean_box(measure text)`, and the memory is unchanged.
 -/
 def StringMeasure (measure : String → Nat) (arguments : List Value) (memory : Memory.State)
     (result : Value) (finalMemory : Memory.State) : Prop :=
-  ∃ (x : Value) (text : String), arguments = [x] ∧ stringRep.holds memory text x ∧
+  ∃ (x : Value) (text : String), arguments = [x] ∧ stringObjectRep.holds memory text x ∧
     measure text < Source.Model.bound ∧ result = .long (taggedWord (measure text)) ∧
     finalMemory = memory
 
@@ -84,7 +84,7 @@ def stringWordModel (offset : Int) (drop : Nat) (memory : Memory.State) :
 `measure text`. -/
 def StringWord (measure : String → Nat) (offset : Int) (drop : Nat) : Prop :=
   ∀ {memory : Memory.State} {text : String} {block : Block},
-    stringRep.holds memory text (.pointer block Offset.zero) →
+    stringObjectRep.holds memory text (.pointer block Offset.zero) →
       ∃ word : UInt64, memory.load .int64 block offset = some (.long word) ∧
         word.toNat - drop = measure text
 
@@ -115,7 +115,7 @@ implementation `stringWordModel offset drop` returns a result, and the rule admi
 with the memory unchanged (instances: `stringSizeWord`, `stringLengthWord`). -/
 theorem stringWord_model {measure : String → Nat} {offset : Int} {drop : Nat}
     (word : StringWord measure offset drop) {memory : Memory.State} {x : Value} {text : String}
-    (holds : stringRep.holds memory text x) (small : measure text < Source.Model.bound) :
+    (holds : stringObjectRep.holds memory text x) (small : measure text < Source.Model.bound) :
     ∃ result, stringWordModel offset drop memory [x] = some result ∧
       StringMeasure measure [x] memory result memory := by
   refine ⟨.long (taggedWord (measure text)), ?_, x, text, rfl, holds, small, rfl, rfl⟩
@@ -131,7 +131,7 @@ memory unchanged. -/
 theorem externalCall_stringWord (base : Runtime.Interface) (ghost : MpzGhost) (name : String)
     {measure : String → Nat} {offset : Int} {drop : Nat} (word : StringWord measure offset drop)
     {memory : Memory.State} {x : Value} {text : String}
-    (holds : stringRep.holds memory text x) (small : measure text < Source.Model.bound) :
+    (holds : stringObjectRep.holds memory text x) (small : measure text < Source.Model.bound) :
     ∃ result, stringWordModel offset drop memory [x] = some result ∧
       (externalUnion base
           (ContractLayer.Call [stringMeasureEntry name measure] ghost base)).externalCall

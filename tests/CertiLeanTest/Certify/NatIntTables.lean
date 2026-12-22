@@ -98,8 +98,8 @@ their cells, the run from every memory reached from an initial world with static
 placements, constructor objects and stores into the reserved blocks, at those blocks, from the
 arguments of its parameters that are not void, under the caller premise of its claim (the statics
 placed and the once cells warm, `Closing.TablesWarm`), with no premise on the arguments, since the
-body drops and passes to a call of its module no parameter (`EndToEnd.bigArgumentsFree`,
-`CountedStaticReachedRuns.of_free`), and no premise on the counts or the tie of the memory
+body drops and passes to a call of its module no parameter (`bigArgumentsTyped` at no source type,
+`CountedStaticReachedRuns.of_repsNil`), and no premise on the counts or the tie of the memory
 (`CountedStaticReachedRuns.of_dropsAt`). -/
 example (value : Lean.Name → CertiLean.Runtime.Value)
     (typed : ∀ entry ∈ sbn.certified.cells,

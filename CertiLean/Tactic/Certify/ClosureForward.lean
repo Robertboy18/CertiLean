@@ -327,7 +327,15 @@ private def checkWith (f target ns : Name) (e : Evaluation)
       withOptions (maxRecDepth.set · recordingRecDepth) action
       return (((← names.get).extract added.size).toList, ())
     match ← Assumed.audited claims with
-    | .ok (_, used) => axioms := axioms ++ used.filter (!axioms.contains ·)
+    | .ok (_, used) =>
+      axioms := axioms ++ used.filter (!axioms.contains ·)
+      -- The hooks pushed the checks of the theorems; the rest is the elaboration and the audit.
+      let whole ← StepCost.since mark s!"{step}, elaboration and audit" []
+      let checks := StepCost.total ((← spent.get).2.extract costs.2.size)
+      let rest := { whole with
+        milliseconds := whole.milliseconds - checks.milliseconds
+        heartbeats := whole.heartbeats - checks.heartbeats }
+      spent.modify fun (nodes, costs) => (nodes, costs.push rest)
     | .error reason =>
       spent.set costs; names.set added; beats.set kernel
       let cost ← StepCost.since mark s!"{step}, not added: {reason}" []

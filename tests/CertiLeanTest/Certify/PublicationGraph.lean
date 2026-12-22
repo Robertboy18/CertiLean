@@ -47,7 +47,7 @@ is a static object only when the constants that its closed terms read were compi
 `Init.Tactics`, the module of `optConfig`. The linker therefore compiles the constants of its own
 module that such a constant reads before it (`uncompiledConstants`). The list of
 recompiled imports shows that order, and the chain claim holds (its evaluation is larger, so the
-command gets twice the default heartbeats, as a publication retry of `certify` does).
+command gets twice the default heartbeats, less than a publication retry of `certify` has).
 
 `Std.PreorderPackage.ofLE._auto_1` pushes one array twice: `_closed_6` pushes `_closed_5` onto
 the static empty array, and both `_closed_9` and `_closed_14` push onto `_closed_6`. The push

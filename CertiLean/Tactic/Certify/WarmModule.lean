@@ -670,23 +670,16 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
   -- With once cells: the claim from the initial memory of the program with the value of each
   -- closed term stored in its cell (`closedCellsClaim`), when the call route certifies every
   -- initializer and the kernel passes the checks, with half of the heartbeats left and the
-  -- environment of before when it fails.
+  -- environment and the messages of before when it fails.
   if !reads.isEmpty then
-    let env ← getEnv
-    let now ← IO.getNumHeartbeats
-    let core ← readThe Core.Context
-    let used := now - core.initHeartbeats
-    let bounded (ctx : Core.Context) : Core.Context :=
-      if ctx.maxHeartbeats == 0 then ctx
-      else { ctx with initHeartbeats := now, maxHeartbeats := (ctx.maxHeartbeats - used) / 2 }
+    let bounded := boundedHeartbeats (← IO.getNumHeartbeats) (· / 2)
     let attempt : TermElabM Nat := do
       let (type, value) ← closedCellsClaim context ns reads first.input programE
         (mkApp (mkConst ``EndToEnd.dispatcher) programE) recordedE staticsE
         (toExpr statics.toList) stringsE membersE cellsValue declarationsE claimValue
       hooks.addTheorem refinesName type value (closedCellsDoc ns context.f staticsName cellsName)
-    let closed ← tryCatchRuntimeEx (some <$> withTheReader Core.Context bounded attempt)
+    let closed ← attemptOr (some <$> withTheReader Core.Context bounded attempt)
       fun e => do
-        setEnv env
         trace[CertiLean.kernel] "no closed cells claim of {context.f}: {e.toMessageData}"
         pure none
     if let some heartbeats := closed then
@@ -711,7 +704,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
     let initialValue := mkAppN (mkConst ``Closing.WarmModuleCallRefinesAt.valueInitialRuns)
       #[programE, runtimeE, recordedE, staticsE, stringsE, foundE, membersE, checked,
         declarationsE, functionE, declarationE, codeE, claimValue]
-    let initial ← tryCatchRuntimeEx
+    let initial ← attemptOr
       (some <$> hooks.addTheorem refinesName initialType initialValue
         s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines \
           the impure LCNF body `{ns ++ `code}` of the declaration of `{context.f}` with the calls \

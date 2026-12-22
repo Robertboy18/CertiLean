@@ -3,12 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.EndToEnd.Closing.ClosureReached
 import CertiLean.EndToEnd.Closing.CountedReached
 import CertiLean.Runtime.Contract.BigSizeToInt
 import CertiLean.Runtime.Contract.CountedDropsModule
 import CertiLean.Runtime.Contract.FieldsModule
 import CertiLean.Runtime.Contract.SourceBig
-import CertiLean.Tactic.Certify.ContractArrayModule
+import CertiLean.Tactic.Certify.ReleasedModule
 
 /-!
 # The counted contract claims at reached memories
@@ -44,7 +45,12 @@ corollary `CountedReachedRuns.of_tied` for the conditions `WithCounts 0 tie`):
   premise `pre`;
 * `CountedReachedRuns.of_array`: the claims of the modules with reads of the `Array` table, at the
   headed ghost of `MpzGhost.withMalloc`, from the source arguments themselves and under the premise
-  `countedBigArguments`.
+  `countedBigArgumentsAt` at the marking of the claim;
+* `CountedReachedRuns.of_released`: the claims of the modules that release owned objects of any
+  kind, from the arguments of the parameters that are not void and with no premise on them: the tie
+  of the releases holds at every reached memory (`ClosureEntryReached.releasedTie`);
+* `CountedReachedRuns.of_reps`, `CountedReachedRuns.of_repsNil`: each of these claims from values of
+  the source types that imply its premise, and with no premise at no source type.
 
 A reached source heap holds no MPZ object, so there the arguments that `countedBigArguments` asks
 to be big numbers (`State.BigAt`) are scalars or addresses below the frontier that hold no object.
@@ -66,13 +72,14 @@ open CertiLean.Tactic.Certify.ArrayCall (ReadTie RouteTieAt StringsDefined)
 reached from the initial memory by emitted closure placements and constructor objects
 (`ClosureEntryReached`), every object of the heap has a closure or a constructor payload: the
 initial world has no static, so its source heap is empty, and each step allocates one closure
-(`HeapObject.initialClosure`) or one constructor object (`HeapObject.initialConstructor`). For
-every program and code map. -/
-theorem ClosureEntryReached.payload_placed {program : CheckedProgram} {code : Name → Value}
+(`HeapObject.initialClosure`) or one constructor object (`HeapObject.initialConstructor`). A placed
+closure has fewer than `2 ^ 16` fixed arguments. For every program and code map. -/
+theorem ClosureEntryReached.payload_fits {program : CheckedProgram} {code : Name → Value}
     {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
     (reached : ClosureEntryReached program code allocation state memory) :
     ∀ address object, state.heap address = some object →
-      (∃ function arity fixedArgs, object.payload = .closure function arity fixedArgs) ∨
+      (∃ function arity fixedArgs, object.payload = .closure function arity fixedArgs ∧
+          fixedArgs.length < 2 ^ 16) ∨
         ∃ objectFields usizeFields scalarBytes,
           object.payload = .constructor objectFields usizeFields scalarBytes := by
   induction reached with
@@ -84,14 +91,15 @@ theorem ClosureEntryReached.payload_placed {program : CheckedProgram} {code : Na
           obtain ⟨_, member, _⟩ := world.2.2.2.2.2.2 source below
           cases member
       · cases lookup
-  | @place allocation state _ _ _ function arity fixedArgs _ _ _ _ _ _ _ _ _ _ _ _ heap =>
+  | @place allocation state _ _ _ function arity fixedArgs _ _ _ _ arityFit numFixedFit _ _ _ _ _ _
+      heap =>
       intro address object lookup
       by_cases fresh : address = state.next
       · subst fresh
         simp only [CertiLean.Runtime.State.allocateClosure, CertiLean.Runtime.State.allocate,
           CertiLean.Runtime.Heap.insert_self, Option.some.injEq] at lookup
         subst lookup
-        exact .inl ⟨_, _, _, rfl⟩
+        exact .inl ⟨_, _, _, rfl, Nat.lt_trans numFixedFit arityFit⟩
       · simp only [CertiLean.Runtime.State.allocateClosure, CertiLean.Runtime.State.allocate,
           CertiLean.Runtime.Heap.insert_other _ _ _ _ fresh] at lookup
         exact heap address object lookup
@@ -108,6 +116,39 @@ theorem ClosureEntryReached.payload_placed {program : CheckedProgram} {code : Na
           CertiLean.Runtime.State.allocate, CertiLean.Runtime.Heap.insert_other _ _ _ _ fresh]
           at lookup
         exact heap address object lookup
+
+/-- **Reached source heaps hold closures and constructor objects only**
+(`ClosureEntryReached.payload_fits` without the bound). -/
+theorem ClosureEntryReached.payload_placed {program : CheckedProgram} {code : Name → Value}
+    {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
+    (reached : ClosureEntryReached program code allocation state memory) :
+    ∀ address object, state.heap address = some object →
+      (∃ function arity fixedArgs, object.payload = .closure function arity fixedArgs) ∨
+        ∃ objectFields usizeFields scalarBytes,
+          object.payload = .constructor objectFields usizeFields scalarBytes :=
+  fun address object lookup => (reached.payload_fits address object lookup).imp_left
+    fun ⟨_, _, _, payload, _⟩ => ⟨_, _, _, payload⟩
+
+/-- **A reached memory meets the tie of the releases** (`ReleasedTie`): every object is
+single-threaded of count 1 (`ClosureEntryReached.heap_singleThreaded_one`) and a closure or a
+constructor object (`ClosureEntryReached.payload_fits`), so there is no string and no scalar array,
+and the closures are related to their blocks (`ClosureEntryReached.ready`). For every program and
+code map. -/
+theorem ClosureEntryReached.releasedTie {program : CheckedProgram} {code : Name → Value}
+    {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
+    (reached : ClosureEntryReached program code allocation state memory) :
+    ReleasedTie allocation state memory := by
+  refine ⟨fun address object lookup => .inr (.inr ⟨1, (reached.heap_singleThreaded_one address object lookup).1, ?_⟩),
+    fun address object kind lookup selected _ _ => ?_,
+    code, (reached.ready dispatcherIds).2.2⟩
+  · rcases reached.payload_fits address object lookup with
+      ⟨_, _, _, payload, fits⟩ | ⟨_, _, _, payload⟩
+    · exact .inr (.inl ⟨rfl, _, _, _, payload, fits⟩)
+    · exact .inl ⟨_, _, _, payload⟩
+  · rcases reached.payload_placed address object lookup with
+      ⟨_, _, _, payload⟩ | ⟨_, _, _, payload⟩ <;>
+    · rw [payload] at selected
+      rcases selected with ⟨_, _, _, _, _, same⟩ | ⟨_, _, _, _, _, same⟩ <;> cases same
 
 /-- **Every ghost ties a reached source state.** At every world, source state and memory reached
 from the initial memory (`ClosureEntryReached`), every ghost meets `MpzTied` with the world as the
@@ -308,28 +349,99 @@ theorem CountedReachedRuns.of_fields
     (fun reached => reached.mpzTied _) refines
 
 /-- **The claims of the modules with reads of the `Array` table at reached memories.**
-`CountedContractArrayModuleCallRefinesOver base` gives `CountedReachedRuns` at the runtime map
+`CountedContractArrayModuleCallRefinesOver marks base` gives `CountedReachedRuns` at the runtime map
 `contractArrayRuntimeOver base` of the headed ghost of `MpzGhost.withMalloc`, in the model
 `Source.Model.prims.withArrayCalls.closeCalls P`, from the source arguments themselves, under the
-premise of the claim on its arguments (`countedBigArguments P declaration.name`) and from every
-reached memory, where both ties are derived: `CountedReachedRuns.of_tied` at the tie of the
+premise of the claim on its arguments (`countedBigArgumentsAt P marks declaration.name`) and from
+every reached memory, where both ties are derived: `CountedReachedRuns.of_tied` at the tie of the
 headed ghost (`ClosureEntryReached.mpzTied`) with the read tie (`ClosureEntryReached.routeTieAt`).
 For every base runtime, program, projection identifiers, module, function and body. -/
-theorem CountedReachedRuns.of_array {base : Runtime.Interface} {program : CheckedProgram}
+theorem CountedReachedRuns.of_array {marks : Name → Option (List Nat)} {base : Runtime.Interface} {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
-    (refines : CountedContractArrayModuleCallRefinesOver base program projectionIds P function
-      declaration code) :
+    (refines : CountedContractArrayModuleCallRefinesOver marks base program projectionIds P
+      function declaration code) :
     CountedReachedRuns program
       (fun entry entryHeap =>
         contractArrayRuntimeOver base (MpzGhost.withMalloc entry entryHeap).headed)
       projectionIds (Source.Model.prims.withArrayCalls.closeCalls P) id function declaration code
-      (countedBigArguments P declaration.name) :=
+      (countedBigArgumentsAt P marks declaration.name) :=
   CountedReachedRuns.of_tied
     (tie := fun entry entryHeap allocation state memory =>
       MpzTied (MpzGhost.withMalloc entry entryHeap).headed entry allocation state memory ∧
         ReadTie (StringsDefined program) allocation state memory)
     (fun reached => ⟨reached.mpzTied _, reached.routeTieAt _ _⟩) refines
+
+/-- **The claims of the modules with releases of owned objects of any kind at reached memories.**
+`ReleasedModuleCallRefinesOver arrays base` gives `CountedReachedRuns` at the runtime map
+`contractArrayRuntimeOver base` of the headed ghost of `MpzGhost.withMalloc`, in the model
+`(releasedPrimitives arrays).closeCalls P`, from the arguments of the parameters that are not void,
+with no premise on them, and from every reached memory, where the ties are derived
+(`ClosureEntryReached.mpzTied`, `.releasedTie`, `.routeTieAt`). A reached heap holds only
+single-threaded constructor objects and closures (`ClosureEntryReached.payload_fits`), so the run
+releases no array, string or big number that the caller made, and at `arrays = true` an argument
+that is an array is not in the heap. For every flag, base runtime, program, projection identifiers,
+module, function and body. -/
+theorem CountedReachedRuns.of_released {arrays : Bool} {base : Runtime.Interface}
+    {program : CheckedProgram} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
+    {code : Code .impure}
+    (refines : ReleasedModuleCallRefinesOver arrays base program projectionIds P function
+      declaration code) :
+    CountedReachedRuns program
+      (fun entry entryHeap =>
+        contractArrayRuntimeOver base (MpzGhost.withMalloc entry entryHeap).headed)
+      projectionIds ((releasedPrimitives arrays).closeCalls P)
+      (nonvoidEntries declaration.params.toList) function declaration code :=
+  CountedReachedRuns.of_tied
+    (tie := fun entry entryHeap =>
+      ReleasedRouteTie arrays program (MpzGhost.withMalloc entry entryHeap).headed entry)
+    (fun reached => ⟨⟨reached.mpzTied _, reached.releasedTie⟩, fun _ => reached.routeTieAt _ _⟩)
+    fun entry entryHeap arguments state entryState result bodyState typed _ =>
+      refines entry entryHeap arguments state entryState result bodyState typed
+
+/-- **The claims at reached memories from values of the source types.** `CountedReachedRuns` at a
+premise `pre` that values of `SourceReps types` meet in every state below its heap frontier holds at
+the premise `SourceReps types`: a reached memory is related to its source state
+(`ClosureEntryReached.ready`), which is then below its heap frontier. The premises of the claims are
+`countedBigArguments` (`countedBigArguments_of_sourceReps`), `countedBigArgumentsAt` at a marking
+(`countedBigArgumentsAt_of_sourceReps`) and `deepSetsArguments`
+(`deepSetsArguments_of_sourceReps`). For every program, runtime map, projection identifiers, model,
+argument map, premise, source types, function and body. -/
+theorem CountedReachedRuns.of_reps {program : CheckedProgram}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
+    {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
+    {pre : List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    {types : List CertiLean.Runtime.SourceType}
+    (runs : CountedReachedRuns program runtime projectionIds primitives entries function
+      declaration code pre)
+    (implies : ∀ values state, CertiLean.Runtime.SourceReps types values state →
+      state.HeapBelowNext → pre values state) :
+    CountedReachedRuns program runtime projectionIds primitives entries function declaration
+      code (CertiLean.Runtime.SourceReps types) :=
+  fun arguments state entryState result bodyState typedArguments reps bound execution codeMap
+      allocation memory argumentValues reached =>
+    runs arguments state entryState result bodyState typedArguments
+      (implies _ _ reps (reached.ready projectionIds).1.sourceWellFormed.heapBelowNext)
+      bound execution codeMap allocation memory argumentValues reached
+
+/-- **A reached claim at no source type has no premise on its arguments**: every list of values meets
+`SourceReps []`. -/
+theorem CountedReachedRuns.of_repsNil {program : CheckedProgram}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
+    {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
+    (runs : CountedReachedRuns program runtime projectionIds primitives entries function
+      declaration code (CertiLean.Runtime.SourceReps [])) :
+    CountedReachedRuns program runtime projectionIds primitives entries function declaration
+      code :=
+  fun arguments state entryState result bodyState typedArguments _ =>
+    runs arguments state entryState result bodyState typedArguments fun _ member => nomatch member
 
 /-- `bigArgumentsFree P name`: no declaration of `P` named `name` with a body `code` has a
 parameter with the name of a local that `code` drops or passes to a call of `P`
@@ -366,12 +478,7 @@ theorem CountedReachedRuns.of_sourceReps {program : CheckedProgram}
     (typed : bigArgumentsTyped P name types = true) :
     CountedReachedRuns program runtime projectionIds primitives entries function declaration
       code (CertiLean.Runtime.SourceReps types) :=
-  fun arguments state entryState result bodyState typedArguments reps bound execution codeMap
-      allocation memory argumentValues reached =>
-    runs arguments state entryState result bodyState typedArguments
-      (countedBigArguments_of_sourceReps typed reps
-        (reached.ready projectionIds).1.sourceWellFormed.heapBelowNext)
-      bound execution codeMap allocation memory argumentValues reached
+  CountedReachedRuns.of_reps runs fun _ _ => countedBigArguments_of_sourceReps typed
 
 /-- **The claims at reached memories with no premise on free arguments.** `CountedReachedRuns`
 under the premise `countedBigArguments P name` (`CountedReachedRuns.of_drops`,
@@ -391,9 +498,7 @@ theorem CountedReachedRuns.of_free {program : CheckedProgram}
     (free : bigArgumentsFree P name = true) :
     CountedReachedRuns program runtime projectionIds primitives entries function declaration
       code :=
-  fun arguments state entryState result bodyState typedArguments _ =>
-    CountedReachedRuns.of_sourceReps runs free arguments state entryState result bodyState
-      typedArguments fun _ member => nomatch member
+  CountedReachedRuns.of_repsNil (CountedReachedRuns.of_sourceReps runs free)
 
 /-- An instance of `bigArgumentsFree`: the empty module. -/
 example (name : Name) : bigArgumentsFree [] name = true := rfl

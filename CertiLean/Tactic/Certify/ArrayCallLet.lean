@@ -59,7 +59,7 @@ open CertiLean.EmitC.Simulation
 /-- The array tie at every count (`ArrayTieAt count`, the array tie `ArrayTie` at the count of
 each header) has the laws of `TieKeeps`: `ArrayTieAt.preserveTarget`, `ArrayTieAt.write`,
 `ArrayTieAt.freeList`, `ArrayTieAt.heap` and `ArrayTieAt.allocateConstructor`. -/
-theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ArrayTieAt.keeps
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ArrayTieAt.keeps [ObjectReading]
     {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
     (projectionIds : ProjectionHeaderClight.Identifiers) :
     TieKeeps projectionIds (CertiLean.Tactic.Certify.ArrayCall.ArrayTieAt count) where
@@ -93,7 +93,7 @@ theorem TieKeeps.imp {projectionIds : ProjectionHeaderClight.Identifiers}
 at every premises `strings` and `thunks`: those of the array tie at `count`, of the string tie
 under `strings` and of the thunk tie under `strings` and `thunks` together (`TieKeeps.and`,
 `TieKeeps.imp`). -/
-theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTieAt.keeps
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTieAt.keeps [ObjectReading]
     {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} (strings thunks : Prop)
     (projectionIds : ProjectionHeaderClight.Identifiers) :
     TieKeeps projectionIds
@@ -104,14 +104,15 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTieAt.keeps
 
 /-- The tie of the array route has the laws of `TieKeeps` at every premises `strings` and `thunks`
 (`GatedRouteTieAt.keeps` at the count of each header). -/
-theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie.keeps (strings thunks : Prop)
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie.keeps [ObjectReading]
+    (strings thunks : Prop)
     (projectionIds : ProjectionHeaderClight.Identifiers) :
     TieKeeps projectionIds (CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie strings thunks) :=
   CertiLean.Tactic.Certify.ArrayCall.GatedRouteTieAt.keeps strings thunks projectionIds
 
 /-- The tie of the array route at every count (`RouteTieAt count`) has the laws of `TieKeeps` at
 every premise `strings`: `GatedRouteTieAt.keeps` at `thunks := True` (`RouteTieAt.eq_gated`). -/
-theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keeps
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keeps [ObjectReading]
     {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} (strings : Prop)
     (projectionIds : ProjectionHeaderClight.Identifiers) :
     TieKeeps projectionIds (CertiLean.Tactic.Certify.ArrayCall.RouteTieAt count strings) := by
@@ -120,7 +121,7 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keeps
 
 /-- The tie of the array route has the laws of `TieKeeps` at every premise `strings`
 (`RouteTieAt.keeps` at the count of each header). -/
-theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTie.keeps (strings : Prop)
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTie.keeps [ObjectReading] (strings : Prop)
     (projectionIds : ProjectionHeaderClight.Identifiers) :
     TieKeeps projectionIds (CertiLean.Tactic.Certify.ArrayCall.RouteTie strings) :=
   CertiLean.Tactic.Certify.ArrayCall.RouteTieAt.keeps strings projectionIds
@@ -130,7 +131,7 @@ open CertiLean.Tactic.Certify.ArrayCall in
 table at the source model with the `Array` calls, under the tie of the array route** at every
 premise `strings` that holds at the operations on strings (`used`), for an operation that is no
 owned read (`notOwned`). -/
-theorem LocatedRecursiveWith.arrayCallLet
+theorem LocatedRecursiveWith.arrayCallLet [ObjectReading]
     {frame : Option RootFrame} {invariant : Option (Runtime.State → Prop)}
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
@@ -222,6 +223,7 @@ call of an operation on strings, whose definition is in the program (`StringsDef
 program (`OwnedDefined`, `owned`). At `thunks := ThunksDefined program` the thunk tie is a premise
 only in a program that defines `lean_thunk_get_own`. -/
 theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedCountedTie.arrayCallsRefineAt
+    [ObjectReading]
     {counts thunks : Prop}
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
@@ -253,7 +255,7 @@ open CertiLean.Tactic.Certify.ArrayCall in
 /-- **The calls of the `Array` table refine under the tie of the array route and the counts**,
 with the thunk tie under `StringsDefined program`: `GatedCountedTie.arrayCallsRefineAt` at
 `thunks := True` (`CountedTie.eq_gated`). -/
-theorem _root_.CertiLean.Tactic.Certify.ArrayCall.CountedTie.arrayCallsRefineAt
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.CountedTie.arrayCallsRefineAt [ObjectReading]
     {counts : Prop}
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
@@ -280,7 +282,7 @@ open CertiLean.Tactic.Certify.ArrayCall in
 (`GatedCountedTie.arrayCallsRefineAt` at `counts := False`, `GatedCountedTie.of_false`) in a
 program that defines no owned read (`notOwned`), at every premise `thunks` that holds in a program
 that defines `lean_thunk_get_own` (`thunked`). -/
-theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie.arrayCallsRefineAt
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie.arrayCallsRefineAt [ObjectReading]
     {thunks : Prop}
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
@@ -306,7 +308,7 @@ open CertiLean.Tactic.Certify.ArrayCall in
 /-- **The calls of the `Array` table refine under the tie of the array route**, with the thunk tie
 under `StringsDefined program` (`GatedRouteTie.arrayCallsRefineAt` at `thunks := True`,
 `RouteTie.eq_gated`), in a program that defines no owned read (`notOwned`). -/
-theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTie.arrayCallsRefineAt
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTie.arrayCallsRefineAt [ObjectReading]
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {directContext : Direct.Context} {caller : Clight.Function} {P : List (Decl .impure)}
@@ -337,7 +339,7 @@ of `arrayEntries`, the calls of the table refine (`TableCallsRefineAt`) under ev
 operation on strings, the string tie (`strings`), at every primitives `primitives` and every call
 relation within the closed calls of `P` over `primitives` with the `Array` calls
 (`TableCallsRefineAt.of_runs` at `keptCallee_callRunAt`). -/
-theorem TableCallsRefineAt.of_kept
+theorem TableCallsRefineAt.of_kept [ObjectReading]
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
@@ -387,7 +389,7 @@ program that defines `lean_thunk_get_own` (`thunked`):
 operations on strings but not `lean_thunk_get_own` has the array and string ties alone as its
 invariant (`GatedRouteTieAt.of_not_thunk`): no forced thunk of the caller's heap is constrained.
 -/
-theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie.bodiesRefineAt
+theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedRouteTie.bodiesRefineAt [ObjectReading]
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}

@@ -339,15 +339,15 @@ milliseconds. -/
 def kernelProveTrue (e : Expr) : MetaM (Expr × Nat) := do
   let type ← mkEq e (toExpr true)
   let start ← IO.monoNanosNow
-  let proof ← withOptions (Elab.async.set · false) do
+  let (proof, _) ← EndToEnd.withOwnHeartbeats <| withOptions (Elab.async.set · false) do
     mkAuxTheorem type (← mkEqRefl (toExpr true))
   let stop ← IO.monoNanosNow
   return (proof, (stop - start) / 1000000)
 
 /-- `lhs = rhs`, proved by the kernel as an auxiliary theorem. -/
 def kernelProveEq (lhs rhs : Expr) : MetaM Expr := do
-  withOptions (Elab.async.set · false) do
-    mkAuxTheorem (← mkEq lhs rhs) (← mkEqRefl lhs)
+  Prod.fst <$> EndToEnd.withOwnHeartbeats (withOptions (Elab.async.set · false) do
+    mkAuxTheorem (← mkEq lhs rhs) (← mkEqRefl lhs))
 
 /-- Close `goal` with the theorem `name` whose last arguments are `proofs`: the types of the last
 arguments are unified with those of `proofs`, then its conclusion with the goal (the conclusion

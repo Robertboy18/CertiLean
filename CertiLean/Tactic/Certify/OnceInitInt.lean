@@ -75,9 +75,7 @@ def Once.intInitRefines (c scope configName : Name) (evaluation : Evaluation) (i
   let used := now - context.initHeartbeats
   if context.maxHeartbeats != 0 && 2 * used > context.maxHeartbeats then
     throwError "half of the heartbeats are spent before the initializer of {c}"
-  let bounded (ctx : Core.Context) : Core.Context :=
-    if ctx.maxHeartbeats == 0 then ctx
-    else { ctx with initHeartbeats := now, maxHeartbeats := (ctx.maxHeartbeats - used) / 2 }
+  let bounded := boundedHeartbeats now (· / 2)
   -- The total theorem of the initializer may fail where its `computes` theorem stands; the
   -- claim needs the `computes` theorem only.
   if let .error rejection ← withTheReader Core.Context bounded (ExceptT.run

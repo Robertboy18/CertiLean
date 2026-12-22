@@ -166,8 +166,7 @@ def wrapperClaim? (hooks : Module.Hooks) (module : Module.Context) (index j : Na
   let f := module.f
   let ns := certileanNamespace (← getEnv) f
   let inputE := mkConst (ns ++ `input)
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (do
     let some definition := module.evaluation.definitions[index]?
       | throwError "no definition {index} in the evaluation"
     let some memberDefinition := module.evaluation.definitions[j]?
@@ -311,10 +310,9 @@ def wrapperClaim? (hooks : Module.Hooks) (module : Module.Context) (index j : Na
       { shapesName, witness := "join"
         theorems := #[(calleeNs ++ `ready, readyCost),
           (calleeNs ++ `inline_closure, memberInline)] ++ memberCosts ++
-          #[(readyName, fReady), (inlineName, inline), (ns ++ `refines, refines)] }
-  catch error =>
-    trace[Meta.debug] "wrapper: {f}: {error.toMessageData}"
-    setEnv env
-    return none
+          #[(readyName, fReady), (inlineName, inline), (ns ++ `refines, refines)] })
+    fun error => do
+      trace[Meta.debug] "wrapper: {f}: {error.toMessageData}"
+      return none
 
 end CertiLean.Tactic.Certify.JoinShaped

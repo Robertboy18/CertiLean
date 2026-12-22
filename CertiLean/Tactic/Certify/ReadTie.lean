@@ -183,7 +183,7 @@ theorem ReadTie.withReferences {strings : Prop} {ids : ProjectionHeaderClight.Id
     · exact Memory.State.store_agreesAt_of_ne different stored
     · exact Memory.State.AgreesAt.refl _ _
   · obtain ⟨values, block, related⟩ := tied.1 a o size capacity elements found payload
-    exact ⟨values, block.count kept writable (fun single => by cases single), related⟩
+    exact ⟨values, block.count kept writable False.elim (fun single => by cases single), related⟩
   · obtain ⟨text, encoded, held⟩ := (tied.2 holds).1 a o size capacity length bytes found payload
     refine ⟨text, encoded, ?_⟩
     rcases effect with ⟨_, stored⟩ | rfl
@@ -237,7 +237,8 @@ theorem RouteTie.read {strings : Prop} {allocation : BlockAllocation}
     (tied : RouteTie strings allocation state memory) : ReadTie strings allocation state memory :=
   ⟨fun address object size capacity elements found payload =>
       (tied.1 address object size capacity elements found payload).imp fun _ held =>
-        ⟨held.1.count (fun _ _ _ => rfl) (fun _ _ => rfl) (fun single => by cases single),
+        ⟨held.1.count (fun _ _ _ => rfl) (fun _ _ => rfl) False.elim
+          (fun single => by cases single),
           held.2⟩,
     tied.2⟩
 
@@ -251,7 +252,8 @@ theorem ReadTie.route {strings : Prop} {allocation : BlockAllocation}
     RouteTie strings allocation state memory := by
   refine ⟨fun address object size capacity elements found payload => ?_, tied.2⟩
   obtain ⟨values, block, related⟩ := tied.1 address object size capacity elements found payload
-  refine ⟨values, block.count (fun _ _ _ => rfl) (fun _ _ => rfl) fun single => ?_, related⟩
+  refine ⟨values, block.count (fun _ _ _ => rfl) (fun _ _ => rfl) False.elim fun single => ?_,
+    related⟩
   obtain ⟨⟨rc, read, encodes⟩, -⟩ := counts address object found
   have one : object.header.references = .singleThreaded 1 := single
   rw [one] at encodes
@@ -338,7 +340,7 @@ theorem ReadTie.keepsRetained {strings : Prop} {ids : ProjectionHeaderClight.Ide
       obtain ⟨values, block, related⟩ := arrays a _ size capacity elements lookup payload
       refine ⟨values, ?_, fun i he hv => (related i he hv).transport extension⟩
       rw [moved lookup]
-      exact ((block.ofAgreesAt (preserved.agrees _ valid)).count kept writable
+      exact ((block.ofAgreesAt (preserved.agrees _ valid)).count kept writable False.elim
         (fun single => by cases single)).ofAgreesAt (agrees _ valid)
     · obtain ⟨before, agreement⟩ := other found here
       obtain ⟨values, block, related⟩ := arrays a o size capacity elements before payload

@@ -312,12 +312,10 @@ def certify (hooks : Module.Hooks) (context : Module.Context) : TermElabM (Array
 environment restored, when it throws. -/
 def attempt (hooks : Module.Hooks) (context : Module.Context) :
     TermElabM (Except String (Array (Name × Nat))) := do
-  let env ← getEnv
-  try .ok <$> certify hooks context
-  catch error =>
-    setEnv env
-    return .error s!"the self tail module route does not take the module of {context.f}, which \
-      has a self call in tail position: {← error.toMessageData.toString}"
+  attemptOr (limits := false) (.ok <$> certify hooks context)
+    fun error => do
+      return .error s!"the self tail module route does not take the module of {context.f}, which \
+        has a self call in tail position: {← error.toMessageData.toString}"
 
 /-- The reason why no route takes the body of `f` of the line route whose module has a self call in
 tail position: the error of the route's attempt `attempt?`, or why the route was not tried. -/

@@ -56,9 +56,32 @@ theorem World.advance (world : World program pointers cells address reserved ini
     obtain ⟨o, lookup⟩ := world.roots p h
     exact ⟨o, change.objects _ _ lookup⟩
 
+/-- The caller world of an initializer whose statics are placed and whose cells are warm with
+persistent objects. They can be static objects or the results of earlier stages. -/
+theorem World.tables (world : World program pointers cells address reserved initial w s m)
+    {members : List Input} {ps : Pointers} {cs : Cells} {v : Name → SourceValue}
+    (checked : Input.tableObjectsCheck members ps = true)
+    (placed : (StaticValues.mk ps v).Placed program.input reserved w m)
+    (typed : ∀ e ∈ cs, GeneratedValueType (v e.1) e.2.1)
+    (present : ∀ n ∈ ps.map Prod.fst ++ cs.map Prod.fst, s.Persistent (v n) ∧ PresentValue s (v n))
+    (warm : (OnceStatics.mk (cs.map fun e => (e.1, e.2.2)) v).Warm program.input reserved w m) :
+    TableInputs program members ps cs v reserved w s m :=
+  ⟨world.valid, world.relation, world.counts, world.persistent, typed, present,
+    fun member h => placed.placedAt (Input.of_tableObjectsCheck checked member h), warm⟩
+
+/-- The two globals that a stage of the entry `c` writes are reserved. -/
+theorem World.slots (world : World program pointers cells address reserved initial w s m)
+    {c : Name × Expr × Clight.Ident × Clight.Ident} (mem : c ∈ cells) :
+    (∀ b, (Global.ofProgram program.input).findSymbol c.2.2.1 = some b → reserved b) ∧
+      ∀ b, (Global.ofProgram program.input).findSymbol c.2.2.2 = some b → reserved b :=
+  have entry := List.mem_map_of_mem (f := fun e : Name × Expr × Clight.Ident × Clight.Ident =>
+    (e.1, e.2.2)) mem
+  ⟨fun b h => world.reserve b ⟨_, entry, .inl h⟩, fun b h => world.reserve b ⟨_, entry, .inr h⟩⟩
+
 /-- Pull the local tables of an initializer out of a larger world.
 Its cell values can be the results of earlier stages. -/
-theorem World.inputs (world : World input.program pointers cells address reserved initial w s m)
+theorem World.inputs {input : Input}
+    (world : World input.program pointers cells address reserved initial w s m)
     {members : List Input} {read : input.ObjectColdRead} {ps : Pointers} {cs : Cells}
     (inCells : read.entry ∈ cells) (sub : ∀ p ∈ ps, p ∈ pointers)
     (checked : Input.tableObjectsCheck members ps = true)
@@ -67,28 +90,21 @@ theorem World.inputs (world : World input.program pointers cells address reserve
     (present : ∀ e ∈ cs, s.Persistent (v e.1) ∧ PresentValue s (v e.1))
     (warm : (OnceStatics.mk (cs.map fun e => (e.1, e.2.2)) v).Warm input.program.input reserved w m) :
     MemberInputs input members read ps cs v reserved w s m := by
-  have mem := List.mem_map_of_mem (f := fun e : Name × Expr × Clight.Ident × Clight.Ident =>
-    (e.1, e.2.2)) inCells
-  refine ⟨world.valid, fun b h => world.reserve b ⟨_, mem, .inl h⟩,
-    fun b h => world.reserve b ⟨_, mem, .inr h⟩, world.relation, world.counts,
-    world.persistent, typed, ?_, ?_, warm⟩
+  refine ⟨(world.slots inCells).1, (world.slots inCells).2, world.tables checked ?_ typed ?_ warm⟩
+  · intro p h
+    have held := GroundStatics.placed_iff.mp world.placed p (sub p h)
+    dsimp only
+    rw [static p h]
+    exact held
   · intro name found
     rcases List.mem_append.mp found with left | right
     · obtain ⟨p, h, rfl⟩ := List.mem_map.mp left
-      rw [static p h]
       obtain ⟨o, eq⟩ := world.roots p (sub p h)
-      refine ⟨?_, Option.isSome_iff_exists.mpr ⟨o, eq⟩⟩
-      intro a e
+      rw [static p h]
+      refine ⟨fun a e => ?_, Option.isSome_iff_exists.mpr ⟨o, eq⟩⟩
       cases e
       exact ⟨o, eq, world.persistent _ _ eq⟩
     · obtain ⟨e, h, rfl⟩ := List.mem_map.mp right
       exact present e h
-  · have placed : (StaticValues.mk ps v).Placed input.program.input reserved w m := by
-      intro p h
-      have held := GroundStatics.placed_iff.mp world.placed p (sub p h)
-      dsimp only
-      rw [static p h]
-      exact held
-    exact fun member h => placed.placedAt (Input.of_tableObjectsCheck checked member h)
 
 end CertiLean.EndToEnd.Closing.Pack

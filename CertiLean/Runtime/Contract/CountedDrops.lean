@@ -440,7 +440,7 @@ calls of `P` over `primitives` (`Source.closedCall_of_le`, `TableCallsRefineAt.o
 `Source.prim_of_closedCall_outside`). The body simulation is
 `CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops` at `invariant` and `pre`, with no call
 of an exact quotient or of a read of a byte array (`TableCallsRefineAt.of_closedCall`) and, per
-checked drop, the tie of the headed ghost (`ties`, `CountedDropReady.of_mpz`); the call is
+checked drop, the tie of the headed ghost (`ties`, `CountedDropFrees.of_mpz`); the call is
 `ClightCallRunAt.of_locatedRecursiveOn_warm`, and `good` reaches the entry of the callee
 (`TieKeeps.preserve`, `TieKeeps.heap`). It holds for every program.
 -/
@@ -579,7 +579,7 @@ theorem DropsKeeps.callRunNats
               fun _ _ _ holds => ⟨holds, trivial⟩)
           lets callsPre
           (fun _ _ member =>
-            CountedDropReady.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
+            CountedDropFrees.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
               fun holds read lookup => (dropsBig holds member read).2 lookup,
               fun holds _ decrement => decKeeps holds decrement⟩)
           callee.returnTypesReady

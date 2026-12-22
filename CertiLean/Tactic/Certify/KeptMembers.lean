@@ -37,11 +37,11 @@ inputs and readiness theorems of members of the module of the root with the name
 (`memberDeclaration`), added by the routes before it. In `route` a member's input that the
 environment has with the same type and value, or its readiness theorem with the same statement, is
 not added again, so that the kernel checks it once for all these routes. When `route` throws or
-its result fails `ok`, the environment is the current one again and `kept` the environment after
-the members' declarations that `route` added before any other declaration. -/
+its result fails `ok`, the environment and the messages are the current ones again and `kept` the
+environment after the members' declarations that `route` added before any other declaration. -/
 def keepingMembers {α : Type} (ns : Name) (kept : IO.Ref Environment) (ok : α → Bool)
     (hooks : Hooks) (route : Hooks → TermElabM α) : TermElabM α := do
-  let env ← getEnv
+  let before ← Before.now
   -- The environment after the members' declarations, while `route` has added no other one.
   let after ← IO.mkRef ((← kept.get), true)
   let record (name : Name) : TermElabM Unit := do
@@ -65,7 +65,7 @@ def keepingMembers {α : Type} (ns : Name) (kept : IO.Ref Environment) (ok : α 
   let failed : TermElabM Unit := do
     let (last, _) ← after.get
     kept.set last
-    setEnv env
+    before.restore
   setEnv (← kept.get)
   let result ← try route keeping catch error => failed; throw error
   unless ok result do failed

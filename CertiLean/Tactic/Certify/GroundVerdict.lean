@@ -91,16 +91,15 @@ def groundVerdict? (f : Name) (recording : Recording) :
   if env.contains (ns ++ `ground) then return none
   let mark ← Mark.now
   if env.contains refines then return some (.ok (← groundCertified f mark))
+  let before ← Before.now
   let route : TermElabM (Except String (Array Name)) :=
-    tryCatchRuntimeEx (.ok <$> certifyGround (ns ++ `record) recording #[f] true)
+    attemptOr (.ok <$> certifyGround (ns ++ `record) recording #[f] true)
       fun error => return .error ((← error.toMessageData.toString).take 600).toString
   let names ← match ← (route : DecisionM (Except String (Array Name))) with
     | .ok names => pure names
-    | .error reason =>
-        setEnv env
-        return some (.error reason)
+    | .error reason => return some (.error reason)
   unless names.contains refines do
-    setEnv env
+    before.restore
     return some (.error s!"the ground route adds no {refines}")
   return some (.ok (← groundCertified f mark))
 
@@ -144,13 +143,10 @@ heartbeat or recursion limit too, or when some target fails its checks before th
 -/
 def groundBatch (recordName : Name) (recording : Recording) (targets : Array Name) :
     TermElabM (Except String (Array Name)) := do
-  let env ← getEnv
   let route : TermElabM (Array Name) := do
     let names ← certifyGround recordName recording targets true
     return targets.filter fun x => names.contains (x ++ `certified ++ `groundRefines)
-  let result ← tryCatchRuntimeEx (.ok <$> route)
+  attemptOr (.ok <$> route)
     fun error => return .error ((← error.toMessageData.toString).take 600).toString
-  if let .error _ := result then setEnv env
-  return result
 
 end CertiLean.Tactic.Certify

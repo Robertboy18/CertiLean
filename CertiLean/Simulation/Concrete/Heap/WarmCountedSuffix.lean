@@ -135,7 +135,7 @@ theorem CalleeBodyReadyWith.warmCountedSuffix
     (fun d mem => Runtime.State.DropsBig.letPreserves_bigLet preserve
       (warmBigLets_bigLet big storedReads R closed d mem))
     (fun _ mem _ _ eq _ _ held => countedBigArguments_of_dropsBig mem eq held.2)
-    (fun _ _ mem => CountedDropReady.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
+    (fun _ _ mem => CountedDropFrees.of_mpz ⟨⟨ghost, ties⟩, keeps.decrement, keeps.release,
       fun held read lookup => (held.2 (List.mem_append_left _ mem) read).2 lookup,
       fun held _ step => step.keepsBigBelow.dropsBig held⟩)
     returns placed staticReads valueTyped filled onceReads

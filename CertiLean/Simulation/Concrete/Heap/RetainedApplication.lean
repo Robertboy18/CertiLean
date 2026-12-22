@@ -163,7 +163,7 @@ theorem BodyModule.retainedPresentApplication
   | none => exact suffix
   | some y =>
     exact CalleeBodyReadyWith.countedDropStep sameDec sameDel (dropReady y rfl)
-      checkedProgramInput keeps.preserveTarget (IntBuilder.temporary keeps ties) suffix
+      checkedProgramInput keeps.preserveTarget (IntBuilder.temporary keeps ties).frees suffix
 
 /-- Specialization when the caller is itself a member of the module. -/
 theorem BodyModule.retainedApplication

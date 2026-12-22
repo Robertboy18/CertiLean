@@ -237,8 +237,8 @@ private def stringEquality : Operation where
     rintro _ _ _ _ _ _ ⟨x, y, s, t, rfl, hs, ht, rfl, rfl⟩
       ⟨x', y', s', t', eq, hs', ht', rfl, rfl⟩
     cases eq
-    cases stringRep.functional _ _ _ _ hs hs'
-    cases stringRep.functional _ _ _ _ ht ht'
+    cases stringObjectRep.functional _ _ _ _ hs hs'
+    cases stringObjectRep.functional _ _ _ _ ht ht'
     exact ⟨rfl, rfl⟩
   check _
     | [.pointer a o, .pointer b p], m => do
@@ -246,7 +246,8 @@ private def stringEquality : Operation where
         let ⟨s, hs⟩ ← stringAt m a
         let ⟨t, ht⟩ ← stringAt m b
         return ⟨(.int (if s = t then 1 else 0), m), .pointer a Offset.zero,
-          .pointer b Offset.zero, s, t, by rw [z.1, z.2], hs, ht, rfl, rfl⟩
+          .pointer b Offset.zero, s, t, by rw [z.1, z.2],
+          stringRep_object hs, stringRep_object ht, rfl, rfl⟩
       else none
     | _, _ => none
 
@@ -453,14 +454,15 @@ private def measure (f : String → Nat) : Operation where
   unique := by
     rintro _ _ _ _ _ _ ⟨x, s, rfl, hs, _, rfl, rfl⟩ ⟨y, t, eq, ht, _, rfl, rfl⟩
     cases eq
-    cases stringRep.functional _ _ _ _ hs ht
+    cases stringObjectRep.functional _ _ _ _ hs ht
     exact ⟨rfl, rfl⟩
   check _
     | [.pointer b o], m => do
       if z : o = Offset.zero then
         let ⟨s, hs⟩ ← stringAt m b
         if small : f s < Source.Model.bound then
-          return ⟨(.long (taggedWord (f s)), m), _, s, rfl, z.symm ▸ hs, small, rfl, rfl⟩
+          return ⟨(.long (taggedWord (f s)), m), _, s, rfl, z.symm ▸ stringRep_object hs,
+            small, rfl, rfl⟩
         else none
       else none
     | _, _ => none
@@ -528,7 +530,8 @@ private def stringRead (read : String → Nat → Option Value) : Operation wher
         let n := w.toNat / 2
         if pos : w = taggedWord n ∧ n < Source.Model.bound then
           let ⟨v, h⟩ ← (read s n).attach
-          return ⟨(v, m), .pointer b Offset.zero, s, n, by rw [z, pos.1], hs, pos.2, h, rfl⟩
+          return ⟨(v, m), .pointer b Offset.zero, s, n, by rw [z, pos.1],
+            stringRep_object hs, pos.2, h, rfl⟩
         else none
       else none
     | _, _ => none

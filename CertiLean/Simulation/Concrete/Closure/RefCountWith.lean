@@ -291,8 +291,9 @@ theorem ClosureCountedRecursiveWith.decCall
       (.dec objectId 1 check false none next) :=
   ClosureCountedRecursiveWith.iff_bundled.mpr
     (LocatedEntryRelation.countedDecCallAtRecursiveWith (certified := certified)
-      (fun holds held => (@live _ holds).readyAt _ _ fun big => bigHeaders big held.2) includes
-      decrementRefinement checkedProgramInput header functionNames transport
+      (fun holds held => DecrementReadyAt.frees
+        ((@live _ holds).readyAt _ _ fun big => bigHeaders big held.2))
+      includes decrementRefinement checkedProgramInput header functionNames transport
       (ClosureHeapAnd.keepsDecrement code decrements) (ClosureHeapAnd.keepsRelease code releases)
       (ClosureHeapAnd.keepsPreserveTarget code preserves) (fun _ => fun held => ⟨code, held.1⟩)
       (ClosureCountedRecursiveWith.iff_bundled.mp nextRecursive)

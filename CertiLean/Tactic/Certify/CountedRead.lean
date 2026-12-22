@@ -300,14 +300,12 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
       let initialValue := mkAppN (mkConst ``Closing.WarmModuleCountedRefinesAt.initialRuns)
         (#[first.input, runtimeE, globalsE, staticsE, toExpr statics.toList, ← mkEqRefl staticsE,
            checked, checked, membersE, checked] ++ initialArgs ++ #[mkConst refinesName])
-      let env ← getEnv
-      let initial ← tryCatchRuntimeEx
+      let initial ← attemptOr
         (some <$> hooks.addTheorem initialName initialType initialValue
           s!"The counted call of `{context.f}` from the initial memory with the checked \
             closure objects of `{staticsName}` in the initial source heap, for every decoding \
             of the stored code symbols (`Closing.WarmModuleCountedInitialRuns`).")
         fun e => do
-          setEnv env
           trace[CertiLean.kernel] "no initial closure claim of {context.f}: {e.toMessageData}"
           pure none
       if let some heartbeats := initial then
@@ -318,10 +316,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
 when the warm module route throws, from the environment before it. -/
 def certifyWarm (hooks : Module.Hooks) (context : Module.Context) (recording : Recording) :
     TermElabM (Array (Name × Nat)) := do
-  let env ← getEnv
-  try WarmModule.certify hooks context recording
-  catch _ =>
-    setEnv env
-    certify hooks context recording
+  attemptOr (limits := false) (WarmModule.certify hooks context recording)
+    fun _ => certify hooks context recording
 
 end CertiLean.Tactic.Certify.CountedRead

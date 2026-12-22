@@ -369,7 +369,7 @@ theorem dropExport_cascade (base : Concrete.Runtime.Interface) (m n : UInt32)
     DecRef.exists_decRefCascadeExecution_of_certificate (certified := DropExport.programCertificate)
       DropExport.checked_input release (RefCountRuntimeLayer.includes_extend base)
       (FirstExport.objectLayout_eq release) DropExport.programCertificate.definitionNamesNodup
-      relation counts (address := 1) (object := pairObject n) rfl rfl (pair_releaseReady m n)
+      relation counts (address := 1) (object := pairObject n) rfl rfl (pair_releaseReady m n).kinds
       (pair_release m n) (fun freed => nomatch freed)
   exact ⟨ids, locals, temps, entryMemory, allocation, cascadeMemory, finalMemory, release, entry,
     relation, counts, rfl, represented, pair_releaseReady m n, pair_release m n, rfl, rfl,

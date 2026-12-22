@@ -317,7 +317,7 @@ def sharedChecks (checks : Array (Expr × Expr)) : MetaM (Array Expr) := do
   let levels := (collectLevelParams (collectLevelParams {} conjunctions[0]!) proof).params.toList
   let env ← getEnv
   let name ← tryCatchRuntimeEx
-    (withOptions (Elab.async.set · false) (mkAuxLemma levels conjunctions[0]! proof))
+    (mkAuxLemmaSync levels conjunctions[0]! proof)
     fun error => do
       setEnv env
       throw error

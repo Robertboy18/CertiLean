@@ -76,7 +76,7 @@ def groundRefines (evaluation : Evaluation) (statics : Array (Name × String))
       let (initialType, initialValue) ← Statics.initialClaim inputE entryReadyE calleeBodyE
         staticsE (mkConst bodyReadyName) programE functionE paramsE codeE statics
       let attempt (type value : Expr) (doc : String) : TermElabM (Except String KernelCost) :=
-        tryCatchRuntimeEx (.ok <$> addTheorem refinesName type value doc)
+        attemptOr (.ok <$> addTheorem refinesName type value doc)
           fun error => return .error ((← error.toMessageData.toString).take 600).toString
       let declarationsE ← mkAppM ``Array.toList #[mkApp
         (mkConst ``CertiLean.EmitC.Resolve.InternalizedDeclarations.declarations)
@@ -338,7 +338,7 @@ def arrayRefines (code : Lean.Compiler.LCNF.Code .impure) (paramsE : Expr) (arra
               toExpr statics.toList, tableE, checked, stringsE, checked]
           let value := mkAppN (mkConst ``ArrayGroundStringInitialRefines.initialRuns)
             #[programE, declarationsE, staticsE, stringsE, functionE, paramsE, codeE, refines]
-          let initial ← tryCatchRuntimeEx (some <$> addTheorem refinesName type value
+          let initial ← attemptOr (some <$> addTheorem refinesName type value
             s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` \
               refines the impure LCNF body `{ns ++ `code}` of the declaration \
               `{paramsE.constName!}` of `{f}` at the source model with the `Array` calls over \
@@ -398,7 +398,7 @@ def arrayRefines (code : Lean.Compiler.LCNF.Code .impure) (paramsE : Expr) (arra
         let initialValue := mkAppN (mkConst ``Closing.Input.groundValueInitialRuns_of_refines)
           #[inputE, staticsE, toExpr statics.toList, tableE, checked, stringsE, checked, functionE,
             paramsE, codeE, valueE]
-        let initial ← tryCatchRuntimeEx (some <$> addTheorem refinesName initialType initialValue
+        let initial ← attemptOr (some <$> addTheorem refinesName initialType initialValue
           s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines \
             the impure LCNF body `{ns ++ `code}` of the declaration `{paramsE.constName!}` of \
             `{f}` at the source model with the `Array` calls over the ground statics \

@@ -151,7 +151,7 @@ theorem CalleeBodyReadyWith.countedDropStep
       true pointers cells tails true (.dec objectId 1 true false none next))
     (checkedProgramInput : program.input = certified.program)
     (keepsPreserve : KeepsPreserveTarget extra)
-    (site : CountedDropReady projectionIds extra here objectId false after)
+    (site : CountedDropFrees projectionIds extra here objectId false after)
     (suffix : LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) after
       program runtime primitives projectionIds callee.directContext callee.lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
@@ -164,7 +164,7 @@ theorem CalleeBodyReadyWith.countedDropStep
   have namesNodup : (program.input.definitions.map Prod.fst).Nodup := by
     rw [checkedProgramInput]
     exact certified.definitionNamesNodup
-  obtain ⟨decrement, release, freeable, live, steps, closureHeap⟩ := site
+  obtain ⟨decrement, release, live, steps, closureHeap⟩ := site
   have dec : Runtime.DecrementRefinement base → Runtime.DecrementRefinement primitives := by
     intro h
     constructor
@@ -179,19 +179,23 @@ theorem CalleeBodyReadyWith.countedDropStep
     exact LocatedEntryRelation.countedCheckedDecFreeingRecursiveWith (certified := certified)
       (fact := InvariantHolds here) (nextFact := InvariantHolds after)
       (dec refinement) checkedProgramInput certificate includes objectLayout namesNodup
-      callee.functionNames freeable steps decrement release keepsPreserve closureHeap
+      callee.functionNames
+      (fun relation holds held => DecrementFreesAt.freeable relation (live holds held))
+      steps decrement release keepsPreserve closureHeap
       (LocatedRecursiveWith.counted_of_withCounts suffix)
   | mixedDec _ _ runtime_eq includes site helper refinement _ =>
     subst runtime_eq
     exact LocatedEntryRelation.countedCheckedDecFreeingRecursiveOver (certified := certified)
       (fact := InvariantHolds here) (nextFact := InvariantHolds after)
       (dec refinement) checkedProgramInput (.external site helper) includes namesNodup
-      callee.functionNames freeable steps decrement release keepsPreserve closureHeap
+      callee.functionNames
+      (fun relation holds held => DecrementFreesAt.freeable relation (live holds held))
+      steps decrement release keepsPreserve closureHeap
       (LocatedRecursiveWith.counted_of_withCounts suffix)
   | externalDec _ _ includes header refinement _ =>
     exact LocatedEntryRelation.countedDecCallAtRecursiveWith (certified := certified)
       (fact := InvariantHolds here) (nextFact := InvariantHolds after)
-      (closures := false) (cells := []) live includes (dec refinement) checkedProgramInput
+      (closures := false) live includes (dec refinement) checkedProgramInput
       header callee.functionNames steps decrement release keepsPreserve closureHeap
       (LocatedRecursiveWith.counted_of_withCounts suffix)
 

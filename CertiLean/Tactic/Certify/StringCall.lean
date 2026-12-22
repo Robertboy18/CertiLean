@@ -117,39 +117,30 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
-open CertiLean.Source.Claim (stringRep)
+open CertiLean.Source.Claim (stringRep stringObjectRep)
 
 /-- **The string tie.** Every string object of the source heap of `state` with the bytes `bytes`
 is, at the block of its address in the world `allocation`, a string object of `memory`
-(`stringRep`) of a string whose UTF-8 bytes and terminator are `bytes`
-(`CertiLean.Runtime.stringRuntimeBytes`). -/
-def StringTie (allocation : BlockAllocation) (state : CertiLean.Runtime.State)
+(`ObjectReading.strings`: `stringRep` when no other reading is named) of a string whose UTF-8 bytes
+and terminator are `bytes` (`CertiLean.Runtime.stringRuntimeBytes`). -/
+def StringTie [ObjectReading] (allocation : BlockAllocation) (state : CertiLean.Runtime.State)
     (memory : Memory.State) : Prop :=
   ∀ address object size capacity length bytes, state.heap address = some object →
     object.payload = .string size capacity length bytes →
     ∃ text : String, CertiLean.Runtime.stringRuntimeBytes text = bytes ∧
-      stringRep.holds memory text (.pointer (allocation.embedding address) Offset.zero)
+      ObjectReading.strings.holds memory text (.pointer (allocation.embedding address) Offset.zero)
 
 /-- A string object of a block is one of every memory that agrees with `memory` at the block. -/
-theorem stringRep_holds_ofAgreesAt {memory later : Memory.State} {block : Block} {text : String}
-    (holds : stringRep.holds memory text (.pointer block Offset.zero))
+theorem stringRep_holds_ofAgreesAt [ObjectReading] {memory later : Memory.State} {block : Block}
+    {text : String} (holds : ObjectReading.strings.holds memory text (.pointer block Offset.zero))
     (agreement : memory.AgreesAt later block) :
-    stringRep.holds later text (.pointer block Offset.zero) := by
-  obtain ⟨block', same, fits, header, size, ⟨capacity, capacityRead, capacityFit⟩, length, data,
-    terminator⟩ := holds
-  simp only [Value.pointer.injEq, and_true] at same
-  subst same
-  refine ⟨block, rfl, fits, ?_, ?_, ⟨capacity, ?_, capacityFit⟩, ?_, ?_, ?_⟩
-  · rw [← agreement.load]; exact header
-  · rw [← agreement.load]; exact size
-  · rw [← agreement.load]; exact capacityRead
-  · rw [← agreement.load]; exact length
-  · rw [← agreement.loadBytes]; exact data
-  · rw [← agreement.load]; exact terminator
+    ObjectReading.strings.holds later text (.pointer block Offset.zero) :=
+  ObjectReading.transfer (fun _ _ _ => (agreement.load _ _).symm) (agreement.loadBytes _ _).symm
+    holds
 
 /-- The tie of a heap related to `memory` survives every memory `later` that preserves the
 existing blocks of `memory`, in every world that extends `allocation`. -/
-theorem StringTie.preserveTarget {ids : ProjectionHeaderClight.Identifiers}
+theorem StringTie.preserveTarget [ObjectReading] {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory later : Memory.State}
     (relation : AllocationStateRelation ids reserved allocation state memory)
@@ -167,7 +158,7 @@ theorem StringTie.preserveTarget {ids : ProjectionHeaderClight.Identifiers}
 /-- The tie survives the write of a source local with the assignment of a local block of the
 generated function: the write keeps the heap, and the block of an allocated source address is not
 a local block, so the assignment keeps it (`Memory.assignLocation_agreesAt_of_ne`). -/
-theorem StringTie.write {ids : ProjectionHeaderClight.Identifiers}
+theorem StringTie.write [ObjectReading] {ids : ProjectionHeaderClight.Identifiers}
     {composites assignedComposites : CompositeEnvironment}
     {locals : ClightSemantics.LocalEnvironmentData Block} {allocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory laterMemory : Memory.State}
@@ -194,7 +185,8 @@ theorem StringTie.write {ids : ProjectionHeaderClight.Identifiers}
     (Memory.assignLocation_agreesAt_of_ne different assignment)⟩
 
 /-- The tie reads the source state only through its heap. -/
-theorem StringTie.heap {allocation : BlockAllocation} {state later : CertiLean.Runtime.State}
+theorem StringTie.heap [ObjectReading] {allocation : BlockAllocation}
+    {state later : CertiLean.Runtime.State}
     {memory : Memory.State} (tie : StringTie allocation state memory)
     (same : later.heap = state.heap) : StringTie allocation later memory :=
   fun address object size capacity length bytes found =>
@@ -203,7 +195,8 @@ theorem StringTie.heap {allocation : BlockAllocation} {state later : CertiLean.R
 /-- The tie survives the release of blocks of `reserved` (`Memory.State.freeList`) at a source heap
 related to the released memory, whose world avoids `reserved`: the release of the local blocks of
 a generated function at its return. -/
-theorem StringTie.freeList {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
+theorem StringTie.freeList [ObjectReading] {ids : ProjectionHeaderClight.Identifiers}
+    {reserved : Block → Prop}
     {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory freed : Memory.State} {ranges : List (Block × Int × Int)}
     (tie : StringTie allocation state memory)
@@ -221,7 +214,7 @@ theorem StringTie.freeList {ids : ProjectionHeaderClight.Identifiers} {reserved 
 every later world and every memory that keeps the block of each allocated source address
 (`agrees`): the new object holds a constructor payload, which is no string, and every older string
 keeps its block and its memory. -/
-theorem StringTie.allocateConstructor {ids : ProjectionHeaderClight.Identifiers}
+theorem StringTie.allocateConstructor [ObjectReading] {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory laterMemory : Memory.State}
     {info : Lean.Compiler.LCNF.CtorInfo} {fields : List CertiLean.Runtime.Value}
@@ -258,7 +251,7 @@ memory `later` that agrees with `memory` at every block other than that of `a` (
 `replacement`, if it is a string with the bytes `bytes`, is a string object of `later` at the block
 of `a` of a string whose UTF-8 bytes and terminator are `bytes` (`held`): every other string keeps
 its block, apart from that of `a` by the injectivity of the world below `next`. -/
-theorem StringTie.replace {ids : ProjectionHeaderClight.Identifiers}
+theorem StringTie.replace [ObjectReading] {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory later : Memory.State} {a : CertiLean.Runtime.Address}
     {o replacement : CertiLean.Runtime.HeapObject}
@@ -269,7 +262,7 @@ theorem StringTie.replace {ids : ProjectionHeaderClight.Identifiers}
     (held :
       ∀ size capacity length bytes, replacement.payload = .string size capacity length bytes →
         ∃ text : String, CertiLean.Runtime.stringRuntimeBytes text = bytes ∧
-          stringRep.holds later text (.pointer (allocation.embedding a) Offset.zero)) :
+          ObjectReading.strings.holds later text (.pointer (allocation.embedding a) Offset.zero)) :
     StringTie allocation (state.replaceObject a replacement) later := by
   intro address object size capacity length bytes found' payload'
   by_cases here : address = a
@@ -289,7 +282,7 @@ theorem StringTie.replace {ids : ProjectionHeaderClight.Identifiers}
 /-- The tie survives the replacement of the object at a source address `a` by one with a payload
 that is no string, in every memory that agrees with `memory` at every block other than that of
 `a` (the store of `lean_array_push` into its array): `StringTie.replace`. -/
-theorem StringTie.replaceObject {ids : ProjectionHeaderClight.Identifiers}
+theorem StringTie.replaceObject [ObjectReading] {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory later : Memory.State} {a : CertiLean.Runtime.Address}
     {o : CertiLean.Runtime.HeapObject} {payload : CertiLean.Runtime.Payload}
@@ -306,7 +299,7 @@ theorem StringTie.replaceObject {ids : ProjectionHeaderClight.Identifiers}
 preserves the existing blocks of `memory` and every world that extends `allocation` (the
 allocation of `lean_mk_empty_array_with_capacity`): the new object is no string, and every older
 string keeps its block (`StringTie.preserveTarget`). -/
-theorem StringTie.allocate {ids : ProjectionHeaderClight.Identifiers}
+theorem StringTie.allocate [ObjectReading] {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory later : Memory.State}
     {object : CertiLean.Runtime.HeapObject}
@@ -332,7 +325,7 @@ theorem StringTie.allocate {ids : ProjectionHeaderClight.Identifiers}
 and every world that extends `allocation` and maps the new address to a block that holds a string
 object of `text` in the later memory (the allocation of `lean_string_utf8_extract_fast`): the new
 object is that string, and every older string keeps its block (`StringTie.preserveTarget`). -/
-theorem StringTie.allocateString {ids : ProjectionHeaderClight.Identifiers}
+theorem StringTie.allocateString [ObjectReading] {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory later : Memory.State} {text : String}
     {block : Block}
@@ -353,7 +346,7 @@ theorem StringTie.allocateString {ids : ProjectionHeaderClight.Identifiers}
     injection payload with _ _ _ encoded
     refine ⟨text, encoded, ?_⟩
     rw [relation.sourceNext_eq, mapped]
-    exact holds
+    exact ObjectReading.ofRep holds
   · rw [CertiLean.Runtime.State.allocate_preserves_lookup state _ address fresh] at found
     exact tie.preserveTarget relation preservation extension address object' size capacity length
       bytes found payload
@@ -407,7 +400,8 @@ every list of parameter types and every invariant `good` of the world that gives
 (`strings`; `StringTie` itself, or `RouteTie`): from every memory related to `state` in a world
 of `good`, the runtime call returns the boxed measure, related to the result, in the same memory
 and the same world. -/
-theorem measureExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
+theorem measureExternal_callRunAt [ObjectReading] {program : CheckedProgram}
+    {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (strings : ∀ {allocation state memory}, good allocation state memory →
@@ -434,7 +428,8 @@ theorem measureExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.
   rw [CertiLean.Runtime.HeapObject.Valid, payload] at objectValid
   obtain ⟨small, rfl⟩ := reads text encoded objectValid.2.2.2.2.2
   exact ⟨_, _, memory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    ⟨_, text, rfl, holds, small, rfl, rfl⟩), BlockAllocation.Extends.refl allocation,
+    ⟨_, text, rfl, ObjectReading.object holds, small, rfl, rfl⟩),
+      BlockAllocation.Extends.refl allocation,
     Memory.State.PreservesReservedBlocks.refl _ _, relation, tie,
     ⟨.tagged _ (by rw [CertiLean.Runtime.smallNatBound_lean64]; exact small), trivial⟩, typed⟩
 
@@ -446,7 +441,8 @@ and every invariant `good` of the world that gives the string tie (`strings`; `S
 or `RouteTie`): from every memory related to `state` in a world of `good`, the runtime call
 returns the C `uint8_t` 1 when the two strings are equal and 0 otherwise, related to the result,
 in the same memory and the same world. -/
-theorem decEqExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
+theorem decEqExternal_callRunAt [ObjectReading] {program : CheckedProgram}
+    {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (strings : ∀ {allocation state memory}, good allocation state memory →
@@ -484,7 +480,8 @@ theorem decEqExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.In
     · rw [ite_eq_right equal, ite_eq_right (mt same.mp equal)]
       rfl
   refine ⟨_, _, memory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    ⟨_, _, text, text', rfl, holds, holds', rfl, rfl⟩), BlockAllocation.Extends.refl allocation,
+    ⟨_, _, text, text', rfl, ObjectReading.object holds, ObjectReading.object holds', rfl, rfl⟩),
+      BlockAllocation.Extends.refl allocation,
     Memory.State.PreservesReservedBlocks.refl _ _, relation, tie, ⟨?_, trivial⟩, typed⟩
   rw [value]
   exact .uint8 _
@@ -501,7 +498,8 @@ slices fit in the strings (`left`, `right`), which keeps the state and returns t
 of the world that gives the string tie (`strings`), when `code` is `sourceCode` as a `uint32_t`
 (`codes`): the call returns the code of the `compare` of the two byte slices, which is that of
 `memcmpStrCompare` (`memcmpStrCompare_eq_compare`), in the same memory and the same world. -/
-theorem memcmpExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
+theorem memcmpExternal_callRunAt [ObjectReading] {program : CheckedProgram}
+    {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (strings : ∀ {allocation state memory}, good allocation state memory →
@@ -568,7 +566,8 @@ theorem memcmpExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.I
   obtain rfl : text' = text₂ :=
     CertiLean.Runtime.stringRuntimeBytes_inj.mp (encoded'.trans encoded₂.symm)
   refine ⟨_, _, memory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    ⟨_, _, text, text', i, j, n, rfl, holds, holds', smallLeft, smallRight, smallLength, left,
+    ⟨_, _, text, text', i, j, n, rfl, ObjectReading.object holds, ObjectReading.object holds',
+      smallLeft, smallRight, smallLength, left,
       right, rfl, rfl⟩), BlockAllocation.Extends.refl allocation,
     Memory.State.PreservesReservedBlocks.refl _ _, relation, tie, ⟨?_, trivial⟩, typed⟩
   rw [← codes, String.Slice.Pattern.Internal.memcmpStrCompare_eq_compare]
@@ -583,7 +582,8 @@ string object of `text` of a memory and the scalar object of `n` with a result r
 `result` in every world and the memory unchanged (`call`): the argument values are the pointer to
 the string object of the address and the scalar object of `n`, and the call keeps the memory and
 the world. The step under `stringReadExternal_callRunAt`. -/
-theorem positionExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
+theorem positionExternal_callRunAt [ObjectReading] {program : CheckedProgram}
+    {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (strings : ∀ {allocation state memory}, good allocation state memory →
@@ -595,7 +595,7 @@ theorem positionExternal_callRunAt {program : CheckedProgram} {runtime : Runtime
     {result : CertiLean.Runtime.Value}
     (found : state.heap a = some o) (payload : o.payload = .string size capacity length bytes)
     (encoded : CertiLean.Runtime.stringRuntimeBytes text = bytes)
-    (call : ∀ memory x, stringRep.holds memory text x → ∃ trace resultValue,
+    (call : ∀ memory x, ObjectReading.strings.holds memory text x → ∃ trace resultValue,
       runtime.externalCall external [x, .long (taggedWord n)] memory trace resultValue memory ∧
         ∀ allocation : BlockAllocation, allocation.ValueRelation result resultValue)
     (typed : resultTyped result) :
@@ -634,7 +634,8 @@ result related to `value` at every allocation (with `resultTyped` of it), has an
 parameter types and every invariant `good` of the world that gives the string tie (`strings`;
 `StringTie` itself, or `RouteTie`): from every memory related to the state in a world of `good`,
 the runtime call returns `value`, related to the result, in the same memory and the same world. -/
-theorem stringReadExternal_callRunAt {program : CheckedProgram} {runtime : Runtime.Interface}
+theorem stringReadExternal_callRunAt [ObjectReading] {program : CheckedProgram}
+    {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (strings : ∀ {allocation state memory}, good allocation state memory →
@@ -656,7 +657,7 @@ theorem stringReadExternal_callRunAt {program : CheckedProgram} {runtime : Runti
       [.heap a, .tagged n] state state result :=
   positionExternal_callRunAt strings found payload encoded (fun _ x holds =>
     ⟨_, _, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-      ⟨x, text, n, rfl, holds, small, reads, rfl⟩), related⟩) typed
+      ⟨x, text, n, rfl, ObjectReading.object holds, small, reads, rfl⟩), related⟩) typed
 
 /-- **The external call step of a position operation on strings.** At every runtime that includes
 the contract `Contract.stringPositionEntry symbol op` of the C function `symbol` of a position
@@ -670,7 +671,7 @@ parameter types and every invariant `good` of the world that gives the string ti
 `StringTie` itself, or `RouteTie`): from every memory related to the state in a world of `good`,
 the runtime call returns the boxed result position, related to the result, in the same memory and
 the same world. -/
-theorem stringPositionExternal_callRunAt {program : CheckedProgram}
+theorem stringPositionExternal_callRunAt [ObjectReading] {program : CheckedProgram}
     {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
     {ghost : MpzGhost} {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (strings : ∀ {allocation state memory}, good allocation state memory →
@@ -697,7 +698,7 @@ theorem stringPositionExternal_callRunAt {program : CheckedProgram}
 /-- The string tie has the laws of `TieKeeps`: `StringTie.preserveTarget`, `StringTie.write`,
 `StringTie.freeList`, `StringTie.heap` and `StringTie.allocateConstructor`, so it goes beside the
 array tie (`TieKeeps.and`). -/
-theorem StringTie.keeps (projectionIds : ProjectionHeaderClight.Identifiers) :
+theorem StringTie.keeps [ObjectReading] (projectionIds : ProjectionHeaderClight.Identifiers) :
     TieKeeps projectionIds StringTie where
   preserve := fun _ _ _ _ _ _ tie relation extension preserved =>
     tie.preserveTarget relation preserved extension

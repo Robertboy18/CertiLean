@@ -244,7 +244,7 @@ def decide_facts(repo):
     repo = Path(repo)
     results, corpus = repo / "audit/decide/results.json", repo / "audit/decide/corpus.json"
     goals = json.loads(corpus.read_text())["goals"] if corpus.exists() else []
-    outcome = {r["id"]: r for r in json.loads(results.read_text())} if results.exists() else {}
+    outcome = {r["id"]: r for r in json.loads(results.read_text())["results"]} if results.exists() else {}
     # A run with --resume writes its results as it goes: use them only when every goal has one.
     if goals and all(g["id"] in outcome for g in goals):
         proved = [g for g in goals if outcome.get(g["id"], {}).get("outcome") == "proved"]

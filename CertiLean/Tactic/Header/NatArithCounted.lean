@@ -36,7 +36,7 @@ route.
   count write of the call); `NatArithKeeps.trivial` at the trivial tie.
   `natMod_withCountsCallRunAtAnd`: the run of `Nat.mod` beside every tie with these laws.
 * `callsRefineAt_selected_withCountsAnd`: the calls of a selection of kinds refine under that
-  invariant at `headroom = 0` beside every tie with the laws `NatArithKeeps`
+  invariant at `headroom = 0` beside every tie with the laws `NatArithKeepsNext`
   (`callsRefineAt_prim_of` at `clightCallRunAt_withCountsAnd`, and
   `NatRemainder.callsRefineAt_natMod` at `natMod_withCountsCallRunAtAnd` for `.mod`);
   `callsRefineAt_selected_withCounts` at the trivial tie.
@@ -310,11 +310,44 @@ theorem NatArithKeeps.trivial : NatArithKeeps fun _ _ _ => True :=
   ⟨fun _ _ _ _ => True.intro, fun _ _ _ _ _ _ _ _ _ _ _ _ => True.intro,
     fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => True.intro⟩
 
+/-- The laws `NatArithKeeps` with one more premise of `retained`: the later memory has the
+frontier of the call memory. They are weaker (`NatArithKeeps.next`) and enough for the calls of the
+Nat arithmetic; a tie that reads the frontier, as that of the closures, has these. -/
+structure NatArithKeepsNext
+    (tie : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop) : Prop where
+  keeps : KeepsPreserveTarget tie
+  grows : ∀ (n : Nat) ⦃ids : ProjectionHeaderClight.Identifiers⦄ ⦃reserved : Block → Prop⦄
+    ⦃allocation laterAllocation : BlockAllocation⦄ ⦃state : CertiLean.Runtime.State⦄
+    ⦃memory later : Memory.State⦄,
+    tie allocation state memory → AllocationStateRelation ids reserved allocation state memory →
+      memory.PreservesExistingBlocks later → allocation.Extends laterAllocation →
+        tie laterAllocation (state.allocate (CertiLean.Runtime.HeapObject.initialMPZ n)).1 later
+  retained : ∀ ⦃ids : ProjectionHeaderClight.Identifiers⦄ ⦃address : SourceAddress⦄
+    ⦃state finalState : CertiLean.Runtime.State⦄ ⦃reserved : Block → Prop⦄
+    ⦃allocation laterAllocation : BlockAllocation⦄
+    ⦃memory bodyMemory callMemory laterMemory : Memory.State⦄,
+    CertiLean.Runtime.Increment (.heap address) 1 true false state finalState →
+      AllocationStateRelation ids reserved allocation state memory →
+      tie allocation state memory → allocation.Extends laterAllocation →
+      memory.PreservesExistingBlocks bodyMemory →
+      RefCountRuntimeLayer.IncrementMemory bodyMemory (allocation.embedding address) 1
+        callMemory →
+      (∀ block, memory.validBlock block → callMemory.AgreesAt laterMemory block) →
+      laterMemory.nextBlock = callMemory.nextBlock →
+        tie laterAllocation finalState laterMemory
+
+/-- A tie with the laws `NatArithKeeps` has the laws `NatArithKeepsNext`. -/
+theorem NatArithKeeps.next {tie : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (laws : NatArithKeeps tie) : NatArithKeepsNext tie :=
+  ⟨laws.keeps, laws.grows,
+    fun _ _ _ _ _ _ _ _ _ _ _ step relation tied extension preserved effect agrees _ =>
+      laws.retained step relation tied extension preserved effect agrees⟩
+
 /--
 **A call of `Nat.mod` keeps every tie with the laws of the counted Nat arithmetic.** For every
 function that returns the remainder on every built pair that the ghost of the route reads
 (`returns`) and its first argument itself by the tagged zero (`retains`), and every tie `tie` with
-the laws `NatArithKeeps`, a source step of `Nat.mod` has a `ClightCallRunAt` of the function at
+the laws `NatArithKeepsNext`, a source step of `Nat.mod` has a `ClightCallRunAt` of the function at
 the invariant `WithCounts 0 (MpzTied ghost entry ∧ tie)`: the built result as in
 `clightCallRunAt_withCountsAnd`, the retained one by `NatRemainder.MpzCounted.retainedReads`,
 `NatRemainder.MpzCounted.retainedKeeps` (the tie of the ghost), `countsReady_retained` (the
@@ -334,7 +367,7 @@ theorem natMod_withCountsCallRunAtAnd {function : Clight.Function}
     (retains : NatRemainder.RetainsApply program runtime ghost
       function)
     {tie : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (laws : NatArithKeeps tie)
+    (laws : NatArithKeepsNext tie)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {resultTyped : CertiLean.Runtime.Value → Prop} {va vb result : CertiLean.Runtime.Value}
     {state finalState : CertiLean.Runtime.State}
@@ -363,14 +396,15 @@ theorem natMod_withCountsCallRunAtAnd {function : Clight.Function}
       exact NatRemainder.MpzCounted.retainedReads framed rep relation
         (NatRemainder.MpzCounted.of_countsReady both.2.1 both.1) preserved
         (mpzTied_reads Contract.NatArith.family relation both.2.1 preserved).1)
-    (fun _ isHeap increment _ _ _ _ _ _ _ relation both extension same body kept agrees _ _ => by
+    (fun _ isHeap increment _ _ _ _ _ _ _ relation both extension same body kept agrees frontier
+        _ => by
       cases isHeap
       obtain ⟨_, samePointer, incremented⟩ := kept.2.1
       cases samePointer
       exact ⟨countsReady_retained increment relation both.1 same body kept agrees,
         (NatRemainder.MpzCounted.retainedKeeps framed increment relation
           (NatRemainder.MpzCounted.of_countsReady both.2.1 both.1) extension body kept agrees).1,
-        laws.retained increment relation both.2.2 extension body incremented agrees⟩)
+        laws.retained increment relation both.2.2 extension body incremented agrees frontier⟩)
     step typed
 
 /--
@@ -379,7 +413,7 @@ that returns the remainder on every built pair that the ghost of the route reads
 its first argument itself by the tagged zero (`retains`), a source step of `Nat.mod` has a
 `ClightCallRunAt` of the function at the invariant
 `WithCounts 0 (MpzTied ghost entry)`: `natMod_withCountsCallRunAtAnd` at the tie that always
-holds (`NatArithKeeps.trivial`).
+holds (`NatArithKeeps.trivial.next`).
 -/
 theorem natMod_withCountsCallRunAt {function : Clight.Function}
     {ghost : MpzGhost} {entry : BlockAllocation}
@@ -402,11 +436,12 @@ theorem natMod_withCountsCallRunAt {function : Clight.Function}
     ClightCallRunAt (WithCounts 0 (MpzTied ghost entry)) program
       runtime projectionIds function resultTyped [va, vb] state finalState result := by
   simpa only [and_true] using
-    natMod_withCountsCallRunAtAnd (entry := entry) returns retains NatArithKeeps.trivial step typed
+    natMod_withCountsCallRunAtAnd (entry := entry) returns retains NatArithKeeps.trivial.next step
+      typed
 
 /--
 **The calls of a selection keep every tie with the laws of the counted Nat arithmetic.** For every
-list `selected` of kinds, `.mod` included, and every tie `tie` with the laws `NatArithKeeps`,
+list `selected` of kinds, `.mod` included, and every tie `tie` with the laws `NatArithKeepsNext`,
 `callsRefineAt_selected` at the invariant `WithCounts 0 (MpzTied ghost entry ∧ tie)`: each kind
 other than `.mod` is `callsRefineAt_prim_of` at `clightCallRunAt_withCountsAnd`, and `.mod` is
 `NatRemainder.callsRefineAt_natMod` at `natMod_withCountsCallRunAtAnd` with `Slice.modReturns`
@@ -421,7 +456,7 @@ theorem callsRefineAt_selected_withCountsAnd {ghost : MpzGhost} {entry : BlockAl
       ContractLayer.IncludesOf Contract.NatArith.family.entries runtime
         ghost)
     {tie : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (laws : NatArithKeeps tie) :
+    (laws : NatArithKeepsNext tie) :
     ∀ {selected : List NatArithClight.Kind},
       (∀ kind ∈ selected, Slice program kind) →
       (∀ d ∈ P, ∀ kind ∈ selected, Source.canonical d.name ≠ (kindOp kind).source) →
@@ -449,7 +484,7 @@ theorem callsRefineAt_selected_withCountsAnd {ghost : MpzGhost} {entry : BlockAl
 **The calls of a selection refine under the counts of the heap.** For every list `selected` of
 kinds, `.mod` included, `callsRefineAt_selected` at the invariant
 `WithCounts 0 (MpzTied ghost entry)`: `callsRefineAt_selected_withCountsAnd` at the tie that
-always holds (`NatArithKeeps.trivial`).
+always holds (`NatArithKeeps.trivial.next`).
 -/
 theorem callsRefineAt_selected_withCounts {ghost : MpzGhost} {entry : BlockAllocation}
     [route : ghost.Route entry] {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -467,7 +502,7 @@ theorem callsRefineAt_selected_withCounts {ghost : MpzGhost} {entry : BlockAlloc
   fun sliced undeclared => by
     simpa only [and_true] using
       callsRefineAt_selected_withCountsAnd (entry := entry) (projectionIds := projectionIds)
-        (P := P) isScalar layer contracts NatArithKeeps.trivial sliced undeclared
+        (P := P) isScalar layer contracts NatArithKeeps.trivial.next sliced undeclared
 
 end CertiLean.Tactic.Header.NatArithRun
 

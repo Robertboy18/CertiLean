@@ -34,7 +34,8 @@ open Lean Meta
 
 /-- `x`, with its heartbeats counted from its own start (`withFreshHeartbeats`), and `handler` on
 every exception of `x`, also those of the runtime (out of `maxHeartbeats`, at the maximal recursion
-depth; `tryCatchRuntimeEx`). Whether `x` fits in `maxHeartbeats` then depends on `x` alone, not on
+depth), in the state from before `x`, which a value that `keep` refuses restores too
+(`attemptOr`). Whether `x` fits in `maxHeartbeats` then depends on `x` alone, not on
 the steps of the command before it. The attempts of the decision whose failure leads to another
 statement or proof (the `total` routes, the equation of a returned value in a branch) run under it:
 `certilean` elaborates them under `maxHeartbeats` and `lake exe certify` without a limit
@@ -42,10 +43,10 @@ statement or proof (the `total` routes, the equation of a returned value in a br
 gives both the same constants (V, `checkCertificate`). One that does not still fails in the
 elaboration only, and certify then rejects the function in V. In a publication retry of certify
 (`certified.sharedHeartbeats`) `x` has only what is left of the retry's limit. -/
-def _root_.CertiLean.Tactic.Certify.tryFresh {m : Type → Type} {α : Type} [Monad m]
-    [MonadControlT CoreM m] [MonadRuntimeException m] (x : m α) (handler : Exception → m α) :
-    m α :=
-  tryCatchRuntimeEx (withFreshHeartbeats x) handler
+def _root_.CertiLean.Tactic.Certify.tryFresh {σ : Type} {m : Type → Type} {α : Type} [Monad m]
+    [MonadControlT CoreM m] [MonadBacktrack σ m] [MonadEnv m] (x : m α) (handler : Exception → m α)
+    (keep : α → Bool := fun _ => true) : m α :=
+  attemptOr (withFreshHeartbeats x) handler (keep := keep)
 
 /-- The notation of the arithmetic, bitwise and shift functions of `UInt8`, `UInt16`, `UInt32`,
 `UInt64` and `USize` (`HXor.hXor` for `UInt32.xor`), with their numbers of arguments. -/

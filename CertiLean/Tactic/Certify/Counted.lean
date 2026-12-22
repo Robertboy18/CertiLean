@@ -1940,8 +1940,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
 /-- The counted route for `f` (see the module documentation): `some` with the theorems it adds,
 or `none`, with the environment restored, when it does not take the body. -/
 def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outcome) := do
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (do
     let increments ← countedIncs context.codeE
     -- The members of the module of `f` whose bodies start with closure applications
     -- (`closureTail?`) or, at the inline-closure header, release before partial applications and
@@ -1975,6 +1974,8 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
           | return none
         return some (← certifyClosure hooks context increments steps rest [])
       return some (← certifyClosure hooks context increments applications tail [])
+    let note (error : Exception) : TermElabM Unit := do
+      trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"
     if context.line then
       let (applications, tail) ← releasesAfterApply context.header
         (← closureApplications context.header calleeNames context.codeE)
@@ -1990,13 +1991,15 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
               | _ => false)
             | _ => false
         if steps matches #[.branch ..] || prefixed then
-          try return some (← certifyClosure hooks context increments steps tail calleeNames)
-          catch error => trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"; setEnv env
+          if let some outcome ← attempt? (limits := false)
+              (certifyClosure hooks context increments steps tail calleeNames) note then
+            return some outcome
       unless applications.isEmpty do
         if context.header || context.papTargetsE?.isSome || context.links?.isSome ||
             applications.any fun | .branch .. | .call .. => true | _ => false then
-          try return some (← certifyClosure hooks context increments applications tail calleeNames)
-          catch error => trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"; setEnv env
+          if let some outcome ← attempt? (limits := false)
+              (certifyClosure hooks context increments applications tail calleeNames) note then
+            return some outcome
         else
           return some (← certifyClosure hooks context increments applications tail calleeNames)
       -- At the header, a body whose owned head has natural literals and calls of comparisons of
@@ -2009,10 +2012,10 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
         let (steps, tail) ← read false
         let (steps, tail) ← if (contractPrefix? steps).isSome then pure (steps, tail) else read true
         if let some (steps, rest) := contractPrefix? steps then
-          try
-            return some (← certifyClosure hooks context increments rest tail calleeNames
-              (contract? := some steps))
-          catch error => trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"; setEnv env
+          if let some outcome ← attempt? (limits := false)
+              (certifyClosure hooks context increments rest tail calleeNames
+                (contract? := some steps)) note then
+            return some outcome
         else
           -- With no prefix, a tree of `Nat.sub` lets whose arms call comparisons of the contract
           -- registry (`natTreeHead?`, `NatTree.contracts`): the route of an empty prefix.
@@ -2020,11 +2023,10 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
             catch _ => pure none
           if let some (tree, _) := head then
             unless tree.contracts.isEmpty do
-              try
-                return some (← certifyClosure hooks context increments steps tail calleeNames
-                  (contract? := some #[]))
-              catch error =>
-                trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"; setEnv env
+              if let some outcome ← attempt? (limits := false)
+                  (certifyClosure hooks context increments steps tail calleeNames
+                    (contract? := some #[])) note then
+                return some outcome
     if let some module := context.module? then
       let memberIncrements := (module.members.tail.filterMap fun j =>
         match module.evaluation.definitions[j]? with
@@ -2141,10 +2143,10 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
         `EntryCountedCallRun` of the function in `clightModel {context.f}.certified.program \
         (EndToEnd.dispatcher {context.f}.certified.program)` whose result has the generated type \
         of the declaration's result type."
-    return some { increments, theorems := #[(context.bodyReadyName, bodyReady)] ++ claims }
-  catch error =>
-    trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"; setEnv env
-    return none
+    return some { increments, theorems := #[(context.bodyReadyName, bodyReady)] ++ claims })
+    fun error => do
+      trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"
+      return none
 
 /--
 Why the counted route does not take a partial application `let x := pap g ys` of the body `code`

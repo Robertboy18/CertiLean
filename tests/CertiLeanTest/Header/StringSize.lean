@@ -177,11 +177,12 @@ theorem stringEqCold_same (base : Runtime.Interface) (ghost : MpzGhost) (memory 
         stringMemory := by
   obtain ⟨literal, argumentMemory, -⟩ := exists_literalStringArgumentMemory memory text
   obtain ⟨-, stringMemory, -, -, holds, -⟩ := stringAllocationMemory_fresh argumentMemory fits
+  have object := stringRep_object holds
   obtain ⟨result, model, call⟩ :=
-    Contract.externalCall_stringEqCold base ghost holds holds rfl
-  obtain ⟨result', model', rule⟩ := Contract.stringEqCold_model holds holds rfl
+    Contract.externalCall_stringEqCold base ghost object object rfl
+  obtain ⟨result', model', rule⟩ := Contract.stringEqCold_model object object rfl
   obtain rfl : result' = result := Option.some.inj (model'.symm.trans model)
-  have one : result' = .int 1 := by simpa using rule.result_eq holds holds
+  have one : result' = .int 1 := by simpa using rule.result_eq object object
   subst one
   exact ⟨stringMemory, _, holds, model, call⟩
 

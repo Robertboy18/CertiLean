@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Tactic.Certify.Attempt
 import CertiLean.Tactic.Certify.Bridge
+import CertiLean.Tactic.Heartbeats
 import CertiLean.Tactic.KernelBlockers
 
 /-!
@@ -61,6 +63,13 @@ namespace CertiLean.EndToEnd
 
 open Lean Meta Elab Tactic Command
 
+/-- `mkAuxLemma` with asynchronous checking off and a heartbeat count of its own
+(`withOwnHeartbeats`): the kernel's allocations do not count toward the elaboration's limit, except
+under certify's limits (`Tactic.Certify.checksCount`). -/
+def mkAuxLemmaSync (levelParams : List Name) (type value : Expr) : MetaM Name :=
+  Prod.fst <$> withOwnHeartbeats (withOptions (Elab.async.set · false)
+    (mkAuxLemma levelParams type value))
+
 /-- Close `a = b` by kernel definitional equality. -/
 elab "kernel_rfl" : tactic => do
   let goal ← getMainGoal
@@ -71,10 +80,27 @@ elab "kernel_rfl" : tactic => do
     | throwError "kernel_rfl: the goal is not an equation{indentExpr type}"
   let proof ← mkEqRefl lhs
   let levels := (collectLevelParams {} type).params
-  let lemmaName ← withOptions (Elab.async.set · false) do
-    mkAuxLemma levels.toList type proof
+  let lemmaName ← mkAuxLemmaSync levels.toList type proof
   goal.assign (mkConst lemmaName (levels.toList.map .param))
   replaceMainGoal []
+
+/-- The messages of the kernel's limits, its deterministic timeout and its deep recursion, which
+`addDecl` throws as ordinary errors (`throwKernelException`), not as runtime ones. -/
+def kernelLimitMessages : IO (List String) :=
+  [Kernel.Exception.deterministicTimeout, .deepRecursion].mapM (·.toMessageData {} |>.toString)
+
+/-- The text of `message` when it is text only, under its contexts, as the kernel's limits are; none
+for a message with terms, which is not rendered. -/
+private partial def plainText? : MessageData → Option String
+  | .withContext _ message | .withNamingContext _ message => plainText? message
+  | .ofFormatWithInfos { fmt := .text text, .. } => some text
+  | _ => none
+
+/-- Whether `error` is one of the kernel's limits (`kernelLimitMessages`). -/
+def isKernelLimit (error : Exception) : IO Bool := do
+  let .error _ message := error | return false
+  let some text := plainText? message | return false
+  return (← kernelLimitMessages).contains text
 
 /-- The shape of the term that `kernel_eval` evaluates. -/
 inductive ResultShape where
@@ -100,12 +126,26 @@ def quoteOption {α : Type v} [ToExpr α] : Option α → Except String Expr
 def quotePlain {α : Type v} [ToExpr α] (value : α) : Except String Expr :=
   .ok (toExpr value)
 
+/-- `addDecl` with asynchronous checking off and a heartbeat count of its own
+(`withOwnHeartbeats`): the kernel's allocations do not count toward the elaboration's limit, except
+under certify's limits (`Tactic.Certify.checksCount`), where the check counts toward the limit, does
+not start once it is spent, has a share of what is left of it for its steps (`kernelStepLimit`),
+and is followed by a check of it. -/
+def addDeclSync (decl : Declaration) : CoreM Unit :=
+  discard <| withOwnHeartbeats <| withOptions (Elab.async.set · false) (addDecl decl)
+
+/-- `addAndCompile` with the check of `addDeclSync`. -/
+def addAndCompileSync (decl : Declaration) : CoreM Unit := do
+  addDeclSync decl
+  compileDecl decl
+
 /--
-`addDecl` with asynchronous checking off, returning the heartbeats the kernel
-used, in the thousands that `maxHeartbeats` counts.
+`addDecl` with asynchronous checking off and a heartbeat count of its own
+(`withOwnHeartbeats`), returning the heartbeats the check allocated, in the
+thousands that `maxHeartbeats` counts.
 -/
 def addDeclHeartbeats (decl : Declaration) : CoreM Nat := do
-  let ((), heartbeats) ← withHeartbeats <| withOptions (Elab.async.set · false) (addDecl decl)
+  let ((), heartbeats) ← withOwnHeartbeats <| withOptions (Elab.async.set · false) (addDecl decl)
   return heartbeats / 1000
 
 /--
@@ -345,11 +385,15 @@ Each part makes the kernel reduce `term` again, so the parts cost about one
 reduction of `term` each, where the one equation costs one in all. The parts
 are dropped (the environment is restored) when they do not fit in
 `maxHeartbeats`: before each part after the first, when the heartbeats used so
-far and the cheapest part so far for each part left exceed it, and when a part
-runs out of heartbeats or recursion depth. Parts with blocks are then tried
+far (the kernel's on the parts included) and the cheapest part so far for each
+part left exceed it, and when a part
+runs out of heartbeats or recursion depth, the elaboration's or the kernel's
+(`isKernelLimit`). Parts with blocks are then tried
 again without blocks (one part per field), and parts without blocks give way to
 the one equation `Eq.refl term`. The heartbeats of the dropped parts do not
-count against the next try, which gets the budget it has without them. Returns
+count against the next try, which gets the budget it has without them, but
+under `certified.sharedHeartbeats`, where the next try has what is left of the
+one budget (`skipHeartbeats`), the kernel's on the parts included. Returns
 the heartbeats the kernel used on all of them (dropped parts included), in the
 thousands that `maxHeartbeats` counts.
 -/
@@ -401,6 +445,7 @@ def addEquation (splitSize : Nat) (shape : ResultShape) (equationName : Name)
     -- one part per field, or one per block and one for the length
     let count := blocks.foldl (fun count ranges => count + ranges.size + 1) successParts
     let parts ← IO.mkRef (0 : Nat)
+    let ownEarlier ← ownHeartbeatsSoFar
     let fields ← IO.mkRef (0 : Nat)
     let cheapest ← IO.mkRef (none : Option Nat)
     -- the number of the next part, once the parts left are seen to fit in `maxHeartbeats`
@@ -408,7 +453,9 @@ def addEquation (splitSize : Nat) (shape : ResultShape) (equationName : Name)
       let k ← parts.modifyGet fun k => (k + 1, k + 1)
       if let some least ← cheapest.get then
         let context ← readThe Core.Context
-        let used := (← IO.getNumHeartbeats) - context.initHeartbeats
+        -- with the parts that have heartbeat counts of their own (`addDeclHeartbeats`)
+        let used := (← IO.getNumHeartbeats) - context.initHeartbeats +
+          ((← ownHeartbeatsSoFar) - ownEarlier)
         if context.maxHeartbeats != 0 &&
             used + (count + 1 - k) * least * 1000 > context.maxHeartbeats then
           dropped.set true
@@ -498,19 +545,21 @@ def addEquation (splitSize : Nat) (shape : ResultShape) (equationName : Name)
     let used ← addTheorem equationName equation (← instantiateMVars proof)
     return (← heartbeats.get) + used
   -- `attempt`, or, when its parts do not fit in `maxHeartbeats`, the environment restored and
-  -- `next` (`what`) with the budget it has without them
+  -- `next` (`what`) with the budget it has without them, or under `certified.sharedHeartbeats`
+  -- with what they left of it (`skipHeartbeats`)
   let orElse (attempt next : TermElabM Nat) (what : String) : TermElabM Nat :=
-    tryCatchRuntimeEx attempt fun error => do
-      setEnv env
-      unless error.isRuntime || (← dropped.get) do throw error
+    CertiLean.Tactic.Certify.attemptOr attempt fun error => do
+      let ranOut := error.isRuntime || (← isKernelLimit error)
+      unless ranOut || (← dropped.get) do throw error
       trace[CertiLean.kernel] "kernel_eval {equationName}: the parts do not fit in \
-        maxHeartbeats ({if error.isRuntime then "a part ran out" else "by the cheapest part"}, \
+        maxHeartbeats ({if ranOut then "a part ran out" else "by the cheapest part"}, \
         {← heartbeats.get} heartbeats on the dropped parts); {what}"
       dropped.set false
       let skipped := (← IO.getNumHeartbeats) - start
       controlAt CoreM fun runInBase =>
-        withReader (fun context => { context with
-          initHeartbeats := initHeartbeats + skipped }) (runInBase next)
+        withReader (fun context =>
+          CertiLean.Tactic.Certify.skipHeartbeats skipped { context with initHeartbeats })
+          (runInBase next)
   let one : TermElabM Nat := return (← heartbeats.get) + (← whole)
   if blocked then
     orElse (split blockSize) (orElse (split 0) one "one equation") "the parts without blocks"
@@ -548,9 +597,9 @@ def addValuePartwise (splitSize : Nat) (reuse? : Option (Name → Bool))
           value := literal
           hints := .regular 0
           safety := .safe }
-        if compile then addAndCompile decl
+        if compile then addAndCompileSync decl
         else
-          addDecl decl
+          addDeclSync decl
           modifyEnv (addNoncomputable · declName)
         enableRealizationsForConst declName
         addDocStringCore declName <| doc?.getD

@@ -38,11 +38,11 @@ lowered slice of the Nat arithmetic (`Calls.natArithCall?`): the call in the bod
 So has a call of the `Int` arithmetic, whose C functions `lean_int_add`, `lean_int_sub`,
 `lean_int_mul` and `lean_int_neg` the contract route takes (`Calls.intArithCall?`): the calls of
 `Int.mul`, `Int.sub` and `Int.add` in the body of `intAffine` (whose decrements of the two
-temporaries have the class `rc`) and of `Int.neg` in `intNeg`.
+temporaries, by one reference, have no class) and of `Int.neg` in `intNeg`.
 
 A `let` of a natural literal at least `UInt32.size` has the class `bigNatLiteral`: the literal
 `2 ^ 40` in the body of `plusBig`. Its `Nat.add` has class `contractCall`, and the decrement of
-the literal after the call has class `rc`. The literal `7` in `plusSmall` has no class. The
+the literal after the call has no class. The literal `7` in `plusSmall` has no class. The
 checks are `#guard_msgs` of `#eval`s, evaluated when this module is elaborated.
 -/
 
@@ -183,8 +183,7 @@ def blockersOf (name : Name) : CoreM (Option (List (String × String))) := do
 /--
 info: some
   [("contractCall", "let _x.1 := Int.mul a x"), ("contractCall", "let _x.2 := Int.sub _x.1 b"),
-    ("rc", "dec _x.1 (by 1, not persistent)"), ("contractCall", "let _x.3 := Int.add _x.2 x"),
-    ("rc", "dec _x.2 (by 1, not persistent)")]
+    ("contractCall", "let _x.3 := Int.add _x.2 x")]
 -/
 #guard_msgs in
 #eval blockersOf ``intAffine
@@ -194,9 +193,7 @@ info: some
 #eval blockersOf ``intNeg
 
 /--
-info: some
-  [("bigNatLiteral", "let _x.1 := 1099511627776"), ("contractCall", "let _x.2 := Nat.add x _x.1"),
-    ("rc", "dec _x.1 (by 1, not persistent)")]
+info: some [("bigNatLiteral", "let _x.1 := 1099511627776"), ("contractCall", "let _x.2 := Nat.add x _x.1")]
 -/
 #guard_msgs in
 #eval blockersOf ``plusBig

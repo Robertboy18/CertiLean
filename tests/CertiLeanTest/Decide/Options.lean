@@ -27,7 +27,8 @@ import CertiLeanTest.Decide.LinkedCallees
   not linked, so `certify` rejects the root; under `+verbose` the reason names the limit.
 * A goal with a metavariable is rejected, and the metavariable stays an open goal; a universe
   polymorphic goal is rejected.
-* `+complete` needs `CertiLeanMeta.Decision`, which this file does not import.
+* `+complete` needs `CertiLeanMeta.Decision`, and `+native` needs `CertiLeanAsm.Native`; this
+  file imports neither.
 -/
 
 namespace CertiLean.Tactic.DecideTests.Options
@@ -156,5 +157,11 @@ error: certified_decide +complete needs the x86-64 certificates of `CertiLeanMet
 -/
 #guard_msgs in
 example : (7 : UInt64) + 1 = 8 := by certified_decide +complete
+
+/--
+error: certified_decide +native needs the verified compiler and the run of `CertiLeanAsm.Native`; import it
+-/
+#guard_msgs in
+example : (7 : UInt64) + 1 = 8 := by certified_decide +native
 
 end CertiLean.Tactic.DecideTests.Options

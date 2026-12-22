@@ -637,7 +637,6 @@ function of the route, or else why there is none (the reason of a kernel rejecti
 def imageTotal? (totalName : Name)
     (statement : Bool → Elab.TermElabM (Except String (Option TotalStatement)))
     (doc : Bool → String) : Elab.TermElabM (Except String (Option (KernelCost × TotalScope))) := do
-  let env ← getEnv
   let attempt (normalize : Bool) :
       Elab.TermElabM (Except String (Option (KernelCost × TotalScope))) :=
     tryFresh
@@ -650,9 +649,7 @@ def imageTotal? (totalName : Name)
       fun error => return .error s!"{kernelRejects}{← error.toMessageData.toString}"
   match ← attempt false with
   | .error reason =>
-    if reason.startsWith kernelRejects then
-      setEnv env
-      attempt true
+    if reason.startsWith kernelRejects then attempt true
     else return .error reason
   | outcome => return outcome
 
@@ -741,7 +738,6 @@ def calleeGeneratedTotal? (f ns totalName refinesName : Name) (parameters : List
     (programE functionE declarationE codeE inputE : Expr) :
     Elab.TermElabM (Option (KernelCost × TotalScope)) := do
   let some refinesAt ← calleeRefinesAtGenerated? (mkConst refinesName) | return none
-  let env ← getEnv
   tryFresh
     (do
       match ← calleeTotalTheorem? f parameters programE functionE declarationE codeE inputE
@@ -749,12 +745,8 @@ def calleeGeneratedTotal? (f ns totalName refinesName : Name) (parameters : List
       | .ok (some { type, value, scope }) =>
         return some (← addTheorem totalName type value (calleeTotalDoc f ns refinesName scope),
           scope)
-      | _ =>
-        setEnv env
-        return none)
-    fun _ => do
-      setEnv env
-      return none
+      | _ => return none)
+    (fun _ => return none) (keep := Option.isSome)
 
 /-- For the refinement `refinesE` of the module route (`Closing.moduleCallRefines_linked` or
 `Closing.moduleCallRefines` applied to the ready callees of the members, as `Module.certify` gives
@@ -816,7 +808,7 @@ def moduleGeneratedTotal? (f ns totalName refinesName : Name) (parameters : List
     (headerSymbols : List String := []) :
     Elab.TermElabM (Option (KernelCost × TotalScope)) := do
   let refinesE := mkConst refinesName
-  let env ← getEnv
+  let before ← Before.now
   let interfaceType := mkConst ``CompCert.V318.Concrete.Runtime.Interface
   tryFresh
     (do
@@ -832,7 +824,7 @@ def moduleGeneratedTotal? (f ns totalName refinesName : Name) (parameters : List
         return some (← addTheorem totalName type value (moduleTotalDoc f ns refinesName scope),
           scope)
       | .error _ =>
-        setEnv env
+        before.restore
         let image ← imageTotal? totalName
           (fun normalize => withLocalDeclD `base interfaceType fun baseE => do
             moduleImageTotalTheorem? f parameters refinesE headerSymbols normalize
@@ -840,11 +832,7 @@ def moduleGeneratedTotal? (f ns totalName refinesName : Name) (parameters : List
           (moduleImageTotalDoc f ns refinesName · (generated := true))
         match image with
         | .ok (some outcome) => return some outcome
-        | _ =>
-          setEnv env
-          return none)
-    fun _ => do
-      setEnv env
-      return none
+        | _ => return none)
+    (fun _ => return none) (keep := Option.isSome)
 
 end CertiLean.Tactic.Certify

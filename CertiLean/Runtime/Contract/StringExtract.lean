@@ -41,12 +41,12 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
-open CertiLean.Source.Claim (stringRep)
+open CertiLean.Source.Claim (stringRep stringObjectRep)
 
 /--
 The calls of `lean_object * lean_string_utf8_extract_fast(b_lean_obj_arg s, b_lean_obj_arg b,
 b_lean_obj_arg e)` that the contract admits: `s` points to offset 0 of a valid block holding a
-string object of `text` (`stringRep`), and `b`, `e` are `lean_box` of the byte indices of two
+string object of `text` (`stringObjectRep`), and `b`, `e` are `lean_box` of the byte indices of two
 positions of `text`, below the small-natural bound. The final memory is
 `stringAllocationMemory` copying the `e - b` bytes from offset `32 + b` of `s` (the bytes of
 `String.extract text b e`), with the length of that string, and the result points to offset 0 of
@@ -57,7 +57,7 @@ def StringExtractFast (arguments : List Value) (memory : Memory.State) (result :
   ∃ (block : Block) (text : String) (b e : text.Pos),
     arguments = [.pointer block Offset.zero, .long (taggedWord b.offset.byteIdx),
       .long (taggedWord e.offset.byteIdx)] ∧
-    stringRep.holds memory text (.pointer block Offset.zero) ∧ memory.validBlock block ∧
+    stringObjectRep.holds memory text (.pointer block Offset.zero) ∧ memory.validBlock block ∧
     b.offset.byteIdx < Source.Model.bound ∧ e.offset.byteIdx < Source.Model.bound ∧
     stringAllocationMemory memory block (stringDataOffset + b.offset.byteIdx : Nat)
       (e.offset.byteIdx - b.offset.byteIdx) (text.extract b e).length = some finalMemory ∧
@@ -90,7 +90,7 @@ def stringExtractRawEntry : Entry := stringExtractEntry "lean_string_utf8_extrac
 block and every two positions `b`, `e` of `text`, `stringAllocationMemory` copying the `e - b`
 bytes from offset `32 + b` succeeds, since they are bytes of the source object. -/
 theorem stringExtractFast_memory {memory : Memory.State} {block : Block} {text : String}
-    (b e : text.Pos) (holds : stringRep.holds memory text (.pointer block Offset.zero))
+    (b e : text.Pos) (holds : stringObjectRep.holds memory text (.pointer block Offset.zero))
     (valid : memory.validBlock block) :
     ∃ finalMemory, stringAllocationMemory memory block (stringDataOffset + b.offset.byteIdx : Nat)
       (e.offset.byteIdx - b.offset.byteIdx) (text.extract b e).length = some finalMemory := by
@@ -109,7 +109,7 @@ theorem stringExtractFast_memory {memory : Memory.State} {block : Block} {text :
 valid block and every two positions `b`, `e` of `text` below the small-natural bound, the rule
 admits a result and a final memory: the allocation reads only bytes of the source object. -/
 theorem stringExtractFast_allocates {memory : Memory.State} {block : Block} {text : String}
-    (b e : text.Pos) (holds : stringRep.holds memory text (.pointer block Offset.zero))
+    (b e : text.Pos) (holds : stringObjectRep.holds memory text (.pointer block Offset.zero))
     (valid : memory.validBlock block) (small : b.offset.byteIdx < Source.Model.bound)
     (small' : e.offset.byteIdx < Source.Model.bound) :
     ∃ result finalMemory,
@@ -125,7 +125,7 @@ the final memory: its size word is `e - b + 1`, its data are the bytes of `text`
 which are the bytes of `text.extract b e` by its definition. -/
 theorem stringExtractFast_fresh {memory finalMemory : Memory.State} {block : Block}
     {text : String} {b e : text.Pos}
-    (holds : stringRep.holds memory text (.pointer block Offset.zero))
+    (holds : stringObjectRep.holds memory text (.pointer block Offset.zero))
     (valid : memory.validBlock block)
     (allocated : stringAllocationMemory memory block (stringDataOffset + b.offset.byteIdx : Nat)
       (e.offset.byteIdx - b.offset.byteIdx) (text.extract b e).length = some finalMemory) :

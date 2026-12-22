@@ -32,9 +32,9 @@ heap the caller's heap every caller condition but `warm` holds there:
 * `CountedStaticReachedRuns.of_belowNext`: a premise that the source state is below its heap
   frontier is dropped, since every reached source state is;
 * `CountedStaticReachedRuns.of_reps`: a premise that values of their source types meet below the
-  heap frontier becomes the premise `SourceReps types`; its instances at `countedBigArguments P`
-  and at a marking `countedBigArgumentsAt P marks` (`of_sourceReps`, `of_sourceRepsAt`), and with
-  no source type no premise (`of_repsNil`, `of_free`, `of_freeAt`);
+  heap frontier becomes the premise `SourceReps types` (`countedBigArguments P` by
+  `countedBigArguments_of_sourceReps`, at a marking `countedBigArgumentsAt P marks` by
+  `countedBigArgumentsAt_of_sourceReps`), and with no source type no premise (`of_repsNil`);
 * `ContractOnceShapedModuleCallRefinesOver.staticReachedRuns`: the claims of the contract module
   route with once reads at shaped members give it at the caller premise `OnceStatics.Warm`, under
   the shapes of the arguments only;

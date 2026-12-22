@@ -26,7 +26,7 @@ returns whether the position is not a scalar or its unboxed value is at least
 `lean_string_size(s) - 1`, the UTF-8 size. This module states all four as one family of
 contracts, in the style of `Contract.Entry`:
 
-* `StringRead read`: on a string object (`Source.Claim.stringRep`) of a string `text` and the
+* `StringRead read`: on a string object (`Source.Claim.stringObjectRep`) of a string `text` and the
   scalar object `lean_box(n)` of a position `n < 2 ^ 63` where `read text n` is defined, the call
   returns `read text n` and leaves the memory unchanged.
 * `stringReadEntry symbol resultType read`: the entry
@@ -85,18 +85,18 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
-open CertiLean.Source.Claim (stringRep taggedWord_injective)
+open CertiLean.Source.Claim (stringObjectRep taggedWord_injective)
 
 /--
 The calls of a C function `T f(b_lean_obj_arg s, b_lean_obj_arg i)` that reads a string at a
 byte position, with the reading `read`, that the contract admits: the first argument is a string
-object of `text` (`stringRep`), the second the scalar object `lean_box(n)` of a position
+object of `text` (`stringObjectRep`), the second the scalar object `lean_box(n)` of a position
 `n < 2 ^ 63`, and `read text n` is the result. The memory is unchanged.
 -/
 def StringRead (read : String → Nat → Option Value) (arguments : List Value)
     (memory : Memory.State) (result : Value) (finalMemory : Memory.State) : Prop :=
   ∃ (x : Value) (text : String) (n : Nat), arguments = [x, .long (taggedWord n)] ∧
-    stringRep.holds memory text x ∧ n < Source.Model.bound ∧ read text n = some result ∧
+    stringObjectRep.holds memory text x ∧ n < Source.Model.bound ∧ read text n = some result ∧
     finalMemory = memory
 
 /-- The registry entry of `resultType symbol(lean_object *, lean_object *)`, with the rule
@@ -266,15 +266,15 @@ variable {read : String → Nat → Option Value} {arguments : List Value}
   {memory finalMemory finalMemory' : Memory.State} {result result' : Value}
 
 /-- The result is the reading of the string of the object at the position of the scalar object
-(a string object determines its string, `stringRep.functional`). -/
+(a string object determines its string, `stringObjectRep.functional`). -/
 theorem result_eq {x : Value} {text : String} {n : Nat}
     (call : StringRead read [x, .long (taggedWord n)] memory result finalMemory)
-    (holds : stringRep.holds memory text x) (small : n < Source.Model.bound) :
+    (holds : stringObjectRep.holds memory text x) (small : n < Source.Model.bound) :
     read text n = some result := by
   obtain ⟨x', other, n', same, otherHolds, small', reads, -⟩ := call
   obtain ⟨rfl, word⟩ : x' = x ∧ taggedWord n' = taggedWord n := by simpa [eq_comm] using same
   obtain rfl := taggedWord_injective small' small word
-  obtain rfl := stringRep.functional memory other text x' otherHolds holds
+  obtain rfl := stringObjectRep.functional memory other text x' otherHolds holds
   exact reads
 
 /-- The rule has no memory effect. -/
@@ -308,9 +308,9 @@ def stringTextModel (memory : Memory.State) (block : Block) : Option String :=
       | none => none
   | _ => none
 
-/-- On a string object of `text` (`stringRep`), `stringTextModel` reads `text`. -/
+/-- On a string object of `text` (`stringObjectRep`), `stringTextModel` reads `text`. -/
 theorem stringTextModel_of_holds {memory : Memory.State} {block : Block} {text : String}
-    (holds : stringRep.holds memory text (.pointer block Offset.zero)) :
+    (holds : stringObjectRep.holds memory text (.pointer block Offset.zero)) :
     stringTextModel memory block = some text := by
   obtain ⟨block', same, bounded, -, size, -, -, data, -⟩ := holds
   simp only [Value.pointer.injEq, and_true] at same
@@ -344,7 +344,7 @@ admits that result with the memory unchanged (instances: `stringByteRead_of_lt`,
 `stringUtf8GetRead_of_position`, `stringPositionRead_of_position`). -/
 theorem stringRead_model (read : String → Nat → Option Value) {memory : Memory.State}
     {x : Value} {text : String} {n : Nat} {result : Value}
-    (holds : stringRep.holds memory text x) (small : n < Source.Model.bound)
+    (holds : stringObjectRep.holds memory text x) (small : n < Source.Model.bound)
     (reads : read text n = some result) :
     ∃ result, stringReadModel read memory [x, .long (taggedWord n)] = some result ∧
       StringRead read [x, .long (taggedWord n)] memory result memory := by

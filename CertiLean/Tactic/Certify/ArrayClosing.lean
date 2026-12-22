@@ -104,7 +104,8 @@ or of `Thunk.get` (`StringsDefined`), and its forced thunk objects too when `pro
 but not `lean_thunk_get_own` constrains no forced thunk of the caller heap
 (`GatedRouteTieAt.of_not_thunk`).
 -/
-def ArrayModuleCallRefinesAt (program : CheckedProgram) (runtime : Runtime.Interface)
+def ArrayModuleCallRefinesAt [ObjectReading]
+    (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure) : Prop :=
   ∀ arguments state entryState result bodyState,
@@ -124,7 +125,7 @@ of its own name run its body, at the source model with the `Array` calls
 (`Source.Model.prims.withArrayCalls.closeCalls [declaration]`). In a program that defines no
 operation on strings it is a run under the array tie alone (`ArrayCallRefinesAt.arrays`).
 -/
-def ArrayCallRefinesAt (program : CheckedProgram) (runtime : Runtime.Interface)
+def ArrayCallRefinesAt [ObjectReading] (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (function : Clight.Function)
     (declaration : Decl .impure) (code : Code .impure) : Prop :=
   ArrayModuleCallRefinesAt program runtime projectionIds [declaration] function declaration code
@@ -133,7 +134,8 @@ def ArrayCallRefinesAt (program : CheckedProgram) (runtime : Runtime.Interface)
 of no operation on strings (`¬ StringsDefined program`), `ArrayCallRefinesAt` gives a
 `ClightCallRunAt ArrayTie`: from every caller world whose array objects are tied to memory,
 whatever its strings, to such a world (`GatedRouteTie.of_not`). -/
-theorem ArrayCallRefinesAt.arrays {program : CheckedProgram} {runtime : Runtime.Interface}
+theorem ArrayCallRefinesAt.arrays [ObjectReading]
+    {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
     {declaration : Decl .impure} {code : Code .impure}
     (refines : ArrayCallRefinesAt program runtime projectionIds function declaration code)
@@ -520,7 +522,7 @@ refines its body at the source model with the `Array` calls under the calls of `
 `GatedRouteTie.bodiesRefineAt` at `thunks := ThunksDefined program`; the knot is
 `arrayModuleKnotRunAt`.
 -/
-theorem arrayModuleCallRunAt
+theorem arrayModuleCallRunAt [ObjectReading]
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -610,7 +612,7 @@ its `lean.h` body, which keeps every existing block, so it keeps the gated tie
 (`Header.callsRefineAt_externLinks`, `TieKeeps.preserve` of `GatedRouteTie.keeps`); the knot is
 `arrayModuleKnotRunWith`.
 -/
-theorem arrayModuleCallRunAt_linked
+theorem arrayModuleCallRunAt_linked [ObjectReading]
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -702,7 +704,8 @@ refines at the source model with the `Array` calls under the tie of the array ro
 It is `arrayModuleCallRunAt` at the module `[input.declaration]`, whose function map
 `input.functions` meets `notExtern` and `notArray` (`CalleeEntryReady.functions_unmapped`).
 -/
-theorem CalleeEntryReady.arrayCallRunAt (ready : input.CalleeEntryReady) (body : input.CalleeBody)
+theorem CalleeEntryReady.arrayCallRunAt [ObjectReading]
+    (ready : input.CalleeEntryReady) (body : input.CalleeBody)
     {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
     {ghost : MpzGhost} (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
     (defines :

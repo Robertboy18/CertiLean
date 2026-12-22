@@ -1,0 +1,18 @@
+{
+ "results": [
+  {
+   "id": "MoonshotAI__TCSExam/tasks/construction/graph-tsp-gap/solution/Basic.lean#0.0",
+   "method": "kernel",
+   "unlimited": false,
+   "process_seconds": 312.0246741771698,
+   "peak_rss_mb": 36556,
+   "load": 73.2,
+   "goal_cpu_seconds": 129.24,
+   "heartbeats_before": 32986813,
+   "outcome": "memory",
+   "message": "killed by the kernel's OOM killer at the 36G memory cap of its scope (peak 36,556 MB)",
+   "stopped": "memory",
+   "recheck": "run-rfb51e4f7499544e5a6c82a7f01862828.scope: oom-kill in the user journal, anon-rss in the kernel log"
+  }
+ ]
+}

@@ -169,7 +169,6 @@ def add (hooks : Module.Hooks) (ns f : Name) (declaration : Decl .impure)
     (members : Array Module.Member) (declarations : List (Decl .impure))
     (inputE readyE : Expr) (arguments : Array Expr) (programE functionsE targetsE : Expr)
     (profileOf : Expr → Expr → MetaM Expr) : TermElabM (Option Nat) := do
-  let saved ← getEnv
   let some bigs ← numberParameters? f declaration.params.toList | return none
   if declaration.params.all (bigs.contains ·.fvarId) || arguments.size != 20 then return none
   let refl := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
@@ -240,16 +239,14 @@ def add (hooks : Module.Hooks) (ns f : Name) (declaration : Decl .impure)
           `leaf` and `value leaf`, the members {owners} that release owned locals beside their \
           `Nat` and `Int` parameters, and the tests of their bodies and of `accepted` decided by \
           the kernel.")
-  let restore : Exception → TermElabM (Option Nat) := fun _ => do
-    setEnv saved
-    return none
-  if let some heartbeats ← tryCatchRuntimeEx (attempt []) restore then return some heartbeats
+  let try? (owners : List Name) (room : Nat := 0) : TermElabM (Option Nat) :=
+    attemptOr (attempt owners room) fun _ => return none
+  if let some heartbeats ← try? [] then return some heartbeats
   let room := match declaration.value with | .code code => incrementRoom code | .extern _ => 0
   if 0 < room then
-    if let some heartbeats ← tryCatchRuntimeEx (attempt [] room) restore then
-      return some heartbeats
+    if let some heartbeats ← try? [] room then return some heartbeats
   let owners := ownersOf declarations
   if owners.isEmpty then return none
-  tryCatchRuntimeEx (attempt owners) restore
+  try? owners
 
 end CertiLean.Tactic.Certify.OwnedBigClaim

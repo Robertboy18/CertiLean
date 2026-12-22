@@ -74,7 +74,7 @@ every tie with the laws of the Nat arithmetic.** For every runtime `runtime` wit
 (`contracts`, `natContracts`; `MpzGhost.Route`), every selection of contracts and list
 `natSelected` of kinds whose slices are in `input.program` (`sliced`, `natSliced`), every module
 `members` that declares no modeled extern (`notExtern`) and every tie `tie` with the laws
-`NatArithRun.NatArithKeeps`, the calls of the modeled externs refine over
+`NatArithRun.NatArithKeepsNext`, the calls of the modeled externs refine over
 `input.contractModuleFunctionsNat members links selection false intIds natSelected` under
 `WithCounts 0 (MpzTied ghost entry ∧ tie)`: `CalleeEntryReady.countedModulePrimitivesRefineAt_of`
 (the tie of the ghost by `MpzTied.of_preservesExistingBlocks`, its law by the frame law and the
@@ -95,7 +95,7 @@ theorem CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd (ready : input.Cal
     (contracts : ContractLayer.IncludesOf Contract.layerRegistry runtime ghost)
     (natContracts : ContractLayer.IncludesOf Contract.NatArith.family.entries runtime ghost)
     {tie : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (laws : NatArithRun.NatArithKeeps tie) :
+    (laws : NatArithRun.NatArithKeepsNext tie) :
     CallsRefineAt (WithCounts 0 fun allocation state memory =>
         MpzTied ghost entry allocation state memory ∧ tie allocation state memory)
       input.program runtime projectionIds (members.map Input.declaration)
@@ -128,7 +128,7 @@ module `members` that declares no modeled extern (`notExtern`) and every ghost o
 over `input.contractModuleFunctionsNat members links selection false intIds natSelected` under
 `WithCounts 0 (MpzTied ghost entry)` at `ContractLayer.extend (NatArithRun.extend base ghost)
 ghost`: `CalleeEntryReady.countedNatArithPrimitivesRefineAtAnd` at the tie that always holds
-(`NatArithRun.NatArithKeeps.trivial`).
+(`NatArithRun.NatArithKeeps.trivial.next`).
 -/
 theorem CalleeEntryReady.countedNatArithPrimitivesRefineAt (ready : input.CalleeEntryReady)
     {members : List Input} (links : List (Name × Clight.Function))
@@ -156,7 +156,7 @@ theorem CalleeEntryReady.countedNatArithPrimitivesRefineAt (ready : input.Callee
     ready.countedNatArithPrimitivesRefineAtAnd links linked ((isScalar.lift _).lift _) sliced
       natSliced notExtern (intIds := intIds) (route := route)
       (runtime := ContractLayer.extend (NatArithRun.extend base ghost) ghost)
-      (ContractLayer.includesOf_extend _ _) contracts NatArithRun.NatArithKeeps.trivial
+      (ContractLayer.includesOf_extend _ _) contracts NatArithRun.NatArithKeeps.trivial.next
 
 /--
 **The members of a module with count steps refine under the closed calls of the module, the

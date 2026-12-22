@@ -319,7 +319,7 @@ theorem exists_heapRelease
         simpa using encoded
       subst one
       obtain ⟨finalMemory, cold, finalRelation, finalCounts, keeps, agree, frame, _⟩ :=
-        exists_coldRelease relation counts lookup single (ReleaseReadyExcept.nil_iff.mpr ready)
+        exists_coldRelease relation counts lookup single ready.kinds
           release closureHeap headers
       exact ⟨finalMemory, .cold count (by decide) (by decide) cold, finalRelation, finalCounts,
         keeps, agree, frame⟩

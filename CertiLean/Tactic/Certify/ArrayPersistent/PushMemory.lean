@@ -83,7 +83,8 @@ theorem Readable.push (a : Readable m b capacity xs) {x : Value} (object : Canon
   refine ⟨n, call, after, by unfold Memory.State.validBlock; rw [next]; exact valid,
     by rw [permissions]; exact arrayAllocationMemory_countWritable alloc,
     ⟨⟨⟨carrier, ?_⟩, size, ?_, room, fits⟩, by simp, ?_,
-      ⟨by rw [permissions]; exact writable.1, fun i h => by rw [permissions]; exact writable.2 i h⟩,
+      fun _ => ⟨by rw [permissions]; exact writable.1,
+        fun i h => by rw [permissions]; exact writable.2 i h⟩,
       fun _ => ?_⟩⟩
   · rw [low .int32 4 (by simp [Memory.chunkSize]),
       below .int32 4 (by omega) (by simp [Memory.chunkSize, d])]

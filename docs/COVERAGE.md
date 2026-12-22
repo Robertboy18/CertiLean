@@ -194,35 +194,30 @@ theorem depends on no axiom other than `propext`, `Classical.choice` and `Quot.s
 is read from the proof term. The [result table](../audit/decide/results.md) is written by the
 runner.
 
-| Upstream file | Goals | Proved | Run route | Kernel route | Heartbeat limit |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `rangePolymorphic` | 75 | 49 | 0 | 49 | 26 |
-| `sint_conversions` | 20 | 20 | 12 | 8 | 0 |
-| `array_isEqvAux` | 11 | 11 | 0 | 11 | 0 |
-| `1985` | 8 | 0 (impossible) | 0 | 0 | 0 |
-| `trivial_uint`, `string_slice`, `11773` | 10 | 10 | 4 | 6 | 0 |
-| **Total** | **124** | **90** | **16** | **74** | **26** |
-
-The 26 range goals at the heartbeat limit are labeled as such in the corpus, with the first line
-of Lean's error: 23 reach the proof checking limit and three time out in `isDefEq`. At
-maxHeartbeats 500000, `certified_decide` proves each of them on the kernel route.
+| Upstream file | Goals | Proved | Run route | Kernel route |
+| --- | ---: | ---: | ---: | ---: |
+| `rangePolymorphic` | 75 | 75 | 0 | 75 |
+| `sint_conversions` | 20 | 20 | 12 | 8 |
+| `array_isEqvAux` | 11 | 11 | 0 | 11 |
+| `1985` | 8 | 0 (impossible) | 0 | 0 |
+| `trivial_uint`, `string_slice`, `11773` | 10 | 10 | 4 | 6 |
+| **Total** | **124** | **116** | **16** | **100** |
 
 On the run route, `certify` proves the decision function correct for every input, and the
 kernel checks one run of its C function on the literals of the goal. The kernel does not
-evaluate `decide p`. Of the 74 goals on the kernel route, 30 have no literal of `UInt8` to
-`UInt64` or `Int8` to `Int64`. They use `Nat` or `Int` numbers, strings, unbounded ranges, named
-bounds such as `Int16.maxValue`, or `USize` and `ISize`, whose width Lean leaves to the
-platform. The other 44 have such literals, but their decision
-function has no level-3 certificate yet. For example, the ranges build a closure, the `ISize`
-conversions call `ISize.ofNat`, and the `ByteArray` fold allocates an array.
+evaluate `decide p`. Of the 100 goals on the kernel route, 36 name none of the types `UInt8` to
+`UInt64` and `Int8` to `Int64`. They use `Nat` or `Int` numbers, strings, or `USize` and `ISize`,
+whose width Lean leaves to the platform. The other 64 name one of these types. The run route
+needs a level-3 certificate of the decision function, which many of these goals do not have yet.
+For example, the ranges build a closure, the `ISize` conversions call `ISize.ofNat`, and the
+`ByteArray` fold allocates an array.
 `certified_decide +verbose` gives the reason for each goal.
 
-Three of the proofs depend on [checked simplification](../CertiLean/Tactic/Decide/Fusion.lean).
-Two decisions use a range's size in place of the length of its list. A third uses
+Four of the proofs depend on [checked simplification](../CertiLean/Tactic/Decide/Fusion.lean).
+Three decisions use a range's size in place of the length of its list. The fourth uses
 `ReflBEq` to prove that an array compares equal to itself without building a million
 elements. Lean checks that both decision procedures return the same Boolean. The
-Clight certificates cover the simplified program. The `Int8` range-size goal,
-`(*...* : Std.Rii Int8).toList.length = 256`, reaches the heartbeat limit.
+Clight certificates cover the simplified program.
 
 **The eight `1985` goals are impossible to verify in stock Lean.** `Json.parse` runs the
 partial definition `Lean.Json.Parser.anyCore`, and `Json.pretty` runs the partial definition

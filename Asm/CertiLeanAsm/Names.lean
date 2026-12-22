@@ -31,8 +31,10 @@ namespace CertiLean
 open Lean Elab Term Meta
 
 /-- The terms that `freeze` recorded, by the namespace of the commands that use them. The state is
-not persistent: it is not exported to importing modules. -/
-initialize givenExt : EnvExtension (NameMap (Array Expr)) ← registerEnvExtension (pure {})
+not persistent: it is not exported to importing modules. It is local to the environment branch
+that records it, so that a tactic can run the commands in a proof elaborated in parallel. -/
+initialize givenExt : EnvExtension (NameMap (Array Expr)) ←
+  registerEnvExtension (pure {}) (asyncMode := .local)
 
 /-- Records the terms `es` as the terms `given% i` of the namespace `ns`. Fails when one of them
 has a metavariable, a free variable or a universe parameter (a section `variable` or an unsolved

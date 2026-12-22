@@ -278,20 +278,17 @@ initializers of the leaves by `InitRunsWith.of_objectInitRefines` and the facts 
 `onceObjectNestedCallRefines` at the claims of the `cᵢ`; then
 `OnceObjectNestedRefines.of_cellsDefinedCheck`. The lookups, the shapes, the checks of the bodies
 and the separation of the cells are checked by the kernel (`Eq.refl`, `decide`). The kernel's
-cost of the theorems, or the zero cost, with the environment of before, when a step fails, an
-error, a runtime one included, stops the attempt (the trace class `CertiLean.kernel` prints the
-reason) or half of the heartbeats are spent; the attempt runs with half of the heartbeats
+cost of the theorems, or the zero cost, with the environment and the messages of before, when a step
+fails, an error, a runtime one included, stops the attempt (the trace class `CertiLean.kernel`
+prints the reason) or half of the heartbeats are spent; the attempt runs with half of the heartbeats
 left. -/
 def Once.addObjectNestedClaim (configName : Name) (evaluation : Evaluation)
     (recordE evaluationE validE checksE : Expr) (ns f : Name) : Elab.Term.TermElabM KernelCost := do
-  let env ← getEnv
   let context ← readThe Core.Context
   let now ← IO.getNumHeartbeats
   let used := now - context.initHeartbeats
   if context.maxHeartbeats != 0 && 2 * used > context.maxHeartbeats then return {}
-  let bounded (ctx : Core.Context) : Core.Context :=
-    if ctx.maxHeartbeats == 0 then ctx
-    else { ctx with initHeartbeats := now, maxHeartbeats := (ctx.maxHeartbeats - used) / 2 }
+  let bounded := boundedHeartbeats now (· / 2)
   let indexOf (c : Name) : MetaM Nat := do
     let some index := evaluation.definitions.findIdx? (·.declaration.name == c)
       | throwError "no C definition of {c}"
@@ -552,8 +549,7 @@ def Once.addObjectNestedClaim (configName : Name) (evaluation : Evaluation)
       let claimKernel ← addTheorem (ns ++ `refines_initial_nested) statement proof
         (Once.refinesObjectNestedDoc ns f (cells.map (·.name)) (leaves.map (·.name)))
       return add (add kernel cellKernel) claimKernel
-  tryCatchRuntimeEx (withTheReader Core.Context bounded attempt) fun e => do
-    setEnv env
+  attemptOr (withTheReader Core.Context bounded attempt) fun e => do
     trace[CertiLean.kernel] "no {ns ++ `refines_initial_nested}: {e.toMessageData}"
     return {}
 

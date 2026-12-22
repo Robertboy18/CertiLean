@@ -1449,7 +1449,7 @@ theorem ClosureSharedReached.exists_free (runtime : Runtime.Interface)
       ⟨{ relation with
           avoidsReserved := fun _ _ ⟨_, _, found⟩ => by simp [HeapImage.noLocals] at found },
         by constructor <;> intros <;> simp_all [HeapImage.noLocals]⟩
-      counts lookup single head release fun _ => ⟨code, closureHeap⟩
+      counts lookup single head.kinds release fun _ => ⟨code, closureHeap⟩
   exact ⟨cascadeMemory, .free reached release keeps⟩
 
 end Shared

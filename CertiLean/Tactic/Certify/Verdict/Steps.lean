@@ -135,8 +135,7 @@ def ground (ns : Name) (statics : Array (Name × String)) (f : Name) (inputE : E
     (profileE : Expr) (codeE : Expr) (headerCalls? : Option Statics.HeaderCalls)
     (addResidual : Array Expr → String → TermElabM Expr) (bodyReadyName : Name) (filtered : Bool) :
     TermElabM (Option (Expr × KernelCost)) := do
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (do
     let staticsName := ns ++ `statics
     let staticsE ← Statics.staticsExpr statics
     addDefinition staticsName (← inferType staticsE) staticsE (Statics.staticsDoc f)
@@ -147,10 +146,8 @@ def ground (ns : Name) (statics : Array (Name × String)) (f : Name) (inputE : E
     let kernel ← addTheorem bodyReadyName type value
       (Statics.bodyReadyDoc ns f witnessText headerCalls?.isSome ++
         Module.profileDoc filtered "BodyProfile.dispatcher")
-    return some (mkConst staticsName, kernel)
-  catch _ =>
-    setEnv env
-    return none
+    return some (mkConst staticsName, kernel))
+    fun _ => return none
 
 /--
 `let once` of `certifyRecordedCostingWithRoots`: The once route (`Tactic.Certify.Once`): `none` without
@@ -177,8 +174,7 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
   let reads := Once.onceReadsWithin recording evaluation.functions code
   if reads.isEmpty then return none
   let names := reads.map (·.name)
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (do
     let staticsName? ← if statics.isEmpty then pure none else do
       let staticsName := ns ++ `statics
       let staticsE ← Statics.staticsExpr statics
@@ -305,11 +301,10 @@ def once (recording : Recording) (evaluation : Evaluation) (code : Code Purity.i
                       coldKernel.milliseconds + initialKernel.milliseconds +
                       closedKernel.milliseconds }
     return some (names, kernel, claimKernel, ← cold, staticsName?.map (·, scalar),
-      counted)
-  catch error =>
-    setEnv env
-    trace[CertiLean.kernel] "the once route does not take {f}: {error.toMessageData}"
-    return none
+      counted))
+    fun error => do
+      trace[CertiLean.kernel] "the once route does not take {f}: {error.toMessageData}"
+      return none
 
 /--
 `let residualPath` of `certifyRecordedCostingWithRoots`: G of the validator route after the checked
@@ -563,8 +558,7 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
       (CompCert.V318.Concrete.Runtime.ContractLine.check [] [declaration] code ||
         !nat && countedLine || drops) do
     return none
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (do
     let counted ← if nat then pure false else do
       pure (drops || countedLine || (← Body.kernelTrue (mkApp2
         (mkConst ``Tactic.Certify.ArrayCall.definesOps)
@@ -689,11 +683,10 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
         the witness `{witnessText}` ({if counted then "`BodyModule.validateAt_sound`"
           else "`BodyModule.validate_sound`"})." ++
         (if header then "" else Module.profileDoc filtered profileText))
-    return some (.ok (kernel, externalsE, counted))
-  catch error =>
-    setEnv env
-    if !statics.isEmpty || !headers.isEmpty then return none
-    return some (.error (← error.toMessageData.toString))
+    return some (.ok (kernel, externalsE, counted)))
+    fun error => do
+      if !statics.isEmpty || !headers.isEmpty then return none
+      return some (.error (← error.toMessageData.toString))
 
 /-- The runtime `EndToEnd.contractArrayRuntime program ghost` and the profile
 `BodyProfile.contractArray program globals ghost namesNodup` at the input `inputE`
@@ -1075,11 +1068,11 @@ def coveredRefines (ns f : Name) (input entryReady calleeBody links linked : Exp
 /-- Add the theorem `name` at the first of the claims `claims` (statement, proof and
 documentation) that the kernel accepts, the next one after each rejection, the last one without
 that fallback: the kernel's cost. -/
-def addFirstClaim (name : Name) : List (Expr × Expr × String) → CoreM KernelCost
+def addFirstClaim (name : Name) : List (Expr × Expr × String) → MetaM KernelCost
   | [] => throwError "no claim for {name}"
   | [(type, value, doc)] => addTheorem name type value doc
   | (type, value, doc) :: rest =>
-      tryCatchRuntimeEx (addTheorem name type value doc) fun _ => addFirstClaim name rest
+      attemptOr (addTheorem name type value doc) fun _ => addFirstClaim name rest
 
 /-- The reason `reason` for no `total` of the contract route with its own body check, or, when
 the theorem `refinesName` is the claim from the initial memory
@@ -1174,7 +1167,7 @@ def contractArrayOr (closeResidual? : Option (MVarId → TermElabM Bool))
     (inPhase "I (instantiation)" (Body.kernelTrue (mkApp (mkConst ``Bool.not) changesE)))
     fun _ => pure false
   unless kept do return ← otherwise
-  let envBefore ← getEnv
+  let before ← Before.now
   let attempt ← tryCatchThe Rejection
     (do
       match ← contractAttempt none programE evaluation inputE inline namesNodupE natArithNodes []
@@ -1188,7 +1181,7 @@ def contractArrayOr (closeResidual? : Option (MVarId → TermElabM Bool))
       | .error _ => pure none)
     fun _ => pure none
   let some (kernel, linksE, selectionArgs, externalsE) := attempt
-    | setEnv envBefore; otherwise
+    | before.restore; otherwise
   found.set (some (linksE, selectionArgs, externalsE))
   pure kernel
 
@@ -1376,7 +1369,6 @@ def calleeTotalAttempt (f : Name) (parameters : List (Param Purity.impure)) (pro
       | .ok none =>
         -- `Nat` parameters, in every runtime interface (`calleeNatTotalTheorem?`): by
         -- `Eq.refl` first; when the kernel rejects that, with the rewritten readback equation
-        let natEnv ← getEnv
         let nat (normalize : Bool) :
             TermElabM (Except String (Option (KernelCost × TotalScope))) :=
           tryFresh
@@ -1392,7 +1384,6 @@ def calleeTotalAttempt (f : Name) (parameters : List (Param Purity.impure)) (pro
         match ← nat false with
         | .error reason =>
           if reason.startsWith kernelRejects then
-            setEnv natEnv
             nat true
           else return .error reason
         | .ok none =>

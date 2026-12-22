@@ -182,8 +182,7 @@ def certify? (hooks : Module.Hooks) (context : RunCheck.Context) : TermElabM (Op
     | return none
   let statics := tables functions context.code calleeCode
   let headroom := calleeCost + cost
-  let env ← getEnv
-  try
+  attemptOr (limits := false) (do
     let ns := certileanNamespace (← getEnv) context.f
     let inlineName := ns ++ `inline_closure
     let inlineHeartbeats ← hooks.addTheorem inlineName
@@ -326,10 +325,9 @@ def certify? (hooks : Module.Hooks) (context : RunCheck.Context) : TermElabM (Op
     return some { headroom, statics := true, tagged := true,
                   theorems := #[(inlineName, inlineHeartbeats)] ++ memberHeartbeats ++
                     #[(calleeRunName, calleeRunHeartbeats), (runName, runHeartbeats),
-                      (context.refinesName, refinesHeartbeats)] }
-  catch error =>
-    trace[Meta.debug] "tagged call: {error.toMessageData}"
-    setEnv env
-    return none
+                      (context.refinesName, refinesHeartbeats)] })
+    fun error => do
+      trace[Meta.debug] "tagged call: {error.toMessageData}"
+      return none
 
 end CertiLean.Tactic.Certify.TaggedCall

@@ -93,7 +93,7 @@ closure placements, constructor objects and stores into the reserved blocks, at 
 the caller premise of its claim (the once cells warm, `Closing.TablesWarm`), with no premise on the
 counts or the tie of the memory (`CountedStaticReachedRuns.of_drops`) and none on the arguments:
 the body drops and passes at a marked index of a call no parameter (`bigArgumentsTypedAt` at no
-source type, `CountedStaticReachedRuns.of_freeAt`). -/
+source type, `CountedStaticReachedRuns.of_repsNil`). -/
 example (value : Lean.Name → CertiLean.Runtime.Value)
     (typed : ∀ entry ∈ tmAddSecs.certified.cells,
       CompCert.V318.Concrete.Runtime.GeneratedValueType (value entry.1) entry.2.1) :

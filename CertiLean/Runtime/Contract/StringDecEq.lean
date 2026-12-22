@@ -15,8 +15,8 @@ defines it, so the C call is an `EF_external` call, and this module states what 
 a contract, in the style of `Contract.Entry`. `Tactic.Header.StringEq.callReturnsFrom_decEq` runs
 the `lean.h` body on every two string objects and returns the same `uint8_t`.
 
-* `StringDecEq`: on two string objects (`Source.Claim.stringRep`), it returns the C `uint8_t` of
-  the equality of their strings and leaves the memory unchanged.
+* `StringDecEq`: on two string objects (`Source.Claim.stringObjectRep`), it returns the C `uint8_t`
+  of the equality of their strings and leaves the memory unchanged.
 * `stringDecEqEntry`: the entry `uint8_t lean_string_dec_eq(lean_object *, lean_object *)` with
   that rule (the rule reads no MPZ object, so it ignores the ghost).
 * `stringDecEqModel`, `stringDecEq_model`: an implementation that meets the rule, which compares
@@ -31,17 +31,17 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
-open CertiLean.Source.Claim (stringRep)
+open CertiLean.Source.Claim (stringObjectRep)
 
 /--
 The calls of `uint8_t lean_string_dec_eq(b_lean_obj_arg s1, b_lean_obj_arg s2)` that the contract
-admits: two arguments that are string objects (`stringRep`) of `text` and `text'`. The result is
-the C `uint8_t` 1 when the two strings are equal and 0 otherwise, and the memory is unchanged.
+admits: two arguments that are string objects (`stringObjectRep`) of `text` and `text'`. The result
+is the C `uint8_t` 1 when the two strings are equal and 0 otherwise, and the memory is unchanged.
 -/
 def StringDecEq (arguments : List Value) (memory : Memory.State) (result : Value)
     (finalMemory : Memory.State) : Prop :=
-  ∃ (x y : Value) (text text' : String), arguments = [x, y] ∧ stringRep.holds memory text x ∧
-    stringRep.holds memory text' y ∧ result = .int (if text = text' then 1 else 0) ∧
+  ∃ (x y : Value) (text text' : String), arguments = [x, y] ∧ stringObjectRep.holds memory text x ∧
+    stringObjectRep.holds memory text' y ∧ result = .int (if text = text' then 1 else 0) ∧
     finalMemory = memory
 
 /-- The registry entry of `uint8_t lean_string_dec_eq(lean_object *, lean_object *)`, with the
@@ -71,7 +71,7 @@ def stringDecEqModel (memory : Memory.State) : List Value → Option Value
 `stringDecEqModel` returns a result, and the rule admits that result with the memory
 unchanged. -/
 theorem stringDecEq_model {memory : Memory.State} {x y : Value} {text text' : String}
-    (holds : stringRep.holds memory text x) (holds' : stringRep.holds memory text' y) :
+    (holds : stringObjectRep.holds memory text x) (holds' : stringObjectRep.holds memory text' y) :
     ∃ result, stringDecEqModel memory [x, y] = some result ∧
       StringDecEq [x, y] memory result memory := by
   refine ⟨.int (if text = text' then 1 else 0), ?_, x, y, text, text', rfl, holds, holds', rfl,
@@ -100,7 +100,7 @@ two string objects returns the result of `stringDecEqModel`, with the empty trac
 unchanged. -/
 theorem externalCall_stringDecEq (base : Runtime.Interface) (ghost : MpzGhost)
     {memory : Memory.State} {x y : Value} {text text' : String}
-    (holds : stringRep.holds memory text x) (holds' : stringRep.holds memory text' y) :
+    (holds : stringObjectRep.holds memory text x) (holds' : stringObjectRep.holds memory text' y) :
     ∃ result, stringDecEqModel memory [x, y] = some result ∧
       (externalUnion base (ContractLayer.Call [stringDecEqEntry] ghost base)).externalCall
         stringDecEqEntry.external [x, y] memory base.emptyTrace result memory :=

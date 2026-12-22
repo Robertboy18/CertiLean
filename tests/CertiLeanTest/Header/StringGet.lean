@@ -54,8 +54,9 @@ theorem utf8Get_fresh (base : Runtime.Interface) (ghost : MpzGhost) (memory : Me
       Gets base ghost stringMemory (.pointer literal.nextBlock Offset.zero) n
         (String.Pos.Raw.get "L∃∀N" ⟨n⟩).val := by
     have reads := Contract.stringUtf8GetRead_of_position position
-    obtain ⟨result, -, rule⟩ := Contract.stringRead_model _ holds fits reads
-    obtain rfl := Option.some.inj ((Contract.StringRead.result_eq rule holds fits).symm.trans reads)
+    obtain ⟨result, -, rule⟩ := Contract.stringRead_model _ (stringRep_object holds) fits reads
+    obtain rfl := Option.some.inj ((Contract.StringRead.result_eq rule
+      (stringRep_object holds) fits).symm.trans reads)
     exact Or.inr (.entry (List.mem_singleton_self _) rfl rfl rule)
   have first := gets 1 (by decide) (.inl (by decide))
   have second := gets 4 (by decide) (.inl (by decide))
@@ -73,7 +74,7 @@ theorem utf8Get_inside {memory finalMemory : Memory.State} {x result : Value}
     ¬ Contract.StringRead Contract.stringUtf8GetRead [x, .long (taggedWord 2)] memory result
       finalMemory := by
   intro call
-  have reads := Contract.StringRead.result_eq call holds (by decide)
+  have reads := Contract.StringRead.result_eq call (stringRep_object holds) (by decide)
   have outside : ¬ ((⟨2⟩ : String.Pos.Raw).IsValid "L∃∀N" ∨ "L∃∀N".utf8ByteSize ≤ 2) := by
     decide
   rw [Contract.stringUtf8GetRead, if_neg outside] at reads
