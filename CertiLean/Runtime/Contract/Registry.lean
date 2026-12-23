@@ -17,6 +17,7 @@ import CertiLean.Runtime.Contract.ByteArrayPush
 import CertiLean.Runtime.Contract.IntArith
 import CertiLean.Runtime.Contract.IntDivExact
 import CertiLean.Runtime.Contract.IP
+import CertiLean.Runtime.Contract.MixHash
 import CertiLean.Runtime.Contract.NatAbs
 import CertiLean.Runtime.Contract.NatArith
 import CertiLean.Runtime.Contract.NatCall

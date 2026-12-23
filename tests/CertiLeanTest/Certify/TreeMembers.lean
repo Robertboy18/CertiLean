@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Members of the module that call themselves on a recursive field of their parameter
@@ -104,10 +105,11 @@ file (`Shaped.selfCandidate?`), and it is certified by
 It is an example: the theorem holds for every self recursive member alone whose body the shaped
 validator accepts with self tail calls, and for every list of links.
 
-Two calls stay rejected. `lastOrSucc` computes `d + 1` before its call of `lastOr`, and the
-wrapper route takes only literals and constructors without fields before the call. `Poly.depth`
+These routes do not take two calls. `lastOrSucc` computes `d + 1` before its call of `lastOr`, and
+the wrapper route takes only literals and constructors without fields before the call. `Poly.depth`
 calls itself outside tail position and adds `1` by `Nat.add`, a call that the shaped route does
-not take, and the body validator leaves a hole at that call. `Poly.coeff`, the shape of
+not take, and the body validator leaves a hole at that call. The counted route
+(`Tactic.Certify.CountedRoute`), one of the last passes, certifies both. `Poly.coeff`, the shape of
 `Int.Linear.Poly.coeff`, compares two `Nat`s with `Nat.decEq`, whose C function reads memory, and
 returns the `Int` literal `0` in its other arm: the contract route takes its shaped body with the
 self call in tail position, and certifies it by `EndToEnd.HeaderContractWarmShapedCallRefines`
@@ -208,8 +210,15 @@ def lastOrSucc (xs : List Nat) (d : Nat) : Nat := lastOr xs (d + 1)
 /--
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.TreeMembers.lastOrSucc (witness value (hole), without node checks): let _x.9 := Nat.add d.7 _uniq.8; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness hole of the member CertiLeanTest.Certify.TreeMembers.lastOr has holes under the contract profile with node checks: cases on x.1 : tobj; the body validator takes a `cases` only on a discriminant of the type `UInt8` (`checkCases`), and a `cases` on an object is a node of the validator of bodies with object `cases` (`BodyModule.validateShaped`), which the route does not run
 -/
-#guard_msgs (drop warning, error) in
+#guard_msgs (drop warning, all) in
+certilean_before_passes lastOrSucc
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean lastOrSucc
+
+example := (lastOrSucc.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- A binary tree with a size, a key and a value at each inner node, the shape of the trees of
 `Std.DTreeMap.Internal.Impl`. -/
@@ -384,7 +393,14 @@ def Poly.depth : Poly → Nat
 
 /-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.TreeMembers.Poly.depth (witness cases [value (leaf), value (hole)], without node checks): let _x.4 := CertiLeanTest.Certify.TreeMembers.Poly.depth _uniq.3; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes Poly.depth
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean Poly.depth
+
+example := (Poly.depth.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- Whether a list of `UInt32` has an element equal to `y`: its self call in tail position is in an
 arm of a `cases` on the comparison `x == y`, a call of the function `UInt32.decEq` of `lean.h` with

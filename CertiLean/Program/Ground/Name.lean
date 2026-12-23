@@ -39,9 +39,10 @@ Source side, the model of these calls:
 * `nameOpNames_facts`: no name of `nameOpNames` is a modeled extern of `Source.primNames` or an
   `Array` call of the table.
 
-That `NameCall` is what the compiled functions do is a modeling assumption: it says that the
-runtime's `lean_string_hash` is `stringHash` and its `lean_uint64_mix_hash` is `mixHash64`, which
-the kernel cannot check.
+That `NameCall` is what the compiled functions do is a modeling assumption. It says that the
+runtime's `lean_string_hash` is `stringHash` and that the compiled `mixHash` is
+`lean_uint64_mix_hash`, which the kernel cannot check. That the body of `lean_uint64_mix_hash` in
+lean.h computes `mixHash64` is a theorem (`Runtime.Contract.MixHash`).
 -/
 
 namespace CertiLean.EmitC.ToClight

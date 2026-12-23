@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Modules of several members with self calls in tail position over the Nat arithmetic
@@ -39,8 +40,10 @@ members. The self tail module route does not take it (its witness has a hole tha
 call in tail position), and the contract module route takes the module
 (`ContractModule.tailModule`), as it takes `halves`, whose member `half` is kept out of line by
 `noinline`: both are certified, `EndToEnd.DeepSetsNatArithModuleCallRefines`, examples of the
-route. `countDown` has the same shape but compares and subtracts `Int`s, which the route does not
-take with self calls in tail position: it keeps the error of the self tail module route.
+route. `countDown` has the same shape but compares and subtracts `Int`s, which that route does not
+take with self calls in tail position: the self tail module route rejects it, and the counted route
+(`Tactic.Certify.CountedRoute`), one of the last passes, takes both and certifies it over the values
+of its closed `Int`s.
 
 `gcdSum` sums `Nat.gcd k 12` in its local loop `go`: `Nat.gcd` is an operation of the table of the
 exported `Nat` runtime functions (`Source.Model.NatCallOp`), so the module of `gcdSum` (its body
@@ -207,7 +210,14 @@ def countDown : Nat → Int → List Char → List Char
 
 /-- error: certilean: G (residual): callee: the self tail module route does not take the module of CertiLeanTest.Certify.ContractTailMembers.countDown, which has a self call in tail position: a body under a hole of the witness value (hole) is not a self call in tail position that the emitter writes in place with the parameters assigned in order (`selfTailCheck`) or through temporaries (`selfTailBufferedCheck`) -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes countDown
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean countDown
+
+example := (countDown.certified.refines : ∀ value, _ →
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 /-- The sum of `Nat.gcd k 12` for `k` below `n`. -/
 def gcdSum (n : Nat) : Nat := go n 0

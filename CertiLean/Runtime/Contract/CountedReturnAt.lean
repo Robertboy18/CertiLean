@@ -807,7 +807,7 @@ theorem CalleeBodyReadyWith.countedReturnRecursiveAtGuarded
               callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
                 boxHeader.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
                 boxHeader.runtime.initialization.boxIdentifier_eq⟩)
-          room (fun holds evaluation q => (holds q).letStep (keepsOf q) evaluation) (fun run holds => papKeeps run holds)
+          room (fun holds evaluation q => (holds q).letStep (keepsOf q) evaluation) (fun _ run holds => papKeeps run holds)
           (nextRecursive returnsReady.letDecl_next)
   | setTag countedEq includes header _ nextRecursive =>
       exact

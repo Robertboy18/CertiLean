@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 import Std.Data.DTreeMap.Internal.Cell
 import Std.Data.DTreeMap.Internal.Zipper
 
@@ -25,7 +26,10 @@ takes every such wrapper whose bodies pass these checks; `ofOption` is one examp
 
 `step` is a copy of `Std.DTreeMap.Internal.Zipper.step`, also a wrapper of a `_redArg` member that
 begins with object `cases`, whose member calls `prependMap`, which calls itself: the costs of a
-recursive module do not exist (`CoveredRoute.costs?`), so it stays rejected.
+recursive module do not exist (`CoveredRoute.costs?`), so this route does not take it. The counted
+route (`Tactic.Certify.CountedRoute`), one of the last passes, has no costs and certifies it with
+the claim `HeaderRouteModuleCallRefines`; `certilean_before_passes` pins the decision before these
+passes.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -83,6 +87,14 @@ def step {α : Type} {β : α → Type} :
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Heap.CoveredWrapper.step (witness hole): let _x.21 := CertiLeanTest.Heap.CoveredWrapper.step._redArg x.20; the residual CertiLeanTest.Heap.CoveredWrapper.step.certified.residual is open: ∀ (hole : Code Purity.impure), hole ∈ step.certified.holes → CalleeBodyReady step.certified.input.programCertificate step.certified.program (dispatcher step.certified.program) dispatcherIds [step.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [step.certified.declaration])) step.certified.input.functions (step.certified.ready.callee step.certified.program (dispatcher step.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes step
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean step
+
+/-- `refines` of `step` is the claim of the counted route: `prependMap` in its module calls
+itself. -/
+example := (step.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLeanTest.Heap.CoveredWrapper

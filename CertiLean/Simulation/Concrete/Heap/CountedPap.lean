@@ -150,11 +150,13 @@ include moduleName declarationNames output resolved boundary runtimeHeader main 
 `countedPapLetRecursive` with one further entry premise `extra`: a `let x := pap f ys` extends a
 simulation of its continuation under the entry premises `CountsReady headroom`, `nextFact` and
 `extra` to one of the let under `CountsReady headroom`, `fact` and `extra`, at every result relation
-`resultRelation`, when `extra` carries over every run `PapLetRun` of the let from the entry's
-states (`extraTransport`); the other premises are those of `countedPapLetRecursive`.
+`resultRelation`, Clight tail and lexical root, when `extra` carries over every run `PapLetRun` of
+the let from the entry's states, which have the generated-function state relation
+(`extraTransport`); the other premises are those of `countedPapLetRecursive`.
 -/
 theorem countedPapLetRecursiveWith
     {extra : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {clightTail : List Clight.Statement} {root : Option LexicalRoot}
     (setting : PapLetSetting certified program runtime directContext lowered.function)
     (callee : PapLetCallee program runtime directContext code functionName info)
     (partialApply :
@@ -181,6 +183,8 @@ theorem countedPapLetRecursiveWith
         {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
         {allocation : BlockAllocation} {targetMemory : Memory.State}
         {sourceState : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value},
+        GeneratedFunctionStateRelation projectionIds program.composites targetLocals allocation
+          sourceState targetMemory →
         ∀ run : PapLetRun program runtime projectionIds setting.header callee.source code
             ⟨loweringState, targetLocals, targetTemps, allocation, targetMemory, sourceState⟩
             declaration arguments values,
@@ -195,12 +199,12 @@ theorem countedPapLetRecursiveWith
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next
+        next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
-      rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
+      rootAllocation sourceJoins sourceResult resultRelation (.let declaration next) clightTail root
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
   intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
@@ -270,7 +274,7 @@ theorem countedPapLetRecursiveWith
   obtain ⟨child⟩ :=
     nextRecursive reservedValid rootAvoids rootBelow localsUnreserved
       (located.afterPapLet run valueShape) laterCounts nextHolds
-      (extraTransport run extraHolds) childTyped
+      (extraTransport located.entry.invariant.state run extraHolds) childTyped
       (rootExtension.trans (blockAllocation.extend_extends.trans run.extension)) laterFrame
       nextExecution
   obtain ⟨resources⟩ := run.nonempty_resources notTail valueStep child.simulation
@@ -331,7 +335,7 @@ theorem countedPapLetRecursive
     blockAllocation targetMemory sourceState located counts holds
   exact
     countedPapLetRecursiveWith setting callee partialApply valueShape objectResult boxSetting room
-      (extra := fun _ _ _ => True) transport (fun _ _ => trivial)
+      (extra := fun _ _ _ => True) transport (fun _ _ _ => trivial)
       (by
         intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps
           allocation targetMemory sourceState located

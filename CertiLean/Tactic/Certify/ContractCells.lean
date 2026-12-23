@@ -307,7 +307,8 @@ cells (`Eq.refl true`), paired with `CellsInitializedAt` at that map (the initia
 runtime interfaces of the claim, whose contracts they call). Its name with the kernel's
 heartbeats; nothing when
 `refines_reached` is missing or has another form, or when `bounded` fails (at the reading of that
-form or at the claim).
+form or at the claim), or when there is neither a cell nor a static. With statics and no cell the
+memory is that of the initial world with the statics, so the premise that they are placed is gone.
 -/
 def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List Once.Read)
     (statics : Array (Name × String)) (strings : List (Name × String)) (inputE : Expr) :
@@ -315,7 +316,7 @@ def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List O
   let ns := context.f ++ `certified
   let reachedName := ns ++ `refines_reached
   let cellsName := ns ++ `refines_initial_cells
-  if reads.isEmpty then return #[]
+  if reads.isEmpty && statics.isEmpty then return #[]
   let some info := (← getEnv).find? reachedName
     | trace[CertiLean.kernel] "no closed cells claim of {context.f}: no {reachedName}"
       return #[]

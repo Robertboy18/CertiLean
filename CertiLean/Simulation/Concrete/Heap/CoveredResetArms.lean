@@ -566,7 +566,7 @@ theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursiveWith
               cases values with
               | nil => cases binding; exact holds
               | cons => cases binding)
-            extraJump
+            extraJump.up
             (fun lookup => by
               rw [Option.some.inj (lookup.symm.trans keepFound), keepValue]
               intro keepContinuation keepCall _ _ _ _ keepLowering
@@ -629,7 +629,7 @@ theorem JumpStructuralEnvironment.countedCoveredResetArmsRecursiveWith
               cases values with
               | nil => cases binding; exact holds
               | cons => cases binding)
-            extraJump
+            extraJump.up
             (fun lookup => by
               rw [Option.some.inj (lookup.symm.trans deleteFound)]
               intro deleteContinuation deleteCall _ _ _ _ deleteLowering

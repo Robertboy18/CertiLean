@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Tests for the node checks of the contract module route
@@ -34,7 +35,8 @@ that a member cases on (`Module.ShapedMember.others`):
   member by the counted self tail route of the contract scope, and the claim is
   `HeaderContractShapedModuleCallRefines` over the member.
 - `RA.getOff` is rejected with the first message only. Its member calls itself at `n - p`, and
-  `Nat.sub` is no function of the contract scope.
+  `Nat.sub` is no function of the contract scope. The counted route (`Tactic.Certify.CountedRoute`),
+  one of the last passes, certifies it, with the claim `HeaderRouteModuleCallRefines`.
 
 The kernel's first check is deep, so each test raises `maxRecDepth`. The functions are four
 examples; the retry, the wrapper route and the text of the holes are general (every member of every
@@ -110,6 +112,14 @@ def RA.getOff {α : Type} (a : RA α) (n : Nat) : α :=
 /-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.RA.getOff (witness hole, without node checks): let _x.14 := CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.RA.getOff._redArg a.12 n.13; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness hole of the member CertiLean.Tactic.CertiLeanTests.ContractModuleNodes.RA.getOff._redArg has holes under the contract profile with node checks: cases on a.1 : obj; the body validator takes a `cases` only on a discriminant of the type `UInt8` (`checkCases`), and a `cases` on an object is a node of the validator of bodies with object `cases` (`BodyModule.validateShaped`), which the route does not run -/
 #guard_msgs in
 set_option maxRecDepth 100000 in
+certilean_before_passes RA.getOff
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option maxRecDepth 100000 in
 certilean RA.getOff
+
+example :=
+  (RA.getOff.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLean.Tactic.CertiLeanTests.ContractModuleNodes

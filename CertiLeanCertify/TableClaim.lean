@@ -63,12 +63,14 @@ def tableClaim? (name : Name) (args : Array Expr) (bytes : String) :
         the contracts of lean_byte_array_push and lean_byte_array_copy_slice on \
         unmarked buffers with tagged slice arguments, checked capacities and reference counts"
   | `CertiLean.EndToEnd.BorrowedNumbersRefine =>
-      form #[] "EndToEnd.numberCallRuntime with the borrowed conversions and trailing-zero \
-        count, under the MPZ tie at every ghost of the route"
+      form #[] "EndToEnd.numberCallRuntime with the borrowed conversions, the trailing-zero \
+        count and the hash functions of mixHash and mixHash32, under the MPZ tie at every ghost of \
+        the route"
   | `CertiLean.EndToEnd.NumberCallRefines =>
       form #["NumberExternal.Counts (Number.consumes program) caller"]
-        "EndToEnd.numberCallRuntime with the integer conversions and trailing-zero count, \
-        under the MPZ tie and MPZ count agreement if the unit defines lean_int_neg_succ_of_nat"
+        "EndToEnd.numberCallRuntime with the integer conversions, the trailing-zero count and \
+        the hash functions of mixHash and mixHash32, under the MPZ tie and MPZ count agreement if \
+        the unit defines lean_int_neg_succ_of_nat"
   | `CertiLean.EndToEnd.ExactCallRefines | `CertiLean.EndToEnd.ExactModuleCallRefines =>
       form #[] "EndToEnd.exactCallRuntime under the MPZ tie at the caller's word ghost, with \
         the big-number contracts for exact division on divisible inputs"

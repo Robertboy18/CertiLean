@@ -19,8 +19,8 @@ the cascade frees.
 * `HeapObject.Released closures bigs scalars arrays`: the object is uncounted, stuck, or
   single-threaded of a payload that the cascade frees (`Payload.Cascades`).
 * `ReleaseKinds state worklist closures bigs scalars arrays`: every allocated object that the
-  worklist reaches is `HeapObject.Released`. `ReleaseReady` gives it (`ReleaseReady.kinds`); it
-  asks nothing of the counts.
+  worklist reaches is `HeapObject.Released`. `ReleaseReady` gives it (`ReleaseReady.kinds`), and
+  every release run keeps it (`ReleaseKinds.release`); it asks nothing of the counts.
 * `ReleaseRuns state worklist closures bigs scalars arrays`: `ReleaseKinds` of a worklist whose
   release ends. Every step of the release keeps it (`ReleaseRuns.step`), and an object of count 1
   is on such a worklist at most once (`ReleaseRuns.count_le_one`).
@@ -182,6 +182,18 @@ theorem ReleaseKinds.step {item : Value} {rest later : List Value} {after : Stat
           fun member => .root (List.mem_cons_of_mem _ member)
       · intro holder holderObject holderLookup
         exact ⟨holderObject, (State.eraseObject_heap_some holderLookup).2, rfl, id⟩
+
+/-- Every release run keeps `ReleaseKinds`. -/
+theorem ReleaseKinds.release {later : List Value} {after : State}
+    (kinds : ReleaseKinds state worklist closures bigs scalars arrays)
+    (release : SynchronousRelease worklist state later after) :
+    ReleaseKinds after later closures bigs scalars arrays := by
+  induction release with
+  | refl => exact kinds
+  | @tail worklist _ _ _ _ _ step _ next =>
+      cases worklist with
+      | nil => cases step
+      | cons => exact next (kinds.step step)
 
 /-- `ReleaseKinds` depends on the worklist only through the heap values that it names. -/
 theorem ReleaseKinds.mono {worklist' : List Value}

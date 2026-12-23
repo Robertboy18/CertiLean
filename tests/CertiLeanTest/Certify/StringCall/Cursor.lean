@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanCertify.Claim
+import CertiLeanTest.Certify.EarlierDecision
 import CertiLeanTest.Certify.Verdict
 
 namespace CertiLeanTest.Certify.StringCall
@@ -29,14 +30,28 @@ def Cursor.next (c : Cursor) : Char := String.Pos.Raw.get c.text ⟨c.offset + 1
 def Cursor.sizeMod (c : Cursor) : Nat := c.text.utf8ByteSize % c.offset
 
 /-- The offset of a cursor modulo a bound: one projection and one call of `Nat.mod`, with no read
-of the table. -/
+of the table. The routes of this directory leave a hole in it, which `certilean_before_passes` pins;
+the counted route (`Tactic.Certify.CountedRoute`), one of the last passes, certifies it. -/
 def Cursor.offMod (c : Cursor) (n : Nat) : Nat := c.offset % n
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.StringCall.Cursor.offMod (witness hole): let offset.3 := proj[1] c.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLeanTest.Certify.StringCall.Cursor.offMod.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ Cursor.offMod.certified.holes → CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady Cursor.offMod.certified.input.programCertificate Cursor.offMod.certified.program (CertiLean.EndToEnd.dispatcher Cursor.offMod.certified.program) CertiLean.EndToEnd.dispatcherIds [Cursor.offMod.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [Cursor.offMod.certified.declaration])) Cursor.offMod.certified.input.functions (Cursor.offMod.certified.ready.callee Cursor.offMod.certified.program (CertiLean.EndToEnd.dispatcher Cursor.offMod.certified.program)) hole
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.StringCall.Cursor.offMod (witness hole): let offset.3 := proj[1] c.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLeanTest.Certify.StringCall.Cursor.offMod.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ Cursor.offMod.certified.holes → CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady Cursor.offMod.certified.input.programCertificate Cursor.offMod.certified.program (CertiLean.EndToEnd.dispatcher Cursor.offMod.certified.program) CertiLean.EndToEnd.dispatcherIds [Cursor.offMod.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [Cursor.offMod.certified.declaration])) Cursor.offMod.certified.input.functions (Cursor.offMod.certified.ready.callee Cursor.offMod.certified.program (CertiLean.EndToEnd.dispatcher Cursor.offMod.certified.program)) hole
+-/
+#guard_msgs (drop warning, all) in
+certilean_before_passes Cursor.offMod
+
+/--
+info: contract: the counted route states no total; CertiLeanTest.Certify.StringCall.Cursor.offMod.certified.refines holds under the counts, the contracts of the registry comparisons and of the Nat and the `Int` arithmetic and the tie of the route (`EndToEnd.HeaderRouteModuleCallRefines`, with closed terms `EndToEnd.HeaderRouteTablesModuleCallRefines`)
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``Cursor.offMod
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean Cursor.offMod
+
+example := (Cursor.offMod.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]

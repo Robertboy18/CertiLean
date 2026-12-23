@@ -83,7 +83,11 @@ theorem name_outside (kind : RuntimeTable) (op : kind.Op) :
     cases op with
     | read op => exact ByteArrayOp.name_outside op
     | push | copySlice => decide +kernel
-  | numbers => change NumberOp at op; cases op <;> decide +kernel
+  | numbers =>
+    change NumberOp at op
+    cases op with
+    | mixHash w => cases w <;> decide +kernel
+    | _ => decide +kernel
   | ip =>
     change IPOp at op
     cases op with

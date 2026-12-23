@@ -177,16 +177,60 @@ def CountedStaticReachedRuns (program : CheckedProgram)
             allocation (GeneratedValueType · declaration.type) (Source.Model.leave state bodyState)
             result
 
-/-- **The tied warm claims at memories reached from a world with statics.** A claim whose runs
-are `ClightCallRunAtWarm (WithCounts 0 (MpzTied (ghostOf entry entryHeap) entry)) warm` at the
-runtime `runtime entry entryHeap`, for every entry world and entry heap, from the Clight arguments
+/-- **The warm claims under a tie at memories reached from a world with statics.** A claim whose
+runs are `ClightCallRunAtWarm (WithCounts 0 (tie codeMap entry entryHeap)) warm` at the runtime
+`runtime entry entryHeap`, for every code map, entry world and entry heap, from the Clight arguments
 `entries arguments` under the premise `pre` on the arguments, gives `CountedStaticReachedRuns` at
-the runtime map `runtime`, the caller premise `warm` and the premise `pre`: at a reached memory,
-with the entry world the caller's world and the entry heap the caller's heap,
-`ClosureStaticReached.ready` gives the relation at the reserved blocks, `CountsReady 0` and the
-validity of the reserved blocks, and `ClosureStaticReached.mpzTied` the tie. For every ghost map,
-runtime map, program, projection identifiers, source primitives, argument map, caller premise,
+the runtime map `runtime`, the caller premise `warm` and the premise `pre`, when the tie holds at
+every reached memory whose source state meets `pre`, with the code map of its closures, the entry
+world its world and the entry heap its source heap (`tied`): `ClosureStaticReached.ready` gives the
+relation at the reserved blocks, `CountsReady 0` and the validity of the reserved blocks. For every
+tie, runtime map, program, projection identifiers, source primitives, argument map, caller premise,
 premise, function and body. -/
+theorem CountedStaticReachedRuns.of_warm
+    {tie : (Name → Value) → BlockAllocation → CertiLean.Runtime.Heap → BlockAllocation →
+      CertiLean.Runtime.State → Memory.State → Prop}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {program : CheckedProgram} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {pre : List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
+    {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
+    (tied : ∀ {codeMap reserved allocation arguments state memory}, pre arguments state →
+      ClosureStaticReached program codeMap reserved allocation state memory →
+        tie codeMap allocation state.heap allocation state memory)
+    (refines :
+      ∀ (codeMap : Name → Value) (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap)
+        arguments state entryState result bodyState,
+        ParametersTyped declaration.params.toList arguments → pre arguments state →
+        bindParams (CertiLean.Runtime.model primitives) declaration.params.toList arguments
+            (Source.Model.enter state) = some entryState →
+        Exec (CertiLean.Runtime.model primitives) .empty entryState code
+            (.returned result bodyState) →
+        ClightCallRunAtWarm (WithCounts 0 (tie codeMap entry entryHeap)) warm
+          program (runtime entry entryHeap) projectionIds function
+          (GeneratedValueType · declaration.type) (entries arguments) state
+          (Source.Model.leave state bodyState) result) :
+    CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
+      declaration code pre := by
+  intro arguments state entryState result bodyState typed premise bound execution codeMap reserved
+    allocation memory argumentValues reached held related casted caller callerLocals callerTemps
+    continuation temporary
+  obtain ⟨⟨relation, counts, -⟩, valid⟩ := reached.ready projectionIds
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final, -,
+      value, resultTyped⟩ :=
+    refines codeMap allocation state.heap arguments state entryState result bodyState typed premise
+      bound execution reserved allocation memory argumentValues caller callerLocals callerTemps
+      continuation temporary relation ⟨counts, tied premise reached⟩ valid held related casted
+  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final, value,
+    resultTyped⟩
+
+/-- **The warm claims under the big numbers of a ghost at memories reached from a world with
+statics**: `CountedStaticReachedRuns.of_warm` at the tie `MpzTied (ghostOf entry entryHeap) entry`,
+which holds at every reached memory (`ClosureStaticReached.mpzTied`). For every ghost map, runtime
+map, program, projection identifiers, source primitives, argument map, caller premise, premise,
+function and body. -/
 theorem CountedStaticReachedRuns.of_warmTied
     {ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost}
     {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
@@ -209,18 +253,10 @@ theorem CountedStaticReachedRuns.of_warmTied
           (GeneratedValueType · declaration.type) (entries arguments) state
           (Source.Model.leave state bodyState) result) :
     CountedStaticReachedRuns program runtime projectionIds primitives entries warm function
-      declaration code pre := by
-  intro arguments state entryState result bodyState typed premise bound execution codeMap reserved
-    allocation memory argumentValues reached held related casted caller callerLocals callerTemps
-    continuation temporary
-  obtain ⟨⟨relation, counts, -⟩, valid⟩ := reached.ready projectionIds
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final, -,
-      value, resultTyped⟩ :=
-    refines allocation state.heap arguments state entryState result bodyState typed premise bound
-      execution reserved allocation memory argumentValues caller callerLocals callerTemps
-      continuation temporary relation ⟨counts, reached.mpzTied _⟩ valid held related casted
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final, value,
-    resultTyped⟩
+      declaration code pre :=
+  CountedStaticReachedRuns.of_warm
+    (tie := fun _ entry entryHeap => MpzTied (ghostOf entry entryHeap) entry)
+    (fun _ reached => reached.mpzTied _) fun _ => refines
 
 /-- **The counted drops claims with a caller premise at memories reached from a world with
 statics.** `CountedDropsWarmModuleCallRefinesOn pre primitives base ghostOf` at the caller premise

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on a call of a member that begins with object `cases`
@@ -21,7 +22,8 @@ for every pair of bodies that the checks accept; the functions below are example
 * `wrapRest` wraps the rest of a term after a call of `restOf`, whose body is an object `cases`.
   Before this route it was rejected in phase G: the body validator has no case for the call.
 * `restName` matches on the result of the call. The run check has no object `cases` after the
-  call, so it stays rejected in phase G.
+  call, so this route rejects it in phase G. The counted route (`Tactic.Certify.CountedRoute`), one
+  of the last passes, has a join point there and certifies it.
 -/
 
 open CertiLean.CompCert.V318.Concrete.Runtime
@@ -72,6 +74,15 @@ def restName (t : Term) : String :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.TaggedCall.restName (witness hole, without node checks): let _x.8 := CertiLeanTest.Certify.TaggedCall.restOf t.7; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes restName
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean restName
+
+/-- `refines` of `restName` is the claim of the counted route, at every value of the string
+literals. -/
+example := (restName.certified.refines : ∀ value, _ →
+  HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 end CertiLeanTest.Certify.TaggedCall

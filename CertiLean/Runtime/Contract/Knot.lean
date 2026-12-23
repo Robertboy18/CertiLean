@@ -18,6 +18,8 @@ states the knot at an invariant `good` of the world, the source state and the me
 (`ClightCallRunAt`, `ModuleCallRunAt` and `CallsRefineAt`, Simulation/Concrete/Call/Module.lean):
 
 * `ClightCallRunAt.mono`: a call run under `good` with a weaker result predicate;
+* `ClightCallRunAt.of_related` and its case `ClightCallRunAt.of_good`: a call run under one tie is
+  one under another that the state relation of the call makes equivalent;
 * `BodiesRefineAt good`: `BodiesRefine` with the call relations whose typed calls refine
   under `good` and the bodies' call runs under `good`, from the arguments of the parameters that
   are not void (`nonvoidEntries`);
@@ -64,15 +66,35 @@ theorem ClightCallRunAt.mono
       finalState result :=
   ClightCallRunBetween.mono weaken (fun holds => holds) (fun holds => holds) run
 
+section Tie
+
+variable {good other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+  {program : CheckedProgram} {runtime : Runtime.Interface}
+  {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
+  {resultTyped : CertiLean.Runtime.Value → Prop} {arguments : List CertiLean.Runtime.Value}
+  {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+
+/-- A call run under `good` is one under `other` when the state relation of the call gives each from
+the other: `good` from `other` at the call, and `other` from `good` at its end. -/
+theorem ClightCallRunAt.of_related
+    (before : ∀ ⦃reserved allocation memory⦄,
+      AllocationStateRelation projectionIds reserved allocation state memory →
+        other allocation state memory → good allocation state memory)
+    (after : ∀ ⦃reserved allocation memory⦄,
+      AllocationStateRelation projectionIds reserved allocation finalState memory →
+        good allocation finalState memory → other allocation finalState memory)
+    (run : ClightCallRunAt good program runtime projectionIds function resultTyped arguments state
+      finalState result) :
+    ClightCallRunAt other program runtime projectionIds function resultTyped arguments state
+      finalState result :=
+  fun _ _ _ _ _ _ _ _ _ relation holds valid related casted =>
+    have ⟨value, memory, world, traces, steps, extension, frame, final, held, rest⟩ :=
+      run _ _ _ _ _ _ _ _ _ relation (before relation holds) valid related casted
+    ⟨value, memory, world, traces, steps, extension, frame, final, after final held, rest⟩
+
 /-- A call run under `good` is a call run under `other` when `other` gives `good` at the call and
 `good` gives `other` at its end. -/
 theorem ClightCallRunAt.of_good
-    {good other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {function : Clight.Function}
-    {resultTyped : CertiLean.Runtime.Value → Prop}
-    {arguments : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
-    {result : CertiLean.Runtime.Value}
     (before : ∀ ⦃allocation callState memory⦄,
       other allocation callState memory → good allocation callState memory)
     (after : ∀ ⦃allocation callState memory⦄,
@@ -81,15 +103,10 @@ theorem ClightCallRunAt.of_good
       ClightCallRunAt good program runtime projectionIds function resultTyped arguments state
         finalState result) :
     ClightCallRunAt other program runtime projectionIds function resultTyped arguments state
-      finalState result := by
-  intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-    temporary relation holds valid related casted
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
-      finalHolds, valueRelated, typed⟩ :=
-    run reserved allocation memory argumentValues caller callerLocals callerTemps continuation
-      temporary relation (before holds) valid related casted
-  exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
-    after finalHolds, valueRelated, typed⟩
+      finalState result :=
+  run.of_related (fun _ _ _ _ held => before held) fun _ _ _ _ held => after held
+
+end Tie
 
 /--
 `BodiesRefine` under the invariant `good` of the memory: for every call relation `R` contained in

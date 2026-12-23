@@ -5,9 +5,9 @@ import CertiLean.Source.Claim.NumberCall
 import CertiLean.Runtime.RefCount.RunKeeps
 
 /-!
-# Existence and values of unary number steps
+# Existence and values of number steps
 
-The four operations take a step on every represented input in their domain.
+The operations take a step on every represented input in their domain.
 The negative successor consumes a reference. No other operation drops an input.
 -/
 
@@ -51,5 +51,10 @@ theorem negSucc_step {n : Nat} {limits : RuntimeLimits} (valid : State.WellForme
 theorem ofNatLT_step {n : Nat} (arg : NatRep s n v) (h : n < UInt64.size) (proof : Value) :
     Step .ofNatLT [v, proof] s s (.scalar (.uint64 (UInt64.ofNatLT n h))) :=
   ⟨n, v, proof, rfl, arg, h, rfl, rfl⟩
+
+/-- Every pair of hashes has a mix, and the heap is kept. -/
+theorem mixHash_step (w : HashWord) (a b : w.kind.Word) :
+    Step (.mixHash w) [w.scalar a, w.scalar b] s s (w.scalar (w.mix a b)) :=
+  ⟨a, b, rfl, rfl, rfl⟩
 
 end CertiLean.Source.Model.NumberOp

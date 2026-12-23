@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Certify
 import CertiLeanCertify.Claim
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Closed terms passed to a member at a call position without marks
@@ -34,8 +35,10 @@ Nat arithmetic, `Int.natAbs`, `Int.ofNat` and the calls of the table, that reads
 closed terms, fails `warmBigLetsModule` at them and passes `markedWarmModule` at that marking and
 those names.
 
-`divBig a := divN a 100000000000000000000` stays rejected: its member `divN` calls the Nat
-arithmetic of `lean.h`, which the marking does not take.
+That route does not take `divBig a := divN a 100000000000000000000`: its member `divN` calls the
+Nat arithmetic of `lean.h`, which the marking does not take. The counted route
+(`Tactic.Certify.CountedRoute`), one of the last passes, takes the calls of that arithmetic beside
+the closed term, and certifies it.
 -/
 
 namespace CertiLean.Tactic.MarkedCellsTests
@@ -131,6 +134,13 @@ def divBig (a : Nat) : Nat := divN a 100000000000000000000
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.MarkedCellsTests.divBig (witness hole, without node checks): let _x.8 := CertiLean.Tactic.MarkedCellsTests.divBig._closed_0; a hole reads a constant, which the validator has no case for, so certify stops before the kernel evaluation; the contract module route fails: drops: a `let` whose local a body drops or passes to a call of the module calls a ground static or a closed term that the body reads (`warmBigLetsModule`)
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes divBig
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean divBig
+
+example := (divBig.certified.refines :
+  ∀ value, _ → EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 end CertiLean.Tactic.MarkedCellsTests

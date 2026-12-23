@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on a body with join points
@@ -41,7 +42,8 @@ the `box`es and the constructor that the join body reads. The join route takes j
 `let`s and in join bodies (its jump environment is `JumpStructuralEnvironment.ofCertified`), but
 the `cases` of `JoinBodyReady.scalarIf` has alternatives that emit no join point, and the
 alternative increments the pair it reads twice, a step `JoinBodyReady` does not take: the
-selection rejects the body.
+selection rejects the body. The counted route (`Tactic.Certify.CountedRoute`), one of the last
+passes, takes joins inside `cases` arms and count steps, and certifies it.
 -/
 
 namespace CertiLean.Tactic.JoinPointTests
@@ -288,6 +290,12 @@ error: certilean: S (selection): no fragment accepts the body of CertiLean.Tacti
   line: join point _jp.17 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes armPair
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean armPair
+
+example := (armPair.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLean.Tactic.JoinPointTests

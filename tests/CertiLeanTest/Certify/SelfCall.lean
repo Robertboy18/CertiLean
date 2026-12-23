@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Tests for a self call on the module route of `certilean`
@@ -368,7 +369,8 @@ example := (argsWith.certified.refines :
       CertiLean.EndToEnd.Closing.Input.declaration) _ _ _)
 
 set_option compiler.postponeCompile false in
-/-- Outside the routes: one unit per element of a list, whose cells the body reuses. -/
+/-- Outside the routes before the last passes: one unit per element of a list, whose cells the body
+reuses. -/
 def units : List UInt32 → List Unit
   | [] => []
   | _ :: t => () :: units t
@@ -378,7 +380,16 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point resetjp.4 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes units
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean units
+
+/-- The claim for `units` is that of the counted route: its self call outside tail position is a
+call of its module, and its list cell takes the cell of the argument. -/
+example := (units.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- Outside the route: a self tail call that passes a variable, not the erased value, at a void
 parameter. The C function has no parameter there, so the restart could not bind that parameter of

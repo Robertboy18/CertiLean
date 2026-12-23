@@ -270,7 +270,7 @@ theorem CountedJoinBodiesWith.coveredJump
         rw [joinOwned]
         rw [shape] at evaluated
         exact CoveredFact.bindParams_jump holds.1 reorder distinct fresh evaluated bound)
-      extraJump
+      extraJump.up
 
 /-- **The counted jump at the covered fact, for all programs.** Under join bodies simulated at
 headroom 0 and the covered fact of the owned locals `ownedAt j` of each join point `j` with room

@@ -165,9 +165,10 @@ The 57 baseline rows whose arguments are one value
 of an enumeration other than `Bool` (whose argument `true` is its last constructor), 40 `ctorIdx`
 among them, have a second instance, `<N>.last`, at the last constructor of that enumeration, but
 `Ordering.isEq`, whose instance in `Witness.CoreBool` is written by hand; `computes` holds at all 56.
-`certilean` rejects one boundary case (`hash64`, which calls the opaque
-extern `mixHash`) and `computes_witness` the other two (an `Option Char` result and a boxed
-`Option UInt32` argument). The corpus does not cover all of `Init` or `Std`: not functions with object
+`computes_witness` rejects the three boundary cases: an `Option Char` result, a boxed
+`Option UInt32` argument, and `hash64`, which calls the opaque extern `mixHash`, so that `certilean`
+adds the refinement of its compiled code and no return theorem (at the baseline `certilean` rejected
+it). The corpus does not cover all of `Init` or `Std`: not functions with object
 arguments, nor functions or constants with an object result other than a tagged `Nat` or the `lean_box(0)` of
 a type with one value. These counts are from the Lean 4.35 baseline, where
 the list declares 117 functions and 132 constants (72 and 61 with a scalar

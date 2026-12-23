@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The contract module route with the `Int` arithmetic of `lean.h`
@@ -36,8 +37,9 @@ the claim is `EndToEnd.IntArithOnceModuleCallRefines` at every value of the cell
   premise.
 * The negative: `callsBoth` calls `addTwoN` (`Nat.add`) and `addTwoI` (`Int.add`). The claim has the
   contracts of one family, so the route takes the module with the Nat arithmetic only, and the
-  member `addTwoI` keeps a hole at its `Int.add` call: `callsBoth` stays not certified at
-  G (residual), and its rejection names the member.
+  member `addTwoI` keeps a hole at its `Int.add` call: this route rejects `callsBoth` at
+  G (residual), and its rejection names the member. The counted route of the last passes
+  (`Tactic.Certify.CountedRoute`) has the contracts of both families and certifies it.
 -/
 
 namespace CertiLeanTest.Certify.IntArithModule
@@ -108,6 +110,14 @@ def callsBoth (n : Nat) (i : Int) : Nat × Int := (addTwoN n, addTwoI i)
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.IntArithModule.callsBoth (witness hole, without node checks): let _x.11 := CertiLeanTest.Certify.IntArithModule.addTwoN n.9; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness once 0 (hole) of the member CertiLeanTest.Certify.IntArithModule.addTwoI has holes under the contract profile
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes callsBoth
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean callsBoth
+
+example :=
+  (callsBoth.certified.refines :
+    ∀ value, _ → CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 end CertiLeanTest.Certify.IntArithModule

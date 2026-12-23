@@ -44,13 +44,14 @@ carries over the source steps.
   `SetGuard.All.constructor`: the facts after a step that keeps counted objects counted, after a
   `let` in the form of the transports of the counted steps (an evaluation, then the write of its
   variable), after an `isShared` let and after a constructor `let`.
-* `SetGuard.All.select` and `setsGuardedAltList_mem`: the facts of the arm that a tag selects,
-  and the check of every arm at them.
+* `SetGuard.All.arm`, `SetGuard.All.select` and `setsGuardedAltList_mem`: the facts of an arm at a
+  state where it is selected, those of the arm that a tag selects, and the check of every arm at
+  them.
 * `SetGuard.All.jump`: a jump that passes the check binds the parameters of its join point in a
   state where the facts of the contract hold.
 * `GuardedAt calls joins state code`: `code` passes the check at facts that hold at `state`, with
   contracts whose join points `joins` binds (`JoinsReady`). Each source step from a `GuardedAt`
-  point leads to a `GuardedAt` point (`GuardedAt.letStep`, `.joinPoint`, `.jump`, `.cases`,
+  point leads to a `GuardedAt` point (`GuardedAt.letStep`, `.joinPoint`, `.jump`, `.arm`, `.cases`,
   `.increment`, `.decrement`, `.delete`), and each setter step acts on a counted object
   (`GuardedAt.objectSet`, `.usizeSet`, `.scalarSet`, `.setTag`), so an induction over a run
   carries `GuardedAt` to every setter of the run.
@@ -751,31 +752,26 @@ theorem SetGuard.All.constructor {primitives : Primitives} {guards : List SetGua
     cases lookup
     simp [HeapObject.initialConstructor]
 
-/-- The facts of the arm that the tag of the discriminant selects hold: at the arm of the
-constructor index `0` the tag is `0`, so the byte of every `flag` of the discriminant is `0`, and
-its object is counted. -/
-theorem SetGuard.All.select {guards : List SetGuard} {state : State} {discriminant : FVarId}
-    {alternatives : List (Alt .impure)} {value : Value} {tag : Nat} {code : Code .impure}
+/-- The facts of one arm hold at a state where the arm is selected, that is where the discriminant
+of a constructor arm reads a value with the arm's constructor index (`selected`): at the index `0`
+the byte of every `flag` of the discriminant is `0`, so its object is counted. -/
+theorem SetGuard.All.arm {guards : List SetGuard} {state : State} {discriminant : FVarId}
+    {alternative : Alt .impure}
     (all : SetGuard.All guards state)
-    (read : state.read discriminant = some value)
-    (tagged : Value.caseTag? value state = some tag)
-    (selection : selectAlt? tag alternatives = some code) :
-    ∃ alternative ∈ alternatives, alternative.getCode = code ∧
-      SetGuard.All (SetGuard.arm guards discriminant alternative) state := by
-  obtain ⟨alternative, member, same, index⟩ :=
-    Source.Ownership.Invariant.selectAlt?_alt selection
-  refine ⟨alternative, member, same, ?_⟩
+    (selected :
+      ∀ info code, alternative = .ctorAlt info code →
+        ∃ value, state.read discriminant = some value ∧
+          Value.caseTag? value state = some info.cidx) :
+    SetGuard.All (SetGuard.arm guards discriminant alternative) state := by
   cases alternative with
   | alt _ _ _ impossible => nomatch impossible
   | default _ => exact all
-  | ctorAlt info selected _ =>
+  | ctorAlt info code _ =>
       simp only [SetGuard.arm]
       split
       · rename_i zero
-        have tagZero : tag = 0 := by
-          rw [← index info selected rfl]
-          simpa using zero
-        subst tagZero
+        obtain ⟨value, read, tagged⟩ := selected info code rfl
+        rw [show info.cidx = 0 by simpa using zero] at tagged
         intro guard member'
         rcases List.mem_append.mp member' with kept | added
         · exact all guard kept
@@ -787,6 +783,21 @@ theorem SetGuard.All.select {guards : List SetGuard} {state : State} {discrimina
           simp only [Value.caseTag?, Scalar.caseTag?, Option.some.injEq] at tagged
           exact UInt8.toNat_inj.mp (by rw [tagged]; rfl)
       · exact all
+
+/-- The facts of the arm that the tag of the discriminant selects hold (`SetGuard.All.arm`). -/
+theorem SetGuard.All.select {guards : List SetGuard} {state : State} {discriminant : FVarId}
+    {alternatives : List (Alt .impure)} {value : Value} {tag : Nat} {code : Code .impure}
+    (all : SetGuard.All guards state)
+    (read : state.read discriminant = some value)
+    (tagged : Value.caseTag? value state = some tag)
+    (selection : selectAlt? tag alternatives = some code) :
+    ∃ alternative ∈ alternatives, alternative.getCode = code ∧
+      SetGuard.All (SetGuard.arm guards discriminant alternative) state := by
+  obtain ⟨alternative, member, same, index⟩ :=
+    Source.Ownership.Invariant.selectAlt?_alt selection
+  refine ⟨alternative, member, same, all.arm fun info code found => ⟨value, read, ?_⟩⟩
+  rw [index info code found]
+  exact tagged
 
 /-- The code of every alternative of a checked list passes `setsGuarded` at the facts of its
 arm. -/
@@ -1153,6 +1164,22 @@ theorem GuardedAt.jump {primitives : Primitives} {joins : JoinEnv} {state later 
     exact ⟨rest, _, restReady, body, all.jump checked.1 checked.2 evaluated bound⟩
   · simp at checked
 
+/-- The facts of one arm of a `cases` at a state where the arm is selected
+(`SetGuard.All.arm`). -/
+theorem GuardedAt.arm {joins : JoinEnv} {state : State} {typeName : Name} {resultType : Expr}
+    {discriminant : FVarId} {alternatives : List (Alt .impure)} {alternative : Alt .impure}
+    (guarded :
+      GuardedAt calls joins state (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)))
+    (member : alternative ∈ alternatives)
+    (selected :
+      ∀ info code, alternative = .ctorAlt info code →
+        ∃ value, state.read discriminant = some value ∧
+          Value.caseTag? value state = some info.cidx) :
+    GuardedAt calls joins state alternative.getCode := by
+  obtain ⟨contracts, guards, ready, checked, all⟩ := guarded
+  simp only [setsGuarded, setsGuardedCases, setsGuardedAlts] at checked
+  exact ⟨contracts, _, ready, setsGuardedAltList_mem checked member, all.arm selected⟩
+
 /-- The facts of the arm that a `cases` selects. -/
 theorem GuardedAt.cases {joins : JoinEnv} {state : State} {cases : Cases .impure}
     {discriminant : Value} {tag : Nat} {body : Code .impure}
@@ -1239,11 +1266,12 @@ theorem GuardedAt.increment {joins : JoinEnv} {state later : State} {fvarId : FV
 
 /-- The facts after a decrement of primitives whose decrements keep counted objects counted. -/
 theorem GuardedAt.decrement {primitives : Primitives}
-    {joins : JoinEnv} {state later : State} {fvarId : FVarId} {count : Nat}
-    {check persistent : Bool} {objects : Option Nat} {next : Code .impure} {value : Value}
+    {joins : JoinEnv} {state later : State} {fvarId : FVarId} {count steps : Nat}
+    {check checked persistent frozen : Bool} {objects fields : Option Nat} {next : Code .impure}
+    {value : Value}
     (guarded : GuardedAt calls joins state (.dec fvarId count check persistent objects next))
     (keeps : primitives.KeepsCountedAt calls)
-    (step : primitives.decrement value count check persistent objects state later) :
+    (step : primitives.decrement value steps checked frozen fields state later) :
     GuardedAt calls joins later next :=
   guarded.step (fun _ _ checked => by simpa [setsGuarded] using checked)
     (keeps.steps.decrement step)

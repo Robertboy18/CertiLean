@@ -1,0 +1,939 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.Runtime.Contract.CountedRun
+import CertiLean.Runtime.Contract.RouteKeeps
+import CertiLean.Runtime.Contract.RouteNodes
+import CertiLean.Simulation.Concrete.Body.Shaped
+import CertiLean.Simulation.Concrete.Cases.IfJoins
+import CertiLean.Simulation.Concrete.Heap.CountedJoinBodies
+import CertiLean.Simulation.Concrete.Heap.CountedKeeping
+import CertiLean.Simulation.Concrete.Heap.CountedObjTag
+import CertiLean.Simulation.Concrete.Heap.DecrementKnown
+import CertiLean.Simulation.Concrete.Heap.DeleteReset
+import CertiLean.Simulation.Concrete.Heap.HeaderKeeps
+import CertiLean.Simulation.Concrete.Heap.SelectedTag
+
+/-!
+# The bodies of the counted route
+
+One predicate for the bodies of generated functions in which reference counts, reads of closed
+terms, join points, `cases`, contract calls and linked calls appear together, and one simulation
+for it.
+
+* `RouteBodyReady … env code`: every node of `code` is one that the route simulates, under the join
+  points `env`. A node with a certificate of the base route (`CalleeBodyReadyWith`) is taken from
+  a certificate of that node before any code, so the predicate has no certificate of its own for a
+  `let`, a count step or a setter.
+* `RouteBodyReady.recursive`: such a body has the counted simulation to a return, from the steps of
+  the single nodes (`CountedRun`), at every tie with the laws `RouteKeeps`, before every Clight
+  tail, at every lexical root and under every source join environment that extends `env`.
+
+The one source fact that the simulation carries is that of the setter check and the deletion check
+(`InPlaceAt`): the object of every setter is counted, and every object that a `del` frees is a
+counted constructor. What a node reads of the memory comes from the tie. A decrement
+that may be final reads the kinds and the headers of the heap (`ReleasedTie`, `MpzHeaders`), and a
+`cases` on an object the tags of the objects that are no constructors (`OtherHeaders`). Nothing is
+asked of the counts, of the locals or of the shape of the heap.
+
+A node outside the constructors of the predicate is not covered: applications and partial
+applications, `reset` and `reuse`, unboxing at 64 bits, reads of scalar fields, and join points
+outside every `cases` arm (the callee is a `GeneratedCallee`).
+
+All results are operational refinement statements (claim level (1)) for every program.
+-/
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime
+
+open Lean
+open Lean.Compiler.LCNF
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Laws
+open CertiLean
+open CertiLean.EmitC
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.EmitC.Simulation
+
+/-- A simulation whose second entry premise is the source fact `fact`, the types of the locals and
+the source execution that it simulates is one at `fact` alone: every simulation receives a typed
+source state and an execution. -/
+theorem LocatedRecursiveWith.of_run
+    {frame : Option RootFrame} {invariant : Option (CertiLean.Runtime.State → Prop)}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {primitives : CertiLean.Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation} {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (CertiLean.Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {code : Code .impure} {clightTail : List Clight.Statement} {root : Option LexicalRoot}
+    {first : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {rest : List (BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)}
+    {fact : CertiLean.Runtime.State → Prop}
+    (recursive :
+      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation code clightTail root
+        (first ::
+          (fun _ state _ =>
+            fact state ∧ SourceStateTyped directContext state ∧
+              Exec (CertiLean.Runtime.model primitives) sourceJoins state code sourceResult) ::
+            rest)) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation code clightTail root
+      (first :: (fun _ state _ => fact state) :: rest) := by
+  have strengthen : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+      {memory : Memory.State},
+      (∀ premise ∈ first :: (fun _ state _ => fact state) :: rest,
+        premise allocation state memory) →
+      SourceStateTyped directContext state →
+      Exec (CertiLean.Runtime.model primitives) sourceJoins state code sourceResult →
+      ∀ premise ∈ first ::
+          (fun _ state _ =>
+            fact state ∧ SourceStateTyped directContext state ∧
+              Exec (CertiLean.Runtime.model primitives) sourceJoins state code sourceResult) ::
+            rest,
+        premise allocation state memory := by
+    intro allocation state memory held typed execution premise member
+    rcases List.mem_cons.mp member with rfl | member
+    · exact held _ List.mem_cons_self
+    rcases List.mem_cons.mp member with rfl | member
+    · exact ⟨held _ (List.mem_cons_of_mem _ List.mem_cons_self), typed, execution⟩
+    · exact held _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ member))
+  rcases frame with _ | ⟨reserved, rootMemory, returnType⟩ <;>
+    rcases invariant with _ | invariant
+  · intro _ _ _ _ _ located
+    exact withEntryPremises_iff.mpr fun held typed extends_ execution =>
+      withEntryPremises_iff.mp (recursive located) (strengthen held typed execution) typed
+        extends_ execution
+  · intro _ _ _ _ _ located
+    exact withEntryPremises_iff.mpr fun held typed invariantHeld extends_ execution =>
+      withEntryPremises_iff.mp (recursive located) (strengthen held typed execution) typed
+        invariantHeld extends_ execution
+  · intro valid avoids below unreserved _ _ _ _ _ located
+    exact withEntryPremises_iff.mpr fun held typed extends_ preserved execution =>
+      withEntryPremises_iff.mp (recursive valid avoids below unreserved located)
+        (strengthen held typed execution) typed extends_ preserved execution
+  · intro valid avoids below unreserved _ _ _ _ _ located
+    exact withEntryPremises_iff.mpr fun held typed invariantHeld extends_ preserved execution =>
+      withEntryPremises_iff.mp (recursive valid avoids below unreserved located)
+        (strengthen held typed execution) typed invariantHeld extends_ preserved execution
+
+/-- In a source execution of a `cases` on a local of object type whose arms all name constructors
+of an index below `2 ^ 32`, the value of the local is a tagged scalar below `2 ^ 32` or a heap
+object: the types exclude an unboxed scalar, and the tag selects an arm. -/
+theorem ObjectHeaderDiscriminant.of_constructorArms {directContext : Direct.Context}
+    {primitives : CertiLean.Runtime.Primitives} {joins : JoinEnv}
+    {state : CertiLean.Runtime.State} {typeName : Name} {resultType : Expr}
+    {discriminant : FVarId} {discriminantType : Expr} {alternatives : List (Alt .impure)}
+    {result : ExecResult (CertiLean.Runtime.model primitives)} {value : CertiLean.Runtime.Value}
+    (lookup : directContext.localType discriminant = some discriminantType)
+    (objectType : Direct.isObjectType discriminantType = true)
+    (constructors : constructorArms alternatives = true)
+    (typed : SourceStateTyped directContext state)
+    (execution :
+      Exec (CertiLean.Runtime.model primitives) joins state
+        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) result)
+    (read : state.read discriminant = some value) : ObjectHeaderDiscriminant state value := by
+  obtain ⟨tag, body, tagRead, selection⟩ := tagSelected_of_exec execution read
+  obtain ⟨type, typeLookup, valueTyped⟩ := typed read
+  obtain rfl := Option.some.inj (typeLookup.symm.trans lookup)
+  cases valueTyped with
+  | tagged payload =>
+      cases tagRead
+      exact .tagged _ (selectAlt?_lt_of_constructorArms constructors selection)
+  | heap address =>
+      cases found : state.heap address with
+      | none => simp [CertiLean.Runtime.Value.caseTag?, found] at tagRead
+      | some object => exact .heap address object found
+  | scalar scalar =>
+      rw [CertiLean.Runtime.Scalar.isObjectType_impureType] at objectType
+      cases objectType
+
+/--
+`RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers cells
+tails joins drops tags excluded checked env code`: every node of the body `code` of the generated
+function `callee` of the module `P` is one that the counted route simulates, where `env` binds the
+join points in scope. `pointers` and `cells` are the closed terms that a `let` may read and
+`functions` the C functions of the calls, as in `CalleeBodyReadyWith`; `checked` are the
+declarations whose calls the module proves itself and `excluded` the names that no call may have
+(`ContractLine.checkValue`).
+
+* `return`, `unreachable`: `return x` and `unreach type`;
+* `tail`: at `tails = true`, a self tail call;
+* `letStep`: a `let` that has a certificate of the base route before some code `rest`, whose value
+  passes `ContractLine.checkValue` and that is no self tail call: an erased value, a literal, a
+  constructor, an object projection, a boxing to a tagged pointer, a read of a closed term, and a
+  call of a function of the module, a linked function or a runtime contract;
+* `persistentInc`, `inc`, `dec`: an increment, and at `drops = true` a decrement of one reference;
+* `decKnown`: at `drops = true`, a decrement of one reference to an object with `objects` object
+  fields, `lean_dec_ref_known`;
+* `isShared`: the exclusiveness test `let c := isShared x`;
+* `box`, `unbox`: a boxing `let y := box x` of a value of any of the seven boxed types, and the read
+  `let y := unbox x` of a boxed `UInt8`, `UInt16` or `UInt32`;
+* `objectSet`: a store into an object field of a constructor object;
+* `persistentDec`: a decrement of a persistent object, for which the emitter prints nothing;
+* `setTag`, `scalarSet`, `usizeSet`: an update of the tag of a constructor object, and a store into
+  a scalar or a `size_t` field of one;
+* `delete`: a deletion `del x`, `lean_del_object`;
+* `jp`, `jmp`: at `joins = true`, a join point with a new name, whose body may jump to the older
+  ones only, and a jump to one in scope;
+* `scalarIf`, `scalarSwitch`: a `cases` on a `UInt8` that the emitter lowers to an `if` or to a
+  `switch`;
+* `objectCases`: at `tags = true`, a `cases` on a local of object type whose arms all name
+  constructors, lowered to a C `if` or `switch` on `lean_obj_tag`.
+-/
+inductive RouteBodyReady
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    (certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main)
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (P : List (Decl .impure))
+    (primitives : CertiLean.Runtime.Primitives)
+    (functions : Name → Option Clight.Function)
+    (callee : GeneratedCallee program runtime)
+    (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
+    (tails joins drops tags : Bool)
+    (excluded : List Name)
+    (checked : List (Decl .impure)) :
+    JoinEnv → Code .impure → Prop where
+  | return {env : JoinEnv} (fvarId : FVarId) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.return fvarId)
+  | unreachable {env : JoinEnv} (type : Expr) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.unreach type)
+  | tail {env : JoinEnv} {declaration : LetDecl .impure} {next : Code .impure}
+      (allowed : tails = true)
+      (site :
+        Nonempty (SelfTailSite callee.directContext declaration next) ∧
+            Nonempty
+              (Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context
+                runtimeHeader) ∨
+          Nonempty (SelfTailBufferedSite callee.directContext declaration next)) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.let declaration next)
+  | letStep {env : JoinEnv} {declaration : LetDecl .impure} {rest next : Code .impure}
+      (node :
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+          true pointers cells tails drops (.let declaration rest))
+      (restNotTail : Direct.isTailCall callee.directContext (.let declaration rest) = false)
+      (notTail : Direct.isTailCall callee.directContext (.let declaration next) = false)
+      (value : ContractLine.checkValue excluded checked declaration.value = true)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.let declaration next)
+  | persistentInc {env : JoinEnv} {objectId : FVarId} {count : Nat} {check : Bool}
+      {next : Code .impure}
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.inc objectId count check true next)
+  | inc {env : JoinEnv} {objectId : FVarId} {count : Nat} {check : Bool}
+      {rest next : Code .impure}
+      (node :
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+          true pointers cells tails drops (.inc objectId count check false rest))
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.inc objectId count check false next)
+  | dec {env : JoinEnv} {objectId : FVarId} {check : Bool} {rest next : Code .impure}
+      (allowed : drops = true)
+      (node :
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+          true pointers cells tails drops (.dec objectId 1 check false none rest))
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.dec objectId 1 check false none next)
+  | decKnown {env : JoinEnv} {objectId : FVarId} {check : Bool} {objects : Nat}
+      {next : Code .impure}
+      (allowed : drops = true)
+      (includes : RefCountRuntimeLayer.Includes runtime)
+      (header :
+        OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+          runtimeHeader)
+      (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
+      (fit : objects < 2 ^ 32)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env
+        (.dec objectId 1 check false (some objects) next)
+  | isShared {env : JoinEnv} {declaration : LetDecl .impure} {rest next : Code .impure}
+      {objectId : FVarId}
+      (node :
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+          true pointers cells tails drops (.let declaration rest))
+      (shared : declaration.value = .isShared objectId)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.let declaration next)
+  | box {env : JoinEnv} {declaration : LetDecl .impure} {next : Code .impure} {sourceType : Expr}
+      {valueId : FVarId}
+      (includes : ScalarBoxingRuntimeLayer.Includes runtime)
+      (header :
+        ∀ type : Correspondence.ScalarBoxingType,
+          Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate LP64ClightContext.context
+            runtimeHeader type)
+      (boxing : CertiLean.Runtime.BoxingRefinement primitives)
+      (littleEndian : primitives.byteOrder = .little)
+      (valueShape : declaration.value = .box sourceType valueId)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.let declaration next)
+  | unbox {env : JoinEnv} {declaration : LetDecl .impure} {next : Code .impure} {valueId : FVarId}
+      {surface : Surface.CType} {destinationType : Clight.CType}
+      (projectionIds_eq :
+        projectionIds = Program.GeneratedMainInlineHeader.identifiers.projection)
+      (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+      (boxing : CertiLean.Runtime.BoxingRefinement primitives)
+      (scalar : ScalarUnbox declaration.type surface destinationType)
+      (valueShape : declaration.value = .unbox valueId)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.let declaration next)
+  | objectSet {env : JoinEnv} {objectId : FVarId} {index : Nat} {value : Arg .impure}
+      {rest next : Code .impure}
+      (node :
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+          true pointers cells tails drops (.oset objectId index value rest))
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.oset objectId index value next)
+  | persistentDec {env : JoinEnv} {objectId : FVarId} {count : Nat} {check : Bool}
+      {objects : Option Nat} {next : Code .impure}
+      (refinement : CertiLean.Runtime.DecrementRefinement primitives)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env
+        (.dec objectId count check true objects next)
+  | setTag {env : JoinEnv} {objectId : FVarId} {tag : Nat} {next : Code .impure}
+      (includes : ScalarSetRuntimeLayer.Includes runtime program)
+      (header :
+        SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.setTag objectId tag next)
+  | scalarSet {env : JoinEnv} {objectId valueId : FVarId} {wordIndex offset : Nat} {type : Expr}
+      {next : Code .impure}
+      (includes : ScalarSetRuntimeLayer.Includes runtime program)
+      (setters : ScalarSetters program runtimeHeader)
+      (littleEndian : primitives.byteOrder = .little)
+      (fit : 8 * wordIndex + offset < UInt32.size)
+      (aligned :
+        Int.ofNat (8 + 8 * wordIndex + offset) % ScalarSetRuntimeLayer.storeAlignment type = 0)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env
+        (.sset objectId wordIndex offset valueId type next)
+  | usizeSet {env : JoinEnv} {objectId valueId : FVarId} {index : Nat} {next : Code .impure}
+      (includes : ScalarSetRuntimeLayer.Includes runtime program)
+      (setters : ScalarSetters program runtimeHeader)
+      (fit : index < UInt32.size)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.uset objectId index valueId next)
+  | delete {env : JoinEnv} {objectId : FVarId} {next : Code .impure}
+      (includes : RefCountRuntimeLayer.Includes runtime)
+      (header :
+        DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+      (refinement : CertiLean.Runtime.DecrementRefinement primitives)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.del objectId next)
+  | jp {env : JoinEnv} {declaration : FunDecl .impure} {next : Code .impure}
+      (allowed : joins = true)
+      (fresh : env declaration.fvarId = none)
+      (body :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked env declaration.value)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags excluded checked (env.insert declaration) next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.jp declaration next)
+  | jmp {env : JoinEnv} {target : FVarId} {declaration : FunDecl .impure}
+      (arguments : Array (Arg .impure))
+      (allowed : joins = true)
+      (header :
+        Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+      (declared : env target = some declaration) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env (.jmp target arguments)
+  | scalarIf {env : JoinEnv} {typeName : Name} {resultType : Expr} {discriminant : FVarId}
+      {alternatives : List (Alt .impure)}
+      (discriminantType :
+        callee.directContext.localType discriminant = some ImpureType.uint8)
+      (route : caseAlternativesUseSwitch alternatives = false)
+      (armsReady :
+        ∀ alternative ∈ alternatives,
+          RouteBodyReady certified program runtime projectionIds P primitives functions callee
+            pointers cells tails joins drops tags excluded checked env alternative.getCode) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env
+        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
+  | scalarSwitch {env : JoinEnv} {typeName : Name} {resultType : Expr} {discriminant : FVarId}
+      {alternatives : List (Alt .impure)} {discriminantType : Expr}
+      (lookup : callee.directContext.localType discriminant = some discriminantType)
+      (uint8 : Direct.ofImpureType? discriminantType = some .uint8)
+      (route : caseAlternativesUseSwitch alternatives = true)
+      (armsReady :
+        ∀ alternative ∈ alternatives,
+          RouteBodyReady certified program runtime projectionIds P primitives functions callee
+            pointers cells tails joins drops tags excluded checked env alternative.getCode) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env
+        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
+  | objectCases {env : JoinEnv} {typeName : Name} {resultType : Expr} {discriminant : FVarId}
+      {alternatives : List (Alt .impure)} {discriminantType : Expr}
+      (allowed : tags = true)
+      (layer : ObjectTagLayer program runtime)
+      (lookup : callee.directContext.localType discriminant = some discriminantType)
+      (objectType : Direct.isObjectType discriminantType = true)
+      (constructors : constructorArms alternatives = true)
+      (armsReady :
+        ∀ alternative ∈ alternatives,
+          RouteBodyReady certified program runtime projectionIds P primitives functions callee
+            pointers cells tails joins drops tags excluded checked env alternative.getCode) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env
+        (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
+
+/-- **A body of the counted route is one over other primitives** when the certificate of each of its
+nodes over `primitives` is one over `other` (`node`), and `other` differs from `primitives` in its
+calls only (`same`). -/
+theorem RouteBodyReady.map
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Decl .impure)}
+    {primitives other : CertiLean.Runtime.Primitives}
+    {functions : Name → Option Clight.Function}
+    {callee : GeneratedCallee program runtime}
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {tails joins drops tags : Bool}
+    {excluded : List Name}
+    {checked : List (Decl .impure)}
+    (node :
+      ∀ ⦃code : Code .impure⦄,
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+            true pointers cells tails drops code →
+          CalleeBodyReadyWith certified program runtime projectionIds P other functions callee
+            true pointers cells tails drops code)
+    (same : other = { primitives with call := other.call })
+    {env : JoinEnv} {code : Code .impure}
+    (ready :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env code) :
+    RouteBodyReady certified program runtime projectionIds P other functions callee pointers cells
+      tails joins drops tags excluded checked env code := by
+  have refinement (steps : CertiLean.Runtime.DecrementRefinement primitives) :
+      CertiLean.Runtime.DecrementRefinement other := by
+    rw [same]
+    exact ⟨steps.decrement, steps.delete⟩
+  have boxed (steps : CertiLean.Runtime.BoxingRefinement primitives) :
+      CertiLean.Runtime.BoxingRefinement other := by
+    rw [same]
+    exact ⟨steps.box, steps.unbox⟩
+  have order (little : primitives.byteOrder = .little) : other.byteOrder = .little := by
+    rw [same]
+    exact little
+  induction ready with
+  | «return» fvarId => exact .return fvarId
+  | unreachable type => exact .unreachable type
+  | tail allowed site => exact .tail allowed site
+  | letStep ready restNotTail notTail value _ next =>
+      exact .letStep (node ready) restNotTail notTail value next
+  | persistentInc _ next => exact .persistentInc next
+  | inc ready _ next => exact .inc (node ready) next
+  | dec allowed ready _ next => exact .dec allowed (node ready) next
+  | decKnown allowed includes header decrement fit _ next =>
+      exact .decKnown allowed includes header (refinement decrement) fit next
+  | isShared ready shared _ next => exact .isShared (node ready) shared next
+  | box includes header boxing littleEndian valueShape _ next =>
+      exact .box includes header (boxed boxing) (order littleEndian) valueShape next
+  | unbox projectionIds_eq certificate boxing scalar valueShape _ next =>
+      exact .unbox projectionIds_eq certificate (boxed boxing) scalar valueShape next
+  | objectSet ready _ next => exact .objectSet (node ready) next
+  | persistentDec decrement _ next => exact .persistentDec (refinement decrement) next
+  | setTag includes header _ next => exact .setTag includes header next
+  | scalarSet includes setters littleEndian fit aligned _ next =>
+      exact .scalarSet includes setters (order littleEndian) fit aligned next
+  | usizeSet includes setters fit _ next => exact .usizeSet includes setters fit next
+  | delete includes header decrement _ next =>
+      exact .delete includes header (refinement decrement) next
+  | jp allowed fresh _ _ body next => exact .jp allowed fresh body next
+  | jmp arguments allowed header declared => exact .jmp arguments allowed header declared
+  | scalarIf discriminantType route _ arms => exact .scalarIf discriminantType route arms
+  | scalarSwitch lookup uint8 route _ arms => exact .scalarSwitch lookup uint8 route arms
+  | objectCases allowed layer lookup objectType constructors _ arms =>
+      exact .objectCases allowed layer lookup objectType constructors arms
+
+/-- The certificate of an exclusiveness test `let c := isShared x`: the `lean_is_exclusive` chain of
+the header, the layout of its object composite and the type of the result. Every other certificate
+of a `let` is for another value. -/
+theorem CalleeBodyReadyWith.isShared_inv
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives}
+    {functions : Name → Option Clight.Function}
+    {callee : GeneratedCallee program runtime}
+    {counted : Bool}
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {tails drops : Bool}
+    {declaration : LetDecl .impure} {next : Code .impure} {objectId : FVarId}
+    (ready :
+      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops (.let declaration next))
+    (shared : declaration.value = .isShared objectId) :
+    ∃ ids : DataRuntimeHeaderClight.Identifiers,
+      projectionIds = ids.release.projection ∧
+        Nonempty
+          (DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
+            runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids)) ∧
+        program.composites ids.release.projection.objectComposite =
+          some ids.release.projection.objectLayout ∧
+        declaration.type = ImpureType.uint8 := by
+  cases ready
+  case isShared ids projectionIds_eq exclusive objectLayout _ _ declarationType _ =>
+    exact ⟨ids, projectionIds_eq, ⟨exclusive⟩, objectLayout, declarationType⟩
+  all_goals exfalso
+  all_goals first
+    | exact nomatch shared.symm.trans (‹CallLet _ _ _ _ _› : CallLet ..).value_eq
+    | exact nomatch shared.symm.trans (‹ExternCallLet _ _ _ _ _› : ExternCallLet ..).value_eq
+    | exact nomatch shared.symm.trans
+        (‹ErasedExternCallLet _ _ _ _› : ErasedExternCallLet ..).value_eq
+    | exact nomatch shared.symm.trans (‹OrdinaryCallLet _ _ _ _› : OrdinaryCallLet ..).value_eq
+    | exact nomatch shared.symm.trans (‹SelfTailSite _ _ _› : SelfTailSite ..).value_eq
+    | exact nomatch shared.symm.trans
+        (‹SelfTailBufferedSite _ _ _› : SelfTailBufferedSite ..).value_eq
+    | (simp_all; done)
+
+/--
+**Every body of the counted route has the counted simulation to a return, for all programs.** Let
+`run` give the steps of the single nodes of the body of `callee` at the calls `R` (`CountedRun`) and
+`good` be a tie with the laws of the route (`keeps`), over primitives that keep counted objects
+counted and constructors constructors (`keepsInPlace`). Then every `code` that is `RouteBodyReady`
+under the join points `env`, with returns of the type `returnType`, simulates to `result` in
+`bodyState` with the entry premise `WithCounts 0 good`, from every source state at which the setter
+check and the deletion check hold (`InPlaceAt`), under every execution continuation with the call
+continuation `callContinuation` at which the join bodies of `env` hold (`bodies`), before every
+Clight tail and under every source join environment that extends `env`. Each kind of node asks the
+rest only when its flag is set:
+
+* `drops`: the tie gives the kinds of the objects that a release may reach and the headers of the
+  big numbers (`released`, `bigHeaders`);
+* `tags`: the tie gives the tags of the objects that are no constructors (`others`), and the locals
+  are those of an entry of the emitted function (`allocated`), so none is `lean_obj_tag`;
+* `joins`: the jumps have the structural environment of the function at `root` (`structural`);
+* `tails`: every self tail call restarts the body (`restarts`).
+
+An `unreach` has no run to a returned value. Nothing is asked of the counts or the locals.
+-/
+theorem RouteBodyReady.recursive
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives}
+    {functions : Name → Option Clight.Function}
+    {callee : GeneratedCallee program runtime}
+    {R : Source.CallRel (CertiLean.Runtime.model primitives)}
+    {good within : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {tails joins drops tags : Bool}
+    {excluded : List Name}
+    {checked : List (Decl .impure)}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {returnType : Expr}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {staticValue cellValue : Name → SourceValue}
+    (run :
+      CountedRun certified program runtime projectionIds P primitives functions callee R good
+        (fun _ _ _ => True) within pointers cells checked reserved rootMemory returnType
+        targetLocals rootAllocation staticValue cellValue)
+    {codes : Name → Value}
+    (keeps : RouteKeeps projectionIds codes good)
+    (keepsInPlace : CertiLean.Runtime.Primitives.KeepsInPlace { primitives with call := R })
+    (released :
+      drops = true → ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+        {memory : Memory.State}, good allocation state memory →
+          ReleasedTie allocation state memory)
+    (bigHeaders :
+      drops = true → ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+        {memory : Memory.State}, good allocation state memory →
+          MpzHeaders allocation state memory)
+    (others :
+      tags = true → ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+        {memory : Memory.State}, good allocation state memory →
+          OtherHeaders allocation.embedding state.heap memory)
+    (allocated :
+      tags = true →
+        ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
+          callee.lowered.function targetLocals)
+    {functionContinuation callContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {root : Option LexicalRoot}
+    (structural :
+      joins = true →
+        JumpStructuralEnvironment program runtime projectionIds callee.directContext
+          callee.lowered functionContinuation root)
+    (restarts :
+      tails = true →
+        ∀ (continuation : ClightSemantics.Continuation (clightModel program runtime))
+          (argumentArray : Array (Arg .impure)) (resultId : FVarId),
+          SelfTailRestartWith (some ⟨reserved, rootMemory, returnType⟩)
+            { primitives with call := R } projectionIds targetLocals rootAllocation
+            (callee.placement.rebaseContinuation continuation) argumentArray resultId
+            [WithCounts 0 good]
+            (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
+              (ResultRelationAt (WithCounts 0 good) program runtime
+                { primitives with call := R } projectionIds continuation.callContinuation
+                targetLocals rootAllocation)))
+    {result : CertiLean.Runtime.Value} {bodyState : CertiLean.Runtime.State}
+    {env : JoinEnv} {code : Code .impure}
+    (ready :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags excluded checked env code)
+    (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
+    {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    (same : executionContinuation.callContinuation = callContinuation)
+    (bodies :
+      JoinBodies program runtime { primitives with call := R } projectionIds
+        callee.directContext callee.lowered functionContinuation callContinuation targetLocals
+        rootAllocation reserved rootMemory
+        (fun sourceJoins declaration =>
+          [CountsReady 0,
+            fun _ state _ =>
+              CertiLean.Runtime.InPlaceAt sourceJoins state declaration.value,
+            good])
+        (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
+          (ResultRelationAt (WithCounts 0 good) program runtime { primitives with call := R }
+            projectionIds callContinuation targetLocals rootAllocation))
+        (.returned result bodyState) env root)
+    {sourceJoins : JoinEnv} (grows : JoinEnv.Extends sourceJoins env)
+    {clightTail : List Clight.Statement} :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
+      (some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state code) program runtime
+      { primitives with call := R } projectionIds callee.directContext callee.lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      (.returned result bodyState)
+      (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
+        (ResultRelationAt (WithCounts 0 good) program runtime { primitives with call := R }
+          projectionIds callContinuation targetLocals rootAllocation))
+      code clightTail root [WithCounts 0 good] := by
+  have environment :
+      ErasedLetProgramEnvironment certified program runtime callee.declaration
+        callee.directContext callee.lowered.function :=
+    ⟨run.programInput, run.directContext_eq, callee.functionNames⟩
+  induction ready generalizing executionContinuation sourceJoins clightTail with
+  | «return» fvarId =>
+      subst same
+      exact LocatedRecursiveWith.returnLocal_at (fvarId := fvarId)
+        (fun _ _ _ _ relation freedEquation tied =>
+          run.keeps.freeListCounts tied relation
+            (fun _ member => localBlock_of_mem_blocksOfLocals member) freedEquation)
+        returnsReady.returned
+  | unreachable type =>
+      exact LocatedRecursiveWith.intro_entryPremise fun _ _ _ _ _ _ _ execution =>
+        nomatch (Exec.unreachable_iff _ _ _ _ _).mp execution
+  | tail allowed site =>
+      subst same
+      rcases site with ⟨⟨site⟩, ⟨header⟩⟩ | ⟨⟨site⟩⟩
+      · exact callee.selfTailLetWith run.programInput run.baseContext_eq site header
+          (restarts allowed _ _ _)
+      · exact callee.selfTailBufferedLetWith site (restarts allowed _ _ _)
+  | letStep node restNotTail notTail value _ nextRecursive =>
+      refine run.letStep node restNotTail notTail value ?_
+        (nextRecursive returnsReady.letDecl_next same bodies grows)
+      exact ⟨fun _ _ _ guarded evaluation =>
+        CertiLean.Runtime.InPlaceAt.letStep guarded keepsInPlace evaluation,
+          fun _ _ _ _ _ _ _ => trivial⟩
+  | persistentInc _ nextRecursive =>
+      exact LocatedRecursiveWith.persistentInc_entryPremise
+        ((nextRecursive returnsReady.increment_next same bodies grows).mono_holds
+          fun state (guarded : CertiLean.Runtime.InPlaceAt sourceJoins state _) =>
+            guarded.increment (.persistent (.tagged 0) _ _ state))
+  | inc node _ nextRecursive =>
+      refine run.incStep node ?_ (nextRecursive returnsReady.increment_next same bodies grows)
+      exact fun _ _ _ guarded _ step => CertiLean.Runtime.InPlaceAt.increment guarded step
+  | dec allowed node _ nextRecursive =>
+      refine run.decStep node
+        (CountedDropFrees.of_released keeps.toDropsKeeps (released allowed) (bigHeaders allowed)
+          ?_ _)
+        (fun _ => fun held => (released allowed held).2.1)
+        (nextRecursive returnsReady.decrement_next same bodies grows)
+      exact fun guarded step => CertiLean.Runtime.InPlaceAt.decrement
+        (primitives := Source.Model.prims) guarded Source.Model.prims_keepsInPlace step
+  | decKnown allowed includes header decrementRefinement fit _ nextRecursive =>
+      have directTarget : callee.directContext.target = Surface.TargetModel.lp64 := by
+        rw [callee.context_eq, run.baseContext_eq]
+        exact certified.clight.source.envelope.functionSection.directTarget_eq
+      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+        (LocatedEntryRelation.countedDecKnownCallFreeingRecursiveWith (certified := certified)
+          (primitives := { primitives with call := R }) (closures := true) (bigs := true)
+          (scalars := true) (extra := good)
+          (fact := InvariantHolds
+            (some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state _))
+          (nextFact := InvariantHolds
+            (some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state _))
+          includes ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ run.programInput
+          header directTarget callee.functionNames fit
+          (fun _ held _ => (released allowed held).1.kinds _)
+          (fun guarded _ step => CertiLean.Runtime.InPlaceAt.decrement
+            (primitives := Source.Model.prims) guarded Source.Model.prims_keepsInPlace step)
+          keeps.decrement keeps.release keeps.erase keeps.free keeps.preserveTarget
+          (fun _ => fun held => (released allowed held).2.2)
+          (fun _ => fun held => bigHeaders allowed held)
+          (fun _ => fun held => (released allowed held).2.1)
+          (LocatedRecursiveWith.counted_of_withCounts
+            (nextRecursive returnsReady.decrement_next same bodies grows)))
+  | @isShared _ declaration _ _ objectId node shared _ nextRecursive =>
+      obtain ⟨ids, rfl, ⟨exclusive⟩, objectLayout, declarationType⟩ := node.isShared_inv shared
+      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+        (LocatedEntryRelation.countedIsSharedLetRecursiveWith (certified := certified)
+          (primitives := { primitives with call := R }) (extra := good)
+          (fact := InvariantHolds
+            (some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state _))
+          (nextFact := InvariantHolds
+            (some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state _))
+          run.programInput exclusive objectLayout run.namesNodup callee.functionNames shared
+          declarationType
+          (fun guarded read step => CertiLean.Runtime.InPlaceAt.letStep
+            (primitives := { primitives with call := R }) guarded keepsInPlace
+            (by rw [shared]; exact .isShared read step))
+          keeps.letAssign
+          (LocatedRecursiveWith.counted_of_withCounts
+            (nextRecursive returnsReady.letDecl_next same bodies grows)))
+  | box includes header boxing littleEndian valueShape _ nextRecursive =>
+      exact RouteStep.box (primitives := { primitives with call := R })
+        environment includes header ⟨boxing.box, boxing.unbox⟩ littleEndian keepsInPlace
+        (keeps.step (scalars := false)) (by decide) valueShape
+        (nextRecursive returnsReady.letDecl_next same bodies grows)
+  | unbox projectionIds_eq certificate boxing scalar valueShape _ nextRecursive =>
+      exact RouteStep.unbox (primitives := { primitives with call := R })
+        projectionIds_eq certificate callee.functionNames keepsInPlace
+        (keeps.step (scalars := false)) ⟨boxing.box, boxing.unbox⟩ scalar valueShape
+        (nextRecursive returnsReady.letDecl_next same bodies grows)
+  | @objectSet _ objectId index value _ next node _ nextRecursive =>
+      have nextCounted := LocatedRecursiveWith.counted_of_withCounts (otherType := default)
+        (nextRecursive (by cases returnsReady; assumption) same bodies grows
+          (clightTail := clightTail))
+      cases node with
+      | objectSet _ includes header =>
+          cases value with
+          | type _ impure => exact nomatch impure
+          | erased =>
+              exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+                (LocatedEntryRelation.countedErasedObjectSetRecursive (certified := certified)
+                  (primitives := { primitives with call := R }) (extra := good)
+                  (fact := InvariantHolds (some fun state =>
+                    CertiLean.Runtime.InPlaceAt sourceJoins state
+                      (.oset objectId index .erased next)))
+                  includes environment header
+                  (fun guarded _ step => CertiLean.Runtime.InPlaceAt.objectSet guarded step)
+                  (fun guarded =>
+                    CertiLean.Runtime.GuardedAt.counted guarded.1 fun _ _ checked => by
+                      simpa [CertiLean.Runtime.setsGuarded] using checked)
+                  keeps.preserveTarget
+                  (fun _ _ _ _ _ _ _ _ held relation step _ _ _ assignment =>
+                    KeepsReplaceStore.objectSet keeps.replaceStore relation.runtime step
+                      assignment held)
+                  nextCounted)
+          | fvar valueId =>
+              exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+                (LocatedEntryRelation.countedObjectSetRecursive (certified := certified)
+                  (primitives := { primitives with call := R }) (extra := good)
+                  (fact := InvariantHolds (some fun state =>
+                    CertiLean.Runtime.InPlaceAt sourceJoins state
+                      (.oset objectId index (.fvar valueId) next)))
+                  includes environment header
+                  (fun guarded _ _ step => CertiLean.Runtime.InPlaceAt.objectSet guarded step)
+                  (fun guarded =>
+                    CertiLean.Runtime.GuardedAt.counted guarded.1 fun _ _ checked => by
+                      simpa [CertiLean.Runtime.setsGuarded] using checked)
+                  (fun _ _ _ _ _ _ _ _ held relation step _ _ _ assignment =>
+                    KeepsReplaceStore.objectSet keeps.replaceStore relation.runtime step
+                      assignment held)
+                  nextCounted)
+  | persistentDec refinement _ nextRecursive =>
+      exact RouteStep.persistentDec (primitives := { primitives with call := R })
+        ⟨refinement.decrement, refinement.delete⟩
+        (nextRecursive returnsReady.decrement_next same bodies grows)
+  | setTag includes header _ nextRecursive =>
+      exact RouteStep.setTag (primitives := { primitives with call := R })
+        environment includes (keeps.step (scalars := false)) header
+        (nextRecursive (by cases returnsReady; assumption) same bodies grows)
+  | scalarSet includes setters littleEndian fit aligned _ nextRecursive =>
+      exact RouteStep.scalarSet (primitives := { primitives with call := R })
+        environment includes (keeps.step (scalars := false)) setters
+        littleEndian fit aligned
+        (nextRecursive (by cases returnsReady; assumption) same bodies grows)
+  | usizeSet includes setters fit _ nextRecursive =>
+      exact RouteStep.usizeSet (primitives := { primitives with call := R })
+        environment includes (keeps.step (scalars := false)) setters fit
+        (nextRecursive (by cases returnsReady; assumption) same bodies grows)
+  | delete includes header refinement _ nextRecursive =>
+      exact RouteStep.delete (primitives := { primitives with call := R })
+        includes ⟨refinement.decrement, refinement.delete⟩ run.programInput callee.functionNames
+        header (keeps.step (scalars := false))
+        (nextRecursive (by cases returnsReady; assumption) same bodies grows)
+  | jp allowed fresh _ _ bodyRecursive nextRecursive =>
+      exact LocatedRecursiveWith.joinPoint
+        ((nextRecursive returnsReady.joinPoint_next same
+            (bodies.insert fresh fun _ bodySame _ _ _ _ _ _ bodyGrows =>
+              LocatedRecursiveWith.counted_of_withCounts (otherType := default)
+                (bodyRecursive returnsReady.joinPoint_body bodySame bodies bodyGrows))
+            (grows.insert _)).mono_holds
+          fun state (guarded : CertiLean.Runtime.InPlaceAt sourceJoins state _) =>
+            guarded.joinPoint)
+  | @jmp _ target declaration arguments allowed header declared =>
+      have found : sourceJoins target = some declaration := grows declared
+      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+        (JumpStructuralEnvironment.countedJumpRecursiveWith environment header
+          (structural allowed)
+          (fact := InvariantHolds (some fun state =>
+            CertiLean.Runtime.InPlaceAt sourceJoins state (.jmp target arguments)))
+          (bodyFact := fun state =>
+            CertiLean.Runtime.InPlaceAt sourceJoins state declaration.value)
+          (fun other _ _ _ guarded evaluated bound => by
+            obtain rfl := Option.some.inj (other.symm.trans found)
+            exact CertiLean.Runtime.InPlaceAt.jump guarded found evaluated bound)
+          keeps.jump
+          (fun other _ bodySame _ _ _ _ bodyLowering => by
+            obtain rfl := Option.some.inj (other.symm.trans found)
+            exact bodies declared (bodySame.trans same) bodyLowering grows))
+  | scalarIf discriminantType route _ armsRecursive =>
+      exact LocatedRecursiveWith.scalarIfJoinsSelected
+        (armInvariant := fun alternative =>
+          some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state alternative.getCode)
+        run.compatibility discriminantType route
+        (fun _ _ _ _ guarded read selection =>
+          CertiLean.Runtime.InPlaceAt.cases guarded read rfl selection)
+        (fun alternative member _ _ _ _ _ =>
+          armsRecursive alternative member (returnsReady.alternative member)
+            ((ClightSemantics.Continuation.callContinuation_afterSourceSeq _ _).trans same) bodies
+            grows)
+  | scalarSwitch lookup uint8 route _ armsRecursive =>
+      exact RouteStep.scalarSwitch (primitives := { primitives with call := R })
+        lookup uint8 route fun alternative member _ _ armSame =>
+        armsRecursive alternative member (returnsReady.alternative member) (armSame.trans same)
+          bodies grows
+  | @objectCases _ typeName resultType discriminant alternatives discriminantType allowed layer
+      lookup objectType constructors _ armsRecursive =>
+      subst same
+      obtain ⟨includes, ids, slice, identifier, leanObjectType⟩ := layer
+      obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
+        ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
+      subst runtime_eq
+      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+        (LocatedRecursiveWith.of_run
+          (LocatedEntryRelation.countedObjectTagJoinsRecursive
+            (primitives := { primitives with call := R })
+            slice identifier leanObjectType run.compatibility
+            (callee.functionNames.objectTagLocalAbsent (allocated allowed)
+              (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
+            lookup objectType
+            (ObjectTagCalleeRuns.of_others (premise := good) slice
+              (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))
+              (fun _ _ _ held => others allowed held)
+              fun _ _ held read =>
+                ObjectHeaderDiscriminant.of_constructorArms lookup objectType constructors
+                  held.2.1 held.2.2 read)
+            (fun alternative member _ _ _ _ _ _ armSame _ =>
+              (LocatedRecursiveWith.counted_of_withCounts (otherType := default)
+                (armsRecursive alternative member (returnsReady.alternative member) armSame bodies
+                  grows)).of_fact_imp fun _ held =>
+                    CertiLean.Runtime.InPlaceAt.arm held.1.1 member fun _ _ equal => by
+                      subst equal
+                      exact held.2)
+            (by
+              intro premise listed
+              rcases List.mem_singleton.mp listed with rfl
+              exact keeps.preserveTarget)))
+
+end CertiLean.CompCert.V318.Concrete.Runtime

@@ -130,8 +130,9 @@ run_meta expectRow `UInt32.sub "lean_uint32_add" (none)
 run_meta expectRow `UInt64.shiftLeft "lean_uint64_shift_right" (none)
 run_meta expectRow `Float.lt "lean_float_decLe" (none)
 run_meta expectRow `UInt32.toFloat "lean_uint64_to_float" (none)
--- The `lean.h` bodies with no theorem are not matched.
+-- `mixHash` has a contract in the number table (`Runtime.Contract.MixHash`) and no header row.
 run_meta expectRow `mixHash "lean_uint64_mix_hash" (none)
+-- The `lean.h` bodies with no theorem are not matched.
 run_meta expectRow `UInt8.toFloat32 "lean_uint8_to_float" (none)
 -- `log2`, the loop `uintN_t res = 0; while (a >= 2) { res++; a /= 2; }` of `lean.h`, has its rows
 -- (`UIntType.computes_log2`, `Tactic.Header.Log2`); the row of `USize` assumes

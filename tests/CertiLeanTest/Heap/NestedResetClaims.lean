@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 import Std.Data.DTreeMap.Internal.Cell
 
 /-!
@@ -25,8 +26,10 @@ which hold for every program; the functions here are one example of each:
   `p`, read from the field of `c`;
 * `getEntry?`, a copy of `Std.DTreeMap.Internal.Cell.getEntry?`, a wrapper of its member
   `getEntry?._redArg` with the same two blocks.
-A member that calls itself, as `List.append` (`append` below), stays rejected: the covered check
-has no case for a call of the member itself.
+The covered check has no case for a call of the member itself, so these routes do not take a member
+that calls itself, as `List.append` (`append` below). The counted route
+(`Tactic.Certify.CountedRoute`), one of the last passes, certifies it with the claim
+`HeaderRouteModuleCallRefines`; `certilean_before_passes` pins the decision before these passes.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -97,6 +100,14 @@ def append {α : Type} : List α → List α → List α
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Heap.NestedResetClaims.append (witness hole, without node checks): let _x.16 := CertiLeanTest.Heap.NestedResetClaims.append._redArg x.14 x.15; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes append
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean append
+
+/-- `refines` of `append` is the claim of the counted route: its member resets the list and calls
+itself. -/
+example := (append.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLeanTest.Heap.NestedResetClaims

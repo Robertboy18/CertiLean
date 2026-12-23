@@ -1557,7 +1557,7 @@ theorem guardedRecursive
           (extra := fun allocation sourceState targetMemory =>
             EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap targetMemory)
           (fun holds evaluation => holds.letStep keeps evaluation)
-          (fun run (closures : EmbeddedClosureHeapRelation _ code _ _) => by
+          (fun _ run (closures : EmbeddedClosureHeapRelation _ code _ _) => by
             show EmbeddedClosureHeapRelation _ code _ _
             rw [CertiLean.Runtime.State.write_heap]
             exact run.closureRelation closures)

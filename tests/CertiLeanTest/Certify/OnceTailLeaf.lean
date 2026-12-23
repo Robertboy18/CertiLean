@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Tests for the leaves with self tail calls of the once shaped module route
@@ -29,9 +30,10 @@ the leaf claims the leaf's tree shape for it (`ContractOnceShaped.claimMembers`)
   passes its parameter itself to the leaf in the arm of a branch: it is a shaped member with the
   leaf's tree shape (`Shaped.memberShape?` at `trees`), so its parameter has that shape at the
   call.
-- `Sized.get` is rejected: it passes a field of a structure, which is no tree, to the leaf, and
-  the shape context of its member claims no shape for that field (`checkModule`,
-  `argumentsFit`).
+- `Sized.get` is rejected there: it passes a field of a structure, which is no tree, to the leaf,
+  and the shape context of its member claims no shape for that field (`checkModule`,
+  `argumentsFit`). The counted route (`Tactic.Certify.CountedRoute`), one of the last passes, reads
+  no shape and certifies it.
 
 The functions are four examples; the route, the leaf's certificate alone, the members' tree shapes
 and the claim are general (every leaf with self tail calls of every module on the route and every
@@ -142,6 +144,13 @@ def Sized.get {α : Type} (s : Sized α) (n : Nat) : α :=
 /-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.CertiLeanTests.OnceTailLeaf.Sized.get (witness hole, without node checks): let _x.17 := CertiLean.Tactic.CertiLeanTests.OnceTailLeaf.Sized.get._redArg s.15 n.16; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness hole of the member CertiLean.Tactic.CertiLeanTests.OnceTailLeaf.RT.get._redArg has holes under the contract profile with node checks: cases on a.1 : obj; the body validator takes a `cases` only on a discriminant of the type `UInt8` (`checkCases`), and a `cases` on an object is a node of the validator of bodies with object `cases` (`BodyModule.validateShaped`), which the route does not run; with the shaped validator: the call of CertiLean.Tactic.CertiLeanTests.OnceTailLeaf.RT.get._redArg in the body of CertiLean.Tactic.CertiLeanTests.OnceTailLeaf.Sized.get._redArg passes the local _uniq.12 at a parameter whose shape the signature of the module claims, and the shape context of CertiLean.Tactic.CertiLeanTests.OnceTailLeaf.Sized.get._redArg claims no shape for that local, so the shape checker (`checkModule`) rejects the call (`argumentsFit`) -/
 #guard_msgs in
 set_option maxRecDepth 100000 in
+certilean_before_passes Sized.get
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option maxRecDepth 100000 in
 certilean Sized.get
+
+example := (Sized.get.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLean.Tactic.CertiLeanTests.OnceTailLeaf

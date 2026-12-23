@@ -71,13 +71,28 @@ theorem ReleasedObjects.natArithKeepsNext : NatArithKeepsNext ReleasedObjects wh
     cases step with
     | heap lookup => exact held.insert rfl ((held _ _ lookup).increment _)
 
-/-- The closures of the heap have the laws of the counted Nat arithmetic: a fresh big number is no
-closure, and the increment of a retained argument writes only a count word. -/
-theorem ClosuresHeld.natArithKeepsNext : NatArithKeepsNext ClosuresHeld where
-  keeps := fun relation extension preserved ⟨code, held⟩ =>
-    ⟨code, EmbeddedClosureHeapRelation.keepsPreserveTarget code relation extension preserved held⟩
-  grows := fun n _ _ _ _ state _ _ ⟨code, held⟩ relation preserved extension => by
-    refine ⟨code, fun address object function arity fixedArgs lookup payload => ?_⟩
+/-- A tie at some index has the laws of the counted Nat arithmetic when the tie at each index has
+them. -/
+theorem _root_.CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.exists {ι : Type}
+    {tie : ι → BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (laws : ∀ index, NatArithKeepsNext (tie index)) :
+    NatArithKeepsNext fun allocation state memory => ∃ index, tie index allocation state memory where
+  keeps := fun relation extension preserved ⟨index, held⟩ =>
+    ⟨index, (laws index).keeps relation extension preserved held⟩
+  grows := fun n _ _ _ _ _ _ _ ⟨index, held⟩ relation preserved extension =>
+    ⟨index, (laws index).grows n held relation preserved extension⟩
+  retained := fun _ _ _ _ _ _ _ _ _ _ _ step relation ⟨index, held⟩ extension preserved effect
+      agrees frontier =>
+    ⟨index, (laws index).retained step relation held extension preserved effect agrees frontier⟩
+
+/-- The closures of the heap have the laws of the counted Nat arithmetic at their own code map: a
+fresh big number is no closure, and the increment of a retained argument writes only a count word. -/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.EmbeddedClosureHeapRelation.natArithKeepsNext
+    (code : Name → Value) : NatArithKeepsNext fun allocation state memory =>
+      EmbeddedClosureHeapRelation allocation.embedding code state.heap memory where
+  keeps := EmbeddedClosureHeapRelation.keepsPreserveTarget code
+  grows := fun n _ _ _ _ state _ _ held relation preserved extension
+      address object function arity fixedArgs lookup payload => by
     by_cases fresh : address = state.next
     · subst fresh
       rw [CertiLean.Runtime.State.allocate_lookup] at lookup
@@ -86,9 +101,8 @@ theorem ClosuresHeld.natArithKeepsNext : NatArithKeepsNext ClosuresHeld where
     · rw [CertiLean.Runtime.State.allocate_preserves_lookup state _ address fresh] at lookup
       exact held.transport (fun _ _ found => relation.heapAddressBelow found) extension preserved
         address object function arity fixedArgs lookup payload
-  retained := fun _ address state _ _ allocation _ _ _ _ _ step relation ⟨code, held⟩ extension
+  retained := fun _ address state _ _ allocation _ _ _ _ _ step relation held extension
       preserved effect agrees frontier => by
-    refine ⟨code, ?_⟩
     have below := fun a o (found : state.heap a = some o) => relation.heapAddressBelow found
     have moved := held.transport below (BlockAllocation.Extends.refl allocation) preserved
     cases step with
@@ -112,6 +126,10 @@ theorem ClosuresHeld.natArithKeepsNext : NatArithKeepsNext ClosuresHeld where
       · exact here ▸ relation.heapBlockValid lookup
       · refine relation.heapBlockValid (address := a) (object := o) ?_
         simpa [CertiLean.Runtime.Heap.insert, here] using found
+
+/-- The closures of the heap have the laws of the counted Nat arithmetic at some code map. -/
+theorem ClosuresHeld.natArithKeepsNext : NatArithKeepsNext ClosuresHeld :=
+  .exists EmbeddedClosureHeapRelation.natArithKeepsNext
 
 /-- **`ReleasedTie` has the laws of the counted Nat arithmetic.** -/
 theorem ReleasedTie.natArithKeepsNext : NatArithKeepsNext ReleasedTie :=
@@ -333,8 +351,8 @@ theorem ReleasedTie.moduleCallRunOn
       g'.notPrimitive (Source.Model.Prim.mem_primNames (prims (each g' found).2.1 call)))
     (invariant := fun _ _ => True) (pre := fun _ _ _ => True)
     (fun _ _ objectId _ =>
-      CountedDropFrees.of_released (invariant := some fun _ => True) keeps released bigHeaders
-        (fun _ _ => trivial) objectId)
+      CountedDropFrees.of_released (invariant := some fun _ => True) (after := some fun _ => True)
+        keeps released bigHeaders (fun _ _ => trivial) objectId)
     (fun _ _ => fun _ _ => trivial) (fun _ _ => fun _ _ => trivial)
     (fun _ _ => fun _ _ => trivial)
     (fun _ _ _ _ _ _ => letPreserves_true)

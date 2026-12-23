@@ -28,7 +28,7 @@ step at every result relation, with no floor:
   `dec x 1 true false none`, emitted as `lean_dec(x)`, where `x` may also be tagged and the
   constructor may have any count; on a tagged value the target runs the scalar path of `lean_dec`
   and the source state is unchanged (`exists_finalDecStep`).
-* `LocatedEntryRelation.countedCheckedDecFreeableRecursiveWith`: the checked decrement split at
+* `LocatedEntryRelation.countedCheckedDecFreeableRecursiveOver`: the checked decrement split at
   run time, under one further entry premise `extra` that count writes, releases and target-only
   activity keep: at every entry an object of a final count (single-threaded or thread-shared 1)
   that `x` reads is one that the final `lean_dec` frees (`Freeable`: a constructor whose object
@@ -187,8 +187,27 @@ inductive _root_.CertiLean.CompCert.V318.Concrete.Runtime.DecRef.CheckedRoute
       (site : DecRef.CheckedSite program ids) (helper : DecRef.ExternalHeader program ids) :
       CheckedRoute program header ids projectionIds
 
-/-- Recursive simulation of a single drop for either checked implementation.
-The continuation is shared, including the source release and reserved-block frame. -/
+/--
+**The checked decrement of the counted route, split at run time, with one further entry premise
+`extra`.** A nonpersistent single decrement `dec x 1 true false none`, emitted as `lean_dec(x)`,
+extends a simulation of its continuation `next` under the entry premises `CountsReady headroom`,
+`nextFact` and `extra` to one of the `dec` under `CountsReady headroom`, `fact` and `extra`, at
+every result relation, on the concrete model whose runtime includes the adapted `lean_is_scalar`
+(`IsScalarRuntimeLayer.extend base`) and the reference-count layer (`includes`), with the release
+chain of the unit or an external heap helper (`route`). At every entry with `fact` and `extra`, an
+object of a final count (`RefCount.Final`: single-threaded or thread-shared 1) that `x` reads is one
+that the final `lean_dec` frees (`heapCase`, `Freeable`: a constructor whose object fields the
+source release keeps alive, or a big number whose block has the header of a big number). No other
+count needs a premise: the source decrement of a heap value looks its object up, and its count word
+(`CountsReady`) excludes a count 0 of either kind; every source decrement of the value of `x` from a
+state with `fact` reaches a state with `nextFact` (`transport`); and `extra` is kept by count writes
+(`KeepsDecrement`), by the erasure of a heap object with the free of its block (`KeepsRelease`) and
+by target-only activity that preserves every existing block (`KeepsPreserveTarget`). The count of
+the object decides the branch in each state: at a single-threaded count above 1 it is the store of
+`rc - 1` (`exists_nonfinalDecStep`); on a tagged value, on an uncounted or stuck object, at a
+thread-shared count above 1 and at count 1 it is `exists_finalDecStep`. It holds for every program,
+function and continuation.
+-/
 theorem countedCheckedDecFreeableRecursiveOver
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     {moduleName : Name}
@@ -232,6 +251,8 @@ theorem countedCheckedDecFreeableRecursiveOver
         directContext lowered.function)
     {objectId : FVarId}
     {next : Code .impure}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     (heapCase :
@@ -255,13 +276,13 @@ theorem countedCheckedDecFreeableRecursiveOver
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
         (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-        sourceResult resultRelation next
+        sourceResult resultRelation next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
       (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation (.dec objectId 1 true false none next)
+      sourceResult resultRelation (.dec objectId 1 true false none next) clightTail root
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
   intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
@@ -414,113 +435,8 @@ theorem countedCheckedDecFreeableRecursiveOver
       exact extend child
 
 /--
-**The checked decrement of the counted route, split at run time, with one further entry premise
-`extra`.** A nonpersistent single decrement `dec x 1 true false none`, emitted as `lean_dec(x)`,
-extends a simulation of its continuation `next` under the entry premises `CountsReady headroom`,
-`nextFact` and `extra` to one of the `dec` under `CountsReady headroom`, `fact` and `extra`, at
-every result relation, on the concrete model whose runtime includes the adapted `lean_is_scalar`
-(`IsScalarRuntimeLayer.extend base`) and the reference-count layer (`includes`). At every entry
-with `fact` and `extra`, an object of a final count (`RefCount.Final`: single-threaded or
-thread-shared 1) that `x` reads is one that the final `lean_dec` frees (`heapCase`, `Freeable`: a
-constructor whose object fields the source release keeps alive, or a big number whose block has
-the header of a big number). No other count needs a premise: the source decrement of a heap value
-looks its object up, and its count word (`CountsReady`) excludes a count 0 of either kind;
-every source decrement of the value of `x` from a state with `fact` reaches a state with
-`nextFact` (`transport`); and `extra` is kept by count writes (`KeepsDecrement`), by the erasure
-of a heap object with the free of its block (`KeepsRelease`) and by target-only activity that
-preserves every existing block (`KeepsPreserveTarget`). The count of the object decides the branch
-in each state: at a single-threaded count above 1 it is the store of `rc - 1`
-(`exists_nonfinalDecStep`); on a tagged value, on an uncounted or stuck object, at a thread-shared
-count above 1 and at count 1 it is `exists_finalDecStep`. The other premises
-are those of `countedCheckedDecReleaseRecursive`. It holds for every program, function and
-continuation.
--/
-theorem countedCheckedDecFreeableRecursiveWith
-    {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtimeBoundary : Resolve.RuntimeBoundary}
-    {runtimeHeader : Program.HeaderBoundary}
-    {main : Clight.Ident}
-    {certified :
-      Program.Certificate moduleName declarationNames output resolved
-        runtimeBoundary LP64ClightContext.context runtimeHeader main}
-    {program : CheckedProgram}
-    {base : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {ids : CtorReleaseHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program (IsScalarRuntimeLayer.extend base))}
-    {rootAllocation : BlockAllocation}
-    {reserved : Block → Prop}
-    {rootMemory : Memory.State}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {resultRelation :
-      ExecResult (Runtime.model primitives) →
-        ClightSemantics.State (clightModel program (IsScalarRuntimeLayer.extend base)) → Prop}
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (checkedProgramInput : program.input = certified.program)
-    (release :
-      GeneratedMain.DataRuntimeHeaderClight.ReleaseBoundaryCertificate
-        LP64ClightContext.context runtimeHeader ids)
-    (includes : RefCountRuntimeLayer.Includes (IsScalarRuntimeLayer.extend base))
-    (objectLayout :
-      program.composites ids.projection.objectComposite =
-        some ids.projection.objectLayout)
-    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program (IsScalarRuntimeLayer.extend base))
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    {objectId : FVarId}
-    {next : Code .impure}
-    {headroom : Nat}
-    {fact nextFact : Runtime.State → Prop}
-    (heapCase :
-      ∀ {reservedBlocks : Block → Prop} {allocation : BlockAllocation}
-        {source : Runtime.State} {memory : Memory.State} {address : SourceAddress}
-        {object : Runtime.HeapObject},
-        AllocationStateRelation ids.projection reservedBlocks allocation source memory →
-          fact source → extra allocation source memory →
-            source.read objectId = some (.heap address) → source.heap address = some object →
-              object.header.references.Final →
-                ∃ heapFields, Freeable allocation source memory heapFields address object)
-    (transport :
-      ∀ {source later : Runtime.State} {value : Runtime.Value},
-        fact source → source.read objectId = some value →
-          CertiLean.Runtime.ReferenceDecrement value 1 true false none source later →
-            nextFact later)
-    (extraDecrement : KeepsDecrement extra)
-    (extraRelease : KeepsRelease extra)
-    (extraPreserve : KeepsPreserveTarget extra)
-    (nextRecursive :
-      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
-        (IsScalarRuntimeLayer.extend base) primitives ids.projection directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-        sourceResult resultRelation next
-        (entryPremises :=
-          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
-    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
-      (IsScalarRuntimeLayer.extend base) primitives ids.projection directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation (.dec objectId 1 true false none next)
-      (entryPremises :=
-        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
-  exact countedCheckedDecFreeableRecursiveOver (certified := certified)
-    decrementRefinement checkedProgramInput (.internal release objectLayout) includes namesNodup
-    functionNames heapCase transport extraDecrement extraRelease extraPreserve nextRecursive
-
-/--
 **The checked decrement of a big number on the counted route.**
-`countedCheckedDecFreeableRecursiveWith` where every heap object that `x` reads at a state with
+`countedCheckedDecFreeableRecursiveOver` where every heap object that `x` reads at a state with
 `fact` is a big number (`bigCells`) and the further entry premise `extra` ties the source heap to
 the headed ghost of `ghost` (`ties`, `MpzGhost.headed`): the tie gives the header of the block of
 every big number of the source heap (`MpzGhost.Ties.mpzHeader`), so an object of a final count
@@ -608,8 +524,8 @@ theorem countedCheckedDecMpzRecursiveWith
       sourceResult resultRelation (.dec objectId 1 true false none next)
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
-  countedCheckedDecFreeableRecursiveWith (certified := certified) decrementRefinement
-    checkedProgramInput release includes objectLayout namesNodup functionNames
+  countedCheckedDecFreeableRecursiveOver (certified := certified) decrementRefinement
+    checkedProgramInput (.internal release objectLayout) includes namesNodup functionNames
     (fun relation holds extraHolds read lookup _ => by
       obtain ⟨value, payload⟩ := bigCells holds read lookup
       exact ⟨0, .inr ⟨⟨value, payload⟩,
@@ -627,7 +543,7 @@ the value of `x` is either tagged, and then the state has `nextFact` (`taggedTra
 constructor at `address`, of any count, whose object fields the source release keeps alive
 (`cascade`), and then every source release of it reaches a state with `nextFact`
 (`transport`). The other premises are those of `countedDecReleaseRecursive`. It is
-`countedCheckedDecFreeableRecursiveWith` at the further entry premise `True`
+`countedCheckedDecFreeableRecursiveOver` at the further entry premise `True`
 (`countedOfTrueStep`).
 -/
 theorem countedCheckedDecReleaseRecursive
@@ -703,8 +619,8 @@ theorem countedCheckedDecReleaseRecursive
       rootAllocation reserved rootMemory sourceJoins sourceResult resultRelation headroom fact
       (.dec objectId 1 true false none next) :=
   countedOfTrueStep
-    (countedCheckedDecFreeableRecursiveWith (certified := certified) decrementRefinement
-      checkedProgramInput release includes objectLayout namesNodup functionNames
+    (countedCheckedDecFreeableRecursiveOver (certified := certified) decrementRefinement
+      checkedProgramInput (.internal release objectLayout) includes namesNodup functionNames
       (extra := fun _ _ _ => True)
       (fun _ holds _ read found _ => by
         obtain ⟨object, objectFields, usizeFields, scalarBytes, lookup, payload, kept⟩ :=

@@ -35,18 +35,23 @@ reference-count layer (`RefCountRuntimeLayer.Includes`), whose rules are
   count on the worklist, so it keeps `OwnedLocalsCovered` for the other owned locals and
   `ChildrenPresent`, at a worklist of any flags; `OwnedLocalsCovered.decrementKnown` is its case of
   the heap scope, which it keeps;
-* `LocatedEntryRelation.countedDecKnownCallAtRecursiveWith`: the step under the entry premises
-  `CountsReady`, a pair of facts and one further premise that count writes, releases, erasures,
-  frees and target-only activity keep (`KeepsDecrement`, `KeepsRelease`, `KeepsErase`,
-  `KeepsFree`, `KeepsPreserveTarget`), at every result relation, headroom, frame and Clight tail,
-  for every `n < 2 ^ 32`, when the worklist of the object of `x` is `ReleaseReady` at every state
-  of the fact (`live`), at the flags `closures` and `bigs`, with the closure blocks
-  (`closureHeap`) and the big-number headers (`bigHeaders`, `MpzHeaders`) that the further premise
-  gives when the flags are set; `countedDecKnownCallRecursiveWith` is its case `bigs := false`.
-  At the premise `True` it is a step of `CountedLocatedRecursiveWith`
-  (`countedOfTrueStep`). The call is `GeneratedFunctionStateRelation.exists_knownCall`:
-  `lean_dec_ref` of the object when its count is not exclusive, and when it is, the drops of the
-  first `n` fields and the free of the block.
+* `LocatedEntryRelation.countedDecKnownCallFreeingRecursiveWith`: the step under the entry
+  premises `CountsReady`, a pair of facts and one further premise that count writes, releases,
+  erasures, frees and target-only activity keep (`KeepsDecrement`, `KeepsRelease`, `KeepsErase`,
+  `KeepsFree`, `KeepsPreserveTarget`), at every result relation, headroom, frame, Clight tail and
+  lexical root, for every `n < 2 ^ 32`, when the objects that the release of the object of `x` may
+  touch are of kinds that the cascade frees at every entry of the fact and the further premise
+  (`live`, `ReleaseKinds`), at the flags `closures`, `bigs` and `scalars`, with the closure blocks
+  (`closureHeap`), the big-number headers (`bigHeaders`, `MpzHeaders`) and the headers of the
+  strings and scalar arrays (`scalarHeaders`, `PayloadHeaders`) that the further premise gives when
+  the flags are set. It asks nothing of the counts of the heap, of what `x` holds or of its fields.
+  The call is `GeneratedFunctionStateRelation.exists_knownCall`: `lean_dec_ref` of the object when
+  its count is not exclusive, and when it is, the drops of the first `n` fields and the free of the
+  block.
+* `LocatedEntryRelation.countedDecKnownCallAtRecursiveWith`: its case of a fact that makes the
+  worklist `ReleaseReady` (`ReleaseReady.kinds`), with no string and no scalar array, and
+  `countedDecKnownCallRecursiveWith`, the case `bigs := false` of that one. At the premise `True`
+  it is a step of `CountedLocatedRecursiveWith` (`countedOfTrueStep`).
 
 All results are operational refinement statements (claim level (1)).
 -/
@@ -234,20 +239,21 @@ has a `ReleaseReady` worklist at any flags `closures` and `bigs`, on a heap belo
 is a synchronous release of the value that leaves the object fields past the count on the
 worklist: none when the count is not exclusive (`ReferenceDecrement.knownShared`), and when it is,
 the final step on the constructor followed by the release of its first `objects` fields
-(`ReferenceDecrement.knownExclusive_release`). -/
+(`ReferenceDecrement.knownExclusive_release`). The release needs neither premise (`_ready`,
+`_bounded`): `knownExclusive_release` holds on every heap. -/
 theorem _root_.CertiLean.Runtime.ReferenceDecrement.exists_release_of_known
     {value : CertiLean.Runtime.Value} {check : Bool} {objects : Nat} {closures bigs : Bool}
     {state later : CertiLean.Runtime.State}
-    (ready : ∀ address, value = .heap address →
+    (_ready : ∀ address, value = .heap address →
       CertiLean.Runtime.ReleaseReady state [.heap address] closures bigs)
-    (bounded : state.HeapBelowNext)
+    (_bounded : state.HeapBelowNext)
     (step : CertiLean.Runtime.ReferenceDecrement value 1 check false (some objects) state later) :
     ∃ rest, CertiLean.Runtime.SynchronousRelease [value] state rest later := by
   have known := step
   cases step with
   | knownShared _ _ _ release => exact ⟨[], release⟩
   | @knownExclusive _ _ _ _ _ _ _ objectFields _ _ _ lookup payload single _ _ =>
-      obtain ⟨_, run⟩ := known.knownExclusive_release (ready _ rfl) bounded lookup payload single
+      obtain ⟨_, run⟩ := known.knownExclusive_release lookup payload single
       refine ⟨objectFields.drop objects, .tail (.final lookup (single ▸ .singleThreaded)
         (by rw [payload]; rfl)) ?_⟩
       rw [List.append_nil]
@@ -371,43 +377,52 @@ variable
 include includes decrementRefinement checkedProgramInput header directTarget functionNames
 
 /--
-A nonpersistent single decrement `dec x 1 check false (some objects)` with `objects < 2 ^ 32`,
-emitted as `lean_dec_ref_known(x, objects)` and lowered to the external declaration of the runtime
-header `header`, extends a simulation of its continuation `next` under the entry premises
+**The known-layout decrement of an object of a freed kind.** A nonpersistent single decrement
+`dec x 1 check false (some objects)` with `objects < 2 ^ 32`, emitted as
+`lean_dec_ref_known(x, objects)` and lowered to the external declaration of the runtime header
+`header`, extends a simulation of its continuation `next` under the entry premises
 `CountsReady headroom`, `nextFact` and `extra` to one of `dec x 1 check false (some objects); next`
 under `CountsReady headroom`, `fact` and `extra`, at every result relation `resultRelation` and
-frame, under any runtime that includes the reference-count layer (`includes`). At every state with
-`fact` where `x` names a heap object, the worklist of the object is `ReleaseReady` (`live`), and
-every source decrement of the value of `x` from a state with `fact` reaches a state with
-`nextFact` (`transport`). The premise `extra` is kept by count writes (`KeepsDecrement`,
-`extraDecrement`), releases (`KeepsRelease`, `extraRelease`), the erasure of a live source object
-(`KeepsErase`, `extraErase`), the free of a block that no live source object embeds into
-(`KeepsFree`, `extraFree`) and target-only activity that preserves every existing block
-(`KeepsPreserveTarget`, `extraPreserve`); at `extra := fun _ _ _ => True` the step is one of
-`CountedLocatedRecursiveWith` (`countedOfTrueStep`). The source decrement names a heap object
-(`ReferenceDecrement.knownShared` or `.knownExclusive`), and the target call is
-`GeneratedFunctionStateRelation.exists_knownCall`: `Call.heapDecKnownShared` when the count is not
-exclusive, and `Call.heapDecKnownExclusive`, the drops of the first `objects` fields and the free
-of the block, when it is; both branches carry every premise of the five classes, and the final
-memory keeps every reserved block of the frame, since the caller reserves no block of a live
-object. For every `closures`: `live` gives `ReleaseReady ... closures`, and `closureHeap` asks,
-when `closures = true`, that `extra` relate the source closures to their blocks
-(`EmbeddedClosureHeapRelation`), so that the release may free closures; at `closures := false` it
-is `fun freed => nomatch freed`. For every `bigs`, likewise: `live` gives `ReleaseReady ...
-closures bigs`, and `bigHeaders` asks, when `bigs = true`, that `extra` give the headers of the
-big numbers of the heap (`MpzHeaders`), so that the release may free big numbers; at
-`bigs := false` it is `nofun`. The primitive decrement refines the concrete one
+frame, at every Clight tail `clightTail` after the decrement and every lexical root `root`, under
+any runtime that includes the reference-count layer (`includes`).
+
+At every entry with `fact` and `extra` where `x` names a heap object, every object that its release
+may touch is of a kind that the cascade frees (`live`, `ReleaseKinds ... closures bigs scalars`:
+uncounted, stuck, or single-threaded, and a constructor or of a kind of a flag that is set), and
+every source decrement of the value of `x` from a state with `fact` reaches a state with `nextFact`
+(`transport`). There is no premise on the counts of the heap, on the value of `x` or on its fields.
+In particular the C code frees the constructor after its fields and the source release of the
+fields may be run with the constructor already erased, whatever the counts are: the source rule
+looks the constructor up after the release of each field, so none of them freed it
+(`ReferenceDecrement.knownExclusive_release`).
+
+The premise `extra` is kept by count writes (`KeepsDecrement`, `extraDecrement`), releases
+(`KeepsRelease`, `extraRelease`), the erasure of a live source object (`KeepsErase`, `extraErase`),
+the free of a block that no live source object embeds into (`KeepsFree`, `extraFree`) and
+target-only activity that preserves every existing block (`KeepsPreserveTarget`, `extraPreserve`),
+and it gives, for each flag that is set, what the C release reads: at `closures = true` the source
+closures are related to their blocks (`closureHeap`, `EmbeddedClosureHeapRelation`), at
+`bigs = true` the big numbers of the heap have their headers (`bigHeaders`, `MpzHeaders`), and at
+`scalars = true` its strings and counted scalar arrays have theirs (`scalarHeaders`,
+`PayloadHeaders`); at a flag that is `false` the premise is `nofun`.
+
+The source decrement names a heap object (`ReferenceDecrement.knownShared` or `.knownExclusive`),
+and the target call is `GeneratedFunctionStateRelation.exists_knownCall`:
+`Call.heapDecKnownShared` when the count is not exclusive, and `Call.heapDecKnownExclusive`, the
+drops of the first `objects` fields and the free of the block, when it is; both branches carry every
+premise of the five classes, and the final memory keeps every reserved block of the frame, since the
+caller reserves no block of a live object. The primitive decrement refines the concrete one
 (`decrementRefinement`), `checkedProgramInput` fixes the checked program, `directTarget` the
-emitter target and `functionNames` the function's emitted names. It holds at every Clight tail
-`clightTail` after the decrement.
+emitter target and `functionNames` the function's emitted names.
 -/
-theorem countedDecKnownCallAtRecursiveWith
-    {closures bigs : Bool}
+theorem countedDecKnownCallFreeingRecursiveWith
+    {closures bigs scalars : Bool}
     (fit : objects < 2 ^ 32)
     (live :
-      ∀ {source : Runtime.State} {address : SourceAddress}, fact source →
-        source.read objectId = some (.heap address) →
-          CertiLean.Runtime.ReleaseReady source [.heap address] closures bigs)
+      ∀ {allocation : BlockAllocation} {source : Runtime.State} {memory : Memory.State}
+        {address : SourceAddress}, fact source → extra allocation source memory →
+          source.read objectId = some (.heap address) →
+            CertiLean.Runtime.ReleaseKinds source [.heap address] closures bigs scalars)
     (transport :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
         fact source → source.read objectId = some value →
@@ -427,6 +442,10 @@ theorem countedDecKnownCallAtRecursiveWith
       bigs = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
         {memory : Memory.State}, extra allocation source memory →
           MpzHeaders allocation source memory)
+    (scalarHeaders :
+      scalars = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
+        {memory : Memory.State}, extra allocation source memory →
+          PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
@@ -484,9 +503,9 @@ theorem countedDecKnownCallAtRecursiveWith
     simp [Nat.mod_eq_of_lt fit]
   have relation := located.entry.invariant.state
   obtain ⟨finalMemory, known, finalRelation, finalCounts, keeps, agree, frame⟩ :=
-    relation.exists_knownCall runtime counts (live holds valueRead)
+    relation.exists_knownCall runtime counts (live holds extraHolds valueRead)
       (by rw [wordNat]; exact decrement) (fun isTrue => closureHeap isTrue extraHolds)
-      (fun isTrue => bigHeaders isTrue extraHolds)
+      (fun isTrue => bigHeaders isTrue extraHolds) (fun isTrue => scalarHeaders isTrue extraHolds)
   have preservation := Memory.State.PreservesExistingBlocks.refl finalMemory
   obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
     finalRelation.preserveTarget preservation
@@ -573,6 +592,55 @@ theorem countedDecKnownCallAtRecursiveWith
       simulation := resources.toSimulation
       derivation := .successor child.derivation .decrement resources
     }⟩
+
+/--
+`countedDecKnownCallFreeingRecursiveWith` at a fact that makes the worklist of the object of `x`
+`ReleaseReady` at the flags `closures` and `bigs` (`live`: the counts cover the references of the
+heap and the worklist, `ReleaseReady.kinds`), with no string and no scalar array in the release.
+-/
+theorem countedDecKnownCallAtRecursiveWith
+    {closures bigs : Bool}
+    (fit : objects < 2 ^ 32)
+    (live :
+      ∀ {source : Runtime.State} {address : SourceAddress}, fact source →
+        source.read objectId = some (.heap address) →
+          CertiLean.Runtime.ReleaseReady source [.heap address] closures bigs)
+    (transport :
+      ∀ {source later : Runtime.State} {value : Runtime.Value},
+        fact source → source.read objectId = some value →
+          CertiLean.Runtime.ReferenceDecrement value 1 check false (some objects) source
+            later →
+            nextFact later)
+    (extraDecrement : KeepsDecrement extra)
+    (extraRelease : KeepsRelease extra)
+    (extraErase : KeepsErase extra)
+    (extraFree : KeepsFree extra)
+    (extraPreserve : KeepsPreserveTarget extra)
+    (closureHeap :
+      closures = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
+        {memory : Memory.State}, extra allocation source memory →
+          ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
+    (bigHeaders :
+      bigs = true → ∀ {allocation : BlockAllocation} {source : Runtime.State}
+        {memory : Memory.State}, extra allocation source memory →
+          MpzHeaders allocation source memory)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root
+        (entryPremises :=
+          [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
+      projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation
+      (.dec objectId 1 check false (some objects) next) clightTail root
+      (entryPremises :=
+        [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
+  countedDecKnownCallFreeingRecursiveWith (scalars := false) includes decrementRefinement
+    checkedProgramInput header directTarget functionNames fit
+    (fun holds _ read => (live holds read).kinds) transport extraDecrement extraRelease extraErase
+    extraFree extraPreserve closureHeap bigHeaders nofun nextRecursive
 
 /--
 `countedDecKnownCallAtRecursiveWith` at `bigs := false`: the release frees no big number, so the

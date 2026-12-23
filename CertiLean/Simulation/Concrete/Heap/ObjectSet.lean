@@ -232,6 +232,41 @@ theorem EmbeddedConstructorScalarHeapRelation.objectSet
     · rw [CertiLean.Runtime.Heap.insert_other _ _ _ _ same] at otherLookup
       exact stored other otherObject otherFields otherUsize otherBytes otherLookup otherPayload
 
+/-- **An entry premise that survives an in-place store survives an object setter**
+(`KeepsReplaceStore`): a source `ObjectSet` of field `index` on the object at `address` replaces a
+constructor object by one with the same header, and the assignment of the target value to the
+field's slot is one store at byte `8 + 8 * index` of the object's block. -/
+theorem KeepsReplaceStore.objectSet
+    {premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (keeps : KeepsReplaceStore premise)
+    {ids : ProjectionHeaderClight.Identifiers}
+    {reserved : Block → Prop}
+    {allocation : BlockAllocation}
+    {source source' : CertiLean.Runtime.State}
+    {memory assigned : Memory.State}
+    {address : SourceAddress}
+    {index : Nat}
+    {value : SourceValue}
+    {targetValue : Value}
+    {composites : CompositeEnvironment}
+    (relation : AllocationStateRelation ids reserved allocation source memory)
+    (sourceSet : CertiLean.Runtime.ObjectSet (.heap address) index value source source')
+    (assignment :
+      Memory.assign composites ids.objectPointerType memory
+        (allocation.embedding address) (Layout.constructorObjectFieldOffset index) .full
+        targetValue assigned)
+    (holds : premise allocation source memory) : premise allocation source' assigned := by
+  cases sourceSet with
+  | constructor lookup payload indexFits _ =>
+    have validObject := relation.sourceWellFormed.validObjects _ _ lookup
+    rw [CertiLean.Runtime.HeapObject.Valid, payload] at validObject
+    obtain ⟨_, _, _, fieldsBound, _, _⟩ := validObject
+    have fieldsLimit : CertiLean.RuntimeLimits.lean64.maxCtorFields = 256 := rfl
+    have stored := objectFieldAssignment_store (ids := ids) (by omega) assignment
+    rw [CertiLean.Simulation.Concrete.Heap.withObjectField_of_payload payload]
+    exact keeps relation lookup rfl ⟨_, _, _, rfl⟩
+      (show (4 : Int) ≤ ((8 + 8 * index : Nat) : Int) by omega) stored holds
+
 namespace GeneratedFunctionStateRelation
 
 /-- A source `ObjectSet` of field `index` on the object at `address`, together with the
@@ -473,6 +508,7 @@ theorem countedObjectSetRecursive
     {next : Code .impure}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
+    {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
     (transport :
       ∀ {source later : Runtime.State} {object value : Runtime.Value},
@@ -503,13 +539,13 @@ theorem countedObjectSetRecursive
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next [] root
+        next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation sourceJoins sourceResult resultRelation
-      (.oset objectId index (.fvar valueId) next) [] root
+      (.oset objectId index (.fvar valueId) next) clightTail root
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
   intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
@@ -869,6 +905,7 @@ theorem countedErasedObjectSetRecursive
     {next : Code .impure}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
+    {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
     (transport :
       ∀ {source later : Runtime.State} {object : Runtime.Value},
@@ -900,13 +937,13 @@ theorem countedErasedObjectSetRecursive
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next [] root
+        next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
       rootAllocation sourceJoins sourceResult resultRelation
-      (.oset objectId index .erased next) [] root
+      (.oset objectId index .erased next) clightTail root
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
   intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation

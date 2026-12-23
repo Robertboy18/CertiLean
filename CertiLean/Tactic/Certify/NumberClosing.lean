@@ -7,11 +7,12 @@ import CertiLean.Tactic.Header.NumberExternal
 import CertiLean.Tactic.Header.OfNatLT
 
 /-!
-# Closing calls of unary number operations
+# Closing calls of number operations
 
 The signed and unsigned conversions check their Clight bodies and helper
 definitions. The consuming constructor and trailing-zero count check their
-external signatures and use the allocation rules of integer arithmetic.
+external signatures and use the allocation rules of integer arithmetic. The
+two hash functions check their external signatures and touch no memory.
 -/
 
 namespace CertiLean
@@ -43,10 +44,13 @@ def callee : NumberOp → Clight.Fundef
       (negative.entry ()).spec
   | .trailingZeros => RuntimeHeaderClight.externalFundef LP64ClightContext.context
       (trailing.entry ()).spec
+  | .mixHash w => RuntimeHeaderClight.externalFundef LP64ClightContext.context
+      (Contract.MixHash.entry w).spec
 
-/-- The C argument is either a machine word or a Lean object. -/
+/-- The C arguments are machine words or one Lean object. -/
 def parameters : NumberOp → List Clight.CType
   | .toInt => [ScalarClight.uint64Type]
+  | .mixHash w => (Contract.MixHash.entry w).spec.arguments
   | _ => [Contract.NatComparison.objectPointer]
 
 /-- Every declaration present in the translation unit has its exact C body or
@@ -65,7 +69,7 @@ def Checked (program : CheckedProgram) (op : NumberOp) : Prop :=
     | .toInt => Int64Slice program
     | _ => True
 
-/-- The compact definition checks for the four operations. -/
+/-- The compact definition checks for the operations. -/
 structure Checks (program : CheckedProgram) : Prop where
   external : Externals program
   ofNatLT : Checked program .ofNatLT
@@ -113,7 +117,7 @@ theorem int64_of_lookups {program : CheckedProgram}
 /-- Runtime support for the external calls and both conversion headers. -/
 def entries : List Contract.Entry :=
   Contract.IntArith.family.entries ++ negative.entries ++ trailing.entries ++
-    (Contract.Number.bigNat :: Contract.registry)
+    (Contract.Number.bigNat :: (Contract.registry ++ Contract.MixHash.entries))
 
 /-- The dispatcher extended with the number table supplies any of its sublists. -/
 private theorem includes {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -152,7 +156,11 @@ theorem calls {projectionIds : ProjectionHeaderClight.Identifiers}
   have zeroCalls : ContractLayer.IncludesOf trailing.entries runtime ghost :=
     includes fun _ member => List.mem_append_left _ (List.mem_append_right _ member)
   have unbox : ContractLayer.Includes runtime ghost :=
-    includes fun _ member => List.mem_append_right _ (List.mem_cons_of_mem _ member)
+    includes fun _ member => List.mem_append_right _
+      (List.mem_cons_of_mem _ (List.mem_append_left _ member))
+  have hashes : ContractLayer.IncludesOf Contract.MixHash.entries runtime ghost :=
+    includes fun _ member => List.mem_append_right _
+      (List.mem_cons_of_mem _ (List.mem_append_right _ member))
   have big : ContractLayer.IncludesOf [Contract.Number.bigNat] runtime ghost :=
     includes fun _ member => List.mem_append_right _ (List.mem_cons.mpr
       (.inl (List.mem_singleton.mp member)))
@@ -196,6 +204,12 @@ theorem calls {projectionIds : ProjectionHeaderClight.Identifiers}
     exact (Tactic.Header.OfNatLT.run slice scalar unbox big route.framed
       (fun _ _ _ tied => tied.1) (Tied.keeps (consumes program) route projectionIds)
       step typed).fundefCallRunAt
+  | mixHash w =>
+    have run := mixHashRun (good := Tied (consumes program) ghost entry) (program := program)
+      (projectionIds := projectionIds) (parameterTypes := parameters (.mixHash w))
+      hashes step typed
+    obtain ⟨_, _, rfl, -⟩ := step
+    exact run.fundefCallRunAt _ _
 
 end Tactic.Certify.Number
 

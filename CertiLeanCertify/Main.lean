@@ -1437,12 +1437,17 @@ it (the rerun with the module's proof of the residual in `generateVerdict`, and 
 the report the linked retry); only
 when that verdict is a rejection and `seen` marks a pass whose test holds, `decideFunction` at
 `.passes seen` from `certifying` with the names copied and adapted before `old`, in its own
-heartbeats (`Context.run`). The result is its verdict when it certifies `name`, else that of `old`
-with the names `old` copied and adapted. So a function that `old` certifies keeps its verdict, and
-every route of `old` runs before any pass. With `timings`, the passes it decides `name` at. -/
+heartbeats (`Context.run`). When none of these passes certifies `name`, the counted route decides it
+once more with the functions of other modules linked, as in the linked retry of `old`
+(`generateVerdict` at `source`, the environment they are linked from), when that retry marked the
+route in `linkedSeen`, under the heartbeats `linkedLimit`. The result is the verdict of the first
+pass that certifies `name`, with the linked functions, else that of `old` with the names `old` copied
+and adapted. So a function that `old` certifies keeps its verdict, and every route of `old` runs
+before any pass. With `timings`, the passes it decides `name` at. -/
 private def decideLast (context : Context) (moduleEnv : Environment) (provenance : Provenance)
     (certifying : Option Environment) (copied adapted : IO.Ref NameSet) (existing : Array Name)
-    (name : Name) (timings : Bool)
+    (name : Name) (timings : Bool) (source : Environment) (linkedSeen : Verdict.Last.Seen)
+    (linkedLimit : Nat)
     (old : Verdict.Last.Seen → IO (Verdict × Option Environment × Array Name)) :
     IO (Verdict × Option Environment × Array Name) := do
   let copiedBefore ← copied.get
@@ -1451,19 +1456,33 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
   let .rejected _ := verdict | return (verdict, env, linked)
   let passes := ((← seen.get).filter (·.2 ())).map fun
     | (.fieldMembers, _) => "fieldMembers" | (.registry, _) => "registry" | (.arrays, _) => "arrays"
-  if passes.isEmpty then return (verdict, env, linked)
-  if timings then IO.eprintln s!"certify: {name} decided again at the last passes {passes.eraseDups}"
+    | (.counted, _) => "counted"
+  linkedSeen.modify (·.filter fun (pass, applies) => pass == .counted && applies ())
+  let linkable := !(← linkedSeen.get).isEmpty
+  if passes.isEmpty && !linkable then return (verdict, env, linked)
+  if timings then IO.eprintln s!"certify: {name} decided again at the last passes {passes.eraseDups}\
+    {if linkable then ", with the linked functions of other modules at the counted route" else ""}"
   let copiedAfter ← copied.get
   let adaptedAfter ← adapted.get
-  copied.set copiedBefore
-  adapted.modify (·.erase name)
-  let passed ← try
-      some <$> decideFunction context moduleEnv provenance certifying copied adapted existing name
-        none (.passes seen)
+  let decide (context : Context) (linking : Option (IO.Ref (Array Name) × Environment × Option Name))
+      (seen : Verdict.Last.Seen) : IO (Option (Certified × Option Environment)) := do
+    copied.set copiedBefore
+    adapted.modify (·.erase name)
+    try
+      let (.certified c, passedEnv) ← decideFunction context moduleEnv provenance certifying copied
+          adapted existing name linking (.passes seen) | return none
+      return some (c, passedEnv)
     catch error =>
       let some _ ← decisionLimit? error | throw error
-      pure none
-  if let some (.certified c, passedEnv) := passed then return (.certified c, passedEnv, #[])
+      return none
+  unless passes.isEmpty do
+    if let some (c, passedEnv) ← decide context none seen then
+      return (.certified c, passedEnv, #[])
+  if linkable then
+    let linkedRef ← IO.mkRef (#[] : Array Name)
+    if let some (c, passedEnv) ← decide { context with maxHeartbeats := linkedLimit }
+        (some (linkedRef, source, none)) linkedSeen then
+      return (.certified c, passedEnv, ← linkedRef.get)
   copied.set copiedAfter
   adapted.set adaptedAfter
   return (verdict, env, linked)
@@ -1611,8 +1630,11 @@ def run (arguments : Arguments) : IO UInt32 := do
     let copiedBefore ← copied.get
     -- The decision without the last passes, which marks them in `seen`, its linked retry, and
     -- the passes only after both rejected `name` (`decideLast`).
+    -- The linked retry marks the passes that its recording may take in `linkedSeen`.
+    let linkedSeen : Verdict.Last.Seen ← IO.mkRef []
     let (verdict, env, linked) ← decideLast context moduleEnv provenance certifying copied adapted
-        existing name arguments.timings fun seen => do
+        existing name arguments.timings linkSource linkedSeen (1000 * arguments.linkedHeartbeats)
+        fun seen => do
       let (verdict, env) ← try
           decideFunction context moduleEnv provenance certifying copied adapted existing name none
             (.old seen)
@@ -1675,7 +1697,7 @@ def run (arguments : Arguments) : IO UInt32 := do
           let second ← try
               some <$> decideFunction retry moduleEnv
                 provenance certifying copied adapted existing name (some (linkedRef, linkSource, helper?))
-                (.old (← IO.mkRef [])) limit
+                (.old linkedSeen) limit
             catch error =>
               let some reason ← decisionLimit? error | throw error
               if arguments.timings then IO.eprintln s!"certify: {name} linked retry reached a limit: {reason}"
@@ -1934,10 +1956,12 @@ def run (arguments : Arguments) : IO UInt32 := do
           pure [("status", "not run"), ("reason", "a boxed entry, not decided")]
         else
           try
-            -- As a function of the module: the passes after the whole old verdict.
+            -- As a function of the module, without linked functions: the passes after the whole old
+            -- verdict.
             let adapted ← IO.mkRef {}
             let (verdict, _, _) ← decideLast context moduleEnv provenance certifying
-              auxiliaryCopied adapted #[] name arguments.timings fun seen => do
+              auxiliaryCopied adapted #[] name arguments.timings moduleEnv (← IO.mkRef [])
+              context.maxHeartbeats fun seen => do
                 let (verdict, env) ← decideFunction context moduleEnv provenance certifying
                   auxiliaryCopied adapted #[] name none (.old seen)
                 pure (verdict, env, #[])

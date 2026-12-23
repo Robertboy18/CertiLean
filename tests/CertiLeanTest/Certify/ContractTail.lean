@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Self calls in tail position after comparisons of the contract registry
@@ -26,7 +27,8 @@ as well, and the same claim holds.
 `boundOk` has no self call: its `cases` is on an `Option`, and its arm compares the field with the
 second parameter by `Nat.decLe`. The other routes leave it, and the contract route takes it with
 the same claim. `boundNext` adds `1` to the parameter first, by `Nat.add`, which is no comparison of
-the contract registry: it stays rejected.
+the contract registry: the contract route rejects it, and the counted route
+(`Tactic.Certify.CountedRoute`), one of the last passes, certifies it.
 
 `lt5Units` and `eqUnits` make the same comparisons on borrowed lists, and one of their self calls
 is not in tail position. The route searches them with the declaration's own name as the first call
@@ -38,11 +40,12 @@ program.
 
 `lt5Prefix` and `eqPrefix` have no self call in tail position: their only self call is not in tail
 position, and the same search with no hole gives the same claim. `lt5Length` adds `1` to the
-result of its self call by `Nat.add`, which is no comparison of the contract registry: it stays
-rejected.
+result of its self call by `Nat.add`, which is no comparison of the contract registry: the contract
+route rejects it, and the counted route certifies it.
 
 `countLt5` and `countEq` make the same comparisons and the same calls, but add `1` to the result of
-the call by `UInt32.add`, which is no comparison of the contract registry: they stay rejected.
+the call by `UInt32.add`, which is no comparison of the contract registry, so the contract route
+rejects both. The counted route certifies `countLt5`, and `countEq` stays rejected.
 -/
 
 namespace CertiLeanTest.Certify.ContractTail
@@ -102,7 +105,14 @@ def boundNext : Option Nat → Nat → Bool
 
 /-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ContractTail.boundNext (witness cases [value (leaf), value (value (hole))], without node checks): let _x.6 := Nat.add x.2 _uniq.5; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness hole of the member CertiLeanTest.Certify.ContractTail.boundNext has holes under the contract profile with node checks: cases on x.1 : tobj; the body validator takes a `cases` only on a discriminant of the type `UInt8` (`checkCases`), and a `cases` on an object is a node of the validator of bodies with object `cases` (`BodyModule.validateShaped`), which the route does not run -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes boundNext
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean boundNext
+
+example :=
+  (boundNext.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- One unit per element of a borrowed list of `Nat` below `5`: after the same comparison, one self
 call is not in tail position. -/
@@ -181,7 +191,14 @@ def lt5Length (xs : @& List Nat) : Nat :=
 
 /-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ContractTail.lt5Length (witness cases [value (leaf), value (value (value (hole)))], without node checks): let _x.6 := Nat.decLt _uniq.3 _uniq.5; the hole calls `Nat.decLt`, a comparison of the contract registry (`CallResultType.contractNames`): the lowered unit defines `lean_nat_dec_lt` (`ToClight.natCompareBodies`), but it has a call run only under the memory-reading invariant (`MpzTied`, `ClightCallRunAt`), and the contract route of the validator takes only bodies that pass `ContractLine.check` (lets of erased values, projections, literals other than strings and `Nat` literals at or above `2 ^ 63`, full applications of names that no declaration of the module has, constructors and the boxes of `UInt8`, `UInt16` and `UInt32`; persistent increments, byte cases lowered to an `if` or a `switch`, `return`s and `unreachable`s) or, in a body without a header comparison, cell read, `Nat` to `Int` call or `Int` arithmetic node, `ContractLine.checkCounted` (the same with increments of any count and scalar setters), which this body does not; the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes lt5Length
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean lt5Length
+
+example :=
+  (lt5Length.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- The number of elements of a list of `Nat` below `5`: after the same comparison, a self call is
 not in tail position, and the arm adds `1` to its result. -/
@@ -191,7 +208,14 @@ def countLt5 : List Nat → UInt32
 
 /-- error: certilean: G (residual): callee: the self tail module route does not take the module of CertiLeanTest.Certify.ContractTail.countLt5, which has a self call in tail position: a body under a hole of the witness cases [value (leaf), value (value (value (hole)))] is not a self call in tail position that the emitter writes in place with the parameters assigned in order (`selfTailCheck`) or through temporaries (`selfTailBufferedCheck`) -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes countLt5
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean countLt5
+
+example :=
+  (countLt5.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- The number of positions where two lists of `Nat` have equal elements: a self call is not in
 tail position. -/

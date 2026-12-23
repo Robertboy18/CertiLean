@@ -8,20 +8,24 @@ import CertiLean.Program.Ground.NameHash
 /-!
 # The model of the hash of a `Name`
 
-`mixHash64`, `stringHash` and `nameHash` agree with `mixHash`, `String.hash` and `Name.hash` on
-these inputs in the interpreter, which runs the compiled externs (`String.hash` is the runtime's
-`lean_string_hash`): strings of every length from 0 to 17 bytes, so every tail length of the 8-byte
-blocks of MurmurHash64A, the same lengths with bytes above `0x7f` (two-byte characters after zero
-or one ASCII byte, so the tail bytes are UTF-8 continuation and lead bytes), strings with
-characters of 2, 3 and 4 bytes, and names with string and number
-components, one of them at least `UInt64.size`. The kernel evaluates the definitions: some of the
-values are checked by `decide +kernel`, against the numbers that the externs print.
+`mixHash64`, `mixHash32`, `stringHash` and `nameHash` agree with `mixHash`, the extern `mixHash32`,
+`String.hash` and `Name.hash` on these inputs in the interpreter, which runs the compiled externs
+(`String.hash` is the runtime's `lean_string_hash`): strings of every length from 0 to 17 bytes, so
+every tail length of the 8-byte blocks of MurmurHash64A, the same lengths with bytes above `0x7f`
+(two-byte characters after zero or one ASCII byte, so the tail bytes are UTF-8 continuation and lead
+bytes), strings with characters of 2, 3 and 4 bytes, and names with string and number components, one
+of them at least `UInt64.size`. The kernel evaluates the definitions: some of the values are checked
+by `decide +kernel`, against the numbers that the externs print.
 -/
 
 open CertiLean.EmitC.ToClight
 
 #guard [(0 : UInt64), 1, 1723, 123456789, 0xffffffffffffffff].all fun a =>
   [(0 : UInt64), 7, 11, 0x8000000000000000].all fun b => mixHash64 a b == mixHash a b
+
+#guard [(0 : UInt32), 1, 1723, 123456789, 0xffffffff].all fun a =>
+  [(0 : UInt32), 7, 11, 0x80000000].all fun b =>
+    CertiLean.EmitC.ToClight.mixHash32 a b == _root_.mixHash32 a b
 
 #guard ((List.range 18).map fun n => String.ofList (List.replicate n 'q')).all fun s =>
   stringHash s == s.hash

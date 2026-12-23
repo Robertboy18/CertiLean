@@ -534,7 +534,7 @@ theorem unreachable_at
 /-- `LocatedEntryRelation.persistentIncRecursive` at an entry premise `premise`: a persistent
 increment `inc x n c true` keeps the world, the source state and the memory (the emitter prints
 no statement for it), so `premise` at its entry is `premise` at the entry of its continuation
-`next`, for every root frame, invariant, result relation and Clight tail: it is
+`next`, for every root frame, invariant, result relation, Clight tail and lexical root: it is
 `LocatedEntryRelation.persistentIncRecursiveWith` at one entry premise. -/
 theorem persistentInc_entryPremise
     {frame : Option RootFrame}
@@ -555,6 +555,7 @@ theorem persistentInc_entryPremise
       ExecResult (CertiLean.Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
     {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
     {premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {objectId : FVarId}
     {count : Nat}
@@ -563,10 +564,10 @@ theorem persistentInc_entryPremise
     (nextRecursive :
       LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
         lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-        sourceResult resultRelation next clightTail none [premise]) :
+        sourceResult resultRelation next clightTail root [premise]) :
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation (.inc objectId count check true next) clightTail none
+      sourceResult resultRelation (.inc objectId count check true next) clightTail root
       [premise] :=
   LocatedEntryRelation.persistentIncRecursiveWith nextRecursive
 

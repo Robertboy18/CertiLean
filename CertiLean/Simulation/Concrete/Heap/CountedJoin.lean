@@ -8,6 +8,7 @@ import CertiLean.Simulation.Concrete.Call.Callee
 import CertiLean.Simulation.Concrete.EntryPremises
 import CertiLean.Simulation.Concrete.Heap.Counted
 import CertiLean.Simulation.Concrete.Jump.Framed
+import CertiLean.Simulation.Concrete.Jump.Frontier
 import CertiLean.Simulation.Concrete.Jump.Premised
 import CertiLean.Simulation.Concrete.Jump.Recursive
 
@@ -158,9 +159,10 @@ include moduleName declarationNames output resolved runtimeBoundary runtimeHeade
 `countedJumpRecursive` with one further entry premise `extra`: the `jmp` step moves a located entry
 at `.jmp fvarId arguments` to one at the body of the selected join point, where `CountsReady
 headroom`, `bodyFact` and `extra` hold, when `extra` survives a step that keeps the source heap and
-the blocks of its objects (`KeepsJump`, `extraJump`; `ScalarHeapReady.keepsJump`): the binding of
-the parameters keeps the source heap, the world extends the entry world, and the assignments keep
-every block of a heap object. The other premises are those of `countedJumpRecursive`.
+the blocks of its objects and does not lower the frontier (`KeepsJumpUp`, `extraJump`;
+`KeepsJump.up` gives it from `KeepsJump`): the binding of the parameters keeps the source heap, the
+world extends the entry world, and the assignments keep every block of a heap object. The other
+premises are those of `countedJumpRecursive`.
 -/
 theorem countedJumpRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
@@ -188,7 +190,7 @@ theorem countedJumpRecursiveWith
             bindParams (Runtime.model primitives) declaration.params.toList values state =
               some boundState →
             bodyFact boundState)
-    (extraJump : KeepsJump extra)
+    (extraJump : KeepsJumpUp extra)
     (bodyRecursive :
       ∀ {declaration : FunDecl .impure},
         sourceJoins fvarId = some declaration →
@@ -240,7 +242,7 @@ theorem countedJumpRecursiveWith
       preserved.agrees _ ⟨address, object, lookup, rfl⟩
   have heapEq := (Runtime.State.heap_next_of_bindParams binding).1
   have extraMoved :=
-    extraJump relation heapEq allocationExtension
+    extraJump relation heapEq allocationExtension preserved.frontierMonotone
       (fun address object lookup => preserved.agrees _ ⟨address, object, lookup, rfl⟩) extraHolds
   exact
     bodyRecursive sourceJoin callContinuation_eq bodyLowering reservedValid rootAvoids rootBelow
@@ -315,7 +317,7 @@ theorem countedJumpRecursive
       root (entryPremises := [CountsReady headroom, fun _ sourceState _ => fact sourceState]) :=
   LocatedRecursiveWith.withTrue_iff.mp
     (countedJumpRecursiveWith (extra := fun _ _ _ => True) argumentsEnvironment header structural
-      entry (fun _ _ _ _ held => held)
+      entry (fun _ _ _ _ _ held => held)
       fun {_} sourceJoin {_} callContinuation_eq {_ _ _ _} bodyLowering =>
         LocatedRecursiveWith.withTrue_iff.mpr
           (bodyRecursive sourceJoin callContinuation_eq bodyLowering))

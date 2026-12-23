@@ -1102,7 +1102,7 @@ theorem countedReuseJoinTailRecursiveWith
       (fun lookup => by
         obtain rfl := selected lookup
         exact fun holds evaluated bindings => bound holds evaluated bindings)
-      extraJump
+      extraJump.up
       (fun lookup => by
         obtain rfl := selected lookup
         exact fun callContinuation_eq =>

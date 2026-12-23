@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.RefCount.ReleaseReady
+import CertiLean.Runtime.RefCount.LastReference
 
 /-!
 # The known-layout release of an exclusive constructor
@@ -15,21 +15,36 @@ it. The source rule is `ReferenceDecrement.knownExclusive`: `ConstructorReleaseF
 the fields one by one, each with the synchronous worklist of the field
 (`ConstructorReleaseField`, which writes `Value.erased` into the released slot), and the
 constructor is erased at the end. This module shows that the same run is a synchronous release
-of the field prefix from the state where the constructor is already erased, so that the release
-of each field takes place on a heap where nothing names the constructor:
+of the field prefix from the state where the constructor is already erased. For a constructor of
+final count this needs no premise on the counts or the kinds of the heap. The reason is in the
+source rule: `ConstructorReleaseField` looks the constructor up again after the release of the field,
+so that release did not free it; and a release step on an object with one reference always frees it,
+and no release allocates. So no step of the run touches the constructor. For a constructor of any
+count it holds where nothing on the heap names the constructor and the released fields are
+`ReleaseReady`.
 
+* `SynchronousReleaseStep.eraseObject_of_ne`: a release step that does not pop `address` is the
+  same step from the state with `address` erased; `SynchronousReleaseStep.eraseObject_away` is its
+  case of a worklist that does not name `address`.
+* `SynchronousRelease.eraseObject_of_kept`: a release run that starts and ends with an object at
+  `address`, whose count is final at the start, is the same run from the erased state, and keeps
+  the object.
 * `State.Unnamed state address`: no object of the heap names `address` (`Payload.refsTo`: no
   constructor among its object fields, no closure among its fixed arguments); it holds when
   `heapRefs` of the address is zero (`State.unnamed_of_heapRefs`) and survives every release step
   (`SynchronousReleaseStep.unnamed`, `SynchronousRelease.unnamed`).
 * `SynchronousRelease.eraseObject_away`: a release run whose worklist does not name `address`,
   from a state whose erasure at `address` is `ReleaseReady` for the worklist and names `address`
-  nowhere, is the same run from the erased state, and keeps the object at `address`.
-* `ConstructorReleaseFields.eraseObject`: the field releases of the constructor at `address`
-  from field `start` on are the synchronous release of those fields from the erased state.
+  nowhere, is the same run from the erased state, and keeps the object at `address`, whatever its
+  count is.
+* `ConstructorReleaseFields.eraseObject_of`: the field releases of the constructor at `address`
+  from field `start` on are the synchronous release of those fields from the erased state, when an
+  invariant of the fields to release and the state gives that the release of a field does not touch
+  the constructor. `ConstructorReleaseFields.eraseObject_of_final` is its case of a final count, and
+  `ConstructorReleaseFields.eraseObject` that of a constructor that nothing names.
 * `ReferenceDecrement.knownExclusive_release`: the known-layout decrement `dec x 1 c false
-  (some n)` of a constructor of count 1 whose worklist is `ReleaseReady` is the synchronous
-  release of its first `n` object fields from the state where the constructor is erased.
+  (some n)` of a constructor of count 1 is the synchronous release of its first `n` object fields
+  from the state where the constructor is erased.
 
 Every readiness premise is `ReleaseReady ... closures bigs` for all values of `closures` and
 `bigs`: the release of a field may reach closures when `closures` holds and big numbers when
@@ -151,8 +166,34 @@ theorem State.replaceObject_eraseObject_self (state : State) (address : Address)
   funext candidate
   by_cases same : candidate = address <;> simp [Heap.erase, Heap.insert, same]
 
+/-- A release step that does not pop `address` is the same step from the state with `address`
+erased, and keeps the object at `address`. -/
+theorem SynchronousReleaseStep.eraseObject_of_ne {item : Value} {rest worklist' : List Value}
+    {state state' : State} {address : Address}
+    (step : SynchronousReleaseStep (item :: rest) state worklist' state')
+    (other : item ≠ .heap address) :
+    SynchronousReleaseStep (item :: rest) (state.eraseObject address) worklist'
+        (state'.eraseObject address) ∧
+      state'.heap address = state.heap address := by
+  cases step with
+  | tagged => exact ⟨.tagged _ _ _, rfl⟩
+  | uncounted lookup references =>
+      have other : _ ≠ address := fun same => other (congrArg Value.heap same)
+      exact ⟨.uncounted (by simpa [State.eraseObject, Heap.erase, other] using lookup)
+        references, rfl⟩
+  | nonfinal lookup decrement =>
+      have other : _ ≠ address := fun same => other (congrArg Value.heap same)
+      rw [State.replaceObject_eraseObject _ other]
+      exact ⟨.nonfinal (by simpa [State.eraseObject, Heap.erase, other] using lookup)
+        decrement, by simp [State.replaceObject, Heap.insert, Ne.symm other]⟩
+  | final lookup final children =>
+      have other : _ ≠ address := fun same => other (congrArg Value.heap same)
+      rw [State.eraseObject_comm]
+      exact ⟨.final (by simpa [State.eraseObject, Heap.erase, other] using lookup)
+        final children, by simp [State.eraseObject, Heap.erase, Ne.symm other]⟩
+
 /-- A release step whose worklist does not name `address` is the same step from the state with
-`address` erased, and keeps the object at `address`. -/
+`address` erased, and keeps the object at `address` (`eraseObject_of_ne`). -/
 theorem SynchronousReleaseStep.eraseObject_away {worklist worklist' : List Value}
     {state state' : State} {address : Address}
     (step : SynchronousReleaseStep worklist state worklist' state')
@@ -160,27 +201,46 @@ theorem SynchronousReleaseStep.eraseObject_away {worklist worklist' : List Value
     SynchronousReleaseStep worklist (state.eraseObject address) worklist'
         (state'.eraseObject address) ∧
       state'.heap address = state.heap address := by
-  have different : ∀ {popped : Address} {rest : List Value},
-      worklist = .heap popped :: rest → popped ≠ address := by
-    intro popped rest equal same
-    subst same
-    exact absent (by rw [equal]; exact List.mem_cons_self ..)
-  cases step with
-  | tagged => exact ⟨.tagged _ _ _, rfl⟩
-  | uncounted lookup references =>
-      have other := different rfl
-      exact ⟨.uncounted (by simpa [State.eraseObject, Heap.erase, other] using lookup)
-        references, rfl⟩
-  | nonfinal lookup decrement =>
-      have other := different rfl
-      rw [State.replaceObject_eraseObject _ other]
-      exact ⟨.nonfinal (by simpa [State.eraseObject, Heap.erase, other] using lookup)
-        decrement, by simp [State.replaceObject, Heap.insert, Ne.symm other]⟩
-  | final lookup final children =>
-      have other := different rfl
-      rw [State.eraseObject_comm]
-      exact ⟨.final (by simpa [State.eraseObject, Heap.erase, other] using lookup)
-        final children, by simp [State.eraseObject, Heap.erase, Ne.symm other]⟩
+  cases worklist with
+  | nil => cases step
+  | cons item rest => exact step.eraseObject_of_ne fun same => absent (same ▸ List.mem_cons_self)
+
+/-- **A release that leaves an object of final count allocated never touches it.** A release run
+from a state where the object at `address` has a final count (`RefCount.Final`: one reference) to
+a state that still has an object there is the same run from the state with `address` erased, and it
+keeps the object: a step that pops `address` erases the object, since its count is final, and a
+release never allocates (`SynchronousRelease.heap_none`). It holds for every heap and worklist. -/
+theorem SynchronousRelease.eraseObject_of_kept {address : Address} {object : HeapObject}
+    {worklist worklist' : List Value} {state state' : State}
+    (release : SynchronousRelease worklist state worklist' state')
+    (lookup : state.heap address = some object) (last : object.header.references.Final)
+    (kept : (state'.heap address).isSome) :
+    SynchronousRelease worklist (state.eraseObject address) worklist'
+        (state'.eraseObject address) ∧
+      state'.heap address = some object := by
+  induction release with
+  | refl => exact ⟨.refl _ _, lookup⟩
+  | @tail worklist _ _ _ _ _ step rest next =>
+      cases worklist with
+      | nil => cases step
+      | cons item later =>
+          have other : item ≠ .heap address := by
+            rintro rfl
+            cases step with
+            | uncounted found references =>
+                cases lookup.symm.trans found
+                rw [references] at last
+                cases last
+            | nonfinal found decrement =>
+                cases lookup.symm.trans found
+                rw [last.decrementNonfinal_eq_none] at decrement
+                cases decrement
+            | final =>
+                rw [rest.heap_none (Heap.erase_self _ _)] at kept
+                cases kept
+          obtain ⟨erased, same⟩ := step.eraseObject_of_ne other
+          obtain ⟨run, laterKept⟩ := next (same.trans lookup) kept
+          exact ⟨.tail erased run, laterKept⟩
 
 /-- A release step from a `ReleaseReady` worklist that does not name `address`, on a heap that
 names `address` nowhere, leaves a worklist that does not name it: the children of a final
@@ -230,11 +290,96 @@ theorem SynchronousRelease.eraseObject_away {closures bigs : Bool} {address : Ad
           (erasedStep.unnamed unnamed) (erasedStep.absent ready unnamed absent)
       exact ⟨.tail erasedStep run, laterKept.trans kept⟩
 
+/-- **The field releases of a constructor are releases from the heap without it**, for every
+`invariant` of the values still to release and the state under which the release of the next one
+does not touch the constructor (`next`: it is the same run from the state with `address` erased and
+keeps the object) and which holds again after it, with `Value.erased` in the released field. Then the
+field releases `ConstructorReleaseFields address start count` of the constructor at `address` are the
+synchronous release of `(objectFields.drop start).take count` from the erased state to the erasure of
+the final state. -/
+theorem ConstructorReleaseFields.eraseObject_of {address : Address}
+    {invariant : List Value → State → Prop}
+    (next :
+      ∀ {child : Value} {rest : List Value} {state released : State} {object : HeapObject}
+        {start : Nat},
+        invariant (child :: rest) state → state.heap address = some object →
+        SynchronousRelease [child] state [] released → (released.heap address).isSome →
+        (SynchronousRelease [child] (state.eraseObject address) []
+            (released.eraseObject address) ∧
+          released.heap address = some object) ∧
+        invariant rest (released.replaceObject address (object.withObjectField start .erased))) :
+    ∀ {start count : Nat} {state final : State},
+      ConstructorReleaseFields address start count state final →
+      ∀ {object : HeapObject} {objectFields : List Value} {usizeFields : List UInt64}
+        {scalarBytes : List UInt8},
+        state.heap address = some object →
+        object.payload = .constructor objectFields usizeFields scalarBytes →
+        invariant ((objectFields.drop start).take count) state →
+        SynchronousRelease ((objectFields.drop start).take count) (state.eraseObject address) []
+          (final.eraseObject address) := by
+  intro start count state final fields
+  induction fields with
+  | zero => exact fun _ _ _ => by simpa using .refl _ _
+  | @succ start _ _ count _ field _ later =>
+      intro object objectFields usizeFields scalarBytes lookup payload holds
+      cases field with
+      | @intro _ _ _ child _ released _ releasedObject _ _ _ _ _ foundLookup foundPayload fieldAt
+          release releasedLookup _ _ =>
+      cases lookup.symm.trans foundLookup
+      rw [payload] at foundPayload
+      obtain ⟨sameFields, -, -⟩ := Payload.constructor.inj foundPayload
+      subst sameFields
+      obtain ⟨below, childEq⟩ := List.getElem?_eq_some_iff.mp fieldAt
+      rw [List.drop_eq_getElem_cons below, childEq, List.take_succ_cons] at holds ⊢
+      obtain ⟨⟨run, kept⟩, holds⟩ := next (start := start) holds lookup release
+        (by simp [releasedLookup])
+      rw [releasedLookup, Option.some.injEq] at kept
+      subst kept
+      have rest := later
+        (by simp [State.replaceObject] :
+          (released.replaceObject address (releasedObject.withObjectField start .erased)).heap
+            address = some (releasedObject.withObjectField start .erased))
+        (by simp [HeapObject.withObjectField, payload] :
+          (releasedObject.withObjectField start .erased).payload =
+            .constructor (objectFields.set start .erased) usizeFields scalarBytes)
+        (by rwa [List.drop_set_of_lt (Nat.lt_succ_self start)])
+      rw [List.drop_set_of_lt (Nat.lt_succ_self start),
+        State.replaceObject_eraseObject_self] at rest
+      exact (by simpa using run.append ((objectFields.drop (start + 1)).take count) :
+        SynchronousRelease (child :: (objectFields.drop (start + 1)).take count) _ _ _).trans rest
+
+/-- The field releases `ConstructorReleaseFields address start count` of a constructor at `address`
+of final count are the synchronous release of `(objectFields.drop start).take count` from the state
+with the constructor erased to the erasure of the final state, for every heap: the constructor is
+still allocated after the release of each field, so no step touches it
+(`SynchronousRelease.eraseObject_of_kept`). -/
+theorem ConstructorReleaseFields.eraseObject_of_final {address : Address} {start count : Nat}
+    {state final : State} (fields : ConstructorReleaseFields address start count state final)
+    {object : HeapObject} {objectFields : List Value} {usizeFields : List UInt64}
+    {scalarBytes : List UInt8} (lookup : state.heap address = some object)
+    (payload : object.payload = .constructor objectFields usizeFields scalarBytes)
+    (last : object.header.references.Final) :
+    SynchronousRelease ((objectFields.drop start).take count) (state.eraseObject address) []
+      (final.eraseObject address) :=
+  fields.eraseObject_of
+    (invariant := fun _ state =>
+      ∀ object, state.heap address = some object → object.header.references.Final)
+    (fun final lookup release kept =>
+      ⟨release.eraseObject_of_kept lookup (final _ lookup) kept, fun changed found => by
+        simp only [State.replaceObject, Heap.insert_self, Option.some.injEq] at found
+        subst found
+        have := final _ lookup
+        unfold HeapObject.withObjectField
+        split <;> exact this⟩)
+    lookup payload fun _ found => by
+      cases lookup.symm.trans found
+      exact last
+
 /-- The field releases `ConstructorReleaseFields address start count` of the constructor at
 `address`, whose object fields `objectFields` do not name it, from a state whose erasure at
 `address` is below its frontier, names `address` nowhere and is `ReleaseReady` for the released
 fields, are the synchronous release of `(objectFields.drop start).take count` from the erased
-state to the erasure of the final state. -/
+state to the erasure of the final state. The count of the constructor is arbitrary. -/
 theorem ConstructorReleaseFields.eraseObject {closures bigs : Bool} {address : Address} :
     ∀ {start count : Nat} {state final : State},
       ConstructorReleaseFields address start count state final →
@@ -248,77 +393,38 @@ theorem ConstructorReleaseFields.eraseObject {closures bigs : Bool} {address : A
         (state.eraseObject address).Unnamed address →
         Value.heap address ∉ objectFields →
         SynchronousRelease ((objectFields.drop start).take count) (state.eraseObject address) []
-          (final.eraseObject address) := by
-  intro start count state final fields
-  induction fields with
-  | zero => exact fun _ _ _ _ _ _ => by simpa using .refl _ _
-  | @succ start state middle count final field _ next =>
-      intro object objectFields usizeFields scalarBytes lookup payload ready bounded unnamed
-        absent
-      cases field with
-      | @intro _ _ _ child _ released _ releasedObject _ _ _ _ _ foundLookup foundPayload fieldAt
-          release releasedLookup _ _ =>
-      have same := Option.some.inj (lookup.symm.trans foundLookup)
-      subst same
-      rw [payload] at foundPayload
-      obtain ⟨sameFields, -, -⟩ := Payload.constructor.inj foundPayload
-      subst sameFields
-      obtain ⟨below, childEq⟩ := List.getElem?_eq_some_iff.mp fieldAt
-      have dropEq : objectFields.drop start = child :: objectFields.drop (start + 1) := by
-        rw [List.drop_eq_getElem_cons below, childEq]
-      rw [dropEq, List.take_succ_cons] at ready ⊢
-      have absentList : Value.heap address ∉ child :: (objectFields.drop (start + 1)).take count :=
-        fun member => absent (by
-          rcases List.mem_cons.mp member with equal | later
-          · rw [equal, ← childEq]
-            exact List.getElem_mem below
-          · exact List.mem_of_mem_drop (List.mem_of_mem_take later))
-      obtain ⟨run, kept⟩ :=
-        (by simpa using release.append ((objectFields.drop (start + 1)).take count) :
-          SynchronousRelease (child :: (objectFields.drop (start + 1)).take count) state
-            ((objectFields.drop (start + 1)).take count) released).eraseObject_away
-          ready bounded unnamed absentList
-      rw [kept, lookup, Option.some.injEq] at releasedLookup
-      subst releasedLookup
-      have middleLookup :
-          (released.replaceObject address (object.withObjectField start .erased)).heap address =
-            some (object.withObjectField start .erased) := by
-        simp [State.replaceObject]
-      have middlePayload :
-          (object.withObjectField start .erased).payload =
-            .constructor (objectFields.set start .erased) usizeFields scalarBytes := by
-        simp [HeapObject.withObjectField, payload]
-      have rest := next middleLookup middlePayload
-        (by
-          rw [List.drop_set_of_lt (Nat.lt_succ_self start),
-            State.replaceObject_eraseObject_self]
-          exact ready.release bounded run)
-        (by
-          rw [State.replaceObject_eraseObject_self]
-          exact run.preserves_heapBelowNext bounded)
-        (by
-          rw [State.replaceObject_eraseObject_self]
-          exact run.unnamed unnamed)
-        (fun member => by
-          rcases List.mem_or_eq_of_mem_set member with original | erased
-          · exact absent original
-          · cases erased)
-      rw [List.drop_set_of_lt (Nat.lt_succ_self start),
-        State.replaceObject_eraseObject_self] at rest
-      exact run.trans rest
+          (final.eraseObject address) :=
+  fun fields _ _ _ _ lookup payload ready bounded unnamed absent =>
+    fields.eraseObject_of
+      (invariant := fun worklist state =>
+        ReleaseReady (state.eraseObject address) worklist closures bigs ∧
+          (state.eraseObject address).HeapBelowNext ∧
+          (state.eraseObject address).Unnamed address ∧ Value.heap address ∉ worklist)
+      (fun {child rest _ _ _ _} holds lookup release _ => by
+        obtain ⟨ready, bounded, unnamed, absent⟩ := holds
+        obtain ⟨run, kept⟩ := release.eraseObject_away
+          (ready.sub fun value => by simp [List.count_cons]) bounded unnamed fun member =>
+            absent (List.mem_cons.mpr (.inl (List.mem_singleton.mp member)))
+        refine ⟨⟨run, kept.trans lookup⟩, ?_⟩
+        rw [State.replaceObject_eraseObject_self]
+        exact ⟨ready.release bounded (by simpa using run.append rest),
+          run.preserves_heapBelowNext bounded, run.unnamed unnamed,
+          fun member => absent (List.mem_cons_of_mem _ member)⟩)
+      lookup payload ⟨ready, bounded, unnamed, fun member =>
+        absent (List.mem_of_mem_drop (List.mem_of_mem_take member))⟩
 
 /--
-**The known-layout decrement of an exclusive constructor.** A decrement `dec x 1 c false
-(some n)` of a constructor at `address` of single-threaded count 1, on a heap below its frontier
-where the worklist `[.heap address]` is `ReleaseReady`, takes `ReferenceDecrement.knownExclusive`
-(the count is exclusive), and its final state is the one of a synchronous release of the first
-`n` object fields from the state where the constructor is erased; `n` is at most the number of
-object fields.
+**The known-layout decrement of an exclusive constructor, for every heap.** The final state of a
+decrement `dec x 1 c false (some n)` of a constructor at `address` of single-threaded count 1 is
+the one of a synchronous release of its first `n` object fields from the state where the
+constructor is erased, and `n` is at most the number of object fields: the count is exclusive, so
+the step is `ReferenceDecrement.knownExclusive`, and the constructor can be erased before its
+fields are released (`ConstructorReleaseFields.eraseObject_of_final`). There is no premise on the counts,
+the kinds or the frontier of the heap.
 -/
 theorem ReferenceDecrement.knownExclusive_release {state later : State} {address : Address}
     {object : HeapObject} {objectFields : List Value} {usizeFields : List UInt64}
-    {scalarBytes : List UInt8} {objectCount : Nat} {check : Bool} {closures bigs : Bool}
-    (ready : ReleaseReady state [.heap address] closures bigs) (bounded : state.HeapBelowNext)
+    {scalarBytes : List UInt8} {objectCount : Nat} {check : Bool}
     (lookup : state.heap address = some object)
     (payload : object.payload = .constructor objectFields usizeFields scalarBytes)
     (single : object.header.references = .singleThreaded 1)
@@ -326,36 +432,18 @@ theorem ReferenceDecrement.knownExclusive_release {state later : State} {address
       ReferenceDecrement (.heap address) 1 check false (some objectCount) state later) :
     objectCount ≤ objectFields.length ∧
       SynchronousRelease (objectFields.take objectCount) (state.eraseObject address) [] later := by
-  have zero : state.heapRefs address = 0 := by
-    have := ready.count_le_one (List.mem_singleton_self _) lookup single
-    simp only [List.count_singleton_self] at this
-    omega
-  have unnamed : state.Unnamed address := State.unnamed_of_heapRefs bounded zero
   cases decrement with
   | knownShared _ foundLookup shared _ =>
-      have same := Option.some.inj (lookup.symm.trans foundLookup)
-      subst same
+      cases lookup.symm.trans foundLookup
       rw [single] at shared
       cases shared
   | knownExclusive _ foundLookup foundPayload _ objects release =>
-      have same := Option.some.inj (lookup.symm.trans foundLookup)
-      subst same
+      cases lookup.symm.trans foundLookup
       rw [payload] at foundPayload
       obtain ⟨sameFields, -, -⟩ := Payload.constructor.inj foundPayload
       subst sameFields
-      refine ⟨objects, ?_⟩
-      have fieldsReady : ReleaseReady (state.eraseObject address) objectFields closures bigs := by
-        have := ready.final lookup bounded (by rw [single]; exact .singleThreaded)
-          (by rw [payload]; rfl)
-        simpa using this
-      simpa using
-        release.eraseObject lookup payload
-          (by
-            rw [List.drop_zero]
-            exact fieldsReady.sub fun value =>
-              (List.take_sublist _ _).count_le value)
-          (State.eraseObject_heapBelowNext _ _ bounded) (unnamed.eraseObject address)
-          (unnamed.not_mem lookup (.inl ⟨_, _, _, payload⟩) (by rw [payload]; rfl)
-            (closures := false) (bigs := false))
+      exact ⟨objects, by
+        simpa using release.eraseObject_of_final lookup payload
+          (by rw [single]; exact .singleThreaded)⟩
 
 end CertiLean.Runtime

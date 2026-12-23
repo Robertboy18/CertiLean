@@ -96,7 +96,11 @@ theorem CallResultType.externType?_runtimeOp (kind : Source.Model.RuntimeTable) 
     cases op with
     | read op => exact CallResultType.externType?_byteArrayOp op
     | push | copySlice => decide +kernel
-  | numbers => change Source.Model.NumberOp at op; cases op <;> decide +kernel
+  | numbers =>
+    change Source.Model.NumberOp at op
+    cases op with
+    | mixHash w => cases w <;> decide +kernel
+    | _ => decide +kernel
   | ip =>
     change Source.Model.IPOp at op
     cases op with

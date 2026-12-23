@@ -355,7 +355,8 @@ def initializerProof (goal firstInput initE functionE proof : Expr) : MetaM Expr
 The values of the once cells of the reads `reads` of the declaration of `ns` (the list literal
 `cellsValue` of `Once.cellsE`), of the program `programE` of the input `firstInput`: for each
 closed term, its stored value with the proof that its initializer returns it (`closedCell`), the
-value map of those values (`Once.valueMap`) and the facts of `cellFacts` at it. The initializer of
+value map of those values (`Once.valueMap`, with no cell the map to `Value.erased`, which no claim
+reads) and the facts of `cellFacts` at it. The initializer of
 `c` is the definition of the lowered file at the identifier of its C name,
 `ns.init.<c>.certified.function` (`initializerProof`): `Closing.CellsInitialized`. Throws when
 `closedCell` throws. With the runtime map `runtime?` of a counted claim, the initializers are
@@ -384,8 +385,8 @@ def closedCells (context : Module.Context) (ns : Name) (reads : List Once.Read)
   let ordered ← reads.toArray.mapM fun read => match proved.find? (·.1 == read.name) with
     | some entry => pure entry
     | none => throwError "no value of the once cell of {read.name}"
-  let some valueE ← Once.valueMap (ordered.toList.map fun entry => (entry.1, entry.2.1))
-    | throwError "no once cell"
+  let valueE := (← Once.valueMap (ordered.toList.map fun entry => (entry.1, entry.2.1))).getD
+    (.lam `n (mkConst ``Name) (mkConst ``CertiLean.Runtime.Value.erased) .default)
   let some (_, elements) := cellsValue.listLit? | throwError "the cells are no list literal"
   let (chunkE, targetsE, typedE) ← cellFacts cellsValue valueE (ordered.toList.map (·.2.1))
   -- The initializer of each cell, defined in the program, refines the value of the cell.

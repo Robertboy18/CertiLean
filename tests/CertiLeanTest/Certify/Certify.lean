@@ -106,25 +106,38 @@ def log2Of (x : UInt32) : UInt32 := x.log2
 #guard_msgs (drop warning, all) in
 certilean log2Of
 
-/-- The hash mix of `x` with itself, which no fragment covers: its extern `lean_uint64_mix_hash`
-has no header row and no body in the C file. -/
+/-- The hash mix of `x` with itself: the call of `lean_uint64_mix_hash` steps by its contract
+(`Runtime.Contract.MixHash`), so the claim is the refinement of the number table. -/
 def mixOf (x : UInt64) : UInt64 := mixHash x x
 
-/--
-error: certilean: S (selection): no fragment accepts the body of CertiLean.Tactic.CertifyTests.mixOf:
-  return: the body starts with let _x.2 := mixHash x.1 x.1, not a return
-  straightLine: let _x.2 := mixHash x.1 x.1 is not an erased value, a small natural literal or a scalar literal
-  casesLine: let _x.2 := mixHash x.1 x.1 is not an erased value, a small natural literal or a scalar literal
-  calls: the body of CertiLean.Tactic.CertifyTests.mixOf has a call of lean_uint64_mix_hash, which the C file declares as an external function: its calls in `clightModel program runtime` step through the external calls of the runtime interface, so that its result is not determined for every runtime interface; lean_uint64_mix_hash has no header row
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean mixOf
+
+/-- An external C function. -/
+@[extern "lean_certify_test_external"]
+opaque external : UInt32 → UInt32
+
+/-- A call of `external`, which no fragment covers: its C function `lean_certify_test_external` has
+no header row, no contract and no body in the C file. -/
+def externalOf (x : UInt32) : UInt32 := external x
+
+/--
+error: certilean: S (selection): no fragment accepts the body of CertiLean.Tactic.CertifyTests.externalOf:
+  return: the body starts with let _x.3 := CertiLean.Tactic.CertifyTests.external x.2, not a return
+  straightLine: let _x.3 := CertiLean.Tactic.CertifyTests.external x.2 is not an erased value, a small natural literal or a scalar literal
+  casesLine: let _x.3 := CertiLean.Tactic.CertifyTests.external x.2 is not an erased value, a small natural literal or a scalar literal
+  calls: the body of CertiLean.Tactic.CertifyTests.externalOf has a call of lean_certify_test_external, which the C file declares as an external function: its calls in `clightModel program runtime` step through the external calls of the runtime interface, so that its result is not determined for every runtime interface; lean_certify_test_external has no header row
+-/
+#guard_msgs (drop warning, all) in
+certilean externalOf
 
 /-- A rejection adds no declaration. -/
 example : True := by
   run_tac do
-    if (← Lean.getEnv).contains `CertiLean.Tactic.CertifyTests.mixOf.certified.evaluation then
-      Lean.throwError "mixOf.certified.evaluation was added"
+    if (← Lean.getEnv).contains
+        `CertiLean.Tactic.CertifyTests.externalOf.certified.evaluation then
+      Lean.throwError "externalOf.certified.evaluation was added"
   trivial
 
 /-- A `cases` block on the byte of a `Bool` whose arms return literals. -/
@@ -194,21 +207,17 @@ def log2When (b : Bool) (x : UInt32) : UInt32 := if b then x.log2 else x
 certilean log2When
 
 /-- A `cases` block on a byte with an arm that no fragment covers. -/
-def mixWhen (b : Bool) (x : UInt64) : UInt64 := if b then mixHash x x else x
+def externalWhen (b : Bool) (x : UInt32) : UInt32 := if b then external x else x
 
 /--
-error: certilean: S (selection): no fragment accepts the body of CertiLean.Tactic.CertifyTests.mixWhen:
-  return: the body starts with cases on b.1 : UInt8, not a return
-  straightLine: cases on b.1 : UInt8 is not a let or a return
-  casesLine: let _x.3 := mixHash x.2 x.2 is not an erased value, a small natural literal or a scalar literal
-  calls: the body of CertiLean.Tactic.CertifyTests.mixWhen has a call of lean_uint64_mix_hash, which the C file declares as an external function: its calls in `clightModel program runtime` step through the external calls of the runtime interface, so that its result is not determined for every runtime interface; lean_uint64_mix_hash has no header row
+error: certilean: S (selection): no fragment accepts the body of CertiLean.Tactic.CertifyTests.externalWhen:
+  return: the body starts with cases on b.2 : UInt8, not a return
+  straightLine: cases on b.2 : UInt8 is not a let or a return
+  casesLine: let _x.4 := CertiLean.Tactic.CertifyTests.external x.3 is not an erased value, a small natural literal or a scalar literal
+  calls: the body of CertiLean.Tactic.CertifyTests.externalWhen has a call of lean_certify_test_external, which the C file declares as an external function: its calls in `clightModel program runtime` step through the external calls of the runtime interface, so that its result is not determined for every runtime interface; lean_certify_test_external has no header row
 -/
 #guard_msgs (drop warning, all) in
-certilean mixWhen
-
-/-- An external C function. -/
-@[extern "lean_certify_test_external"]
-opaque external : UInt32 → UInt32
+certilean externalWhen
 
 /--
 error: certilean: R (record): extern: implemented by the C function lean_certify_test_external; no header row of CertiLean.Tactic.CertifyTests.external and lean_certify_test_external (`@[header_row CertiLean.Tactic.CertifyTests.external "lean_certify_test_external"]`, `Tactic.Header.headerTheorem?`)

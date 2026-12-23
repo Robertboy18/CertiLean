@@ -928,6 +928,8 @@ theorem countedCheckedDecCascadeRecursiveOver
         directContext lowered.function)
     {objectId : FVarId}
     {next : Code .impure}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     {closures bigs scalars : Bool}
@@ -953,7 +955,7 @@ theorem countedCheckedDecCascadeRecursiveOver
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
         (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-        sourceResult resultRelation next
+        sourceResult resultRelation next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra]))
     (bigHeaders :
@@ -971,7 +973,7 @@ theorem countedCheckedDecCascadeRecursiveOver
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
       (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation (.dec objectId 1 true false none next)
+      sourceResult resultRelation (.dec objectId 1 true false none next) clightTail root
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
   intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
@@ -1132,7 +1134,7 @@ theorem countedCheckedDecCascadeRecursiveOver
       (caller := lowered.function)
       (continuation :=
         .sequence
-          (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ []))
+          (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ clightTail))
           executionContinuation)
       localAbsent arguments callee
   have statementSteps :=
@@ -1190,6 +1192,8 @@ theorem countedCheckedDecFreeingRecursiveOver
         directContext lowered.function)
     {objectId : FVarId}
     {next : Code .impure}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     {closures bigs scalars : Bool}
@@ -1221,7 +1225,7 @@ theorem countedCheckedDecFreeingRecursiveOver
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
         (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-        sourceResult resultRelation next
+        sourceResult resultRelation next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra]))
     (scalarHeaders :
@@ -1232,7 +1236,7 @@ theorem countedCheckedDecFreeingRecursiveOver
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
       (IsScalarRuntimeLayer.extend base) primitives projectionIds directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation (.dec objectId 1 true false none next)
+      sourceResult resultRelation (.dec objectId 1 true false none next) clightTail root
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
   let cascades : Runtime.State → Prop := fun source =>
@@ -1293,7 +1297,7 @@ continuation `next` under `CountsReady headroom`, `nextFact` and `extra` to one 
 `CountsReady headroom`, `fact` and `extra`, when at every entry with `fact` and `extra` (`heapCase`;
 `DecrementFreesAt.freeable` gives it) an object of a final count that `x` reads is either one that
 the final `lean_dec` frees alone (`Freeable`: a constructor whose object fields stay alive, or a
-big number with its header; `countedCheckedDecFreeableRecursiveWith`), or an object of single-threaded count 1
+big number with its header; `countedCheckedDecFreeableRecursiveOver`), or an object of single-threaded count 1
 whose worklist `[.heap address]` is `ReleaseKinds ... closures bigs scalars` (at `bigs = true` with
 the headers of the big numbers, `MpzHeaders`, asked in this case only; with `closureHeap` and
 `scalarHeaders` when `closures` and `scalars` hold), which
@@ -1349,6 +1353,8 @@ theorem countedCheckedDecFreeingRecursiveWith
         directContext lowered.function)
     {objectId : FVarId}
     {next : Code .impure}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
     {closures bigs scalars : Bool}
@@ -1380,7 +1386,7 @@ theorem countedCheckedDecFreeingRecursiveWith
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
         (IsScalarRuntimeLayer.extend base) primitives ids.projection directContext lowered
         functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-        sourceResult resultRelation next
+        sourceResult resultRelation next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra]))
     (scalarHeaders :
@@ -1391,7 +1397,7 @@ theorem countedCheckedDecFreeingRecursiveWith
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program
       (IsScalarRuntimeLayer.extend base) primitives ids.projection directContext lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-      sourceResult resultRelation (.dec objectId 1 true false none next)
+      sourceResult resultRelation (.dec objectId 1 true false none next) clightTail root
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
   countedCheckedDecFreeingRecursiveOver (certified := certified) decrementRefinement

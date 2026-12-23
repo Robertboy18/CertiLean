@@ -1767,6 +1767,8 @@ theorem exists_finalDecStepWith
         directContext lowered.function)
     {objectId : FVarId}
     {next : Code .impure}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
     {headroom : Nat}
     {floor : FVarId → Nat}
     {heapFields : Nat}
@@ -1781,7 +1783,8 @@ theorem exists_finalDecStepWith
       LocatedEntryRelation program (IsScalarRuntimeLayer.extend base)
         projectionIds directContext lowered.function lowered.stringTable
         functionContinuation loweringState targetLocals targetTemps allocation
-        targetMemory sourceJoins sourceState (.dec objectId 1 true false none next) [])
+        targetMemory sourceJoins sourceState (.dec objectId 1 true false none next)
+        clightTail root)
     (counts : CountsReady headroom allocation sourceState targetMemory)
     (countsAbove : CountsAbove floor sourceState)
     (sourceTyped : SourceStateTyped directContext sourceState)
@@ -1801,7 +1804,7 @@ theorem exists_finalDecStepWith
         LocatedEntryRelation program (IsScalarRuntimeLayer.extend base) projectionIds
           directContext lowered.function lowered.stringTable
           functionContinuation loweringState targetLocals targetTemps laterAllocation
-          finalMemory sourceJoins laterState next [] ∧
+          finalMemory sourceJoins laterState next clightTail root ∧
         CountsReady headroom laterAllocation laterState finalMemory ∧
         CountsAbove (fun fvarId => floor fvarId - heapFields) laterState ∧
         SourceStateTyped directContext laterState ∧
@@ -1820,14 +1823,14 @@ theorem exists_finalDecStepWith
               directContext LP64ClightContext.context loweringState
               (Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base)) lowered.function
               executionContinuation targetLocals targetTemps finalMemory
-              sourceJoins laterState next sourceResult [] →
+              sourceJoins laterState next sourceResult clightTail →
             Nonempty
               (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
                 directContext LP64ClightContext.context loweringState
                 (Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base)) lowered.function
                 executionContinuation targetLocals targetTemps targetMemory
                 sourceJoins sourceState (.dec objectId 1 true false none next)
-                sourceResult []) := by
+                sourceResult clightTail) := by
   have reads : ∀ fvarId, laterState.read fvarId = sourceState.read fvarId :=
     decrementRefinement.decrement_preserves_read decrementStep
   have shape :
@@ -1875,7 +1878,7 @@ theorem exists_finalDecStepWith
             projectionIds
             directContext lowered.function lowered.stringTable functionContinuation
             loweringState targetLocals targetTemps laterAllocation finalMemory sourceJoins
-            laterState next [] ∧
+            laterState next clightTail root ∧
           CountsReady headroom laterAllocation laterState finalMemory ∧
           CountsAbove (fun fvarId => floor fvarId - heapFields) laterState ∧
           (∀ reserved : Block → Prop,
@@ -2105,7 +2108,7 @@ theorem exists_finalDecStepWith
       (caller := lowered.function)
       (continuation :=
         .sequence
-          (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ []))
+          (Clight.Statement.sourceSeq (child.simulation.clightStatements ++ clightTail))
           executionContinuation)
       localAbsent arguments callee
   have statementSteps :=
@@ -2175,6 +2178,8 @@ theorem exists_finalDecStep
         directContext lowered.function)
     {objectId : FVarId}
     {next : Code .impure}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
     {headroom : Nat}
     {floor : FVarId → Nat}
     {heapFields : Nat}
@@ -2189,7 +2194,8 @@ theorem exists_finalDecStep
       LocatedEntryRelation program (IsScalarRuntimeLayer.extend base)
         ids.projection directContext lowered.function lowered.stringTable
         functionContinuation loweringState targetLocals targetTemps allocation
-        targetMemory sourceJoins sourceState (.dec objectId 1 true false none next) [])
+        targetMemory sourceJoins sourceState (.dec objectId 1 true false none next)
+        clightTail root)
     (counts : CountsReady headroom allocation sourceState targetMemory)
     (countsAbove : CountsAbove floor sourceState)
     (sourceTyped : SourceStateTyped directContext sourceState)
@@ -2209,7 +2215,7 @@ theorem exists_finalDecStep
         LocatedEntryRelation program (IsScalarRuntimeLayer.extend base) ids.projection
           directContext lowered.function lowered.stringTable
           functionContinuation loweringState targetLocals targetTemps laterAllocation
-          finalMemory sourceJoins laterState next [] ∧
+          finalMemory sourceJoins laterState next clightTail root ∧
         CountsReady headroom laterAllocation laterState finalMemory ∧
         CountsAbove (fun fvarId => floor fvarId - heapFields) laterState ∧
         SourceStateTyped directContext laterState ∧
@@ -2228,14 +2234,14 @@ theorem exists_finalDecStep
               directContext LP64ClightContext.context loweringState
               (Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base)) lowered.function
               executionContinuation targetLocals targetTemps finalMemory
-              sourceJoins laterState next sourceResult [] →
+              sourceJoins laterState next sourceResult clightTail →
             Nonempty
               (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
                 directContext LP64ClightContext.context loweringState
                 (Clight1FunctionEntry program (IsScalarRuntimeLayer.extend base)) lowered.function
                 executionContinuation targetLocals targetTemps targetMemory
                 sourceJoins sourceState (.dec objectId 1 true false none next)
-                sourceResult []) := by
+                sourceResult clightTail) := by
   have decMember :
       (ids.dec,
           .function (.internal (GeneratedMain.DataRuntimeHeaderClight.decFunction ids))) ∈

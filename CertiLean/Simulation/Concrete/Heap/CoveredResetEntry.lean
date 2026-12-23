@@ -390,7 +390,7 @@ theorem countedCoveredResetEntryCellsErasedExtra
       (fun lookup => by
         rw [selected lookup, params]
         exact fun holds evaluated bindings => bound holds evaluated bindings)
-      extraJump
+      extraJump.up
       (fun lookup => by
         rw [selected lookup]
         exact fun callContinuation_eq => bodyRecursive (callContinuation_eq.trans

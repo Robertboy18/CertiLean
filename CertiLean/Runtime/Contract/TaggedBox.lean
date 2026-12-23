@@ -61,7 +61,8 @@ theorem KeepsBox.tagged {projectionIds : ProjectionHeaderClight.Identifiers}
   exact eq.symm ▸ preserve tied rel ext same
 
 /-- The scalar boxing simulation transports an entry premise through the
-runtime call and the subsequent store of the local variable. -/
+runtime call and the subsequent store of the local variable, before every Clight tail and at every
+lexical root. -/
 theorem boxStep
     {moduleName : Name}
     {declarationNames : Array Name}
@@ -95,6 +96,8 @@ theorem boxStep
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {invariant nextInvariant : Option (CertiLean.Runtime.State → Prop)}
     {heap : Bool}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
     (preserve : KeepsBox projectionIds good heap)
     (write :
       ∀ ⦃composites assignedComposites : CompositeEnvironment⦄
@@ -140,12 +143,12 @@ theorem boxStep
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) nextInvariant program runtime
         primitives projectionIds directContext lowered functionContinuation executionContinuation
-        targetLocals rootAllocation sourceJoins sourceResult resultRelation next [] none
+        targetLocals rootAllocation sourceJoins sourceResult resultRelation next clightTail root
         [good]) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) invariant program runtime
       primitives projectionIds directContext lowered functionContinuation executionContinuation
       targetLocals rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
-      [] none [good] := by
+      clightTail root [good] := by
   have runtime_eq := ScalarBoxingRuntimeLayer.extend_eq_of_includes includes
   revert functionContinuation executionContinuation targetLocals resultRelation functionNames
     nextRecursive
@@ -216,6 +219,8 @@ theorem taggedBoxLetStep_at
     {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {invariant nextInvariant : Option (CertiLean.Runtime.State → Prop)}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
     (preserve :
       ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
         ⦃state : CertiLean.Runtime.State⦄ ⦃memory laterMemory : Memory.State⦄,
@@ -267,12 +272,12 @@ theorem taggedBoxLetStep_at
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) nextInvariant program runtime
         primitives projectionIds directContext lowered functionContinuation executionContinuation
-        targetLocals rootAllocation sourceJoins sourceResult resultRelation next [] none
+        targetLocals rootAllocation sourceJoins sourceResult resultRelation next clightTail root
         [good]) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) invariant program runtime
       primitives projectionIds directContext lowered functionContinuation executionContinuation
       targetLocals rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
-      [] none [good] :=
+      clightTail root [good] :=
   boxStep (certified := certified) (KeepsBox.tagged preserve) write includes scalarBoxHeader
     checkedProgramInput functionNames boxingRefinement littleEndian valueShape
     (by simpa using tagged) letSteps nextRecursive

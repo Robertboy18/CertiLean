@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The wrapper route over an object `cases` that calls a member with self tail calls
@@ -23,7 +24,8 @@ that shape for the list and for the tail (`Wrapper.MemberCandidate.fields`), and
 validator has the nodes of the `cases` on the tail (`Shaped.tailWitnessAt`). `last?` passes the tail
 at the list parameter of the member `lastOf`, beside the head. `firstLast?` calls the member on the
 head of a list of lists, an object field at a position that is not recursive, whose shape no context
-claims: the route does not take it. These are examples; the claims hold for every program of the
+claims: the route does not take it. The counted route (`Tactic.Certify.CountedRoute`), one of the last
+passes, needs no shape and certifies it. These are examples; the claims hold for every program of the
 shape.
 -/
 
@@ -102,6 +104,13 @@ def firstLast? : List (List α) → Option α
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.WrapperMember.firstLast? (witness hole): let _x.13 := CertiLeanTest.Certify.WrapperMember.firstLast?._redArg x.12; the residual CertiLeanTest.Certify.WrapperMember.firstLast?.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ firstLast?.certified.holes → CalleeBodyReady firstLast?.certified.input.programCertificate firstLast?.certified.program (CertiLean.EndToEnd.dispatcher firstLast?.certified.program) CertiLean.EndToEnd.dispatcherIds [firstLast?.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [firstLast?.certified.declaration])) firstLast?.certified.input.functions (firstLast?.certified.ready.callee firstLast?.certified.program (CertiLean.EndToEnd.dispatcher firstLast?.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes firstLast?
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean firstLast?
+
+example := (firstLast?.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLeanTest.Certify.WrapperMember

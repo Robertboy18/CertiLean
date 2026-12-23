@@ -351,9 +351,7 @@ theorem keepsReplaceStore
 
 /-- The headers are kept by the source erasure of a heap object with no target write. -/
 theorem keepsErase : KeepsErase (PayloadHeaders select counted) :=
-  fun _ _ headers _ _ kind lookup selected isCounted below =>
-    headers _ _ kind (CertiLean.Runtime.State.eraseObject_heap_some lookup).2 selected
-      isCounted below
+  fun _ _ headers => headers.eraseObject _
 
 /-- The headers are kept by the free of a range of a block that holds no object of the heap. -/
 theorem keepsFree : KeepsFree (PayloadHeaders select counted) := by

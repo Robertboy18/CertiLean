@@ -13,6 +13,8 @@ field `Name.hash`. Lean computes it with `mixHash` (the extern `lean_uint64_mix_
 them. This module gives definitions that the kernel can evaluate:
 
 * `mixHash64`: the body of `lean_uint64_mix_hash` in lean.h, one step of MurmurHash64A.
+* `mixHash32`: the body of `lean_uint32_mix_hash` in lean.h, the C function of the extern
+  `mixHash32`.
 * `stringHashBytes bytes seed`: MurmurHash64A of `bytes` with seed `seed`, read in little-endian
   words of 8 bytes, which is what the runtime computes for `lean_string_hash` over the UTF-8 bytes
   of the string with seed 11 (`stringHash`).
@@ -35,6 +37,16 @@ def mixHash64 (h k : UInt64) : UInt64 :=
   let k := k ^^^ (k >>> 47)
   let k := k ^^^ murmurMultiplier
   (h ^^^ k) * murmurMultiplier
+
+/-- `mixHash32 h k`: the body of `lean_uint32_mix_hash h k` in lean.h. It is the block step of
+MurmurHash3 with `k ^= k >> 15` in place of the rotation of `k`. -/
+def mixHash32 (h k : UInt32) : UInt32 :=
+  let k := k * 0xcc9e2d51
+  let k := k ^^^ (k >>> 15)
+  let k := k * 0x1b873593
+  let h := h ^^^ k
+  let h := (h <<< 13) ||| (h >>> 19)
+  h * 5 + 0xe6546b64
 
 /-- `murmurWord bytes i`: the little-endian word of the 8 bytes of `bytes` from index `i`. -/
 def murmurWord (bytes : ByteArray) (i : Nat) : UInt64 :=

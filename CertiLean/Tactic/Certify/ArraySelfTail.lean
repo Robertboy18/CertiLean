@@ -246,8 +246,8 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedArrayCountedTie.selfTailC
                 (nonvoidEntries h.callee.declaration.params.toList arguments) state finalState
                 result) ∧
             ∀ (reserved : Block → Prop) (rootMemory : Memory.State),
-              h.StartRunsAt P ⟨fun _ _ => none, fun _ => none⟩
-                (some ⟨reserved, rootMemory, h.callee.declaration.type⟩)
+              h.StartRunsAtOn P ⟨fun _ _ => none, fun _ => none⟩
+                (some ⟨reserved, rootMemory, h.callee.declaration.type⟩) (fun _ => True)
                 (WithCounts 0 (GatedArrayCountedTie (StringsDefined program) thunks)) primitives
                 projectionIds name arguments state finalState result) ∧
           ((∀ h ∈ tails, name ≠ h.callee.declaration.name) →
@@ -294,8 +294,8 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedArrayCountedTie.selfTailC
             P functions name arguments state finalState result)
       (fun name arguments state finalState result primitive typed =>
         primitiveRuns name arguments state finalState result ⟨typed, primitive⟩)
-      jumps (frameType := fun g => g.callee.declaration.type) (pre := fun _ _ _ => True)
-      (invariant := fun _ _ => True)
+      jumps (rooted := fun _ _ _ => True) (frameType := fun g => g.callee.declaration.type)
+      (pre := fun _ _ _ => True) (invariant := fun _ _ => True)
       (Q := fun g arguments state finalState result =>
         ParametersTyped g.callee.declaration.params.toList arguments →
           ClightCallRunAt (WithCounts 0 (GatedArrayCountedTie (StringsDefined program) thunks))
@@ -380,15 +380,15 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedArrayCountedTie.selfTailC
             (frameType := g.callee.declaration.type) (returnType := g.callee.declaration.type)
             (fun _ _ _ held => held _ List.mem_cons_self)
             (fun name arguments state finalState result call callPre shaped below same =>
-              ((runs name arguments state finalState result call).1 g gMember same callPre).2
-                reserved rootMemory shaped below same)
+              (((runs name arguments state finalState result call).1 g gMember same callPre).2
+                reserved rootMemory).unrooted shaped below same)
             (fun _ _ _ _ _ _ _ _ _ _ => Simulation.Concrete.Heap.ParametersShaped.unclaimed _ _ _ fun _ _ => rfl)
             (fun extension related holds valueRelated =>
               ResultRelationAt.returned_iff.mpr
                 ⟨_, _, rfl, _, extension, related, holds, valueRelated⟩)
             argumentArray resultId (fun _ _ _ _ _ _ => trivial))
-    refine ⟨located, fun arguments state entryState result bodyState _ bound execution
-      typedArguments => ?_⟩
+    refine ⟨fun reserved rootMemory _ _ _ _ _ _ => located reserved rootMemory _ _ _ _ _,
+      fun arguments state entryState result bodyState _ bound execution typedArguments => ?_⟩
     have boundHeap := (CertiLean.Runtime.State.heap_next_of_bindParams bound).1
     intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
       temporary relation holds reservedValid related casted

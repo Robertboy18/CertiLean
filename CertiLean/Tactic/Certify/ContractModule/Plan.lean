@@ -157,6 +157,7 @@ structure Plan where
   dropsTables : Bool
   /-- One body with field reads in front of its drops. -/
   readsDropsRoute : Bool
+  deriving Inhabited
 
 /-- The plan of the route for `request`, at the once reads `reads` of the bodies, with the shaped validator
 when `shapedOnce`. It throws when no claim of the route has the shape of the module. -/

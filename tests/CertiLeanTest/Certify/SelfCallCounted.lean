@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Tests for a counted body with self calls in and outside tail position
@@ -24,7 +25,8 @@ example; that theorem holds for every declaration and witness that the validator
 
 `Pairs.flatAll` puts a zero before the leaves of each pair, so it has no self call in tail
 position and the route with self tail calls does not take it; its list cell takes the cell of the
-pair (a reset join point), which the line route rejects, and it stays rejected.
+pair (a reset join point), which the line route rejects. The counted route
+(`Tactic.Certify.CountedRoute`), one of the last passes, takes both and certifies it.
 -/
 
 namespace CertiLean.Tactic.SelfCallCountedTests
@@ -51,8 +53,8 @@ example := (Pairs.flat.certified.refines :
   CertiLean.CompCert.V318.Concrete.Runtime.CountedShapedCallRefines _ _ _ _ _ _ _ _)
 
 set_option compiler.postponeCompile false in
-/-- Outside the routes: the leaves of the tree, each after a zero, before the list `s`, with self
-calls outside tail position only. -/
+/-- Outside the routes before the last passes: the leaves of the tree, each after a zero, before the
+list `s`, with self calls outside tail position only. -/
 def Pairs.flatAll : Pairs → List Nat → List Nat
   | .leaf x, s => x :: s
   | .pair a b, s => 0 :: a.flatAll (b.flatAll s)
@@ -62,6 +64,13 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point resetjp.7 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes Pairs.flatAll
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean Pairs.flatAll
+
+example := (Pairs.flatAll.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLean.Tactic.SelfCallCountedTests

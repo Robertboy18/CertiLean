@@ -1,0 +1,388 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.Runtime.Contract.CountedRun
+import CertiLean.Runtime.Contract.RouteBoxes
+import CertiLean.Runtime.Contract.RouteSteps
+import CertiLean.Simulation.Concrete.Cases.SwitchJoins
+import CertiLean.Simulation.Concrete.Data.ScalarProjLet
+import CertiLean.Simulation.Concrete.Data.Unbox
+import CertiLean.Simulation.Concrete.Heap.Delete
+import CertiLean.Simulation.Concrete.Heap.DeleteGuard
+import CertiLean.Simulation.Concrete.Heap.CountedKeeping
+import CertiLean.Simulation.Concrete.Heap.SetTag
+
+/-!
+# The steps of the counted route at the nodes outside the base route
+
+A step moves a simulation of the code after a node to one of the node, in the form that the
+induction over a body of the counted route needs: at every root frame, result relation, Clight tail
+and lexical root, at the setter check and the deletion check as the source fact (`InPlaceAt`), and
+under the one entry premise `WithCounts headroom good`, for every tie `good` with the step law of
+the route (`KeepsRouteStep`, at both values of `scalars`).
+
+| step | node | what the check of a body must establish |
+|---|---|---|
+| `persistentDec` | `dec x n c true k` | nothing |
+| `setTag` | `setTag x i` | nothing: the setter check gives that `x` is counted |
+| `scalarSet` | `sset x[n, k] : type := y` | `8 * n + k < 2 ^ 32`, and the offset is aligned |
+| `usizeSet` | `uset x[i] := y` | `i < 2 ^ 32` |
+| `delete` | `del x` | nothing: the deletion check gives that `x` names a counted constructor |
+| `scalarSwitch` | `cases x` on a `uint8_t`, a C `switch` | the type of `x`, and that it is one |
+| `box` | `let y := box x` at each of the seven boxed types | nothing |
+| `unbox` | `let y := unbox x` at 32 bits or less | the type of `y` (`ScalarUnbox`) |
+| `scalarProjection` | `let y := sproj[n, k] x` | the type, `8 * n + k < 2 ^ 32`, `k` is aligned |
+| `usizeProjection` | `let y := uproj[i] x` | the type `usize`, and `i < 2 ^ 31` |
+
+Each also takes the facts of the module that its call needs: the declaration of the runtime
+function in the header, the layer of the runtime that defines its effect, and the byte order. The
+theorems are the counted steps of the library at these premises (`countedSetTagRecursive`,
+`ScalarSetters.countedScalarSetRecursiveStore`, `.countedUSizeSetRecursiveStore`,
+`countedDeleteRecursiveWith`, `LocatedRecursiveWith.scalarSwitchJoinsSelected`,
+`countedBoxLetRecursiveWith`, where `KeepsRouteStep.boxCall` carries the tie). The three reads
+are `LocatedRecursiveWith.letCall`, the step of every `let` that runs as a call; the two field
+reads also need the scalar areas of the constructor objects from the tie (`ScalarHeapReady`, the
+part `scalars` of the tie of the route).
+
+All results are operational refinement statements (claim level (1)) for every program.
+-/
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime.RouteStep
+
+open Lean
+open Lean.Compiler.LCNF
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Laws
+open CertiLean
+open CertiLean.EmitC
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.EmitC.Simulation
+open CertiLean.Runtime (GuardedAt InPlaceAt setsGuarded)
+
+variable
+  {moduleName : Name}
+  {declarationNames : Array Name}
+  {output : String}
+  {resolved : Resolve.FunctionSection}
+  {runtimeBoundary : Resolve.RuntimeBoundary}
+  {runtimeHeader : Program.HeaderBoundary}
+  {main : Clight.Ident}
+  {certified :
+    Program.Certificate moduleName declarationNames output resolved
+      runtimeBoundary LP64ClightContext.context runtimeHeader main}
+  {program : CheckedProgram}
+  {runtime : Runtime.Interface}
+  {primitives : CertiLean.Runtime.Primitives}
+  {projectionIds : ProjectionHeaderClight.Identifiers}
+  {functionDeclaration : Decl .impure}
+  {directContext : Direct.Context}
+  {lowered : ToClight.LoweredFunction}
+  {functionContinuation executionContinuation :
+    ClightSemantics.Continuation (clightModel program runtime)}
+  {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+  {rootAllocation : BlockAllocation}
+  {reserved : Block → Prop}
+  {rootMemory : Memory.State}
+  {returnType : Expr}
+  {sourceJoins : JoinEnv}
+  {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
+  {resultRelation :
+    ExecResult (CertiLean.Runtime.model primitives) →
+      ClightSemantics.State (clightModel program runtime) → Prop}
+  {clightTail : List Clight.Statement}
+  {root : Option LexicalRoot}
+  {headroom : Nat}
+  {scalars : Bool}
+  {codes : Name → Value}
+  {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+  {next : Code .impure}
+
+set_option quotPrecheck false in
+/-- `Simulates at k before tail code`: the simulation of the counted route for `code`, under the
+execution continuation `k` and before the Clight statements `tail`. -/
+local notation "Simulates" "at " k:max " before " tail:max code:max =>
+  LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
+    (some fun state => InPlaceAt sourceJoins state code) program runtime primitives
+    projectionIds directContext lowered functionContinuation k targetLocals rootAllocation
+    sourceJoins sourceResult resultRelation code tail root [WithCounts headroom good]
+
+/-- A persistent decrement `dec x n c true k`: the emitter prints nothing for it, and the source
+step keeps the state when the decrements of `primitives` are the concrete ones (`refinement`).
+Nothing is asked of the tie. -/
+theorem persistentDec
+    (refinement : CertiLean.Runtime.DecrementRefinement primitives)
+    {objectId : FVarId} {count : Nat} {check : Bool} {objects : Option Nat}
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail
+      (.dec objectId count check true objects next) :=
+  LocatedEntryRelation.persistentDecRecursiveWith refinement
+    (nextRecursive.mono_holds fun state (checked : InPlaceAt sourceJoins state _) =>
+      checked.decrement (primitives := Source.Model.prims) Source.Model.prims_keepsInPlace
+        (.persistent (.tagged 0) count check objects state))
+
+section Stores
+
+variable
+  (environment :
+    ErasedLetProgramEnvironment certified program runtime functionDeclaration directContext
+      lowered.function)
+  (includes : ScalarSetRuntimeLayer.Includes runtime program)
+  (keeps : KeepsRouteStep scalars projectionIds codes good)
+
+include environment includes keeps
+
+/-- A tag update `setTag x i`, the call `lean_ctor_set_tag(x, i)`. The setter check makes the object
+of `x` counted, and the readiness of the node bounds `i`. -/
+theorem setTag
+    (header :
+      SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    {objectId : FVarId} {tag : Nat}
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.setTag objectId tag next) :=
+  LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+    (LocatedEntryRelation.countedSetTagRecursive includes environment header
+      (fact := InvariantHolds
+        (some fun state => InPlaceAt sourceJoins state (.setTag objectId tag next)))
+      (fun checked _ step => InPlaceAt.setTag checked step)
+      (fun checked => GuardedAt.counted checked.1 fun _ _ checked => by
+        simpa [setsGuarded] using checked)
+      (fun _ _ _ _ _ _ held relation step _ _ assignment =>
+        keeps.setTag relation.runtime step assignment held)
+      (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
+
+/-- A store of a scalar field, `sset x[n, k] : type := y`, along the setter routes `setters` of the
+header (an external `lean_ctor_set_*` or its body), at little-endian primitives. The byte offset
+`8 * n + k` fits an `unsigned int` (`fit`), and the address of the field is a multiple of the
+alignment of its type (`aligned`). The setter check makes the object of `x` counted. -/
+theorem scalarSet
+    (setters : ScalarSetters program runtimeHeader)
+    (littleEndian : primitives.byteOrder = .little)
+    {objectId valueId : FVarId} {wordIndex offset : Nat} {type : Expr}
+    (fit : 8 * wordIndex + offset < UInt32.size)
+    (aligned :
+      Int.ofNat (8 + 8 * wordIndex + offset) % ScalarSetRuntimeLayer.storeAlignment type = 0)
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail
+      (.sset objectId wordIndex offset valueId type next) :=
+  LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+    (setters.countedScalarSetRecursiveStore includes environment littleEndian fit aligned
+      (fact := InvariantHolds (some fun state =>
+        InPlaceAt sourceJoins state (.sset objectId wordIndex offset valueId type next)))
+      (fun checked step => InPlaceAt.scalarSet checked step)
+      (fun checked => GuardedAt.counted checked.1 fun _ _ checked => by
+        simpa [setsGuarded] using checked)
+      keeps.scalarStore (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
+
+/-- A store of a `size_t` field, `uset x[i] := y`, along the setter routes `setters` of the header.
+The index fits an `unsigned int` (`fit`). The setter check makes the object of `x` counted. -/
+theorem usizeSet
+    (setters : ScalarSetters program runtimeHeader)
+    {objectId valueId : FVarId} {index : Nat}
+    (fit : index < UInt32.size)
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.uset objectId index valueId next) :=
+  LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+    (setters.countedUSizeSetRecursiveStore includes environment fit
+      (fact := InvariantHolds (some fun state =>
+        InPlaceAt sourceJoins state (.uset objectId index valueId next)))
+      (fun checked step => InPlaceAt.usizeSet checked step)
+      (fun checked => GuardedAt.counted checked.1 fun _ _ checked => by
+        simpa [setsGuarded] using checked)
+      keeps.scalarStore (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
+
+end Stores
+
+/-- A deletion `del x`, the call `lean_del_object(x)`, which frees the block of the object of `x`
+without a read of its fields and does nothing at a tagged scalar. The deletion check makes every
+object that `x` names a counted constructor (`InPlaceAt.live`). -/
+theorem delete
+    (includes : RefCountRuntimeLayer.Includes runtime)
+    (refinement : CertiLean.Runtime.DecrementRefinement primitives)
+    (programInput : program.input = certified.program)
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context) directContext lowered.function)
+    (header :
+      DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    (keeps : KeepsRouteStep scalars projectionIds codes good)
+    {objectId : FVarId}
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.del objectId next) :=
+  LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+    (LocatedEntryRelation.countedDeleteRecursiveWith includes refinement programInput header
+      functionNames
+      (fact := InvariantHolds
+        (some fun state => InPlaceAt sourceJoins state (.del objectId next)))
+      (fun checked => InPlaceAt.live checked)
+      (fun checked _ step => InPlaceAt.delete (primitives := Source.Model.prims) checked
+        Source.Model.prims_keepsInPlace step)
+      keeps.erase keeps.free (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
+
+/-- A `cases` on a `uint8_t` local that the emitter lowers to a C `switch`, before any Clight tail,
+with arms that may declare join points. The checks pass to the arm that the byte selects, and the
+dispatch changes neither the source state nor the memory. -/
+theorem scalarSwitch
+    {typeName : Name} {resultType discriminantType : Expr} {discriminant : FVarId}
+    {alternatives : List (Alt .impure)}
+    (lookup : directContext.localType discriminant = some discriminantType)
+    (uint8 : Direct.ofImpureType? discriminantType = some .uint8)
+    (route : caseAlternativesUseSwitch alternatives = true)
+    (armsRecursive :
+      ∀ alternative ∈ alternatives, ∀ (armTail : List Clight.Statement)
+          (armContinuation : ClightSemantics.Continuation (clightModel program runtime)),
+        armContinuation.callContinuation = executionContinuation.callContinuation →
+          Simulates at armContinuation before armTail (alternative.getCode)) :
+    Simulates at executionContinuation before clightTail
+      (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) :=
+  LocatedRecursiveWith.scalarSwitchJoinsSelected
+    (armInvariant := fun alternative =>
+      some fun state => InPlaceAt sourceJoins state alternative.getCode)
+    lookup uint8 route
+    (fun _ _ _ _ checked read selection => InPlaceAt.cases checked read rfl selection)
+    fun alternative member armTail armContinuation same _ =>
+      armsRecursive alternative member armTail armContinuation same
+
+/-- A box `let y := box x` of a value of any of the seven boxed types, the call of the helper of the
+type, at little-endian primitives. A new object starts at the count `1` (`room`). -/
+theorem box
+    (environment :
+      ErasedLetProgramEnvironment certified program runtime functionDeclaration directContext
+        lowered.function)
+    (includes : ScalarBoxingRuntimeLayer.Includes runtime)
+    (header :
+      ∀ type : Correspondence.ScalarBoxingType,
+        Clight1.ScalarBoxingHeader.BoxHeaderBoundaryCertificate LP64ClightContext.context
+          runtimeHeader type)
+    (boxing : CertiLean.Runtime.BoxingRefinement primitives)
+    (littleEndian : primitives.byteOrder = .little)
+    (keepsInPlace : primitives.KeepsInPlace)
+    (keeps : KeepsRouteStep scalars projectionIds codes good)
+    (room : 1 + headroom < 2 ^ 31)
+    {declaration : LetDecl .impure} {sourceType : Expr} {valueId : FVarId}
+    (valueShape : declaration.value = .box sourceType valueId)
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.let declaration next) :=
+  LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+    (LocatedEntryRelation.countedBoxLetRecursiveWith (certified := certified) includes header
+      environment.checkedProgramInput environment.functionNames boxing littleEndian valueShape
+      (fact := InvariantHolds
+        (some fun state => InPlaceAt sourceJoins state (.let declaration next)))
+      (nextFact := InvariantHolds (some fun state => InPlaceAt sourceJoins state next))
+      room (fun checked evaluation => InPlaceAt.letStep checked keepsInPlace evaluation)
+      (fun _ execution held =>
+        keeps.letAssign execution.targetExecution.runtimeOutcome.finalRelation.runtime
+          execution.targetExecution.finalRelation.runtime rfl (BlockAllocation.Extends.refl _)
+          (Memory.State.PreservesExistingBlocks.refl _)
+          execution.targetExecution.destinationLookup execution.targetExecution.assignment
+          (keeps.boxCall execution.initialRelation execution.concreteEvaluation
+            execution.targetExecution.runtimeOutcome held))
+      (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
+
+/-! ### Reads that run as calls -/
+
+/-- The entry premise of the counted route survives a `let` that runs as a call and an assignment
+into its destination local. -/
+theorem withCounts_keepsLetAssign (keeps : KeepsRouteStep scalars projectionIds codes good) :
+    ∀ premise ∈ [WithCounts headroom good], KeepsLetAssign premise := by
+  rintro _ (_ | ⟨_, ⟨⟩⟩)
+  exact fun relation later heap_eq extension preservation lookup assignment held =>
+    ⟨CountsReady.keepsLetAssign headroom relation later heap_eq extension preservation lookup
+        assignment held.1,
+      keeps.letAssign relation later heap_eq extension preservation lookup assignment held.2⟩
+
+section Reads
+
+variable
+  (projectionIds_eq : projectionIds = Program.GeneratedMainInlineHeader.identifiers.projection)
+  (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+  (functionNames :
+    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+      (model := clightModel program runtime)
+      (clightContext := LP64ClightContext.context) directContext lowered.function)
+  (keepsInPlace : primitives.KeepsInPlace)
+  (keeps : KeepsRouteStep scalars projectionIds codes good)
+
+include projectionIds_eq certificate functionNames keepsInPlace keeps
+
+/-- A read `let y := unbox x` of a boxed `UInt8`, `UInt16` or `UInt32` (`scalar`), the call
+`lean_unbox(x)` or `lean_unbox_uint32(x)`. -/
+theorem unbox
+    (boxing : CertiLean.Runtime.BoxingRefinement primitives)
+    {declaration : LetDecl .impure} {valueId : FVarId}
+    {surface : Surface.CType} {destinationType : Clight.CType}
+    (scalar : ScalarUnbox declaration.type surface destinationType)
+    (valueShape : declaration.value = .unbox valueId)
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.let declaration next) := by
+  subst projectionIds_eq
+  obtain ⟨preserves, passes⟩ := InPlaceAt.plainLet (joins := sourceJoins) (next := next)
+    keepsInPlace (declaration := declaration) (by simp [valueShape])
+  exact LocatedRecursiveWith.letCall List.mem_cons_self (withCounts_keepsLetAssign keeps) preserves
+    (fun located _ => LocatedEntryRelation.unboxLetSimulation certificate functionNames boxing
+      scalar valueShape rfl located)
+    (nextRecursive.mono_holds passes)
+
+section Fields
+
+variable
+  (composites_eq : program.composites = GeneratedMain.Clight1Execution.Layout.composites)
+  (getters : GetterMembers program)
+  (compatibility : NatLiteralTargetCompatibility directContext LP64ClightContext.context)
+  (scalarHeap :
+    ∀ ⦃allocation : BlockAllocation⦄ ⦃state : CertiLean.Runtime.State⦄ ⦃memory : Memory.State⦄,
+      good allocation state memory → ScalarHeapReady allocation state memory)
+
+include composites_eq getters compatibility scalarHeap
+
+/-- A read of a scalar field, `let y := sproj[n, k] x` at the scalar type `fieldType`, the call
+`lean_ctor_get_<T>(x, 8 * n + k)`, at little-endian primitives. The byte offset fits an
+`unsigned int` (`fit`), and `k` is a multiple of the width of the field (`aligned`). The tie gives
+the scalar areas of the constructor objects (`scalarHeap`). -/
+theorem scalarProjection
+    (littleEndian : primitives.byteOrder = .little)
+    {declaration : LetDecl .impure} {wordIndex offset : Nat} {objectId : FVarId}
+    {fieldType : Correspondence.ScalarFieldType}
+    (valueShape : declaration.value = .sproj wordIndex offset objectId)
+    (typed : fieldType.supported.expr = declaration.type)
+    (aligned : offset % Memory.chunkSize (ScalarSetRuntimeLayer.valueChunk fieldType) = 0)
+    (fit : 8 * wordIndex + offset < UInt32.size)
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.let declaration next) := by
+  subst projectionIds_eq
+  obtain ⟨preserves, passes⟩ := InPlaceAt.plainLet (joins := sourceJoins) (next := next)
+    keepsInPlace (declaration := declaration) (by simp [valueShape])
+  exact LocatedRecursiveWith.letCall List.mem_cons_self (withCounts_keepsLetAssign keeps) preserves
+    (fun located held => LocatedEntryRelation.scalarProjectionLetSimulation certificate
+      composites_eq getters functionNames compatibility valueShape typed aligned fit littleEndian
+      located (scalarHeap held.2))
+    (nextRecursive.mono_holds passes)
+
+/-- A read of a `size_t` field, `let y := uproj[i] x`, the call `lean_ctor_get_usize(x, i)`. The
+index is below `2 ^ 31` (`bound`). The tie gives the scalar areas of the constructor objects
+(`scalarHeap`). -/
+theorem usizeProjection
+    {declaration : LetDecl .impure} {index : Nat} {objectId : FVarId}
+    (valueShape : declaration.value = .uproj index objectId)
+    (typed : Correspondence.SupportedType.usize.expr = declaration.type)
+    (bound : index < 2 ^ 31)
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.let declaration next) := by
+  subst projectionIds_eq
+  obtain ⟨preserves, passes⟩ := InPlaceAt.plainLet (joins := sourceJoins) (next := next)
+    keepsInPlace (declaration := declaration) (by simp [valueShape])
+  exact LocatedRecursiveWith.letCall List.mem_cons_self (withCounts_keepsLetAssign keeps) preserves
+    (fun located held => LocatedEntryRelation.usizeProjectionLetSimulation certificate
+      composites_eq getters functionNames compatibility valueShape typed bound located
+      (scalarHeap held.2))
+    (nextRecursive.mono_holds passes)
+
+end Fields
+
+end Reads
+
+end CertiLean.CompCert.V318.Concrete.Runtime.RouteStep

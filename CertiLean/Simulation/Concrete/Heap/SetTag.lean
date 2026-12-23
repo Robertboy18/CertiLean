@@ -678,6 +678,7 @@ theorem countedSetTagRecursive
     {next : Code .impure}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
+    {clightTail : List Clight.Statement}
     {root : Option LexicalRoot}
     (transport :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
@@ -705,12 +706,12 @@ theorem countedSetTagRecursive
       LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
         primitives projectionIds directContext lowered functionContinuation
         executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next [] root
+        next clightTail root
         (entryPremises :=
           [CountsReady headroom, fun _ sourceState _ => nextFact sourceState, extra])) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
       projectionIds directContext lowered functionContinuation executionContinuation targetLocals
-      rootAllocation sourceJoins sourceResult resultRelation (.setTag objectId tag next) [] root
+      rootAllocation sourceJoins sourceResult resultRelation (.setTag objectId tag next) clightTail root
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) := by
   intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation

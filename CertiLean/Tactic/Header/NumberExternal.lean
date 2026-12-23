@@ -1,14 +1,18 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+import CertiLean.Runtime.Contract.MixHash
+import CertiLean.Simulation.Concrete.Call.Header
 import CertiLean.Tactic.Header.NumberRelease
 import CertiLean.Tactic.Header.IntArithRun
 
 /-!
-# Simulation of the unary number contracts
+# Simulation of the number contracts
 
 Negative successor and the trailing-zero counter use the same allocation
 and representation laws as signed arithmetic and the natural runtime table.
+Mixing two hashes touches neither memory nor state, so its call refines at every
+invariant, not only at the MPZ tie.
 -/
 
 namespace CertiLean.Tactic.Header.NumberExternal
@@ -17,7 +21,7 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
-open CertiLean.Source.Model (IntSmall NumberOp)
+open CertiLean.Source.Model (HashWord IntSmall NumberOp)
 open Contract.Number (negative negativeEffect trailing)
 
 variable {consumes : Prop} {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -103,5 +107,22 @@ theorem trailingRun (includes : ContractLayer.IncludesOf trailing.entries runtim
   | cons head tail =>
     cases tail
     exact ⟨⟨_, i, rfl, MpzGhost.intOf_of_intRep ties rep head, fits, rfl⟩, rfl⟩
+
+/-- Mixing two hashes keeps the world, the state and the memory, so the call refines the source
+step at every invariant `good` and in every runtime with the two contracts. -/
+theorem mixHashRun {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {w : HashWord} (includes : ContractLayer.IncludesOf Contract.MixHash.entries runtime ghost)
+    (step : (NumberOp.mixHash w).Step arguments state finalState result)
+    (typed : resultTyped result) :
+    ExternalCallRunAt good program runtime projectionIds (Contract.MixHash.entry w).external
+      parameterTypes resultTyped arguments state finalState result := by
+  obtain ⟨a, b, rfl, rfl, rfl⟩ := step
+  intro reserved allocation memory targets relation held _ related _
+  have words : Source.ScalarKind.words? [w.kind, w.kind] [w.scalar a, w.scalar b] =
+      some (a, b, ()) := by cases w <;> rfl
+  exact ⟨_, _, memory, allocation,
+    includes.call (.entry (List.mem_map_of_mem (HashWord.mem_all w)) rfl rfl
+      ⟨a, b, Header.argumentValues_of_words? words related, rfl, rfl⟩),
+    .refl _, .refl _ _, relation, held, Header.scalarValue_related _ _ _, typed⟩
 
 end CertiLean.Tactic.Header.NumberExternal

@@ -20,7 +20,7 @@ result row, each checked by the kernel, `computes`, and `every`, its statement a
 tuple with the compile equation a premise at each.
 
 Each rejection is kept as a test of its exact message:
-- `hash64`: `certilean` rejects it (R).
+- `hash64`: `computes_witness` rejects it (W).
 
 Certified in `CertiLean.Certify`, with a `computes` instance in another module, so not here:
 `Std.DHashMap.Internal.scrambleHash` (`CertiLean.Witness.CoreWord`).
@@ -28,15 +28,19 @@ Certified in `CertiLean.Certify`, with a `computes` instance in another module, 
 
 open CertiLean.EmitC
 
-/-- error: certilean: S (selection): no fragment accepts the body of hash64:
-  return: the body starts with let _x.2 := 11, not a return
-  straightLine: let _x.3 := mixHash u.1 _x.2 is not an erased value, a small natural literal or a
-scalar literal
-  casesLine: let _x.3 := mixHash u.1 _x.2 is not an erased value, a small natural literal or a
-scalar literal
-  calls: the body of hash64 has a call of lean_uint64_mix_hash, which the C file declares as an
-external function: its calls in `clightModel program runtime` step through the external calls of the
-runtime interface, so that its result is not determined for every runtime interface;
-lean_uint64_mix_hash has no header row -/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean hash64
+
+/-- error: computes_witness: neither theorem states `Returns program function arguments s` at the
+arguments with the result scalar of the call
+  hash64 1099511627781
+which is
+  CertiLean.Runtime.Scalar.uint64 (hash64 1099511627781)
+hash64.certified.returnsValue: no such declaration
+hash64.certified.returns: no such declaration -/
+#guard_msgs in
+computes_witness CertiLean.Corpus.hash64
+  (call := hash64 1099511627781)
+  (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
+  (temp := LP64ClightContext.freshIdentifier 0)

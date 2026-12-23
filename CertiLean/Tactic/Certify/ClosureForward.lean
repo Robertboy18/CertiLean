@@ -253,31 +253,32 @@ private def addAssumedClaim (hooks : Module.Hooks) (f ns rule : Name)
       the types cover the spines pulled back to the parameters (`TypeTable.SpinesCovered`), and \
       this claim gives `{ns ++ `refines_reached}` again (`of_assumed`)."
 
-/-- The two paths share the checked program, caller and helper inputs.
-Only the full path can construct a `Certified` result. `finish` gets the hooks that add the
-declarations and `optional step`, which defers the optional work `action` until the verdict is
-complete and audited: it then runs, outside the local context of `finish`, with the claims it adds
-audited alone (`Assumed.audited`), and every error of it but an interrupt restores the environment
-and the costs so far, and is the reason of the step `step`. -/
-private def checkWith (f target ns : Name) (e : Evaluation)
-    (finish : Module.Hooks → (String → TermElabM Unit → TermElabM Unit) → Module.Context →
-      Counted.Context → Expr → Code .impure → TermElabM Unit) :
+/-- The certificates of `f`, the definition at the first index of `members` in `e`, its evaluation
+at the inline-closure header, for a route with a verdict of its own: the kernel's evaluation
+(`checkEvaluation`), the input of `f` with its program, function, declaration and code, and then
+`finish`, in the phase `phase`, over the module of the definitions `members`. The result has the
+axioms of the theorems with the kernel's heartbeats and the costs. `finish` gets the hooks that add
+the declarations, the context of the module, the input of `f` and `optional step`, which defers the
+optional work `action` until the verdict is complete and audited: it then runs, outside the local
+context of `finish`, with the claims it adds audited alone (`Assumed.audited`), and every error of it
+but an interrupt restores the environment and the costs so far, and is the reason of the step
+`step`. -/
+def checkMembers (f ns : Name) (phase : String) (e : Evaluation) (members : List Nat)
+    (finish : Module.Hooks → (String → TermElabM Unit → TermElabM Unit) → Module.Context → Expr →
+      TermElabM Unit) :
     DecisionM (Array Name × Array (String × Nat) × Array StepCost) := do
-  let some i := e.definitions.findIdx? (·.declaration.name == f)
-    | reject "S (selection)" s!"missing wrapper {f}"
-  let some j := e.definitions.findIdx? (·.declaration.name == target)
-    | reject "S (selection)" s!"missing helper {target}"
+  let some i := members.head? | reject "S (selection)" s!"no definition of {f}"
   let spent ← IO.mkRef (0, #[])
   let (evaluation, filtered, bits, bitsEq, initial) ← checkEvaluation spent f ns true (.ok e)
   if filtered then reject "S (selection)" "filtered program"
   let ctx : Module.Context :=
-    { f, evaluation, members := [i,j], recordE := mkConst (ns ++ `record),
+    { f, evaluation, members, recordE := mkConst (ns ++ `record),
       evaluationE := mkConst (ns ++ `evaluation), validE := mkConst (ns ++ `valid),
       checksE := mkConst (ns ++ `checks), evaluationBits := bits, evaluationBitsEq := bitsEq }
   let beats ← IO.mkRef initial
   let names ← IO.mkRef (#[] : Array Name)
   let deferred ← IO.mkRef (#[] : Array (String × TermElabM Unit))
-  inPhase "G (forward)" <| withOptions (maxRecDepth.set · recordingRecDepth) do
+  inPhase phase <| withOptions (maxRecDepth.set · recordingRecDepth) do
     let hooks : Module.Hooks := {
       addDefinition := fun n t v d => addDefinition n t v d
       addTheorem := fun n t v d => do
@@ -296,26 +297,13 @@ private def checkWith (f target ns : Name) (e : Evaluation)
     hooks.addDefinition (ns ++ `input) (mkConst ``Closing.Input)
       (mkAppN (mkConst ``Closing.Input.ofChecks)
         #[ctx.recordE, ctx.evaluationE, mkConst ``Bool.true, ctx.validE, ctx.checksE, mkRawNatLit i, lt])
-      s!"Checked wrapper entry for {f}."
+      s!"Checked entry of {f}."
     let input := mkConst (ns ++ `input)
     for (suffix, proj) in [(`program, ``Closing.Input.program), (`function, ``Closing.Input.function),
         (`declaration, ``Closing.Input.declaration), (`code, ``Closing.Input.code)] do
       let value := mkApp (mkConst proj) input
       hooks.addDefinition (ns ++ suffix) (← inferType value) value s!"Checked {suffix} of {f}."
-    discard <| Module.addLineReady hooks ctx f (ns ++ `ready) input
-    let (g, inner, member) ← Module.addMemberInput hooks ctx true j
-    let loop : Counted.Context :=
-      { f := g, line := true, header := true, inputE := member,
-        paramsE := mkApp (mkConst ``Closing.Input.declaration) member,
-        programE := mkApp (mkConst ``Closing.Input.program) member,
-        functionE := mkApp (mkConst ``Closing.Input.function) member,
-        codeE := mkApp (mkConst ``Closing.Input.code) member,
-        readyName := inner ++ `ready, bodyReadyName := inner ++ `body_ready,
-        refinesName := inner ++ `refines }
-    let some helper := evaluation.definitions[j]? | throwError "missing helper"
-    let .code body := helper.declaration.value
-      | throwError "expected a helper body"
-    finish hooks optional ctx loop input body
+    finish hooks optional ctx input
   let mark ← Mark.now
   let mut axioms ← auditedAxioms (← names.get).toList
   let audit ← StepCost.since mark "audit" []
@@ -341,6 +329,33 @@ private def checkWith (f target ns : Name) (e : Evaluation)
       let cost ← StepCost.since mark s!"{step}, not added: {reason}" []
       spent.modify fun (nodes, costs) => (nodes, costs.push cost)
   return (axioms, ← beats.get, (← spent.get).2)
+
+/-- The two paths share the checked program, caller and helper inputs (`checkMembers`).
+Only the full path can construct a `Certified` result. `finish` also gets the context of the helper
+`target`, the input of the caller `f` and the body of the helper. -/
+private def checkWith (f target ns : Name) (e : Evaluation)
+    (finish : Module.Hooks → (String → TermElabM Unit → TermElabM Unit) → Module.Context →
+      Counted.Context → Expr → Code .impure → TermElabM Unit) :
+    DecisionM (Array Name × Array (String × Nat) × Array StepCost) := do
+  let some i := e.definitions.findIdx? (·.declaration.name == f)
+    | reject "S (selection)" s!"missing wrapper {f}"
+  let some j := e.definitions.findIdx? (·.declaration.name == target)
+    | reject "S (selection)" s!"missing helper {target}"
+  checkMembers f ns "G (forward)" e [i, j] fun hooks optional ctx input => do
+    discard <| Module.addLineReady hooks ctx f (ns ++ `ready) input
+    let (g, inner, member) ← Module.addMemberInput hooks ctx true j
+    let loop : Counted.Context :=
+      { f := g, line := true, header := true, inputE := member,
+        paramsE := mkApp (mkConst ``Closing.Input.declaration) member,
+        programE := mkApp (mkConst ``Closing.Input.program) member,
+        functionE := mkApp (mkConst ``Closing.Input.function) member,
+        codeE := mkApp (mkConst ``Closing.Input.code) member,
+        readyName := inner ++ `ready, bodyReadyName := inner ++ `body_ready,
+        refinesName := inner ++ `refines }
+    let some helper := ctx.evaluation.definitions[j]? | throwError "missing helper"
+    let .code body := helper.declaration.value
+      | throwError "expected a helper body"
+    finish hooks optional ctx loop input body
 
 /-- Check the caller against a named helper, leaving the helper refinement as
 a theorem argument. No refinement verdict is returned by this operation. -/

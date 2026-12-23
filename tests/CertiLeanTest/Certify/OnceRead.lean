@@ -9,6 +9,7 @@ import CertiLean.EndToEnd.Closing.Once
 import CertiLean.Runtime.Header.Once
 import CertiLean.Simulation.Concrete.Body.OnceCold
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The once read on the callee route
@@ -84,8 +85,9 @@ places the statics (`StaticValues.Placed`) and that the once cells read are warm
 `paren`, with the text of `Std.Format.paren` (Init.Data.Format.Basic), whose body reads two ground
 statics, the static objects of the texts, beside a closed term through `lean_obj_once`, by the
 same theorem. It does not take
-`staticThenMul`, whose body reads `sevens` and the closed integer and multiplies: certify rejects it
-before the kernel evaluation at the hole after the reads, the `Int.mul`. `OnceCallRefines` and
+`staticThenMul`, whose body reads `sevens` and the closed integer and multiplies: this route rejects
+it before the kernel evaluation at the hole after the reads, the `Int.mul`, and the counted route
+(`Tactic.Certify.CountedRoute`), one of the last passes, certifies it. `OnceCallRefines` and
 `StaticCallRefines` are `WarmCallRefines` at the stored values and the premise of their table, by
 definition (`onceCallRefines_iff_warm`, `staticCallRefines_iff_warm`). `staticOnce_placed_warm`
 is an instance of the premise of `staticOnceCellsCallRefines`: a memory where a static is placed
@@ -292,7 +294,14 @@ certilean OnceRead.staticAndClosed
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of OnceRead.staticThenMul (witness read (read (hole)), without node checks): let _x.11 := Int.mul n.8 _uniq.10; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes OnceRead.staticThenMul
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean OnceRead.staticThenMul
+
+example := (OnceRead.staticThenMul.certified.refines : ∀ value, _ →
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

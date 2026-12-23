@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The wrapper route over a callee that calls functions of `lean.h`
@@ -17,9 +18,10 @@ functions of `lean.h` with a header row that the body of the callee calls as the
 its shaped route (the links `pick.certified.callee.….links`), so `certilean` certifies `pick`
 (`ShapedModuleCallRefines`, claim level 1).
 
-`pickNested` stays rejected: its callee has a second object `cases` in an arm, which is not a
-body of the shaped route. Nor does the wrapper route take `pickList`, whose callee calls
-`lean_uint32_dec_eq` and increments the count of a field (`Module.persistentCounts`).
+The wrapper route does not take `pickNested`: its callee has a second object `cases` in an arm,
+which is not a body of the shaped route. Nor does it take `pickList`, whose callee calls
+`lean_uint32_dec_eq` and increments the count of a field (`Module.persistentCounts`). The counted
+route (`Tactic.Certify.CountedRoute`), one of the last passes, certifies both.
 -/
 
 set_option linter.unusedVariables false
@@ -55,7 +57,14 @@ def pickNested (x z : Option UInt32) (flag : Bool) : UInt8 :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.WrapperHeader.pickNested (witness hole): let _x.15 := CertiLeanTest.Certify.WrapperHeader.pickNested._redArg x.12 z.13; the residual CertiLeanTest.Certify.WrapperHeader.pickNested.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ pickNested.certified.holes → CalleeBodyReady pickNested.certified.input.programCertificate pickNested.certified.program (CertiLean.EndToEnd.dispatcher pickNested.certified.program) CertiLean.EndToEnd.dispatcherIds [pickNested.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [pickNested.certified.declaration])) (pickNested.certified.input.linkedFunctions pickNested.certified.links) (pickNested.certified.ready.callee pickNested.certified.program (CertiLean.EndToEnd.dispatcher pickNested.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pickNested
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickNested
+
+example := (pickNested.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- The list of the pair when its word is `0`, else the empty list; `flag` is unused. The arm that
 returns the list increments its count, so the callee is not a body of the shaped validator. -/
@@ -68,6 +77,13 @@ def pickList (x : Option (UInt32 × List Nat)) (flag : Bool) : List Nat :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.WrapperHeader.pickList (witness hole): let _x.12 := CertiLeanTest.Certify.WrapperHeader.pickList._redArg x.10; the residual CertiLeanTest.Certify.WrapperHeader.pickList.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ pickList.certified.holes → CalleeBodyReady pickList.certified.input.programCertificate pickList.certified.program (CertiLean.EndToEnd.dispatcher pickList.certified.program) CertiLean.EndToEnd.dispatcherIds [pickList.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [pickList.certified.declaration])) (pickList.certified.input.linkedFunctions pickList.certified.links) (pickList.certified.ready.callee pickList.certified.program (CertiLean.EndToEnd.dispatcher pickList.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pickList
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickList
+
+example := (pickList.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLeanTest.Certify.WrapperHeader

@@ -32,13 +32,12 @@ restarts at `_start` on a self tail call with the premise of the caller's state:
   `SelfTailCallee.restartAt_of_callsPre` is the same under every call relation whose calls at the
   precondition have shaped arguments;
 * `SelfTailCallee.StartRunsAtOn f P signature frame rooted premise`: `StartRunsAt` from the root
-  allocations of which `rooted` holds; `SelfTailCallee.restartAtOn_of_callsPre` and
-  `SelfTailCallee.startRunsAtOn_of_locatedOn` state `restartAt_of_callsPre` and
-  `startRunsAt_of_locatedOn` at the root allocations of `rooted`, which a self tail call keeps,
-  and these are their instances at every root allocation;
-* `SelfTailCallee.startRunsAt_of_locatedOn`: a terminating run of a body that is a located
-  recursive simulation from entries with `premise`, to a result relation that relates a return
-  only to a `returning` state with `premise`, is in `StartRunsAt`;
+  allocations of which `rooted` holds; `SelfTailCallee.restartAtOn_of_callsPre` states
+  `restartAt_of_callsPre` at the root allocations of `rooted`, which a self tail call keeps, and
+  `restartAt_of_callsPre` is its instance at every root allocation;
+* `SelfTailCallee.startRunsAtOn_of_locatedOn`: a terminating run of a body that is a located
+  recursive simulation from entries with `premise` at the root allocations of `rooted`, to a result
+  relation that relates a return only to a `returning` state with `premise`, is in `StartRunsAtOn`;
 * `SelfTailCallee.startRunsAt_of_closedCall`: every closed call of the module of `f` is in
   `StartRunsAt`, by the knot of these runs over the closed calls;
   `SelfTailCallee.startRunsAt_of_closedCallPre` at a precondition and a body invariant that holds
@@ -225,6 +224,23 @@ def StartRunsAtOn (f : SelfTailCallee program runtime) (P : List (Decl .impure))
               finalAllocation.ValueRelation result targetValue) ∧
           RootFrame.Preserves frame finalMemory ∧
           RootFrame.ReturnTyped frame result
+
+/-- The runs from every root allocation, as runs of `StartRunsAt`. -/
+theorem StartRunsAtOn.unrooted {f : SelfTailCallee program runtime} {P : List (Decl .impure)}
+    {signature : ShapeSignature} {frame : Option RootFrame}
+    {premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {primitives : CertiLean.Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {name : Name}
+    {arguments : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value}
+    (runs : f.StartRunsAtOn P signature frame (fun _ => True) premise primitives projectionIds name
+      arguments state finalState result) :
+    f.StartRunsAt P signature frame premise primitives projectionIds name arguments state finalState
+      result :=
+  fun shaped below named continuation targetLocals targetTemps allocation rootAllocation
+      targetMemory entryState bound relation reads localEntry typed extension =>
+    runs shaped below named continuation targetLocals targetTemps allocation rootAllocation
+      targetMemory entryState bound relation reads localEntry typed extension trivial
 
 section RestartAtOnOfCallsPre
 
@@ -599,9 +615,21 @@ include f P signature premise jumps reserved rootMemory frameType returnType inv
 
 /--
 **One run of the body of `f` at an entry premise runs from `_start`, on the states of an
-invariant, at the root allocations of a predicate**: `startRunsAt_of_locatedOn` where the body is
-a located recursive simulation only from the root allocations of `rooted` (`body`), and the run is
-in `f.StartRunsAtOn … rooted premise`.
+invariant, at the root allocations of a predicate.** When the body of `f` under the call relation
+`calls` is a located recursive simulation at the root frame of `reserved` and `rootMemory` (of every
+type `frameType`, which its premises do not read) on the source states of the invariant `invariant`,
+from the root allocations of `rooted` and every located entry with the entry premise `premise`, with
+the result relation `FramedResultRelation` at `returnType` of `relation` at its continuation, in
+every local environment that the function entry of `f.callee.lowered.function` allocates (`body`),
+where `relation` relates a returned result only to a `returning` state of the continuation in a
+final world with `premise` (`opens`), and `premise` survives a step that keeps the heap (`jumps`,
+`KeepsJumpUp`), a terminating run of the body under `calls` from the parameters bound to `arguments`
+in the frame `Source.Model.enter state`, whose bound state has the invariant when the arguments are
+shaped and the objects of `state` lie below `next` (`holds`), is in `f.StartRunsAtOn P signature` at
+the root frame at `returnType`, `rooted` and `premise`: as in `startRuns_of_locatedOn`, the root of
+the body at the callee frame takes the located body at the premise of the entry as an exact body
+certificate, which runs from the statements under `_start` to a `returning` state with `premise` at
+the final world, which carries to the state after the return (`KeepsJumpUp.of_heap_eq`).
 -/
 theorem startRunsAtOn_of_locatedOn
     {rooted : BlockAllocation → Prop}
@@ -662,58 +690,6 @@ theorem startRunsAtOn_of_locatedOn
         jumps.of_heap_eq related rfl finalHolds, valueRelated⟩,
       kept _ _ _ target_eq, resultTyped _ _ rfl⟩
 
-/--
-**One run of the body of `f` at an entry premise runs from `_start`, on the states of an
-invariant.** When the body of `f` under the call relation `calls` is a located recursive simulation
-at the root frame of `reserved` and `rootMemory` (of every type `frameType`, which its premises do
-not read) on the source states of the invariant `invariant`, from every located entry with the
-entry premise `premise`, with the result relation `FramedResultRelation` at `returnType` of
-`relation` at its continuation, in every local environment that the function entry of
-`f.callee.lowered.function` allocates (`body`), where `relation` relates a returned result only to
-a `returning` state of the continuation in a final world with `premise` (`opens`), and `premise`
-survives a step that keeps the heap (`jumps`, `KeepsJumpUp`), a terminating run of the body under
-`calls` from the parameters bound to `arguments` in the frame `Source.Model.enter state`, whose
-bound state has the invariant when the arguments are shaped and the objects of `state` lie below
-`next` (`holds`), is in `f.StartRunsAt P signature` at the root frame at `returnType` and
-`premise`: as in `startRuns_of_locatedOn`, the root of the body at the callee frame takes the
-located body at the premise of the entry as an exact body certificate, which runs from the
-statements under `_start` to a `returning` state with `premise` at the final world, which carries
-to the state after the return (`KeepsJumpUp.of_heap_eq`).
-It is `startRunsAtOn_of_locatedOn` at the predicate of every root allocation.
--/
-theorem startRunsAt_of_locatedOn
-    (body :
-      ∀ {continuation : ClightSemantics.Continuation (clightModel program runtime)}
-        {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-        {rootAllocation : BlockAllocation},
-        ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
-            f.callee.lowered.function targetLocals →
-          LocatedRecursiveWith (some ⟨reserved, rootMemory, frameType⟩) invariant program runtime
-            { primitives with call := calls } projectionIds f.callee.directContext
-            f.callee.lowered continuation continuation targetLocals rootAllocation JoinEnv.empty
-            (.returned result bodyState)
-            (FramedResultRelation reserved rootMemory returnType
-              (relation continuation.callContinuation targetLocals rootAllocation))
-            f.callee.code [] none [premise])
-    (bound :
-      bindParams (CertiLean.Runtime.model primitives) f.callee.declaration.params.toList
-        arguments (Source.Model.enter state) = some entryState)
-    (holds :
-      ArgumentsShaped P signature f.callee.declaration.name state.heap arguments →
-        state.HeapBelowNext → InvariantHolds invariant entryState)
-    (execution :
-      Exec (Source.withCall (CertiLean.Runtime.model primitives) calls) .empty entryState
-        f.callee.code (.returned result bodyState)) :
-    f.StartRunsAt P signature (some ⟨reserved, rootMemory, returnType⟩) premise primitives
-      projectionIds f.callee.declaration.name arguments state (Source.Model.leave state bodyState)
-      result :=
-  fun shapedArguments below named continuation targetLocals targetTemps allocation rootAllocation
-      targetMemory entry entryBound relation reads localEntry typed rootExtension =>
-    f.startRunsAtOn_of_locatedOn jumps opens (rooted := fun _ => True)
-      (fun _ allocated => body allocated) bound holds execution shapedArguments below named
-      continuation targetLocals targetTemps allocation rootAllocation targetMemory entry entryBound
-      relation reads localEntry typed rootExtension trivial
-
 end StartRunsAtOnOfLocatedOn
 
 section
@@ -739,19 +715,21 @@ arguments in the frame `Source.Model.enter state` of a state below `next`, is a 
 (`jumps`, `KeepsJumpUp`), every precondition `pre`, every invariant `invariant g` of each callee
 `g` that holds at the bound entry state of every call of `g` at `pre` (`entered`), every family
 `relation` of result relations, one per call relation, that relates a returned result only to a
-`returning` state of the continuation in a final world with `premise` (`opens`), and every property
-`Q g` of the calls of each callee `g`: every closed call of the name of a callee `g` at `pre` has
-`Q g` and is in `g.StartRunsAt … premise` at every root frame of its declaration's type, and every
-closed call of a name of no callee has `other`, when, for every call relation `R` of closed calls
-whose calls have these two properties, the body of each callee `g` under `restricted R` is a
-located recursive simulation (at every root frame of the type `frameType g`, which its premises do
-not read) on the states of `invariant g`, from every located entry with `premise`, with the result
-relation `relation R` framed at the declaration's type, and every terminating run of the body of
-`g` under `R` at `pre` has `Q g` (`body`), and every terminating run under `R` of the body of a
+`returning` state of the continuation in a final world with `premise` (`opens`), every predicate
+`rooted reserved rootMemory` of the root allocations of a root frame, and every property `Q g` of
+the calls of each callee `g`: every closed call of the name of a callee `g` at `pre` has `Q g` and
+is in `g.StartRunsAtOn … (rooted reserved rootMemory) premise` at every root frame of its
+declaration's type, and every closed call of a name of no callee has `other`, when, for every call
+relation `R` of closed calls whose calls have these two properties, the body of each callee `g`
+under `restricted R` is a located recursive simulation (at every root frame of the type
+`frameType g`, which its premises do not read) at the root allocations of `rooted`, which a self
+tail call keeps, on the states of `invariant g`, from every located entry with `premise`, with the
+result relation `relation R` framed at the declaration's type, and every terminating run of the
+body of `g` under `R` at `pre` has `Q g` (`body`), and every terminating run under `R` of the body of a
 declaration of `P` whose name is that of no callee has `other` (`others`). A call of one member
 from the body of another is a call of `R`, so `Q` and `other` carry the runs of these calls (the C
 calls of the other members) to each body. By `Source.closedCall_induction`, with the runs of each
-call of a callee from the body by `startRunsAt_of_locatedOn` at the calls of the induction.
+call of a callee from the body by `startRunsAtOn_of_locatedOn` at the calls of the induction.
 -/
 theorem startRunsAt_of_module (P : List (Decl .impure)) (fs : List (SelfTailCallee program runtime))
     (unique : ∀ d ∈ P, ∀ g ∈ fs,
@@ -765,7 +743,9 @@ theorem startRunsAt_of_module (P : List (Decl .impure)) (fs : List (SelfTailCall
     (primitiveOther : ∀ name arguments state finalState result,
       base name arguments state finalState result → other name arguments state finalState result)
     {premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (jumps : KeepsJumpUp premise) {frameType : SelfTailCallee program runtime → Expr}
+    (jumps : KeepsJumpUp premise)
+    {rooted : (Block → Prop) → Memory.State → BlockAllocation → Prop}
+    {frameType : SelfTailCallee program runtime → Expr}
     {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
     {invariant : SelfTailCallee program runtime → CertiLean.Runtime.State → Prop}
     {Q : SelfTailCallee program runtime → List CertiLean.Runtime.Value →
@@ -829,9 +809,10 @@ theorem startRunsAt_of_module (P : List (Decl .impure)) (fs : List (SelfTailCall
           (∀ h ∈ fs, name = h.callee.declaration.name → pre name arguments state →
             Q h arguments state finalState result ∧
               ∀ (reserved : Block → Prop) (rootMemory : Memory.State),
-                h.StartRunsAt P signature
-                  (some ⟨reserved, rootMemory, h.callee.declaration.type⟩) premise primitives
-                  projectionIds name arguments state finalState result) ∧
+                h.StartRunsAtOn P signature
+                  (some ⟨reserved, rootMemory, h.callee.declaration.type⟩)
+                  (rooted reserved rootMemory) premise primitives projectionIds name arguments state
+                  finalState result) ∧
             ((∀ h ∈ fs, name ≠ h.callee.declaration.name) →
               other name arguments state finalState result)) →
         ∀ g ∈ fs,
@@ -840,6 +821,7 @@ theorem startRunsAt_of_module (P : List (Decl .impure)) (fs : List (SelfTailCall
             (targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
             (rootAllocation : BlockAllocation) (result : CertiLean.Runtime.Value)
             (bodyState : CertiLean.Runtime.State),
+            rooted reserved rootMemory rootAllocation →
             ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
                 g.callee.lowered.function targetLocals →
               LocatedRecursiveWith (some ⟨reserved, rootMemory, frameType g⟩)
@@ -866,9 +848,10 @@ theorem startRunsAt_of_module (P : List (Decl .impure)) (fs : List (SelfTailCall
           (∀ h ∈ fs, name = h.callee.declaration.name → pre name arguments state →
             Q h arguments state finalState result ∧
               ∀ (reserved : Block → Prop) (rootMemory : Memory.State),
-                h.StartRunsAt P signature
-                  (some ⟨reserved, rootMemory, h.callee.declaration.type⟩) premise primitives
-                  projectionIds name arguments state finalState result) ∧
+                h.StartRunsAtOn P signature
+                  (some ⟨reserved, rootMemory, h.callee.declaration.type⟩)
+                  (rooted reserved rootMemory) premise primitives projectionIds name arguments state
+                  finalState result) ∧
             ((∀ h ∈ fs, name ≠ h.callee.declaration.name) →
               other name arguments state finalState result)) →
         ∀ d ∈ P, (∀ g ∈ fs, d.name ≠ g.callee.declaration.name) → ∀ code, d.value = .code code →
@@ -885,9 +868,10 @@ theorem startRunsAt_of_module (P : List (Decl .impure)) (fs : List (SelfTailCall
         (∀ g ∈ fs, name = g.callee.declaration.name → pre name arguments state →
           Q g arguments state finalState result ∧
             ∀ (reserved : Block → Prop) (rootMemory : Memory.State),
-              g.StartRunsAt P signature
-                (some ⟨reserved, rootMemory, g.callee.declaration.type⟩) premise primitives
-                projectionIds name arguments state finalState result) ∧
+              g.StartRunsAtOn P signature
+                (some ⟨reserved, rootMemory, g.callee.declaration.type⟩)
+                (rooted reserved rootMemory) premise primitives projectionIds name arguments state
+                finalState result) ∧
           ((∀ g ∈ fs, name ≠ g.callee.declaration.name) →
             other name arguments state finalState result) := by
   intro name arguments state finalState result closed
@@ -896,9 +880,10 @@ theorem startRunsAt_of_module (P : List (Decl .impure)) (fs : List (SelfTailCall
       (∀ g ∈ fs, name = g.callee.declaration.name → pre name arguments state →
         Q g arguments state finalState result ∧
           ∀ (reserved : Block → Prop) (rootMemory : Memory.State),
-            g.StartRunsAt P signature
-              (some ⟨reserved, rootMemory, g.callee.declaration.type⟩) premise primitives
-              projectionIds name arguments state finalState result) ∧
+            g.StartRunsAtOn P signature
+              (some ⟨reserved, rootMemory, g.callee.declaration.type⟩)
+              (rooted reserved rootMemory) premise primitives projectionIds name arguments state
+              finalState result) ∧
         ((∀ g ∈ fs, name ≠ g.callee.declaration.name) →
           other name arguments state finalState result))
     (fun _ _ _ _ _ primitive =>
@@ -917,9 +902,9 @@ theorem startRunsAt_of_module (P : List (Decl .impure)) (fs : List (SelfTailCall
   subst code_eq
   obtain ⟨located, holds⟩ := body R closedR runs g gMember
   refine ⟨holds _ _ _ _ _ callPre bound execution, fun reserved rootMemory shaped below named => ?_⟩
-  exact g.startRunsAt_of_locatedOn jumps (calls := restricted R) (invariant := some (invariant g))
-    (relation := relation R) opens
-    (fun allocated => located reserved rootMemory _ _ _ _ _ allocated)
+  exact g.startRunsAtOn_of_locatedOn jumps (calls := restricted R)
+    (invariant := some (invariant g)) (relation := relation R) opens
+    (fun rootedAt allocated => located reserved rootMemory _ _ _ _ _ rootedAt allocated)
     bound (fun shaped below => entered g gMember _ _ _ shaped below callPre bound)
     (restrict R closedR g gMember _ _ _ _ _ shaped below bound execution) shaped below named
 
@@ -1055,12 +1040,20 @@ theorem startRunsAt_of_members (fs : List (SelfTailCallee program runtime))
               g.StartRunsAt (fs.map (·.callee.declaration)) signature
                 (some ⟨reserved, rootMemory, g.callee.declaration.type⟩) premise primitives
                 projectionIds name arguments state finalState result :=
-  fun name arguments state finalState result closed =>
-    (startRunsAt_of_module (fs.map (·.callee.declaration)) fs unique primitiveCalls
-      (other := fun _ _ _ _ _ => True) (fun _ _ _ _ _ _ => trivial) jumps restrict entered opens
-      (fun R closedR runs => body R closedR fun _ _ _ _ _ call => (runs _ _ _ _ _ call).1)
-      (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial) name arguments state finalState result
-      closed).1
+  fun name arguments state finalState result closed g gMember same callPre =>
+    have ⟨held, runs⟩ :=
+      (startRunsAt_of_module (fs.map (·.callee.declaration)) fs unique primitiveCalls
+        (other := fun _ _ _ _ _ => True) (fun _ _ _ _ _ _ => trivial) jumps
+        (rooted := fun _ _ _ => True) restrict entered opens
+        (fun R closedR runs g gMember =>
+          have ⟨located, holds⟩ := body R closedR
+            (fun _ _ _ _ _ call h hMember same callPre =>
+              have ⟨held, runs⟩ := (runs _ _ _ _ _ call).1 h hMember same callPre
+              ⟨held, fun reserved rootMemory => (runs reserved rootMemory).unrooted⟩) g gMember
+          ⟨fun reserved rootMemory _ _ _ _ _ _ => located reserved rootMemory _ _ _ _ _, holds⟩)
+        (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial) name arguments state finalState result
+        closed).1 g gMember same callPre
+    ⟨held, fun reserved rootMemory => (runs reserved rootMemory).unrooted⟩
 
 
 /--
@@ -1081,7 +1074,7 @@ under `restricted R` is a located recursive simulation (at every root frame type
 which its premises do not read) on the states of `invariant`, from every located entry with
 `premise`, with the result relation `relation R` framed at the declaration's type (`body`). By
 `Source.closedCall_induction`, with the runs of each call from the body by
-`startRunsAt_of_locatedOn` at the calls of the induction.
+`startRunsAtOn_of_locatedOn` at the calls of the induction.
 -/
 theorem startRunsAt_of_restricted (f : SelfTailCallee program runtime)
     {signature : ShapeSignature}
@@ -1336,7 +1329,7 @@ every root frame type `frameType`, which its premises do not read) on the states
 heap-shape invariant, from every located entry with `premise`, with the result relation
 `relation R` framed at the declaration's type (`body`). By `Source.closedCall_induction`: the run
 of a closed call is restricted to shaped calls (`HeapInvariant.exec_shapedCalls`), and
-`startRunsAt_of_locatedOn` gives its runs from the body at the calls of the induction. It is
+`startRunsAtOn_of_locatedOn` gives its runs from the body at the calls of the induction. It is
 `startRunsAt_of_closedCallPre` at the precondition `True` and the heap-shape invariant.
 -/
 theorem startRunsAt_of_closedCall

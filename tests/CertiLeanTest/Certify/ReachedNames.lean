@@ -50,6 +50,22 @@ def keep (x : UInt32) : UInt32 := x
 theorem keep.certified.typed_reached (_extra : keep 0 = 1) : ∀ x : UInt32, keep x = x :=
   fun _ => rfl
 
+/-- A function whose table of statics has a namesake below. -/
+def table (x : UInt32) : UInt32 := x
+
+/-- An ordinary definition named like the table of statics that a module route adds. -/
+def table.certified.module_statics : UInt32 := 7
+
+-- The tables of a module route are named like certificates too.
+#guard [`module_statics, `cells, `tables_statics, `tables_cells].all fun suffix =>
+  certificateOwner? (``table ++ `certified ++ suffix) == some ``table
+
+/--
+error: certilean: R (record): CertiLean.Tactic.ReachedNamesTests.table.certified.module_statics exists already; certilean adds it
+-/
+#guard_msgs (drop warning, all) in
+certilean table
+
 /--
 info: [some `CertiLean.Tactic.ReachedNamesTests.bump, some `CertiLean.Tactic.ReachedNamesTests.pass,
   some `CertiLean.Tactic.ReachedNamesTests.keep]

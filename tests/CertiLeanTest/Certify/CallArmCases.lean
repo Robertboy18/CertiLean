@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Object `cases` in the arms of a `cases` on the result of a call
@@ -19,8 +20,9 @@ layouts of both constructors of `Option` for `o`. So `certilean` certifies `belo
 callee `pickAt._redArg` of the wrapper `pickAt` (one literal `let` above the call), and `nested`
 (the object `cases` in an arm of a second `cases` on a call result).
 
-`pairBelow` stays rejected: its object `cases` is on the first field of the pair `p`, a local that
-an object projection binds, not a parameter.
+The object `cases` of `pairBelow` is on the first field of the pair `p`, a local that an object
+projection binds, not a parameter. The shaped route rejects it, and the counted route
+(`Tactic.Certify.CountedRoute`) certifies it.
 -/
 
 set_option linter.unusedVariables false
@@ -69,6 +71,13 @@ def pairBelow (x y : USize) (p : Option UInt32 × Bool) : Bool :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.CallArmCases.pairBelow (witness call 0 (cases [hole, leaf])): let fst.5 := proj[0] p.3; the residual CertiLeanTest.Certify.CallArmCases.pairBelow.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ pairBelow.certified.holes → CalleeBodyReady pairBelow.certified.input.programCertificate pairBelow.certified.program (CertiLean.EndToEnd.dispatcher pairBelow.certified.program) CertiLean.EndToEnd.dispatcherIds [pairBelow.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [pairBelow.certified.declaration])) (pairBelow.certified.input.linkedFunctions pairBelow.certified.links) (pairBelow.certified.ready.callee pairBelow.certified.program (CertiLean.EndToEnd.dispatcher pairBelow.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pairBelow
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pairBelow
+
+example :=
+  (pairBelow.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLeanTest.Certify.CallArmCases

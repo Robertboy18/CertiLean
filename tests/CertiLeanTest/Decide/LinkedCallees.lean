@@ -48,8 +48,15 @@ the loop of the header row `UInt8.computes_log2`. -/
 @[noinline] def logTwo (x : UInt8) : UInt8 := x.log2
 
 /-- The hash mix of `x` with itself, not inlined: its body calls `lean_uint64_mix_hash` of
-`lean.h`, which has no header row. -/
+`lean.h`, which has a contract in the number table and no header row. -/
 @[noinline] def mixTwo (x : UInt64) : UInt64 := mixHash x x
+
+/-- An external C function. -/
+@[extern "lean_certify_test_external"]
+opaque external : UInt32 → UInt32
+
+/-- A call of `external`, not inlined: its C function has no header row and no contract. -/
+@[noinline] def externalOf (x : UInt32) : UInt32 := external x
 
 /-- Whether `n` is even, by recursion on `n` (a self call); not inlined. -/
 @[noinline] def isEven : Nat → Bool

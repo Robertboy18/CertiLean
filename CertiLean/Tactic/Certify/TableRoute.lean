@@ -151,7 +151,7 @@ def TableRoute.of : Body.ExternTable → TableRoute
       claim := ``EndToEnd.NumberCallRefines
       closing := ``Closing.Input.CalleeEntryReady.numberCallRefines
       check := numberChecks
-      calls := "the integer conversions and trailing-zero count"
+      calls := "the integer conversions, the trailing-zero count and the hash functions"
       model := "the calls of the table"
       tie := "the MPZ tie, with count agreement for consuming calls" }
   | .exacts => {

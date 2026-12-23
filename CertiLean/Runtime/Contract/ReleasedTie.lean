@@ -209,8 +209,9 @@ theorem ReleasedTie.keepsJumpUp : KeepsJumpUp ReleasedTie :=
 
 /-- **Every local is ready for its drop under `ReleasedTie`.** Under a tie `good` with the laws of
 the drops that gives `ReleasedTie` (`released`) and the headers of the big numbers (`bigHeaders`),
-every local is `CountedDropFrees` at every invariant that the decrements keep, with closures, big
-numbers, strings and scalar arrays in the release: an object of a final count is uncounted or has
+every local is `CountedDropFrees` from every invariant to every one that the decrements lead to
+(`decKeeps`, the same one by default), with closures, big numbers, strings and scalar arrays in the
+release: an object of a final count is uncounted or has
 count 1, and its release reaches only objects of kinds that the C loop frees
 (`State.ReleasedHeap.kinds`). There is no premise on what the local holds. -/
 theorem CountedDropFrees.of_released {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -220,12 +221,12 @@ theorem CountedDropFrees.of_released {projectionIds : ProjectionHeaderClight.Ide
       {memory : Memory.State}, good allocation state memory → ReleasedTie allocation state memory)
     (bigHeaders : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
       {memory : Memory.State}, good allocation state memory → MpzHeaders allocation state memory)
-    {invariant : Option (CertiLean.Runtime.State → Prop)}
+    {invariant after : Option (CertiLean.Runtime.State → Prop)}
     (decKeeps : ∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
       {check : Bool}, InvariantHolds invariant source →
         CertiLean.Runtime.ReferenceDecrement value 1 check false none source later →
-          InvariantHolds invariant later) (objectId : Lean.FVarId) :
-    CountedDropFrees projectionIds good invariant objectId true (closures := true)
+          InvariantHolds after later) (objectId : Lean.FVarId) :
+    CountedDropFrees projectionIds good invariant objectId true after (closures := true)
       (scalars := true) := by
   refine ⟨keeps.decrement, keeps.release, ?_, fun holds _ decrement => decKeeps holds decrement,
     fun _ => fun holds => (released holds).2.2⟩

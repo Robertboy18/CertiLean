@@ -34,8 +34,10 @@ selection keeps the body for the call route (`Calls.specializationNode`), which 
 the theorem `root.certified.callee.twice._at_.….flipFlip.spec_0.computes`; the kernel checks the
 theorems of this root under the recursion limit of `Tactic.Certify.addCallsTheorem`.
 A linked function that `certify`
-does not certify stays rejected with its name: `mixTwo` (whose body calls `lean_uint64_mix_hash`,
-which has no header row). The root of
+does not certify stays rejected with its name: `externalOf` (whose body calls
+`lean_certify_test_external`, which has neither a header row nor a contract). Every goal about a
+value of `mixTwo` is rejected as well, also one that holds for the compiled code: its body calls
+`mixHash`, which is opaque in Lean, so `certify` states no level-(3) claim. The root of
 `logTwo 8 = 3` calls `logTwo`, whose body calls `lean_uint8_log2`, a header row
 (`UInt8.computes_log2`): it is linked and certified on the call route. After the goals no linked
 declaration is left in the environment of this module, so its C file does not define the functions
@@ -162,6 +164,15 @@ run_meta do
 #guard_msgs (substring := true) in
 example : mixTwo 1 = 3 := by certified_decide
 
+-- The compiled function returns this value; in Lean, `mixHash` has no equation.
+/-- closed replay of the root: certified_decide: incomplete source proof -/
+#guard_msgs (substring := true) in
+example : mixTwo 1 = 3904241366544532200 := by certified_decide
+
+/-- the body of CertiLean.Tactic.DecideTests.Linked.externalOf has a call of lean_certify_test_external -/
+#guard_msgs (substring := true) in
+example : externalOf 1 = 3 := by certified_decide
+
 /-- The root of this goal calls `isEven` of another module, by recursion on a `Nat`. -/
 theorem even_fact : isEven 4 = true := by certified_decide
 
@@ -263,7 +274,7 @@ run_meta withoutModifyingEnv do
 run_meta do
   let env ← getEnv
   for callee in [``isListedCode, ``flip, ``flipTwice, ``Light.pass, ``isEven, ``logTwo, ``mixTwo,
-      ``applyTo,
+      ``externalOf, ``applyTo,
       ``flipAfter ++ `_redArg, ``twice ++ `_at_ ++ ``flipFlip ++ `spec_0] do
     for boxed in [callee, Compiler.LCNF.mkBoxedName callee] do
       if (Compiler.LCNF.impureExt.getState env).contains boxed ||

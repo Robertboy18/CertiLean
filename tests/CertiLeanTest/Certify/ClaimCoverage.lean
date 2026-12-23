@@ -316,6 +316,7 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.HeaderIntArithOnceCallRefines, `CertiLean.EndToEnd.HeaderNatArithCallRefines,
   `CertiLean.EndToEnd.HeaderNatArithOnceModuleCallRefines, `CertiLean.EndToEnd.HeaderNatArithScalarShapedCallRefines,
   `CertiLean.EndToEnd.HeaderNatArithShapedCallRefines, `CertiLean.EndToEnd.HeaderNatArithShapedModuleCallRefines,
+  `CertiLean.EndToEnd.HeaderRouteModuleCallRefines, `CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines,
   `CertiLean.EndToEnd.HeaderWarmShapedStaticInitialRuns, `CertiLean.EndToEnd.IntArithCallRefines,
   `CertiLean.EndToEnd.IntArithModuleCallRefines, `CertiLean.EndToEnd.IntArithOnceCallRefines,
   `CertiLean.EndToEnd.IntArithOnceModuleCallRefines, `CertiLean.EndToEnd.ModuleCallRefines,

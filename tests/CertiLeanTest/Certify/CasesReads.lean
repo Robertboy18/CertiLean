@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on object `cases` whose arms read closed terms
@@ -22,8 +23,9 @@ constant"): its body validator has no `cases` on an object.
 * `nameOf` returns a string literal in each arm: two ground statics, no once cell.
 * `bigOr` returns a big integer in one arm and `0` in the other: two once cells, no ground static.
 * `pairOr` builds a pair in each arm, of a closed term in one of them. The compiler reuses the cell
-  of the matched sum for the pair (a reset join point), which the run check does not take, so it
-  stays rejected in phase S.
+  of the matched sum for the pair (a reset join point), which the run check does not take: the routes
+  before the last passes reject it in phase S, and the counted route (`Tactic.Certify.CountedRoute`)
+  certifies it.
 -/
 
 open CertiLean.CompCert.V318.Concrete.Runtime
@@ -90,6 +92,16 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point resetjp.12 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pairOr
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pairOr
+
+/-- `refines` of `pairOr` is the claim of the counted route with closed terms, at every value of its
+once cells of their types. -/
+example :=
+  (pairOr.certified.refines :
+    ∀ value, _ → HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 end CertiLeanTest.Certify.CasesReads

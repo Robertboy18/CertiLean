@@ -65,8 +65,10 @@ callee first, in the order of the calls, as `f.certified.callee.<callee>.compute
   `lowSubscript`, whose comparisons begin the body of `subscriptAlnum`: the call route proves
   that the result of the call is its body rewritten by the truth values of the branch
   (`Tactic.Certify.Context.callEquation?`);
-* negative test: `mixOf` calls the extern `lean_uint64_mix_hash`, which has no header row and no
-  body in the C file;
+* `mixOf` calls the extern `lean_uint64_mix_hash`, which has no header row but a contract: the
+  table route certifies it, with no level-(3) theorem;
+* negative test: `externalOf` calls the extern `lean_certify_test_external`, which has no header
+  row, no contract and no body in the C file;
 * the call route does not take `byteSubscript`, which returns the result of the call of
   `lowSubscript` at `Char.ofUInt8 b`, a byte that the C file converts to a code point; the joined
   module route (the join route with call `let`s, at callees of the same C file) certifies it;
@@ -263,16 +265,28 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
       (fun a => log2Of a) :=
   log2Of.certified.total runtime
 
-/-- The hash mix of `x` with itself, the extern `lean_uint64_mix_hash`, which has no header row. -/
+/-- The hash mix of `x` with itself, the extern `lean_uint64_mix_hash`, which has no header row: the
+table route takes it by its contract. -/
 def mixOf (x : UInt64) : UInt64 := mixHash x x
 
-/-- error: certilean: S (selection): no fragment accepts the body of CertiLeanTest.Certify.Calls.mixOf:
-  return: the body starts with let _x.2 := mixHash x.1 x.1, not a return
-  straightLine: let _x.2 := mixHash x.1 x.1 is not an erased value, a small natural literal or a scalar literal
-  casesLine: let _x.2 := mixHash x.1 x.1 is not an erased value, a small natural literal or a scalar literal
-  calls: the body of CertiLeanTest.Certify.Calls.mixOf has a call of lean_uint64_mix_hash, which the C file declares as an external function: its calls in `clightModel program runtime` step through the external calls of the runtime interface, so that its result is not determined for every runtime interface; lean_uint64_mix_hash has no header row -/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean mixOf
+
+/-- An external C function. -/
+@[extern "lean_certify_test_external"]
+opaque external : UInt32 → UInt32
+
+/-- A call of `external`, whose C function has no header row and no contract. -/
+def externalOf (x : UInt32) : UInt32 := external x
+
+/-- error: certilean: S (selection): no fragment accepts the body of CertiLeanTest.Certify.Calls.externalOf:
+  return: the body starts with let _x.3 := CertiLeanTest.Certify.Calls.external x.2, not a return
+  straightLine: let _x.3 := CertiLeanTest.Certify.Calls.external x.2 is not an erased value, a small natural literal or a scalar literal
+  casesLine: let _x.3 := CertiLeanTest.Certify.Calls.external x.2 is not an erased value, a small natural literal or a scalar literal
+  calls: the body of CertiLeanTest.Certify.Calls.externalOf has a call of lean_certify_test_external, which the C file declares as an external function: its calls in `clightModel program runtime` step through the external calls of the runtime interface, so that its result is not determined for every runtime interface; lean_certify_test_external has no header row -/
+#guard_msgs (drop warning, all) in
+certilean externalOf
 
 /-- `x + 1`, a call of `lean_uint32_add`, whose body the C file takes from `lean.h`. -/
 def addOne (x : UInt32) : UInt32 := x + 1

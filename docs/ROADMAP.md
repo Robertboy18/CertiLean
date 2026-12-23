@@ -93,7 +93,9 @@ single class can cover several calls.
   (`String.append` and `ByteArray.push`, whose in-place branch needs the capacity of the C object, which the
   string and byte-array ties do not relate to the source state; `String.Pos.Raw.set`, whose in-place branch
   writes the bytes of the string, which the string tie of the route gives no permission to write), the
-  byte-array reads with the registry comparisons (`ByteArray.isEmpty`), and the `Int` arithmetic with the
+  byte-array reads with the registry comparisons (`ByteArray.isEmpty`), the calls of the number table, `mixHash`
+  among them, with the header rows and the registry conversions (`String.instHashableRaw.hash` calls
+  `UInt64.ofNat` and `mixHash`), and the `Int` arithmetic with the
   `Array` table (`Thunk.get` with `Int.add`). *Done when* the pinned rejection of `forcedPlus` in that test
   certifies.
 - **Owned reads and releases.** The [read checker](../CertiLean/Runtime/Contract/CountedReadDrops.lean)
@@ -163,6 +165,14 @@ single class can cover several calls.
   then checks the getter in the resulting memory. Each stage can read one earlier
   cell and static inputs. The proof uses the array push runtime for pushes and
   the dispatcher elsewhere. Multiple earlier cells and lock acquisition remain open.
+- **Counts, closed reads, joins and `cases` in one body.** The [counted route](../CertiLean/Tactic/Certify/CountedRoute.lean)
+  certifies a module of mutually recursive functions in which they appear together, with calls of the module, of linked
+  functions and of the `Nat` and `Int` arithmetic, with in-place stores, `del`, boxes and unboxes up to 32 bits. One
+  kernel evaluation checks each body ([`RouteWitness.check`](../CertiLean/Runtime/Contract/RouteCheck.lean)). A node
+  without a proof is rejected and the verdict names it. Open: `pap` and the application of a closure, a join point
+  outside the arms of its `cases`, a self tail call beside join points, void parameters of a body with join points,
+  reads of scalar fields, and `unbox` at 64 bits and at floats, whose bodies in `lean.h` are not transcribed yet.
+  *Done when* `applyAll`, `joined` and `skip` (`tests/CertiLeanTest/Certify/CountedRoute.lean`) certify.
 - **Join points and jumps on the validator routes.** The framed steps exist. *Done when* the `jp` and `jmp` exemptions
   of the coverage inventory (`tests/CertiLeanTest/Coverage/Inventory.lean`) are gone.
 - **Object fields.** The inline header certifies `fstOf` with zero increment headroom
@@ -209,6 +219,8 @@ single class can cover several calls.
   `ParametersShaped` with `GroundStatics.Placed`.
   For [counted calls](../CertiLean/EndToEnd/Closing/CountedTrees.lean) with object parameters,
   `refines_trees` builds the arguments and a caller memory from the program's initial memory.
+  On the counted route `refines_initial_cells` fills the once cells with scalars and tagged words. A cell that holds
+  an object leaves `OnceStatics.Warm` as a premise (*done when* `Int.Internal.Linear.Poly.norm` reports no premise).
   For [typed calls](../CertiLean/EndToEnd/Closing/TypedLayout.lean), `typed_layout` builds the
   outer constructors from the recorded layouts. Neither construction covers arbitrary shared
   heaps. [Forwarding wrappers](../CertiLean/EndToEnd/Closing/ClosureForwardRoots.lean) derive

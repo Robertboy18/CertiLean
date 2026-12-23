@@ -25,7 +25,8 @@ related:
 
 * `PayloadHeaders`: the headers of the special kinds (`SpecialHeader`) at the blocks of the heap
   objects that a selection of payloads picks (only the counted ones, if asked), kept by every count
-  write and every free of another block (`PayloadHeaders.keepsDecrement`, `.keepsRelease`);
+  write, every free of another block and every source erasure (`PayloadHeaders.keepsDecrement`,
+  `.keepsRelease`, `.eraseObject`);
   `MpzHeaders` is its instance at the big numbers.
 * `GeneratedFunctionStateRelation.exists_cascadeDropsOfRuns` (`exists_cascadeDrops` on a worklist
   that is `ReleaseReadyExcept cells`): the `dec` pass over the object fields
@@ -199,6 +200,14 @@ theorem keepsRelease : KeepsRelease (PayloadHeaders select counted) := by
     (fun equal => same (allocation.embedding.injective_below
       (relation.heapAddressBelow sourceLookup) (relation.heapAddressBelow lookup) equal))
     freedEquation)).mpr (headers _ _ kind sourceLookup selected isCounted below)
+
+/-- The headers hold of the state with the object at `address` erased and the same memory. -/
+theorem eraseObject {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
+    {memory : Memory.State} (headers : PayloadHeaders select counted allocation source memory)
+    (address : SourceAddress) :
+    PayloadHeaders select counted allocation (source.eraseObject address) memory :=
+  fun candidate object kind found =>
+    headers candidate object kind (CertiLean.Runtime.State.eraseObject_heap_some found).2
 
 end PayloadHeaders
 

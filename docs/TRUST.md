@@ -110,8 +110,9 @@ Agreement with the exported search implementation remains a runtime assumption.
 [Name replay](../CertiLean/EndToEnd/ReplayName.lean) reads each prefix, component and
 cached hash from the LP64 heap. It checks the hash and compares the decoded names
 structurally. The checker proves its byte comparison agrees with that equality.
-Agreement of the `lean_name_eq` and `lean_uint64_mix_hash` models with their runtime
-implementations remains an assumption. For `lean_name_eq` it is stated as a contract
+The body of `lean_uint64_mix_hash` in `lean.h` is proved to compute the hash model
+([MixHash.lean](../CertiLean/Runtime/Contract/MixHash.lean)). Agreement of the `lean_name_eq`
+model with its runtime implementation remains an assumption, stated as a contract
 ([NameEq.lean](../CertiLean/Runtime/Contract/NameEq.lean)): on two names whose cached
 hash words are `Lean.Name.hash`, the call answers whether the names are equal and leaves
 the memory unchanged. The domain needs the hash words because on two different pointers the C
@@ -225,6 +226,14 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
   `ArgumentsReady` for the roots a function may release, and `CountsFit` when
   [the read checker](../CertiLean/Runtime/Contract/ReadRoom.lean) needs room for
   increments before a release. This bound applies to the entry heap.
+  A body in which counts, closed reads, joins and `cases` appear together can take the
+  [counted route](../CertiLean/Tactic/Certify/RouteClaim.lean). At an arbitrary memory its claim also states the parts of
+  [`RouteTie`](../CertiLean/Tactic/Certify/RouteTie.lean) that the body needs, and the report lists them:
+  every big number is the one of the model of big numbers (always); for a release, every object has a persistent or
+  stuck count, or is a constructor object, closure, big number, string or scalar array with a single-threaded count, and
+  each counted string and scalar array has the header of its kind; for a release or a closure, every closure is related
+  to its block at one map of the function pointers; for `cases` on an object, the block of every object that is no
+  constructor object holds its tag. At the memories of `f.certified.refines_reached` all of them are proved.
   Other premises include `OnceStatics.Warm` (every listed once cell is already filled), `ParametersShaped` and `HeapBelowNext` on the shaped
   route (the arguments have the shapes that `f.certified.shapes` claims, and the heap's addresses are below its
   allocation frontier), and `GroundStatics.Placed`. The README counts these functions apart from the ones at level (1)
@@ -485,6 +494,14 @@ Each item is assumed, not proved, by the results above.
     value. That libuv's `uv_inet_pton` and `uv_inet_ntop` agree with them is trusted, and so is that they are functions
     of their argument. No theorem says which texts they accept or print, and none relates the parser to the printer.
     In a build of Lean without libuv (Emscripten) these functions stop the program, and the contract does not hold.
+- **The hash functions.** It is trusted that the compiled `mixHash` and `mixHash32`, which are opaque in Lean, are the
+  functions `lean_uint64_mix_hash` and `lean_uint32_mix_hash` of `lean.h` (lines 2415 and 2425). What these functions
+  return is proved, not trusted ([MixHash](../CertiLean/Runtime/Contract/MixHash.lean)): in every program and every
+  runtime, their transcribed bodies compute `ToClight.mixHash64` and `ToClight.mixHash32` on every pair of words, and
+  the contract admits exactly these results. It is trusted that a call is one step that leaves the memory unchanged: a
+  run of the body keeps every block of the caller but allocates and frees its own locals. No theorem relates an opaque
+  constant to these results, so a function that calls `mixHash` or `mixHash32` has a claim about its compiled code only,
+  not about its Lean definition.
 - **The certify tool.** The kernel checks every certificate, and certify replays in the kernel every declaration of the
   module that a certificate depends on (`replayClosure`). Computed outside the kernel and trusted: the impure LCNF of
   certify's own run of Lean's compiler (`compileControlled`), the argument types and type tables of the claims under

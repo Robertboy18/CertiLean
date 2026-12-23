@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 import Std.Http.Protocol.H1
 
 /-!
@@ -33,8 +34,9 @@ its current emitted shape must be checked in the replay. `closedOr` reads its sc
 of the machine is in an arm of a `cases` on the direction, a byte that the emitter tests with an
 `if`; `emptyWhen` has such a `cases` on a parameter. `firstHeadUInt32` reads a field in an arm of
 its `cases` on a field and unboxes it, certified. `firstHead` returns the field it reads with a
-nonpersistent `inc`, and `pickEmpty` has an object `cases` in both arms of a `cases` on a byte;
-both stay not certified.
+nonpersistent `inc`: the shaped route rejects it, and the counted route of the last passes
+(`Tactic.Certify.CountedRoute`) certifies it. `pickEmpty` has an object `cases` in both arms of a
+`cases` on a byte and stays not certified.
 
 The compiler-shape observations are from Lean 4.35. The Lean 4.37 tests below check
 the current recordings; `machineFailed` is a new case for 4.37.
@@ -218,7 +220,14 @@ def firstHead (p : List Nat × Nat) : Nat :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.FieldCases.firstHead (witness hole): let fst.2 := proj[0] p.1; the residual CertiLeanTest.Certify.FieldCases.firstHead.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ firstHead.certified.holes → CalleeBodyReady firstHead.certified.input.programCertificate firstHead.certified.program (CertiLean.EndToEnd.dispatcher firstHead.certified.program) CertiLean.EndToEnd.dispatcherIds [firstHead.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [firstHead.certified.declaration])) firstHead.certified.input.functions (firstHead.certified.ready.callee firstHead.certified.program (CertiLean.EndToEnd.dispatcher firstHead.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes firstHead
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean firstHead
+
+example :=
+  (firstHead.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- A heap whose object at address `0` is a constructor object with the fields `lean_box(0)` and
 `lean_box(1)`. -/

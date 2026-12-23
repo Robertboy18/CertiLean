@@ -1076,12 +1076,12 @@ def warmReasonAt (refinesName : Name) (reason : String) : CoreM String := do
 /-- The last passes of the decision (`Declaration.certifyRecordedWithMembers`), in their
 order: the shaped candidate at `fieldMembers` (`Shaped.candidate?`), the contract module route at
 the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry (`registry` of
-`routeFlagsWithRoots`) and the contract route at the reads of the `Array` table widened at header
+`routeFlagsWithRoots`), the contract route at the reads of the `Array` table widened at header
 rows, those conversions and a body that the array route leaves to the residual (`arrays` of
-`contractArrayOr`). The decision without them is the one before them; a body that it rejects is
+`contractArrayOr`), and the counted route (`CountedRoute.build`). The decision without them is the one before them; a body that it rejects is
 decided again at each pass that it marked with a test that holds (`see`). -/
 inductive Last where
-  | fieldMembers | registry | arrays
+  | fieldMembers | registry | arrays | counted
   deriving BEq
 
 /-- The passes that a decision marks, each with its test. -/

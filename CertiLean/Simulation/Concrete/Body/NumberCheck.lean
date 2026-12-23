@@ -6,8 +6,8 @@ import CertiLean.Simulation.Concrete.Body.ArrayCheck
 /-!
 # The LCNF result types of number calls
 
-The proof-taking conversion returns a word. Each other operation returns
-a tagged value or a pointer to a fresh MPZ object.
+The proof-taking conversion and the hash functions return a word. Each other operation
+returns a tagged value or a pointer to a fresh MPZ object.
 -/
 
 namespace CertiLean.Source.Model.NumberOp
@@ -16,9 +16,10 @@ open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC.Simulation
 
-/-- Exactly one operation returns an unboxed word. -/
+/-- The word type of the operations that return an unboxed word. -/
 def resultScalar : NumberOp → Option Name
-  | .ofNatLT => some ``UInt64
+  | .ofNatLT | .mixHash .w64 => some ``UInt64
+  | .mixHash .w32 => some ``UInt32
   | _ => none
 
 /-- A built integer has the object representation expected by the caller. -/
@@ -45,5 +46,14 @@ theorem generatedValueType {op : NumberOp} {arguments state finalState result} {
     have scalar : type = ImpureType.uint64 := typed
     subst scalar
     exact .scalar _
+  | mixHash w =>
+    obtain ⟨_, _, -, -, rfl⟩ := step
+    cases w with
+    | w64 =>
+      obtain rfl : type = ImpureType.uint64 := typed
+      exact .scalar _
+    | w32 =>
+      obtain rfl : type = ImpureType.uint32 := typed
+      exact .scalar _
 
 end CertiLean.Source.Model.NumberOp

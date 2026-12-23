@@ -1,6 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+import CertiLean.Runtime.Contract.MixHash
 import CertiLean.Runtime.Contract.NumberScalar
 import CertiLean.EndToEnd.ReplayNat
 import CertiLean.Tactic.Axioms
@@ -8,7 +9,8 @@ import CertiLean.Tactic.Axioms
 /-!
 # Number contracts and replay
 
-Pin the registered helpers, tagged boundaries and rejections of malformed words.
+Pin the registered helpers, tagged boundaries and rejections of malformed words. The two
+hash contracts admit no word of another size, no other result and no write.
 -/
 
 namespace CertiLeanTest.Runtime.Number
@@ -19,6 +21,8 @@ example : contract_rows% [Int.trailingZeros] = Contract.Number.trailing.entries 
 example : contract_rows% [Int64.toInt] = Contract.IntArith.family.entries := rfl
 example : contract_rows% [Int.negSucc] = Contract.Number.negative.entries := rfl
 example : contract_rows% [UInt64.ofNatLT] = [Contract.Number.bigNat, Contract.unboxEntry] := rfl
+example : contract_rows% [mixHash] = Contract.MixHash.entries := rfl
+example : contract_rows% [mixHash32] = Contract.MixHash.entries := rfl
 
 open CertiLean.CompCert.V318.Concrete
 
@@ -63,9 +67,39 @@ theorem bigWord (w : UInt64) (v : Value) :
   rintro ⟨b, n, h, -⟩
   cases h
 
-/-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
+/-- `lean_uint64_mix_hash` takes no 32-bit word. -/
+theorem narrowHash (w : UInt32) (x v : Value) :
+    ¬ (Contract.MixHash.entry .w64).rule ghost [.int w, x] m v m' := by
+  rintro ⟨a, b, h, -⟩
+  cases h
+
+/-- The hash contracts fix the result: no call returns another word. -/
+theorem wrongHash {a b r : UInt64} (wrong : r ≠ CertiLean.EmitC.ToClight.mixHash64 a b) :
+    ¬ (Contract.MixHash.entry .w64).rule ghost [.long a, .long b] m (.long r) m' := by
+  rintro ⟨c, d, h, result, -⟩
+  cases h
+  cases result
+  exact wrong rfl
+
+/-- The hash contracts write no memory. -/
+theorem hashKeepsMemory {w : CertiLean.Source.Model.HashWord} {arguments : List Value} {v : Value}
+    (call : (Contract.MixHash.entry w).rule ghost arguments m v m') : m' = m := by
+  obtain ⟨-, -, -, -, same⟩ := call
+  exact same
+
+/-- The C body of `lean_uint32_mix_hash`, over the identifiers of a certify program, returns the
+result that the contract gives, in every program and every runtime. -/
+example (program : CheckedProgram) (runtime : Runtime.Interface) (a b : UInt32) :
+    CertiLean.Runtime.Header.Inline.Computes program runtime
+      (Contract.MixHash.body CertiLean.EmitC.LP64ClightContext.sourceIdentifier .w32)
+      [.int a, .int b] (.int (CertiLean.EmitC.ToClight.mixHash32 a b)) :=
+  (Contract.MixHash.Call.computes CertiLean.EmitC.LP64ClightContext.sourceIdentifier_injective
+    (w := .w32) (memory := m) (finalMemory := m) ⟨a, b, rfl, rfl, rfl⟩).1
+
+/-- info: #assert_axioms: checked 9, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#assert_axioms untaggedInt pointerWord untaggedNat unboxPointer bigWord
+#assert_axioms untaggedInt pointerWord untaggedNat unboxPointer bigWord narrowHash wrongHash
+  hashKeepsMemory Contract.MixHash.Call.computes
 
 /-- The reverse shift detects wraparound to zero. A count of 64 never
 reaches the word shift, and zero still returns for very large counts. -/

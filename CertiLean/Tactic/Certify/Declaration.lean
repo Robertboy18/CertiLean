@@ -8,6 +8,7 @@ import CertiLean.Tactic.Certify.ByteIndexRoute
 import CertiLean.Tactic.Certify.ObjectIndexRoute
 import CertiLean.Tactic.Certify.GroundVerdict
 import CertiLean.Tactic.Certify.ClosureForward
+import CertiLean.Tactic.Certify.CountedRoute
 import CertiLean.Tactic.Certify.RetainedHelper
 import CertiLean.Tactic.Certify.Heartbeats
 
@@ -279,14 +280,16 @@ covered route with reset blocks at the arguments of the parameters that are not 
 the claim of the covered read routes `ReadCallRefines`, whose outcome `CoveredCallAbove` runs the
 C function from the arguments of the parameters that are not void, and the claims of the modules
 that release owned objects of any kind `ReleasedModuleCallRefines` and
-`HeaderReleasedModuleCallRefines`. Every
+`HeaderReleasedModuleCallRefines`, and the claims of the counted route
+`HeaderRouteModuleCallRefines` and `HeaderRouteTablesModuleCallRefines`. Every
 other claim relates the argument values of the C function to the arguments of all of the
 parameters, and the C function of a declaration with a void parameter has no C parameter at it
 (`emitDefinitionParameters`), so there no argument values meet that premise and such a claim holds
 of every C function.
 -/
 def nonvoidClaims : List Name :=
-  [``ReleasedModuleCallRefines, ``HeaderReleasedModuleCallRefines,
+  [``HeaderRouteModuleCallRefines, ``HeaderRouteTablesModuleCallRefines,
+    ``ReleasedModuleCallRefines, ``HeaderReleasedModuleCallRefines,
     ``ModuleCallRefinesAt, ``ModuleCallRefines, ``CallRefines, ``EntryCountedRefines,
     ``ModuleEntryCountedRefinesAt, ``ModuleEntryCountedRefinesWith, ``ModuleEntryCountedRefines,
     ``CompCert.V318.Concrete.Runtime.CountedShapedModuleCallRefines,
@@ -390,7 +393,8 @@ at each pass that it marked with a test that holds (the test is evaluated only t
 order: the shaped candidate at `fieldMembers` (`Shaped.candidate?`), the contract module route at
 the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry, and the contract route at the reads
 of the `Array` table at header rows, those conversions and a body that the array route leaves to
-the residual. A pass is the decision of the routes above (with the retry under `Config.lp64`,
+the residual, and the counted route (`CountedRoute.build`) for a module that it may take
+(`CountedRoute.takes`), without requested members or a residual tactic. A pass is the decision of the routes above (with the retry under `Config.lp64`,
 without the ground, forwarding and constructor-index routes, which do not depend on it) at that
 pass, which marks nothing, in the environment before the first decision and without counting the
 heartbeats since its start (counting them under `certified.sharedHeartbeats`); the verdict is the one of the first pass that certifies the body, and
@@ -442,6 +446,8 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
         throwThe Rejection other
     voidParameterCheck f recording certified
   let old : DecisionM Certified := do
+    if memberRoots.isEmpty && closeResidual?.isNone then
+      Verdict.Last.see (some seen) .counted fun _ => CountedRoute.takes f recording
     let ground ← if memberRoots.isEmpty then groundVerdict? f recording else pure none
     if let some (.ok certified) := ground then return certified
     -- The other routes; a rejection of theirs in S ends with the reason of the ground route.
@@ -475,13 +481,15 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   -- The passes that `seen` marks with a test that holds; `rejection` when none certifies `f`.
   let passes (rejection : Rejection) : DecisionM Certified := do
     let failed ← Before.now
-    for last in ([.fieldMembers, .registry, .arrays] : List Verdict.Last) do
+    for last in ([.fieldMembers, .registry, .arrays, .counted] : List Verdict.Last) do
       unless (← seen.get).any fun (pass, applies) => pass == last && applies () do continue
       entry.restore
       let skipped := (← IO.getNumHeartbeats) - start
       let pass : TermElabM (Option (Except Rejection Certified)) :=
         attemptOr (some <$> (withTheReader Core.Context (skipHeartbeats skipped)
-            (routes (some last)).run)) fun _ => pure none
+            (if last == .counted then do
+              voidParameterCheck f recording (← CountedRoute.build f recording)
+            else routes (some last)).run)) fun _ => pure none
       if let some (.ok certified) ← pass then return certified
     failed.restore
     throwThe Rejection rejection
@@ -517,7 +525,9 @@ route (`certifyCalls`) also adds `callee.g.input` and `callee.g.computes` for ea
 module route (`Module.certify`) `callee.g.input`, `callee.g.ready` and
 `callee.g.body_ready`. The contract module route adds the claim `released` with releases of owned
 objects of any kind beside its other claims, with its body facts `released_ready` and
-`callee.g.released_ready` (`ReleasedRoute`).
+`callee.g.released_ready` (`ReleasedRoute`). The tables of the ground statics and the once cells that
+a module reads are `module_statics` and `cells`, or `tables_statics` and `tables_cells` on the routes
+of `WarmModule` and `CountedRead`.
 -/
 def certificateSuffixes : List Name :=
   [`record, `evaluation, `evaluation_eq, `valid, `sections, `sections_eq, `sections_render,
@@ -531,7 +541,7 @@ def certificateSuffixes : List Name :=
     `refines_initial_nested_reached, `refines_reached_initial, `typed_reached_initial,
     `initializers, `initializers_eq, `byteIndex, `byteIndexBody, `byteIndexRuns, `byteIndexEncoding,
     `objectIndex, `objectIndexLayout, `objectIndexClosure, `objectIndexCallRun, `runtime,
-    `returnsValue] ++ Assumed.sources.map (·.appendAfter "_assumed")
+    `returnsValue, `module_statics, `cells, `tables_statics, `tables_cells] ++ Assumed.sources.map (·.appendAfter "_assumed")
 
 /--
 The function `f` when `name`, without a private prefix, is named like a constant that

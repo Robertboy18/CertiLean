@@ -14,8 +14,9 @@ self tail claim `SelfTailCallee.countedShapedCallRefinesAt` runs at the data run
 `EndToEnd.dispatcherBase` with the contracts of the slow paths (`EndToEnd.headerContractRuntime`),
 at the tie `MpzTied` of the ghost `MpzGhost.withWord` of every entry world and entry heap:
 
-* `Closing.Input.headerContractObjectTagLayer`: the object-tag layer `ObjectTagLayer.header` at
-  the program of the input, over that runtime;
+* `Closing.Input.objectTagLayer`: the object-tag layer `ObjectTagLayer.header` at the program of the
+  input, over every runtime with the adapted `lean_is_scalar`, and
+  `Closing.Input.headerContractObjectTagLayer`, its case at that runtime;
 * `EndToEnd.HeaderContractShapedCallRefines`: `ShapedCallRefinesAt` under the counts at headroom
   `0` and that tie, at every entry world and entry heap;
 * `Closing.Input.contractCellFunctions_declaration`,
@@ -66,18 +67,24 @@ namespace Input
 
 /-- The object-tag layer `ObjectTagLayer.header` at the program of an input evaluated with the
 inline-closure header (`inline`), which is `input.headerProgram inline`
-(`program_eq_headerProgram`), over the runtime `headerContractRuntime input.program entry
-entryHeap`, whose `lean_is_scalar` layer is that of `DataRuntimeIncludes.dataRuntime`. -/
-def headerContractObjectTagLayer (input : Input) (inline : input.inlineClosure = true)
-    (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) :
-    ObjectTagLayer input.program (headerContractRuntime input.program entry entryHeap) where
-  includes := ((DataRuntimeIncludes.dataRuntime _ _ _).lift _).isScalar
+(`program_eq_headerProgram`), over every runtime with the adapted `lean_is_scalar` (`includes`). -/
+def objectTagLayer (input : Input) (inline : input.inlineClosure = true)
+    {runtime : Concrete.Runtime.Interface} (includes : IsScalarRuntimeLayer.Includes runtime) :
+    ObjectTagLayer input.program runtime where
+  includes := includes
   ids := Program.GeneratedMainInlineHeader.identifiers
   slice := input.program_eq_headerProgram inline ▸
     IsScalarRuntimeLayer.clight1ObjectTagSlice_of_certificate input.programCertificate []
       (input.inlineHeader_build_eq inline)
   identifier := IsScalarRuntimeLayer.objectTag_identifier
   leanObjectType := IsScalarRuntimeLayer.leanObjectType_eq_objectType
+
+/-- `objectTagLayer` over the runtime `headerContractRuntime input.program entry entryHeap`, whose
+`lean_is_scalar` layer is that of `DataRuntimeIncludes.dataRuntime`. -/
+noncomputable def headerContractObjectTagLayer (input : Input) (inline : input.inlineClosure = true)
+    (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) :
+    ObjectTagLayer input.program (headerContractRuntime input.program entry entryHeap) :=
+  input.objectTagLayer inline ((DataRuntimeIncludes.dataRuntime _ _ _).lift _).isScalar
 
 variable {input : Input}
 

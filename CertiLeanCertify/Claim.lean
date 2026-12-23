@@ -304,15 +304,20 @@ and stores into the reserved blocks reach from an initial world with statics, at
 that are pointer blocks of the statics or valid blocks of no object of the world
 (`EndToEnd.ClosureStaticReached`), the initial memory of every closing input among them at the
 empty table of statics (`EndToEnd.ClosureStaticReached.of_found` at
-`Closing.Input.emptyInitialWorld`), and under
-`CountsReady entry` at any other memory (`ReachedMemories.static`). -/
-def staticReachedScope : String :=
+`Closing.Input.emptyInitialWorld`), and under the premises `others` at any other memory
+(`ReachedMemories.others`), joined by ` and `. -/
+def staticReachedScopeUnder (others : Array String) : String :=
   ", from every memory reached from an initial world with statics by emitted closure placements, \
     constructor objects and stores into the reserved blocks, at reserved blocks that are pointer \
     blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the \
     initial memory of every closing input is one at the empty table of statics, \
     ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, \
-    under CountsReady entry"
+    under " ++ " and ".intercalate others.toList
+
+/-- `staticReachedScopeUnder` with `CountsReady entry` alone at any other memory
+(`ReachedMemories.static`). -/
+def staticReachedScope : String :=
+  staticReachedScopeUnder #["CountsReady entry"]
 
 /-- The scope after the runtime of the counted claims of the modules with checked drops and reads
 of a table at a reached memory with the once cells stored (`EndToEnd.CountedClosedCellRuns`,
@@ -345,10 +350,10 @@ def ReachedMemories.counted (more : Array String := #[]) : ReachedMemories :=
   ⟨"ClosureEntryReached", #["CountsReady entry"] ++ more⟩
 
 /-- The memories of the counted warm claims from the memories reached from an initial world with
-statics (`staticReachedScope`): `ClosureStaticReached`, with `CountsReady entry` at any other
-memory. -/
-def ReachedMemories.static : ReachedMemories :=
-  ⟨"ClosureStaticReached", #["CountsReady entry"]⟩
+statics (`staticReachedScopeUnder`): `ClosureStaticReached`, with `CountsReady entry` and the
+premises `more` at any other memory (`routeTiePremise` for the claims of the counted route). -/
+def ReachedMemories.static (more : Array String := #[]) : ReachedMemories :=
+  ⟨"ClosureStaticReached", #["CountsReady entry"] ++ more⟩
 
 /-- The memories of the closure claims whose kept arguments are laid out by emitted constructor
 and closure allocations from the initial memory (`closureRootsScope`,
@@ -752,6 +757,46 @@ the counts, at the flag `arrays` of the calls of the `Array` table: `releasedPre
 def releasedPremises (arrays : Expr) : Array String :=
   if arrays.consumeMData.isConstOf ``Bool.false then #[releasedPremise]
   else #[releasedPremise, readPremise]
+
+/-- The premise at any other memory of the claims of the counted route from the reached memories
+(`EndToEnd.CountedReachedRuns.of_route`, `EndToEnd.CountedStaticReachedRuns.of_route`), whose
+statement does not name the switches of the tie: the whole tie. `claimReportWithReached` puts the
+premises of the claim at any memory in its place, which name the parts of the tie that the switches
+ask for (`routePremises`). -/
+def routeTiePremise : String :=
+  "RouteTie caller (every part of the tie of the counted route)"
+
+/-- The premises on the caller world of the claims of the counted route beside its counts
+(`EndToEnd.HeaderRouteModuleCallRefines`, `EndToEnd.HeaderRouteTablesModuleCallRefines`), at the
+switches `need` of its tie: the parts of `RouteTie need`, `MpzTied caller` always and each other one
+when a switch that asks for it is not `false`; `routeTiePremise` when `need` is no term
+`RouteNeeds.mk`. -/
+def routePremises (need : Expr) : Array String :=
+  let need := need.consumeMData
+  if !need.isAppOfArity `CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.mk 6 then
+    #[routeTiePremise]
+  else
+    let on (index : Nat) := !(need.getArg! index).consumeMData.isConstOf ``Bool.false
+    let part (asked : Bool) (premises : Array String) := if asked then premises else #[]
+    #["MpzTied caller (every big number has its value and its header at its block)"] ++
+      part (on 0) #["ReleasedObjects caller (every object is uncounted, stuck, or a single-threaded \
+          constructor object, closure, big number, string or scalar array)",
+        "PayloadHeaders caller (every counted string and scalar array has its header at its block)"] ++
+      part (on 0 || on 1) #["EmbeddedClosureHeapRelation caller (every closure is at its block, at the \
+        code map of the claim)"] ++
+      part (on 2) #["OtherHeaders caller (every object that is no constructor object has its tag at \
+        its block)"] ++
+      part (on 3) #["ScalarHeapReady caller (the scalar fields of every constructor object are at its \
+        block)"] ++
+      part (on 4) #[readPremise] ++
+      part (on 5) #["PayloadTie ByteArrayHeld caller (every byte array is at its block)"]
+
+/-- The runtime scope of the claims of the counted route (`claimScope`): the contracts of
+`contractArrayScope` and those of the `Int` arithmetic over the data runtime at the identifiers of
+the generated main (`EndToEnd.routeBase`); its source model has no calls of the `Array` table. -/
+def routeScope : String :=
+  "generated-main data runtime with the assumed big-number, Nat arithmetic, Int arithmetic, Array, \
+    String and Thunk contracts"
 
 /-- The runtime scope of `EndToEnd.ArrayCallRefines` (`claimScope`): the runtime with the
 contracts of the `Array`, `String` and `Thunk` calls, then `arrayTieScope`. -/
@@ -1186,7 +1231,8 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   of the counted contract claim at `runtime` (`contractReachedScope?`); then
   `countedReachedScope`, at the runtime
   `contractArrayRuntimeOver base` followed by ` and ` and `readPremise`, in the model
-  `releasedPrimitives arrays` by `releasedPremises arrays`. A runtime map or a
+  `releasedPrimitives arrays` by `releasedPremises arrays`, and in a model without the calls of the
+  `Array` table (the counted route) by `routeTiePremise`, at `routeScope`. A runtime map or a
   premise of no such form is unclassified. `ScalarEntry declaration claim` at the same claim from
   the initial memory of the program (`CountedReachedInitialRuns`, with the same arguments): the
   premises of `pre`; the scope of `runtime` then `, from the initial memory and the empty source
@@ -1202,8 +1248,9 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   (`Tactic.Certify.Assumed.add?`), `ParametersShaped entry` at `ParametersShaped shapes` (none
   at the empty shape context; the shaped members of a module with once reads,
   `ContractOnceShapedModuleCallRefinesOver.staticReachedRuns`); the scope of the counted contract
-  claim at `runtime` (`contractReachedScope?`) then `staticReachedScope`. A runtime map or a premise
-  of no such form is unclassified.
+  claim at `runtime` (`contractReachedScope?`) then `staticReachedScope`; at the runtime
+  `contractArrayRuntimeOver base` (the counted route) `routeScope`, with `routeTiePremise` too at any
+  other memory. A runtime map or a premise of no such form is unclassified.
 - `CountedClosedCellRuns` and `CountedNestedCellRuns` at a runtime map `runtime` and a premise `pre`
   on the arguments, the last one (that claim at a memory reached from an initial world with statics
   by the stores of the once cells, where the tables are warm at the values the initializers of the
@@ -1526,7 +1573,11 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   premises; `headerContractArrayScope`. `ReleasedModuleCallRefines` (the contract module route with
   releases of owned objects of any kind): `CountsReady entry` and `releasedPremises` at its flag,
   and no premise on the arguments; `contractArrayScope`. `HeaderReleasedModuleCallRefines` (the
-  same at the inline-closure header): those premises; `headerContractArrayScope`. The claims at
+  same at the inline-closure header): those premises; `headerContractArrayScope`.
+  `HeaderRouteModuleCallRefines` (the counted route at the inline-closure header): `CountsReady
+  entry` and `routePremises` at its switches, and no premise on the arguments; `routeScope`.
+  `HeaderRouteTablesModuleCallRefines` (the same with closed terms): `StaticValues.PlacedAt caller`,
+  `OnceStatics.Warm caller` (`Closing.TablesWarm`) and those premises; `routeScope`. The claims at
   statics: `ArrayGroundCallRefines`:
   `arrayPremises` and `GroundStatics.Placed caller`; `ArrayStaticCallRefines`: `arrayPremises` and
   `StaticValues.PlacedAt caller`, and the same for its module form `ArrayStaticModuleCallRefines`;
@@ -1689,6 +1740,13 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       (if empty `cells then #[] else warm)
   let contract := "EndToEnd.dispatcher with the assumed big-number contracts"
   let dispatcher := "EndToEnd.dispatcher"
+  -- Whether a runtime map of the entry world and heap is `contractArrayRuntimeOver base`. Among the
+  -- claims with reads of closed terms only those of the counted route have such a map.
+  let overArrays (runtime : Expr) : Bool :=
+    match runtime.consumeMData with
+    | .lam _ _ (.lam _ _ fixed _) _ =>
+        fixed.consumeMData.isAppOf `CertiLean.EndToEnd.contractArrayRuntimeOver
+    | _ => false
   -- The premises on the arguments, the runtime scope and the reached memories of a claim
   -- `EndToEnd.CountedReachedRuns` with the arguments `arguments`, for its form at the reached
   -- memories and, at an entry with scalar parameters, from the initial memory
@@ -1719,10 +1777,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
           | _ => none
       | none => none
     premises?.bind fun premises => arguments[1]?.bind fun runtime =>
-      let read := match runtime.consumeMData with
-        | .lam _ _ (.lam _ _ fixed _) _ =>
-            fixed.consumeMData.isAppOf `CertiLean.EndToEnd.contractArrayRuntimeOver
-        | _ => false
+      let read := overArrays runtime
       -- the claims of the array route at reached memories (`ArrayCallRefines.reachedRuns`, its
       -- counted, module and runtime forms): a source model with the steps of the `Array`
       -- calls at a runtime map of no contract-array runtime; their pushes write in place, and
@@ -1730,11 +1785,16 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       let released? := arguments[3]?.bind fun primitives =>
         (primitives.find? (·.isAppOfArity `CertiLean.EndToEnd.releasedPrimitives 1)).map
           (releasedPremises ·.appArg!)
-      let array := !read && arguments[3]?.any fun primitives =>
+      let arrayCalls := arguments[3]?.any fun primitives =>
         (primitives.find? (·.isConstOf `CertiLean.Runtime.Primitives.withArrayCalls)).isSome
+      let array := !read && arrayCalls
+      -- the claims of the counted route (`CountedReachedRuns.of_route`): those contracts and a
+      -- source model without the steps of the `Array` calls
+      let route := read && !arrayCalls && released?.isNone
       let scope := match runtime.consumeMData with
         | .lam _ _ (.lam _ _ fixed _) _ =>
-            if fixed.hasLooseBVar 0 || fixed.hasLooseBVar 1 then contractReachedScope? runtime
+            if route then some routeScope
+            else if fixed.hasLooseBVar 0 || fixed.hasLooseBVar 1 then contractReachedScope? runtime
             else if fixed.consumeMData.isAppOf `CertiLean.EndToEnd.arrayRuntime then
               some "EndToEnd.dispatcher with the assumed Array, String and Thunk contracts"
             else some (runtimeText (fixed.lowerLooseBVars 2 2))
@@ -1743,6 +1803,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       let scope := if released?.isSome then scope.map (· ++ releasedReachedScope) else scope
       let reached := ReachedMemories.counted
         (if let some released := released? then released
+          else if route then #[routeTiePremise]
           else if read then #[readPremise] else if array then gatedArrayPremises else #[])
       scope.map fun scope => (premises, scope, reached)
   let initialForm (claim : Expr) (premises : Array String) : Option ClaimForm :=
@@ -1813,9 +1874,12 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.EndToEnd.CountedStaticReachedRuns =>
       match arguments[9]?.bind prePremises?, arguments[5]?, arguments[1]? with
       | some premises, some warm, some runtime =>
-          (contractReachedScope? runtime).map fun scope =>
-            ⟨warmPremises env 4 warm ++ premises, scope ++ staticReachedScope,
-              some .static⟩
+          let premises := warmPremises env 4 warm ++ premises
+          if overArrays runtime then
+            let reached := ReachedMemories.static #[routeTiePremise]
+            some ⟨premises, routeScope ++ staticReachedScopeUnder reached.others, some reached⟩
+          else (contractReachedScope? runtime).map fun scope =>
+            ⟨premises, scope ++ staticReachedScope, some .static⟩
       | _, _, _ => none
   | `CertiLean.EndToEnd.FreshCellRuns =>
       (arguments[1]?.bind contractReachedScope?).map fun scope =>
@@ -1824,8 +1888,8 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.EndToEnd.CountedClosedCellRuns =>
       match arguments.back?.bind prePremises?, arguments[1]? with
       | some premises, some runtime =>
-          (contractReachedScope? runtime).map fun scope =>
-            ⟨premises, scope ++ cellsReachedScope, none⟩
+          let scope? := if overArrays runtime then some routeScope else contractReachedScope? runtime
+          scope?.map fun scope => ⟨premises, scope ++ cellsReachedScope, none⟩
       | _, _ => none
   | `CertiLean.EndToEnd.CountedNestedCellRuns =>
       match arguments.back?.bind prePremises?, arguments[1]?, arguments[2]? with
@@ -2315,6 +2379,10 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       arguments[0]?.map (⟨counts ++ releasedPremises ·, contractArrayScope, none⟩)
   | `CertiLean.EndToEnd.HeaderReleasedModuleCallRefines =>
       arguments[0]?.map (⟨counts ++ releasedPremises ·, headerContractArrayScope, none⟩)
+  | `CertiLean.EndToEnd.HeaderRouteModuleCallRefines =>
+      arguments[0]?.map (⟨counts ++ routePremises ·, routeScope, none⟩)
+  | `CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines =>
+      arguments[0]?.map (⟨listTables ++ counts ++ routePremises ·, routeScope, none⟩)
   | `CertiLean.EndToEnd.HeaderArrayContractCallRefines =>
       some ⟨arrayPremises, headerContractArrayScope, none⟩
   | `CertiLean.EndToEnd.ArrayGroundCallRefines =>
@@ -2413,15 +2481,42 @@ def namedRunPremises (type : Expr) : Array String := Id.run do
     rest := body.consumeMData
   return premises
 
+/-- `form` with the premises `others` at any other memory than its reached ones, in the runtime scope
+too, whose text ends with them (`countedReachedScopeUnder`, `staticReachedScopeUnder`). -/
+def ClaimForm.withOthers (form : ClaimForm) (others : Array String) : ClaimForm :=
+  match form.reached? with
+  | some reached =>
+      let under (premises : Array String) := "under " ++ " and ".intercalate premises.toList
+      { form with
+        scope := form.scope.replace (under reached.others) (under others)
+        reached? := some { reached with others } }
+  | none => form
+
+/-- The form of the statement of the theorem `selected` (`claimForm?`). At a reached claim of the
+counted route, `selected = n_reached` with the whole tie at any other memory (`routeTiePremise`), those
+premises are the ones of the statement of the claim `n` at any memory, which names the switches of
+the tie; they stay the whole tie when there is no such claim. -/
+def claimFormOf? (env : Environment) (selected : Name) (type : Expr) : Option ClaimForm :=
+  (claimForm? env type).map fun form =>
+    let whole := form.reached?.any (·.others.contains routeTiePremise)
+    let general? : Option ClaimForm := do
+      guard whole
+      let .str parent name := selected | none
+      let name ← name.dropSuffix? "_reached"
+      claimForm? env (← env.find? (.str parent name.toString)).type
+    match general? with
+    | some general => form.withOthers general.premises
+    | none => form
+
 /-- Read the premise report, runtime scope and reached-memory restrictions from one statement
-(`claimForm?`, `treesForm?` for a claim from argument trees and `returnsForm?` for a return
+(`claimFormOf?`, `treesForm?` for a claim from argument trees and `returnsForm?` for a return
 claim). -/
 def claimReportWithReached (env : Environment) (selected : Name) :
     (Option (Array String) × String) × Option ReachedMemories :=
   match env.find? selected with
   | none => ((none, s!"no theorem {selected}"), none)
   | some info =>
-      match claimForm? env info.type with
+      match claimFormOf? env selected info.type with
       | some form => ((some (form.premises ++ namedRunPremises info.type), form.scope),
           form.reached?)
       | none => match (treesForm? info.type).orElse fun _ => returnsForm? env info.type with
@@ -2465,8 +2560,7 @@ generated names `generated?`): none when there is no such theorem, certify does 
 statement or the claim is not from the reached memories. -/
 def claimReached? (env : Environment) (refines : Name) (generated? : Option (Array Name) := none) :
     Option ReachedMemories :=
-  (env.find? (claimTheorem env refines generated?)).bind fun info =>
-    (claimForm? env info.type).bind (·.reached?)
+  (claimReportWithReached env (claimTheorem env refines generated?)).2
 
 /-- The claim from the initial memory of the program of the certified function whose refinement
 theorem is `refines`, at an entry with scalar parameters: the theorem `refines_reached_initial`

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Tests for a field projection with a nonpersistent increment, alone in its module
@@ -41,10 +42,13 @@ has no call node and the counted route takes no nonpersistent decrement, so it s
 extracted closed term: the run-check route certifies it beside the statics that it reads, and
 `refines` is `StaticsCountedRefines` at every value of the statics, with the premise
 `Runtime.CountedArgumentsReady` of the arguments and the persistence of the statics' values.
-`keepOrPair` passes such a read to a constructor beside a field projection and stays rejected.
-`keepOrBig` reads a closed term through its once cell instead: the same route certifies it, and
-`refines` also takes the premise that the cell's value has the term's type. `keepOrBigPair` adds a
-field projection in a reset join point and stays rejected.
+`keepOrPair` passes such a read to a constructor beside a field projection, which the run check
+does not take. `keepOrBig` reads a closed term through its once cell instead: the same route
+certifies it, and `refines` also takes the premise that the cell's value has the term's type.
+`keepOrBigPair` adds a field projection in a reset join point, which the run check does not take.
+The routes before the last passes reject `keepOrPair` and `keepOrBigPair`, and the counted route of
+the last passes (`Tactic.Certify.CountedRoute`) certifies both, with `refines` stated as
+`HeaderRouteTablesModuleCallRefines` at every value of the closed term.
 -/
 
 namespace CertiLean.Tactic.CountedProjectionTests
@@ -194,7 +198,7 @@ example :=
 
 /-- `Except.ok p`, or `Except.error (p.first, "no")`: the `false` arm projects a field of `p`
 inside a reset join point and passes the read of a ground static to a constructor; the run check
-takes neither (a constructor takes owned arguments), so the body stays rejected. -/
+takes neither (a constructor takes owned arguments), and the counted route takes both. -/
 def keepOrPair (b : Bool) (p : Lists) : Except (List Nat × String) Lists :=
   if b then .ok p else .error (p.first, "no")
 
@@ -203,7 +207,15 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point resetjp.5 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes keepOrPair
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean keepOrPair
+
+example :=
+  (keepOrPair.certified.refines :
+    ∀ value, _ → EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 /-- `Except.ok p`, or `Except.error 100000000000000000000`: the `false` arm releases `p` with
 `dec p 1 false false` and then reads an extracted closed term whose value holds a big integer, so
@@ -232,7 +244,7 @@ example :=
 
 /-- `Except.ok p`, or `Except.error (p.first, 100000000000000000000)`: the `false` arm reads a once
 cell and projects a field of `p` inside a reset join point; the run check takes no projection
-there, so the body stays rejected. -/
+there, and the counted route takes it. -/
 def keepOrBigPair (b : Bool) (p : Lists) : Except (List Nat × Int) Lists :=
   if b then .ok p else .error (p.first, 100000000000000000000)
 
@@ -241,6 +253,14 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point resetjp.7 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes keepOrBigPair
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean keepOrBigPair
+
+example :=
+  (keepOrBigPair.certified.refines :
+    ∀ value, _ → EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 end CertiLean.Tactic.CountedProjectionTests
